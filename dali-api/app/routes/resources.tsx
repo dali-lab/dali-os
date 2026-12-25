@@ -1,5 +1,9 @@
 import { PageTitle } from "~/components/PageTitle";
-import { useOsChrome } from "~/components/os-chrome";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubCard } from "~/components/resources/HubCard";
 import { HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
@@ -75,18 +79,32 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function ResourcesIndex() {
-  const chrome = useOsChrome();
   const { cards, domains } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string }>();
   const [studio, setStudio] = useState(false);
   const [staleResult, setStaleResult] = useState<unknown>(null);
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const needle = query.trim().toLowerCase();
+  const shown = cards.filter((c) => `${c.title} ${c.description ?? ""}`.toLowerCase().includes(needle));
   const openStudio = () => {
     setStaleResult(fetcher.data);
     setStudio(true);
   };
 
+  const newHub = domains.length > 0 && (
+    <Button
+      variant="primary"
+      onClick={openStudio}
+      pending={fetcher.state !== "idle"}
+      disabledReason={domains.every((d) => d.taken) ? "Every domain you lead already has a hub" : undefined}
+    >
+      <Plus className="size-icon-sm" aria-hidden />
+      New hub
+    </Button>
+  );
+
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <PageTitle hidden>Resources</PageTitle>
 
       {studio && (
@@ -105,25 +123,31 @@ export default function ResourcesIndex() {
         />
       )}
 
-      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <li>
-          <button
-            type="button"
-            onClick={openStudio}
-            disabled={fetcher.state !== "idle"}
-            aria-label="Add a hub"
-            className="group flex h-full min-h-[13rem] w-full flex-col items-center justify-center gap-2 rounded-os-card border border-dashed border-os-container-hi bg-os-hover text-muted-foreground outline-none transition-[border-color,color,transform] hover:text-foreground motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          >
-            <Plus className="size-icon-lg" />
-            <span className="text-sm font-medium">Add</span>
-          </button>
-        </li>
-        {cards.map((card) => (
-          <li key={card.id}>
-            <HubCard cover={card.coverUrl} title={card.title} description={card.description} href={`/resources/${card.id}`} draft={!card.published} />
-          </li>
-        ))}
-      </ul>
+      {cards.length === 0 ? (
+        <EmptyState art="card-grid" title="No hubs yet" actions={newHub}>
+          Each domain's guides and links show up here once its hub is published.
+        </EmptyState>
+      ) : (
+        <>
+          <FilterBar
+            columns={[]}
+            search={{ value: query, onChange: setQuery, placeholder: "Search resources" }}
+            count={filterCountText(shown.length, cards.length, ["hub", "hubs"])}
+            end={newHub}
+          />
+          {shown.length === 0 ? (
+            <NoResults title="No hubs match" onClear={() => setQuery("")} />
+          ) : (
+            <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {shown.map((card) => (
+                <li key={card.id}>
+                  <HubCard cover={card.coverUrl} title={card.title} description={card.description} href={`/resources/${card.id}`} draft={!card.published} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }

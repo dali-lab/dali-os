@@ -118,7 +118,7 @@ describe("the accent fill's label", () => {
     const src = (f: string) => readFileSync(join(APP, f), "utf8");
     expect(src("hiring/lib/apply-sections.ts")).toContain('bg: "bg-os-accent", pillText: "text-os-on-accent"');
     expect(src("members/components/CommunityMap.tsx")).toContain("background:var(--color-os-accent);color:var(--color-os-on-accent)");
-    expect(src("projects/progress/panels/EpicSprints.tsx")).not.toContain("text-os-on-accent");
+    expect(src("projects/progress/panels/SprintsField.tsx")).not.toContain("text-os-on-accent");
   });
 });
 

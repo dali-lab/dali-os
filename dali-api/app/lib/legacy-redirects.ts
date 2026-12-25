@@ -86,7 +86,7 @@ export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   {
     path: "forms/responses/:formId",
     to: ({ params, search }) => {
-      const next = new URLSearchParams({ view: "results" });
+      const next = new URLSearchParams({ tab: "summary" });
       const version = search.get("version");
       if (version) next.set("version", version);
       return `/forms/edit/${seg(params.formId)}?${next}`;

@@ -9,6 +9,7 @@
 // Also here: type filter, search, drag-and-drop internal move, drag-to-upload,
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
+import { Spinner } from "~/components/ui/Spinner";
 import { useEffect, useState } from "react";
 import { X, FolderOpen } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
@@ -75,7 +76,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
         </div>
         <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto bg-muted/30 p-4">
           {signed.state === "loading" ? (
-            <p className="text-sm text-muted-foreground" data-testid="drive-quick-preview-loading">Loading preview</p>
+            <span data-testid="drive-quick-preview-loading"><Spinner label="Loading the preview" size="lg" /></span>
           ) : signed.state === "ready" && signed.kind === "image" ? (
             <img src={signed.url} alt={item.title || "Preview"} className="max-h-[70vh] max-w-full object-contain" />
           ) : signed.state === "ready" ? (

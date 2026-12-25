@@ -35,7 +35,6 @@ export function BoardCard({
       data-attention={attention || undefined}
       style={{
         ...(selected ? { borderColor: "var(--color-os-accent)" } : {}),
-        ...(attention ? { boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, var(--color-os-amber) 55%, transparent)" } : {}),
       }}
       className={cn(
         BOARD_CARD_CLASS,
@@ -104,20 +103,17 @@ export function BoardCardMetaRow({ children }: { children: ReactNode }) {
 /** A small label on the meta row. A `dot` says what the state means; a plain one is a tag. */
 export function BoardCardChip({
   dot,
-  icon,
   title,
   children,
 }: {
   dot?: StatusMeaning;
-  icon?: ReactNode;
   title?: string;
   children: ReactNode;
 }) {
   return (
     <Tooltip content={title ?? null}>
-      <span className="inline-flex items-center gap-1 rounded-full bg-os-tag px-2 py-0.5 text-xs font-medium text-foreground">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-os-tag px-2 py-0.5 text-xs font-medium text-foreground">
         {dot && <StatusMark meaning={dot} className="h-[6px] w-[6px]" />}
-        {icon}
         {children}
       </span>
     </Tooltip>

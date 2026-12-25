@@ -23,6 +23,10 @@ export function StatusPill({ status, label }: { status: TaskStatus; label: strin
   return <Pill dot={TASK_STATUS_MEANING[status]}>{label}</Pill>;
 }
 
+export function TaskStatusPill({ status }: { status: TaskStatus }) {
+  return <StatusPill status={status} label={TASK_STATUS_LABELS[status]} />;
+}
+
 export function StatusText({ status, label = TASK_STATUS_LABELS[status] }: { status: TaskStatus; label?: string }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">

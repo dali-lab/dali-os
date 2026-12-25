@@ -10,6 +10,10 @@
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
 import { type ReactNode } from "react";
+import { cn } from "~/lib/cn";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { ROWS_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
+import { useSpacesLayout } from "./spaces/spaces-layout";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { ContextMenu } from "~/components/ui/floating";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
@@ -41,11 +45,12 @@ export function SearchResults({
   onToggleFavorite?: (item: DriveItem) => void;
 }) {
   const t = useDriveText();
-  if (hits.length === 0) return <EmptyLine>No matches.</EmptyLine>;
+  const spaces = useSpacesLayout();
+  if (hits.length === 0) return <NoResults title="No files match" />;
   return (
-    <div className="@container p-1" data-testid="drive-search-results">
+    <div className={cn("@container", spaces ? ROWS_CLASS : "p-1")} data-testid="drive-search-results">
       <div
-        className={`grid items-center gap-2 border-b border-border px-2.5 py-1.5 ${FLAT_LIST_GRID} ${t.label} font-semibold text-muted-foreground`}
+        className={cn("grid items-center border-b border-border", spaces ? cn(ROWS_HEAD_CLASS, "gap-3 px-4") : "gap-2.5 px-2.5 py-1.5 text-xs font-semibold text-muted-foreground", FLAT_LIST_GRID)}
       >
         <span>Name</span>
         <span className="hidden @2xl:inline">Location</span>
@@ -71,7 +76,7 @@ export function SearchResults({
               onDoubleClick={(e) => handlers.onDoubleClick(hit.item.id, e)}
               data-selected={selected.has(hit.item.id)}
               onContextMenu={() => handlers.onContext(hit.item.id)}
-              className={`group grid items-center ${FLAT_LIST_GRID} ${t.itemRow} ${t.row} cursor-default select-none rounded-md ${
+              className={`group grid items-center ${FLAT_LIST_GRID} ${spaces ? "min-h-[44px] gap-3 px-4 py-1.5" : `${t.itemRow} rounded-md`} ${t.row} cursor-default select-none ${
                 selected.has(hit.item.id)
                   ? "bg-muted"
                   : focusId === hit.item.id
@@ -119,5 +124,5 @@ export function SearchResults({
 
 export function EmptyLine({ children }: { children: ReactNode }) {
   const t = useDriveText();
-  return <p className={`px-3 py-8 text-center ${t.row} text-muted-foreground italic`}>{children}</p>;
+  return <p className={`px-3 py-8 text-center ${t.row} text-muted-foreground`}>{children}</p>;
 }

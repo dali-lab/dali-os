@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Popover, Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
@@ -50,7 +51,7 @@ export function PageIconPicker({
             className={
               iconEmoji
                 ? cn(emojiSize, "leading-none hover:opacity-80")
-                : "text-xs text-muted-foreground hover:text-foreground rounded-md border border-dashed border-border px-2 py-1"
+                : buttonClasses("ghost", "sm")
             }
           >
             {iconEmoji ?? "Add icon"}

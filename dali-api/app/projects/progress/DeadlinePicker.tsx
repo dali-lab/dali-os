@@ -4,6 +4,7 @@ import { Popover } from "~/components/ui/floating";
 import { MonthGrid, dateKey, shiftDay } from "~/components/ui/MonthGrid";
 import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
+import { PANEL_FIELD, PanelFieldValue } from "~/components/PanelField";
 import { cn } from "~/lib/cn";
 import { labWeekOf, utcDayMs } from "~/lib/lab-weeks.shared";
 import { useProgress } from "./context";
@@ -81,6 +82,7 @@ export function DeadlinePicker({
   buttonClassName,
   triggerLabel,
   chip = false,
+  inPanel = false,
 }: {
   value: string | null;
   onChange: (next: DeadlineValue) => void;
@@ -90,6 +92,8 @@ export function DeadlinePicker({
   buttonClassName?: string;
   triggerLabel?: string;
   chip?: boolean;
+  /** A value in a side panel. */
+  inPanel?: boolean;
 }) {
   const overdue = value !== null && utcDayMs(new Date(value).getTime()) < utcDayMs(context.todayMs);
   return (
@@ -101,15 +105,21 @@ export function DeadlinePicker({
           disabled={disabled}
           aria-label={triggerLabel ?? `${ariaLabel}: ${formatDueLabel(value)}`}
           className={cn(
-            chip
+            inPanel ? PANEL_FIELD : chip
               ? PROPERTY_CHIP
               : "inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-os-field px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
-            overdue ? "text-destructive" : chip ? "" : "text-foreground",
+            overdue ? "text-destructive" : chip || inPanel ? "" : "text-foreground",
             buttonClassName,
           )}
         >
-          {!chip && <Calendar className="size-icon-sm text-muted-foreground" aria-hidden />}
-          {triggerLabel ?? formatDueLabel(value)}
+          {inPanel ? (
+            disabled ? formatDueLabel(value) : <PanelFieldValue add="Set deadline">{value && formatDueLabel(value)}</PanelFieldValue>
+          ) : (
+            <>
+              {!chip && <Calendar className="size-icon-sm text-muted-foreground" aria-hidden />}
+              {triggerLabel ?? formatDueLabel(value)}
+            </>
+          )}
         </button>
       }
     >

@@ -80,7 +80,7 @@ export function SlotGateControl({
 
       <p className="text-xs text-muted-foreground">
         When locked, members in the chosen audience are sent to fill this form
-        before they can use the rest of the app — like an unsigned agreement.
+        before they can use the rest of the app, like an unsigned agreement.
         Filling it once clears the lock; it can't be re-filled. Full-time staff
         and members outside the audience are never gated.
       </p>

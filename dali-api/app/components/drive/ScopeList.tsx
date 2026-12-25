@@ -105,7 +105,7 @@ export function ScopeRow({ scope, focused, dragging, onOpen }: ScopeEntryProps) 
       <span className="min-w-0 flex-1 truncate font-medium text-foreground">{scopeLabel(scope)}</span>
       {scope.scopeAudience ? (
         <span
-          className={`shrink-0 ${t.badge} tracking-wide text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity`}
+          className={`shrink-0 ${t.badge} text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity`}
         >
           {scope.scopeAudience}
         </span>

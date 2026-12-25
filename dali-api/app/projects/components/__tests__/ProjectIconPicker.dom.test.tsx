@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ProjectIconPicker } from "../ProjectIconPicker";
+import { ProjectIconDialog, ProjectIconPicker } from "../ProjectIconPicker";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,21 +60,18 @@ describe("ProjectIconPicker", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("draws the empty Add icon chip in band colors on the band", () => {
-    mount({ iconEmoji: null, editing: true, tone: "band", onChange: vi.fn() });
-    const classes = byText("Add icon")!.className.split(" ");
-    expect(classes).toEqual(expect.arrayContaining(["border-os-band-line", "text-os-on-band-meta"]));
-    expect(classes).not.toContain("text-muted-foreground");
-  });
-
-  it("keeps the muted chip everywhere else", () => {
-    mount({ iconEmoji: null, editing: true, onChange: vi.fn() });
-    const classes = byText("Add icon")!.className.split(" ");
-    expect(classes).toEqual(expect.arrayContaining(["border-border", "text-muted-foreground"]));
-  });
-
   it("gives the empty chip a full-size tap target on touch screens", () => {
     mount({ iconEmoji: null, editing: true, onChange: vi.fn() });
     expect(byText("Add icon")!.className.split(" ")).toContain("touch:min-h-[40px]");
+  });
+
+  it("offers the same choices in a dialog, which closes on a pick", () => {
+    const onChange = vi.fn();
+    const onClose = vi.fn();
+    mount({ iconEmoji: null, editing: false, onChange });
+    act(() => root.render(createElement(ProjectIconDialog, { iconEmoji: null, onChange, onClose })));
+    click(byText("🚀")!);
+    expect(onChange).toHaveBeenCalledWith("🚀");
+    expect(onClose).toHaveBeenCalled();
   });
 });

@@ -169,12 +169,9 @@ export default [
     ),
 
     // Stories: a curated front page of member blog posts (Community).
-    route("stories", "routes/stories.tsx", [
-      index("routes/stories._index.tsx"),
-      route(":postId", "routes/stories.$postId.tsx"),
-    ]),
-    // The writing page sits outside the Stories layout: no masthead, just the
-    // post and its settings.
+    // One story, read or written, sits outside the Stories layout: no masthead.
+    route("stories", "routes/stories.tsx", [index("routes/stories._index.tsx")]),
+    route("stories/:postId", "routes/stories.$postId.tsx"),
     route("stories/write/:postId", "routes/stories.write.$postId.tsx"),
     route("api/blog-posts", "routes/api.blog-posts.ts"),
     // Resources: a card per domain, each a blank page its leads lay out

@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { Popover } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
-import { cn } from "~/lib/cn";
+import { PANEL_FIELD, PanelFieldValue } from "~/components/PanelField";
 import { DeadlineMonth } from "../DeadlinePicker";
 import { startSuggestions, toDueAt, type DeadlineContext, type StartBlocker } from "../deadline";
 import { formatDay } from "../sprints";
-import { PANEL_VALUE } from "./fields";
 
 export function StartsPicker({
   value,
@@ -30,9 +29,9 @@ export function StartsPicker({
           type="button"
           disabled={disabled}
           aria-label={`Starts: ${value ? formatDay(Date.parse(value)) : "Not set"}`}
-          className={cn(PANEL_VALUE, !value && "font-normal text-muted-foreground")}
+          className={PANEL_FIELD}
         >
-          {value ? formatDay(Date.parse(value)) : "Not set"}
+          <PanelFieldValue add="Set start date">{value && formatDay(Date.parse(value))}</PanelFieldValue>
         </button>
       }
     >

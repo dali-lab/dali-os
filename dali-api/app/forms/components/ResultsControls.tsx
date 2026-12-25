@@ -14,12 +14,26 @@ export function resultsViewParams(
 ): URLSearchParams {
   if (view === "questions") return new URLSearchParams();
   const next = new URLSearchParams(searchParams);
-  next.set("view", "results");
+  next.set("tab", view);
   if (!next.has("version")) next.set("version", String(versionNumber));
   next.delete("page");
-  if (view === "responses") next.set("show", "responses");
-  else next.delete("show");
   return next;
+}
+
+export function formViewOf(searchParams: URLSearchParams): FormView {
+  const tab = searchParams.get("tab");
+  return tab === "summary" || tab === "responses" || tab === "settings" ? tab : "questions";
+}
+
+/** The tab's address for one from before each tab had its own; null when it is already current. */
+export function currentTabSearch(searchParams: URLSearchParams): string | null {
+  const view = searchParams.get("view");
+  if (view !== "results" && view !== "settings") return null;
+  const next = new URLSearchParams(searchParams);
+  next.set("tab", view === "settings" ? "settings" : next.get("show") === "responses" ? "responses" : "summary");
+  next.delete("view");
+  next.delete("show");
+  return `?${next}`;
 }
 
 export function ResultsTabs({
@@ -29,8 +43,9 @@ export function ResultsTabs({
 }: {
   view: FormView;
   /** The published version whose results the tabs open; none while a draft is open. */
-  version: { number: number; responseCount: number; byline: string } | null;
+  version: { number: number; responseCount: number } | null;
   controls?: PageRowControl[];
+
 }) {
   const [searchParams] = useSearchParams();
   const tab = (to: ResultsView, label: string, icon: LucideIcon, count?: number) => ({
@@ -41,7 +56,6 @@ export function ResultsTabs({
     href: `?${resultsViewParams(searchParams, to, version?.number ?? 1)}`,
   });
   return (
-    <div className="flex flex-col gap-2">
       <PageTabRow
         label="Form view"
         tabs={[
@@ -51,10 +65,8 @@ export function ResultsTabs({
             : []),
         ]}
         controls={controls}
-        settings={{ active: view === "settings", href: "?view=settings" }}
+        settings={{ active: view === "settings", href: "?tab=settings" }}
       />
-      {version && view !== "settings" && <p className="text-xs text-os-muted">{version.byline}</p>}
-    </div>
   );
 }
 

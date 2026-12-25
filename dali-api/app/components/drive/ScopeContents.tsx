@@ -31,6 +31,8 @@ import { itemSecondLine, whoCanSeeLabel } from "~/drive/lib/space-ui";
 import { useDriveText } from "./drive-text";
 import { LIST_GRID, listColumn, SHARED_LIST_GRID, SPACES_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
 import { ItemGlyphTip } from "./item-icons";
+import { cn } from "~/lib/cn";
+import { ROWS_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
 import type { RowHandlers, RowActions } from "./row-types";
 
 export function ScopeContents({
@@ -73,7 +75,7 @@ export function ScopeContents({
     ) : (
       <EmptyState art="folder-upload" title="This folder is empty"><EmptyFolderLine /></EmptyState>
     );
-    return spaces ? <div className="border border-border bg-card rounded-xl p-1.5">{empty}</div> : empty;
+    return spaces ? <div className={cn(ROWS_CLASS, "p-1.5")}>{empty}</div> : empty;
   }
 
   const bandFolders = atScopeTop && !spaces ? listing.filter((item) => item.type === "folder") : [];
@@ -137,23 +139,29 @@ export function ScopeContents({
       {band}
       {filesHeading}
       {files.length > 0 && (
-        <div className={spaces ? "border border-border bg-card rounded-xl p-1.5" : undefined}>
+        <div className={spaces ? ROWS_CLASS : undefined}>
           {/* Column header (sortable) */}
           <div
             data-testid="drive-list-header"
-            className={`grid items-center gap-2 border-b border-border px-2 py-1.5 ${isSharedSpace ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID} ${t.label} font-semibold text-muted-foreground`}
+            className={cn(
+              "grid items-center",
+              spaces || isSharedSpace ? "gap-3" : "gap-2.5",
+              spaces ? cn(ROWS_HEAD_CLASS, "border-b border-border px-4") : "border-b border-border px-2.5 py-1.5 text-xs font-semibold text-muted-foreground",
+              isSharedSpace ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID,
+            )}
           >
             <SortHeader label="Name" active={sort.key === "name"} dir={sort.dir} onClick={() => onToggleSort("name")} testid="drive-sort-name" />
+            {spaces && <span className="hidden @2xl:inline">Type</span>}
             {isSharedSpace && (
               <SortHeader label="Shared by" active={sort.key === "shared"} dir={sort.dir} onClick={() => onToggleSort("shared")} testid="drive-sort-shared" className="hidden @2xl:inline-flex" />
             )}
-            {spaces && <span className="hidden @2xl:inline">Owner</span>}
-            {spaces && <span className="hidden @2xl:inline">Who can see it</span>}
+            {spaces && !isSharedSpace && <span className="hidden @2xl:inline">Owner</span>}
+            {spaces && !isSharedSpace && <span className="hidden @2xl:inline">Who can see it</span>}
             <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" className={listColumn(spaces, isSharedSpace).inlineFlex} />
             {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className={listColumn(spaces, isSharedSpace).inlineFlex} />}
             <span aria-hidden="true" />
           </div>
-          <div className={`flex flex-col ${spaces ? "" : "divide-y divide-border"}`}>
+          <div className="flex flex-col divide-y divide-border">
             {files.map((item) => (
               <ListRow
                 key={item.id}
@@ -251,9 +259,11 @@ export function ListRow({
       })
     : null;
 
+  const kind = itemSecondLine(item, formatSize, spaceKindForScope(scopeId));
+
   const titleCluster = (
     <>
-      <ItemTitle item={item} className="text-foreground" />
+      <ItemTitle item={item} className={spaces ? "font-medium text-foreground" : "text-foreground"} />
       <RowTags item={item} actions={actions} />
       {!spaces && <RowAudience item={item} actions={actions} />}
       {item.linkedProcess && <ProcessLinkPill label={item.linkedProcess.label} href={item.linkedProcess.href} />}
@@ -279,7 +289,7 @@ export function ListRow({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      className={`group grid items-center touch-manipulation ${scopeId === SHARED_SPACE_KEY ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID} ${t.itemRow} rounded-lg ${t.row} cursor-default select-none ${
+      className={`group grid items-center touch-manipulation ${scopeId === SHARED_SPACE_KEY ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID} ${spaces ? "min-h-[44px] gap-3 px-4 py-1.5" : `${t.itemRow} rounded-lg`} ${t.row} cursor-default select-none ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         (drop.isOver && acceptsDrops(item)) || fileDrop.over
@@ -293,34 +303,39 @@ export function ListRow({
                 : "hover:bg-os-hover"
       }`}
     >
-      <span className={`flex items-center min-w-0 ${spaces ? "gap-4" : "gap-2"}`}>
+      <span className={`flex items-center min-w-0 ${spaces ? "gap-3" : "gap-2"}`}>
         <ItemGlyphTip item={item} scopeId={scopeId} />
         {spaces ? (
           <span className="flex min-w-0 flex-col">
             <span className="flex items-center gap-2 min-w-0">{titleCluster}</span>
-            <span data-testid="drive-item-second-line" className={`${t.meta} truncate text-muted-foreground`}>
-              {itemSecondLine(item, formatSize, spaceKindForScope(scopeId))}
+            <span data-testid="drive-item-second-line" className={`${t.meta} truncate text-muted-foreground @2xl:hidden`}>
+              {[kind, who && who.text.charAt(0).toLowerCase() + who.text.slice(1), modifiedLabel(item.updatedAt)].filter(Boolean).join(", ")}
             </span>
           </span>
         ) : (
           titleCluster
         )}
       </span>
+      {spaces && (
+        <span data-testid="drive-item-kind" className="hidden truncate text-muted-foreground @2xl:block">
+          {kind}
+        </span>
+      )}
       {scopeId === SHARED_SPACE_KEY && (
         <span className={`hidden @2xl:block ${t.meta} text-muted-foreground truncate`}>
           {item.type === "doc" || item.type === "file" ? (item.sharedBy?.name ?? "Unknown") : ""}
         </span>
       )}
-      {spaces && <span data-testid="drive-item-owner" className={`hidden @2xl:block ${t.meta} text-muted-foreground truncate`}>{item.ownerName ?? ""}</span>}
-      {who && (
+      {spaces && scopeId !== SHARED_SPACE_KEY && <span data-testid="drive-item-owner" className="hidden truncate text-muted-foreground @2xl:block">{item.ownerName ?? ""}</span>}
+      {who && scopeId !== SHARED_SPACE_KEY && (
         <span
           data-testid="drive-item-who"
-          className={`hidden @2xl:block ${t.meta} truncate ${who.limited ? "text-os-amber" : "text-muted-foreground"}`}
+          className={`hidden truncate @2xl:block ${who.limited ? "text-os-amber" : "text-muted-foreground"}`}
         >
           {who.text}
         </span>
       )}
-      <span className={`${listColumn(spaces, scopeId === SHARED_SPACE_KEY).block} ${t.meta} text-muted-foreground tabular-nums truncate`}>{modifiedLabel(item.updatedAt)}</span>
+      <span className={`${listColumn(spaces, scopeId === SHARED_SPACE_KEY).block} ${spaces ? "" : t.meta} text-muted-foreground tabular-nums truncate`}>{modifiedLabel(item.updatedAt)}</span>
       {!spaces && <span className={`${listColumn(spaces, scopeId === SHARED_SPACE_KEY).block} ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>}
       <span className="flex items-center justify-end">
         <RowActionsMenu

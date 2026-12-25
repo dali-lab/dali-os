@@ -1,177 +1,102 @@
-import { Plus, X } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { PANEL_FIELD, PanelFact, PanelFieldValue } from "~/components/PanelField";
 import { IconButton } from "~/components/ui/IconButton";
 import { MultiSelect } from "~/components/ui/floating";
-import { DependencyLinks, type DependencyLink } from "~/projects/components/DependencyLinks";
+import { StatusMark } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { isOpenStatus } from "~/projects/lib/blocked";
-import { PANEL_VALUE, PanelRow } from "./fields";
+import type { TaskStatus } from "~/projects/lib/task-board";
+import { TASK_STATUS_MEANING } from "../PropertyChip";
+import { PanelRow } from "./fields";
 
-type Tone = "epic" | "story";
+export type DependencyItem = { id: string; label: string; status: TaskStatus };
 
-const SWATCH: Record<Tone, string> = {
-  epic: "bg-[var(--os-epic-fill)]",
-  story: "bg-[var(--os-story-fill)]",
-};
-
-function DependencyChip({
-  item,
-  tone,
-  onOpen,
-  onRemove,
-}: {
-  item: DependencyLink;
-  tone: Tone;
-  onOpen: (id: string) => void;
-  onRemove?: () => void;
-}) {
+function BlockerName({ item }: { item: DependencyItem }) {
   return (
-    <li className="inline-flex min-w-0 max-w-[240px] items-center rounded-md border border-border text-xs text-foreground">
-      <button
-        type="button"
-        onClick={() => onOpen(item.id)}
-        className="inline-flex min-w-0 items-center gap-1.5 rounded-md py-0.5 pl-2 pr-2 transition-colors hover:bg-muted"
-      >
-        <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-[2px]", SWATCH[tone], !isOpenStatus(item.status) && "opacity-50")} />
-        <span className="truncate">{item.label}</span>
-      </button>
-      {onRemove && (
-        <IconButton
-          label={`Remove ${item.label}`}
-          icon={X}
-          onClick={onRemove}
-          className="-ml-1 mr-0.5 h-5 w-5"
-          iconClassName="h-3 w-3"
-        />
-      )}
-    </li>
+    <span className="flex h-7 min-w-0 items-center gap-2" data-blocker={item.id}>
+      <StatusMark meaning={TASK_STATUS_MEANING[item.status]} />
+      <span className={cn("truncate", !isOpenStatus(item.status) && "font-normal text-muted-foreground")}>{item.label}</span>
+    </span>
   );
 }
 
-function DependsOnRow({
-  tone,
-  candidates,
-  dependsOn,
-  items,
-  blocking,
-  disabled,
-  onChange,
-  onOpen,
-}: {
-  tone: Tone;
-  candidates: DependencyLink[];
-  dependsOn: string[];
-  items: DependencyLink[];
-  blocking: DependencyLink[];
-  disabled: boolean;
-  onChange: (next: string[]) => void;
-  onOpen: (id: string) => void;
-}) {
-  return (
-    <>
-      <PanelRow label="Depends on">
-        <ul className="flex min-w-0 flex-wrap items-center gap-1.5 py-1" aria-label="Depends on">
-          {items.map((item) => (
-            <DependencyChip
-              key={item.id}
-              item={item}
-              tone={tone}
-              onOpen={onOpen}
-              onRemove={disabled ? undefined : () => onChange(dependsOn.filter((id) => id !== item.id))}
-            />
-          ))}
-          {items.length === 0 && disabled && <li className="text-sm text-muted-foreground">None</li>}
-          {!disabled && (
-            <li>
-              <MultiSelect
-                ariaLabel={tone === "epic" ? "Add an epic this depends on" : "Add a story this depends on"}
-                values={dependsOn}
-                options={candidates.map((c) => ({ value: c.id, label: c.label }))}
-                chips={false}
-                buttonClassName="h-6 rounded-md px-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground" bare
-                renderTrigger={() => (
-                  <span className="inline-flex items-center gap-1">
-                    <Plus className="size-icon-sm" aria-hidden />
-                    Add
-                  </span>
-                )}
-                onChange={onChange}
-              />
-            </li>
-          )}
-        </ul>
-      </PanelRow>
-      {blocking.length > 0 && (
-        <PanelRow label="Blocks">
-          <ul className="flex min-w-0 flex-wrap items-center gap-1.5 py-1" aria-label="Blocks">
-            {blocking.map((item) => (
-              <DependencyChip key={item.id} item={item} tone={tone} onOpen={onOpen} />
-            ))}
-          </ul>
-        </PanelRow>
-      )}
-    </>
-  );
-}
-
+/** What it waits on, and what waits on it. The first can be changed; the second comes from the others. */
 export function DependencyRows({
-  candidates,
+  options,
   dependsOn,
+  blockedBy,
   blocks,
   disabled,
   onChange,
   onOpen,
-  managed = false,
-  tone,
 }: {
-  candidates: DependencyLink[];
+  options: { value: string; label: string; description?: string }[];
   dependsOn: string[];
-  blocks: string[];
+  blockedBy: DependencyItem[];
+  blocks: DependencyItem[];
   disabled: boolean;
   onChange: (next: string[]) => void;
   onOpen: (id: string) => void;
-  managed?: boolean;
-  tone: Tone;
 }) {
-  const byId = new Map(candidates.map((c) => [c.id, c]));
-  const pick = (ids: string[]) => ids.flatMap((i) => (byId.has(i) ? [byId.get(i)!] : []));
-  const blocking = pick(blocks);
-  const blockedBy = pick(dependsOn);
-  if (managed) {
-    return (
-      <DependsOnRow
-        tone={tone}
-        candidates={candidates}
-        dependsOn={dependsOn}
-        items={blockedBy}
-        blocking={blocking}
-        disabled={disabled}
-        onChange={onChange}
-        onOpen={onOpen}
-      />
-    );
-  }
+  const names = blockedBy.length > 0 && (
+    <span className="flex min-w-0 flex-col">
+      {blockedBy.map((item) => (
+        <BlockerName key={item.id} item={item} />
+      ))}
+    </span>
+  );
   return (
     <>
       <PanelRow label="Blocked by">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <MultiSelect
-            ariaLabel="Blocked by"
-            values={dependsOn}
-            options={candidates.map((c) => ({ value: c.id, label: c.label }))}
-            disabled={disabled}
-            placeholder="None"
-            chips={false}
-            buttonClassName={PANEL_VALUE} bare
-            onChange={onChange}
-          />
-          {blockedBy.length > 0 && <DependencyLinks items={blockedBy} onSelect={onOpen} />}
-        </div>
+        {disabled || options.length === 0 ? (
+          <PanelFact>{names}</PanelFact>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <MultiSelect
+              ariaLabel="Blocked by"
+              values={dependsOn}
+              options={options}
+              chips={false}
+              bare
+              buttonClassName={PANEL_FIELD}
+              renderTrigger={() => <PanelFieldValue add="Add blocker">{names}</PanelFieldValue>}
+              onChange={onChange}
+            />
+          </div>
+        )}
+        {blockedBy.length > 0 && (
+          <span className="relative z-10 flex shrink-0 flex-col">
+            {blockedBy.map((item) => (
+              <span key={item.id} className="flex h-7 items-center">
+                <IconButton label={`Open ${item.label}`} icon={ArrowUpRight} onClick={() => onOpen(item.id)} />
+              </span>
+            ))}
+          </span>
+        )}
       </PanelRow>
-      {blocking.length > 0 && (
-        <PanelRow label="Blocks">
-          <DependencyLinks items={blocking} onSelect={onOpen} />
-        </PanelRow>
-      )}
+      <PanelRow label="Blocks">
+        <PanelFact>
+          {blocks.length > 0 && (
+            <span className="flex min-w-0 flex-col items-start">
+              {blocks.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onOpen(item.id)}
+                  className="h-7 max-w-full truncate text-left hover:underline touch:h-[40px]"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </span>
+          )}
+        </PanelFact>
+      </PanelRow>
     </>
   );
+}
+
+/** The rows' items for a story or an epic, whose edges are only ids until its board knows them. */
+export function pickItems(candidates: readonly DependencyItem[], ids: readonly string[]): DependencyItem[] {
+  return ids.flatMap((id) => candidates.find((c) => c.id === id) ?? []);
 }

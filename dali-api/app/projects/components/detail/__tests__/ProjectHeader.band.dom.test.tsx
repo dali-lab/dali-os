@@ -7,7 +7,14 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/components/cover/GeneratedArt", () => ({ GeneratedArt: () => <div /> }));
 vi.mock("~/projects/components/ProjectCoverModal", () => ({ ProjectCoverModal: () => null }));
 vi.mock("~/projects/components/ProjectImageBanner", () => ({ ProjectImageBanner: () => <div /> }));
-vi.mock("~/projects/components/ProjectIconPicker", () => ({ ProjectIconPicker: () => null }));
+vi.mock("~/projects/components/ProjectIconPicker", () => ({ ProjectIconPicker: () => null, ProjectIconDialog: () => null }));
+const menuRows: string[] = [];
+vi.mock("~/components/shell/page-bar-slot", () => ({
+  PageBarMenuItems: ({ items }: { items: { label: string }[] }) => {
+    menuRows.splice(0, menuRows.length, ...items.map((i) => i.label));
+    return null;
+  },
+}));
 vi.mock("~/components/ProjectIcon", () => ({ ProjectIcon: () => null }));
 
 import { renderDom } from "~/test-utils/render";
@@ -33,15 +40,12 @@ const mount = (band: boolean, canEdit = false) =>
     <ProjectHeader project={project} partnerNames={[]} canEdit={canEdit} band={band} />,
   );
 
-const coverButtons = (root: HTMLElement) =>
-  [...root.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Change cover");
-
 describe("ProjectHeader band", () => {
   it("runs edge to edge with square corners under the top bar", () => {
     const header = mount(true).container.querySelector<HTMLElement>('[data-testid="project-band"]')!;
     for (const c of PANE_BLEED_TOP_CLASS.split(" ")) expect(header.classList.contains(c)).toBe(true);
     expect(header.className).not.toContain("rounded");
-    expect(header.className).toContain("p-6");
+    expect(header.className).toContain("lg:px-16");
   });
 
   it("cancels exactly the gutter the routed page adds", () => {
@@ -62,19 +66,13 @@ describe("ProjectHeader band", () => {
     expect(h1.querySelector("button")?.title).toBe(canEdit ? "Rename project" : undefined);
   });
 
-  it("shows the cover tile's Change cover on touch, still hover-only with a mouse", () => {
-    const tile = coverButtons(mount(true, true).container).find((b) => !b.className.includes("@2xl:hidden"))!;
-    expect(tile.className).toContain("opacity-0");
-    expect(tile.className).toContain("group-hover:opacity-100");
-    expect(tile.className).toContain("touch:opacity-100");
-  });
-
-  it("offers Change cover in the band on phones, where the cover tile is hidden", () => {
-    const phone = coverButtons(mount(true, true).container).find((b) => b.className.includes("@2xl:hidden"));
-    expect(phone).toBeDefined();
-  });
-
-  it("offers no Change cover to people who cannot edit", () => {
-    expect(coverButtons(mount(true, false).container)).toHaveLength(0);
+  it("offers Add icon and Change cover in the page menu, only to editors", () => {
+    menuRows.length = 0;
+    mount(true, false);
+    expect(menuRows).toEqual([]);
+    const { container } = mount(true, true);
+    expect(menuRows).toEqual(["Add icon", "Change cover"]);
+    expect(container.textContent).not.toContain("Add icon");
+    expect(container.textContent).not.toContain("Change cover");
   });
 });

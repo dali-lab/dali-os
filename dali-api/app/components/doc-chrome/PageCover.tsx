@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
 import { uploadEditorImage, IMAGE_UPLOAD_ACCEPT } from "~/components/doc";
+import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 
 // Notion-style page cover banner. Surfaces Page.coverImageUrl; uploads reuse
@@ -39,19 +40,11 @@ export function PageCover({
   if (!coverImageUrl && !editable) return null;
 
   if (!coverImageUrl) {
-    // Editable, no cover yet: the "Add cover" affordance is revealed via
-    // parent hover — this component just renders the button, the parent
-    // controls opacity via the hover-reveal row.
     return (
       <>
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={uploading}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-os-muted hover:bg-muted hover:text-foreground disabled:opacity-50"
-        >
-          <ImagePlus className="size-icon-sm" /> {uploading ? "Uploading…" : "Add cover"}
-        </button>
+        <Button variant="ghost" size="sm" onClick={() => inputRef.current?.click()} pending={uploading}>
+          Add cover
+        </Button>
         <input
           ref={inputRef}
           type="file"

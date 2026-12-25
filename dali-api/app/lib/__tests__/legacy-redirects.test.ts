@@ -53,8 +53,8 @@ const CASES: Case[] = [
   ["/hiring/analytics?cycleId=c%201&x=1", "/hiring/applications?cycle=c%201", 302],
   ["/hiring/analytics", "/hiring/applications", 302],
   ["/hiring/lead/internal-cycle/c1?tab=setup", "/hiring/lead/cycle/c1?tab=setup", 302],
-  ["/forms/responses/f1", "/forms/edit/f1?view=results", 302],
-  ["/forms/responses/f1?version=3&x=1", "/forms/edit/f1?view=results&version=3", 302],
+  ["/forms/responses/f1", "/forms/edit/f1?tab=summary", 302],
+  ["/forms/responses/f1?version=3&x=1", "/forms/edit/f1?tab=summary&version=3", 302],
 
   ["/projects/staffing?term=25F", "/core/staffing?term=25F", 302],
   ["/projects/intent-to-work", "/core/intent-to-work", 302],

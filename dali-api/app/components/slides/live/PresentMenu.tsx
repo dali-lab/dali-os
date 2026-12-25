@@ -4,7 +4,7 @@ import { Menu } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { useDesktopVersion } from "~/lib/desktop";
 import { cn } from "~/lib/cn";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { deckUrl, presenterUrl, presentUrl } from "./urls";
 
 const SEGMENT = buttonClasses("primary", "md");
@@ -35,6 +35,14 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
     }
   };
 
+  if (!currentSlideId) {
+    return (
+      <Button variant="secondary" disabledReason="Add a slide to present this deck">
+        <Presentation className="size-icon" aria-hidden />
+        Present
+      </Button>
+    );
+  }
   return (
     <div className="inline-flex items-center">
       <button

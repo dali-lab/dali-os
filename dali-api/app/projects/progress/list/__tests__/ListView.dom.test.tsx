@@ -69,14 +69,14 @@ let container: HTMLDivElement;
 let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks, boardOptions = options) {
+async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks, boardOptions = options, board = data) {
   const router = createMemoryRouter(
     [
       {
         path: "/",
         element: (
           <ToastProvider>
-            <ProgressTab data={data} tasks={boardTasks} options={boardOptions} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
+            <ProgressTab data={board} tasks={boardTasks} options={boardOptions} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
           </ToastProvider>
         ),
       },
@@ -188,6 +188,15 @@ describe("ListView", () => {
   it("shows the default columns with Epic off and Task always present", async () => {
     await render();
     expect(headers()).toEqual(["", "Task", "Story", "Status", "Sprint", "Deadline", "Owner", "Moved count"]);
+  });
+
+  it("leaves Moved count out when nothing moved", async () => {
+    const still = {
+      ...data,
+      taskFields: Object.fromEntries(Object.entries(data.taskFields).map(([id, f]) => [id, { ...f, carryCount: 0 }])),
+    };
+    await render("/?view=list", true, tasks, options, still);
+    expect(headers()).not.toContain("Moved count");
   });
 
   it("tags the story and epic cells of a task whose epic is archived", async () => {

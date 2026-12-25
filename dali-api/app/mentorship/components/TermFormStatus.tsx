@@ -80,13 +80,13 @@ export function FormStateBadge({ done, label, size = "md" }: { done: boolean; la
         className={cn(
           "flex shrink-0 items-center justify-center rounded-full",
           size === "sm" ? "h-3 w-3" : "h-4 w-4",
-          done ? "bg-os-green" : "bg-white ring-1 ring-border",
+          done ? "bg-os-green text-card" : "bg-card text-muted-foreground ring-1 ring-border",
         )}
       >
         {done ? (
-          <Check className={size === "sm" ? "size-icon-sm text-black/70" : "size-icon-sm text-black/70"} strokeWidth={3} />
+          <Check className="size-icon-sm" strokeWidth={3} />
         ) : (
-          <X className={size === "sm" ? "size-icon-sm text-black/50" : "size-icon-sm text-black/50"} strokeWidth={3} />
+          <X className="size-icon-sm" strokeWidth={3} />
         )}
       </span>
       <span className="sr-only">{label}, {done ? "submitted" : "not submitted"}</span>

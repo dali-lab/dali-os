@@ -310,8 +310,8 @@ export function DomainsSegment({
           <>
             <DomainChips items={derived} muted />
             <p className="text-xs text-muted-foreground mt-2">
-              Derived from current bids and assignments — no domains have
-              been declared on the project yet.
+              From current bids and assignments. Nobody has set the project's
+              domains yet.
             </p>
           </>
         ) : (
@@ -375,7 +375,7 @@ function DomainsChipsEditor({
       </div>
       {derived.length > 0 && declaredCount === 0 && (
         <p className="text-xs text-muted-foreground">
-          No domains declared yet — current bids and assignments suggest:{" "}
+          No domains set yet. Current bids and assignments suggest:{" "}
           <span className="text-foreground">
             {derived.map((d) => d.name).join(", ")}
           </span>
@@ -438,7 +438,7 @@ export function TermsSegment({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground italic">
-            No terms yet{expected > 0 ? ` — ${expected} expected` : ""}.
+            No terms yet{expected > 0 ? `, ${expected} expected` : ""}.
           </p>
         )
       }
@@ -780,7 +780,7 @@ export function DetailsEditOs({
       <DetailEditRow icon={<Users className={ic} />} label="Team email group">
         <p className="text-sm text-foreground sm:text-right">
           {project.teamGroupEmail ?? (
-            <span className="text-os-muted">Not created yet — run staffing finalize.</span>
+            <span className="text-os-muted">Not created yet. It appears when staffing is finalized.</span>
           )}
         </p>
       </DetailEditRow>

@@ -87,7 +87,7 @@ export function ColumnScopeRow({
   const drop = useScopeDrop(scope.id, isDragging);
 
   const audienceChip = scope.scopeAudience ? (
-    <span className="shrink-0 text-xs tracking-wide text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity">
+    <span className="shrink-0 text-xs text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity">
       {scope.scopeAudience}
     </span>
   ) : null;

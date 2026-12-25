@@ -1,25 +1,21 @@
 import { Notice } from "~/components/ui/Notice";
-import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { ProjectsEmpty } from "~/projects/components/ProjectsEmptyStates";
 import { useMemo, useState } from "react";
 import {
-  Form,
-  Link,
   redirect,
   type ShouldRevalidateFunctionArgs,
   useActionData,
   useLoaderData,
-  useNavigate,
   useSearchParams,
 } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { Select } from "~/components/ui/floating";
 import type { Route } from "./+types/projects.hub";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, getUserRoles } from "~/lib/roles";
-import { termChoices } from "~/lib/terms.shared";
+import { ALL_TERMS } from "~/lib/terms.shared";
+import { TermPicker } from "~/components/TermPicker";
 import {
   captureProjectTemplate,
   instantiateProjectTemplate,
@@ -27,8 +23,6 @@ import {
 import { prisma } from "~/lib/db.server";
 import { memberActor, withEvents } from "~/lib/events/emit.server";
 import { insertProject } from "~/projects/lib/project-create.server";
-import { CoverThumb } from "~/components/cover/CoverThumb";
-import { parseCover } from "~/components/cover/CoverPattern";
 import { resolveProjectCover, resolveProjectCoverThumb } from "~/projects/lib/project-cover.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { timed } from "~/lib/server-timing";
@@ -41,65 +35,33 @@ import {
   provisionRequestFromForm,
   type ProvisionTargets,
 } from "~/lib/infra/provision.server";
-import { NewProjectInfraFields } from "~/projects/components/NewProjectInfraFields";
-import { useViewPreference } from "~/components/ViewToggle";
+import { NewProjectDialog } from "~/projects/components/NewProjectDialog";
 import { Button } from "~/components/ui/Button";
-import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
-import { OsProjectCard, OsStatusTag, PublicPill } from "~/projects/components/OsProjectCard";
-import { ProjectIcon } from "~/components/ProjectIcon";
-import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
-import { CalendarRange, CircleDot, Globe, Handshake, Plus } from "lucide-react";
-import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
-import { modalCardClass } from "~/components/os-chrome";
-import { TextArea } from "~/components/ui/TextArea";
-import { TextInput } from "~/components/ui/TextInput";
+import { OsProjectCard } from "~/projects/components/OsProjectCard";
+import { CircleDot, Globe, Handshake, Plus } from "lucide-react";
 import {
   ColumnFilters,
   useColumnFilters,
   type FilterColumn,
 } from "~/projects/components/ColumnFilters";
-import type { ColumnFilter } from "~/projects/lib/submission-filters";
+import { clearFilterColumn, filterValues, type ColumnFilter } from "~/projects/lib/submission-filters";
 import {
   SHOWCASE_FILTER_NONE,
   type ShowcaseStatusValue,
 } from "../lib/showcase-filter";
 
-export const handle = {
-};
-
 export const meta: Route.MetaFunction = () => [{ title: "Projects · DALI OS" }];
 
 type ProjectStatus = "Active" | "Paused" | "Archived";
 
-// The filter bar's columns (the People page's advanced filter). "Not written
-// up" is the website column's value for a project with no showcase row at all:
-// "which projects has nobody written up yet" is the question that column gets
-// asked most.
-function filterColumns(
-  terms: readonly { code: string }[],
-  currentTermCode: string | null,
-): FilterColumn[] {
-  return [
-    { key: "status", label: "Status", icon: CircleDot },
-    // A project matches a term when it's anywhere in the ProjectTerm set — a
-    // project may span several terms. Status is deliberately a separate column:
-    // most of the lab's history is Archived, so folding it into Term made past
-    // terms read as empty.
-    {
-      key: "term",
-      label: "Term",
-      scope: true,
-      icon: CalendarRange,
-      order: termChoices(
-        terms.map((t) => ({ id: t.code, code: t.code, isCurrent: t.code === currentTermCode })),
-        { includeAll: false },
-      ).map((o) => o.value),
-      optionLabel: (code) => (code === currentTermCode ? `${code} (current)` : code),
-    },
-    { key: "website", label: "Website", icon: Globe },
-    { key: "partner", label: "Partner", icon: Handshake },
-  ];
-}
+// A project matches a term when it ran in it. The term has a picker of its own,
+// so its column is only for matching.
+const COLUMNS: FilterColumn[] = [
+  { key: "status", label: "Status", icon: CircleDot },
+  { key: "term", label: "Term", scope: true },
+  { key: "website", label: "Website", icon: Globe },
+  { key: "partner", label: "Partner", icon: Handshake },
+];
 
 const NO_SHOWCASE_LABEL = "Not written up";
 
@@ -357,7 +319,6 @@ export default function ProjectsListPage() {
     currentTermCode,
     partnerOrgs,
     canEdit,
-    canStaff,
     projectTemplates,
     provisionTargets,
   } = useLoaderData<typeof loader>();
@@ -367,13 +328,7 @@ export default function ProjectsListPage() {
   // create modal prefilled with that project template.
   const presetTemplateId = searchParams.get("new") ?? "";
   const [creating, setCreating] = useState(() => canEdit && presetTemplateId !== "");
-  const [newIconEmoji, setNewIconEmoji] = useState<string | null>(null);
-  const startCreating = () => {
-    setNewIconEmoji(null);
-    setCreating(true);
-  };
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
-  const [view, setView] = useViewPreference("dali:view:projects", "list");
 
   // An old ?public= link (from the Drive templates gallery era of this filter)
   // opens with the matching Website filter already in the builder; an unknown
@@ -387,7 +342,6 @@ export default function ProjectsListPage() {
     ...(currentTermCode ? [{ columnKey: "term", values: [currentTermCode] }] : []),
     ...(linkedWebsite ? [{ columnKey: "website", values: [linkedWebsite] }] : []),
   ];
-  const columns = useMemo(() => filterColumns(terms, currentTermCode), [terms, currentTermCode]);
 
   const filterRows = useMemo(
     () =>
@@ -403,7 +357,19 @@ export default function ProjectsListPage() {
     [rows],
   );
 
-  const columnFilters = useColumnFilters(columns, initialFilters, { inUrl: true });
+  const columnFilters = useColumnFilters(COLUMNS, initialFilters, { inUrl: true });
+  const termOptions = useMemo(
+    () => terms.map((t) => ({ ...t, isCurrent: t.code === currentTermCode })),
+    [terms, currentTermCode],
+  );
+  const pickedTerm = filterValues(columnFilters.filters, "term")[0];
+  const setTerm = (termId: string) => {
+    const code = terms.find((t) => t.id === termId)?.code;
+    columnFilters.setFilters([
+      ...clearFilterColumn(columnFilters.filters, "term"),
+      ...(code ? [{ columnKey: "term", values: [code] }] : []),
+    ]);
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -426,118 +392,35 @@ export default function ProjectsListPage() {
         </Notice>
       )}
 
-      <Modal
-        open={creating && canEdit}
-        onClose={() => {
-          setNewIconEmoji(null);
-          setCreating(false);
-        }}
-        labelledBy="new-project-title"
-        containerClassName={modalCardClass("large")}
-      >
-        <ModalHeader
-          titleId="new-project-title"
-          title="New project"
-          onClose={() => {
-            setNewIconEmoji(null);
-            setCreating(false);
-          }}
+      {creating && canEdit && (
+        <NewProjectDialog
+          terms={termOptions}
+          partnerOrgs={partnerOrgs}
+          templates={projectTemplates}
+          presetTemplateId={presetTemplateId}
+          provisionTargets={provisionTargets}
+          onClose={() => setCreating(false)}
         />
-        <Form method="post" onSubmit={() => setCreating(false)} className="flex flex-col gap-3">
-          <input type="hidden" name="iconEmoji" value={newIconEmoji ?? ""} />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-xs sm:col-span-2">
-              <span className="text-muted-foreground">
-                Name<span className="text-destructive"> *</span>
-              </span>
-              <div className="flex items-center gap-2">
-                <ProjectIconPicker iconEmoji={newIconEmoji} editing onChange={setNewIconEmoji} />
-                <TextInput size="sm" name="name" autoFocus required placeholder="Project name" className="flex-1" />
-              </div>
-            </label>
-            <label className="flex flex-col gap-1 text-xs sm:col-span-2">
-              <span className="text-muted-foreground">Description</span>
-              <TextArea
-                size="sm"
-                name="description"
-                rows={2}
-                placeholder="Short blurb shown at the top of the project page."
-              />
-            </label>
-            {projectTemplates.length > 0 && (
-              <label className="flex flex-col gap-1 text-xs sm:col-span-2">
-                <span className="text-muted-foreground">Start from template (optional)</span>
-                <Select
-                  name="fromTemplateId"
-                  defaultValue={presetTemplateId}
-                  placeholder="Blank project"
-                  options={[
-                    { value: "", label: "Blank project" },
-                    ...projectTemplates.map((t) => ({
-                      value: t.id,
-                      label: `${t.iconEmoji ? `${t.iconEmoji} ` : ""}${t.name}`,
-                    })),
-                  ]}
-                />
-                <span className="text-xs text-muted-foreground">
-                  Copies the template's epics, sprints, and tasks into the new project.
-                </span>
-              </label>
-            )}
-            <label className="flex flex-col gap-1 text-xs">
-              <span className="text-muted-foreground">Status</span>
-              <Select
-                name="status"
-                defaultValue="Active"
-                options={[
-                  { value: "Active", label: "Active" },
-                  { value: "Paused", label: "Paused" },
-                  { value: "Archived", label: "Archived" },
-                ]}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs">
-              <span className="text-muted-foreground">Start term</span>
-              <Select
-                name="firstTermId"
-                defaultValue=""
-                placeholder="No start term"
-                options={[
-                  { value: "", label: "No start term" },
-                  ...terms.map((t) => ({ value: t.id, label: t.code })),
-                ]}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs sm:col-span-2">
-              <span className="text-muted-foreground">Partner (optional)</span>
-              <Select
-                name="partnerOrgId"
-                defaultValue=""
-                placeholder="No partner"
-                options={[
-                  { value: "", label: "No partner" },
-                  ...partnerOrgs.map((p) => ({ value: p.id, label: p.name })),
-                ]}
-              />
-            </label>
-          </div>
-          {provisionTargets && <NewProjectInfraFields targets={provisionTargets} />}
-          <ModalFooter
-            onCancel={() => {
-              setNewIconEmoji(null);
-              setCreating(false);
-            }}
-          >
-            <Button variant="primary" type="submit">
-              Create
-            </Button>
-          </ModalFooter>
-        </Form>
-      </Modal>
+      )}
 
       <ColumnFilters
-        search={{ value: query, onChange: setQuery, placeholder: "Search by project or partner name" }}
-        columns={columns}
+        search={{ value: query, onChange: setQuery, placeholder: "Search projects" }}
+        lead={
+          <TermPicker
+            terms={termOptions}
+            selected={terms.find((t) => t.code === pickedTerm)?.id ?? ALL_TERMS}
+            onChange={setTerm}
+          />
+        }
+        end={
+          canEdit && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus className="size-icon-sm" aria-hidden />
+              New project
+            </Button>
+          )
+        }
+        columns={COLUMNS.filter((c) => c.key !== "term")}
         rows={filterRows}
         filters={columnFilters.filters}
         onChange={columnFilters.setFilters}
@@ -545,183 +428,29 @@ export default function ProjectsListPage() {
         noun={["project", "projects"]}
       />
 
-      {filtered.length === 0 && !(rows.length === 0 && canEdit) ? (
+      {filtered.length === 0 ? (
         <ProjectsEmpty
           searching={Boolean(query)}
           filtered={columnFilters.active.length > 0 && rows.length > 0}
+          onNew={canEdit ? () => setCreating(true) : undefined}
           onClearFilters={() => {
             setQuery("");
             columnFilters.setFilters([]);
           }}
         />
       ) : (
-        <ProjectsCards rows={filtered} onNew={canEdit ? startCreating : undefined} />
+        <ProjectsCards rows={filtered} />
       )}
     </div>
   );
 }
 
-function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
-  const navigate = useNavigate();
-  const open = (p: ProjectRow) => {
-    const url = `/projects/${p.id}`;
-    navigate(url);
-  };
+function ProjectsCards({ rows }: { rows: ProjectRow[] }) {
   return (
-    <Table minWidth={640}>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Status</th>
-            <th>Partners</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr
-              key={p.id}
-              onClick={() => open(p)}
-              className="cursor-pointer"
-            >
-              <td>
-                <div className="flex items-center gap-3 min-w-0">
-                  <ProjectThumb project={p} />
-                  <ProjectIcon iconEmoji={p.iconEmoji} />
-                  {/* A real anchor so cmd/ctrl/middle-click opens a browser
-                      tab; a plain click defers to the row's embed-aware
-                      handler (same behavior as clicking anywhere else). */}
-                  <Link
-                    to={`/projects/${p.id}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-                      e.preventDefault();
-                      open(p);
-                    }}
-                    className="text-foreground truncate hover:underline"
-                  >
-                    {p.name}
-                  </Link>
-                </div>
-              </td>
-              <td>
-                <div className="flex items-center gap-1.5">
-                  <OsStatusTag status={p.status} />
-                  <PublicPill status={p.showcaseStatus} />
-                </div>
-              </td>
-              <td className="text-muted-foreground">
-                {p.partners.length > 0 ? p.partners.map((pp) => pp.name).join(", ") : "—"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-  );
-}
-
-function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void }) {
-  return (
-    // auto-fill rather than fixed columns: the design's cards hold their
-    // 280px minimum and the row simply fits fewer of them as the pane
-    // narrows beside an open side panel. No width
-    // cap on the grid — one left the cards short of the pane's right edge on
-    // a wide window, with the filter row above still running full width.
     <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
       {rows.map((p) => (
         <OsProjectCard key={p.id} project={p} lazy />
       ))}
-      {onNew && (
-        <button
-          type="button"
-          onClick={onNew}
-          className="flex min-h-[290px] flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed border-border bg-transparent text-muted-foreground transition-colors hover:border-os-container-hi hover:bg-os-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Plus className="size-icon-xl" aria-hidden />
-          <span className="text-sm font-medium">New project</span>
-        </button>
-      )}
     </div>
   );
 }
-
-function ProjectCard({ project }: { project: ProjectRow }) {
-  return (
-    <Link
-      to={`/projects/${project.id}`}
-      className="border border-border rounded-md bg-card flex flex-col gap-2 overflow-hidden hover:bg-muted/10 transition-colors"
-    >
-      <ProjectCoverImage
-        name={project.name}
-        imageUrl={project.imageUrl}
-        thumbUrl={project.thumbUrl}
-        lazy
-        className="w-full h-28 object-cover border-b border-border"
-        placeholderClassName="w-full h-28"
-      />
-      <div className="flex flex-col gap-2 p-3">
-      <div className="flex items-start justify-between gap-2">
-        <span className="flex items-center gap-1.5 min-w-0 font-semibold text-foreground">
-          <ProjectIcon iconEmoji={project.iconEmoji} />
-          <span className="truncate">{project.name}</span>
-        </span>
-        <div className="flex items-center gap-1.5 flex-shrink-0">
-          <OsStatusTag status={project.status} />
-          <PublicPill status={project.showcaseStatus} />
-        </div>
-      </div>
-      {project.firstTermCode && (
-        <div className="text-xs text-muted-foreground">Start term {project.firstTermCode}</div>
-      )}
-      {project.partners.length === 0 ? (
-        <div className="text-xs text-muted-foreground">No partners</div>
-      ) : (
-        <div className="flex flex-wrap gap-2 mt-1">
-          {project.partners.map((p) => (
-            <PartnerChip key={p.name} partner={p} />
-          ))}
-        </div>
-      )}
-      </div>
-    </Link>
-  );
-}
-
-// Row thumbnail for the list view. Falls back to the project's initial so the
-// name column stays aligned whether or not an image is set — same shape as the
-// partners hub's OrgAvatar, but object-cover since these are photos, not logos.
-function ProjectThumb({
-  project,
-}: {
-  project: Pick<ProjectRow, "name" | "imageUrl">;
-}) {
-  if (parseCover(project.imageUrl)) {
-    return <CoverThumb url={project.imageUrl!} className="h-8 w-8 flex-shrink-0 rounded-lg" />;
-  }
-  if (project.imageUrl) {
-    return (
-      <img
-        src={project.imageUrl}
-        alt=""
-        className="w-8 h-8 rounded-lg object-cover bg-background border border-border flex-shrink-0"
-      />
-    );
-  }
-  return (
-    <div className="w-8 h-8 rounded-lg bg-os-well text-foreground flex items-center justify-center text-xs font-bold flex-shrink-0">
-      {project.name.slice(0, 1)}
-    </div>
-  );
-}
-
-function PartnerChip({ partner }: { partner: ProjectPartnerOut }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs rounded-md bg-muted text-foreground">
-      {partner.logoUrl && (
-        <img src={partner.logoUrl} alt="" className="w-3.5 h-3.5 rounded-md object-contain" />
-      )}
-      {partner.name}
-    </span>
-  );
-}
-

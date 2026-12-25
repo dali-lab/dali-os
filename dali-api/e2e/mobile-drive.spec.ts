@@ -143,7 +143,7 @@ test.describe('Drive on phones @mobile', () => {
     await expect(deskActions).toBeAttached({ timeout: 90_000 });
     expect(await deskActions.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');
     await expect(desk.getByTestId('drive-sort-modified')).toBeVisible();
-    await expect(desk.getByTestId('drive-select-mode')).toBeHidden();
+    await expect(desk.getByTestId('drive-select-mode')).toBeVisible();
     const deskCols = await desk.getByTestId('drive-list-header').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
     expect(deskCols).toBe(4);
     await desk.context().close();
@@ -193,7 +193,7 @@ test.describe('Drive on phones @mobile', () => {
     await expect(page.getByTestId('drive-columns')).toHaveCount(0);
   });
 
-  test('Trash shows Restore and Delete on touch, inside the dialog', async ({ page }) => {
+  test('Trash shows Restore on touch, with Delete for good in the row menu', async ({ page }) => {
     const { folderId, docIds } = await createFolderWithDocs(page, 1);
     await openFolder(page, folderId, docIds[0]);
     await page.getByTestId(`drive-item-actions-${docIds[0]}`).tap();
@@ -202,14 +202,16 @@ test.describe('Drive on phones @mobile', () => {
     if (await confirm.isVisible().catch(() => false)) await confirm.tap();
     await expect(page.getByTestId(`drive-item-doc-${docIds[0]}`)).toHaveCount(0, { timeout: 30_000 });
 
-    await page.getByTestId('drive-more-menu').tap();
-    await page.getByTestId('drive-trash-button').tap();
-    const dialog = page.getByRole('dialog');
-    const restore = dialog.getByRole('button', { name: 'Restore' }).first();
+    await page.goto('/drive?scope=trash');
+    const trash = page.getByTestId('drive-trash');
+    await expect(trash).toBeVisible({ timeout: 90_000 });
+    await assertNoHorizontalOverflow(page, { label: 'trash' });
+    const restore = trash.getByRole('button', { name: 'Restore' }).first();
     await expectVisibleOnTouch(restore, 'restore');
     await expectTouchTarget(restore, 40, 'restore');
     await expectInViewport(page, restore, 'restore');
-    await expectInViewport(page, dialog.getByRole('button', { name: 'Delete' }).first(), 'delete permanently');
+    await trash.getByRole('button', { name: /^Actions for/ }).first().tap();
+    await expectInViewport(page, page.getByRole('menuitem', { name: 'Delete for good' }), 'delete for good');
   });
 
   test('the move picker gives each subfolder a finger-sized open button', async ({ page }) => {

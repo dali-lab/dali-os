@@ -36,6 +36,7 @@ vi.mock("~/components/sharing/ShareDialog", () => ({
 
 const { default: WhiteboardImpl } = await import("./WhiteboardImpl");
 const { PageBarSlotProvider, usePageBarTargetSetters } = await import("~/components/shell/page-bar-slot");
+const { OverflowMenu } = await import("~/components/shell/OverflowMenu");
 const { DialogProvider } = await import("~/components/ui/dialog");
 const { PageBarTrail } = await import("~/components/Breadcrumbs");
 const { ToastProvider } = await import("~/components/ui/toast");
@@ -48,7 +49,7 @@ let root: Root;
 
 function Bar() {
   const { actionsRef } = usePageBarTargetSetters();
-  return createElement("div", null, createElement(PageBarTrail, { crumbs }), createElement("div", { "data-testid": "actions", ref: actionsRef }));
+  return createElement("div", null, createElement(PageBarTrail, { crumbs }), createElement("div", { "data-testid": "actions", ref: actionsRef }), createElement(OverflowMenu));
 }
 
 
@@ -136,18 +137,24 @@ afterEach(() => {
 describe("WhiteboardImpl page bar", () => {
   it("puts Full screen and Share in the actions slot, not on the canvas", async () => {
     await mount();
-    expect([...actions().querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Full screen", "Share"]);
+    expect([...actions().querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Full screen", "Share"]);
     expect(container.querySelector("[data-testid=canvas] [aria-label='Full screen']")).toBeNull();
   });
 
   it("leaves Share out without manage access", async () => {
     await mount({ canManageAccess: false });
-    expect([...actions().querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Full screen"]);
+    expect([...actions().querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Full screen"]);
+  });
+
+  it("has the menu every Drive item has", async () => {
+    await mount();
+    await act(async () => container.querySelector<HTMLElement>("[aria-label='More actions']")!.click());
+    expect([...document.body.querySelectorAll("[role='menuitem']")].map((r) => r.textContent)).toEqual(["Duplicate", "Move to…", "Show in Drive", "Delete whiteboard"]);
   });
 
   it("opens the share dialog", async () => {
     await mount();
-    await act(async () => actions().querySelector<HTMLElement>("[aria-label='Share']")!.click());
+    await act(async () => [...actions().querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Share")!.click());
     expect(document.body.querySelector("[data-testid=share-dialog]")).not.toBeNull();
   });
 

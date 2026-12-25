@@ -2146,11 +2146,20 @@ describe("DriveBrowser on touch", () => {
     expect(isSelected("d1")).toBe(true);
   });
 
+  it("offers Select to a mouse too, where a click then picks instead of replacing the selection", async () => {
+    await mount({ view: "list" });
+    await click(byTestId("drive-select-mode"));
+    for (const id of ["d1", "d2"]) {
+      await pointerDown(row("doc", id), "mouse");
+      await plainClick(row("doc", id));
+    }
+    expect(bar()?.textContent).toContain("2 selected");
+  });
+
   it("Select mode turns taps into a multi-selection with the bulk bar, and Done clears it", async () => {
     await mount({ view: "list" });
     const selectBtn = byTestId("drive-select-mode");
     expect(selectBtn.textContent).toBe("Select");
-    expect(selectBtn.parentElement!.className).toContain("hidden touch:inline-flex");
     await click(selectBtn);
     expect(selectBtn.textContent).toBe("Done");
     await tap(row("doc", "d1"));

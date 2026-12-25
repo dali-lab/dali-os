@@ -93,6 +93,22 @@ describe("forms.edit loader projects for leaving out of a Database list", () => 
   });
 });
 
+describe("forms.edit old tab addresses", () => {
+  it("sends one on to the tab's own address with its search and filters", async () => {
+    const req = new Request("http://os.test/forms/edit/f1?view=results&show=responses&version=2&q=ada");
+    const res = (await loader({ request: req, params: { formId: "f1" } } as never)) as Response;
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/forms/edit/f1?version=2&q=ada&tab=responses");
+  });
+
+  it("never does so for someone who can't open the form", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(false);
+    const req = new Request("http://os.test/forms/edit/f1?view=results");
+    const res = (await loader({ request: req, params: { formId: "f1" } } as never)) as Response;
+    expect(res.headers.get("location")).not.toContain("/forms/edit/");
+  });
+});
+
 describe("forms.edit loader results paging", () => {
   it("passes page, search and slot to the responses loader", async () => {
     vi.mocked(loadFormForEdit).mockResolvedValue({
@@ -103,7 +119,7 @@ describe("forms.edit loader results paging", () => {
       responseColumns: [{ id: "member:termsInLab" }],
     } as never);
     vi.mocked(loadVersionResponses).mockResolvedValue({ versionId: "v2" } as never);
-    const req = new Request("http://os.test/forms/edit/f1?view=results&version=2&show=responses&page=3&q=ada&slot=Tue");
+    const req = new Request("http://os.test/forms/edit/f1?tab=responses&version=2&page=3&q=ada&slot=Tue");
     await loader({ request: req, params: { formId: "f1" } } as never);
     expect(loadVersionResponses).toHaveBeenCalledWith("f1", "v2", {
       page: 3,
@@ -123,7 +139,7 @@ describe("forms.edit loader results paging", () => {
       workspaceType: "Project",
       responseColumns: [],
     } as never);
-    const req = new Request("http://os.test/forms/edit/f1?view=results&show=responses&page=-4");
+    const req = new Request("http://os.test/forms/edit/f1?tab=responses&page=-4");
     await loader({ request: req, params: { formId: "f1" } } as never);
     expect(loadVersionResponses).toHaveBeenCalledWith("f1", "v2", {
       page: 1,
@@ -145,7 +161,7 @@ describe("forms.edit saved response columns", () => {
       workspaceType: "Project",
       responseColumns,
     } as never);
-  const resultsReq = new Request("http://os.test/forms/edit/f1?view=results&show=responses&member=projectHistory");
+  const resultsReq = new Request("http://os.test/forms/edit/f1?tab=responses&member=projectHistory");
 
   it("loads the form's saved columns and ignores the URL", async () => {
     withVersion([{ id: "member:hiredRoles" }, { id: "q1", label: "Role" }]);
@@ -391,7 +407,7 @@ describe("forms.edit action delete-form-response", () => {
 });
 
 describe("forms.edit tracker", () => {
-  const resultsRequest = new Request("http://os.test/forms/edit/f1?view=results&version=1");
+  const resultsRequest = new Request("http://os.test/forms/edit/f1?tab=summary&version=1");
   const withVersion = () =>
     vi.mocked(loadFormForEdit).mockResolvedValue({
       id: "f1",
@@ -509,7 +525,7 @@ describe("forms.edit summary", () => {
   });
 
   it("loads the summary, not the table, on Results", async () => {
-    const data = await call("view=results&version=1&slot=level-up");
+    const data = await call("tab=summary&version=1&slot=level-up");
     expect(loadVersionSummary).toHaveBeenCalledWith("f1", version, { slot: "level-up", answers: [] });
     expect(loadVersionResponses).not.toHaveBeenCalled();
     expect(data.summary).toEqual({ versionId: "v1" });
@@ -517,7 +533,7 @@ describe("forms.edit summary", () => {
   });
 
   it("passes the answer filters to the summary, dropping unusable ones", async () => {
-    await call("view=results&version=1&a=a:is:Yes&a=f:answered&a=gone:blank");
+    await call("tab=summary&version=1&a=a:is:Yes&a=f:answered&a=gone:blank");
     expect(loadVersionSummary).toHaveBeenCalledWith("f1", version, {
       slot: "",
       answers: [{ key: "a", kind: "is", values: ["Yes"] }],
@@ -525,7 +541,7 @@ describe("forms.edit summary", () => {
   });
 
   it("passes the answer filters and the version's questions to the table", async () => {
-    await call("view=results&version=1&show=responses&q=ada&a=a:blank");
+    await call("tab=responses&version=1&q=ada&a=a:blank");
     expect(loadVersionResponses).toHaveBeenCalledWith("f1", "v1", {
       page: 1,
       q: "ada",
@@ -537,7 +553,7 @@ describe("forms.edit summary", () => {
   });
 
   it("loads the table, not the summary, on the Responses view", async () => {
-    const data = await call("view=results&version=1&show=responses");
+    const data = await call("tab=responses&version=1");
     expect(loadVersionResponses).toHaveBeenCalled();
     expect(loadVersionSummary).not.toHaveBeenCalled();
     expect(data.summary).toBeNull();
@@ -551,7 +567,7 @@ describe("forms.edit summary", () => {
   it("sends a caller who cannot build the form away before loading anything", async () => {
     vi.mocked(canBuildForm).mockResolvedValue(false);
     vi.mocked(canSeeForm).mockResolvedValue(false);
-    await call("view=results&version=1");
+    await call("tab=summary&version=1");
     expect(loadVersionSummary).not.toHaveBeenCalled();
   });
 });

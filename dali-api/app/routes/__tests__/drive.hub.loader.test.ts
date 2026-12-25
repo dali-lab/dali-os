@@ -233,3 +233,12 @@ describe("drive hub loader", () => {
     await pending;
   });
 });
+
+describe("places that are not drives", () => {
+  it("lets Past and Trash load from their address, and sends an unknown one to Drive Home", async () => {
+    await expect(run("http://localhost/drive?scope=trash")).resolves.toBeDefined();
+    await expect(run("http://localhost/drive?scope=past")).resolves.toBeDefined();
+    const res = await thrown(run("http://localhost/drive?scope=me"));
+    expect(res.headers.get("Location")).toBe("/drive");
+  });
+});

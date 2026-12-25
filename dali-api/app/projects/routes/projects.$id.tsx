@@ -208,6 +208,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
 
       <PageTabRow
         label="Project sections"
+        className="max-sm:[&_[data-slot=tabs]_svg]:hidden"
         tabs={OS_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
           label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
           icon: OS_TAB_ICONS[t],

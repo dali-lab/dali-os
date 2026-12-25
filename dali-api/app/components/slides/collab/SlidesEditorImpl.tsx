@@ -1,3 +1,4 @@
+import { Spinner } from "~/components/ui/Spinner";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import "@blocknote/shadcn/style.css";
 import "~/components/doc/theme.css";
@@ -9,7 +10,6 @@ import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import { PageBarMenuItems, PageBarPortal, PageBarTitle, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
-import { DeckPdfMenuItems } from "./PdfMenuItems";
 import { deckPdfUrl } from "~/components/slides/live/urls";
 import { Upload } from "lucide-react";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
@@ -50,6 +50,7 @@ import type { RenderSlide } from "~/components/slides/deck/snapshot";
 import { layoutById } from "~/components/slides/deck/layouts";
 import { DECK_VERSION } from "~/components/slides/deck/model";
 import { appendSlides } from "~/components/slides/pptx/import-apply";
+import { ItemMenu } from "~/components/drive/ItemMenu";
 import { DeckDownloadItems, pptxDownloadHref } from "~/components/slides/pptx/DeckDownloadItems";
 import { takeImport } from "~/components/slides/pptx/pending-import";
 import { usePptxImport } from "~/components/slides/pptx/usePptxImport";
@@ -114,7 +115,7 @@ function usePageSaver(pageId: string) {
   );
 }
 
-function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canModerateComments, canManageAccess, workspaceType, collab, link, actionsSlot }: SlidesEditorProps) {
+function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canModerateComments, canManageAccess, workspaceType, workspaceId, collab, link, actionsSlot }: SlidesEditorProps) {
   const toast = useToast();
   const dialog = useDialog();
   const confirmDeleteSlides = (count: number) =>
@@ -544,8 +545,12 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
         onRename={(name) => savePage({ title: name })}
         onIconChange={(next) => (setEmoji(next), void savePage({ iconEmoji: next }))}
       />
-      <DeckPdfMenuItems pageId={pageId} canExportNotes={canEdit} />
-      <DeckDownloadItems pageId={pageId} />
+      <ItemMenu
+        item={{ id: pageId, title, type: "doc", workspaceType, workspaceId }}
+        noun="deck"
+        canManage={canManageAccess}
+        copyKind="Slides"
+      />
       {editable && (
         <PageBarMenuItems
           items={[
@@ -563,6 +568,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
           ]}
         />
       )}
+      <DeckDownloadItems pageId={pageId} canExportNotes={canEdit} />
       <PageBarPortal slot="status">
         <SaveStatus state={syncState} title={syncState === "offline" ? "Changes will sync when you reconnect." : undefined} />
       </PageBarPortal>
@@ -595,7 +601,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
     return (
       <>
         {pageBar}
-        <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground">Loading deck…</div>
+        <div className="flex min-h-0 flex-1 items-center justify-center"><Spinner label="Loading the deck" size="lg" /></div>
       </>
     );
   }

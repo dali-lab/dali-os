@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { PANEL_FIELD, PanelFact } from "~/components/PanelField";
+import { Skeleton, SkeletonText } from "~/components/ui/Skeleton";
 import { Select } from "~/components/ui/floating";
 import { type BoardStoryOwner, type TaskStatus } from "~/projects/lib/task-board";
 import type { ChecklistItem } from "~/projects/lib/task-checklist";
@@ -17,18 +17,23 @@ import {
   CommentThread,
   MetricField,
   OwnerField,
-  PANEL_VALUE,
+  checklistCount,
+  PanelAdd,
   PanelEyebrow,
+  PanelListRow,
   PanelRow,
   PanelSection,
+  PanelTrigger,
+  ProgressFact,
   TextAreaField,
   TitleField,
 } from "./fields";
 import { STORY_TEMPLATE, notesToSave, previousFields, sprintSpan, taskProgress, type ArchivedBy } from "./model";
 import { epicOptions } from "./parent";
 import type { StoryPanelProps } from "./props";
-import { StatusText } from "../PropertyChip";
-import { DependencyRows } from "./DependencyRows";
+import { TaskStatusPill } from "../PropertyChip";
+import { DependencyRows, pickItems } from "./DependencyRows";
+import { SprintsField } from "./SprintsField";
 import { StatusOverride } from "./StatusOverride";
 
 type StoryField = "doneWhen" | "successMetric";
@@ -42,6 +47,8 @@ type StoryDetail = {
   epicTitle: string;
   dependsOn?: string[];
   blocks?: string[];
+  startsAt?: string | null;
+  endsAt?: string | null;
   successMetric?: string | null;
   owner?: BoardStoryOwner | null;
   archivedAt?: string | null;
@@ -105,6 +112,9 @@ export function StoryPanel({ id }: StoryPanelProps) {
   const epicId = detail?.epicId ?? story.epicId;
   const archivedParent =
     !!story.archived || !!detail?.archivedAt || !!options.epics.find((e) => e.id === epicId)?.archived;
+  const siblings = options.stories
+    .filter((s) => s.id !== id && s.epicId === epicId && !s.archived)
+    .map((s) => ({ id: s.id, label: s.title, status: data.rollups.stories[s.id]?.effective ?? ("Backlog" as const) }));
   const setArchived = (archived: boolean) =>
     patch(
       { archived },
@@ -120,28 +130,12 @@ export function StoryPanel({ id }: StoryPanelProps) {
       {managed && detail?.archivedAt && (
         <ArchivedBanner kind="story" archivedAt={detail.archivedAt} archivedBy={detail.archivedBy} canRestore={canEdit} onRestore={() => void setArchived(false)} />
       )}
-      {managed && (
-        <PanelRow label="Epic">
-          <Select
-            ariaLabel="Epic"
-            value={epicId}
-            disabled={!editable || !detail}
-            buttonClassName={PANEL_VALUE} bare
-            searchable
-            searchPlaceholder="Search epics"
-            options={epicOptions(options.epics, epicId)}
-            onChange={(next) => {
-              if (next !== epicId) void patch({ epicId: next }, { epicId: next });
-            }}
-          />
-        </PanelRow>
-      )}
       <div className="flex flex-col gap-1">
-        <PanelEyebrow tone="story">User story</PanelEyebrow>
+        <PanelEyebrow>Story</PanelEyebrow>
         <TitleField value={story.title} disabled={!canEdit} onCommit={(title) => void patch({ title }, { title })} />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-0.5">
         <PanelRow label="Status">
           <StatusOverride
             rollup={rollup}
@@ -149,9 +143,6 @@ export function StoryPanel({ id }: StoryPanelProps) {
             hint={editable ? "Set from its tasks. You can set it by hand." : undefined}
             onSet={(next) => void patch({ statusOverride: next }, { statusOverride: next })}
           />
-        </PanelRow>
-        <PanelRow label="Sprints">
-          <span className="text-sm text-foreground">{span ?? "Not planned"}</span>
         </PanelRow>
         {managed && (
           <PanelRow label="Owner">
@@ -162,28 +153,75 @@ export function StoryPanel({ id }: StoryPanelProps) {
                 onChange={(owner) => void patch({ ownerId: owner?.id ?? null }, { owner })}
               />
             ) : (
-              <span className="text-xs text-muted-foreground">Loading</span>
+              <Skeleton className="h-3 w-24" />
             )}
           </PanelRow>
         )}
-        <PanelRow label="Progress">
-          <span className="text-sm text-foreground">{progress.label}</span>
+        <PanelRow label="Sprints">
+          {!managed ? (
+            <PanelFact empty="Not planned">{span}</PanelFact>
+          ) : detail ? (
+            <SprintsField
+              startsAt={detail.startsAt ?? null}
+              endsAt={detail.endsAt ?? null}
+              fallback={span}
+              sprints={sprints}
+              milestones={data.labMilestones}
+              todayMs={data.todayMs}
+              disabled={!editable}
+              onChange={(dates) => void patch(dates, dates)}
+            />
+          ) : (
+            <Skeleton className="h-3 w-24" />
+          )}
         </PanelRow>
+        {managed && (
+          <PanelRow label="Part of">
+            <Select
+              ariaLabel="Part of"
+              value={epicId}
+              disabled={!editable || !detail}
+              buttonClassName={PANEL_FIELD}
+              bare
+              trigger={
+                <PanelTrigger editable={editable} add="Add to an epic">
+                  <span className="truncate">{options.epics.find((e) => e.id === epicId)?.title ?? detail?.epicTitle}</span>
+                </PanelTrigger>
+              }
+              searchable
+              searchPlaceholder="Search epics"
+              options={epicOptions(options.epics, epicId)}
+              onChange={(next) => {
+                if (next !== epicId) void patch({ epicId: next }, { epicId: next });
+              }}
+            />
+          </PanelRow>
+        )}
         {detail && (
           <DependencyRows
-            candidates={options.stories
-              .filter((s) => s.id !== id && s.epicId === epicId && !s.archived)
-              .map((s) => ({ id: s.id, label: s.title, status: data.rollups.stories[s.id]?.effective ?? "Backlog" }))}
+            options={siblings.map((s) => ({ value: s.id, label: s.label }))}
             dependsOn={detail.dependsOn ?? []}
-            blocks={detail.blocks ?? []}
+            blockedBy={pickItems(siblings, detail.dependsOn ?? [])}
+            blocks={pickItems(siblings, detail.blocks ?? [])}
             disabled={!canEdit}
             onChange={(dependsOn) => void patch({ dependsOn }, { dependsOn })}
             onOpen={openStory}
-            managed={managed}
-            tone="story"
           />
         )}
+        <PanelRow label="Progress">
+          <ProgressFact {...progress} />
+        </PanelRow>
       </div>
+
+      {detail && (
+        <AddFieldRow
+          fields={[
+            ...(!showDoneWhen && canEdit ? [{ key: "doneWhen" as const, label: "Done when" }] : []),
+            ...(managed && !showMetric && editable ? [{ key: "successMetric" as const, label: "Success metric" }] : []),
+          ]}
+          onAdd={(key) => setAdded((cur) => [...cur, key])}
+        />
+      )}
 
       <PanelSection title="Description">
         {detail ? (
@@ -192,7 +230,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
             value={detail.notes ?? ""}
             disabled={!canEdit}
             markdown
-            rows={4}
+            rows={detail.notes ? 1 : 3}
             placeholder={canEdit ? STORY_TEMPLATE : "No description."}
             onCommit={(draft) => {
               const next = notesToSave(draft, detail.notes);
@@ -200,23 +238,9 @@ export function StoryPanel({ id }: StoryPanelProps) {
             }}
           />
         ) : (
-          <p className="text-xs text-muted-foreground">Loading</p>
+          <SkeletonText lines={2} label="Loading the description" />
         )}
       </PanelSection>
-
-      {showDoneWhen && detail && (
-        <PanelSection title="Done when">
-          <ChecklistField
-            items={detail.checklist}
-            disabled={!canEdit}
-            onChange={async (next) => {
-              setAdded((cur) => (cur.includes("doneWhen") ? cur : [...cur, "doneWhen"]));
-              setDetail({ ...detail, checklist: next });
-              await save(`/api/stories/${id}/checklist`, "PUT", { checklist: next });
-            }}
-          />
-        </PanelSection>
-      )}
 
       {showMetric && detail && (
         <PanelSection title="Success metric">
@@ -231,41 +255,35 @@ export function StoryPanel({ id }: StoryPanelProps) {
         </PanelSection>
       )}
 
-      {detail && (
-        <AddFieldRow
-          fields={[
-            ...(!showDoneWhen && canEdit ? [{ key: "doneWhen" as const, label: "Done when" }] : []),
-            ...(managed && !showMetric && editable ? [{ key: "successMetric" as const, label: "Success metric" }] : []),
-          ]}
-          onAdd={(key) => setAdded((cur) => [...cur, key])}
-        />
+      {showDoneWhen && detail && (
+        <PanelSection title="Done when" count={checklistCount(detail.checklist)}>
+          <ChecklistField
+            items={detail.checklist}
+            disabled={!canEdit}
+            onChange={async (next) => {
+              setAdded((cur) => (cur.includes("doneWhen") ? cur : [...cur, "doneWhen"]));
+              setDetail({ ...detail, checklist: next });
+              await save(`/api/stories/${id}/checklist`, "PUT", { checklist: next });
+            }}
+          />
+        </PanelSection>
       )}
 
-      <PanelSection title="Tasks">
-        <ul className="flex flex-col gap-1">
+      <PanelSection title="Tasks" count={own.length}>
+        <ul className="flex flex-col">
           {own.map((t) => (
-            <li key={t.id}>
-              <button
-                type="button"
-                onClick={() => openTask(t.id)}
-                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted/40"
-              >
-                <span className="min-w-0 truncate text-foreground">{t.title}</span>
-                <StatusText status={t.status} />
-              </button>
-            </li>
+            <PanelListRow key={t.id} title={t.title} onOpen={() => openTask(t.id)}>
+              <TaskStatusPill status={t.status} />
+            </PanelListRow>
           ))}
           {own.length === 0 && <li className="text-xs text-muted-foreground">No tasks yet.</li>}
         </ul>
         {canEdit && !archivedParent && (
-          <Button variant="secondary" className="self-start" onClick={() => newTask.open({ storyId: id })}>
-            <Plus className="size-icon-sm" aria-hidden />
-            Add task
-          </Button>
+          <PanelAdd onClick={() => newTask.open({ storyId: id })}>Add task</PanelAdd>
         )}
       </PanelSection>
 
-      <PanelSection title="Activity">
+      <PanelSection title="Activity" ruled>
         <CommentThread url={`/api/stories/${id}/comments`} canPost={canEdit} />
       </PanelSection>
     </div>

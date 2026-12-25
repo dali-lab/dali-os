@@ -1,5 +1,6 @@
 import { Ban } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { blockedLabel, type DependencyNode } from "~/projects/lib/blocked";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
@@ -45,14 +46,15 @@ export function BlockedMark({
         role="note"
         tabIndex={0}
         aria-label={label}
-        className={cn(
-          "inline-flex max-w-full shrink-0 items-center gap-1 rounded-full bg-[var(--os-role-red-fill)] text-[var(--os-role-red-ink)]",
-          iconOnly ? "p-1" : "px-2 py-0.5 text-xs font-medium",
-          className,
-        )}
+        className={cn("inline-flex min-w-0 max-w-full shrink-0 rounded-full", className)}
       >
-        <Ban aria-hidden className="size-icon-sm shrink-0" />
-        {!iconOnly && <span className="truncate">{label}</span>}
+        {iconOnly ? (
+          <Ban aria-hidden className="size-icon-sm shrink-0 text-os-danger" />
+        ) : (
+          <Pill dot="stopped" className="min-w-0 max-w-full">
+            <span className="truncate">{label}</span>
+          </Pill>
+        )}
       </span>
     </Tooltip>
   );

@@ -14,9 +14,6 @@ export const VIBE_META: Record<
     pill: string;
   }
 > = {
-  // Fixed pastel fills, not the os-green/amber/red tokens: those resolve to
-  // deep ink shades in light mode, and a solid dot should stay pastel in both
-  // themes.
   Good: {
     label: "Excellent",
     dot: "bg-os-green",

@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
-import { TrashPanel, insideLabel, trashDriveOptions, trashUrl, type TrashItem } from "~/components/drive/TrashPanel";
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+const dialog = vi.hoisted(() => ({ confirm: vi.fn() }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => dialog }));
+
+import { TrashPage, goneForGood, insideLabel, trashDriveOptions, trashUrl, type TrashItem } from "~/components/drive/TrashPage";
+import { typeInto } from "~/test-utils/render";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -21,9 +28,8 @@ const item = (id: string, over: Partial<TrashItem> = {}): TrashItem => ({
 let container: HTMLDivElement;
 let root: Root;
 const fetchMock = vi.fn();
-const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
-const dialog = { confirm: vi.fn() };
 const onRevalidate = vi.fn();
+const onNavigate = vi.fn();
 let listed: TrashItem[] = [];
 let retentionDays: number | null = 30;
 
@@ -52,7 +58,7 @@ async function mount(scopes = [{ id: "mine" }, { id: "lab" }, { id: "projects" }
     {
       path: "/",
       Component: () =>
-        createElement(TrashPanel, { scopes, onNavigate: vi.fn(), onClose: vi.fn(), onRevalidate, dialog: dialog as never, toast: toast as never }),
+        createElement(TrashPage, { scopes, onNavigate, onRevalidate }),
     },
   ]);
   container = document.createElement("div");
@@ -85,16 +91,16 @@ describe("trash helpers", () => {
   });
 });
 
-describe("TrashPanel", () => {
+describe("TrashPage", () => {
   it("tells people when Trash is emptied on its own", async () => {
     await mount();
-    expect(text()).toContain("Items in Trash are deleted after 30 days.");
+    expect(text()).toContain("Items in Trash are deleted for good after 30 days.");
   });
 
   it("says nothing about deleting when automatic cleanup is off", async () => {
     retentionDays = null;
     await mount();
-    expect(text()).not.toContain("deleted after");
+    expect(text()).not.toContain("deleted for good");
   });
 
   it("shows items deleted together as one row with how many are inside", async () => {
@@ -105,7 +111,7 @@ describe("TrashPanel", () => {
 
   it("restoring a group says how many came back with it", async () => {
     await mount();
-    await click(document.body.querySelectorAll<HTMLElement>("button[title='Restore']")[0]);
+    await click(button("Restore"));
     expect(posts()[0][1].body.get("intent")).toBe("restore");
     expect(toast.success.mock.calls[0][0]).toContain("with 7 items from inside it");
     expect(onRevalidate).toHaveBeenCalled();
@@ -113,7 +119,8 @@ describe("TrashPanel", () => {
 
   it("deleting a group for good warns about what is inside it", async () => {
     await mount();
-    await click(document.body.querySelectorAll<HTMLElement>("button[title='Delete permanently']")[0]);
+    await click(document.body.querySelector("[aria-label='Actions for Research']")!);
+    await click(document.body.querySelector("[role='menuitem']")!);
     expect(dialog.confirm.mock.calls[0][0].description).toContain("7 items inside it");
   });
 
@@ -122,7 +129,8 @@ describe("TrashPanel", () => {
       init?.method === "POST" ? respond({ error: "This folder holds a form. Delete the form first." }, false, 409) : respond({ items: listed, nextCursor: null }),
     );
     await mount();
-    await click(document.body.querySelectorAll<HTMLElement>("button[title='Delete permanently']")[0]);
+    await click(document.body.querySelector("[aria-label='Actions for Research']")!);
+    await click(document.body.querySelector("[role='menuitem']")!);
     expect(toast.error).toHaveBeenCalledWith("This folder holds a form. Delete the form first.");
   });
 
@@ -138,7 +146,7 @@ describe("TrashPanel", () => {
     expect(dialog.confirm.mock.calls[1][0]).toMatchObject({ title: "Empty trash?", tone: "destructive" });
     expect(posts()[0][1].body.get("intent")).toBe("empty");
     expect(posts()[0][1].body.has("drive")).toBe(false);
-    expect(toast.success).toHaveBeenCalledWith("Deleted 9 items permanently");
+    expect(toast.success).toHaveBeenCalledWith("Deleted 9 items for good");
     const lists = fetchMock.mock.calls.filter(([, init]) => !init?.method);
     expect(lists).toHaveLength(2);
   });
@@ -158,13 +166,47 @@ describe("TrashPanel", () => {
   it("has nothing to empty when Trash is empty", async () => {
     listed = [];
     await mount();
-    expect(text()).toContain("Trash is empty.");
-    expect((byTestId("trash-empty") as HTMLButtonElement).disabled).toBe(true);
+    expect(document.body.querySelector("[data-empty-state-art]")).not.toBeNull();
+    expect(text()).toContain("Trash is empty");
+    expect(byTestId("trash-empty").getAttribute("aria-disabled")).toBe("true");
+    await click(byTestId("trash-empty"));
+    expect(dialog.confirm).not.toHaveBeenCalled();
   });
 
   it("offers a drive filter and starts on every drive", async () => {
     await mount();
-    expect(byTestId("trash-drive-filter")).not.toBeNull();
+    expect(byTestId("trash-filters")).not.toBeNull();
     expect(fetchMock.mock.calls[0][0]).toBe("/api/drive/trash");
+  });
+
+  it("says when each item goes for good, and leaves the column out when nothing is cleaned up", async () => {
+    expect(goneForGood("2026-12-01T00:00:00.000Z", 30)).toBe("2026-12-31T00:00:00.000Z");
+    await mount();
+    expect([...document.body.querySelectorAll("th")].map((h) => h.textContent)).toEqual(["Name", "Was in", "Deleted", "Gone for good", "Actions"]);
+    act(() => root.unmount());
+    container.remove();
+    retentionDays = null;
+    await mount();
+    expect([...document.body.querySelectorAll("th")].map((h) => h.textContent)).toEqual(["Name", "Was in", "Deleted", "Actions"]);
+  });
+
+  it("names the folder an item was in as a link, or its drive when that isn't loaded", async () => {
+    listed = [item("note", { parentFolderId: "f1" }), item("plan", { drive: "mine" })];
+    await mount([{ id: "lab", label: "Lab", items: [{ id: "f1", title: "Minutes", parentFolderId: null }] }] as never);
+    expect(byTestId("trash-item-plan").textContent).toContain("My Drive");
+    await click(byTestId("trash-item-note").querySelectorAll("[data-testid='drive-location-crumb']")[1]);
+    expect(onNavigate).toHaveBeenCalledWith("lab", "f1");
+  });
+
+  it("searches by name and offers to clear a search that finds nothing", async () => {
+    await mount();
+    const search = document.body.querySelector<HTMLInputElement>("input[aria-label='Search Trash']")!;
+    typeInto(search, "rese");
+    expect(byTestId("trash-item-research")).not.toBeNull();
+    expect(byTestId("trash-item-note")).toBeNull();
+    typeInto(search, "zzz");
+    expect(text()).toContain("Nothing in Trash matches");
+    await click(button("Clear filters"));
+    expect(byTestId("trash-item-note")).not.toBeNull();
   });
 });

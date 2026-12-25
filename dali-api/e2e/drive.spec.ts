@@ -25,8 +25,8 @@ import { mintUploadKey } from '../app/lib/upload-keys';
 //     <scopeId> and drive-new-form; Core adds drive-new-agreement, Lab adds
 //     drive-new-template. At the drive root the pill is still on the toolbar,
 //     greyed out, as drive-new-menu-disabled.
-//   - Templates and Trash live behind the toolbar's overflow menu
-//     (drive-more-menu → drive-templates-link / drive-trash-button).
+//   - Trash is a page at /drive?scope=trash, and Templates one at
+//     /drive/templates; the page's ⋯ menu links to both.
 //   - The listing carries its own header: back/forward (drive-history, with
 //     drive-back / drive-forward), the breadcrumb, the view toggle and search.
 //   - Listing rows: drive-item-<type>-<id> (doc / file / form / folder). Single
@@ -584,8 +584,9 @@ test.describe('Drive loads one drive at a time', () => {
 
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
-    await page.getByTestId('drive-more-menu').click();
-    await page.getByTestId('drive-trash-button').click();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Trash' }).click();
+    await expect(page).toHaveURL(/scope=trash/);
 
     await expect(page.getByText(`${title} and 1 item inside`)).toBeVisible();
     await expect(page.getByText(`E2E trash group child ${stamp}`)).toHaveCount(0);
@@ -624,7 +625,7 @@ test.describe('Drive spaces (flag on)', () => {
     await expect(page.getByTestId('drive-space-core-tag')).toHaveAttribute('aria-label', 'Core only');
   });
 
-  test('(S1) a space page has its header, Owner and Who can see it columns, and the New menu', async ({ page }) => {
+  test('(S1) a space page says who it is for, with Owner and Who can see it columns, and the New menu', async ({ page }) => {
     await page.goto('/drive');
     await page.getByTestId('drive-space-lab').click();
     await expect(page).toHaveURL(/scope=lab/);
@@ -652,7 +653,7 @@ test.describe('Drive spaces (flag on)', () => {
     await expect(page.locator('[data-column]')).toHaveText(['Type', 'Space', 'Owner', 'Modified']);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('home-recents')).toBeVisible();
-    await expect(page.getByTestId('home-starred')).toBeVisible();
+    await expect(page.getByTestId('home-favorites')).toBeVisible();
   });
 
   test('(S7) Past explains itself and offers its filters', async ({ page }) => {
@@ -669,7 +670,11 @@ test.describe('Drive spaces (flag on)', () => {
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
     await page.getByTestId('drive-space-trash').click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).toHaveURL(/scope=trash/);
+    await expect(page.getByTestId('drive-trash')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('drive-trash')).toBeVisible();
+    await expect(page.getByTestId('drive-space-trash')).toHaveAttribute('aria-current', 'page');
   });
 
   test('Copy to is in an item menu', async ({ page }) => {

@@ -6,14 +6,16 @@ import type { DeckSnapshot } from "~/components/slides/deck/snapshot";
 
 const h = vi.hoisted(() => ({ snap: null as unknown, presenceProps: null as unknown, titleHeader: null as null | { canEdit: boolean; onRename: (n: string) => Promise<void>; onIconChange: (e: string | null) => void } }));
 
+vi.mock("~/components/drive/ItemMenu", () => ({ ItemMenu: () => null }));
 vi.mock("@blocknote/shadcn/style.css", () => ({}));
 vi.mock("~/components/doc/theme.css", () => ({}));
 vi.mock("../slide-editor.css", () => ({}));
 vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate: vi.fn() }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(async () => true) }) }));
-vi.mock("../PdfMenuItems", () => ({
-  DeckPdfMenuItems: (p: { pageId: string; canExportNotes: boolean }) => createElement("i", { "data-pdf-menu": `${p.pageId}|${p.canExportNotes}` }),
+vi.mock("~/components/slides/pptx/DeckDownloadItems", () => ({
+  pptxDownloadHref: () => "",
+  DeckDownloadItems: (p: { pageId: string; canExportNotes: boolean }) => createElement("i", { "data-pdf-menu": `${p.pageId}|${p.canExportNotes}` }),
 }));
 vi.mock("~/components/shell/page-bar-slot", () => ({
   pageBarTextButton: () => "",
@@ -138,13 +140,13 @@ describe("SlidesEditorImpl", () => {
     vi.unstubAllGlobals();
   });
 
-  it("offers PowerPoint download to everyone and import only to editors", () => {
+  it("offers import only to editors", () => {
     h.snap = snap(1);
     const menu = (el: HTMLElement) => [...el.querySelectorAll("[data-menu-items] button")].map((b) => b.textContent);
-    expect(menu(render(true))).toEqual(["Download PowerPoint", "Find and replace", "Import slides", "Save as template", "Keyboard shortcuts"]);
+    expect(menu(render(true))).toEqual(["Find and replace", "Import slides", "Save as template", "Keyboard shortcuts"]);
     act(() => root.unmount());
     root = createRoot(container);
-    expect(menu(render(false))).toEqual(["Download PowerPoint"]);
+    expect(menu(render(false))).toEqual([]);
   });
 
   it("gives a viewer the live deck read-only, without an unknown-version notice", () => {
@@ -154,7 +156,7 @@ describe("SlidesEditorImpl", () => {
     expect(el.querySelector("[data-testid=read-only]")!.textContent).toBe("2|");
   });
 
-  it("adds the PDF download to the page bar menu, with notes only for editors", () => {
+  it("adds Download to the page bar menu, with notes only for editors", () => {
     h.snap = snap(1);
     expect(render(true).querySelector("[data-pdf-menu]")!.getAttribute("data-pdf-menu")).toBe("p1|true");
     expect(render(false).querySelector("[data-pdf-menu]")!.getAttribute("data-pdf-menu")).toBe("p1|false");

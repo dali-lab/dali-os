@@ -125,6 +125,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     photoUrl: presenceUser?.photoUrl ?? null,
     canManageAccess,
     workspaceType: page.workspaceType,
+    workspaceId: page.workspaceId,
     meeting: wb
       ? {
           id: wb.id,
@@ -155,6 +156,7 @@ export default function WhiteboardPage() {
       photoUrl={data.photoUrl}
       canManageAccess={data.canManageAccess}
       workspaceType={data.workspaceType}
+      workspaceId={data.workspaceId}
       meeting={data.meeting}
     />
   );

@@ -1,20 +1,24 @@
 import { PageTitle } from "~/components/PageTitle";
+import { SectionHeading } from "~/components/SectionHeading";
 import { useLoaderData, useNavigate } from "react-router";
 import type { Route } from "./+types/drive.templates";
 import { useState } from "react";
 import {
-  FileText,
-  FolderKanban,
   LayoutTemplate,
-  Lock,
 } from "lucide-react";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { SpacesFrame } from "~/components/drive/spaces/SpacesFrame";
+import { loadSpacesColumn } from "~/drive/lib/space-data.server";
+import { spaceHref } from "~/drive/lib/space-ui";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { getUserRoles } from "~/lib/roles";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { loadTemplates, type TemplateItem, type TemplateKind } from "~/drive/lib/drive-templates.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Templates · DALI OS" }];
 
 export const handle = {
+  flushPane: true,
 };
 
 // The Drive Templates gallery: the things you genuinely "start something new"
@@ -23,8 +27,11 @@ export const handle = {
 export async function loader({ request }: Route.LoaderArgs) {
   const { auth } = await requireLabViewer(request);
 
-  const templates = await loadTemplates(auth.user.sub);
-  return { templates, userId: auth.user.sub };
+  const userId = auth.user.sub;
+  const roles = await getUserRoles(userId, request);
+  const [templates, spacesOn] = await Promise.all([loadTemplates(userId), isFeatureEnabled("drive-spaces", userId, roles, request)]);
+  const spaces = spacesOn ? await loadSpacesColumn({ userId, isCore: roles.isCore, termId: null }) : null;
+  return { templates, userId, spaces };
 }
 
 export function EmptyTemplates() {
@@ -36,14 +43,14 @@ export function EmptyTemplates() {
 }
 
 // Display metadata per kind. Order here is the section order in the gallery.
-const KIND_META: { kind: TemplateKind; label: string; icon: React.ReactNode; blurb: string }[] = [
-  { kind: "private", label: "Your templates", icon: <Lock className="size-icon" />, blurb: "Only you can see these. New documents go to your space." },
-  { kind: "page", label: "Documents", icon: <FileText className="size-icon" />, blurb: "Start a new document pre-filled with this layout." },
-  { kind: "project", label: "Projects", icon: <FolderKanban className="size-icon" />, blurb: "Start a new project with these epics, sprints, and tasks." },
+const KIND_META: { kind: TemplateKind; label: string; blurb: string }[] = [
+  { kind: "private", label: "Your templates", blurb: "Only you can see these. New documents go to your space." },
+  { kind: "page", label: "Documents", blurb: "Start a new document pre-filled with this layout." },
+  { kind: "project", label: "Projects", blurb: "Start a new project with these epics, sprints, and tasks." },
 ];
 
 export default function DriveTemplates() {
-  const { templates, userId } = useLoaderData<typeof loader>();
+  const { templates, userId, spaces } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const [creating, setCreating] = useState<string | null>(null);
 
@@ -78,24 +85,18 @@ export default function DriveTemplates() {
   const byKind = (kind: TemplateKind) => templates.items.filter((i) => i.kind === kind);
   const hasAny = templates.items.length > 0;
 
-  return (
+  const page = (
     <div className="w-full flex flex-col gap-6">
       <PageTitle hidden>Templates</PageTitle>
 
       {!hasAny && <EmptyTemplates />}
 
-      {KIND_META.map(({ kind, label, icon, blurb }) => {
+      {KIND_META.map(({ kind, label, blurb }) => {
         const items = byKind(kind);
         if (items.length === 0) return null;
         return (
           <section key={kind} className="flex flex-col gap-2">
-            <div className="flex items-baseline gap-2">
-              <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <span className="text-muted-foreground">{icon}</span>
-                {label}
-              </h2>
-              <span className="text-xs text-muted-foreground">{blurb}</span>
-            </div>
+            <SectionHeading title={label} hint={blurb} />
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((item) => (
                 <li key={`${item.kind}:${item.id}`}>
@@ -112,6 +113,17 @@ export default function DriveTemplates() {
         );
       })}
     </div>
+  );
+
+  if (!spaces) return page;
+  return (
+    <SpacesFrame
+      data={spaces}
+      active={{ kind: "templates" }}
+      onNavigate={(scope, folder) => void navigate(scope ? spaceHref(scope, folder) : "/drive")}
+    >
+      {page}
+    </SpacesFrame>
   );
 }
 
@@ -150,7 +162,7 @@ function TemplateCard({
   );
 
   const cardClass =
-    "w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-border bg-popover text-left hover:bg-muted/50 hover:border-muted-foreground/30 transition-colors disabled:opacity-50";
+    "w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-os-card border border-border bg-card text-left hover:bg-os-card-hover transition-colors disabled:opacity-50";
 
   const cta = item.action === "startProject" ? "Start" : "Use";
   return (

@@ -174,7 +174,7 @@ function SigningFieldRenderer({ type, ...props }: FieldProps & { type: SigningFi
   // Unfilled field → a typed, captioned placeholder line so its kind is clear
   // (a signature line reads "(Signature)", initials "(Initials)", etc.).
   const caption =
-    type === "adminSignatureField" ? `${FIELD_LABEL[type]} — unassigned` : fieldCaption(type, label);
+    type === "adminSignatureField" ? `${FIELD_LABEL[type]}, unassigned` : fieldCaption(type, label);
   return (
     <span className="signing-field signing-field--placeholder" data-field-id={fieldId} title={caption}>
       <span className={`signing-field__line signing-field__line--${type}`} />

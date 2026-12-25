@@ -1,3 +1,4 @@
+import { useIsMobile } from '~/hooks/useIsMobile'
 import { termChoices } from "~/lib/terms.shared";
 import { buttonClasses } from "~/components/ui/Button";
 import { Fragment, useState, useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
@@ -6,30 +7,10 @@ import { extractPlaceholders, placeholder } from "~/lib/template-variables";
 import { lintFormText } from "~/forms/lib/form-variables";
 import {
   GripVertical,
-  Pencil,
   Trash2,
   Undo2,
   Redo2,
-  Type,
-  AlignLeft,
-  SquareChevronDown,
-  ListChecks,
-  Star,
-  Github,
-  Figma,
-  HardDrive,
-  Paperclip,
-  Database,
-  SeparatorHorizontal,
-  Text,
-  CircleDot,
-  Gauge,
-  CalendarDays,
-  Hash,
-  Mail,
-  CornerDownRight,
   Plus,
-  type LucideIcon,
 } from 'lucide-react'
 import {
   DndContext,
@@ -58,7 +39,8 @@ import {
 } from '~/forms/lib/reference-sources.shared'
 import { isPrefillFieldKey, prefillFieldFits, type FillerKind } from '~/forms/lib/prefill-fields'
 import { PrefillPicker } from './PrefillPicker'
-import { QuestionSourceNote } from './QuestionSourceNote'
+import { QUESTION_CARD, QuestionCard, QuestionIndent } from './QuestionCard'
+import { COMPONENT_GROUPS, COMPONENTS, OPTION_TYPES, OTHER_TYPES, type QuestionType } from './question-types'
 import { Button } from '~/components/ui/Button'
 import { Checkbox } from '~/components/ui/Checkbox'
 import { Segmented } from '~/components/ui/Segmented'
@@ -80,68 +62,6 @@ import { useOsChrome } from '~/components/os-chrome'
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { IconButton } from "~/components/ui/IconButton";
-
-type QuestionType = Question['type']
-
-// The component library: every type an author can drop onto the canvas, in
-// display order. Also the source of the edit form's type picker and the type
-// badge on each row.
-const COMPONENT_GROUPS: {
-  title: string
-  items: { type: QuestionType; label: string; icon: LucideIcon }[]
-}[] = [
-  {
-    title: 'Text',
-    items: [
-      { type: 'text', label: 'Short answer', icon: Type },
-      { type: 'textarea', label: 'Long answer', icon: AlignLeft },
-      { type: 'number', label: 'Number', icon: Hash },
-      { type: 'email', label: 'Email', icon: Mail },
-      { type: 'date', label: 'Date', icon: CalendarDays },
-    ],
-  },
-  {
-    title: 'Choices',
-    items: [
-      { type: 'radio', label: 'Multiple choice', icon: CircleDot },
-      { type: 'select', label: 'Dropdown', icon: SquareChevronDown },
-      { type: 'checkbox', label: 'Checkboxes', icon: ListChecks },
-      { type: 'scale', label: '1 to 5 scale', icon: Gauge },
-      { type: 'skills_rating', label: 'Skills rating', icon: Star },
-      { type: 'reference', label: 'Database list', icon: Database },
-    ],
-  },
-  {
-    title: 'Links & files',
-    items: [
-      { type: 'github_url', label: 'GitHub link', icon: Github },
-      { type: 'figma_url', label: 'Figma link', icon: Figma },
-      { type: 'drive_url', label: 'Drive link', icon: HardDrive },
-      { type: 'file', label: 'File upload', icon: Paperclip },
-    ],
-  },
-  {
-    title: 'Layout',
-    items: [
-      { type: 'info', label: 'Text block', icon: Text },
-      { type: 'pageBreak', label: 'Page break', icon: SeparatorHorizontal },
-    ],
-  },
-]
-
-const COMPONENTS = COMPONENT_GROUPS.flatMap((g) => g.items)
-
-const OPTION_TYPES: readonly QuestionType[] = ['select', 'radio', 'checkbox', 'skills_rating']
-const OTHER_TYPES: readonly QuestionType[] = ['radio', 'checkbox']
-const componentLabel = (type: QuestionType) =>
-  COMPONENTS.find((c) => c.type === type)?.label ?? type
-
-// The one pill shape every question/version badge wears, in two tones: the
-// accent for what needs attention (Required, Live), neutral for metadata.
-export const BADGE = {
-  accent: 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-os-accent-ink/15 text-os-accent-ink',
-  neutral: 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground',
-}
 
 const PALETTE_PREFIX = 'palette:'
 const CANVAS_ID = 'canvas'
@@ -323,6 +243,8 @@ function infoBodyToBlocks(body: unknown): unknown {
   return body ?? undefined
 }
 
+export type BuilderAction = { add: QuestionType } | { edit: string } | { remove: string }
+
 interface FormBuilderTabProps {
   initialQuestions?: Question[]
   initialDescription?: unknown
@@ -348,6 +270,10 @@ interface FormBuilderTabProps {
   // Filled with a reader of the live, unsaved builder state so the host's own
   // controls (the page's Preview button) can act on in-progress edits.
   snapshotRef?: MutableRefObject<(() => { questions: Question[]; description: unknown }) | null>
+  /** Lets the page add, open or remove a question from its own controls. */
+  runRef?: MutableRefObject<((action: BuilderAction) => void) | null>
+  /** Done once, as soon as the shared draft has loaded. */
+  startWith?: BuilderAction | null
   // Collab substrate. When both are provided the question list is backed by a
   // Hocuspocus Y.Array room (`form:{formId}:draft`) instead of local state,
   // giving multiplayer + UndoManager support. Omitted by the hiring challenge
@@ -393,6 +319,8 @@ export function FormBuilderTab({
   termBinding = null,
   mappedQuestions = {},
   fillers,
+  runRef,
+  startWith,
 }: FormBuilderTabProps) {
   const [initialQuestions] = useState(() => repairQuestions(rawInitialQuestions))
   // Local state used when the collab room is unavailable (hiring challenge
@@ -418,6 +346,7 @@ export function FormBuilderTab({
     redo,
     canUndo,
     canRedo,
+    synced,
   } = useSharedArray<Question>(
     roomName,
     collabActive ? collabToken : null,
@@ -660,6 +589,27 @@ export function FormBuilderTab({
     setAcceptPresets(new Set())
     setAcceptCustom('')
   }
+  const run = (action: BuilderAction) => {
+    if ('add' in action) return addComponent(action.add)
+    if ('remove' in action) return handleDelete(action.remove)
+    const q = questions.find((x) => x.key === action.edit)
+    if (q && !isLayoutOnly(q.type)) handleEdit(q)
+  }
+  if (runRef) runRef.current = run
+  const phone = useIsMobile()
+  // Adding before the room has loaded would leave the saved questions out of it.
+  const ready = !collabActive || synced
+  const started = useRef(false)
+  useEffect(() => {
+    if (!ready || started.current) return
+    started.current = true
+    if (startWith) run(startWith)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready])
+  const editorRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (editingKey) editorRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [editingKey])
   const numbers = questionNumbers(questions)
   const depths = ruleDepths(questions)
   const problemByKey = new Map(
@@ -686,11 +636,11 @@ export function FormBuilderTab({
     ).includes("term");
 
     return (
-      <div className="bg-os-accent-ink/5 border border-os-accent-ink/40 rounded-os-item p-5 space-y-4">
+      <div ref={editorRef} className="scroll-mt-20 space-y-4 rounded-os-card border border-os-accent-ink bg-card p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="col-span-2">
             <label className="block text-sm font-medium text-foreground/80 mb-1">
-              Question Label <span className="os-required-mark">*</span>
+              Question label <span className="os-required-mark">*</span>
             </label>
             <TextInput
               value={editForm.data?.label || ''}
@@ -740,7 +690,7 @@ export function FormBuilderTab({
 
           <div>
             <label className="block text-sm font-medium text-foreground/80 mb-1">
-              Question Type
+              Question type
             </label>
             <Select
               value={editForm.type || 'text'}
@@ -790,7 +740,7 @@ export function FormBuilderTab({
 
           <div className="col-span-2">
             <label className="block text-sm font-medium text-foreground/80 mb-1">
-              Description (Optional)
+              Description (optional)
             </label>
             <TextInput
               value={editForm.data?.description || ''}
@@ -865,7 +815,7 @@ export function FormBuilderTab({
             <>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  1 means (Optional)
+                  1 means (optional)
                 </label>
                 <TextInput
                   value={editForm.data?.scaleLow || ''}
@@ -880,7 +830,7 @@ export function FormBuilderTab({
               </div>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  5 means (Optional)
+                  5 means (optional)
                 </label>
                 <TextInput
                   value={editForm.data?.scaleHigh || ''}
@@ -900,7 +850,7 @@ export function FormBuilderTab({
             <>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  Minimum (Optional)
+                  Minimum (optional)
                 </label>
                 <TextInput
                   inputMode="decimal"
@@ -911,7 +861,7 @@ export function FormBuilderTab({
               </div>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  Maximum (Optional)
+                  Maximum (optional)
                 </label>
                 <TextInput
                   inputMode="decimal"
@@ -1155,8 +1105,7 @@ export function FormBuilderTab({
         setDropTarget(null)
       }}
     >
-      <div className="flex flex-col lg:flex-row gap-6 items-start">
-        <ComponentLibrary allowCheckbox={allowCheckbox} onAdd={addComponent} />
+      <div className="flex items-start gap-8">
 
         <CanvasDropZone>
           {/* Block JSON from here on: onChange hands back the BlockNote block
@@ -1169,9 +1118,9 @@ export function FormBuilderTab({
             initialContent={initialDescription ?? undefined}
             onChange={setDescription}
             placeholder="Describe this form…"
-            className="rounded-os-item bg-popover py-2 border border-border"
+            className="rounded-os-card border border-border bg-card py-2"
           />
-          <div className="space-y-2">
+          <div className="space-y-3">
             <SortableContext
               items={questions.map((q) => q.key)}
               strategy={verticalListSortingStrategy}
@@ -1179,18 +1128,13 @@ export function FormBuilderTab({
               {questions.map((q, index) => (
                 <SortableQuestionRow key={q.key} id={q.key} disabled={editingKey === q.key}>
                   {(dragHandleProps, isDragging) => (
-                    <div
-                      className={`relative space-y-2 ${isDragging ? 'opacity-40' : ''}`}
-                      style={(depths.get(q.key) ?? 0) > 0 ? { marginLeft: (depths.get(q.key) ?? 0) * 32 } : undefined}
-                    >
-                      {(depths.get(q.key) ?? 0) > 0 && (
-                        <CornerDownRight aria-hidden className="absolute -left-7 top-4 size-icon-lg text-os-accent-ink" />
-                      )}
+                    <QuestionIndent depth={depths.get(q.key) ?? 0}>
+                    <div className={`space-y-2 ${isDragging ? 'opacity-40' : ''}`}>
                       {dropsAt(q.key, false) && insertionLine}
                       {q.type === 'info' ? (
                         <div
                           data-testid="info-row"
-                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors  ${activeId ? 'border-border' : 'border-os-container-hi'}`}
+                          className={`${QUESTION_CARD} group flex items-start gap-2 border-dashed`}
                         >
                           <div
                             {...dragHandleProps}
@@ -1224,7 +1168,7 @@ export function FormBuilderTab({
                         </div>
                       ) : q.type === 'pageBreak' ? (
                         <div
-                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors  ${activeId ? 'border-border' : 'border-os-container-hi'}`}
+                          className={`${QUESTION_CARD} group flex items-start gap-2 border-dashed`}
                         >
                           <div
                             {...dragHandleProps}
@@ -1276,104 +1220,28 @@ export function FormBuilderTab({
                       ) : editingKey === q.key ? (
                         renderEditForm()
                       ) : (
-                        <div
-                          onClick={() => handleEdit(q)}
-                          className={`flex items-start gap-4 p-4 rounded-os-item border cursor-pointer group transition-colors  hover:border-os-container-hi ${activeId ? 'border-border' : 'border-border'}`}
-                        >
-                          <div
-                            {...dragHandleProps}
-                            onClick={(e) => e.stopPropagation()}
-                            aria-label={`Reorder ${q.data.label || 'question'}`}
-                            className="mt-1 cursor-grab active:cursor-grabbing text-os-muted hover:text-muted-foreground select-none touch-none dnd-touch-handle"
-                          >
-                            <GripVertical className="size-icon-lg" />
-                          </div>
-
-                          <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-1 flex-wrap">
-                              <span className="text-sm font-medium text-muted-foreground">
-                                Q{questions.slice(0, index + 1).filter((qq) => !isLayoutOnly(qq.type)).length}
-                              </span>
-                              <h4 className="text-base font-medium text-foreground">
-                                {q.data.label || <span className="text-muted-foreground">Untitled question</span>}
-                              </h4>
-                              {q.required && (
-                                <span className={BADGE.accent}>
-                                  Required
-                                </span>
-                              )}
-                              {q.data.afterDomains && (
-                                <span className={BADGE.neutral}>
-                                  After Domains
-                                </span>
-                              )}
-                              {q.type === 'textarea' && q.data.maxWords !== undefined && (
-                                <span className={BADGE.neutral}>
-                                  Max {q.data.maxWords} words
-                                </span>
-                              )}
-                              <span className={BADGE.neutral}>
-                                {componentLabel(q.type)}
-                              </span>
-                            </div>
-
-                            {q.data.description && (
-                              <p className="text-sm text-muted-foreground mb-2">
-                                {q.data.description}
-                              </p>
-                            )}
-
-                            {q.data.showIf && (
-                              <p className="text-sm text-os-accent-ink mb-2">
-                                Shown when {showIfSentence(q.data.showIf, numbers, questions)}
-                              </p>
-                            )}
-                            <QuestionSourceNote question={q} />
-                            {problemByKey.get(q.key) && (
-                              <p className="text-sm text-os-amber mb-2">{problemByKey.get(q.key)}</p>
-                            )}
-
-                            {OPTION_TYPES.includes(q.type) && q.data.options && (
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                {[...q.data.options, ...(q.data.allowOther ? ['Other'] : [])].map((opt) => (
-                                  <span
-                                    key={opt}
-                                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-muted-foreground border border-border"
-                                  >
-                                    {opt}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-
-                            {q.type === 'file' && q.data.accept && (
-                              <p className="text-xs text-muted-foreground mt-1">Accepts: {q.data.accept}</p>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
-                            <IconButton
-                              label="Edit question"
-                              icon={Pencil}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleEdit(q)
-                              }}
-                            />
-                            <IconButton
-                              label="Remove question"
-                              icon={Trash2}
-                              tone="destructive"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleDelete(q.key)
-                              }}
-                            />
-                          </div>
-                        </div>
+                        <QuestionCard
+                          question={q}
+                          number={questions.slice(0, index + 1).filter((qq) => !isLayoutOnly(qq.type)).length}
+                          showIf={q.data.showIf ? showIfSentence(q.data.showIf, numbers, questions) : null}
+                          problem={problemByKey.get(q.key)}
+                          onEdit={() => handleEdit(q)}
+                          onRemove={() => handleDelete(q.key)}
+                          handle={
+                            <span
+                              {...dragHandleProps}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Reorder ${q.data.label || 'question'}`}
+                              className="cursor-grab touch-none select-none py-1 text-os-muted hover:text-muted-foreground active:cursor-grabbing dnd-touch-handle"
+                            >
+                              <GripVertical className="size-icon-lg" aria-hidden />
+                            </span>
+                          }
+                        />
                       )}
                       {dropsAt(q.key, true) && insertionLine}
                     </div>
+                    </QuestionIndent>
                   )}
                 </SortableQuestionRow>
               ))}
@@ -1387,19 +1255,19 @@ export function FormBuilderTab({
                     : 'border-border text-muted-foreground'
                 }`}
               >
-                Drag a question here, or click one to add it
+                No questions yet. Add one to start.
               </div>
             )}
-            <AddComponentMenu allowCheckbox={allowCheckbox} onAdd={addComponent} />
+            {(!runRef || phone) && <AddComponentMenu allowCheckbox={allowCheckbox} onAdd={addComponent} />}
           </div>
 
-          <div className="flex justify-end items-center gap-3 pt-4 border-t border-border">
+          <div className="flex items-center justify-end gap-3">
             {/* Undo / Redo — only shown when backed by the collab room (formId +
                 collabToken), where the Y.UndoManager provides history. */}
             {formId && collabToken && (
               <div className="flex items-center gap-1 mr-auto">
-                <IconButton label="Undo" tooltip="Undo (⌘Z)" icon={Undo2} onClick={undo} disabled={!canUndo} />
-                <IconButton label="Redo" tooltip="Redo (⌘⇧Z)" icon={Redo2} onClick={redo} disabled={!canRedo} />
+                <IconButton label="Undo" tooltip="Undo (⌘Z)" icon={Undo2} onClick={undo} disabledReason={!canUndo && 'Nothing to undo'} />
+                <IconButton label="Redo" tooltip="Redo (⌘⇧Z)" icon={Redo2} onClick={redo} disabledReason={!canRedo && 'Nothing to redo'} />
               </div>
             )}
             {onDiscard && (
@@ -1409,6 +1277,7 @@ export function FormBuilderTab({
             )}
           </div>
         </CanvasDropZone>
+        <ComponentLibrary allowCheckbox={allowCheckbox} onAdd={addComponent} />
       </div>
 
       <DragOverlay dropAnimation={null}>
@@ -1418,7 +1287,7 @@ export function FormBuilderTab({
   )
 }
 
-function offeredGroups(allowCheckbox: boolean, query = '') {
+export function offeredGroups(allowCheckbox: boolean, query = '') {
   return COMPONENT_GROUPS.map((g) => ({
     ...g,
     items: g.items.filter(
@@ -1441,14 +1310,10 @@ export function AddComponentMenu({
     <Menu
       ariaLabel="Add a question"
       trigger={
-        <button
-          type="button"
-          aria-label="Add a question"
-          className="flex w-full items-center justify-center gap-2 p-3 rounded-os-item border border-dashed border-os-container-hi text-sm font-medium text-muted-foreground transition-colors hover:border-os-accent-ink/60 hover:bg-os-accent-ink/5 hover:text-foreground"
-        >
-          <Plus className="size-icon" />
+        <Button variant="secondary">
+          <Plus className="size-icon" aria-hidden />
           Add question
-        </button>
+        </Button>
       }
     >
       {groups.map((g, i) => (
@@ -1482,7 +1347,7 @@ function ComponentLibrary({
   const groups = offeredGroups(allowCheckbox, query.trim().toLowerCase())
 
   return (
-    <aside className="w-full lg:w-72 flex-shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto rounded-os-card bg-card p-4 space-y-5 border border-border">
+    <aside aria-label="Question types" className="w-full max-w-72 shrink-0 max-lg:hidden lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto rounded-os-card bg-card p-4 space-y-5 border border-border">
       <SearchInput
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -1547,7 +1412,7 @@ function ComponentTile({
 function CanvasDropZone({ children }: { children: ReactNode }) {
   const { setNodeRef } = useDroppable({ id: CANVAS_ID })
   return (
-    <div ref={setNodeRef} className="os-form flex-1 min-w-0 w-full rounded-os-card bg-card p-5 space-y-4 border border-border">
+    <div ref={setNodeRef} className="os-form w-full min-w-0 max-w-reading flex-1 space-y-3">
       {children}
     </div>
   )

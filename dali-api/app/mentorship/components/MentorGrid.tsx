@@ -294,7 +294,7 @@ function MentorGroup({
                             mentee={Boolean(side.response)}
                             mentorName={mentorName}
                             menteeName={fullName(row.mentee)}
-                            ariaLabel={`Open Week ${FORM_WEEK} forms — ${mentorName} and ${fullName(row.mentee)}`}
+                            ariaLabel={`Open Week ${FORM_WEEK} forms, ${mentorName} and ${fullName(row.mentee)}`}
                             onClick={() => setDialog([mentorSide, side])}
                           />
                         </div>
@@ -379,7 +379,7 @@ function FormBubble({
       className={cn(POPUP, "!min-w-[260px]")}
       content={
         <div className="flex flex-col gap-3">
-          <span className="font-semibold">Week {FORM_WEEK} Checkin Form</span>
+          <span className="font-semibold">Week {FORM_WEEK} check-in form</span>
           {row(mentorName, mentor, "Mentor")}
           {row(menteeName, mentee, "Mentee")}
         </div>
@@ -393,7 +393,7 @@ function FormBubble({
       >
         <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1/2", mentor && "bg-os-green")} />
         <span aria-hidden className={cn("absolute inset-y-0 right-0 w-1/2", mentee && "bg-os-green")} />
-        <FileText aria-hidden className="relative size-icon-sm text-black/40" />
+        <FileText aria-hidden className={cn("relative size-icon-sm", mentor && mentee ? "text-card" : "text-muted-foreground")} />
       </button>
     </Tooltip>
   );
@@ -421,7 +421,7 @@ function GridCellView({
   const [busy, setBusy] = useState(false);
 
   const base =
-    "inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] transition";
+    "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs transition";
   // The week number rides faintly inside its circle; currentWeek reads bolder.
   const num = (
     <span aria-hidden className={cn("leading-none", isCurrent && "font-bold")}>
@@ -435,7 +435,7 @@ function GridCellView({
     // oversight, flag it (amber dashed) like a missing cell so the grid matches
     // the "Not filled in" filter; otherwise it's a neutral gray dot.
     const cls = cell.vibe
-      ? `${VIBE_META[cell.vibe].dot} text-black/35`
+      ? `${VIBE_META[cell.vibe].dot} font-semibold text-card`
       : UNFILLED;
     const VibeIcon = cell.vibe ? VIBE_ICON[cell.vibe] : FileText;
     const vibeLabel = cell.vibe ? VIBE_META[cell.vibe].label : "";
@@ -444,7 +444,7 @@ function GridCellView({
       : cell.vibe === "Ok"
       ? "Mentor flagged some areas to work on."
       : cell.vibe === "Bad"
-      ? "Mentor flagged something concerning — follow up."
+      ? "Mentor flagged something concerning. Follow up."
       : "This week's note has no rating yet.";
     return (
       <Tooltip
@@ -455,7 +455,7 @@ function GridCellView({
             <span
               className={cn(
                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-                cell.vibe ? cn(VIBE_META[cell.vibe].dot, "text-black/60") : "border border-border text-os-muted",
+                cell.vibe ? cn(VIBE_META[cell.vibe].dot, "text-card") : "border border-border text-os-muted",
               )}
             >
               <VibeIcon className="h-5 w-5" aria-hidden />
@@ -487,7 +487,7 @@ function GridCellView({
           className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-border`}
         >
           {num}
-          <span className="sr-only">Open note</span>
+          <span className="sr-only">Open note for week {cell.week}, {cell.vibe ? vibeLabel : "not filled in"}</span>
         </a>
       </Tooltip>
     );
@@ -507,7 +507,7 @@ function GridCellView({
   if (!cell.canCreate) {
     return (
       <Tooltip
-        content={`Week ${cell.week} · ${missing ? "no note written yet" : "not yet due"}`}
+        content={`Week ${cell.week}, ${missing ? "no note written yet" : "not yet due"}`}
       >
         <span className={`${base} ${style}`}>
           {num}
@@ -542,7 +542,7 @@ function GridCellView({
   }
 
   return (
-    <Tooltip content={`Week ${cell.week} — click to open or create this week's note`}>
+    <Tooltip content={`Open or create the note for week ${cell.week}`}>
       <button
         type="button"
         onClick={openNote}

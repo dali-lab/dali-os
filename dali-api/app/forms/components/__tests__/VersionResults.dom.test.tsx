@@ -106,19 +106,19 @@ afterEach(() => {
 
 describe("VersionResults", () => {
   it("states the true total and offers every slot from the whole version", async () => {
-    await mount("/forms/edit/f1?view=results&version=2", results());
+    await mount("/forms/edit/f1?tab=responses&version=2", results());
     expect(container.textContent).toContain("120 responses");
     expect(container.textContent).not.toContain("most recent");
   });
 
   it("says how many match when a search narrows the list", async () => {
-    await mount("/forms/edit/f1?view=results&version=2&q=ada", results({ matchCount: 3, hasNext: false }));
+    await mount("/forms/edit/f1?tab=responses&version=2&q=ada", results({ matchCount: 3, hasNext: false }));
     expect(container.textContent).toContain("3 of 120 responses");
     expect(container.textContent).toContain("Respondent (3)");
   });
 
   it("puts the search in the URL after a pause and returns to page one", async () => {
-    await mount("/forms/edit/f1?view=results&version=2&page=3", results({ page: 3 }));
+    await mount("/forms/edit/f1?tab=responses&version=2&page=3", results({ page: 3 }));
     const input = container.querySelector("input")!;
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -130,31 +130,31 @@ describe("VersionResults", () => {
     const search = new URLSearchParams(container.querySelector("output")!.textContent!);
     expect(search.get("q")).toBe("ada");
     expect(search.get("page")).toBeNull();
-    expect(search.get("view")).toBe("results");
+    expect(search.get("tab")).toBe("responses");
     expect(search.get("version")).toBe("2");
   });
 
   it("links to the next and previous pages, keeping the filters", async () => {
-    await mount("/forms/edit/f1?view=results&version=2&q=ada&page=2", results({ page: 2, hasNext: true }));
+    await mount("/forms/edit/f1?tab=responses&version=2&q=ada&page=2", results({ page: 2, hasNext: true }));
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("/forms/edit/f1?view=results&version=2&q=ada");
-    expect(hrefs).toContain("/forms/edit/f1?view=results&version=2&q=ada&page=3");
+    expect(hrefs).toContain("/forms/edit/f1?tab=responses&version=2&q=ada");
+    expect(hrefs).toContain("/forms/edit/f1?tab=responses&version=2&q=ada&page=3");
   });
 
   it("shows no pager when everything fits on one page", async () => {
-    await mount("/forms/edit/f1?view=results&version=2", results({ hasNext: false, totalCount: 2, matchCount: 2 }));
+    await mount("/forms/edit/f1?tab=responses&version=2", results({ hasNext: false, totalCount: 2, matchCount: 2 }));
     expect(container.querySelector('nav[aria-label="Responses pagination"]')).toBeNull();
   });
 
   it("keeps the CSV export pointed at the whole version when nothing narrows it", async () => {
-    await mount("/forms/edit/f1?view=results&version=2", results());
+    await mount("/forms/edit/f1?tab=responses&version=2", results());
     const csv = [...container.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent === "Export")!;
     expect(csv.getAttribute("href")).toBe("/forms/responses/f1/export.csv?version=2");
   });
 
   it("exports the matching responses, carrying the search, slot and answer filters", async () => {
     await mount(
-      "/forms/edit/f1?view=results&version=2&q=ada&slot=Tue%203pm&a=k:is:A&a=n:min:3",
+      "/forms/edit/f1?tab=responses&version=2&q=ada&slot=Tue%203pm&a=k:is:A&a=n:min:3",
       results({ matchCount: 7, filterQuestions: FILTER_QUESTIONS }),
     );
     const csv = [...container.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent === "Export 7")!;
@@ -167,25 +167,25 @@ describe("VersionResults", () => {
   });
 
   it("says the search covers answers", async () => {
-    await mount("/forms/edit/f1?view=results&version=2", results());
+    await mount("/forms/edit/f1?tab=responses&version=2", results());
     expect(container.querySelector("input")!.getAttribute("placeholder")).toBe("Search by name, email or answer");
   });
 
   it("clears the search, slot and answer filters from the empty state and goes back to page one", async () => {
     await mount(
-      "/forms/edit/f1?view=results&version=2&q=zzz&slot=Mon%209am&a=k:is:A&page=2",
+      "/forms/edit/f1?tab=responses&version=2&q=zzz&slot=Mon%209am&a=k:is:A&page=2",
       results({ matchCount: 0, responses: [], filterQuestions: FILTER_QUESTIONS, page: 2 }),
     );
     expect(container.textContent).toContain("No responses match");
     expect(container.querySelector("[data-no-results]")).not.toBeNull();
     const clear = [...container.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!;
     await act(async () => void clear.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(container.querySelector("output")!.textContent).toBe("?view=results&version=2");
+    expect(container.querySelector("output")!.textContent).toBe("?tab=responses&version=2");
     expect(container.querySelector("input")!.value).toBe("");
   });
 
   it("offers no Clear filters when nothing is narrowing the list", async () => {
-    await mount("/forms/edit/f1?view=results&version=2", results({ matchCount: 0, responses: [] }));
+    await mount("/forms/edit/f1?tab=responses&version=2", results({ matchCount: 0, responses: [] }));
     expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Clear filters")).toBe(false);
   });
 });

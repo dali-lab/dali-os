@@ -89,7 +89,7 @@ const type = (input: Element | null | undefined, value: string) =>
 const field = (label: string) =>
   [...document.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.querySelector("input");
 
-const BASE = "/forms/edit/f1?view=results&version=2";
+const BASE = "/forms/edit/f1?tab=summary&version=2";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {

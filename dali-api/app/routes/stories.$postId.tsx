@@ -1,16 +1,15 @@
-import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
-import { quoted } from "~/lib/confirm-copy";
-import { Button } from "~/components/ui/Button";
-import { Link, useFetcher, useLoaderData } from "react-router";
-import { ArrowLeft, Check, Pencil, Trash2 } from "lucide-react";
+import { APPLICATION_TZ } from "~/lib/timezone";
+import { Link, useLoaderData } from "react-router";
+import { Pencil } from "lucide-react";
 import type { Route } from "./+types/stories.$postId";
-import { DocEditor } from "~/components/doc";
-import { fullName } from "~/lib/display";
-import { blogStatus, loadBlogPost } from "~/blog/lib/blog-post.server";
-import { BlogStatusPill } from "~/components/blog/BlogStatusPill";
-import { useOsChrome } from "~/components/os-chrome";
-import { IconButton, IconLink } from "~/components/ui/IconButton";
-import { useDialog } from "~/components/ui/dialog";
+import { formatDateShort, fullName } from "~/lib/display";
+import { LISTS } from "~/lib/page-trails";
+import { blogStatus, loadBlogPost, storySettings } from "~/blog/lib/blog-post.server";
+import { StoryArticle } from "~/components/blog/StoryArticle";
+import { StoryMenu, useStorySubmit } from "~/components/blog/StoryMenu";
+import { EditorBar } from "~/components/shell/EditorBar";
+import { PageBarTitle } from "~/components/shell/page-bar-slot";
+import { buttonClasses } from "~/components/ui/Button";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
 import { BLOG_COMMENT_MAX, BLOG_EMOJI } from "~/blog/lib/blog-engagement";
@@ -26,12 +25,16 @@ function reader(viewer: Awaited<ReturnType<typeof requireStoriesViewer>>) {
 }
 
 export const handle = {
-  breadcrumb: (data: unknown) => (data as { post?: { title?: string } }).post?.title || "Untitled",
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.stories,
+    { label: (data as { post?: { title?: string } }).post?.title || "Untitled" },
+  ],
 };
 
 // The reading page. Editing happens on /stories/write/:postId.
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { viewer, post, canEdit, canApprove } = await loadBlogPost(request, params.postId!);
+  const found = await loadBlogPost(request, params.postId!);
+  const { viewer, post, canEdit, canApprove } = found;
   return {
     engagement: post.publishedAt ? await loadBlogEngagement(reader(viewer), post.id) : null,
     post: {
@@ -40,101 +43,61 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       summary: post.summary,
       contentJson: post.contentJson,
       status: blogStatus(post),
-      isPublic: post.visibility === "Public",
-      date: post.publishedAt ? formatDateShortInZone(post.publishedAt, APPLICATION_TZ) : null,
+      date: post.publishedAt ? formatDateShort(post.publishedAt, APPLICATION_TZ) : null,
       author: fullName(post.author),
     },
-    canEdit,
+    settings: canEdit ? storySettings(found, viewer) : null,
     canApprove,
   };
 }
+
+export const meta: Route.MetaFunction = ({ loaderData }) => [{ title: `${loaderData?.post.title || "Story"} · DALI OS` }];
 
 export async function action({ request, params }: Route.ActionArgs) {
   return blogEngagementAction(request, reader(await requireStoriesViewer(request)), params.postId!);
 }
 
 export default function BlogPostPage() {
-  const { post, canEdit, canApprove, engagement } = useLoaderData<typeof loader>();
-  const fetcher = useFetcher();
-  const chrome = useOsChrome();
-  const dialog = useDialog();
-  const writePath = `/stories/write/${post.id}`;
-
-  async function remove() {
-    const ok = await dialog.confirm({
-      title: `Delete ${quoted(post.title, "this post")}?`,
-      description:
-        post.isPublic && post.status === "published" ? "It also comes off the DALI website." : undefined,
-      confirmLabel: "Delete",
-      tone: "destructive",
-    });
-    if (ok) fetcher.submit({ intent: "delete" }, { method: "post", action: writePath });
-  }
+  const { post, settings, canApprove, engagement } = useLoaderData<typeof loader>();
+  const { submit, pending } = useStorySubmit(post.id);
 
   return (
-    <article className="pt-4">
-      <div className="flex items-center gap-3 py-4">
-        <Link
-          to="/stories"
-          className="mr-auto inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+    <>
+      <PageBarTitle title={post.title} />
+      {settings && (
+        <EditorBar
+          status={post.status === "review" ? "In review" : post.status === "draft" ? "Draft" : undefined}
+          publish={
+            canApprove &&
+            post.status === "review" && { label: "Approve", pending, onClick: () => submit({ intent: "publish", published: "1" }) }
+          }
         >
-          <ArrowLeft className="size-icon" />
-          Stories
-        </Link>
-        {post.status !== "published" && <BlogStatusPill status={post.status} />}
-        {canEdit && (
-          <div className="flex items-center gap-1">
-            <IconLink label="Edit" icon={Pencil} to={writePath} />
-            <IconButton label="Delete" icon={Trash2} tone="destructive" onClick={remove} />
-          </div>
-        )}
-        {canApprove && post.status === "review" && (
-          <Button
-            variant="primary"
-            disabled={fetcher.state !== "idle"}
-            onClick={() =>
-              fetcher.submit(
-                { intent: "publish", published: "1" },
-                { method: "post", action: writePath },
-              )
-            }
-          >
-            <Check className="size-icon" />
-            Approve
-          </Button>
-        )}
-      </div>
-      <div className="border-b border-border pb-4">
-        <h1 className="text-3xl font-semibold leading-tight text-foreground">{post.title}</h1>
-        {post.summary && <p className="mt-3 text-lg text-muted-foreground">{post.summary}</p>}
-        <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-          {post.author}
-          {post.date && <span className="font-normal normal-case tracking-normal">{post.date}</span>}
-        </p>
-      </div>
-      <DocEditor
+          <Link to={`/stories/write/${post.id}`} className={buttonClasses("secondary")}>
+            <Pencil className="size-icon" aria-hidden />
+            Edit
+          </Link>
+        </EditorBar>
+      )}
+      {settings && <StoryMenu post={settings} />}
+      <StoryArticle
         key={post.id}
-        features="resource"
-        editable={false}
-        // No block handles when reading, so no gutter for them either.
-        className="mt-8 [&_.bn-editor]:!px-0"
-        initialContent={post.contentJson ?? []}
-      />
-      {engagement && <StoryResponses postId={post.id} {...engagement} />}
-    </article>
+        title={post.title}
+        summary={post.summary}
+        byline={[post.author, post.date].filter(Boolean).join(", ")}
+        content={post.contentJson}
+      >
+        {engagement && <StoryResponses postId={post.id} {...engagement} />}
+      </StoryArticle>
+    </>
   );
 }
 
-function StoryResponses({
-  postId,
-  reactions: loaded,
-  comments,
-}: { postId: string } & BlogEngagement) {
+function StoryResponses({ postId, reactions: loaded, comments }: { postId: string } & BlogEngagement) {
   const { reactions, react } = useReactionToggle(postId, loaded);
   return (
-    <section aria-label="Responses" className="mt-10 flex flex-col gap-4 pb-10">
-      <ReactionBar reactions={reactions} palette={BLOG_EMOJI} onReact={react} />
-      <PostComments postId={postId} comments={comments} maxLength={BLOG_COMMENT_MAX} />
+    <section aria-label="Responses" className="mt-6 flex flex-col gap-4">
+      <ReactionBar reactions={reactions} palette={BLOG_EMOJI} onReact={react} labelled />
+      <PostComments postId={postId} comments={comments} maxLength={BLOG_COMMENT_MAX} page />
     </section>
   );
 }

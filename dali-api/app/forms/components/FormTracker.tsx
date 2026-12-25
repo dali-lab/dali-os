@@ -1,3 +1,4 @@
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
@@ -34,19 +35,7 @@ export function FormTracker({
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <div
-        role="progressbar"
-        aria-label="Expected people who responded"
-        aria-valuemin={0}
-        aria-valuemax={counts.expected}
-        aria-valuenow={counts.responded}
-        className="h-1.5 w-40 overflow-hidden rounded-full bg-os-well"
-      >
-        <div
-          className="h-full rounded-full bg-os-accent"
-          style={{ width: `${(counts.responded / counts.expected) * 100}%` }}
-        />
-      </div>
+      <ProgressBar label="Expected people who responded" pct={(counts.responded / counts.expected) * 100} className="w-40" />
       <span className="text-muted-foreground">
         <strong className="font-semibold text-foreground">
           {counts.responded} of {counts.expected}

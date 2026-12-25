@@ -59,19 +59,19 @@ export function fixedSpaceHeader(kind: "mine" | "lab" | "core") {
   return FIXED_HEADERS[kind];
 }
 
-/** "Project space · started 26F · partner Hanover Parks": only the facts that exist. */
+/** "Project space, started 26F, partner Hanover Parks": only the facts that exist. */
 export function spaceSubtitle(facts: Pick<SpaceFacts, "kind" | "startTerm" | "partnerName">): string {
   if (facts.kind === "mine" || facts.kind === "lab" || facts.kind === "core") return FIXED_HEADERS[facts.kind].subtitle;
   const parts = [facts.kind === "project" ? "Project space" : "Course space"];
   if (facts.startTerm) parts.push(`started ${facts.startTerm}`);
   if (facts.partnerName) parts.push(`partner ${facts.partnerName}`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function membersChipLabel(kind: SpaceKind, count: number): string | null {
-  if (kind === "project") return `Project team · ${count}`;
-  if (kind === "course") return `Course members · ${count}`;
-  if (kind === "core") return `Core · ${count}`;
+  if (kind === "project") return `Project team, ${count}`;
+  if (kind === "course") return `Course members, ${count}`;
+  if (kind === "core") return `Core, ${count}`;
   return null;
 }
 
@@ -97,7 +97,7 @@ export function whoCanSeeLabel(
 ): WhoCanSee {
   if (audience?.kind === "people" && audience.limitedCount !== undefined) {
     const n = audience.limitedCount;
-    return { text: `Limited · ${n} ${n === 1 ? "person" : "people"}`, limited: true };
+    return { text: `Limited to ${n} ${n === 1 ? "person" : "people"}`, limited: true };
   }
   if (audience?.kind === "public") return { text: audience.label, limited: false };
   if (audience?.kind === "private") {
@@ -131,11 +131,11 @@ export function itemSecondLine(
   if (item.type === "folder") {
     const n = item.itemCount ?? 0;
     const kind = spaceRowName(item, space) ?? "Folder";
-    return `${kind} · ${n} ${n === 1 ? "item" : "items"}`;
+    return `${kind}, ${n} ${n === 1 ? "item" : "items"}`;
   }
   if (item.type === "file") {
     const size = formatSize(item.sizeBytes);
-    return size ? `File · ${size}` : "File";
+    return size ? `File, ${size}` : "File";
   }
   if (item.type === "form") return "Form";
   if (item.isNotebook) return "Notebook";
@@ -222,11 +222,11 @@ export function pastRowLine(s: PastSpace): string {
       ? s.mine ? "you were on the team" : null
       : s.mine ? "you took this course" : null;
   const parts = [s.kind === "project" ? "Project" : "Course", ...(role ? [role] : []), `${s.items} ${s.items === 1 ? "item" : "items"}`];
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function pastMembersLabel(s: Pick<PastSpace, "kind" | "members">): string {
-  return `${s.kind === "project" ? "Project team" : "Course members"} · ${s.members}`;
+  return `${s.kind === "project" ? "Project team" : "Course members"}, ${s.members}`;
 }
 
 export function spaceHref(scope: string, folder: string | null, extra: Record<string, string> = {}): string {

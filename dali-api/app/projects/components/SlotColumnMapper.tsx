@@ -488,7 +488,7 @@ export function SlotColumnMapper({
                       })
                     }
                     options={[
-                      { value: "", label: "— Pick a question —" },
+                      { value: "", label: "Pick a question" },
                       ...questions.map((q) => ({
                         value: q.key,
                         label: `${q.label} (${q.type})`,

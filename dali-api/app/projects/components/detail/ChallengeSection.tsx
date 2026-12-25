@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ChevronRight, ChevronDown } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Button } from "~/components/ui/Button";
+import { Card } from "~/components/ui/Card";
 import { type LoaderData } from "~/projects/components/detail/types";
 
 function ChallengeDomain({ domainName, scope }: { domainName: string; scope: string }) {
@@ -12,7 +14,7 @@ function ChallengeDomain({ domainName, scope }: { domainName: string; scope: str
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-1.5 text-left text-base font-semibold text-foreground transition-colors hover:text-os-accent-ink"
+        className="flex w-full items-center gap-1.5 text-left text-base font-semibold text-foreground transition-colors hover:underline"
       >
         {open ? (
           <ChevronDown className="size-icon flex-shrink-0 text-muted-foreground" />
@@ -27,16 +29,17 @@ function ChallengeDomain({ domainName, scope }: { domainName: string; scope: str
 }
 
 export function ChallengeSection({
+  className = "flex flex-col gap-2",
   currentTerm,
   plannedTerms,
   domainScopeGrid,
 }: {
+  className?: string;
   currentTerm: LoaderData["currentTerm"];
   plannedTerms: LoaderData["plannedTerms"];
   domainScopeGrid: LoaderData["domainScopeGrid"];
 }) {
   const [showFuture, setShowFuture] = useState(false);
-  const { sectionShell, sectionTitle } = useOsChrome();
   if (!currentTerm) return null;
 
   const currentChallenges = domainScopeGrid.filter(
@@ -55,22 +58,19 @@ export function ChallengeSection({
   if (currentChallenges.length === 0 && futureGroups.length === 0) return null;
 
   return (
-    <section className={sectionShell}>
-      <div className="flex items-center justify-between">
-        <h3 className={sectionTitle}>
-          Challenge <span className="text-xs font-normal text-muted-foreground">· {currentTerm.code}</span>
-        </h3>
-        {futureGroups.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowFuture((v) => !v)}
-            className="text-xs font-medium text-os-accent-ink hover:underline"
-          >
-            {showFuture ? "Hide upcoming terms" : `Upcoming terms (${futureGroups.length})`}
-          </button>
-        )}
-      </div>
-      <div className="rounded-os-card bg-muted/40 p-4">
+    <section className={className}>
+      <SectionHeading
+        title="Challenge"
+        hint={currentTerm.code}
+        actions={
+          futureGroups.length > 0 && (
+            <Button variant="secondary" size="sm" onClick={() => setShowFuture((v) => !v)}>
+              {showFuture ? "Hide upcoming terms" : `Upcoming terms (${futureGroups.length})`}
+            </Button>
+          )
+        }
+      />
+      <Card className="p-4">
         {currentChallenges.length > 0 ? (
           <div className="flex flex-col gap-2">
             {currentChallenges.map((c) => (
@@ -78,7 +78,7 @@ export function ChallengeSection({
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground italic">No challenge for {currentTerm.code} yet.</p>
+          <p className="text-sm text-muted-foreground">No challenge for {currentTerm.code} yet.</p>
         )}
         {showFuture &&
           futureGroups.map((g) => (
@@ -91,7 +91,7 @@ export function ChallengeSection({
               </div>
             </div>
           ))}
-      </div>
+      </Card>
     </section>
   );
 }

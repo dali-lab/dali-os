@@ -463,7 +463,7 @@ describe("check-in", () => {
 });
 
 describe("cards", () => {
-  it("outline flagged cards and add a chip with the quiet time", async () => {
+  it("mark flagged cards with one chip with the quiet time", async () => {
     await mount({ boardData: { attention: attention() } });
     const cards = [...container.querySelectorAll('[data-testid="progress-card"]')] as HTMLElement[];
     const flagged = (title: string) => cards.find((c) => c.textContent?.includes(title))!;

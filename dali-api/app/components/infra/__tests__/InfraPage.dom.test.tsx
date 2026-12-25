@@ -257,7 +257,7 @@ describe("InfraPage states", () => {
     await mount(data, { run: null });
     expect(text()).toContain("Nothing is set up for this project yet");
     expect(button("Set up infrastructure")).toBeTruthy();
-    expect(text()).not.toContain("No cloud infrastructure is linked to this project yet.");
+    expect(text()).not.toContain("No infrastructure linked");
     await click(button("Link existing"));
     expect(document.body.querySelector("form[aria-label='Infrastructure settings']")).toBeTruthy();
     expect(text()).not.toContain("Nothing is set up for this project yet");
@@ -282,14 +282,16 @@ describe("InfraPage states", () => {
     expect(button("Set up a Fly app")).toBeUndefined();
   });
 
-  it("says nothing is linked yet, and points Core at the gear", async () => {
+  it("says nothing is linked yet, and takes Core to settings", async () => {
     const data = { ...pageData(trailsFleet(), { core: true }), view: null, configured: false };
     await mount(data);
-    expect(text()).toContain("No cloud infrastructure is linked to this project yet.");
-    expect(text()).toContain("Open settings, the gear on the right");
+    expect(text()).toContain("No infrastructure linked");
+    await click(button("Open settings"));
+    expect(text()).not.toContain("No infrastructure linked");
     unmount();
     await mount({ ...data, core: false });
-    expect(text()).not.toContain("Open settings, the gear on the right");
+    expect(text()).toContain("No infrastructure linked");
+    expect(button("Open settings")).toBeUndefined();
   });
 
   it("explains an empty inventory before the first check", async () => {

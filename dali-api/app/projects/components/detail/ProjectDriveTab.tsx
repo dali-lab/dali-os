@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
-import type { DriveBrowserProps } from "~/components/drive/DriveBrowser";
+import type { DriveToolbar } from "~/components/drive/DriveBrowser";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useNavigate, useRevalidator } from "react-router";
 import { Select, Menu } from "~/components/ui/floating";
@@ -34,7 +34,7 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import { DriveFilters, type TypeOption } from "~/components/drive/DriveFilters";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { RowActions } from "~/components/drive/DriveBrowser";
-import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
+import { Button } from "~/components/ui/Button";
 import { FolderPicker } from "~/components/drive/FolderPicker";
 import type { PickerDrive, PickerFolder, Destination } from "~/components/drive/FolderPicker";
 import { moveDriveItem, driveErrorFrom } from "~/components/drive/move-item";
@@ -410,12 +410,14 @@ export function ProjectDriveTab({
     [pickMoveDestination, moveItems],
   );
 
-  const filterControl = (
+  const filterControl = ({ search: searchField, end }: DriveToolbar) => (
     <DriveFilters
       items={projectDriveScope.items}
       typeOptions={PROJECT_TYPE_FILTERS.filter((f) => f.value !== "all") as TypeOption<Exclude<ProjectDriveTypeFilter, "all">>[]}
       typeValue={typeFilter}
       onTypeChange={setTypeFilter}
+      search={searchField}
+      end={end}
     />
   );
 
@@ -424,29 +426,19 @@ export function ProjectDriveTab({
   // sitting in Drive's toolbar. Without edit rights it greys out in place
   // rather than leaving a hole for the controls beside it to slide into.
   const newMenu = !canEdit ? (
-    <button
-      type="button"
-      disabled
-      data-testid={`drive-new-menu-${scopeId}-disabled`}
-      title="You don't have edit access to this project"
-      className={cn(DRIVE_TOOLBAR_BTN, "cursor-not-allowed opacity-40")}
-    >
-      <Plus className="size-icon-lg" /> New
-      <ChevronDown className="size-icon-sm opacity-80" />
-    </button>
+    <Button data-testid={`drive-new-menu-${scopeId}-disabled`} disabledReason="You don't have edit access to this project">
+      <Plus className="size-icon" aria-hidden /> New
+      <ChevronDown className="size-icon-sm" aria-hidden />
+    </Button>
   ) : (
     <Menu
       align="right"
       ariaLabel="New in this project"
       trigger={
-        <button
-          type="button"
-          data-testid={`drive-new-menu-${scopeId}`}
-          className={DRIVE_TOOLBAR_BTN}
-        >
-          <Plus className="size-icon-lg" /> New
-          <ChevronDown className="size-icon-sm opacity-80" />
-        </button>
+        <Button data-testid={`drive-new-menu-${scopeId}`}>
+          <Plus className="size-icon" aria-hidden /> New
+          <ChevronDown className="size-icon-sm" aria-hidden />
+        </Button>
       }
     >
       <Menu.Item icon={<FileText className="size-icon-sm" />} onSelect={() => void createDoc()}>

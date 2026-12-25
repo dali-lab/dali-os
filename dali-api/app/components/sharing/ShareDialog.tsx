@@ -570,9 +570,14 @@ export function ShareDialog({
                     type="button"
                     disabled={busy}
                     aria-label={`Remove ${s.label}`}
-                    onClick={() =>
-                      void run({ intent: "share-remove", shareId: s.id }, refresh)
-                    }
+                    onClick={async () => {
+                      const ok = await dialog.confirm({
+                        title: `Remove ${s.label}?`,
+                        description: `They lose the access this ${noun} gave them. You can add them again.`,
+                        confirmLabel: "Remove",
+                      });
+                      if (ok) void run({ intent: "share-remove", shareId: s.id }, refresh);
+                    }}
                     className={cn("text-muted-foreground hover:text-destructive transition-colors", TOUCH_HIT_AREA)}
                   >
                     <X className="size-icon-sm" />
@@ -616,7 +621,7 @@ export function ShareDialog({
                     title: `Make this ${noun} public?`,
                     description: isForm
                       ? "Anyone with the link will be able to fill it out, no account required. They won't see the responses."
-                      : "Anyone on the internet will be able to read it — no account required. They won't be able to edit or comment.",
+                      : "Anyone on the internet will be able to read it, with no account. They won't be able to edit or comment.",
                     confirmLabel: "Make public",
                     tone: "destructive",
                   });

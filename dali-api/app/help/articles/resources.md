@@ -11,7 +11,7 @@ Resources gives each domain one page for its guides and resources, plus lab-wide
 
 ## Find a domain's hub
 
-Open [Resources](/resources) in the sidebar. Each card is one hub, with its description under the title. Select a card to open it. Everyone sees published hubs. A card marked **Draft** is still being written, and only the people who can edit it see it.
+Open [Resources](/resources) in the sidebar. Each card is one hub, with its description under the title. Select a card to open it. To find one by name or description, type in **Search resources**. Everyone sees published hubs. A card marked **Draft** is still being written, and only the people who can edit it see it.
 
 ## Read and edit a hub
 
@@ -46,6 +46,6 @@ In **Edit hub details**, pick a new domain and select **Save**. Core can move a 
 
 ## Add a hub
 
-There is one hub per domain. Core can add a hub for any domain, and a domain lead can add one for a domain they lead. On the [Resources](/resources) page, select **Add**, name the hub, add a description if you like, pick a cover and choose the domain. A domain that already has a hub is not available to pick.
+There is one hub per domain. Core can add a hub for any domain, and a domain lead can add one for a domain they lead. On the [Resources](/resources) page, select **New hub**, name the hub, add a description if you like, pick a cover and choose the domain. A domain that already has a hub is not available to pick.
 
 Core can also pick **Lab-wide** for a hub that isn't tied to one domain, such as a new member guide. The lab can have more than one lab-wide hub.

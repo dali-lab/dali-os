@@ -146,7 +146,7 @@ function PartnersContactsOs({
                       onSubmit={confirmSubmit({
                         title: `End the partnership with ${p.org.name}?`,
                         description:
-                          "The record and its dates are kept — this only marks the partnership as ended today.",
+                          "The record and its dates are kept. This only marks the partnership as ended today.",
                         confirmLabel: "End",
                         tone: "destructive",
                       })}
@@ -166,7 +166,7 @@ function PartnersContactsOs({
                     onSubmit={confirmSubmit({
                       title: `Unlink ${p.org.name}?`,
                       description:
-                        'This erases the partnership record entirely — use "End partnership" instead to keep the history.',
+                        'This erases the partnership record entirely. To keep the history, use "End partnership" instead.',
                       confirmLabel: "Unlink",
                       tone: "destructive",
                     })}
