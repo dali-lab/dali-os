@@ -1,3 +1,5 @@
+import { Notice } from "~/components/ui/Notice";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { CyclePicker } from "~/components/TermPicker";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatSessionWhen } from "~/lib/display";
@@ -93,11 +95,11 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <p className={os.bodyText}>
+        <EmptyState art="application-stack" title="No active cycle">
           {cyclePicker
-            ? "No active cycle. Pick a past cycle above to review it."
-            : "No active cycle for this domain."}
-        </p>
+            ? "Pick a past cycle above to look back at it."
+            : "Applications, reviews and interviews for this domain show up here once a cycle opens."}
+        </EmptyState>
       </div>
     );
   }
@@ -399,10 +401,9 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                 }
               >
                 {noAvailability && (
-                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <AlertIcon label="No free time" />
+                  <Notice tone="warning">
                     No interviewer has free time in the interview window, so applicants can't book yet.
-                  </p>
+                  </Notice>
                 )}
                 {(() => {
                   const fmtAssignment = (a: DomainInterview["assignments"][number]) => {
@@ -507,8 +508,8 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                               <th>Location</th>
                               <th>Status</th>
                               <th>Decisions</th>
-                              <th>In-Domain</th>
-                              <th>Cross-Domain</th>
+                              <th>In domain</th>
+                              <th>Cross-domain</th>
                               <th className="text-right">Actions</th>
                             </tr>
                           </thead>

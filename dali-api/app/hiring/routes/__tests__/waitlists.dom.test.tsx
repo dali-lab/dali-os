@@ -22,6 +22,50 @@ const entry = {
   cycle: { id: "c1", name: "Fall hiring", applicants: "Students" },
 };
 
+async function open(entries: object[], at = "/") {
+  const Stub = createRoutesStub([
+    { path: "/", Component: WaitlistsPage, loader: () => ({ entries, continuedInterestEmail: null }) },
+  ]);
+  const { container } = renderDom(createElement(Stub, { initialEntries: [at] }));
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  return container;
+}
+const button = (root: ParentNode, label: string) =>
+  [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+const grace = { ...entry, domainApplicationId: "da2", rank: 1, applicant: { id: "u2", firstName: "Grace", lastName: "Hopper" }, cycle: { id: "c2", name: "Winter 2027", applicants: "Students" } };
+
+describe("waitlists page", () => {
+  it("has an empty state and no toolbar when no one is waitlisted", async () => {
+    const container = await open([]);
+    expect(container.querySelector(".os-empty-art")).not.toBeNull();
+    expect(container.textContent).toContain("No one is on a waitlist");
+    expect(container.querySelector('[data-slot="filter-bar"]')).toBeNull();
+  });
+
+  it("picks the cycle at the front of the toolbar, and shows only its people", async () => {
+    const container = await open([{ ...entry, rank: 1 }, grace], "/?cycle=c2");
+    expect(container.querySelector('[data-slot="filter-bar"] [aria-label="Hiring cycle"]')?.textContent).toContain("27W");
+    expect(container.textContent).toContain("Grace Hopper");
+    expect(container.textContent).not.toContain("Ada Lovelace");
+  });
+
+  it("says people are tied in a notice", async () => {
+    const container = await open([{ ...entry, rank: 1 }, grace]);
+    const notice = container.querySelector('[data-notice="warning"]')!;
+    expect(notice.textContent).toContain("2 people share a spot.");
+    expect(button(notice, "Keep this order")).toBeDefined();
+  });
+
+  it("keeps row buttons grey and makes Remove all red", async () => {
+    const container = await open([{ ...entry, rank: 1 }]);
+    expect(container.querySelector(".dali-btn--primary")).toBeNull();
+    await act(async () => button(container, "Remove all from waitlist")!.click());
+    expect(button(document.body, "Remove all")!.className).toContain("dali-btn--destructive");
+  });
+});
+
 describe("waitlist row", () => {
   it("puts the buttons under the name on a phone, so the name keeps its width", async () => {
     const Stub = createRoutesStub([

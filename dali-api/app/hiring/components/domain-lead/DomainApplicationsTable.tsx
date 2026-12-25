@@ -262,7 +262,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             <th>
               <span className="inline-flex items-center gap-1">
                 Decisions
-                <InfoTip content="Pre-pipeline pills show where this application stands before a formal decision — Reviewing, Interview scheduled, or Post-interview. Formal decision pills (Draft → Final → Released) appear once a decision is made." />
+                <InfoTip content="Before a decision, this shows where the application stands: Reviewing, Interview scheduled or Post-interview. After one, it shows the decision and whether it is a draft, final or released." />
               </span>
             </th>
             <th className="text-right">Actions</th>

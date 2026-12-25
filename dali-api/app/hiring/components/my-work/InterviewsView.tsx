@@ -1,3 +1,5 @@
+import { Notice } from "~/components/ui/Notice";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDay, formatTimeRange } from '~/lib/display'
 import { useState, useEffect, useCallback } from 'react'
@@ -143,7 +145,7 @@ export function InterviewsView({
             </>
           ) : (
             <>
-              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('primary')}>
+              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('secondary')}>
                 Open interview
               </Link>
               <Button
@@ -169,23 +171,21 @@ export function InterviewsView({
       )}
 
       {needsCalendar && (
-        <div className={cn(panel, 'flex flex-wrap items-center justify-between gap-3 p-5')}>
-          <p className={bodyText}>
-            Interviews are booked based on your DALI OS calendar availability. Please confirm your calendar is up to date.
-          </p>
-          <Link to="/settings/calendar" className={buttonClasses('primary')}>
-            <CalendarDays className="size-icon" aria-hidden />
-            Calendar settings
-          </Link>
-        </div>
+        <Notice
+          action={
+            <Link to="/settings/calendar" className={buttonClasses('secondary', 'sm')}>
+              Calendar settings
+            </Link>
+          }
+        >
+          Applicants book times your DALI OS calendar shows as free. Check that it's up to date.
+        </Notice>
       )}
 
       {scheduledInterviews.length === 0 ? (
-        <div className="flex min-h-[50vh] items-center justify-center text-center">
-          <p className={bodyText}>
-            Nothing scheduled yet. Interviews appear here once applicants book your time.
-          </p>
-        </div>
+        <EmptyState art="week-slot" title="No interviews scheduled yet">
+          They show up here once applicants book your time.
+        </EmptyState>
       ) : (
         <>
           {upcoming.length > 0 && (

@@ -241,6 +241,11 @@ export function newInterviewRound(t: Timeline, weeks: [number, number]): PhaseBl
 
 // ─── Delib rounds ───────────────────────────────────────────────────────────
 
+/** What a board calls a column. The stored name stays, since every session's order is keyed by it. */
+export function delibColumnLabel(column: string): string {
+  return column === "No Decision" ? "No decision" : column;
+}
+
 export const INTERVIEW_ROUND_COLUMNS = ["No Decision", "Interview", "Reject"] as const;
 export const ADVANCE_ROUND_COLUMNS = ["No Decision", "Advance", "Reject"] as const;
 export const FINAL_ROUND_COLUMNS = ["No Decision", "Accept", "Waitlist", "Reject"] as const;
@@ -299,7 +304,7 @@ export function closeSummary(round: Pick<Round, "columns" | "advanceColumn">, co
     .filter((c) => c !== first)
     .map((c) => `${(columnOrder[c] ?? []).length} ${c.toLowerCase()}`)
     .join(", ");
-  const noDecision = round.advanceColumn === "Advance" ? `"${first}" or "Advance"` : `"${first}"`;
+  const noDecision = round.advanceColumn === "Advance" ? `"${delibColumnLabel(first)}" or "Advance"` : `"${delibColumnLabel(first)}"`;
   return `${counts}. Anyone left in ${noDecision} gets no decision.`;
 }
 

@@ -178,7 +178,7 @@ export function InterviewPrepNoteSection({
             />
           ) : (
             <Notice tone="warning">
-              Session expired — please refresh to enable collaborative editing.
+              Your session expired. Refresh the page to edit this note.
             </Notice>
           )}
         </div>

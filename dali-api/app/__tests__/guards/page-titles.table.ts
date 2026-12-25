@@ -129,7 +129,7 @@ export const NAMED: Record<string, string> = {
   "education/routes/education.manage.assignments.$assignmentId.tsx": "education/routes/education.manage.assignments.$assignmentId.tsx",
   "education/routes/education.manage.new.tsx": "education/routes/education.manage.new.tsx",
   "hiring/routes/applications.$domainApplicationId.tsx": "hiring/components/ApplicantDetailHeader.tsx",
-  "hiring/routes/confidentiality-agreements.$id.tsx": "hiring/components/ConfidentialityAgreementDetail.tsx",
+  "hiring/routes/confidentiality-agreements.$id.tsx": "components/editor/ManagedEditorShell.tsx",
   "hiring/routes/domain-lead.application.$id.tsx": "hiring/components/ApplicantDetailHeader.tsx",
   "hiring/routes/domain-lead.delibs.$id.tsx": "hiring/routes/domain-lead.delibs.$id.tsx",
   "hiring/routes/domain-lead.tsx": "hiring/components/domain-lead/DomainTitle.tsx",

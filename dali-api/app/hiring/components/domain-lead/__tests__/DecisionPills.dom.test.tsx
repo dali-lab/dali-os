@@ -5,9 +5,9 @@ import { DecisionPillBadge, PrePipelinePillBadge, DECISION_TOOLTIPS } from "../D
 
 describe("DecisionPills", () => {
   it.each([
-    ["Draft", "Draft Accept — not yet finalized. Click Finalize to lock in."],
-    ["Final", "Final Accept — decision locked. Will be released to the applicant by the hiring lead."],
-    ["Released", "Released Accept — applicant has been notified."],
+    ["Draft", "Draft Accept. Finalize it to lock it in."],
+    ["Final", "Final Accept. The hiring lead releases it to the applicant."],
+    ["Released", "Released Accept. The applicant has been told."],
   ] as const)("describes a %s decision in its tooltip", (stage, text) => {
     expect(DECISION_TOOLTIPS[stage]("Accept")).toBe(text);
     const { container } = renderDom(

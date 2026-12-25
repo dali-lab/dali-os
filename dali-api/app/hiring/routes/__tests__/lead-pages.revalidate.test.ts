@@ -4,6 +4,7 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 vi.mock("~/lib/db.server");
 
 import { shouldRevalidate as domainLead } from "~/hiring/routes/domain-lead";
+import { shouldRevalidate as leadCycle } from "~/hiring/routes/lead.cycle.$id";
 
 const args = (current: string, next: string, formMethod?: string) =>
   ({
@@ -24,5 +25,15 @@ describe("domain lead shouldRevalidate", () => {
   });
   it("revalidates after a mutation", () => {
     expect(domainLead(args("?domain=d1", "?domain=d2", "POST"))).toBe(true);
+  });
+});
+
+describe("cycle page shouldRevalidate", () => {
+  it("doesn't refetch the cycle to change phase", () => {
+    expect(leadCycle(args("?tab=setup", "?tab=review"))).toBe(false);
+  });
+  it("refetches after a save, and on a plain reload", () => {
+    expect(leadCycle(args("?tab=setup", "?tab=setup&notice=term-dates-saved", "POST"))).toBe(true);
+    expect(leadCycle(args("?tab=setup", "?tab=setup"))).toBe(true);
   });
 });

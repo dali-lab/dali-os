@@ -4,6 +4,7 @@ import { EyeOff, ListOrdered } from 'lucide-react'
 import { Section } from '~/hiring/components/Section'
 import { BOARD_CARD_CLASS, BOARD_COLUMN_CLASS, BOARD_HEADER_CLASS, ColumnTitle } from '~/components/board/column'
 import { DELIBS_COLUMN_MEANING } from '~/hiring/lib/labels'
+import { delibColumnLabel } from "~/hiring/lib/cycle-timeline"
 import { cn } from '~/lib/cn'
 import { Pill } from '~/components/ui/Pill'
 import { ApplicantPanel, delibsOrder } from '~/hiring/components/delibs/ApplicantPanel'
@@ -119,7 +120,7 @@ function DelibsSessionView({
             <div key={col} className={cn(BOARD_COLUMN_CLASS, 'min-h-[160px]')}>
               <h4 className={BOARD_HEADER_CLASS}>
                 <ColumnTitle meaning={DELIBS_COLUMN_MEANING[col] ?? 'unset'} count={ids.length}>
-                  {col}
+                  {delibColumnLabel(col)}
                 </ColumnTitle>
               </h4>
               <div className="flex flex-1 flex-col gap-2 p-2">

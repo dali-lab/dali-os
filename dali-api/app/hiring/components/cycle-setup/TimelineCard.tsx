@@ -284,7 +284,8 @@ export function TimelineCard({
         <Button
           variant="secondary"
           className="self-start"
-          disabled={busy || structureLocked}
+          pending={busy}
+          disabledReason={structureLocked && "The timeline is set once the cycle opens."}
           onClick={() => fetcher.submit({ intent: "set-timeline", reset: "1" }, { method: "post" })}
         >
           Reset to default

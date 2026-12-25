@@ -1,3 +1,4 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useState } from 'react'
 import { Link, useRevalidator } from 'react-router'
 import type { DragEndEvent } from '@dnd-kit/core'
@@ -31,10 +32,9 @@ export function ReviewsView({
 
   if (reviews.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        You don't have any assigned applications yet. You'll see them here
-        once your Domain Lead assigns reviewers.
-      </p>
+      <EmptyState art="application-stack" title="No applications to review yet">
+        They show up here once your domain lead assigns them to you.
+      </EmptyState>
     )
   }
 
@@ -153,7 +153,7 @@ function ReviewCard({
       {appId && (
         <Link
           to={`/hiring/reviewer/application/${appId}`}
-          className={buttonClasses(status === 'submitted' ? 'secondary' : 'primary', 'md', 'w-full')}
+          className={buttonClasses('secondary', 'md', 'w-full')}
         >
           {ACTION_LABEL[status]}
         </Link>

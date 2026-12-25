@@ -160,7 +160,7 @@ export function SetupTab({
                   buttonClassName="w-full"
                 />
               </div>
-              <button type="submit" className={buttonClasses('primary', 'md')}>
+              <button type="submit" className={buttonClasses('secondary')}>
                 <Plus className="size-icon" aria-hidden /> Add
               </button>
             </Form>
