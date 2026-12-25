@@ -154,19 +154,19 @@ export const NAV_AREAS: NavArea[] = [
         gate: (r) => r.canViewStaffing,
       },
       {
-        label: "Intent to Work",
+        label: "Intent to work",
         href: "/core/intent-to-work",
         icon: ClipboardPen,
         gate: (r) => r.canViewStaffing,
       },
       {
-        label: "Project Bids",
+        label: "Project bids",
         href: "/core/project-bids",
         icon: Gavel,
         gate: (r) => r.canViewStaffing,
       },
       {
-        label: "Level Up",
+        label: "Level up",
         href: "/core/level-up",
         icon: ArrowUpCircle,
         gate: (r) => r.canViewStaffing,
@@ -216,7 +216,7 @@ export const NAV_AREAS: NavArea[] = [
       { label: "Offerings", href: "/education/offerings", icon: BookOpen },
       CE_CREDIT_NAV_ITEM,
       {
-        label: "CE Compliance",
+        label: "CE compliance",
         href: "/education/compliance",
         icon: Award,
         gate: (r) => r.isCore,
@@ -439,7 +439,7 @@ const REGROUPED_AREAS: NavArea[] = [
       },
       CE_CREDIT_NAV_ITEM,
       {
-        label: "CE Compliance",
+        label: "CE compliance",
         href: "/education/compliance",
         icon: Award,
         gate: (r) => r.isCore,
@@ -461,12 +461,12 @@ const REGROUPED_AREAS: NavArea[] = [
       CORE_EXPENSE_REVIEW_NAV_ITEM,
       CORE_ALUMNI_NAV_ITEM,
       {
-        label: "Intent to Work",
+        label: "Intent to work",
         href: "/core/intent-to-work",
         icon: ClipboardPen,
       },
-      { label: "Project Bids", href: "/core/project-bids", icon: Gavel },
-      { label: "Level Up", href: "/core/level-up", icon: ArrowUpCircle },
+      { label: "Project bids", href: "/core/project-bids", icon: Gavel },
+      { label: "Level up", href: "/core/level-up", icon: ArrowUpCircle },
       { label: "Roles & domains", href: "/core/access", icon: Shield },
       ...coreClusterSubtabs,
       // Agreements left Admin's Documents cluster; it is lab process, not
@@ -581,6 +581,11 @@ export function areaFill(key: string): { fill: string; label: string } {
   return key === "education"
     ? { fill: areaTint(key), label: `color-mix(in srgb, ${areaInk(key)} 55%, black)` }
     : { fill: areaInk(key), label: "#ffffff" };
+}
+
+/** Whose color a page wears: the section the sidebar shows, so the two never differ. Home keeps the default. */
+export function accentAreaKey(path: string, sidebarArea: string | undefined): string | undefined {
+  return path === "/" ? undefined : sidebarArea;
 }
 
 /** The CSS variables a shell sets for a page in this area. */

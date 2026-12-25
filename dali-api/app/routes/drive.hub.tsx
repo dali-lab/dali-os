@@ -132,6 +132,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     spacesOn ? loadSpacesColumn({ userId, isCore: roles.isCore, termId }) : null,
   ]);
   const drives = await loadDriveScopeList(args);
+  if (requestedScope && url.pathname === "/drive" && !drives.some((d) => d.id === requestedScope)) throw redirect("/drive");
 
   let open = requestedScope && drives.some((d) => d.id === requestedScope) ? ((await loadDriveScopeContents(args, [requestedScope]))[0] ?? null) : null;
   if (requestedScope === "projects" && requestedFolder && !open?.items.some((i) => i.id === requestedFolder)) {

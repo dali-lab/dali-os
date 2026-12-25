@@ -35,6 +35,7 @@ import { setFocusPreference } from '~/lib/focus-mode'
 import { useOsShellRoot } from '~/lib/os-shell'
 import { cn } from '~/lib/cn'
 import {
+  accentAreaKey,
   areaForPath,
   areaInk,
   areaTint,
@@ -224,12 +225,7 @@ export function LayoutOS({
   const pinned = pinnedNavItems(roleFlags, navFlags)
   const home = HOME_NAV_ITEM
   const activeArea = routeArea ?? areas.find((a) => a.key === lastAreaKey) ?? areas[0]
-  // Calendar, email and drive have no area of their own, so their page accent
-  // follows the rail's selected mode (home keeps the default accent).
-  const accentArea =
-    routeArea ??
-    (['/calendar', '/email', '/drive', '/resources'].some((p) => path.startsWith(p)) ? activeArea : undefined)
-  const accentKey = accentArea?.key
+  const accentKey = accentAreaKey(path, activeArea?.key)
   useEffect(() => {
     if (!accentKey) return
     const vars = areaToneVars(accentKey)
@@ -376,10 +372,8 @@ export function LayoutOS({
           '--area-tint': areaTint(activeArea?.key),
           '--area-ink': areaInk(activeArea?.key),
           // The page accent (--color-os-accent resolves from these) follows the
-          // page's own mode. Keyed on accentArea: the page's
-          // own area, or the rail's selected mode on the shared pages
-          // (calendar, email, drive); home keeps the default accent.
-          ...(accentArea ? areaToneVars(accentArea.key) : {}),
+          // section the sidebar shows; home keeps the default accent.
+          ...(accentKey ? areaToneVars(accentKey) : {}),
         } as React.CSSProperties
       }
       className={cn(
@@ -502,7 +496,7 @@ export function LayoutOS({
             leading={
               hideRail && !showTabs ? <div className="hidden md:block">{railToggle}</div> : undefined
             }
-            areaKey={accentArea?.key}
+            areaKey={accentKey}
             icon={routeArea ? undefined : shellPageIcon(path, home.href)}
             star={pageStar}
             onCopyLink={() => void copyCurrentPageLink()}
