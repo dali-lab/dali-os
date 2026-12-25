@@ -36,6 +36,6 @@ export async function fillTokenFor(formId: string): Promise<string> {
 /** Opens the builder and waits for the collaborative editor to finish loading before anything is typed. */
 export async function openBuilder(page: Page, formId: string) {
   await page.goto(`/forms/edit/${formId}`);
-  await expect(page.getByText('Loading editor…')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole('status', { name: 'Loading editor' })).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Add a question' })).toBeEnabled();
 }

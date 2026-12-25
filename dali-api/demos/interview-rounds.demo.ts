@@ -14,7 +14,7 @@ test('hiring: add a second interview round to an open cycle', async ({ page, sta
   await stage.pause(800);
   await stage.resetZoom();
 
-  await stage.click(timeline.getByRole('button', { name: 'Save', exact: true }));
+  await stage.click(timeline.getByRole('button', { name: 'Save changes' }));
   const roundTab = page.getByRole('link', { name: /Interviews 2/ }).or(page.getByRole('tab', { name: /Interviews 2/ }));
   await expect(roundTab.first()).toBeVisible();
   await stage.click(roundTab.first());
