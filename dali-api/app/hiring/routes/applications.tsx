@@ -309,8 +309,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       const u = blindLabel ? blindUser(da.application.user, blindLabel) : da.application.user;
       const updates = da.application.statusUpdates;
       const status = updates[0]?.newStatus ?? "Draft";
-      const submittedAt =
-        updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null;
+      const submittedAt = da.submittedAt
+        ? (updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null)
+        : null;
       return {
         id: da.id,
         applicationId: da.application.id,

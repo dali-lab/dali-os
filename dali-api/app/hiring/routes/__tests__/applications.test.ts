@@ -203,6 +203,14 @@ describe("applications.tsx loader: status and reviews in", () => {
     expect(rows[0].status).toBe("InProgress");
   });
 
+  it("gives no submitted date for a domain nobody submitted, even when the application went in", async () => {
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      submitted({ submittedAt: null, application: { ...baseDomainApp().application, statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-01-01") }] } }),
+    ]);
+    const result: any = await callLoader();
+    expect(result.rows[0].submittedAt).toBeNull();
+  });
+
   it("never tells a plain reviewer the decision or the review count", async () => {
     useCycle("UnderReview");
     vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isAdmin: false, isDomainLead: false, isInterviewer: false } as any);
