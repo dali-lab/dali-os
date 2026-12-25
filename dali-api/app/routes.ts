@@ -965,6 +965,10 @@ export default [
   route("api/hiring/my-interview/cancel", "hiring/routes/api.my-interview.cancel.ts"),
   route("api/hiring/my-interview/reschedule", "hiring/routes/api.my-interview.reschedule.ts"),
 
+  route(
+    "api/hiring/applications/:id/answer/:source/:questionKey/:index/:name",
+    "hiring/routes/api.applications.$id.answer.$source.$questionKey.$index.$name.ts",
+  ),
   route("api/hiring/applications/:id/email-thread/:indexId", "hiring/routes/api.applications.$id.email-thread.$indexId.ts"),
 
   route("api/hiring/domain-applications/:id/decisions", "hiring/routes/api.domain-applications.$id.decisions.ts"),

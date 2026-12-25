@@ -91,7 +91,7 @@ export function ReviewsView({
               review={r}
               status={status}
               cycleName={showCycle ? r.cycleName : undefined}
-              engagement={emailEngagement[r.domainApplication?.application?.userId]}
+              engagement={emailEngagement[r.domainApplication?.application?.id]}
             />
           </div>
         )

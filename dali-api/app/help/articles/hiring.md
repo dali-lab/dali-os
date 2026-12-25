@@ -38,7 +38,7 @@ Your work saves as you go. The feedback editors only open after the review has b
 
 ## Blind review
 
-A cycle can be set to blind review. While it is on, applicants appear as "Applicant 1", "Applicant 2" and so on instead of by name, and some identity details are hidden. Blinding is per domain. A domain's applicants are named again once that domain sends its interview invites or closes its first deliberation round. An applicant who applied to two domains can be named in one and blind in the other. Core turns blind review on or off for a cycle.
+A cycle can be set to blind review. While it is on, applicants appear as "Applicant 1", "Applicant 2" and so on instead of by name. Answers that identify the person, such as name, email, NetID and class year, read "Hidden in blind review", their name is dotted out of written answers and notes, and files and links have plain labels. A file or link can still name the applicant once you open it. Domain leads and Core see the full answers on the application page. Blinding is per domain. A domain's applicants are named again once that domain sends its interview invites or closes its first deliberation round. An applicant who applied to two domains can be named in one and blind in the other. Core turns blind review on or off for a cycle.
 
 ## Browse applications
 

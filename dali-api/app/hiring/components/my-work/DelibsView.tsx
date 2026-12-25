@@ -139,7 +139,7 @@ function DelibsSessionView({
                       )}
                       <span className="text-sm font-medium text-foreground">{label}</span>
                       <span className="ml-auto">
-                        <ApplicantEngagementChip summary={emailEngagement[da?.application?.userId]} />
+                        <ApplicantEngagementChip summary={emailEngagement[da?.application?.id]} />
                       </span>
                     </button>
                   )

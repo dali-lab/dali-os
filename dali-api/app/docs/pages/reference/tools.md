@@ -798,7 +798,7 @@ Read one Activity in full: its window, audience, scoring and settings. For a sca
 
 ### `get_application`
 
-Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. Requires cycle access and a signed confidentiality agreement.
+Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. During blind review a reviewer gets no identifying answers, and uploads and links come as DALI OS addresses. Requires cycle access and a signed confidentiality agreement.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow

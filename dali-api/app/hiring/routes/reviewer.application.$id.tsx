@@ -22,6 +22,8 @@ import { getPresenceUser } from '~/lib/presence-user.server'
 import { requirePageSignedOrRedirect } from '~/hiring/lib/confidentiality'
 import { presignAnswers } from '~/hiring/lib/presign'
 import { applicationBlindLabel, blindApplication } from '~/hiring/lib/anonymization.server'
+import { loadBlindView } from '~/hiring/lib/blind-review.server'
+import { maskProse } from '~/hiring/lib/blind-answers'
 import { logApplicationView } from '~/hiring/lib/application-view-audit.server'
 import { openReview, updateReview } from '~/hiring/lib/reviews.server'
 import { listPriorApplications } from '~/hiring/lib/prior-applications.server'
@@ -172,6 +174,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // The pseudonym flows through the H1, page <title>, and recents because they
   // all render `${firstName} ${lastName}`.
   const blinded = blindLabel != null
+  const blind = blinded
+    ? await loadBlindView({ applicantUserId, applicationId: applicationBase.id })
+    : null
   if (blindLabel) blindApplication(applicationBase, blindLabel)
 
   void logApplicationView({
@@ -213,6 +218,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           }
         : null
       const questions = (da.challengeFormVersion?.questions ?? []) as Question[]
+      if (blind) {
+        const shown = blind.answers({ domainApplicationId: da.id }, questions, da.answers)
+        return {
+          ...da,
+          challengeFormVersion: da.challengeFormVersion && { ...da.challengeFormVersion, questions: shown.questions },
+          challengeVersion: challengeVersion && { ...challengeVersion, questions: shown.questions },
+          answers: shown.answers,
+          continuedInterest: await loadContinuedInterestView(da, blind),
+          continuedInterestAnswers: null,
+          interviewPrepNote: null,
+        }
+      }
       const [answers, continuedInterest] = await Promise.all([
         presignAnswers(questions, da.answers as Record<string, string>),
         loadContinuedInterestView(da),
@@ -221,18 +238,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     }),
   )
 
+  const formVersion = applicationBase.applicationFormVersion
+  const general = blind
+    ? blind.answers('general', (formVersion?.questions as unknown as Question[]) ?? [], applicationBase.answers)
+    : { questions: (formVersion?.questions as unknown as Question[]) ?? [], answers: presignedGeneralAnswers }
+
   const application = {
     ...applicationBase,
-    answers: presignedGeneralAnswers,
+    ...(blind ? { hiringNote: null } : {}),
+    applicationFormVersion: formVersion && { ...formVersion, questions: general.questions },
+    answers: general.answers,
     // The viewer renders `generalChallengeVersion` {questions, description};
     // synthesize it from the bound Drive Form version (intro → description).
-    generalChallengeVersion: applicationBase.applicationFormVersion
+    generalChallengeVersion: formVersion
       ? {
-          id: applicationBase.applicationFormVersion.id,
-          questions: applicationBase.applicationFormVersion.questions,
-          description: ensureBlocks(
-            safeParseJsonString(applicationBase.applicationFormVersion.intro),
-          ),
+          id: formVersion.id,
+          questions: general.questions,
+          description: ensureBlocks(safeParseJsonString(formVersion.intro)),
         }
       : null,
     domainApplications: presignedDomainApplications,
@@ -268,10 +290,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return {
     application,
-    referenceLabels,
+    referenceLabels: blind ? maskProse(referenceLabels, blind.mask) : referenceLabels,
     reviewer,
     existingReview: review,
-    educationEngagement,
+    educationEngagement: blind ? maskProse(educationEngagement, blind.mask) : educationEngagement,
     hiringEventEngagement,
     priorApplications,
     emailEngagement,
