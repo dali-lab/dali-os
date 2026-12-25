@@ -1,20 +1,18 @@
 import { useState, useEffect } from "react";
+import { Check, ChevronUp } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 
 import type { Section } from "~/hiring/lib/apply-sections";
 
-function scrollToSection(id: string) {
-  const el = document.getElementById(`section-${id}`);
-  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
 export function SectionNavMobile({
   sections,
   activeSection,
+  onJump,
 }: {
   sections: Section[];
   activeSection: string | null;
+  onJump: (id: string) => void;
 }) {
   if (sections.length === 0) return null;
   return (
@@ -27,7 +25,8 @@ export function SectionNavMobile({
           <button
             key={s.id}
             type="button"
-            onClick={() => scrollToSection(s.id)}
+            onClick={() => onJump(s.id)}
+            aria-current={isActive ? "location" : undefined}
             className={`shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
               isActive
                 ? "bg-os-accent text-os-on-accent border-os-accent-ink"
@@ -38,9 +37,7 @@ export function SectionNavMobile({
             <span>{s.label}</span>
             {s.requiredCount > 0 && (
               isComplete ? (
-                <svg className="size-icon-sm text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
+                <Check className={cn("size-icon-sm", !isActive && "text-os-green")} aria-label="Finished" />
               ) : (
                 <span className={isActive ? "opacity-80" : "text-muted-foreground"}>
                   {s.answeredRequiredCount}/{s.requiredCount}
@@ -57,15 +54,17 @@ export function SectionNavMobile({
 export function SectionNavDesktop({
   sections,
   activeSection,
+  onJump,
 }: {
   sections: Section[];
   activeSection: string | null;
+  onJump: (id: string) => void;
 }) {
   if (sections.length === 0) return null;
   return (
-    <aside className="hidden lg:block">
-      <div className="sticky top-24 space-y-1">
-        <p className="text-xs font-semibold text-muted-foreground mb-2 px-2">
+    <aside aria-label="Sections" className="hidden lg:block">
+      <div className="sticky top-24">
+        <p className="text-xs font-semibold text-muted-foreground mb-2 px-3">
           Sections
         </p>
         {sections.map(s => {
@@ -76,20 +75,19 @@ export function SectionNavDesktop({
             <button
               key={s.id}
               type="button"
-              onClick={() => scrollToSection(s.id)}
-              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-os-item text-sm transition text-left ${
+              onClick={() => onJump(s.id)}
+              aria-current={isActive ? "location" : undefined}
+              className={`flex w-full items-center gap-2 border-l-2 px-3 py-1.5 text-left text-sm transition ${
                 isActive
-                  ? "bg-muted text-foreground font-semibold"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  ? "border-os-accent-ink font-semibold text-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground"
               }`}
             >
               <span className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`} />
               <span className="flex-1 truncate">{s.label}</span>
               {s.requiredCount > 0 && (
                 isComplete ? (
-                  <svg className="size-icon text-os-green shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
+                  <Check className="size-icon shrink-0 text-os-green" aria-label="Finished" />
                 ) : (
                   <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
                     {s.answeredRequiredCount}/{s.requiredCount}
@@ -125,9 +123,7 @@ export function BackToTopButton() {
       aria-label="Back to top"
       className={cn("fixed bottom-6 right-6 flex h-11 w-11 items-center justify-center rounded-full bg-os-accent text-os-on-accent shadow-lg transition hover:bg-os-accent-hover", Z.chrome)}
     >
-      <svg className="size-icon-lg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
-      </svg>
+      <ChevronUp className="size-icon-lg" aria-hidden />
     </button>
   );
 }

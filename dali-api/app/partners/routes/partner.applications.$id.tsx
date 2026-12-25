@@ -36,6 +36,7 @@ import { sowStatus } from "~/partners/lib/partner-sow";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import { formAnswerRows, type FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
+import { buttonClasses } from "~/components/ui/Button";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { useFormDirty } from "~/hooks/useFormDirty";
 import { Pill } from "~/components/ui/Pill";
@@ -158,13 +159,13 @@ function StageTimeline({ stage, resultingProjectId }: { stage: PartnerStage; res
   const activeIndex = partnerTrackIndex({ stage, resultingProjectId });
   const declinedHere = stage === "Rejected" && activeIndex === DECISION_NODE_INDEX;
   return (
-    <ol className="flex items-center gap-2 text-xs">
+    <ol className="flex flex-wrap items-center gap-2 text-xs">
       {PARTNER_TRACK_NODES.map((label, i) => {
         const atDecision = i === DECISION_NODE_INDEX && i === activeIndex;
         const displayLabel = atDecision ? PARTNER_STAGE_LABELS[stage] : label;
         return (
           <li key={label} className="flex items-center gap-2">
-            {i > 0 && <span className="h-px w-6 bg-border" />}
+            {i > 0 && <span className="h-px w-6 bg-border max-sm:hidden" />}
             <Pill
               dot={declinedHere && atDecision ? "stopped" : i < activeIndex ? "done" : i === activeIndex ? STAGE_TONE[stage] : "unset"}
               className={i > activeIndex ? "text-os-muted" : undefined}
@@ -234,12 +235,16 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
       </div>
 
       {application.stage === "Accepted" && application.resultingProjectId && (
-        <Link
-          to={`/partner/projects/${application.resultingProjectId}`}
-          className="rounded-os-card border border-os-accent-ink/30 bg-os-accent-ink/10 px-5 py-4 text-sm font-medium text-os-accent-ink transition hover:bg-os-accent-ink/15"
+        <Notice
+          tone="success"
+          action={
+            <Link to={`/partner/projects/${application.resultingProjectId}`} className={buttonClasses("secondary", "sm")}>
+              Open the project
+            </Link>
+          }
         >
-          This application became a project. Open the project
-        </Link>
+          This application became a project.
+        </Notice>
       )}
 
       {error && !form.dirty && <Notice tone="danger">{error}</Notice>}
@@ -254,7 +259,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                 </div>
                 <SaveBar
                   dirty={form.dirty}
-        changed={form.changed}
+                  changed={form.changed}
                   saving={saving}
                   error={form.error}
                   onDiscard={form.discard}

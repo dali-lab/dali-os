@@ -4,6 +4,7 @@ import { loadHostPage } from "~/booking/lib/guest-page.server";
 import { GuestNotFound } from "~/booking/components/guest/GuestNotFound";
 import { ArtTiles } from "~/booking/components/guest/ArtTiles";
 import { GuestPage, HostAvatar } from "~/booking/components/guest/GuestShell";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { linkArt } from "~/lib/link-art";
 import { linkSummary } from "~/booking/lib/guest-time";
 
@@ -31,7 +32,11 @@ export default function HostBookingPage() {
           <h1 className="text-2xl font-bold text-foreground">{host.name}</h1>
         </div>
         {links.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{host.name.split(" ")[0]} has no open booking links right now.</p>
+          <div className="rounded-os-card border border-border bg-card">
+            <EmptyState art="week-slot" title="No booking links right now">
+              Links {host.name.split(" ")[0]} opens to everyone show up here.
+            </EmptyState>
+          </div>
         ) : (
           <ul className="flex flex-col gap-3">
             {links.map((link) => (

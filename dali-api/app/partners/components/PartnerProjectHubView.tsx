@@ -2,13 +2,13 @@ import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { Link, useFetcher, useRevalidator } from "react-router";
-import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder, X } from "lucide-react";
+import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder } from "lucide-react";
 import { termCodeLabel, formatDateShort } from "~/lib/display";
 import { formatBytes } from "~/lib/upload-client";
 import { categorize } from "~/lib/file-type";
 import { Avatar } from "~/components/ui/Avatar";
 import { Markdown } from "~/components/Markdown";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -26,7 +26,6 @@ import type {
   PartnerProjectViewData,
   PartnerWrapUp,
 } from "~/partners/lib/partner-project-view.server";
-import { IconButton } from "~/components/ui/IconButton";
 
 const fmtDate = (iso: string) =>
   formatDateShort(iso);
@@ -533,26 +532,19 @@ function SharedFilePreviewModal({
       labelledBy="shared-file-preview-title"
       containerClassName={cn(modalCardClass("wide"), "flex flex-col")}
     >
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <h2
-          id="shared-file-preview-title"
-          className="text-lg font-semibold text-foreground min-w-0 truncate"
-        >
-          {file.title}
-        </h2>
-        <div className="flex items-center gap-3 flex-shrink-0">
-          {saveUrl && (
-            <a
-              href={saveUrl}
-              className="inline-flex items-center gap-1 text-sm font-medium text-os-accent-ink hover:underline"
-            >
-              <Download className="size-icon" />
+      <ModalHeader
+        titleId="shared-file-preview-title"
+        title={file.title}
+        onClose={onClose}
+        actions={
+          saveUrl && (
+            <a href={saveUrl} className={buttonClasses("secondary", "sm")}>
+              <Download className="size-icon-sm" aria-hidden />
               Download
             </a>
-          )}
-          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div className="min-h-0 overflow-auto">
         {isImage ? (

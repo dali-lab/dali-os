@@ -69,6 +69,11 @@ describe("a confirmed booking", () => {
     await flush();
     expect(api.rescheduleBooking).toHaveBeenCalledWith("tok", expect.any(String));
     expect(el.querySelector('[role="status"]')!.textContent).toContain("The booking moved.");
+    expect(buttons(el, "Cancel booking")).toHaveLength(1);
+    click([...el.querySelectorAll<HTMLButtonElement>("li button")].filter((b) => !b.disabled)[0]);
+    click(buttons(el, /^Move to /)[0]);
+    await flush();
+    expect(api.rescheduleBooking).toHaveBeenCalledTimes(2);
   });
 
   it("shows a rescheduling error inline and keeps the booking", async () => {

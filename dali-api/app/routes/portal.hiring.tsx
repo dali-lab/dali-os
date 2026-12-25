@@ -1,8 +1,7 @@
 import { LISTS } from "~/lib/page-trails";
-import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useRef } from "react";
 import { useFetcher, useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
-import type { ReactNode } from "react";
+import { Undo2 } from "lucide-react";
 import type { Route } from "./+types/portal.hiring";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -13,28 +12,30 @@ import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 import { Confetti } from "~/components/Confetti";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { buttonClasses } from "~/components/ui/Button";
+import { Notice } from "~/components/ui/Notice";
 import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { withdrawDomainApplication } from "~/hiring/lib/domain-withdraw.server";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { loadApplicationTracker } from "~/hiring/lib/application-tracker.server";
-import { submittedEditBanner, trackerTopLevelStage } from "~/hiring/lib/tracker-stage";
+import { submittedEditAction, trackerTopLevelStage } from "~/hiring/lib/tracker-stage";
 import {
-  ApplicationDraftView,
-  ApplicationOpenView,
   DeadlineLine,
   DomainApplicationCard,
-  PendingView,
-  WithdrawnView,
   type DomainAppData,
 } from "~/hiring/components/ApplicationTracker";
-import { useOsChrome } from "~/components/os-chrome";
+import { AfterSubmit } from "~/components/portal/AfterSubmit";
+import { applyConfirmationKey } from "~/lib/outbound-keys.server";
+import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
+import { ApplicationHeader } from "~/components/portal/ApplicationHeader";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { formatDeadline } from "~/lib/display";
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
     const { cycleName } = data as { cycleName?: string | null };
-    return [LISTS.portalApplications, { label: cycleName ? `${cycleName} application portal` : "Application portal" }];
+    return [LISTS.portalApplications, { label: cycleName ?? "Apply to DALI" }];
   },
 };
 
@@ -69,9 +70,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     slotDurationMinutes: 30,
     hasApplication: false,
     applicationStatus: null as string | null,
+    submittedAt: null as string | null,
     hasOpenSelectedDomain: false,
     addableDomainNames: [] as string[],
     viewerTimeZone,
+    afterSubmit: null as AfterSubmitData | null,
   };
 
   // Every Students cycle the applicant can look at: the ones they applied to
@@ -116,6 +119,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const closeDate = selected.closeDate ? selected.closeDate.toISOString() : null;
   const originalCloseDate = selected.originalCloseDate ? selected.originalCloseDate.toISOString() : null;
   const tracker = await loadApplicationTracker(auth.user.sub, cycleId, cycleStatus);
+  const showAfterSubmit =
+    new URL(request.url).searchParams.get("submitted") === "1" && tracker.applicationStatus === "Submitted";
 
   return {
       cycleName,
@@ -126,7 +131,29 @@ export async function loader({ request }: Route.LoaderArgs) {
       originalCloseDate,
       ...tracker,
       viewerTimeZone,
+      afterSubmit: showAfterSubmit ? await loadAfterSubmit(auth.user.sub, cycleId) : null,
     };
+}
+
+type AfterSubmitData = { firstName: string | null; confirmationTo: string | null; interviewMinutes: number | null };
+
+async function loadAfterSubmit(userId: string, cycleId: string): Promise<AfterSubmitData> {
+  const [user, confirmation, firstRound] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { firstName: true } }),
+    prisma.outboundMessage.findUnique({
+      where: { channel_dedupKey: { channel: "email", dedupKey: applyConfirmationKey(cycleId, userId) } },
+      select: { target: true, status: true },
+    }),
+    prisma.interviewConfig.findFirst({
+      where: { applicationCycleId: cycleId, interviewRoundId: FIRST_INTERVIEW_ROUND_ID },
+      select: { slotDurationMinutes: true },
+    }),
+  ]);
+  return {
+    firstName: user?.firstName ?? null,
+    confirmationTo: confirmation?.status === "Sent" ? confirmation.target : null,
+    interviewMinutes: firstRound?.slotDurationMinutes ?? null,
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -150,7 +177,6 @@ type WithdrawResponse = { ok?: boolean; scope?: "domain" | "application"; domain
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export default function Portal() {
-  const chrome = useOsChrome();
   const data = useLoaderData<typeof loader>();
   const {
     cycleName,
@@ -166,9 +192,11 @@ export default function Portal() {
     slotDurationMinutes,
     hasApplication,
     applicationStatus,
+    submittedAt,
     hasOpenSelectedDomain,
     addableDomainNames,
     viewerTimeZone,
+    afterSubmit,
   } = data;
   // The strikethrough "extended from" copy only makes sense when the
   // applicant's deadline is the cycle's own close — a domain with its own
@@ -185,8 +213,7 @@ export default function Portal() {
   const dialog = useDialog();
   const toast = useToast();
   const withdrawFetcher = useFetcher<WithdrawResponse>();
-  const withdrawingId =
-    withdrawFetcher.state !== "idle" ? String(withdrawFetcher.formData?.get("domainApplicationId") ?? "") : null;
+  const withdrawing = withdrawFetcher.state !== "idle";
   const handledWithdraw = useRef<unknown>(null);
   useEffect(() => {
     const result = withdrawFetcher.data;
@@ -212,7 +239,7 @@ export default function Portal() {
       <EmptyState
         art="application-stack"
         title="No application cycle is open"
-        className="py-16"
+        className="px-6 py-16"
         actions={<ElsewhereActions />}
       >
         DALI Lab applications open at the start of a term. In the meantime, you can browse workshops and miniseries.
@@ -240,7 +267,7 @@ export default function Portal() {
     );
   }
 
-  const editBanner = submittedEditBanner({
+  const edit = submittedEditAction({
     cycleStatus,
     applicationStatus,
     hasOpenSelectedDomain: !!hasOpenSelectedDomain,
@@ -255,73 +282,127 @@ export default function Portal() {
     cycleStatus,
   });
 
-  return (
-    <div>
-      <Confetti trigger={justSubmitted} onFire={handleConfettiFire} />
-      {/* Header */}
-      <div className="bg-card px-6 py-10">
-        <div>
-          <PageTitle>
-            {cycleName} application portal
-          </PageTitle>
-          {cycleStatus === "Open" && deadline && <DeadlineLine closeDate={deadline} originalCloseDate={deadlineOriginal} timeZone={viewerTimeZone} />}
-          {cycleChoices.length > 1 && (
-            <div className="mt-4 w-64 max-w-full">
-              <Select
-                ariaLabel="Cycle"
-                value={cycleId ?? ""}
-                onChange={(id) => setSearchParams({ cycle: id })}
-                options={cycleChoices.map((c) => ({ value: c.id, label: c.name }))}
-              />
-            </div>
-          )}
-        </div>
+  if (afterSubmit) {
+    return (
+      <div className="px-4 py-10 sm:px-6">
+        <Confetti trigger={justSubmitted} onFire={handleConfettiFire} />
+        <AfterSubmit
+          firstName={afterSubmit.firstName}
+          confirmationTo={afterSubmit.confirmationTo}
+          interviewMinutes={afterSubmit.interviewMinutes}
+          cycleId={cycleId}
+          domainApplications={das}
+        />
       </div>
+    );
+  }
 
-      {/* Content */}
-      <div className="px-6 py-10">
+  const canStillWithdraw = cycleStatus === "Open" || cycleStatus === "UnderReview";
+  const withdrawable =
+    applicationStatus === "Submitted" && canStillWithdraw ? das.filter((da) => da.inferredStatus === "Pending") : [];
+
+  return (
+    <div className="flex flex-col gap-6 px-4 py-10 sm:px-6">
+      <Confetti trigger={justSubmitted} onFire={handleConfettiFire} />
+      <PageBarMenuItems
+        items={withdrawable.map((da) => ({
+          key: `withdraw-${da.id}`,
+          label: `Withdraw from ${da.domainName}`,
+          icon: Undo2,
+          group: "end" as const,
+          destructive: true,
+          safety: "asks" as const,
+          disabled: withdrawing,
+          onSelect: () => void withdrawDomain(da),
+        }))}
+      />
+      <ApplicationHeader
+        cycleId={cycleId}
+        cycleName={cycleName}
+        tab={submittedAt ? "status" : null}
+        edit={edit ? { label: edit.label, adds: edit.adds, href: applyHref } : null}
+        picker={
+          cycleChoices.length > 1 && (
+            <Select
+              ariaLabel="Cycle"
+              value={cycleId ?? ""}
+              onChange={(id) => setSearchParams({ cycle: id })}
+              options={cycleChoices.map((c) => ({ value: c.id, label: c.name }))}
+            />
+          )
+        }
+      >
+        {applicationStatus === "Submitted" && submittedAt && <span>Submitted {formatDeadline(submittedAt)}.</span>}
+        {edit?.note ? (
+          <span>{edit.note}</span>
+        ) : (
+          cycleStatus === "Open" &&
+          deadline &&
+          applicationStatus !== "Withdrawn" && (
+            <DeadlineLine
+              lead={edit ? "You can change it until" : "Closes"}
+              closeDate={deadline}
+              originalCloseDate={deadlineOriginal}
+            />
+          )
+        )}
+      </ApplicationHeader>
+
+      <div className="flex max-w-reading flex-col gap-4">
         {topLevelStage === "ApplicationsClosed" && (
           <EmptyState art="door" title="Applications are closed" className="py-16" actions={<ElsewhereActions />}>
             The {cycleName} application window has closed. The next cycle opens at the start of a term.
           </EmptyState>
         )}
         {topLevelStage === "ApplicationOpen" && (
-          <>
-            <ApplicationOpenView cycleName={cycleName} applyHref={applyHref} />
-            {openDomainsNote && (
-              <p className="max-w-reading mx-auto -mt-8 text-center text-sm text-muted-foreground">{openDomainsNote}</p>
-            )}
-          </>
+          <EmptyState
+            art="signed-page"
+            title="Applications are open"
+            className="py-16"
+            actions={
+              <Link to={applyHref} className={buttonClasses("primary")}>
+                Start application
+              </Link>
+            }
+          >
+            {openDomainsNote ?? "Pick the domains you want to join and answer their questions. Your answers save as you type."}
+          </EmptyState>
         )}
         {topLevelStage === "Pending" && (
-          <>
-            <PendingView />
-            {editBanner && (
-              <EditBanner className="max-w-reading mx-auto mt-4" href={applyHref} cta={editBanner.cta}>
-                {editBanner.message}
-              </EditBanner>
-            )}
-          </>
+          <EmptyState art="application-stack" title="Your application is in" className="py-16">
+            The DALI team reads it after applications close. Its status shows up here.
+          </EmptyState>
         )}
-        {topLevelStage === "Draft" && <ApplicationDraftView cycleName={cycleName} applyHref={applyHref} />}
-        {topLevelStage === "Withdrawn" && <WithdrawnView
-            cycleName={cycleName}
-            submissionHref={submissionHref}
-            reopenHref={cycleStatus === "Open" ? applyHref : undefined}
-          />}
-
-        {das.length > 0 && applicationStatus !== "Draft" && applicationStatus !== "Withdrawn" && (
-          <div className="space-y-8">
-            {editBanner && (
-              <EditBanner href={applyHref} cta={editBanner.cta}>
-                {editBanner.message}
-              </EditBanner>
-            )}
-            <div className="flex justify-end">
-              <Link to={submissionHref} className="text-sm text-os-accent-ink hover:underline">
-                View your submission →
+        {topLevelStage === "Draft" && das.length === 0 && (
+          <EmptyState
+            art="signed-page"
+            title="Your application isn't finished"
+            className="py-16"
+            actions={
+              <Link to={applyHref} className={buttonClasses("primary")}>
+                Continue application
               </Link>
-            </div>
+            }
+          >
+            Pick a domain and submit before the deadline to be considered.
+          </EmptyState>
+        )}
+        {topLevelStage === "Withdrawn" && (
+          <Notice
+            action={
+              cycleStatus === "Open" && (
+                <Link to={applyHref} className={buttonClasses("secondary", "sm")}>
+                  Reopen application
+                </Link>
+              )
+            }
+          >
+            You withdrew your application for {cycleName}. If you change your mind, contact the DALI team.
+          </Notice>
+        )}
+
+        {das.length > 0 && (topLevelStage === null || topLevelStage === "Draft") && (
+          <>
             {das.map(da => (
               <DomainApplicationCard
                 key={da.id}
@@ -329,15 +410,11 @@ export default function Portal() {
                 cycleId={cycleId}
                 cycleName={cycleName}
                 slotDurationMinutes={slotDurationMinutes}
-                submissionHref={submissionHref}
-                defaultExpanded={das.length === 1}
-                onWithdraw={cycleStatus === "Open" || cycleStatus === "UnderReview" ? () => void withdrawDomain(da) : undefined}
-                withdrawing={withdrawingId === da.id}
                 viewerTimeZone={viewerTimeZone}
                 onRevalidate={handleRevalidate}
               />
             ))}
-          </div>
+          </>
         )}
       </div>
     </div>
@@ -354,29 +431,6 @@ function ElsewhereActions() {
         My applications
       </Link>
     </>
-  );
-}
-
-function EditBanner({
-  href,
-  cta,
-  className,
-  children,
-}: {
-  href: string;
-  cta: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={`rounded-os-item border border-os-accent-ink/35 bg-os-accent-ink/15 px-5 py-4 flex items-center justify-between gap-4 ${className ?? ""}`}
-    >
-      <p className="text-sm text-os-accent-ink">{children}</p>
-      <Link to={href} className={buttonClasses("primary", "md", "shrink-0")}>
-        {cta}
-      </Link>
-    </div>
   );
 }
 

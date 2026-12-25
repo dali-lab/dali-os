@@ -79,6 +79,15 @@ describe("partner team rows", () => {
     expect(document.body.textContent).toContain("Revoke invite for new@example.com?");
   });
 
+  it("puts the Invited tag under the address, so a long one can't run into Revoke invite", async () => {
+    await mount(null);
+    const [address, status] = row("new@example.com").querySelector("div")!.children;
+    expect(address.textContent).toBe("new@example.com");
+    expect(address.className).toContain("truncate");
+    expect(status.textContent).toBe("InvitedExpires Jan 1");
+    expect(status.querySelector("[data-meaning]")).not.toBeNull();
+  });
+
   it("keep two actions in a menu named after the person", async () => {
     await mount("me");
     expect(buttons("pat@example.com")).toEqual([]);

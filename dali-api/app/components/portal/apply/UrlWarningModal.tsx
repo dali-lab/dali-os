@@ -1,4 +1,5 @@
-import { Modal } from "~/components/Modal";
+import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
+import { Notice } from "~/components/ui/Notice";
 import { Button } from "~/components/ui/Button";
 import type { DomainShape } from "~/hiring/lib/apply-sections";
 import type { Question } from "~/types";
@@ -20,11 +21,13 @@ export function UrlWarningModal({ open, onFix, onSubmitAnyway, submitting, urlWa
       onClose={onFix}
       labelledBy="url-warning-modal-title"
     >
-      <h3 id="url-warning-modal-title" className="text-base font-bold text-foreground mb-2">Some links may be inaccessible</h3>
-      <p className="text-sm text-muted-foreground mb-4">
-        One or more URLs appear to be private or inaccessible. Reviewers may not be able to view them.
-      </p>
-      <ul className="space-y-2 mb-5">
+      <ModalHeader
+        titleId="url-warning-modal-title"
+        title="Some links may not open"
+        subtitle="Reviewers may not be able to see these. Check that each one is shared, or submit anyway."
+        onClose={onFix}
+      />
+      <ul className="space-y-2">
         {Object.entries(urlWarnings).map(([key, message]) => {
           const allQuestions = [
             ...formQuestions,
@@ -34,20 +37,19 @@ export function UrlWarningModal({ open, onFix, onSubmitAnyway, submitting, urlWa
           ];
           const q = allQuestions.find(q => q.key === key);
           return (
-            <li key={key} className="text-sm text-os-amber bg-os-amber/15 rounded-os-item px-3 py-2">
-              <span className="font-semibold">{q?.data.label ?? key}:</span> {message}
+            <li key={key}>
+              <Notice tone="warning">
+                <span className="font-semibold">{q?.data.label ?? key}:</span> {message}
+              </Notice>
             </li>
           );
         })}
       </ul>
-      <div className="flex gap-3 justify-end">
-        <Button type="button" variant="secondary" onClick={onFix}>
-          Go back and fix
-        </Button>
+      <ModalFooter keepsWork cancelLabel="Go back and fix" onCancel={onFix}>
         <Button type="button" onClick={onSubmitAnyway} disabled={submitting}>
           Submit anyway
         </Button>
-      </div>
+      </ModalFooter>
     </Modal>
   );
 }

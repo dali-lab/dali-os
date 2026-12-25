@@ -89,7 +89,7 @@ describe("the picked time", () => {
     const el = await open();
     click(buttons(el, /10:00 AM/)[0]);
     const picked = el.querySelector('[data-testid="slot-list"] [aria-pressed="true"]')!;
-    expect(picked.className).toContain("guest-slot--picked");
+    expect(picked.className).toContain("guest-day--picked");
     const next = buttons(el, "Next");
     expect(next).toHaveLength(2);
     expect(next[0].closest("li")).not.toBeNull();

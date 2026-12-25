@@ -18,7 +18,8 @@ export type FormPagerState = {
   goBack: () => void;
   // Validate the current page's required questions; advance only when clean.
   // Returns the first missing question (for an inline error) or null.
-  goNext: (getValue: (q: Question) => string | undefined) => Question | null;
+  // With no getValue it advances without checking.
+  goNext: (getValue?: (q: Question) => string | undefined) => Question | null;
   reset: () => void;
   // Jump to a page index, clamped to the pages that exist.
   goTo: (index: number) => void;
@@ -37,7 +38,7 @@ export function useFormPager(pages: FormPage[]): FormPagerState {
     multi: pages.length > 1,
     goBack: () => setIndex((i) => Math.max(0, i - 1)),
     goNext: (getValue) => {
-      const missing = findMissingRequired(page.questions, getValue);
+      const missing = getValue ? findMissingRequired(page.questions, getValue) : [];
       if (missing.length > 0) return missing[0];
       setIndex((i) => Math.min(pages.length - 1, i + 1));
       return null;
@@ -75,13 +76,15 @@ export function FormPagerNav({
   onAdvance,
   submitSlot,
   nextLabel = "Next",
+  noun = "Step",
 }: {
   pager: FormPagerState;
-  getValue: (q: Question) => string | undefined;
+  getValue?: (q: Question) => string | undefined;
   onInvalid?: (q: Question) => void;
   onAdvance?: () => void;
   submitSlot?: React.ReactNode;
   nextLabel?: string;
+  noun?: "Step" | "Page";
 }) {
   if (!pager.multi) return <>{submitSlot}</>;
   const { index, pages, isFirst, isLast, goBack, goNext } = pager;
@@ -93,7 +96,7 @@ export function FormPagerNav({
         </Button>
       )}
       <span className="text-xs text-muted-foreground">
-        Step {index + 1} of {pages.length}
+        {noun} {index + 1} of {pages.length}
       </span>
       <div className="ml-auto">
         {isLast ? (

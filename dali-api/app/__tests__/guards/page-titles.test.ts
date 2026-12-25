@@ -41,7 +41,7 @@ describe("page titles", () => {
   });
 
   it("gives the applicant form and its reopen page a heading too", () => {
-    expect(read("routes/portal.apply.tsx")).toMatch(/<PageTitle hidden>/);
+    expect(read("routes/portal.apply.tsx").match(/<PageTitle[\s>]/g)).toHaveLength(2);
     expect(read("components/portal/apply/ReopenApplication.tsx")).toMatch(/<PageTitle>/);
   });
 

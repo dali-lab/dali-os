@@ -28,6 +28,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { FormField } from "~/components/ui/FormField";
 import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { useToast } from "~/components/ui/toast";
 import { InfoTip, Menu } from "~/components/ui/floating";
 import { saveNotificationSettings } from "~/lib/notification-settings.server";
@@ -475,12 +476,8 @@ function TeamSection({ org }: { org: OrgData }) {
             <li key={m.id} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <span className="text-sm font-medium text-foreground">{name}</span>
-                {isRowPrimary && (
-                  <span className="ml-2 rounded-full bg-os-accent-ink/15 px-2 py-0.5 text-xs text-os-accent-ink">
-                    Primary contact
-                  </span>
-                )}
-                <div className="text-xs text-muted-foreground">
+                {isRowPrimary && <Pill className="ml-2">Primary contact</Pill>}
+                <div className="break-words text-xs text-muted-foreground">
                   {m.contact.email ?? ""}
                   {m.role ? ` · ${m.role}` : ""}
                 </div>
@@ -508,9 +505,13 @@ function TeamSection({ org }: { org: OrgData }) {
         {org.pendingInvites.map((inv) => (
           <li key={inv.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
-              <span className="text-sm text-foreground">{inv.email}</span>
-              <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Invited</span>
-              <div className="text-xs text-muted-foreground">Expires {inv.expires}</div>
+              <p className="truncate text-sm text-foreground" title={inv.email}>
+                {inv.email}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <StatusTag word="Invited" />
+                Expires {inv.expires}
+              </div>
             </div>
             <Button
               size="sm"

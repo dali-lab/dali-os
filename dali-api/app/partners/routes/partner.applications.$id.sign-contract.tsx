@@ -137,9 +137,9 @@ export default function SignPartnerContract() {
 
   if (data.signed) {
     return (
-      <div className="max-w-reading mx-auto py-10 space-y-6">
+      <div className="max-w-reading space-y-6">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="size-icon-xl text-accent-teal" />
+          <ShieldCheck className="size-icon-xl text-os-green" />
           <PageTitle>You signed the contract for {data.title}</PageTitle>
         </div>
         <p className="text-sm text-muted-foreground">
@@ -164,7 +164,7 @@ export default function SignPartnerContract() {
   }
 
   return (
-    <div className="max-w-reading mx-auto py-10 space-y-6">
+    <div className="max-w-reading space-y-6">
       <PageTitle>{data.title}</PageTitle>
       <p className="text-sm text-muted-foreground">
         Please read the contract below and complete your fields to sign.

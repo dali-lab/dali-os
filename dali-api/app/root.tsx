@@ -196,6 +196,11 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   // No layout route rendered, so nothing else supplies the os shell here.
   return (
     <div className="os-shell min-h-screen bg-background text-foreground">
+      <nav aria-label="Home" className="os-nav-edge-b flex h-16 items-center bg-os-nav px-4 sm:px-6">
+        <a href="/" className="font-os-logo text-2xl font-semibold text-os-accent-ink">
+          dali.os
+        </a>
+      </nav>
       <ErrorScreen heading={heading} description={description} stack={stack}>
         {/* Plain anchors, not <Link>: a full-document load is the robust way out
             even when a render crash has wedged the client router. */}

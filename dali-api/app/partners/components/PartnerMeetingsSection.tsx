@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { CalendarPlus, Video } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
 import type {
   PartnerMeetingGroups,
   PartnerMeetingRequestSummary,
@@ -23,9 +24,7 @@ function MeetingRow({ meeting, next }: { meeting: PartnerMeetingSummary; next?: 
         <div className="flex items-center gap-2">
           <span className="truncate font-medium text-foreground">{meeting.title}</span>
           {next && (
-            <span className="rounded-full bg-os-accent-ink/15 px-1.5 py-0.5 text-xs font-semibold text-os-accent-ink">
-              Next
-            </span>
+            <Pill>Next</Pill>
           )}
         </div>
         <div className="text-xs text-muted-foreground">

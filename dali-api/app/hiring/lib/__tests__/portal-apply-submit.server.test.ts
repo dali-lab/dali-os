@@ -166,6 +166,53 @@ describe("submit", () => {
     expect(stamps).toEqual([{ where: { id: { in: ["da-2"] } }, data: { submittedAt: expect.any(Date) } }]);
   });
 
+  describe("one domain at a time", () => {
+    const required = (key: string) => ({ questions: [{ key, type: "text", required: true, data: { label: key } }] });
+    beforeEach(() => {
+      db.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "dom-1" }, { domainId: "dom-2" }]);
+      db.domainApplication.findMany.mockResolvedValue([
+        da(),
+        da({ id: "da-2", domainId: "dom-2", challengeFormVersion: required("folio") }),
+      ]);
+    });
+    const both = { selectedDomainIds: JSON.stringify(["dom-1", "dom-2"]) };
+
+    it("stamps only the domain sent and leaves the unfinished one a draft", async () => {
+      const res = (await runPortalApplyAction(
+        submitPost({ ...both, submitDomainIds: JSON.stringify(["dom-1"]) }),
+      )) as Response;
+      expect(res.status).toBe(302);
+      expect(res.headers.get("Location")).toContain("submitted=1");
+      const stamps = db.domainApplication.updateMany.mock.calls
+        .map((c: any[]) => c[0])
+        .filter((arg: any) => arg.data.submittedAt);
+      expect(stamps).toEqual([{ where: { id: { in: ["da-1"] } }, data: { submittedAt: expect.any(Date) } }]);
+      expect(vi.mocked(submitApplication).mock.calls[0][0]).toMatchObject({ domainIds: ["dom-1"] });
+    });
+
+    it("refuses the unfinished domain itself, asked for or by default", async () => {
+      for (const extra of [{ submitDomainIds: JSON.stringify(["dom-2"]) }, {}] as Record<string, string>[]) {
+        const res = (await runPortalApplyAction(submitPost({ ...both, ...extra }))) as any;
+        expect(res instanceof Response && res.status === 302).toBe(false);
+      }
+      expect(submitApplication).not.toHaveBeenCalled();
+    });
+
+    it("refuses to submit nothing", async () => {
+      expect(await runPortalApplyAction(submitPost({ ...both, submitDomainIds: "[]" }))).toEqual({
+        error: "Finish at least one domain to submit.",
+      });
+      expect(submitApplication).not.toHaveBeenCalled();
+    });
+
+    it("never sends a closed domain, even when asked", async () => {
+      vi.mocked(applicationLock).mockResolvedValue({ closedDomainIds: new Set(["dom-1"]), frozenDaIds: new Set(["da-1"]), generalFrozen: false } as never);
+      vi.mocked(closedDomainIdsForCycle).mockResolvedValue(new Set(["dom-1"]));
+      await runPortalApplyAction(submitPost({ ...both, submitDomainIds: JSON.stringify(["dom-1"]) }));
+      expect(submitApplication).not.toHaveBeenCalled();
+    });
+  });
+
   it("stamps nothing when every selected domain was already submitted", async () => {
     db.domainApplication.findMany.mockResolvedValue([da({ submittedAt: new Date("2026-10-01T12:00:00Z") })]);
     await runPortalApplyAction(submitPost());

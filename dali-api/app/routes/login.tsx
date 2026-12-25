@@ -382,7 +382,7 @@ export default function Login() {
   return (
     <AuthShellV2
       title={onCodeStep ? "Check your email" : "Sign in to DALI OS"}
-      error={urlError}
+      error={actionData ? null : urlError}
       stepKey={onCodeStep ? "code" : "email"}
     >
       <LoginBetterAuth next={next} actionData={actionData} />

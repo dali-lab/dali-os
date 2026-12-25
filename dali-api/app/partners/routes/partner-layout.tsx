@@ -1,4 +1,5 @@
-import { Outlet, useLoaderData, useRouteError } from "react-router";
+import type { ReactNode } from "react";
+import { Outlet, useLoaderData, useRouteError, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/partner-layout";
 import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
@@ -79,9 +80,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-export default function PartnerLayout() {
-  const { user, orgName, orgGroups, avatarUrl, impersonating, impersonationWrites } = useLoaderData<typeof loader>();
+type ShellData = Exclude<Awaited<ReturnType<typeof loader>>, Response>;
 
+function PartnerShell({ shell, children }: { shell: ShellData; children: ReactNode }) {
+  const { user, orgName, orgGroups, avatarUrl, impersonating, impersonationWrites } = shell;
   return (
     <LayoutPortalOS
       user={user}
@@ -93,18 +95,34 @@ export default function PartnerLayout() {
       impersonating={impersonating}
       impersonationAllowsWrites={impersonationWrites}
     >
+      {children}
+    </LayoutPortalOS>
+  );
+}
+
+export default function PartnerLayout() {
+  return (
+    <PartnerShell shell={useLoaderData<typeof loader>()}>
       <div className="px-6 py-10">
         <Outlet />
       </div>
-    </LayoutPortalOS>
+    </PartnerShell>
   );
 }
 
 export function ErrorBoundary() {
   const error = useRouteError();
+  const shell = useRouteLoaderData<typeof loader>("partners/routes/partner-layout");
+  if (shell) {
+    return (
+      <PartnerShell shell={shell}>
+        <ApplicantErrorBoundary error={error} homeHref="/partner" />
+      </PartnerShell>
+    );
+  }
   return (
     <div className="os-shell min-h-screen bg-background text-foreground">
-      <ApplicantErrorBoundary error={error} secondaryAction={{ kind: "reload" }} />
+      <ApplicantErrorBoundary error={error} secondaryAction={{ kind: "reload" }} homeHref="/partner" />
     </div>
   );
 }

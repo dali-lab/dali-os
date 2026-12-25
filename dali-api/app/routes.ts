@@ -364,6 +364,7 @@ export default [
     route("portal/education/:offeringId/assignments/:assignmentId", "routes/portal.education.$offeringId.assignments.$assignmentId.tsx"),
     route("portal/education/:offeringId/journey", "routes/portal.education.$offeringId.journey.tsx"),
     route("portal/education/:offeringId/journey/:moduleId", "routes/portal.education.$offeringId.journey.$moduleId.tsx"),
+    route("portal/*", "routes/portal.$.tsx", { id: "portal-not-found" }),
   ]),
 
   // Partner portal (external partner shell). Singular /partner =
@@ -383,6 +384,7 @@ export default [
     route("partner/projects/:id", "partners/routes/partner.projects.$id.tsx"),
     route("partner/projects/:id/pages/:pageId", "partners/routes/partner.projects.$id.pages.$pageId.tsx"),
     route("partner/survey/:projectPartnerId", "partners/routes/partner.survey.$projectPartnerId.tsx"),
+    route("partner/*", "routes/portal.$.tsx", { id: "partner-not-found" }),
   ]),
 
   // Partner auth (no layout).

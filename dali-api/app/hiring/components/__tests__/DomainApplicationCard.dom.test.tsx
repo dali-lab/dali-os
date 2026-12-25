@@ -20,14 +20,13 @@ function render(inferredStatus: string, props: Record<string, unknown> = {}, da:
       slotDurationMinutes: 30,
       viewerTimeZone: "America/New_York",
       onRevalidate: () => {},
-      submissionHref: "/portal/application?cycle=c1",
-      defaultExpanded: true,
       ...props,
     }),
   );
   const doc = new DOMParser().parseFromString(html, "text/html");
-  const header = doc.querySelector("button[aria-expanded]")!;
-  return { text: doc.body.textContent ?? "", header: header.textContent ?? "", expanded: header.getAttribute("aria-expanded") === "true" };
+  const steps = [...doc.querySelectorAll("ol > li")].map((li) => li.textContent);
+  const actions = [...doc.querySelectorAll("a, button")].map((el) => el.textContent);
+  return { doc, text: doc.body.textContent ?? "", tag: doc.querySelector("h2 + span")?.textContent, steps, actions };
 }
 
 describe("DomainApplicationCard", () => {
@@ -39,9 +38,12 @@ describe("DomainApplicationCard", () => {
     ["Withdrawn", "Withdrawn"],
     ["InvitedToInterview", "Interview"],
     ["Pending", "In review"],
-    ["PostInterviewPending", "Deciding"],
-  ])("shows the %s outcome in the header pill", (status, label) => {
-    expect(render(status).header).toContain(label);
+    ["InterviewScheduled", "Interview"],
+    ["PostInterviewPending", "In review"],
+    ["ApplicationOpen", "Not submitted"],
+  ])("shows %s as %s beside the domain", (status, label) => {
+    const interview = { id: "i", startTime: "2026-11-02T19:00:00Z", endTime: "2026-11-02T19:30:00Z", status: "Scheduled", rescheduleBy: "2026-11-01T00:00:00Z", cancelBy: "2026-11-01T00:00:00Z" };
+    expect(render(status, {}, { open: false, interview: status === "InterviewScheduled" ? interview : null }).tag).toBe(label);
   });
 
   it("explains a domain closed because the applicant was placed in another", () => {
@@ -81,30 +83,32 @@ describe("DomainApplicationCard", () => {
     expect(text).not.toMatch(/onboarding/i);
   });
 
-  it("offers a per-domain withdraw only while the domain is under review", () => {
-    const onWithdraw = () => {};
-    expect(render("Pending", { onWithdraw }).text).toContain("Withdraw from Developer");
-    expect(render("Pending").text).not.toContain("Withdraw from");
-    expect(render("InvitedToInterview", { onWithdraw }).text).not.toContain("Withdraw from");
-    expect(render("Accepted", { onWithdraw }).text).not.toContain("Withdraw from");
+  it("reads a sent application as submitted until its window closes", () => {
+    expect(render("Pending", {}, { open: true }).tag).toBe("Submitted");
+    expect(render("Pending", {}, { open: false }).tag).toBe("In review");
   });
 
-  it("starts collapsed when nothing needs doing and it is not the only card", () => {
-    const { expanded, text } = render("Pending", { defaultExpanded: false });
-    expect(expanded).toBe(false);
-    expect(text).not.toContain("Application pending review");
+  it("links an unsent open domain to the form and says what is missing", () => {
+    const { doc, steps } = render("ApplicationOpen", {}, { open: true, missing: "Portfolio link is missing" });
+    const link = doc.querySelector("a")!;
+    expect([link.textContent, link.getAttribute("href")]).toEqual(["Finish and submit", "/portal/apply/c1"]);
+    expect(steps[0]).toContain("Portfolio link is missing");
   });
 
-  it("starts expanded when asked to", () => {
-    expect(render("Pending").expanded).toBe(true);
+  it("offers nothing on a domain that closed unsent", () => {
+    const { actions, text } = render("ApplicationOpen", {}, { open: false, closed: true, closeDate: "2026-11-02T04:59:00Z" });
+    expect(actions).toEqual([]);
+    expect(text).toContain("Developer closed Nov 1 and wasn't submitted.");
   });
 
-  it("starts expanded when the applicant needs to book an interview", () => {
-    expect(render("InvitedToInterview", { defaultExpanded: false }).expanded).toBe(true);
+  it("keeps interview times behind a button", () => {
+    const { actions, text } = render("InvitedToInterview");
+    expect(actions).toEqual(["Pick an interview time"]);
+    expect(text).not.toContain("Confirm time");
   });
 
-  it("starts expanded for an open domain that hasn't been submitted, not for a closed one", () => {
-    expect(render("ApplicationOpen", { defaultExpanded: false }).expanded).toBe(true);
-    expect(render("ApplicationOpen", { defaultExpanded: false }, { closed: true }).expanded).toBe(false);
+  it("promises an email only to applicants outside the lab", () => {
+    expect(render("Pending", {}, { open: false }).text).toContain("We email you when it moves");
+    expect(render("Pending", { forMembers: true }, { open: false }).text).not.toContain("We email you");
   });
 });
