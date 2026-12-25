@@ -1,6 +1,6 @@
 import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { buttonClasses, Button } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
 import { ChevronDown, Plus } from "lucide-react";
 import type { CalendarLinkDTO } from "~/lib/settings-page.server";
@@ -11,7 +11,6 @@ import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pendin
 import { CALENDAR_CONNECT_URL, describeCalendarSyncError } from "~/calendar/lib/sync-error";
 import {
   SettingsEmptyRow,
-  settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
 
@@ -91,9 +90,9 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
         >
           <input type="hidden" name="intent" value="remove-calendar-link" />
           <input type="hidden" name="linkId" value={link.id} />
-          <button type="submit" className={settingsDangerBtn}>
+          <Button type="submit" variant="secondary" tone="danger" size="sm">
             Disconnect
-          </button>
+          </Button>
         </removeFetcher.Form>
       </div>
       {syncError && (

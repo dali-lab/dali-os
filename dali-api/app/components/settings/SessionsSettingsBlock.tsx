@@ -1,4 +1,4 @@
-import { buttonClasses } from "~/components/ui/Button";
+import { buttonClasses, Button } from "~/components/ui/Button";
 import { Form, useNavigation } from "react-router";
 import { Bot, Laptop, Monitor, Smartphone } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -9,7 +9,6 @@ import type { SessionRowDTO } from "~/lib/settings-page.server";
 import {
   SettingsEmptyRow,
   SettingsIconTile,
-  settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
 
@@ -49,9 +48,9 @@ export function SignOutOthersButton({
       })}
     >
       <input type="hidden" name="intent" value="revoke-others" />
-      <button type="submit" disabled={submitting} className={settingsDangerBtn}>
+      <Button type="submit" variant="secondary" tone="danger" pending={submitting}>
         Sign out others ({others})
-      </button>
+      </Button>
     </Form>
   );
 }
