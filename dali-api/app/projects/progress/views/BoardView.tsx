@@ -3,20 +3,19 @@ import { useRevalidator } from "react-router";
 import { useToast } from "~/components/ui/toast";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Plus } from "lucide-react";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import { BOARD_TITLE_CLASS, boardTitleStyle } from "~/components/board/status-accent";
 import { Tooltip } from "~/components/ui/floating";
 import { usePersistedState } from "~/hooks/usePersistedState";
 import { cn } from "~/lib/cn";
-import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { applyFilters } from "../state";
 import { useDependencyIndex } from "../dependencies";
 import { useDueFilter, useSidePanel } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
 import { offeringNames } from "../offerings";
-import { InlineAdd } from "../board/InlineAdd";
+import { useNewTask, type NewTaskSeed } from "../new-task";
 import { MilestoneBanner } from "../board/MilestoneBanner";
 import { setMilestoneCheck } from "../timeline/actions";
 import { WrapUpBanner } from "../board/WrapUpBanner";
@@ -49,7 +48,8 @@ const LIST =
 const GROUP_SHELL = "w-full md:min-w-[9.5rem] md:flex-1 md:basis-0";
 
 export function BoardView({ allTasks, sprint, filters, display, openTask }: BoardViewProps) {
-  const { data, boardKind, options, canEdit, currentUserId, projectId } = useProgress();
+  const { data, boardKind, options, canEdit, projectId } = useProgress();
+  const newTask = useNewTask();
   const revalidator = useRevalidator();
   const toast = useToast();
   const actions = useBoardActions(allTasks, sprint.selected);
@@ -156,21 +156,11 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
     if (plan) actions.drop(task, plan, idsFor(toKey));
   }
 
-  function addChips(group: BoardGroup): string[] {
-    const chips: string[] = [];
-    if (selected) chips.push(`Sprint ${selected.number}`);
-    chips.push(TASK_STATUS_LABELS[addStatus(group)]);
-    if ((group.kind === "story" || group.kind === "offering") && group.value) chips.push(group.label);
-    const owners = addOwners(group);
-    if (owners[0]) chips.push(owners[0] === currentUserId ? "You" : group.label);
-    return chips;
-  }
-  function addStatus(group: BoardGroup): TaskStatus {
-    return group.status ?? "Todo";
-  }
-  function addOwners(group: BoardGroup): string[] {
-    if (group.kind === "owner") return group.value ? [group.value] : [];
-    return [currentUserId];
+  function seedFor(group: BoardGroup): NewTaskSeed {
+    if (group.kind === "story") return { storyId: group.value };
+    if (group.kind === "offering") return { offeringId: group.value };
+    if (group.kind === "owner") return { ownerId: group.value };
+    return { status: group.status ?? "Todo" };
   }
 
   const columns: KanbanColumn<Item>[] = [];
@@ -258,18 +248,14 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
       cards: toItems(group.cards, group.key),
       listClassName: LIST,
       listFooter: addable ? (
-        <InlineAdd
-          chips={addChips(group)}
-          onAdd={(title) =>
-            actions.addTask({
-              title,
-              status: addStatus(group),
-              storyId: group.kind === "story" ? group.value : null,
-              offeringId: group.kind === "offering" ? group.value : null,
-              ownerIds: addOwners(group),
-            })
-          }
-        />
+        <button
+          type="button"
+          onClick={() => newTask.open(seedFor(group))}
+          className="flex w-full items-center gap-1.5 rounded-os-item px-2 py-1.5 text-xs text-os-grey hover:bg-os-container/40 hover:text-foreground touch:min-h-[40px] touch:text-sm"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          Add task
+        </button>
       ) : null,
     });
   }

@@ -23,7 +23,6 @@ describe("HoverBody status dots", () => {
       summary: "1/2",
       stories: TASK_STATUSES.map((s) => ({ title: s, progress: "0/1", tone: toneOf(s) })),
       unstoried: null,
-      hint: null,
     });
     expect(dotOf(el)).toBe("review");
     expect([...el.querySelectorAll("li")].map(dotOf)).toEqual(COLORS);

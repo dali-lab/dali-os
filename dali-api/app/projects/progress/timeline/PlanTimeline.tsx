@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock, MoreHorizontal, Plus, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { InlineEdit } from "~/components/ui/InlineEdit";
@@ -28,8 +28,10 @@ import {
   columnStarts,
   dragEdge,
   isCompact,
+  isWeekGrid,
   placeBar,
   placeDay,
+  stepWeekZoom,
   totalWeight,
   type Span,
   type TimelineColumn,
@@ -110,10 +112,16 @@ export type PlanTimelineProps = {
   groupUnscheduled?: boolean;
   expandAll?: boolean;
   dependencies?: DependencyIndex;
+  weekPx?: number | null;
+  onWeekPxChange?: (px: number) => void;
+  /** Runs the grid down to the bottom of the window when the rows are shorter. */
+  fill?: boolean;
 };
 
-const ROW_H = 40;
-const STORY_ROW_H = 30;
+const ROW_H = 60;
+const STORY_ROW_H = 46;
+const BAR_H = 36;
+const STORY_BAR_H = 28;
 const MILESTONE_LANE_H = 60;
 const GROUP_H = 28;
 
@@ -138,7 +146,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const { ref: rootRef, width } = useElementWidth(props.measuredWidth);
   const compact = isCompact(width, props.panelOpen);
   const labelPx = compact ? LABEL_COLUMN_COMPACT_PX : LABEL_COLUMN_PX;
-  const minGridPx = gridMinWidth(columns, compact);
+  const minGridPx = gridMinWidth(columns, compact, props.weekPx ?? null);
   const scrolls = width > 0 && width - labelPx < minGridPx;
   const gridPx = Math.max(scrolls ? minGridPx : 0, width - labelPx);
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -169,9 +177,33 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [focusNonce, setFocusNonce] = useState(0);
 
+  const zoomCenter = useRef<number | null>(null);
+  const shownWeekPx = columns.length > 0 ? gridPx / columns.length : 0;
+  const zoomable = !!props.onWeekPxChange && isWeekGrid(columns);
+  const zoomInPx = stepWeekZoom(shownWeekPx, 1, !scrolls);
+  const zoomOutPx = stepWeekZoom(shownWeekPx, -1, !scrolls);
+
+  function zoomTo(px: number | null) {
+    if (px === null) return;
+    const el = scrollerRef.current;
+    zoomCenter.current = el && scrolls && gridPx > 0 ? (el.scrollLeft + el.clientWidth / 2) / gridPx : null;
+    props.onWeekPxChange?.(px);
+  }
+
   useLayoutEffect(() => {
     const el = scrollerRef.current;
-    if (!el || !scrolls || centeredFor.current === columnsKey) return;
+    const keep = zoomCenter.current;
+    zoomCenter.current = null;
+    if (!el) return;
+    if (!scrolls) {
+      centeredFor.current = null;
+      return;
+    }
+    if (keep !== null) {
+      el.scrollLeft = keep * gridPx - el.clientWidth / 2;
+      return;
+    }
+    if (centeredFor.current === columnsKey) return;
     const left = centerScrollLeft(columns, gridPx, el.clientWidth, todayFrac);
     if (left === null) return;
     el.scrollLeft = left;
@@ -378,9 +410,16 @@ export function PlanTimeline(props: PlanTimelineProps) {
   }
 
   return (
-    <div ref={rootRef} data-timeline data-compact={compact ? "1" : "0"} className="flex w-full min-w-0 text-sm">
+    <div ref={rootRef} data-timeline data-compact={compact ? "1" : "0"} className={cn("flex w-full min-w-0 text-sm", props.fill && "md:min-h-[calc(100vh-18rem)]")}>
       <div className="shrink-0" style={{ width: labelPx }}>
-        <div style={{ height: headerH }} className="flex items-end pb-1.5 text-xs font-medium text-muted-foreground" />
+        <div style={{ height: headerH }} className="flex items-center justify-end pr-1">
+          {zoomable && (
+            <div role="group" aria-label="Week width" className="flex items-center">
+              <IconButton label="Zoom out" icon={ZoomOut} disabled={zoomOutPx === null} onClick={() => zoomTo(zoomOutPx)} />
+              <IconButton label="Zoom in" icon={ZoomIn} disabled={zoomInPx === null} onClick={() => zoomTo(zoomInPx)} />
+            </div>
+          )}
+        </div>
         {milestones.length > 0 && (
           <div style={{ height: MILESTONE_LANE_H }} className="flex items-center text-xs font-medium text-muted-foreground">
             {compact ? "" : "Milestones"}
@@ -463,9 +502,9 @@ export function PlanTimeline(props: PlanTimelineProps) {
       <div
         ref={scrollerRef}
         data-timeline-scroll={scrolls ? "1" : undefined}
-        className={cn("min-w-0 flex-1", scrolls && "overflow-x-auto overflow-y-hidden", scrolls && !compact && "snap-x snap-mandatory")}
+        className={cn("flex min-w-0 flex-1", scrolls && "overflow-x-auto overflow-y-hidden", scrolls && !compact && "snap-x snap-mandatory")}
       >
-        <div ref={gridRef} data-timeline-grid className="relative isolate" style={scrolls ? { minWidth: minGridPx } : undefined}>
+        <div ref={gridRef} data-timeline-grid className="relative isolate min-w-0 flex-1" style={scrolls ? { minWidth: minGridPx } : undefined}>
           <div style={{ height: headerH }} className="flex">
             {columns.map((c) => {
               const cell = (
@@ -549,7 +588,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                   <HoverCard model={row.hover}>
                     <div
                       data-bar={row.id}
-                      style={{ left: `${placement.left * 100}%`, width: `${placement.width * 100}%`, height: nested ? 18 : 24 }}
+                      style={{ left: `${placement.left * 100}%`, width: `${placement.width * 100}%`, height: nested ? STORY_BAR_H : BAR_H }}
                       className={cn(
                         "group/bar absolute top-1/2 z-[1] -translate-y-1/2 overflow-hidden rounded-md border text-xs",
                         TONE_EDGE[row.tone],
@@ -625,7 +664,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       style={{
                         left: `${(placement.left + placement.width) * 100}%`,
                         width: `${(todayFrac - placement.left - placement.width) * 100}%`,
-                        height: nested ? 18 : 24,
+                        height: nested ? STORY_BAR_H : BAR_H,
                       }}
                       className="absolute top-1/2 z-[1] flex -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border border-dashed border-os-amber bg-os-amber/[0.08] px-1.5 text-xs text-os-amber"
                     >
@@ -818,7 +857,7 @@ function LabelCell({
           onClick={onOpen}
           className={cn(
             "min-w-0 flex-1 truncate text-left text-foreground hover:underline",
-            nested ? "text-xs" : "font-medium",
+            !nested && "font-medium",
             row.muted && "opacity-60",
           )}
         >

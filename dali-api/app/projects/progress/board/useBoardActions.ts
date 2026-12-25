@@ -8,14 +8,6 @@ import type { ProgressTask } from "../types";
 import { createProjectTask, sendOrThrow as send, useMoveTaskStatus } from "../task-client";
 import type { DropPlan } from "./model";
 
-export type NewCardInput = {
-  title: string;
-  status: TaskStatus;
-  storyId: string | null;
-  offeringId?: string | null;
-  ownerIds: string[];
-};
-
 export function useBoardActions(allTasks: ProgressTask[], sprint: FlatSprint | null) {
   const { projectId, options, data, currentUserId, currentUserName } = useProgress();
   const moveStatus = useMoveTaskStatus();
@@ -119,63 +111,6 @@ export function useBoardActions(allTasks: ProgressTask[], sprint: FlatSprint | n
     [move, moveToStatus, nameOf, options.stories, refresh],
   );
 
-  const addTask = useCallback(
-    async (input: NewCardInput): Promise<boolean> => {
-      setError(null);
-      try {
-        const created = await createProjectTask(projectId, {
-          title: input.title,
-          status: input.status,
-          ...(input.storyId ? { storyId: input.storyId } : {}),
-          ...(input.offeringId ? { offeringId: input.offeringId } : {}),
-          ...(input.ownerIds.length > 0 ? { assigneeIds: input.ownerIds } : {}),
-          ...(sprintIso ? { sprintStartsOn: sprintIso } : {}),
-        });
-        const id = created.id;
-        const story = options.stories.find((s) => s.id === input.storyId);
-        const now = new Date().toISOString();
-        const card: ProgressTask = {
-          id,
-          title: input.title,
-          description: null,
-          status: input.status,
-          priority: "Normal",
-          position: Math.max(-1, ...items.filter((t) => t.status === input.status).map((t) => t.position)) + 1,
-          dueAt: created.dueAt,
-          startsAt: null,
-          epicId: story?.epicId ?? null,
-          storyId: input.storyId,
-          dependsOn: [],
-          checklist: null,
-          assignees: input.ownerIds.map((oid) => ({ id: oid, name: nameOf(oid) })),
-          domain: null,
-          githubIssueUrl: null,
-          githubIssueNumber: null,
-          files: [],
-          commentCount: 0,
-          createdBy: { id: currentUserId, name: currentUserName },
-          createdAt: now,
-          activityAt: now,
-          hasUnread: false,
-          sprintStartsOn: sprint?.startsOn ?? null,
-          carryCount: 0,
-          carriedAt: null,
-          completedAt: null,
-          dueAtDefault: created.dueAtDefault,
-          outreach: null,
-          offeringId: input.offeringId ?? null,
-        };
-        setItems((cur) => [...cur, card]);
-        refresh();
-        return true;
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not add the task");
-        return false;
-      }
-    },
-    [currentUserId, currentUserName, items, nameOf, options.stories, projectId, refresh, setError, setItems, sprint, sprintIso],
-  );
-
   const toBacklog = useCallback(
     (task: ProgressTask) => moveToStatus(task, "Backlog", []),
     [moveToStatus],
@@ -202,5 +137,5 @@ export function useBoardActions(allTasks: ProgressTask[], sprint: FlatSprint | n
     [projectId, refresh, setError, sprintIso],
   );
 
-  return { items, error, setError, drop, moveToStatus, addTask, toBacklog, split };
+  return { items, error, setError, drop, moveToStatus, toBacklog, split };
 }

@@ -29,9 +29,25 @@ export const MIN_COLUMN_PX = 30;
 export const WEEK_COLUMN_PX = 160;
 
 /** Week columns get room for their milestone titles; term columns and compact layouts squeeze to fit. */
-export function gridMinWidth(columns: readonly TimelineColumn[], compact = true): number {
-  const weeks = columns.length > 0 && columns.every((c) => c.week !== null);
-  return columns.length * (weeks && !compact ? WEEK_COLUMN_PX : MIN_COLUMN_PX);
+export function gridMinWidth(columns: readonly TimelineColumn[], compact = true, weekPx: number | null = null): number {
+  if (!isWeekGrid(columns)) return columns.length * MIN_COLUMN_PX;
+  return columns.length * (weekPx ?? (compact ? MIN_COLUMN_PX : WEEK_COLUMN_PX));
+}
+
+export function isWeekGrid(columns: readonly TimelineColumn[]): boolean {
+  return columns.length > 0 && columns.every((c) => c.week !== null);
+}
+
+export const WEEK_ZOOM_PX = [MIN_COLUMN_PX, 80, 120, WEEK_COLUMN_PX, 240, 320, 400] as const;
+
+export function isWeekZoom(value: unknown): value is number {
+  return (WEEK_ZOOM_PX as readonly unknown[]).includes(value);
+}
+
+/** The next week width from the one on screen, or null when zooming that way would change nothing. */
+export function stepWeekZoom(shownPx: number, delta: -1 | 1, fits: boolean): number | null {
+  if (delta === 1) return WEEK_ZOOM_PX.find((px) => px > shownPx + 1) ?? null;
+  return fits ? null : (WEEK_ZOOM_PX.filter((px) => px < shownPx - 1).at(-1) ?? null);
 }
 
 /** The scroll offset that puts the current column (or today) in the middle of the view. */

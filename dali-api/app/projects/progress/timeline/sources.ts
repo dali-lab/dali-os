@@ -11,7 +11,6 @@ import { checklistState, formatDueOn, type ChecklistState, type ProjectChecklist
 import type { TimelineColumn } from "./layout";
 import {
   WEEK_HINT,
-  epicHintFor,
   ratio,
   sprintRangeLabel,
   statusLabel,
@@ -250,7 +249,6 @@ export type EpicRowsInput = {
   sprints: readonly SprintLite[];
   tasks: readonly RowTask[];
   audience: Audience;
-  canEdit: boolean;
   mutedBeforeMs: number | null;
 };
 
@@ -350,7 +348,6 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
           summary,
           stories: children.map((c) => ({ title: c.title, progress: ratio({ done: c.done, total: c.total }), tone: c.tone })),
           unstoried: team && unstoried && unstoried.total > 0 ? `Not in a story ${ratio(unstoried)}` : null,
-          hint: epicHintFor(audience, input.canEdit),
         },
       };
     });
