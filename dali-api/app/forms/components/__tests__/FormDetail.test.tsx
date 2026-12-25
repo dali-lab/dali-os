@@ -29,7 +29,7 @@ vi.mock("~/components/collab/useSharedCollection", async () => {
   };
 });
 const phone = vi.hoisted(() => ({ on: false }));
-vi.mock("~/hooks/useIsMobile", async (original) => ({ ...(await original<object>()), useIsMobile: () => phone.on }));
+vi.mock("~/hooks/useIsMobile", async (original) => ({ ...(await original<object>()), useIsMobile: () => phone.on, useMediaQuery: () => phone.on }));
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
 
 import { FormDetail } from "../FormDetail";
@@ -393,7 +393,7 @@ describe("FormDetail", () => {
       await click(menuItem("Discard draft"));
       expect(submitted).toHaveLength(0);
       const confirm = [...document.body.querySelectorAll('[role="dialog"] button, [role="alertdialog"] button')].find(
-        (b) => b.textContent?.trim() === "Discard draft",
+        (b) => b.textContent?.trim() === "Discard",
       );
       await click(confirm);
       await wait(50);
@@ -620,7 +620,18 @@ describe("FormDetail", () => {
       expect(await overflow()).not.toContain("Rename");
     });
 
-    it("copies the form link from the menu on a phone, and only there", async () => {
+    it("moves Preview and the hiring link into the menu when the bar is short of room", async () => {
+      phone.on = true;
+      try {
+        await mount(loaderData({ managing: { label: "Fall hiring", href: "/hiring/cycles/1" } }));
+        expect(actionLabels()).toEqual([]);
+        expect(await overflow()).toEqual(expect.arrayContaining(["Preview", "Managed by Fall hiring"]));
+      } finally {
+        phone.on = false;
+      }
+    });
+
+    it("copies the form link from the menu when the bar is short of room, and only then", async () => {
       await mount(published());
       expect(await overflow()).not.toContain("Copy form link");
       act(() => root.unmount());
@@ -640,8 +651,6 @@ describe("FormDetail", () => {
       expect(actionLabels()).toEqual(["Preview"]);
       expect(rowLabels()).toEqual([]);
       expect(actions().textContent).toContain("Managed by Fall hiring");
-      const labels = [...actions().querySelectorAll("span")].filter((el) => /^(Preview|Managed by Fall hiring)$/.test(el.textContent ?? "") && el.children.length === 0);
-      expect(labels.map((el) => el.className)).toEqual(["max-md:sr-only", "max-md:sr-only"]);
       expect(actions().querySelector("[aria-label='Share']")).toBeNull();
     });
 

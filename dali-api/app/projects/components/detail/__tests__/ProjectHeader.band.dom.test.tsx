@@ -55,15 +55,22 @@ describe("ProjectHeader band", () => {
     expect(container.querySelector("header")!.className).not.toContain("-mx-");
   });
 
+  it.each([true, false])("keeps the name a heading (can rename: %s)", (canEdit) => {
+    const { container } = mount(true, canEdit);
+    const h1 = container.querySelector("h1")!;
+    expect(h1.getAttribute("role")).toBeNull();
+    expect(h1.querySelector("button")?.title).toBe(canEdit ? "Rename project" : undefined);
+  });
+
   it("shows the cover tile's Change cover on touch, still hover-only with a mouse", () => {
-    const tile = coverButtons(mount(true, true).container).find((b) => !b.className.includes("md:hidden"))!;
+    const tile = coverButtons(mount(true, true).container).find((b) => !b.className.includes("@2xl:hidden"))!;
     expect(tile.className).toContain("opacity-0");
     expect(tile.className).toContain("group-hover:opacity-100");
     expect(tile.className).toContain("touch:opacity-100");
   });
 
   it("offers Change cover in the band on phones, where the cover tile is hidden", () => {
-    const phone = coverButtons(mount(true, true).container).find((b) => b.className.includes("md:hidden"));
+    const phone = coverButtons(mount(true, true).container).find((b) => b.className.includes("@2xl:hidden"));
     expect(phone).toBeDefined();
   });
 

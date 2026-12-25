@@ -667,7 +667,7 @@ export function DocumentEditor({
   }, []);
 
   // Title contenteditable ref — needed to focus from the editor's back-tab.
-  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const titleRef = useRef<HTMLSpanElement | null>(null);
 
   // "Enter" in the title moves focus into the first editor block.
   function onTitleKeyDown(e: KeyboardEvent<HTMLHeadingElement>) {
@@ -1055,7 +1055,8 @@ export function DocumentEditor({
                 </div>
               )}
               {canEdit ? (
-                <h1
+                <h1 className={cn(pageTitle, "doc-title min-w-0 leading-tight")}>
+                <span
                   ref={titleRef}
                   contentEditable
                   suppressContentEditableWarning
@@ -1072,11 +1073,9 @@ export function DocumentEditor({
                   }}
                   onInput={(e) => scheduleTitleSave((e.currentTarget.textContent ?? "").replace(/\n/g, ""))}
                   onKeyDown={onTitleKeyDown}
-                  className={cn(
-                    pageTitle,
-                    "doc-title doc-title-editable min-w-0 leading-tight outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground/50",
-                  )}
+                  className="doc-title-editable block min-w-0 outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground/50"
                 />
+                </h1>
               ) : (
                 <h1 className={cn(pageTitle, "doc-title min-w-0 leading-tight select-text")}>
                   {initialTitle}

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { describe, expect, it } from "vitest";
@@ -38,6 +38,19 @@ describe("page titles", () => {
 
   it.each(Object.entries(NAMED))("%s shows its name", (_, file) => {
     expect(/<PageTitle(?! hidden)[\s>]|<RecordHeader/.test(read(file)), file).toBe(true);
+  });
+
+  it("never wraps a hidden title in a header, which would leave an empty row", async () => {
+    const files = globSync("**/*.tsx", { cwd: APP }).filter((f) => !f.includes("__tests__"));
+    const empty = files.filter((f) => /<header[^>]*>\s*<PageTitle hidden>[^<]*<\/PageTitle>\s*<\/header>/.test(read(f)));
+    expect(empty).toEqual([]);
+  });
+
+  it("puts pages on the page color, not on a full-height white sheet", () => {
+    const files = globSync("**/routes/**/*.tsx", { cwd: APP }).filter((f) => !f.includes("__tests__"));
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((f) => /className="[^"]*min-h-dvh[^"]*bg-card|className="[^"]*bg-card[^"]*min-h-dvh/.test(read(f)))).toEqual([]);
+    expect(files.filter((f) => /bleedPane: true/.test(read(f))).sort()).toEqual(["members/routes/community.tsx", "routes/home.tsx"]);
   });
 
   it("names every Admin section only in the trail", () => {
