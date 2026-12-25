@@ -77,7 +77,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 
 - **Row 1**: the tabs, with the main action at the right end. `PageTabRow` with
   `controls`, or `PageRowControls` from the tab's content inside a
-  `PageRowControlsScope`. The settings gear sits last.
+  `PageRowControlsScope`. Settings is the last tab and in ⋯. Don't add a gear.
 - **Row 2**: search (280px), Filter, the applied chips, then at the right the
   count and the List or Board switch. `FilterBar` draws it.
 - With no tabs there is no row 1, and the main action ends row 2.

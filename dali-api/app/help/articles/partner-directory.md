@@ -11,7 +11,7 @@ The directory is the address book for partners. It holds organizations, individu
 
 ## Browse the directory
 
-Open [Partners](/core/partners), then **Directory**. Each row is an organization, an individual partner, or a person. Search by name, or filter by kind, type, status and organization. **Export CSV** downloads the rows that match your search and filters.
+Open [Partners](/core/partners), then **Directory**. Each row is an organization, an individual partner, or a person. Search by name, or filter by kind, type, status and organization. **Export CSV**, in the ⋯ menu, downloads the rows that match your search and filters.
 
 An organization's status is worked out for you:
 
@@ -33,7 +33,7 @@ Open a row to see the organization page. Its tabs are:
 - **Applications**: the organization's applications, with their stages.
 - **Projects**: funded projects. **Link project** ties the organization to a project. You can later end the partnership, which keeps the history, or unlink it. The organization shows Active while a link is open.
 - **Finance**: deal terms from accepted applications, chart strings, and **Invoices**.
-- **Settings**: name, type, address, legal entity name, tags, notes, website and whether the partner agreed to be showcased. The Individual checkbox is for a person partnering on their own. Here you can also merge or delete.
+- **Settings**: name, type, address, legal entity name, tags, notes, website and whether the partner agreed to be showcased. The Individual checkbox is for a person partnering on their own. Here you can also merge.
 
 For an individual partner, the **Contacts** tab has **Send sign-in link** (or **Resend sign-in link** once they have signed in), which emails a one-time link to the partner portal. Only a few can be sent in a short time.
 
@@ -45,7 +45,7 @@ On the **Finance** tab, add an invoice with an amount (required), reference, iss
 
 Under **Settings**, **Merge into another organization** moves members, projects, applications and history into the one you choose. Use it when the same partner was entered twice.
 
-**Delete organization** only works when the organization has no members, project links, applications or pending invites. Deleting can't be undone.
+**Delete organization** is in the ⋯ menu, and shows only when the organization has no members, project links, applications or pending invites. Deleting can't be undone.
 
 ## A contact
 

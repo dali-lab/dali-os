@@ -5,14 +5,10 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { renderDom, click } from "~/test-utils/render";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
-vi.mock("../../components/PartnerSettingsModal", () => ({
-  PartnerSettingsModal: ({ board }: { board?: unknown }) => (
-    <div data-testid="settings" data-board={board ? "yes" : "no"} />
-  ),
-}));
-
 import Layout from "../partners-crm-layout";
 import Referrals from "../core.partners.referrals";
+import { OverflowMenu } from "~/components/shell/OverflowMenu";
+import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
 import { PageRowControls } from "~/components/os-page";
 import { Plus } from "lucide-react";
 
@@ -37,13 +33,21 @@ function Page({ name }: { name: string }) {
   );
 }
 
+const WithPageMenu = () => (
+  <PageBarSlotProvider>
+    <OverflowMenu />
+    <Layout />
+  </PageBarSlotProvider>
+);
+
 function mount(path: string) {
   const router = createMemoryRouter(
     [
       {
-        Component: Layout,
+        Component: WithPageMenu,
         children: [
           { path: "/core/partners", element: <Page name="board" /> },
+          { path: "/core/partners/settings", element: <Page name="settings" /> },
           { path: "/core/partners/renewals", element: <Page name="renewals" /> },
           {
             path: "/core/partners/referrals",
@@ -73,6 +77,7 @@ describe("Partner CRM layout", () => {
       ["Directory", "/core/partners/directory"],
       ["Referrals", "/core/partners/referrals"],
       ["Reports", "/core/partners/reports"],
+      ["Settings", "/core/partners/settings"],
     ]);
     expect(links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent)).toEqual(["Renewals"]);
   });
@@ -107,18 +112,18 @@ describe("Partner CRM layout", () => {
     expect(onNew).toHaveBeenCalledOnce();
   });
 
-  it("opens settings from the gear on any tab, with board display only on Applications", async () => {
-    const board = mount("/core/partners");
+  it("puts Settings in the page menu on every tab", async () => {
+    const { container } = mount("/core/partners/renewals");
     await settle();
-    expect(board.container.querySelector('[data-testid="settings"]')).toBeNull();
-    click(board.container.querySelector('button[aria-label="Partner settings"]')!);
-    expect(board.container.querySelector('[data-testid="settings"]')!.getAttribute("data-board")).toBe("yes");
-    expect(board.router.state.location.search).toBe("?settings=1");
-    board.unmount();
+    click(container.querySelector('button[aria-label="More actions"]')!);
+    const row = [...document.querySelectorAll("a[role=menuitem]")].find((a) => a.textContent === "Settings");
+    expect(row?.getAttribute("href")).toBe("/core/partners/settings");
+  });
 
-    const other = mount("/core/partners/renewals?settings=1");
+  it.each(["/core/partners", "/core/partners/renewals"])("sends an old settings link on %s to the tab", async (path) => {
+    const { router } = mount(`${path}?settings=1`);
     await settle();
-    expect(other.container.querySelector('[data-testid="settings"]')!.getAttribute("data-board")).toBe("no");
+    expect(router.state.location.pathname + router.state.location.search).toBe("/core/partners/settings");
   });
 
   it("keeps referral search working in the row under the tabs", async () => {

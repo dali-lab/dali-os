@@ -1,5 +1,5 @@
 import { memberActor } from "~/lib/events/emit.server";
-import { Navigate, redirect, useSearchParams } from "react-router";
+import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.partners.settings";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -14,6 +14,7 @@ import {
   getApplicationFormBinding,
   setApplicationFormBinding,
 } from "../lib/application-form.server";
+import { PartnerSettingsView } from "../components/PartnerSettingsView";
 import { dollarsToCents, MAINTENANCE_PLANS, type MaintenancePrices } from "../lib/partner-renewals";
 import {
   clearSurveyFormBinding,
@@ -88,6 +89,19 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
+/** Null when the form has no price fields, so saving without them leaves the prices alone. */
+function readMaintenancePrices(form: FormData): MaintenancePrices | { error: string } | null {
+  if (!MAINTENANCE_PLANS.some((plan) => form.has(plan))) return null;
+  const prices: MaintenancePrices = { Hosting: null, Mild: null, Medium: null };
+  for (const plan of MAINTENANCE_PLANS) {
+    const raw = String(form.get(plan) ?? "").trim();
+    const cents = raw === "" ? null : dollarsToCents(raw);
+    if (raw !== "" && cents == null) return { error: `${plan} price is not a valid amount.` };
+    prices[plan] = cents;
+  }
+  return prices;
+}
+
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
@@ -104,42 +118,22 @@ export async function action({ request }: Route.ActionArgs) {
     const staleDays = Number.isFinite(staleDaysRaw) && staleDaysRaw > 0
       ? Math.round(staleDaysRaw)
       : DEFAULT_STALE_DAYS;
+    const prices = readMaintenancePrices(form);
+    if (prices && "error" in prices) return prices;
 
+    const data = {
+      interviewPanelUserIds,
+      staleDays,
+      ...(prices && {
+        maintenanceHostingCents: prices.Hosting,
+        maintenanceMildCents: prices.Mild,
+        maintenanceMediumCents: prices.Medium,
+      }),
+    };
     const before = await prisma.partnerCrmSettings.findUnique({
       where: { id: "default" },
       select: { interviewPanelUserIds: true, staleDays: true },
     });
-    await prisma.partnerCrmSettings.upsert({
-      where: { id: "default" },
-      create: { id: "default", interviewPanelUserIds, staleDays },
-      update: { interviewPanelUserIds, staleDays },
-    });
-    await logAuditEvent({
-      action: "partner.settings.save",
-      userId: auth.user.sub,
-      targetId: "default",
-      metadata: {
-        staleDays: { before: before?.staleDays ?? null, after: staleDays },
-        interviewPanelUserIds: { before: before?.interviewPanelUserIds ?? null, after: interviewPanelUserIds },
-      },
-      request,
-    });
-    return { ok: true };
-  }
-
-  if (intent === "maintenance-prices") {
-    const prices: Record<string, number | null> = {};
-    for (const plan of MAINTENANCE_PLANS) {
-      const raw = String(form.get(plan) ?? "").trim();
-      const cents = raw === "" ? null : dollarsToCents(raw);
-      if (raw !== "" && cents == null) return { error: `${plan} price is not a valid amount.` };
-      prices[plan] = cents;
-    }
-    const data = {
-      maintenanceHostingCents: prices.Hosting,
-      maintenanceMildCents: prices.Mild,
-      maintenanceMediumCents: prices.Medium,
-    };
     await prisma.partnerCrmSettings.upsert({
       where: { id: "default" },
       create: { id: "default", ...data },
@@ -149,7 +143,11 @@ export async function action({ request }: Route.ActionArgs) {
       action: "partner.settings.save",
       userId: auth.user.sub,
       targetId: "default",
-      metadata: { maintenancePrices: prices },
+      metadata: {
+        staleDays: { before: before?.staleDays ?? null, after: staleDays },
+        interviewPanelUserIds: { before: before?.interviewPanelUserIds ?? null, after: interviewPanelUserIds },
+        ...(prices && { maintenancePrices: prices }),
+      },
       request,
     });
     return { ok: true };
@@ -213,11 +211,6 @@ export async function action({ request }: Route.ActionArgs) {
   return { error: "Unknown action." };
 }
 
-// Settings live in a modal on the Applications board; this route keeps the
-// loader and action that modal fetches from, and sends a direct visit there.
-export default function PartnerSettingsRedirect() {
-  const [searchParams] = useSearchParams();
-  const next = new URLSearchParams(searchParams);
-  next.set("settings", "1");
-  return <Navigate to={`/core/partners?${next}`} replace />;
+export default function PartnerSettings() {
+  return <PartnerSettingsView data={useLoaderData<typeof loader>()} />;
 }

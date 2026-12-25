@@ -144,11 +144,11 @@ export default [
       route("core/partners/directory", "partners/routes/core.partners.directory.tsx"),
       route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
       route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
+      route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     ]),
     route("core/alumni", "alumni/routes/core.alumni.tsx"),
     route("core/expenses", "expenses/routes/core.expenses.tsx"),
     route("core/partners/referrals/:id", "partners/routes/core.partners.referrals.$id.tsx"),
-    route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     // Literal segments above the param routes (repo route-ordering convention).
     route("core/partners/applications/:id", "partners/routes/core.partners.applications.$id.tsx"),
     route("core/partners/orgs/:orgId", "partners/routes/core.partners.orgs.$orgId.tsx"),

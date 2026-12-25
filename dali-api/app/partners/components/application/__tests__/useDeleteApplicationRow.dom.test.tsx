@@ -7,7 +7,7 @@ import { DialogProvider } from "~/components/ui/dialog";
 vi.mock("~/partners/lib/partner-detail-fetch", () => ({ postPartnerApplicationIntent: vi.fn() }));
 
 import { postPartnerApplicationIntent } from "~/partners/lib/partner-detail-fetch";
-import { DeleteApplicationButton } from "../DeleteApplicationButton";
+import { useDeleteApplicationRow } from "../useDeleteApplicationRow";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -15,7 +15,17 @@ let container: HTMLDivElement;
 let root: Root;
 const onDeleted = vi.fn();
 
-async function mount() {
+function Row({ canEdit, resultingProjectId }: { canEdit: boolean; resultingProjectId: string | null }) {
+  const row = useDeleteApplicationRow({
+    application: { id: "a1", title: "Oops duplicate", resultingProjectId },
+    canEdit,
+    onDeleted,
+  });
+  if (!row || !("onSelect" in row)) return null;
+  return createElement("button", { "aria-label": row.label, onClick: row.onSelect });
+}
+
+async function mount({ canEdit = true, resultingProjectId = null as string | null } = {}) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -24,7 +34,7 @@ async function mount() {
       createElement(
         DialogProvider,
         null,
-        createElement(DeleteApplicationButton, { applicationId: "a1", title: "Oops duplicate", onDeleted }),
+        createElement(Row, { canEdit, resultingProjectId }),
       ),
     ),
   );
@@ -43,7 +53,15 @@ afterEach(() => {
   container.remove();
 });
 
-describe("DeleteApplicationButton", () => {
+describe("useDeleteApplicationRow", () => {
+  it.each([
+    ["the viewer can't edit", { canEdit: false }],
+    ["the application became a project", { resultingProjectId: "p1" }],
+  ])("has no row when %s", async (_, props) => {
+    await mount(props);
+    expect(byLabel("Delete application")).toBeUndefined();
+  });
+
   it("asks before deleting and names the application", async () => {
     await mount();
     await act(async () => byLabel("Delete application")!.click());

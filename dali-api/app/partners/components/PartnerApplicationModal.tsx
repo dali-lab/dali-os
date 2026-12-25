@@ -1,6 +1,6 @@
 import { SkeletonText } from "~/components/ui/Skeleton";
-// Partner application record modal — follows TaskModal's conventions (record
-// mode with a pencil to edit, useDialog guarded close) but wide, with the
+// Partner application record modal — follows TaskModal's conventions (useDialog
+// guarded close) but wide, with the
 // detail pages' tab row over the content and the editable properties in a
 // persistent sidebar on the right. specs/partner-crm.md §5.
 //
@@ -12,21 +12,15 @@ import { SkeletonText } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
-  Activity,
-  CalendarDays,
-  CalendarRange,
   FolderKanban,
-  ClipboardCheck,
-  FileText,
-  Mail,
+  Link as LinkIcon,
   Maximize2,
-  Pencil,
-  ScrollText,
+  MoreHorizontal,
+  PenLine,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { Modal } from "~/components/Modal";
-import { MultiSelect, Select, Tooltip } from "~/components/ui/floating";
+import { Menu, MultiSelect, Select, Tooltip } from "~/components/ui/floating";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { PageTabRow } from "~/components/os-page";
 import { useDialog } from "~/components/ui/dialog";
@@ -45,7 +39,13 @@ import { EmailTab } from "./application/EmailTab";
 import { PropertyRail } from "./application/PropertyRail";
 import { STAGE_TONE } from "../lib/partner-home";
 import { StageActions } from "./application/StageActions";
-import { DeleteApplicationButton } from "./application/DeleteApplicationButton";
+import { useDeleteApplicationRow } from "./application/useDeleteApplicationRow";
+import { APPLICATION_TABS, type RecordTab } from "../lib/record-tab";
+import { PageMenuRows } from "~/components/shell/OverflowMenu";
+import type { PageMenuItems } from "~/components/shell/page-menu";
+import { IconButton } from "~/components/ui/IconButton";
+import { useToast } from "~/components/ui/toast";
+import { copyText } from "~/lib/clipboard";
 import { SowTab } from "./application/SowTab";
 import { ScheduleInterviewModal } from "./ScheduleInterviewModal";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -55,16 +55,8 @@ import { TextInput } from "~/components/ui/TextInput";
 
 const TAB_ROW_LIMIT = 8;
 
-type Tab = "planning" | "activity" | "details" | "sow" | "meetings" | "evaluation" | "email";
-const PLANNING_TAB = { key: "planning" as const, label: "Planning", icon: CalendarRange };
-const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
-  { key: "activity", label: "Activity", icon: Activity },
-  { key: "details", label: "Details", icon: FileText },
-  { key: "sow", label: "Statement of work", icon: ScrollText },
-  { key: "meetings", label: "Meetings", icon: CalendarDays },
-  { key: "evaluation", label: "Evaluation", icon: ClipboardCheck },
-  { key: "email", label: "Email", icon: Mail },
-];
+type Tab = "planning" | RecordTab;
+const PLANNING_TAB = { key: "planning" as const, label: "Planning" };
 
 const CREATE_SOURCES: { value: string; label: string }[] = [
   { value: "Manual", label: "Manual" },
@@ -96,8 +88,9 @@ export function PartnerApplicationModal({
 }) {
   const isCreate = !card;
   const dialog = useDialog();
-  const [tab, setTab] = useState<Tab>(planningTab ? "planning" : "activity");
-  const tabs = planningTab ? [PLANNING_TAB, ...TABS] : TABS;
+  const toast = useToast();
+  const [tab, setTab] = useState<Tab>(planningTab ? "planning" : "overview");
+  const tabs = planningTab ? [PLANNING_TAB, ...APPLICATION_TABS] : APPLICATION_TABS;
   const [detail, setDetail] = useState<ApplicationDetailResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -202,14 +195,8 @@ export function PartnerApplicationModal({
     const trimmed = titleDraft.trim();
     setEditingTitle(false);
     if (!trimmed || trimmed === detail.application.title) return;
-    const fd = new FormData();
-    fd.set("intent", "title");
-    fd.set("title", trimmed);
-    await fetch(`/core/partners/applications/${detail.application.id}`, {
-      method: "POST",
-      credentials: "include",
-      body: fd,
-    });
+    const result = await postPartnerApplicationIntent(detail.application.id, "title", { title: trimmed });
+    if (!result.ok) toast.error(result.error ?? "Couldn't rename this application.");
     refresh();
   }
 
@@ -217,6 +204,46 @@ export function PartnerApplicationModal({
     if (!detail) return;
     await postPartnerApplicationIntent(detail.application.id, "icon", { iconEmoji: emoji });
     refresh();
+  }
+
+  const deleteRow = useDeleteApplicationRow({
+    application: detail?.application,
+    canEdit,
+    onDeleted: () => {
+      onClose();
+      onChanged();
+    },
+  });
+  const project = projectId ?? detail?.application.resultingProjectId;
+  const menuItems: PageMenuItems = detail
+    ? [
+        project && { group: "overflow", key: "project", label: "Open project", icon: FolderKanban, to: `/projects/${project}` },
+        {
+          group: "link",
+          key: "copy-link",
+          label: "Copy link",
+          icon: LinkIcon,
+          onSelect: () => void copyLink(detail.application.id),
+        },
+        canEdit && {
+          group: "place",
+          key: "rename",
+          label: "Rename",
+          icon: PenLine,
+          // After the menu has closed and handed focus back.
+          onSelect: () =>
+            window.setTimeout(() => {
+              setTitleDraft(detail.application.title);
+              setEditingTitle(true);
+            }, 0),
+        },
+        deleteRow,
+      ]
+    : [];
+
+  async function copyLink(id: string) {
+    if (await copyText(`${window.location.origin}/core/partners/applications/${id}`)) toast.success("Link copied");
+    else toast.error("Couldn't copy the link.");
   }
 
   const availableDomains = detail
@@ -304,13 +331,6 @@ export function PartnerApplicationModal({
           <div className="flex flex-shrink-0 items-center gap-1.5">
             {!isCreate && detail && (
               <>
-                {projectId && (
-                  <Tooltip content="Open project">
-                    <Link to={`/projects/${projectId}`} className="os-icon-btn" aria-label="Open project">
-                      <FolderKanban className="size-icon" aria-hidden />
-                    </Link>
-                  </Tooltip>
-                )}
                 <Tooltip content="Open full page">
                   <Link
                     to={`/core/partners/applications/${detail.application.id}`}
@@ -322,28 +342,14 @@ export function PartnerApplicationModal({
                 </Tooltip>
               </>
             )}
-            {!isCreate && !editingTitle && canEdit && detail && (
-              <button
-                type="button"
-                onClick={() => {
-                  setTitleDraft(detail.application.title);
-                  setEditingTitle(true);
-                }}
-                className="os-icon-btn"
-                aria-label="Edit title"
+            {!isCreate && detail && (
+              <Menu
+                align="right"
+                ariaLabel={`Actions for ${detail.application.title}`}
+                trigger={<IconButton label={`Actions for ${detail.application.title}`} icon={MoreHorizontal} />}
               >
-                <Pencil className="size-icon" aria-hidden />
-              </button>
-            )}
-            {!isCreate && !editingTitle && canEdit && detail && !detail.application.resultingProjectId && (
-              <DeleteApplicationButton
-                applicationId={detail.application.id}
-                title={detail.application.title}
-                onDeleted={() => {
-                  onClose();
-                  onChanged();
-                }}
-              />
+                <PageMenuRows items={menuItems} />
+              </Menu>
             )}
             <button type="button" onClick={() => void guardedClose()} className="os-icon-btn" aria-label="Close">
               <X className="size-icon-lg" aria-hidden />
@@ -449,7 +455,7 @@ export function PartnerApplicationModal({
               <div className="min-w-0">
                 <div>
                   {tab === "planning" && planningTab}
-                  {tab === "activity" && (
+                  {tab === "overview" && (
                     <ActivityTab
                       applicationId={detail.application.id}
                       activities={detail.activities}
@@ -457,7 +463,7 @@ export function PartnerApplicationModal({
                       emailThreads={detail.emailThreads}
                       canEdit={canEdit}
                       limit={TAB_ROW_LIMIT}
-                      viewAllHref={`/core/partners/applications/${detail.application.id}?tab=activity`}
+                      viewAllHref={`/core/partners/applications/${detail.application.id}?tab=overview`}
                       onChanged={refresh}
                     />
                   )}

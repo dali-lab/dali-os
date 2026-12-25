@@ -1,6 +1,6 @@
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
-import { buttonClasses } from "~/components/ui/Button";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useRef } from "react";
 import {
   Form,
@@ -368,6 +368,11 @@ export default function PartnerContactDetail() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageBarMenuItems
+        items={[
+          canEdit && { group: "place", key: "edit", label: "Edit details", icon: Pencil, onSelect: () => setTab("details") },
+        ]}
+      />
       <header className="flex items-center gap-6">
         <ContactAvatar contact={contact} size="lg" />
         <div className="min-w-0 flex flex-1 flex-col gap-3">
@@ -378,12 +383,6 @@ export default function PartnerContactDetail() {
               </PageTitle>
               {subtitle && <span className="text-sm text-muted-foreground">{subtitle}</span>}
             </div>
-            {canEdit && tab !== "details" && (
-              <button type="button" onClick={() => setTab("details")} className={buttonClasses("secondary")}>
-                <Pencil className="size-icon-sm" />
-                Edit
-              </button>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {contact.memberships.map((m) => (

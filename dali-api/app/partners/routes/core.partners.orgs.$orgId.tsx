@@ -1,7 +1,8 @@
 import { Pill } from "~/components/ui/Pill";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
-import { buttonClasses } from "~/components/ui/Button";
+import { useDialog } from "~/components/ui/dialog";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { loadPartnerOrgDetail } from "../lib/org-detail.server";
 import { SettingsTab } from "../components/org/SettingsTab";
 import { ContactsTab } from "../components/org/ContactsTab";
@@ -13,8 +14,8 @@ import {
   type OrgTab,
 } from "../components/org/org-tabs";
 import { runPartnerOrgAction } from "../lib/org-actions.server";
-import { Link, useActionData, useLoaderData, useSearchParams } from "react-router";
-import { FolderKanban, History, Kanban, Pencil, Settings, Users, Wallet } from "lucide-react";
+import { Link, useActionData, useLoaderData, useSearchParams, useSubmit } from "react-router";
+import { FolderKanban, History, Kanban, Settings, Trash2, Users, Wallet } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
 import type { Route } from "./+types/core.partners.orgs.$orgId";
@@ -90,7 +91,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 export type PartnerOrgLoaderData = ReturnType<typeof useLoaderData<typeof loader>>;
 
 export default function PartnerOrgDetail() {
-  const chrome = useOsChrome();
   const {
     org,
     status,
@@ -106,6 +106,8 @@ export default function PartnerOrgDetail() {
     canEdit,
   } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const dialog = useDialog();
+  const submit = useSubmit();
   const os = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -122,10 +124,34 @@ export default function PartnerOrgDetail() {
       { replace: true, preventScrollReset: true },
     );
 
+  async function deleteOrg() {
+    const ok = await dialog.confirm({
+      title: `Delete ${org.name}?`,
+      description: "It has no members, projects, applications or pending invites. This can't be undone.",
+      confirmLabel: "Delete",
+      tone: "destructive",
+    });
+    if (ok) submit({ intent: "org-delete" }, { method: "post" });
+  }
+
   const websiteHost = org.website?.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
   return (
     <div className="flex flex-col gap-6">
+      <PageBarMenuItems
+        items={[
+          { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setTab("settings") },
+          canDeleteOrg && {
+            group: "end",
+            key: "delete",
+            label: "Delete organization",
+            icon: Trash2,
+            destructive: true,
+            safety: "asks",
+            onSelect: () => void deleteOrg(),
+          },
+        ]}
+      />
       <header className="flex items-center gap-6">
         <OrgAvatar org={org} size="lg" />
         <div className="min-w-0 flex flex-1 flex-col gap-3">
@@ -151,12 +177,6 @@ export default function PartnerOrgDetail() {
                 )}
               </span>
             </div>
-            {canEdit && tab !== "settings" && (
-              <button type="button" onClick={() => setTab("settings")} className={buttonClasses("secondary")}>
-                <Pencil className="size-icon-sm" />
-                Edit
-              </button>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <OrgStatusPill status={status as PartnerRelationshipStatus} />
@@ -310,7 +330,6 @@ export default function PartnerOrgDetail() {
             otherOrgs={otherOrgs}
             allContacts={allContacts}
             canEdit={canEdit}
-            canDeleteOrg={canDeleteOrg}
           />
         )}
       </div>

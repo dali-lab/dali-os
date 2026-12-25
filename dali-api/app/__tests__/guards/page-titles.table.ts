@@ -77,6 +77,7 @@ export const PLACES: Record<string, string> = {
   "partners/routes/core.partners.referrals.tsx": "partners/routes/partners-crm-layout.tsx",
   "partners/routes/core.partners.renewals.tsx": "partners/routes/partners-crm-layout.tsx",
   "partners/routes/core.partners.reports.tsx": "partners/routes/partners-crm-layout.tsx",
+  "partners/routes/core.partners.settings.tsx": "partners/routes/partners-crm-layout.tsx",
   "partners/routes/core.partners.tsx": "partners/routes/partners-crm-layout.tsx",
   "partners/routes/partner.documents.tsx": "partners/routes/partner.documents.tsx",
   "partners/routes/partner.settings.tsx": "partners/routes/partner.settings.tsx",

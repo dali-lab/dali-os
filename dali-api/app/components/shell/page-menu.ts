@@ -40,9 +40,10 @@ export type PageMenuItems = (PageMenuItem | false | null | undefined | '')[]
 
 export type PageMenuEntry = { items: PageMenuItems; facts?: string[] }
 
-/** The groups that have rows, in the fixed order. Rows keep the order they came in. */
+/** The groups that have rows, in the fixed order. Rows keep the order they came in, with Settings after them. */
 export function groupPageMenu(items: PageMenuItems): PageMenuItem[][] {
-  const rows = items.filter((item): item is PageMenuItem => !!item)
+  const given = items.filter((item): item is PageMenuItem => !!item)
+  const rows = [...given.filter((item) => item.key !== 'settings'), ...given.filter((item) => item.key === 'settings')]
   return PAGE_MENU_GROUPS.map((group) => rows.filter((item) => item.group === group)).filter((rows) => rows.length > 0)
 }
 
