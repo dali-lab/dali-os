@@ -16,6 +16,7 @@ import {
   createPartnerReferral,
   hasPassedReferralQuiz,
   recordReferralQuizPass,
+  restoreReferralReachedOut,
   setReferralReachedOut,
 } from "../referrals.server";
 
@@ -31,6 +32,7 @@ beforeEach(() => {
   db.partnerReferral = {
     create: vi.fn().mockResolvedValue({ id: "r1" }),
     update: vi.fn().mockResolvedValue({}),
+    updateMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
   db.user = {
     findUnique: vi.fn().mockResolvedValue({ firstName: "Pat", lastName: "Doe" }),
@@ -183,6 +185,40 @@ describe("setReferralReachedOut", () => {
   it("emits nothing when the update throws", async () => {
     db.partnerReferral.update.mockRejectedValue(new Error("boom"));
     await expect(setReferralReachedOut({ id: "r1", reached: true, actorUserId: "u1" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("restoreReferralReachedOut", () => {
+  const before = { id: "r1", reachedOutAt: new Date("2026-11-02T00:00:00Z"), reachedOutByUserId: "alex", actorUserId: "sam" };
+
+  it("puts back the original date and person, and only on a referral nobody has marked since", async () => {
+    db.user.findUnique.mockResolvedValue({ id: "alex" });
+    expect(await restoreReferralReachedOut(before)).toEqual({ ok: true });
+    expect(db.partnerReferral.updateMany).toHaveBeenCalledWith({
+      where: { id: "r1", reachedOutAt: null },
+      data: { reachedOutAt: before.reachedOutAt, reachedOutByUserId: "alex" },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.referral.updated",
+      entityId: "r1",
+      actor: { kind: "member", userId: "sam" },
+      data: { reachedOut: true },
+    });
+  });
+
+  it("keeps the date when the person no longer has an account", async () => {
+    db.user.findUnique.mockResolvedValue(null);
+    expect(await restoreReferralReachedOut(before)).toEqual({ ok: true });
+    expect(db.partnerReferral.updateMany.mock.calls[0][0].data).toEqual({
+      reachedOutAt: before.reachedOutAt,
+      reachedOutByUserId: null,
+    });
+  });
+
+  it("refuses and emits nothing when the referral was marked again", async () => {
+    db.partnerReferral.updateMany.mockResolvedValue({ count: 0 });
+    expect(await restoreReferralReachedOut(before)).toMatchObject({ ok: false });
     expect(emit).not.toHaveBeenCalled();
   });
 });

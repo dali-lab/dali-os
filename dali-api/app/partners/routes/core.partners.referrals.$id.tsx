@@ -21,6 +21,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import {
   getReferralForCore,
+  restoreReferralReachedOut,
   setReferralReachedOut,
   updateReferralCoreNotes,
 } from "~/partners/lib/referrals.server";
@@ -37,7 +38,7 @@ import {
 } from "~/partners/lib/referral-quiz";
 import { coreHandle } from "~/core/coreNav";
 import { relativeTime } from "~/lib/relative-time";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/cn";
 import { TextArea } from "~/components/ui/TextArea";
 
@@ -98,6 +99,21 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: true };
   }
 
+  if (intent === "restore-reached-out") {
+    const reachedOutAt = new Date(String(form.get("reachedOutAt") ?? ""));
+    if (Number.isNaN(reachedOutAt.getTime()) || reachedOutAt.getTime() > Date.now()) {
+      return Response.json({ error: "That date isn't valid." }, { status: 400 });
+    }
+    const result = await restoreReferralReachedOut({
+      id: params.id,
+      reachedOutAt,
+      reachedOutByUserId: String(form.get("reachedOutByUserId") ?? "") || null,
+      actorUserId: auth.user.sub,
+    });
+    if (!result.ok) return Response.json({ error: result.error }, { status: 409 });
+    return { ok: true };
+  }
+
   if (intent === "link-application") {
     const raw = String(form.get("partnerApplicationId") ?? "").trim();
     const result = await linkReferralToApplication(
@@ -127,11 +143,29 @@ export default function ReferralDetail() {
   const [notes, setNotes] = useState(referral.coreNotes ?? "");
 
   const toast = useToast();
-  const mark = useFetcher();
+  const mark = useFetcher<{ ok?: boolean; error?: string }>();
   const marking = mark.state !== "idle";
   const reached = !!referral.reachedOutAt;
-  const setReached = (next: boolean) =>
-    mark.submit({ intent: "toggle-reached-out", reached: next ? "1" : "0" }, { method: "post" });
+  // Undo can be clicked after leaving this page, so posts name the referral's own URL.
+  const post = (fields: Record<string, string>) =>
+    void mark.submit(fields, { method: "post", action: `/core/partners/referrals/${referral.id}` });
+  const cleared = useRef<Record<string, string> | null>(null);
+  const handled = useRef<unknown>(null);
+
+  useEffect(() => {
+    if (mark.state !== "idle" || !mark.data || handled.current === mark.data) return;
+    handled.current = mark.data;
+    const before = cleared.current;
+    cleared.current = null;
+    if (!mark.data.ok) {
+      toast.error(mark.data.error ?? "The referral couldn't be changed. Try again.");
+    } else if (before) {
+      toast.success("Marked as not reached out", {
+        actions: [{ label: "Undo", onClick: () => post({ intent: "restore-reached-out", ...before }) }],
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mark.state, mark.data]);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">
@@ -143,11 +177,12 @@ export default function ReferralDetail() {
             label: "Mark as not reached out",
             icon: Undo2,
             safety: "undo",
-            onSelect: async () => {
-              await setReached(false);
-              toast.success("Marked as not reached out", {
-                actions: [{ label: "Undo", onClick: () => void setReached(true) }],
-              });
+            onSelect: () => {
+              cleared.current = {
+                reachedOutAt: referral.reachedOutAt ?? "",
+                reachedOutByUserId: referral.reachedOutBy?.id ?? "",
+              };
+              post({ intent: "toggle-reached-out", reached: "0" });
             },
           },
         ]}
@@ -178,7 +213,7 @@ export default function ReferralDetail() {
           </p>
         </div>
         {!reached && (
-          <Button className="max-md:w-full" pending={marking} onClick={() => void setReached(true)}>
+          <Button className="max-md:w-full" pending={marking} onClick={() => post({ intent: "toggle-reached-out", reached: "1" })}>
             Mark as reached out
           </Button>
         )}

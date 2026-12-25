@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { termFilterOrder, type TermOption } from "~/lib/terms.shared";
 import { Combobox, Select, type SelectOption } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
@@ -42,7 +42,7 @@ export function TermFilter({
   formatLabel?: (label: string) => string;
   clearOnChange?: string[];
 }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useQueuedSearchParams();
 
   const options: SelectOption<string>[] = termFilterOrder(terms, {
     includeAll,
@@ -50,10 +50,15 @@ export function TermFilter({
   }).map((o) => (formatLabel ? { ...o, label: formatLabel(o.label) } : o));
 
   function apply(value: string) {
-    const next = new URLSearchParams(searchParams);
-    next.set("term", value);
-    for (const key of clearOnChange) next.delete(key);
-    setSearchParams(next, { replace });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("term", value);
+        for (const key of clearOnChange) next.delete(key);
+        return next;
+      },
+      { replace },
+    );
   }
 
   const width = buttonClassName ?? "w-full sm:w-40";

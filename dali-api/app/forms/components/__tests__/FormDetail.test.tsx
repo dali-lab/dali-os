@@ -35,9 +35,16 @@ vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_
 import { FormDetail } from "../FormDetail";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
-import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
+import { pageCommands } from "~/components/shell/page-menu";
+import { PageBarSlotProvider, usePageBarTargetSetters, usePageMenu } from "~/components/shell/page-bar-slot";
 import { OverflowMenu } from "~/components/shell/OverflowMenu";
 import { PageBarTrail } from "~/components/Breadcrumbs";
+
+let commands: ReturnType<typeof pageCommands> = [];
+function CommandsProbe() {
+  commands = pageCommands(usePageMenu().items);
+  return null;
+}
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -122,7 +129,7 @@ async function mount(data: ReturnType<typeof loaderData>, url = "/forms/edit/f1"
           createElement(
             DialogProvider,
             null,
-            createElement(PageBarSlotProvider, { children: createElement("div", null, createElement(Bar), createElement(FormDetail), createElement(SearchProbe)) }),
+            createElement(PageBarSlotProvider, { children: createElement("div", null, createElement(Bar), createElement(FormDetail), createElement(SearchProbe), createElement(CommandsProbe)) }),
           ),
         ),
       loader: () => data,
@@ -531,6 +538,15 @@ describe("FormDetail", () => {
       await click([...container.querySelectorAll("nav[aria-label='Form view'] a")][0]);
       expect(container.querySelector("section[aria-label='Form settings']")).toBeNull();
       expect(container.querySelector("h4")!.closest("[hidden]")).toBeNull();
+    });
+
+    it("opens settings from ⌘K in the current tab, not as a link", async () => {
+      await mount(loaderData());
+      const settings = commands.find((c) => c.key === "settings")!;
+      expect(settings).not.toHaveProperty("to");
+      await act(async () => (settings as { onSelect: () => void }).onSelect());
+      expect(container.querySelector("[data-testid=search]")!.textContent).toBe("?view=settings");
+      expect(container.querySelector("section[aria-label='Form settings']")).not.toBeNull();
     });
 
     it("keeps the draft editor and its edits while settings are open", async () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { personOption } from "~/components/ui/PersonPicker";
 import { MultiSelect } from "~/components/ui/floating";
@@ -69,6 +69,14 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
   const error = save.data?.error ?? null;
   const form = useFormDirty({ saving, failed: error !== null });
   const { settings } = data;
+  const { dirty, discard } = form;
+  const shown = useRef<ActionResult | null>(null);
+
+  useEffect(() => {
+    if (saving || dirty || !save.data?.ok || shown.current === save.data) return;
+    shown.current = save.data;
+    discard();
+  }, [saving, dirty, save.data, discard]);
 
   return (
     <save.Form

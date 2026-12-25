@@ -6,6 +6,7 @@ vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/partners/lib/referrals.server", () => ({
   getReferralForCore: vi.fn(),
+  restoreReferralReachedOut: vi.fn(),
   setReferralReachedOut: vi.fn(),
   updateReferralCoreNotes: vi.fn(),
 }));
@@ -17,6 +18,7 @@ vi.mock("~/partners/lib/referral-status.server", () => ({
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { linkReferralToApplication } from "~/partners/lib/referral-status.server";
+import { restoreReferralReachedOut } from "~/partners/lib/referrals.server";
 import { action } from "~/partners/routes/core.partners.referrals.$id";
 
 function post(body: Record<string, string>) {
@@ -56,5 +58,38 @@ describe("link-application action", () => {
     const res = await post({ intent: "link-application", partnerApplicationId: "nope" });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Application not found" });
+  });
+});
+
+describe("restore-reached-out action", () => {
+  const body = { intent: "restore-reached-out", reachedOutAt: "2026-11-02T00:00:00.000Z", reachedOutByUserId: "alex" };
+
+  it("rejects non-Core users", async () => {
+    (isCore as any).mockResolvedValue(false);
+    expect((await post(body)).status).toBe(403);
+    expect(restoreReferralReachedOut).not.toHaveBeenCalled();
+  });
+
+  it("restores the date and person it was given", async () => {
+    (restoreReferralReachedOut as any).mockResolvedValue({ ok: true });
+    expect(await post(body)).toEqual({ ok: true });
+    expect(restoreReferralReachedOut).toHaveBeenCalledWith({
+      id: "r1",
+      reachedOutAt: new Date(body.reachedOutAt),
+      reachedOutByUserId: "alex",
+      actorUserId: "core1",
+    });
+  });
+
+  it.each(["", "nonsense", "2999-01-01T00:00:00Z"])("rejects the date %j", async (reachedOutAt) => {
+    expect((await post({ ...body, reachedOutAt })).status).toBe(400);
+    expect(restoreReferralReachedOut).not.toHaveBeenCalled();
+  });
+
+  it("passes on a refusal", async () => {
+    (restoreReferralReachedOut as any).mockResolvedValue({ ok: false, error: "Changed" });
+    const res = await post(body);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Changed" });
   });
 });
