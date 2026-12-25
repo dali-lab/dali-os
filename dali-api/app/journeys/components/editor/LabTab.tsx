@@ -41,7 +41,7 @@ export function LabTab({
     return (
       <div className="py-4">
         <FlaskConical className="size-icon-xl text-os-muted" aria-hidden />
-        <h4 className="mt-3 font-medium">Add a hands-on lab</h4>
+        <h3 className="mt-3 font-medium">Add a hands-on lab</h3>
         <p className="mt-1 text-sm text-muted-foreground">Pick the kind of work learners do. Each lab can use automatic checks, self-checks or mentor review.</p>
         <ul className="mt-5 space-y-2">
           {LAB_TYPES.map(({ id, title, description, icon: Icon }) => (
@@ -93,7 +93,7 @@ export function LabTab({
           <Code className="size-icon-sm" aria-hidden />
           Code lab
         </p>
-        <h4 className="mt-1 font-semibold">{lab.title || "Untitled lab"}</h4>
+        <h3 className="mt-1 font-semibold">{lab.title || "Untitled lab"}</h3>
         {lab.intro && <p className="mt-1 line-clamp-3 text-sm leading-6 text-muted-foreground">{lab.intro}</p>}
         <p className="mt-2 text-xs text-os-muted">
           {paths.length} files{folders > 0 ? ` in ${folders} ${folders === 1 ? "folder" : "folders"}` : ""} · {lab.steps.length}{" "}

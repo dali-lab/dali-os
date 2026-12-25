@@ -27,6 +27,7 @@ vi.mock("~/lib/layout-reads.server", () => ({
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ resolveFeatureFlags: vi.fn() }));
 vi.mock("~/lib/activities.server", () => ({ resolveActiveActivitiesForUser: vi.fn() }));
+vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn(async () => false) }));
 vi.mock("~/lib/server-timing", () => ({
   timed: (_request: Request, _name: string, run: () => unknown) => run(),
 }));
@@ -43,6 +44,7 @@ import { publicDocRedirectForPath } from "~/lib/public-doc.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
 import { isImpersonating } from "~/lib/auth";
+import { isOfferingManager } from "~/lib/offering-manager.server";
 import { encodeTabsSnapshot } from "~/lib/desktop-tabs-pref";
 import { loader } from "~/routes/layout";
 
@@ -61,6 +63,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue(auth as never);
   vi.mocked(isLabMemberSession).mockResolvedValue(true);
+  vi.mocked(isOfferingManager).mockResolvedValue(false);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as never);
   vi.mocked(publicDocRedirectForPath).mockResolvedValue(null as never);
   vi.mocked(redirectRestoringAdmin).mockResolvedValue(null);
@@ -218,6 +221,16 @@ describe("layout loader gate order", () => {
         expect(data.instructorChrome).toBe(true);
       },
     );
+
+    it("reach the page of a course they run, and no page under it or beside it", async () => {
+      vi.mocked(isOfferingManager).mockImplementation(async (_user, offering) => offering === "o1");
+      const data = (await run("/education/o1?tab=applications").result) as unknown as { instructorChrome: boolean };
+      expect(data.instructorChrome).toBe(true);
+      expect(isOfferingManager).toHaveBeenCalledWith("ada", "o1");
+      expect(location(await run("/education/o2").result)).toBe("/portal/education/o2");
+      expect(location(await run("/education/o1/apply").result)).toBe("/portal/education/o1/apply");
+      expect(location(await run("/education/compliance").result)).toBe("/portal");
+    });
 
     describe("tab strip snapshot", () => {
       const cookie = `dali_tabstrip=1; dali_tabs=${encodeTabsSnapshot({

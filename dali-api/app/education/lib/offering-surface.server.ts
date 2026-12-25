@@ -251,7 +251,7 @@ export async function loadHub({ request, params }: OfferingArgs, surface: Offeri
   });
   if (!hub) throw new Response("Not found", { status: 404 });
   if (surface.kind === "member") {
-    recordRouteVisit(auth.user.sub, `${surface.base}/${hub.offering.id}/hub`, hub.offering.title, request);
+    recordRouteVisit(auth.user.sub, `${surface.base}/${hub.offering.id}`, hub.offering.title, request);
   }
   return { hub, collabToken: await getCollabToken(request), previewAsStudent };
 }

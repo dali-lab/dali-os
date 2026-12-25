@@ -1,46 +1,41 @@
 import { quoted } from "~/lib/confirm-copy";
 import { Notice } from "~/components/ui/Notice";
-import { useRef, useState } from "react";
-import { Form, Link, useFetcher, useRevalidator } from "react-router";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { Form, Link, useFetcher, useRevalidator, useSubmit } from "react-router";
 import {
   FileText,
   Folder,
   Paperclip,
   Users,
   Plus,
-  ChevronDown,
   Upload,
   MoreHorizontal,
   Pencil,
   Trash2,
   FolderInput,
+  type LucideIcon,
 } from "lucide-react";
 import { Select, type SelectOption, Menu } from "~/components/ui/floating";
 import { AddFormModal } from "./AddFormModal";
-import { Button, buttonClasses } from "~/components/ui/Button";
-import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
+import { Button } from "~/components/ui/Button";
+import { Drawer } from "~/components/ui/Drawer";
+import { ModalFooter } from "~/components/Modal";
+import { SectionHeading } from "~/components/SectionHeading";
+import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
+import { cn } from "~/lib/cn";
+import { useDialog } from "~/components/ui/dialog";
 import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
-import { formatDateTime } from "~/lib/display";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDeadline } from "~/lib/display";
 import { toDatetimeLocal } from "./OfferingFields";
 import { DateField } from "~/components/ui/DateField";
 import { TextInput } from "~/components/ui/TextInput";
-import { TextArea } from "~/components/ui/TextArea";
 import { FavoriteStar } from "~/components/FavoriteStar";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { useActionErrorToast } from "~/lib/useActionErrorToast";
 import { IconButton } from "~/components/ui/IconButton";
 
-// Manager-side course content tabs: Materials (offering-workspace pages),
-// Assignments (CRUD + inline collab instructions), Announcements (composer).
-// All mutations post intents to the manage route's action.
-
-const INPUT =
-  "mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm";
-// The design's field caption. Named rather than left to `os-form`'s
-// `label > span` rule, because some of these captions sit in a <div>.
 const LABEL = "os-field-label";
 
 export function ManageMaterials({
@@ -70,7 +65,7 @@ export function ManageMaterials({
     folderPageId: string | null;
     sessionId: string | null;
   }[];
-  workspaceDocs: { id: string; title: string }[];
+  workspaceDocs: { id: string; title: string; sessionId?: string | null }[];
   sessions?: { id: string; sequence: number }[];
   /** Page ids the viewer has starred, for the per-row favorite toggle. */
   favoriteIds?: string[];
@@ -231,9 +226,25 @@ export function ManageMaterials({
   const empty = materials.length === 0 && workspaceDocs.length === 0 && files.length === 0;
 
   const sessionOptions: SelectOption[] = [
-    { value: "", label: "Whole offering" },
+    { value: "", label: "Whole course" },
     ...sessions.map((s) => ({ value: s.id, label: `Session ${s.sequence}` })),
   ];
+
+  const sessionPicker = (id: string, kind: "page" | "file", sessionId: string | null) =>
+    sessions.length > 0 ? (
+      <SessionSelect
+        sessionId={sessionId}
+        options={sessionOptions}
+        onPick={(next) =>
+          sessionFetcher.submit(
+            kind === "page"
+              ? { intent: "set-material-session", pageId: id, sessionId: next }
+              : { intent: "set-file-session", fileId: id, sessionId: next },
+            { method: "post" },
+          )
+        }
+      />
+    ) : null;
 
   // Split uploaded files into ones filed inside a materials folder and loose
   // ones at the offering root, so a PDF dragged into a folder renders there.
@@ -251,14 +262,11 @@ export function ManageMaterials({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-muted-foreground">
-          Materials are read-only for students; shared docs are co-edited live. Drag a material or
-          uploaded file onto a folder to file it.
-        </p>
-        <div className="ml-auto flex items-center gap-2">
-          {/* Hidden file input; triggered by the Upload files menu item. */}
+    <section className="flex flex-col gap-3">
+      <SectionHeading
+        title="Materials"
+        actions={
+          <>
           <input
             ref={fileInputRef}
             type="file"
@@ -267,15 +275,13 @@ export function ManageMaterials({
             onChange={handleFileChange}
             aria-hidden
           />
-          {/* New ▾ menu — mirrors the unified Drive's create affordance, since
-              offering materials live in Drive. */}
           <Menu
             align="right"
-            ariaLabel="New material"
+            ariaLabel="Add material"
             trigger={
-              <Button type="button" variant="primary" className="shrink-0">
-                <Plus className="size-icon" /> New
-                <ChevronDown className="size-icon-sm opacity-80" />
+              <Button variant="secondary" size="sm" pending={uploading}>
+                <Plus className="size-icon-sm" aria-hidden />
+                Add material
               </Button>
             }
           >
@@ -283,7 +289,7 @@ export function ManageMaterials({
               icon={<FileText className="size-icon-sm" />}
               onSelect={() => setAddPageOpen(true)}
             >
-              New material
+              New page
             </Menu.Item>
             <Menu.Item
               icon={<Folder className="size-icon-sm" />}
@@ -295,19 +301,18 @@ export function ManageMaterials({
               icon={<Users className="size-icon-sm" />}
               onSelect={() => setAddDocOpen(true)}
             >
-              Add shared doc
+              New shared doc
             </Menu.Item>
-            <Menu.Separator />
             <Menu.Item
               icon={<Upload className="size-icon-sm" />}
-              disabled={uploading}
               onSelect={() => fileInputRef.current?.click()}
             >
-              {uploading ? "Uploading…" : "Upload files"}
+              Upload files
             </Menu.Item>
           </Menu>
-        </div>
-      </div>
+          </>
+        }
+      />
       {uploadError && (
         <Notice tone="danger">
           {uploadError}
@@ -315,24 +320,19 @@ export function ManageMaterials({
       )}
 
       {empty ? (
-        <p className="text-sm italic text-muted-foreground">
-          Nothing here yet. Materials, shared docs, and uploaded files show up for students on
-          the session list students see. Attach each to a session, or leave it for the whole course.
+        <p className="rounded-os-card border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
+          No materials yet. Students read pages and files, and can edit shared docs together.
         </p>
       ) : (
-        // One list, because that's how students meet them — the badge and icon
-        // carry the difference rather than two separate sections.
         <ul
           {...dropProps("root")}
-          className={`divide-y divide-border rounded-os-card bg-card ring-inset ${
-            dropTarget === "root" ? "ring-2 ring-os-accent-ink" : ""
-          }`}
+          className={cn(ROWS_CLASS, "divide-y divide-border", dropTarget === "root" && "ring-2 ring-inset ring-os-accent-ink")}
         >
           {materials.map((p) => (
             <li
               key={p.id}
               {...(p.isFolder ? dropProps(p.id) : dragProps(p.id, "page"))}
-              className={`px-4 py-3 ${p.isFolder ? "" : "cursor-grab active:cursor-grabbing"} ${
+              className={`px-4 py-2.5 ${p.isFolder ? "" : "cursor-grab active:cursor-grabbing"} ${
                 dragged?.id === p.id ? "opacity-50" : ""
               } ${dropTarget === p.id ? "bg-os-accent-ink/10" : ""}`}
             >
@@ -356,6 +356,7 @@ export function ManageMaterials({
                 <div className="flex items-center justify-between gap-3">
                   <DocRow
                     id={p.id}
+                    session={sessionPicker(p.id, "page", p.sessionId)}
                     title={p.title}
                     kind="material"
                     favorited={favorites.has(p.id)}
@@ -363,19 +364,6 @@ export function ManageMaterials({
                     onDelete={() => deleteItem("page", p.id, p.title)}
                     moveTo={moveTo(p.id, "page", null)}
                   />
-                  {sessions.length > 0 && (
-                    <SessionSelect
-                      pageId={p.id}
-                      sessionId={p.sessionId}
-                      options={sessionOptions}
-                      onSubmit={(pageId, sessionId) =>
-                        sessionFetcher.submit(
-                          { intent: "set-material-session", pageId, sessionId },
-                          { method: "post" },
-                        )
-                      }
-                    />
-                  )}
                 </div>
               )}
               {(p.children.length > 0 || (filesByFolder.get(p.id)?.length ?? 0) > 0) && (
@@ -391,27 +379,14 @@ export function ManageMaterials({
                       <div className="flex items-center justify-between gap-3">
                         <DocRow
                           id={c.id}
+                          session={sessionPicker(c.id, "page", c.sessionId)}
                           title={c.title}
                           kind="material"
-                          nested
                           favorited={favorites.has(c.id)}
                           onRename={() => renameItem("page", c.id, c.title)}
                           onDelete={() => deleteItem("page", c.id, c.title)}
                           moveTo={moveTo(c.id, "page", p.id)}
                         />
-                        {sessions.length > 0 && (
-                          <SessionSelect
-                            pageId={c.id}
-                            sessionId={c.sessionId}
-                            options={sessionOptions}
-                            onSubmit={(pageId, sessionId) =>
-                              sessionFetcher.submit(
-                                { intent: "set-material-session", pageId, sessionId },
-                                { method: "post" },
-                              )
-                            }
-                          />
-                        )}
                       </div>
                     </li>
                   ))}
@@ -426,24 +401,12 @@ export function ManageMaterials({
                       <div className="flex items-center justify-between gap-3">
                         <FileRow
                           href={f.href}
+                          session={sessionPicker(f.id, "file", f.sessionId)}
                           title={f.title}
                           onRename={() => renameItem("file", f.id, f.title)}
                           onDelete={() => deleteItem("file", f.id, f.title)}
                           moveTo={moveTo(f.id, "file", p.id)}
                         />
-                        {sessions.length > 0 && (
-                          <SessionSelect
-                            pageId={f.id}
-                            sessionId={f.sessionId}
-                            options={sessionOptions}
-                            onSubmit={(fileId, sessionId) =>
-                              sessionFetcher.submit(
-                                { intent: "set-file-session", fileId, sessionId },
-                                { method: "post" },
-                              )
-                            }
-                          />
-                        )}
                       </div>
                     </li>
                   ))}
@@ -457,42 +420,32 @@ export function ManageMaterials({
             <li
               key={f.id}
               {...dragProps(f.id, "file")}
-              className={`px-4 py-3 cursor-grab active:cursor-grabbing ${
+              className={`px-4 py-2.5 cursor-grab active:cursor-grabbing ${
                 dragged?.id === f.id ? "opacity-50" : ""
               }`}
             >
               <div className="flex items-center justify-between gap-3">
                 <FileRow
                   href={f.href}
+                  session={sessionPicker(f.id, "file", f.sessionId)}
                   title={f.title}
                   onRename={() => renameItem("file", f.id, f.title)}
                   onDelete={() => deleteItem("file", f.id, f.title)}
                   moveTo={moveTo(f.id, "file", null)}
                 />
-                {sessions.length > 0 && (
-                  <SessionSelect
-                    pageId={f.id}
-                    sessionId={f.sessionId}
-                    options={sessionOptions}
-                    onSubmit={(fileId, sessionId) =>
-                      sessionFetcher.submit(
-                        { intent: "set-file-session", fileId, sessionId },
-                        { method: "post" },
-                      )
-                    }
-                  />
-                )}
               </div>
             </li>
           ))}
           {workspaceDocs.map((d) => (
-            <li key={d.id} className="px-4 py-3">
+            <li key={d.id} className="px-4 py-2.5">
               <DocRow
                 id={d.id}
                 title={d.title}
                 kind="shared"
+                favorited={favorites.has(d.id)}
                 onRename={() => renameItem("page", d.id, d.title)}
                 onDelete={() => deleteItem("page", d.id, d.title)}
+                session={sessionPicker(d.id, "page", d.sessionId ?? null)}
               />
             </li>
           ))}
@@ -502,10 +455,10 @@ export function ManageMaterials({
       <AddFormModal
         open={addPageOpen}
         onClose={() => setAddPageOpen(false)}
-        title="Add material"
-        subtitle="A read-only page students see under Materials."
+        title="New page"
+        subtitle="Students can read this page."
         intent="create-page"
-        submitLabel="Add material"
+        submitLabel="Add page"
       >
         <label className="block">
           <span className={LABEL}>Title</span>
@@ -522,7 +475,7 @@ export function ManageMaterials({
             <Select
               name="sessionId"
               defaultValue=""
-              placeholder="Whole offering"
+              placeholder="Whole course"
               options={sessionOptions}
               buttonClassName="w-full"
             />
@@ -546,8 +499,8 @@ export function ManageMaterials({
       <AddFormModal
         open={addFolderOpen}
         onClose={() => setAddFolderOpen(false)}
-        title="Add folder"
-        subtitle="Groups materials. A folder isn't a page students can open."
+        title="New folder"
+        subtitle="Groups materials. Students see what is inside it."
         intent="create-page"
         submitLabel="Add folder"
         hiddenFields={{ kind: "Folder" }}
@@ -566,8 +519,8 @@ export function ManageMaterials({
       <AddFormModal
         open={addDocOpen}
         onClose={() => setAddDocOpen(false)}
-        title="Add shared doc"
-        subtitle="Enrolled students can co-edit this one live."
+        title="New shared doc"
+        subtitle="Enrolled students can edit this one together."
         intent="create-page"
         submitLabel="Add shared doc"
         hiddenFields={{ studentEditable: "true" }}
@@ -582,22 +535,18 @@ export function ManageMaterials({
           />
         </label>
       </AddFormModal>
-    </div>
+    </section>
   );
 }
 
-/** Controlled session-assignment picker for a single material row. Auto-submits
- *  on change so the manager doesn't need a separate save button. */
 function SessionSelect({
-  pageId,
   sessionId,
   options,
-  onSubmit,
+  onPick,
 }: {
-  pageId: string;
   sessionId: string | null;
   options: SelectOption[];
-  onSubmit: (pageId: string, sessionId: string) => void;
+  onPick: (sessionId: string) => void;
 }) {
   const [value, setValue] = useState(sessionId ?? "");
   return (
@@ -606,10 +555,10 @@ function SessionSelect({
       options={options}
       onChange={(v) => {
         setValue(v);
-        onSubmit(pageId, v);
+        onPick(v);
       }}
-      buttonClassName="min-w-[110px]"
-      ariaLabel="Assign to session"
+      buttonClassName="w-36"
+      ariaLabel="Shown with"
     />
   );
 }
@@ -657,98 +606,79 @@ function RowMenu({
   );
 }
 
-/** An uploaded file in the materials list — opens via its Drive file viewer. */
-function FileRow({
-  href,
-  title,
-  onRename,
-  onDelete,
-  moveTo,
+function MaterialRow({
+  icon: Icon,
+  link,
+  note,
+  star,
+  session,
+  ...menu
 }: {
-  href: string;
-  title: string;
+  icon: LucideIcon;
+  link: ReactNode;
+  note?: string;
+  star?: ReactNode;
+  session?: ReactNode;
   onRename?: () => void;
   onDelete?: () => void;
   moveTo?: MoveTo;
 }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2">
-      <Paperclip className="size-icon shrink-0 text-muted-foreground" aria-hidden />
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="truncate text-sm font-medium text-foreground hover:text-[var(--area)]"
-      >
-        {title}
-      </a>
-      <span className="shrink-0 rounded-full bg-os-well px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-        File
-      </span>
-      <div className="ml-auto shrink-0">
-        <RowMenu onRename={onRename} onDelete={onDelete} moveTo={moveTo} />
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5 text-sm">
+        <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
+        {link}
+        {note && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {session}
+        {star}
+        <RowMenu {...menu} />
       </div>
     </div>
   );
 }
 
-/**
- * One document in the materials list. The title is the link — clicking the name
- * is how you open a document everywhere else in the app, and making Edit the
- * only target meant aiming at a button to read a page.
- */
+const MATERIAL_LINK = "truncate font-medium text-foreground hover:underline";
+
+type RowActions = { session?: ReactNode; onRename?: () => void; onDelete?: () => void; moveTo?: MoveTo };
+
+function FileRow({ href, title, ...row }: { href: string; title: string } & RowActions) {
+  return (
+    <MaterialRow
+      icon={Paperclip}
+      link={
+        <a href={href} target="_blank" rel="noopener noreferrer" className={MATERIAL_LINK}>
+          {title}
+        </a>
+      }
+      note="File"
+      {...row}
+    />
+  );
+}
+
 function DocRow({
   id,
   title,
   kind,
-  nested = false,
   favorited = false,
-  onRename,
-  onDelete,
-  moveTo,
-}: {
-  id: string;
-  title: string;
-  kind: "material" | "shared";
-  nested?: boolean;
-  favorited?: boolean;
-  onRename?: () => void;
-  onDelete?: () => void;
-  moveTo?: MoveTo;
-}) {
-  const shared = kind === "shared";
-  const Icon = shared ? Users : FileText;
+  ...row
+}: { id: string; title: string; kind: "material" | "shared"; favorited?: boolean } & RowActions) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <Link
-        to={`/documents/${id}`}
-        className="group flex min-w-0 items-center gap-2 text-left"
-      >
-        <Icon
-          className={`size-icon shrink-0 ${shared ? "text-[var(--area)]" : "text-muted-foreground"}`}
-          aria-hidden
-        />
-        <span
-          className={`truncate text-sm group-hover:text-[var(--area)] ${
-            nested ? "text-muted-foreground" : "font-medium text-foreground"
-          }`}
-        >
+    <MaterialRow
+      icon={kind === "shared" ? Users : FileText}
+      link={
+        <Link to={`/documents/${id}`} className={MATERIAL_LINK}>
           {title}
-        </span>
-        {shared && (
-          <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--area)_14%,transparent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--area)]">
-            Shared
-          </span>
-        )}
-      </Link>
-      <div className="flex shrink-0 items-center gap-1">
-        <FavoriteStar pageId={id} favorited={favorited} />
-        <RowMenu onRename={onRename} onDelete={onDelete} moveTo={moveTo} />
-      </div>
-    </div>
+        </Link>
+      }
+      note={kind === "shared" ? "Students can edit" : undefined}
+      star={<FavoriteStar pageId={id} favorited={favorited} />}
+      {...row}
+    />
   );
 }
-
 
 export type ManageAssignment = {
   id: string;
@@ -763,150 +693,102 @@ export type ManageAssignment = {
   _count: { submissions: number };
 };
 
+const SUBMISSION_TYPES: SelectOption[] = [
+  { value: "Text", label: "Text" },
+  { value: "File", label: "File" },
+  { value: "Mixed", label: "Text and files" },
+  { value: "Link", label: "Link" },
+  { value: "Doc", label: "Document in DALI OS" },
+  { value: "Complete", label: "Mark as done" },
+];
+
 export function ManageAssignments({
   assignments,
   sessions,
+  studentCount,
   collabToken,
   userName,
 }: {
   assignments: ManageAssignment[];
   sessions: { id: string; sequence: number }[];
+  studentCount: number;
   collabToken: string | null;
   userName: string;
 }) {
-  const tz = useUserTimeZone();
-  const confirmSubmit = useConfirmSubmit();
+  const { confirm } = useDialog();
+  const submit = useSubmit();
   const [addOpen, setAddOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = assignments.find((a) => a.id === editingId) ?? null;
+
+  const remove = async (a: ManageAssignment) => {
+    const ok = await confirm({
+      title: `Delete ${quoted(a.title, "this assignment")}?`,
+      description: "This can't be undone.",
+      confirmLabel: "Delete",
+      tone: "destructive",
+    });
+    if (ok) void submit({ intent: "delete-assignment", assignmentId: a.id }, { method: "post" });
+  };
+
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button type="button" onClick={() => setAddOpen(true)}>
-          Add assignment
-        </Button>
-      </div>
-      {assignments.length === 0 && (
-        <p className="text-sm italic text-muted-foreground">
-          No assignments yet. Enrolled students see these under the Assignments tab of the
-          course hub.
+    <section className="flex flex-col gap-3">
+      <SectionHeading
+        title="Assignments"
+        actions={
+          <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="size-icon-sm" aria-hidden />
+            Add assignment
+          </Button>
+        }
+      />
+      {assignments.length === 0 ? (
+        <p className="rounded-os-card border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
+          No assignments yet. Students see each one with its session.
         </p>
-      )}
-      {assignments.map((a) => (
-        <details key={a.id} className="rounded-os-card bg-card px-6 py-5 border border-border">
-          <summary className="flex items-center justify-between gap-4 cursor-pointer list-none">
-            <div>
-              <span className="text-sm font-semibold text-foreground">{a.title}</span>
-              <span className="ml-2 text-sm text-muted-foreground">
-                {a.sessionSequence != null && `Session ${a.sessionSequence} · `}
-                {a.dueAt ? `Due ${formatDateTime(a.dueAt, tz)}` : "No due date"}
-              </span>
-            </div>
-            <Link
-              to={`/education/manage/assignments/${a.id}`}
-              className={buttonClasses("secondary")}
-            >
-              Submissions ({a._count.submissions})
-            </Link>
-          </summary>
-
-          <div className="os-form mt-4 flex flex-col gap-4 border-t border-border pt-4">
-            <Form method="post" className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_20ch_auto] items-end">
-              <input type="hidden" name="intent" value="update-assignment" />
-              <input type="hidden" name="assignmentId" value={a.id} />
-              <label className="block">
-                <span className={LABEL}>Title</span>
-                <TextInput name="title" required defaultValue={a.title} className="mt-1" />
-              </label>
-              <label className="block">
-                <span className={LABEL}>Due</span>
-                <DateField
-                  mode="datetime-local"
-                  name="dueAt"
-                  defaultValue={a.dueAt ? toDatetimeLocal(a.dueAt) : ""}
-                  className="w-full"
-                  ariaLabel="Due"
-                />
-              </label>
-              <label className="block">
-                <span className={LABEL}>Type</span>
-                <Select
-                  name="submissionType"
-                  defaultValue={a.submissionType}
-                  options={[
-                    { value: "Text", label: "Text" },
-                    { value: "File", label: "File" },
-                    { value: "Mixed", label: "Text + files" },
-                    { value: "Link", label: "Link / URL" },
-                    { value: "Doc", label: "Document (in-app)" },
-                    { value: "Complete", label: "Mark complete only" },
-                  ]}
-                  buttonClassName="w-full"
-                />
-              </label>
-              <label className="block">
-                <span className={LABEL}>Points (optional)</span>
-                <TextInput
-                  type="number"
-                  name="points"
-                  min={1}
-                  defaultValue={a.points ?? ""}
-                  placeholder="—"
-                  className="mt-1"
-                />
-              </label>
-              <div className="flex justify-end">
-                <Button type="submit" variant="secondary">
-                  Save
-                </Button>
-              </div>
-            </Form>
-
-            <div>
-              <p className={LABEL}>Instructions (live-edited, students see a read-only copy)</p>
-              {collabToken && a.instructionsDocId ? (
-                <PresenceProvider
-                  pageId={`eduassignment:${a.id}`}
-                  token={collabToken}
-                  userName={userName}
-                >
-                  <DocEditor
-                    features="notes"
-                    aiEnabled
-                    collab={{
-                      documentName: a.instructionsDocId,
-                      token: collabToken,
-                      userName,
-                    }}
-                    placeholder="What students should build or hand in…"
-                    className="mt-2 rounded-os-item bg-os-well"
-                  />
-                </PresenceProvider>
-              ) : (
-                <p className="mt-1.5 text-sm italic text-muted-foreground">
-                  Sign in again to edit instructions.
+      ) : (
+        <ul className={ROWS_CLASS}>
+          {assignments.map((a) => (
+            <li key={a.id} className={cn(ROW_CLASS, "flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-sm")}>
+              <div className="min-w-0 flex-1 basis-48">
+                <button type="button" onClick={() => setEditingId(a.id)} className="block max-w-full truncate text-left font-medium text-foreground hover:underline">
+                  {a.title}
+                </button>
+                <p className="text-xs text-muted-foreground">
+                  {[
+                    a.sessionSequence === null ? "Whole course" : `Session ${a.sessionSequence}`,
+                    a.dueAt ? `due ${formatDeadline(a.dueAt)}` : "no due date",
+                  ].join(", ")}
                 </p>
-              )}
-            </div>
-
-            {a._count.submissions === 0 && (
-              <Form
-                method="post"
-                onSubmit={confirmSubmit({
-                  title: `Delete ${quoted(a.title, "this assignment")}?`,
-                  description: "Submissions and grades against it go too. This can't be undone.",
-                  confirmLabel: "Delete",
-                  tone: "destructive",
-                })}
+              </div>
+              <span className="text-muted-foreground">
+                {a._count.submissions} of {studentCount} handed in
+              </span>
+              <Link to={`/education/manage/assignments/${a.id}`} className="font-semibold text-os-accent-ink hover:underline">
+                Open submissions
+              </Link>
+              <Menu
+                align="right"
+                ariaLabel={`Actions for ${a.title}`}
+                trigger={<IconButton label={`Actions for ${a.title}`} icon={MoreHorizontal} size="md" />}
               >
-                <input type="hidden" name="intent" value="delete-assignment" />
-                <input type="hidden" name="assignmentId" value={a.id} />
-                <Button type="submit" variant="ghost">
-                  Delete assignment
-                </Button>
-              </Form>
-            )}
-          </div>
-        </details>
-      ))}
+                <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => setEditingId(a.id)}>
+                  Edit
+                </Menu.Item>
+                {a._count.submissions === 0 && (
+                  <Menu.Item destructive icon={<Trash2 className="size-icon-sm" />} onSelect={() => void remove(a)}>
+                    Delete
+                  </Menu.Item>
+                )}
+              </Menu>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {editing && (
+        <AssignmentDrawer key={editing.id} assignment={editing} collabToken={collabToken} userName={userName} onClose={() => setEditingId(null)} />
+      )}
 
       <AddFormModal
         open={addOpen}
@@ -915,107 +797,114 @@ export function ManageAssignments({
         intent="create-assignment"
         submitLabel="Add assignment"
       >
+        <AssignmentFields />
         <label className="block">
-          <span className={LABEL}>Title</span>
-          <TextInput name="title" required placeholder="Build a landing page" className="mt-1" />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className={LABEL}>Due (optional)</span>
-            <DateField mode="datetime-local" name="dueAt" className="w-full" ariaLabel="Due (optional)" />
-          </label>
-          <label className="block">
-            <span className={LABEL}>Type</span>
-            <Select
-              name="submissionType"
-              defaultValue="Mixed"
-              options={[
-                { value: "Text", label: "Text" },
-                { value: "File", label: "File" },
-                { value: "Mixed", label: "Text + files" },
-                { value: "Link", label: "Link / URL" },
-                { value: "Doc", label: "Document (in-app)" },
-                { value: "Complete", label: "Mark complete only" },
-              ]}
-              buttonClassName="w-full"
-            />
-          </label>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className={LABEL}>Session (optional)</span>
-            <Select
-              name="sessionId"
-              defaultValue=""
-              placeholder="Whole offering"
-              options={[
-                { value: "", label: "Whole offering" },
-                ...sessions.map((s) => ({ value: s.id, label: `Session ${s.sequence}` })),
-              ]}
-              buttonClassName="w-full"
-            />
-          </label>
-          <label className="block">
-            <span className={LABEL}>Points (optional)</span>
-            <TextInput
-              type="number"
-              name="points"
-              min={1}
-              placeholder="Leave blank for complete/incomplete"
-              className="mt-1"
-            />
-          </label>
-        </div>
-      </AddFormModal>
-    </div>
-  );
-}
-
-export function ManageAnnouncements({
-  announcements,
-}: {
-  announcements: { id: string; body: string; sentAt: string | Date; authorName: string }[];
-}) {
-  const tz = useUserTimeZone();
-  const [composeOpen, setComposeOpen] = useState(false);
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button type="button" onClick={() => setComposeOpen(true)}>
-          New announcement
-        </Button>
-      </div>
-
-      <AddFormModal
-        open={composeOpen}
-        onClose={() => setComposeOpen(false)}
-        title="New announcement"
-        subtitle="Goes to every approved enrollee, in-app and by email."
-        intent="post-announcement"
-        submitLabel="Send announcement"
-      >
-        <label className="block">
-          <span className={LABEL}>Message</span>
-          <TextArea
-            name="body"
-            required
-            rows={4}
-            placeholder="Reminder: bring your laptops tomorrow…"
+          <span className={LABEL}>Session (optional)</span>
+          <Select
+            name="sessionId"
+            defaultValue=""
+            placeholder="Whole course"
+            options={[
+              { value: "", label: "Whole course" },
+              ...sessions.map((s) => ({ value: s.id, label: `Session ${s.sequence}` })),
+            ]}
+            buttonClassName="w-full"
           />
         </label>
       </AddFormModal>
+    </section>
+  );
+}
 
-      {announcements.map((a) => (
-        <div key={a.id} className="rounded-os-card bg-card p-5 border border-border">
-          <p className="text-sm text-muted-foreground">
-            {a.authorName} · {formatDateTime(a.sentAt, tz)}
-          </p>
-          <p className="text-sm text-foreground whitespace-pre-wrap mt-1">{a.body}</p>
-        </div>
-      ))}
-      {announcements.length === 0 && (
-        <p className="text-sm text-muted-foreground">Nothing sent yet.</p>
-      )}
-    </div>
+function AssignmentFields({ values }: { values?: ManageAssignment }) {
+  return (
+    <>
+      <label className="block">
+        <span className={LABEL}>Title</span>
+        <TextInput name="title" required defaultValue={values?.title} placeholder="Build a landing page" className="mt-1 w-full" />
+      </label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className={LABEL}>Due (optional)</span>
+          <DateField
+            mode="datetime-local"
+            name="dueAt"
+            defaultValue={values?.dueAt ? toDatetimeLocal(values.dueAt) : ""}
+            className="w-full"
+            ariaLabel="Due (optional)"
+          />
+          <span className="os-field-hint block">Eastern time.</span>
+        </label>
+        <label className="block">
+          <span className={LABEL}>Students hand in</span>
+          <Select name="submissionType" defaultValue={values?.submissionType ?? "Mixed"} options={SUBMISSION_TYPES} buttonClassName="w-full" />
+        </label>
+        <label className="block">
+          <span className={LABEL}>Points (optional)</span>
+          <TextInput type="number" name="points" min={1} defaultValue={values?.points ?? ""} className="mt-1 w-full" />
+          <span className="os-field-hint block">Leave this empty to grade as done or not done.</span>
+        </label>
+      </div>
+    </>
+  );
+}
+
+function AssignmentDrawer({
+  assignment,
+  collabToken,
+  userName,
+  onClose,
+}: {
+  assignment: ManageAssignment;
+  collabToken: string | null;
+  userName: string;
+  onClose: () => void;
+}) {
+  const formId = useId();
+  const [edited, setEdited] = useState(false);
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      isDirty={edited}
+      title={assignment.title}
+      footer={
+        <ModalFooter onCancel={onClose}>
+          <Button type="submit" form={formId}>
+            Save
+          </Button>
+        </ModalFooter>
+      }
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6">
+        <Form
+          id={formId}
+          method="post"
+          className="os-form flex flex-col gap-4"
+          onInput={() => setEdited(true)}
+          onSubmit={() => queueMicrotask(onClose)}
+        >
+          <input type="hidden" name="intent" value="update-assignment" />
+          <input type="hidden" name="assignmentId" value={assignment.id} />
+          <AssignmentFields values={assignment} />
+        </Form>
+        <section className="flex flex-col gap-2">
+          <SectionHeading level={3} title="Instructions" hint="Saves as you type" />
+          {collabToken && assignment.instructionsDocId ? (
+            <PresenceProvider pageId={`eduassignment:${assignment.id}`} token={collabToken} userName={userName}>
+              <DocEditor
+                features="notes"
+                aiEnabled
+                collab={{ documentName: assignment.instructionsDocId, token: collabToken, userName }}
+                placeholder="What students build or hand in"
+                className="rounded-os-item border border-border"
+              />
+            </PresenceProvider>
+          ) : (
+            <p className="text-sm text-muted-foreground">Sign in again to edit the instructions.</p>
+          )}
+        </section>
+      </div>
+    </Drawer>
   );
 }

@@ -221,8 +221,30 @@ const REVIEW_SELECT = {
 
 type ReviewRow = Prisma.OnboardingLabSubmissionGetPayload<{ select: typeof REVIEW_SELECT }>;
 
-async function toReviewEntry(row: ReviewRow): Promise<ReviewEntry | null> {
-  const journey = row.journey.published as unknown as JourneyContent | null;
+type Submitter = { journeyId: string; userId: string };
+const submitterKey = (s: Submitter) => `${s.journeyId}:${s.userId}`;
+
+/** The version each learner is on, for those kept on an older one than what is live. */
+async function pinnedContent(rows: Submitter[]): Promise<Map<string, JourneyContent>> {
+  if (rows.length === 0) return new Map();
+  const pins = await prisma.onboardingJourneyProgress.findMany({
+    where: {
+      journeyId: { in: [...new Set(rows.map((r) => r.journeyId))] },
+      userId: { in: [...new Set(rows.map((r) => r.userId))] },
+      versionId: { not: null },
+    },
+    select: { journeyId: true, userId: true, versionId: true },
+  });
+  const versions = await prisma.onboardingJourneyVersion.findMany({
+    where: { id: { in: [...new Set(pins.map((p) => p.versionId!))] } },
+    select: { id: true, content: true },
+  });
+  const byId = new Map(versions.map((v) => [v.id, v.content as unknown as JourneyContent]));
+  return new Map(pins.flatMap((p) => (byId.has(p.versionId!) ? [[submitterKey(p), byId.get(p.versionId!)!] as const] : [])));
+}
+
+async function toReviewEntry(row: ReviewRow, pinned: Map<string, JourneyContent>): Promise<ReviewEntry | null> {
+  const journey = pinned.get(submitterKey({ journeyId: row.journeyId, userId: row.user.id })) ?? (row.journey.published as unknown as JourneyContent | null);
   const mod = journey ? getModule(journey, row.moduleId) : undefined;
   if (!journey || !mod?.studio) return null;
   return {
@@ -237,26 +259,28 @@ async function toReviewEntry(row: ReviewRow): Promise<ReviewEntry | null> {
 
 async function toEntries(rows: ReviewRow[]): Promise<ReviewEntry[]> {
   const entries: ReviewEntry[] = [];
+  const pinned = await pinnedContent(rows.map((r) => ({ journeyId: r.journeyId, userId: r.user.id })));
   for (const row of rows) {
-    const entry = await toReviewEntry(row);
+    const entry = await toReviewEntry(row, pinned);
     if (entry) entries.push(entry);
   }
   return entries;
 }
 
-/** Ids of every reviewable submission, newest first, without loading their work. Rows whose module no longer has a published lab are left out. */
+/** Ids of every reviewable submission, newest first, without loading their work. Rows whose module no longer has a lab in the learner's version are left out. */
 export async function listReviewIds(viewer: JourneyViewer, status?: ReviewStatusFilter): Promise<string[]> {
   const rows = await prisma.onboardingLabSubmission.findMany({
     where: reviewWhere(viewer, status),
-    select: { id: true, moduleId: true, journeyId: true },
+    select: { id: true, moduleId: true, journeyId: true, userId: true },
     orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
   });
   const journeyIds = [...new Set(rows.map((r) => r.journeyId))];
   const journeys = await prisma.onboardingJourney.findMany({ where: { id: { in: journeyIds } }, select: { id: true, published: true } });
   const published = new Map(journeys.map((j) => [j.id, j.published as unknown as JourneyContent | null]));
+  const pinned = await pinnedContent(rows);
   return rows
     .filter((r) => {
-      const journey = published.get(r.journeyId);
+      const journey = pinned.get(submitterKey(r)) ?? published.get(r.journeyId);
       return journey && getModule(journey, r.moduleId)?.studio;
     })
     .map((r) => r.id);
@@ -270,13 +294,7 @@ export async function loadReviewEntries(viewer: JourneyViewer, ids: string[]): P
     select: REVIEW_SELECT,
   });
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const entries: ReviewEntry[] = [];
-  for (const id of ids) {
-    const row = byId.get(id);
-    const entry = row ? await toReviewEntry(row) : null;
-    if (entry) entries.push(entry);
-  }
-  return entries;
+  return toEntries(ids.flatMap((id) => byId.get(id) ?? []));
 }
 
 /** Every submission still waiting on a mentor, newest first. The queue drains, so it is never capped. */

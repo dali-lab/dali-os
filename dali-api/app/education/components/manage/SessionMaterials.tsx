@@ -6,11 +6,6 @@ import { Upload, X } from "lucide-react";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { IconButton } from "~/components/ui/IconButton";
 
-
-// What a session's materials are, and the place to change them. The Sessions
-// tab used to state them read-only, which meant filing week 3's slides under
-// week 3 was a trip to the Materials tab and back for every session. Pages and
-// uploaded files are one list here; only the intent they post differs.
 export function SessionMaterials({
   offeringId,
   sessionId,
@@ -28,9 +23,6 @@ export function SessionMaterials({
 }) {
   const fetcher = useFetcher();
   const revalidator = useRevalidator();
-  // Upload straight onto the session. Going via the Materials tab to upload and
-  // then back here to file it was the long way round to "here are week 3's
-  // slides", which is the one thing this row is for.
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -61,8 +53,6 @@ export function SessionMaterials({
     }
   }
   const attached = materials.filter((m) => m.sessionId === sessionId);
-  // Anything not already on this session, including material attached to
-  // another one — moving it here is the same edit as attaching a loose file.
   const available = materials.filter((m) => m.sessionId !== sessionId);
 
   const setSession = (m: { id: string; kind: "page" | "file" }, to: string) =>
@@ -98,19 +88,18 @@ export function SessionMaterials({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-muted-foreground">Materials:</span>
+      <span className="text-muted-foreground">Materials</span>
       {attached.map((m) => (
         <span
           key={m.id}
           className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1"
         >
-          <a href={m.href} className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline">
+          <a href={m.href} className="text-foreground hover:underline">
             {m.title}
           </a>
           <IconButton
             label={`Remove ${m.title} from this session`}
             icon={X}
-            tone="destructive"
             onClick={() => setSession(m, "")}
           />
         </span>
@@ -123,12 +112,12 @@ export function SessionMaterials({
             const m = available.find((x) => x.id === id);
             if (m) setSession(m, sessionId);
           }}
-          placeholder="Attach existing"
+          placeholder="Add from this course"
+          ariaLabel="Add material from this course"
           options={available.map((m) => ({
             value: m.id,
             label: m.sessionId ? `${m.title} (move here)` : m.title,
           }))}
-          buttonClassName="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground" bare
         />
       )}
       {uploadButton}

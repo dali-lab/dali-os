@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeChanges } from "../journey-diff";
+import { countChanges, describeChanges, draftChanges, sayChanges } from "../journey-diff";
 import type { JourneyContent, JourneyModule } from "../types";
 import { diamond, mod } from "./fixtures";
 
@@ -77,5 +77,35 @@ describe("Drive deck changes", () => {
     expect(describeChanges(copied, recopied)[0]).toMatch(/^Updated the copy of the Drive deck in/);
     expect(describeChanges(copied, plain)).toEqual([]);
     expect(describeChanges(plain, copied)).toEqual([]);
+  });
+});
+
+describe("draftChanges", () => {
+  const live = { title: "T", description: "", modules: [mod("a"), mod("b", ["a"]), mod("c", ["b"])] };
+
+  it("sorts modules into added, edited and removed", () => {
+    const draft = { ...live, modules: [mod("a", [], { title: "Renamed" }), mod("c"), mod("d")] };
+    const changes = draftChanges(live, draft);
+    expect(changes.added.map((m) => m.id)).toEqual(["d"]);
+    expect(changes.edited.map((m) => m.id)).toEqual(["a"]);
+    expect(changes.removed.map((m) => m.id)).toEqual(["b"]);
+    expect(countChanges(changes)).toBe(3);
+    expect(sayChanges(changes)).toBe("1 module added, 1 edited and 1 removed");
+  });
+
+  it("calls a moved module a layout change, not an edit", () => {
+    const draft = { ...live, modules: [mod("a", [], { position: { x: 40, y: 0 } }), ...live.modules.slice(1)] };
+    expect(draftChanges(live, draft)).toEqual({ added: [], edited: [], removed: [], other: ["Map layout"] });
+    expect(sayChanges(draftChanges(live, draft))).toBe("1 change to the journey itself");
+  });
+
+  it("counts a module whose Drive deck changed since it was published", () => {
+    expect(draftChanges(live, live, ["b"]).edited.map((m) => m.id)).toEqual(["b"]);
+    expect(countChanges(draftChanges(live, live))).toBe(0);
+  });
+
+  it("names changes to the journey around its modules", () => {
+    const draft = { ...live, title: "New", description: "d", recommended: true, modules: [live.modules[1], live.modules[0], live.modules[2]] };
+    expect(draftChanges(live, draft).other).toEqual(["Name", "Description", "Now recommended", "Module order"]);
   });
 });

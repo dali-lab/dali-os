@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { closeOutCopy, hiddenStudioSections, offeringStage, resolveStudioSection, setupChecklist, setupItemsLeft, teachingNextAction } from "../studio-model";
+import {
+  closeOutCopy,
+  courseSearch,
+  courseStatusWord,
+  offeringStage,
+  resolveCourseTab,
+  setupChecklist,
+  setupItemsLeft,
+  teachingNextAction,
+} from "../studio-model";
 
 const NOW = new Date("2026-05-06T12:00:00Z");
 
@@ -13,7 +22,7 @@ describe("offeringStage", () => {
 
   it("walks the lifecycle from draft to closed out", () => {
     expect(offeringStage({ ...base, status: "Draft" }, NOW)).toBe("Draft");
-    expect(offeringStage(base, NOW)).toBe("Registration open");
+    expect(offeringStage(base, NOW)).toBe("Open for sign-up");
     expect(offeringStage({ ...base, registrationClosesAt: "2026-05-01T00:00:00Z" }, NOW)).toBe("Running");
     expect(offeringStage({ ...base, registrationClosesAt: "2026-04-01T00:00:00Z", endsAt: "2026-05-01T00:00:00Z" }, NOW)).toBe("Ended");
     expect(offeringStage({ ...base, closedOutAt: "2026-05-02T00:00:00Z" }, NOW)).toBe("Closed out");
@@ -28,31 +37,47 @@ describe("offeringStage", () => {
   });
 });
 
-describe("resolveStudioSection", () => {
-  it("keeps studio keys and defaults to overview", () => {
-    expect(resolveStudioSection("curriculum")).toBe("curriculum");
-    expect(resolveStudioSection(null)).toBe("overview");
-    expect(resolveStudioSection("nonsense")).toBe("overview");
+describe("courseStatusWord", () => {
+  const o = { status: "Published", closedOutAt: null, registrationClosesAt: "2026-05-15T00:00:00Z", endsAt: null };
+  it("says a published course isn't open until its opening day", () => {
+    expect(courseStatusWord({ ...o, registrationOpensAt: "2026-05-10T00:00:00Z" }, NOW)).toBe("Not open");
+    expect(courseStatusWord({ ...o, registrationOpensAt: "2026-05-01T00:00:00Z" }, NOW)).toBe("Open for sign-up");
+  });
+});
+
+describe("resolveCourseTab", () => {
+  it("keeps its own tabs and falls back to Overview", () => {
+    expect(resolveCourseTab("curriculum")).toBe("curriculum");
+    expect(resolveCourseTab(null)).toBe("overview");
+    expect(resolveCourseTab("nonsense")).toBe("overview");
+    expect(resolveCourseTab("constructor")).toBe("overview");
   });
 
-  it("maps old flat-tab links onto the studio", () => {
-    expect(resolveStudioSection("details")).toBe("overview");
-    expect(resolveStudioSection("roster")).toBe("attendance");
-    expect(resolveStudioSection("journey")).toBe("journey");
-    expect(resolveStudioSection("announcements")).toBe("discussion");
-    expect(resolveStudioSection("materials")).toBe("curriculum");
-    expect(resolveStudioSection("assignments")).toBe("curriculum");
+  it("gives a student only the first four", () => {
+    expect(resolveCourseTab("people", "student")).toBe("people");
+    expect(resolveCourseTab("timeline", "student")).toBe("sessions");
+    for (const tab of ["curriculum", "applications", "wrap-up", "settings", "roster-export"]) {
+      expect(resolveCourseTab(tab, "student")).toBe("overview");
+    }
+  });
+});
+
+describe("courseSearch", () => {
+  it.each([
+    ["", ""],
+    ["?tab=details", ""],
+    ["?tab=timeline", "?tab=sessions"],
+    ["?tab=attendance&session=s1", "?tab=sessions&session=s1&view=attendance"],
+    ["?tab=waitlist", "?tab=applications&status=Waitlisted"],
+    ["?tab=closeout", "?tab=wrap-up"],
+    ["?tab=registration", "?tab=settings"],
+    ["?as=student&tab=people", "?as=student&tab=people"],
+  ])("turns an old %s into %s", (old, next) => {
+    expect(courseSearch(old)).toBe(next);
   });
 });
 
 describe("workshops", () => {
-  it("hide the certificate section and send its old links to the overview", () => {
-    expect(hiddenStudioSections({ type: "Workshop", hasJourney: true })).toEqual(["certificate"]);
-    expect(hiddenStudioSections({ type: "Miniseries", hasJourney: false })).toEqual(["journey"]);
-    expect(resolveStudioSection("certificate", "Workshop")).toBe("overview");
-    expect(resolveStudioSection("certificate", "Fellowship")).toBe("certificate");
-  });
-
   it("never mention certificates in close-out copy", () => {
     for (const hasEnded of [true, false]) {
       const copy = (type: "Workshop" | "Miniseries") => JSON.stringify(closeOutCopy({ type, hasEnded, runsUntil: "May 1, 2026" }));
@@ -64,43 +89,34 @@ describe("workshops", () => {
   it("warn when closing out before the end", () => {
     const { confirm } = closeOutCopy({ type: "Workshop", hasEnded: false, runsUntil: "May 1, 2026" });
     expect(confirm.confirmLabel).toBe("Close out anyway");
-    expect(confirm.description).toContain("runs until May 1, 2026 and hasn't finished yet");
+    expect(confirm.description).toContain("This workshop runs until May 1, 2026.");
   });
 });
 
 describe("setupChecklist", () => {
   const input = {
-    sessionCount: 5,
-    sessionsSummary: "5 sessions",
-    instructorNames: ["Jordan Lee"],
-    registrationSummary: "Opens May 18 · closes Jun 1 · 16 seats",
-    hasApplicationForm: true,
+    hasDescription: true,
+    sessionsSummary: "5 sessions, Jan 8 to Feb 5",
+    hasInstructors: true,
+    questionCount: 4,
     requiresReview: true,
-    journeyTitle: null,
-    journeyModuleCount: null,
-    certificateSummary: "Default template · 80% attendance",
+    signUpCloses: "Fri, Jan 8, 11:59 PM ET",
   };
 
-  it("counts only required unfinished items toward the publish gate", () => {
+  it("counts only required unfinished items toward opening sign-up", () => {
     expect(setupItemsLeft(setupChecklist(input))).toBe(0);
-    expect(setupItemsLeft(setupChecklist({ ...input, sessionCount: 0, instructorNames: [] }))).toBe(2);
+    expect(setupItemsLeft(setupChecklist({ ...input, sessionsSummary: null, hasInstructors: false }))).toBe(2);
+    expect(setupItemsLeft(setupChecklist({ ...input, hasDescription: false, signUpCloses: null }))).toBe(0);
   });
 
-  it("leaves the journey optional and shows it when paired", () => {
-    const items = setupChecklist({ ...input, sessionCount: 0, journeyTitle: "Swift Foundations", journeyModuleCount: 7 });
-    const journey = items.find((i) => i.key === "journey")!;
-    expect(journey).toMatchObject({ done: true, optional: true, detail: "Swift Foundations · 7 modules" });
-    expect(setupItemsLeft(items)).toBe(1);
+  it("asks for an instructor only while there is none", () => {
+    const keys = (hasInstructors: boolean) => setupChecklist({ ...input, hasInstructors }).map((i) => i.key);
+    expect(keys(true)).not.toContain("instructors");
+    expect(keys(false)).toContain("instructors");
   });
 
-  it("has a certificate item only when the offering gives certificates", () => {
-    const keys = (certificateSummary: string | null) => setupChecklist({ ...input, certificateSummary }).map((i) => i.key);
-    expect(keys("80% attendance")).toContain("certificate");
-    expect(keys(null)).not.toContain("certificate");
-  });
-
-  it("requires the application form only for reviewed offerings", () => {
-    const missingForm = { ...input, hasApplicationForm: false };
+  it("requires the application form only when an instructor reviews each one", () => {
+    const missingForm = { ...input, questionCount: null };
     expect(setupItemsLeft(setupChecklist(missingForm))).toBe(1);
     expect(setupItemsLeft(setupChecklist({ ...missingForm, requiresReview: false }))).toBe(0);
   });
@@ -108,37 +124,29 @@ describe("setupChecklist", () => {
 
 describe("teachingNextAction", () => {
   const base = { setupLeft: 0, pendingCount: 0, unmarkedPastSession: null };
+  const review = { label: "Review 6 applications", search: "?tab=applications" };
 
   it("walks a draft through setup to ready", () => {
-    expect(teachingNextAction({ ...base, stage: "Draft", setupLeft: 2 })).toEqual({ label: "Finish setup · 2 left", section: "overview" });
-    expect(teachingNextAction({ ...base, stage: "Draft" })).toEqual({ label: "Ready to publish", section: "overview" });
+    expect(teachingNextAction({ ...base, stage: "Draft", setupLeft: 2 })).toEqual({ label: "Finish setup, 2 left", search: "" });
+    expect(teachingNextAction({ ...base, stage: "Draft" })).toEqual({ label: "Ready to open sign-up", search: "" });
   });
 
-  it("asks for application review while registration is open", () => {
-    expect(teachingNextAction({ ...base, stage: "Registration open", pendingCount: 6 })).toEqual({
-      label: "Review 6 applications",
-      section: "applications",
-      urgent: true,
-    });
-    expect(teachingNextAction({ ...base, stage: "Registration open" })).toBeNull();
+  it("asks for application review while sign-up is open", () => {
+    expect(teachingNextAction({ ...base, stage: "Open for sign-up", pendingCount: 6 })).toEqual(review);
+    expect(teachingNextAction({ ...base, stage: "Open for sign-up" })).toBeNull();
   });
 
-  it("puts attendance before application review while running", () => {
-    expect(teachingNextAction({ ...base, stage: "Running", pendingCount: 2, unmarkedPastSession: 3 })).toMatchObject({
-      label: "Mark attendance · Session 3",
-      section: "attendance",
-      urgent: true,
+  it("puts attendance, for the exact session, before application review while running", () => {
+    expect(teachingNextAction({ ...base, stage: "Running", pendingCount: 6, unmarkedPastSession: { id: "s3", sequence: 3 } })).toEqual({
+      label: "Mark attendance, Session 3",
+      search: "?tab=sessions&view=attendance&session=s3",
     });
-    expect(teachingNextAction({ ...base, stage: "Running", pendingCount: 1 })).toMatchObject({
-      label: "Review 1 application",
-      section: "applications",
-      urgent: false,
-    });
+    expect(teachingNextAction({ ...base, stage: "Running", pendingCount: 6 })).toEqual(review);
     expect(teachingNextAction({ ...base, stage: "Running" })).toBeNull();
   });
 
   it("asks for close-out when ended, and nothing after", () => {
-    expect(teachingNextAction({ ...base, stage: "Ended" })).toEqual({ label: "Close out", section: "closeout" });
+    expect(teachingNextAction({ ...base, stage: "Ended" })).toEqual({ label: "Close out", search: "?tab=wrap-up" });
     expect(teachingNextAction({ ...base, stage: "Closed out" })).toBeNull();
   });
 });

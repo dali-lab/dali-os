@@ -1,6 +1,6 @@
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Folder } from "lucide-react";
+import { Folder, HardDrive } from "lucide-react";
 import { FolderPicker, type Destination } from "~/components/drive/FolderPicker";
 import { useDriveDestinations } from "~/components/drive/use-drive-destinations";
 import { receiverPickerRows, spaceNoun, topLevelOf } from "~/components/drive/receiver-options";
@@ -13,6 +13,7 @@ import {
 import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { cn } from "~/lib/cn";
 import type { ReceiverFolderType, ReceiverProcessType } from "~/drive/lib/drive-receivers";
 
 export function DriveReceivers({
@@ -22,6 +23,7 @@ export function DriveReceivers({
   only,
   within,
   className,
+  rowTitle,
 }: {
   processType: ReceiverProcessType;
   processId?: string;
@@ -31,6 +33,8 @@ export function DriveReceivers({
   /** Hiring: the Hiring folder in Core that its receivers must live inside. */
   within?: string | null;
   className?: string;
+  /** Shows a page's one folder as a single card with this title. */
+  rowTitle?: string;
 }) {
   const toast = useToast();
   const dialog = useDialog();
@@ -101,6 +105,50 @@ export function DriveReceivers({
     await reload();
   }
 
+  const picker = picking && destinations.status === "ready" && (
+    <FolderPicker
+      open
+      heading={`Folder for ${picking.label.toLowerCase()}`}
+      drives={pickerRows.drives}
+      folders={pickerRows.folders}
+      disabledDest={topLevel}
+      preferFolderType={picking.folderType}
+      confirmLabel="Use this folder"
+      pendingLabel="Folder:"
+      emptyText="No folders in this space yet. Make one in the Drive first."
+      onClose={() => setPicking(null)}
+      onConfirm={(dest) => choose(picking, dest)}
+    />
+  );
+  const actions = (slot: ReceiverSlotRow, change: string) => (
+    <div className="ml-auto flex items-center gap-1.5">
+      <Button variant="secondary" size="sm" disabled={busy} onClick={() => setPicking(slot)}>
+        {change}
+      </Button>
+      {slot.folder && (
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => void clear(slot)}>
+          Clear
+        </Button>
+      )}
+    </div>
+  );
+  const place = (slot: ReceiverSlotRow) => (slot.folder ? pathText(slot.folder.path) : `Not set, files go to the ${space} top level`);
+
+  if (rowTitle) {
+    const slot = visible[0];
+    return (
+      <div className={cn("flex flex-wrap items-center gap-3 rounded-os-card border border-border bg-card px-5 py-4", className)}>
+        <HardDrive className="size-icon shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="text-sm font-medium text-foreground">{rowTitle}</p>
+          <p className="truncate text-xs text-muted-foreground">{slot ? place(slot) : failed ? "Couldn't load the folder." : "Loading"}</p>
+        </div>
+        {slot && actions(slot, "Change folder")}
+        {picker}
+      </div>
+    );
+  }
+
   return (
     <div className={className ?? "border-t border-border pt-5 mt-2"}>
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
@@ -120,43 +168,16 @@ export function DriveReceivers({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                   <Folder className="size-icon-sm shrink-0" aria-hidden />
-                  <span className="truncate">
-                    {slot.folder
-                      ? pathText(slot.folder.path)
-                      : `Not set, files go to the ${space} top level`}
-                  </span>
+                  <span className="truncate">{place(slot)}</span>
                 </span>
-                <div className="ml-auto flex items-center gap-1.5">
-                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setPicking(slot)}>
-                    Change
-                  </Button>
-                  {slot.folder && (
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => void clear(slot)}>
-                      Clear
-                    </Button>
-                  )}
-                </div>
+                {actions(slot, "Change")}
               </div>
             </li>
           ))}
         </ul>
       )}
 
-      {picking && destinations.status === "ready" && (
-        <FolderPicker
-          open
-          heading={`Folder for ${picking.label.toLowerCase()}`}
-          drives={pickerRows.drives}
-          folders={pickerRows.folders}
-          disabledDest={topLevel}
-          preferFolderType={picking.folderType}
-          confirmLabel="Use this folder"
-          pendingLabel="Folder:"
-          emptyText="No folders in this space yet. Make one in the Drive first."
-          onClose={() => setPicking(null)}
-          onConfirm={(dest) => choose(picking, dest)}
-        />
-      )}
+      {picker}
     </div>
   );
 }

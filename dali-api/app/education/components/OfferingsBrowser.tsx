@@ -18,7 +18,7 @@ import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useOsChrome } from "~/components/os-chrome";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { APPLICATION_TZ } from "~/lib/timezone";
 import { UPCOMING, type TermOption } from "~/lib/terms.shared";
 import { cn } from "~/lib/cn";
 import { formatDateShort, formatDateTime, formatDateRange, termCodeLabel } from "~/lib/display";
@@ -47,11 +47,8 @@ const TYPES: { value: OfferingType; label: string }[] = [
   { value: "Fellowship", label: "Fellowships" },
 ];
 
-const CHIP =
-  "inline-flex items-center gap-1.5 rounded-full bg-popover/85 px-3 py-[5px] text-xs font-semibold text-foreground";
-
-export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessionCount">, tz: string) {
-  if (!o.startsAt) return "Dates TBD";
+export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessionCount">, tz: string = APPLICATION_TZ) {
+  if (!o.startsAt) return "Dates to be announced";
   const start = new Date(o.startsAt);
   const end = o.endsAt ? new Date(o.endsAt) : start;
   if (o.sessionCount <= 1 || formatDateShort(start, tz) === formatDateShort(end, tz)) return formatDateTime(start, tz);
@@ -114,23 +111,10 @@ function OfferingFilters({
   );
 }
 
-export function signUpStateLabel(o: Pick<BrowseOffering, "signUpsOpen" | "opensAt">, tz: string) {
+export function signUpStateLabel(o: Pick<BrowseOffering, "signUpsOpen" | "opensAt">, tz: string = APPLICATION_TZ) {
   if (o.signUpsOpen) return "Open for sign-up";
   if (o.opensAt) return `Opens ${formatDateShort(o.opensAt, tz)}`;
   return "Closed";
-}
-
-function SignUpChip({ offering }: { offering: BrowseOffering }) {
-  const tz = useUserTimeZone();
-  return (
-    <span className={CHIP}>
-      <span
-        aria-hidden
-        className={cn("h-1.5 w-1.5 rounded-full", offering.signUpsOpen ? "bg-os-green" : "bg-muted-foreground")}
-      />
-      {signUpStateLabel(offering, tz)}
-    </span>
-  );
 }
 
 type Base = "/education" | "/portal/education";
@@ -142,14 +126,14 @@ function OfferingAction({ offering, base, block = false }: { offering: BrowseOff
   const width = block ? "w-full justify-center" : "";
   if (offering.canManage) {
     return (
-      <Link to={`/education/manage/${offering.id}`} className={buttonClasses("secondary", "md", width)}>
+      <Link to={`/education/${offering.id}`} className={buttonClasses("secondary", "md", width)}>
         Manage
       </Link>
     );
   }
   if (offering.myStatus === "Approved") {
     return (
-      <Link to={`${base}/${offering.id}/hub`} className={buttonClasses("primary", "md", width)}>
+      <Link to={`${base}/${offering.id}`} className={buttonClasses("primary", "md", width)}>
         Open course
       </Link>
     );
@@ -185,7 +169,6 @@ function sessionsLabel(n: number) {
 }
 
 function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base }) {
-  const tz = useUserTimeZone();
   return (
     <CoverCard
       to={`${base}/${offering.id}`}
@@ -199,9 +182,9 @@ function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base
         </OfferingCoverArt>
       }
       title={offering.title}
-      status={<Pill dot={offering.signUpsOpen ? "done" : "unset"}>{signUpStateLabel(offering, tz)}</Pill>}
+      status={<Pill dot={offering.signUpsOpen ? "done" : "unset"}>{signUpStateLabel(offering)}</Pill>}
       facts={[
-        whenLabel(offering, tz),
+        whenLabel(offering),
         offering.type,
         termText(offering, base),
         sessionsLabel(offering.sessionCount),
@@ -215,7 +198,6 @@ function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base
 }
 
 function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base: Base }) {
-  const tz = useUserTimeZone();
   const navigate = useNavigate();
   return (
     <Table minWidth={640}>
@@ -245,13 +227,13 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
                   {o.title}
                 </Link>
                 <p className="text-xs text-muted-foreground">
-                  {[termText(o, base), o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].filter(Boolean).join(" · ")}
+                  {[termText(o, base), o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].filter(Boolean).join(", ")}
                 </p>
               </td>
-              <td className="text-muted-foreground">{whenLabel(o, tz)}</td>
+              <td className="text-muted-foreground">{whenLabel(o)}</td>
               <td>
                 <Pill dot={o.signUpsOpen ? "done" : "unset"}>
-                  {signUpStateLabel(o, tz)}
+                  {signUpStateLabel(o)}
                 </Pill>
               </td>
               <td className="text-right" onClick={(e) => e.stopPropagation()}>
@@ -332,12 +314,12 @@ export function OfferingsBrowser({
           {offerings.length === 0 ? (
             <EmptyState
               art="term-calendar"
-              title={selectedTerm === UPCOMING ? "No upcoming offerings" : "No offerings this term"}
+              title={selectedTerm === UPCOMING ? "No upcoming courses" : "No courses this term"}
             >
               Pick another term to see what ran then.
             </EmptyState>
           ) : (
-            <NoResults title="No offerings match" onClear={clearAll}>
+            <NoResults title="No courses match" onClear={clearAll}>
               Nothing fits the search and filters.
             </NoResults>
           )}

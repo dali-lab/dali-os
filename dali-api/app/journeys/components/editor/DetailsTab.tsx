@@ -53,7 +53,7 @@ export function DetailsTab({
       <FormField label="Estimated time" value={mod.duration} placeholder="20 min" onChange={(duration) => update({ duration })} />
 
       <section className="border-t border-border pt-5">
-        <h4 className="os-field-label">Prerequisites</h4>
+        <h3 className="os-field-label">Prerequisites</h3>
         {prerequisites.length === 0 ? (
           <p className="mt-2 text-sm text-os-muted">None. Learners can start here.</p>
         ) : (

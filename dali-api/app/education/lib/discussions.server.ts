@@ -301,7 +301,7 @@ async function notifyDiscussionPost(args: {
     },
     recipients: users.map((u) => ({
       userId: u.id,
-      link: `${educationLink(u, offering.id)}/hub?tab=discussions`,
+      link: `${educationLink(u, offering.id)}?tab=discussions`,
     })),
   });
 }

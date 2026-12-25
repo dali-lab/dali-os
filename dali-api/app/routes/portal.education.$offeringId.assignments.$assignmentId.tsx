@@ -11,7 +11,7 @@ export const handle = {
     const d = data as { offeringId: string; offeringTitle: string; assignment?: { title: string } };
     return portalCourseTrail(
       { id: d.offeringId, title: d.offeringTitle },
-      { label: "Sessions", to: `/portal/education/${d.offeringId}/hub?tab=sessions` },
+      { label: "Sessions", to: `/portal/education/${d.offeringId}?tab=sessions` },
       { label: d.assignment?.title ?? "Assignment" },
     );
   },

@@ -173,7 +173,11 @@ export function startCollabServer() {
       }
       console.log(`[collab:server] onDisconnect doc=${documentName} (connections: ${connectionCount})`);
       recordAuthor(documentName, context?.authorId);
-      const stored = await storeDocument(documentName, document);
+      // Hocuspocus doesn't catch a rejection here, so one would end the process.
+      const stored = await storeDocument(documentName, document).catch((err) => {
+        console.error(`[collab:server] store on disconnect failed doc=${documentName}`, err);
+        return null;
+      });
       if (!stored) return;
       const authors = drainAuthors(documentName);
       void notifyCollabDocMentions(documentName, document, authors).catch((err) =>

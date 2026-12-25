@@ -87,7 +87,12 @@ export const PUBLIC_HANDLERS: AllowedGroup[] = [
   },
   {
     reason: "Old addresses. Redirects to the new address and reads nothing.",
-    handlers: ["routes/legacy-redirect.ts#loader"],
+    handlers: [
+      "education/routes/education.$offeringId.hub.tsx#loader",
+      "education/routes/education.manage.$offeringId.tsx#loader",
+      "routes/legacy-redirect.ts#loader",
+      "routes/portal.education.$offeringId.hub.tsx#loader",
+    ],
   },
   {
     reason: "Apple Wallet web service calls that Apple sends without a token.",
@@ -106,7 +111,6 @@ export const ANY_ACCOUNT_HANDLERS: AllowedGroup[] = [
       "routes/portal.apply.tsx#action",
       "routes/portal.apply.tsx#loader",
       "routes/portal.education.$offeringId.apply.tsx#action",
-      "routes/portal.education.$offeringId.tsx#action",
       "routes/portal.hiring.tsx#action",
       "routes/portal.hiring.tsx#loader",
       "routes/portal.settings.tsx#action",

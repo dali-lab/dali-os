@@ -142,7 +142,7 @@ describe("loadHub / hubAction", () => {
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
     await loadHub(args(), MEMBER_SURFACE);
     expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "member");
-    expect(m.recordRouteVisit).toHaveBeenCalledWith("u1", "/education/o1/hub", "Intro", expect.any(Request));
+    expect(m.recordRouteVisit).toHaveBeenCalledWith("u1", "/education/o1", "Intro", expect.any(Request));
     m.recordRouteVisit.mockClear();
     await loadHub(args(), PORTAL_SURFACE);
     expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "portal");

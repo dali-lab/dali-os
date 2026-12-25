@@ -18,7 +18,6 @@
   "hiring/components/InternalCyclePortalView.tsx": 1,
   "hiring/components/InterviewSlotPicker.tsx": 1,
   "hiring/components/domain-lead/ReviewerAssignmentCell.tsx": 1,
-  "journeys/routes/journeys.$domain.tsx": 1,
   "members/components/CommunityColumn.tsx": 1,
   "projects/components/detail/DetailsSegments.tsx": 2
 }

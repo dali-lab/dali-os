@@ -3,8 +3,7 @@ import { CoverStudio } from "~/components/cover/CoverStudio";
 import { CoverThumb } from "~/components/cover/CoverThumb";
 import { parseCover } from "~/components/cover/CoverPattern";
 import { uploadOfferingImage } from "~/education/lib/upload-offering-image";
-import { IconButton } from "~/components/ui/IconButton";
-import { ImagePlus, Pencil } from "lucide-react";
+import { Button } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 
 export function OfferingCoverArt({
@@ -49,32 +48,27 @@ export function OfferingCoverField({
   const src = cover ? (previews.current.get(cover) ?? cover) : null;
 
   return (
-    <div className="relative mt-1.5 min-h-[120px] w-full flex-1">
+    <div className="flex flex-wrap items-center gap-4">
       <input type="hidden" name="coverUrl" value={cover ?? ""} />
-      {cover ? (
-        <>
-          <OfferingCoverArt src={src} className="absolute inset-0 rounded-os-item border border-border" />
-          <IconButton
-            label="Edit cover"
-            icon={Pencil}
-            onClick={() => setOpen(true)}
-            className="absolute right-1.5 top-1.5 rounded-full bg-popover/90 text-foreground hover:bg-popover"
-          />
-        </>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-os-item border-2 border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-os-container-hi hover:text-foreground"
-        >
-          <ImagePlus className="size-icon" aria-hidden />
-          Add cover
-        </button>
-      )}
+      <OfferingCoverArt src={src} className="h-14 w-24 shrink-0 rounded-os-item border border-border" />
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="os-field-label">Cover</p>
+        <p className="text-xs text-muted-foreground">Shows on the course page and in Offerings.</p>
+      </div>
+      <div className="flex gap-2">
+        <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+          {cover ? "Change" : "Add cover"}
+        </Button>
+        {cover && (
+          <Button variant="secondary" size="sm" onClick={() => setCover(null)}>
+            Remove
+          </Button>
+        )}
+      </div>
       {open && (
         <CoverStudio
           busy={false}
-          heading="Offering cover"
+          heading="Course cover"
           submitLabel="Use cover"
           initialCover={cover}
           onClose={() => setOpen(false)}

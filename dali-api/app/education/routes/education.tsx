@@ -10,11 +10,13 @@ import { getStudentDashboard } from "~/education/lib/lms.server";
 import { myCreditStanding } from "~/education/lib/ce-credits.server";
 import { ceStandingLine } from "~/education/lib/ce-status";
 import { StudentDashboard } from "~/education/components/StudentDashboard";
+import { SectionHeading } from "~/components/SectionHeading";
 import { buttonClasses } from "~/components/ui/Button";
+import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
+import { cn } from "~/lib/cn";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
 import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 
 export const meta: Route.MetaFunction = () => [{ title: "Education · DALI OS" }];
 
@@ -43,20 +45,16 @@ export function StatusPill({ status }: { status: string }) {
 
 export default function EducationHub() {
   const { myApplications, ceStanding, dashboard } = useLoaderData<typeof loader>();
-  const tz = useUserTimeZone();
 
   return (
     <div className="flex flex-col gap-6">
-      {/* The CE standing belongs to the header, not to the page body — grouped
-          tightly so it reads as a line under the title rather than as the
-          first section. */}
       <div className="flex flex-col gap-3">
         <PageTitle hidden>Education</PageTitle>
 
         {ceStanding && (
           <Link
             to="/education/ce-credit"
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-4 py-3 hover:bg-muted/40"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-os-card border border-border bg-card px-5 py-3 hover:bg-os-card-hover"
           >
             {ceStanding.compliant ? (
               <CircleCheck className="size-icon shrink-0 text-os-green" />
@@ -74,9 +72,8 @@ export default function EducationHub() {
 
       <StudentDashboard
         dashboard={dashboard}
-        tz={tz}
         paths={{
-          course: (id) => `/education/${id}/hub`,
+          course: (id) => `/education/${id}`,
           checkIn: (sessionId) => `/education/check-in/${sessionId}`,
           assignment: (offeringId, assignmentId) =>
             `/education/${offeringId}/assignments/${assignmentId}`,
@@ -100,17 +97,15 @@ export default function EducationHub() {
       )}
 
       {myApplications.length > 0 && (
-        <section>
-          <h2 className="mb-2 text-base font-semibold text-foreground">
-            Your applications
-          </h2>
-          <ul className="divide-y divide-border rounded-os-card bg-card border border-border">
+        <section className="flex flex-col gap-3">
+          <SectionHeading title="Your applications" />
+          <ul className={ROWS_CLASS}>
             {myApplications.map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li key={a.id} className={cn(ROW_CLASS, "flex items-center justify-between gap-3 px-5 py-3")}>
                 <div className="min-w-0">
                   <Link
                     to={`/education/${a.offeringId}`}
-                    className="truncate text-sm font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
+                    className="truncate text-sm font-medium text-foreground hover:underline"
                   >
                     {a.offeringTitle}
                   </Link>

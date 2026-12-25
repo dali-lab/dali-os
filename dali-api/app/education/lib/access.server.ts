@@ -76,10 +76,10 @@ export async function requireEnrollment(
     surface === "member" && (await isOfferingManager(auth.user.sub, offeringId));
 
   if (surface === "member" && !labMember && !isManager) {
-    throw redirect(`/portal/education/${offeringId}/hub`);
+    throw redirect(`/portal/education/${offeringId}`);
   }
   if (surface === "portal" && labMember) {
-    throw redirect(`/education/${offeringId}/hub`);
+    throw redirect(`/education/${offeringId}`);
   }
 
   const application = await prisma.educationApplication.findUnique({

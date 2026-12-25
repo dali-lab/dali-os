@@ -68,6 +68,11 @@
   min-height: 0;
 }
 
+.dali-doc .bn-editor[contenteditable="false"] .bn-block-content.ProseMirror-selectednode > *,
+.dali-doc .bn-editor[contenteditable="false"] .ProseMirror-selectednode > .bn-block-content > * {
+  outline: none;
+}
+
 /* Compact: no side menu (disabled via the sideMenu prop), so the wide
  * drag-handle gutter is dead space — pull the default 54px inline padding in. */
 .dali-doc--compact .bn-editor {
@@ -202,6 +207,16 @@
   border-radius: 8px;
   text-decoration: none;
   color: inherit;
+}
+.dali-doc a.dali-embed {
+  color: inherit;
+  text-decoration: none;
+}
+.dali-doc .bn-file-block-content-wrapper:has(> .dali-embed),
+.dali-doc .bn-file-block-content-wrapper:has(> .bn-visual-media-wrapper > .dali-embed),
+.dali-doc .bn-visual-media-wrapper:has(> .dali-embed) {
+  width: 100%;
+  max-width: 100%;
 }
 .dali-embed--card {
   transition: border-color 0.12s ease, background-color 0.12s ease;

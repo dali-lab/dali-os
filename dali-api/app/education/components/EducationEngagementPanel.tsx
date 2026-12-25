@@ -1,6 +1,5 @@
 import { Notice } from "~/components/ui/Notice";
 import { formatDateRange } from "~/lib/display";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { TypeBadge, MyStatusChip } from "./OfferingCard";
 import { InfoTip } from "~/components/ui/floating";
 import { ApplicantPanel, PANEL_ROW } from "~/components/ApplicantPanel";
@@ -33,7 +32,6 @@ export function EducationEngagementPanel({
   entries: EngagementRow[];
   defaultOpen?: boolean;
 }) {
-  const tz = useUserTimeZone();
   if (entries.length === 0) return null;
   return (
     <ApplicantPanel title="Past DALI education" defaultOpen={defaultOpen}>
@@ -45,8 +43,8 @@ export function EducationEngagementPanel({
               <MyStatusChip status={e.status} />
               <span className="text-xs text-muted-foreground">
                 {e.startsAt && e.endsAt
-                ? formatDateRange(e.startsAt, e.endsAt, tz)
-                : "Sessions TBD"}
+                ? formatDateRange(e.startsAt, e.endsAt)
+                : "Dates to be announced"}
               </span>
               {e.certificateIssuedAt && (
                 <Pill dot="done">Certificate earned</Pill>

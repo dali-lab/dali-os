@@ -72,7 +72,7 @@ describe("portal home", () => {
   it("puts what is waiting first with its one action", () => {
     mount({ courses: [{ id: "o1", title: "Intro to React", openAssignments: 3 }] });
     expect(container.textContent).toContain("3 open assignments");
-    expect(link("Open course")?.getAttribute("href")).toBe("/portal/education/o1/hub");
+    expect(link("Open course")?.getAttribute("href")).toBe("/portal/education/o1");
   });
 
   it("offers to apply to an open cycle not started", () => {
@@ -88,7 +88,7 @@ describe("portal home", () => {
 
   it("links an instructor to each course they teach", () => {
     mount({ teaching: { offerings: [{ id: "t1", title: "Figma" }, { id: "t2", title: "Git" }] } });
-    expect(link("Git")?.getAttribute("href")).toBe("/education/manage/t2");
+    expect(link("Git")?.getAttribute("href")).toBe("/education/t2");
     expect(link("Manage offerings")?.getAttribute("href")).toBe("/education/manage");
   });
 

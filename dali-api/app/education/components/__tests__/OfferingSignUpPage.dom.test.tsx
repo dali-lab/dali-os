@@ -22,7 +22,6 @@ const base: SignUpPageOffering = {
   title: "Intro to React",
   type: "Miniseries",
   status: "Published",
-  coverSrc: null,
   photos: [],
   registrationClosesAt: future,
   sessions: [1, 2, 3].map((n) => ({
@@ -36,9 +35,28 @@ const base: SignUpPageOffering = {
   instructors: [{ userId: "i1", name: "Ada Lovelace", photoUrl: null }],
 };
 
+const header = {
+  id: "o1",
+  title: "Intro to React",
+  type: "Miniseries",
+  status: "Published",
+  iconEmoji: null,
+  coverSrc: null,
+  capacity: 20,
+  approvedCount: 5,
+  closedOutAt: null,
+  registrationOpensAt: "2026-12-01T15:00:00Z",
+  registrationClosesAt: future,
+  endsAt: null,
+  sessions: base.sessions,
+  certificate: "80% of sessions",
+  sessionsForCertificate: 3,
+} as unknown as Props["course"];
+
 type Props = Parameters<typeof OfferingSignUpPage>[0];
 function mount(over: Partial<Props> = {}, action?: () => Promise<Response>) {
   const props: Props = {
+    course: header,
     offering: base,
     descriptionHtml: "",
     myStatus: null,
@@ -70,19 +88,27 @@ const aside = () => container.querySelector("aside")!;
 const text = () => aside().textContent ?? "";
 
 describe("OfferingSignUpPage", () => {
-  it("offers sign-up for every session of an open series, with the deadline strip", () => {
+  it("offers one sign-up for every session, with the deadline, the seats and the certificate", () => {
     mount();
     const link = aside().querySelector('a[href="/education/o1/apply"]');
-    expect(link?.textContent).toContain("Sign up for all 3 sessions");
-    expect(container.textContent).toMatch(/days? left to sign up/);
-    expect(container.textContent).toContain("3 sessions, one sign-up");
+    expect(link?.textContent).toBe("Sign up");
+    expect(text()).toContain("One sign-up covers every session.");
+    expect(text()).toMatch(/days? left to sign up/);
+    expect(text()).toContain("15 of 20 left");
+    expect(text()).toContain("80% of sessions");
+    expect(container.textContent).toContain("Mon, Jan 11");
   });
 
-  it("shows enrolled and Withdraw once approved, with an Open course link", () => {
+  it("offers the waitlist when every seat is filled", () => {
+    mount({ course: { ...header, approvedCount: 20 } });
+    expect(text()).toContain("Full, with a waitlist");
+    expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toBe("Join the waitlist");
+  });
+
+  it("says someone is enrolled and lets them withdraw", () => {
     mount({ myStatus: "Approved", canApply: false });
     expect(text()).toContain("You're enrolled");
     expect(text()).toContain("Withdraw");
-    expect(aside().querySelector('a[href="/education/o1/hub"]')?.textContent).toBe("Open course");
   });
 
   it("tells an enrolled student to contact the instructor once the course has started", () => {
@@ -103,10 +129,10 @@ describe("OfferingSignUpPage", () => {
     expect(text()).toContain("You're number 3 on the waitlist");
   });
 
-  it("tells a rejected applicant their sign-up wasn't accepted while sign-ups are still open", () => {
+  it("tells a rejected applicant their sign-up wasn't accepted while sign-up is still open", () => {
     mount({ myStatus: "Rejected", canApply: false, signUpsOpen: true });
     expect(text()).toContain("Your sign-up wasn't accepted");
-    expect(text()).not.toContain("Sign-ups closed");
+    expect(text()).not.toContain("Sign-up is closed");
     expect(text()).not.toContain("Withdraw");
   });
 
@@ -128,10 +154,10 @@ describe("OfferingSignUpPage", () => {
     expect(container.textContent).toMatch(/left to apply/);
   });
 
-  it("says when sign-ups open for a course that isn't open yet", () => {
+  it("says when sign-up opens for a course that isn't open yet", () => {
     mount({ canApply: false, signUpsOpen: false, opensAt: "2027-03-03T15:00:00Z" });
-    expect(text()).toContain("Opens Mar 3, 2027");
-    expect(text()).not.toContain("Sign-ups closed");
+    expect(text()).toContain("Sign-up opens Mar 3");
+    expect(text()).not.toContain("Sign-up is closed");
   });
 
   it("shows the last day with hours left and the closing time", () => {
@@ -139,11 +165,6 @@ describe("OfferingSignUpPage", () => {
     mount({ now, offering: { ...base, registrationClosesAt: "2026-12-19T17:30:00Z" } });
     expect(container.textContent).toContain("Last day to sign up, 7 hours left");
     expect(container.textContent).toContain("Closes Sat, Dec 19, 12:30 PM ET");
-  });
-
-  it("links back to all offerings", () => {
-    mount();
-    expect(container.querySelector('a[href="/education/offerings"]')?.textContent).toBe("All offerings");
   });
 
   it("confirms before withdrawing, then shows the server's error", async () => {
@@ -161,16 +182,11 @@ describe("OfferingSignUpPage", () => {
     expect(text()).toContain("Too late to withdraw");
   });
 
-  it("shows a closed sign-up button to people who don't teach it", () => {
+  it("says sign-up is closed and offers no way in", () => {
     mount({ canApply: false, signUpsOpen: false });
-    expect(text()).toContain("Sign-ups closed");
+    expect(text()).toContain("Sign-up is closed");
     expect(container.textContent).not.toMatch(/left to sign up/);
-  });
-
-  it("shows only Manage to an instructor once sign-ups close", () => {
-    mount({ isManager: true, canApply: false, signUpsOpen: false });
-    expect(text()).toContain("Manage");
-    expect(text()).not.toContain("Sign-ups closed");
+    expect(aside().querySelector("a")).toBeNull();
   });
 
   it("uses portal links on the portal", () => {

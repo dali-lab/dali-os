@@ -1,7 +1,7 @@
 import { useRef, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
 import type { Quiz } from "~/journeys/lib/types";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import { useQuiz } from "./useQuiz";
 import { QuizQuestionCard } from "./QuizQuestionCard";
@@ -56,7 +56,7 @@ export function QuizView({
     <div ref={scrollRef} className="h-full min-h-0 overflow-y-auto">
       <form onSubmit={handleSubmit} noValidate className="max-w-3xl px-6 py-10 lg:px-12">
         <p className="text-sm text-os-muted">
-          Quiz · {total} {total === 1 ? "question" : "questions"} · Pass with {quiz.passingScore}%
+          Quiz, {total} {total === 1 ? "question" : "questions"}. Pass with {quiz.passingScore}%
         </p>
         <h2 className="mt-2 text-2xl font-bold">{quiz.title}</h2>
         {quiz.intro && <p className="mt-3 max-w-2xl leading-7 text-muted-foreground">{quiz.intro}</p>}
@@ -78,7 +78,7 @@ export function QuizView({
           >
             <div>
               <p className={cn("text-lg font-semibold", result.passed ? "text-os-green" : "text-destructive")}>
-                {result.passed ? "Passed" : "Not passed yet"} · {result.correct} of {result.total} correct
+                {result.passed ? "Passed" : "Not passed yet"}, {result.correct} of {result.total} correct
               </p>
               <p className="mt-1 text-sm text-foreground/85">
                 {result.passed
@@ -121,9 +121,9 @@ export function QuizView({
               <p className="text-sm text-muted-foreground">
                 <span className="tabular-nums text-foreground">{state.answered}</span> of {total} answered
               </p>
-              <button type="submit" disabled={!state.canSubmit} className={buttonClasses("primary")}>
+              <Button type="submit" disabledReason={!state.canSubmit && "Answer every question first."}>
                 Check answers
-              </button>
+              </Button>
             </>
           )}
         </footer>

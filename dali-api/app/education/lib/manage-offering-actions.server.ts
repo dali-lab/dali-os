@@ -60,6 +60,23 @@ const approveAllPendingHandler: ManageContentHandler = async ({ offeringId, user
   return { ok: true, bulkApprove: result };
 };
 
+const saveCourseSettingsHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
+  const picksTemplate = formData.has("templateId");
+  if (picksTemplate && !(await isCore(userId))) return fail({ error: "Only Core can pick the certificate design", status: 403 });
+  formData.set("intent", "update-offering");
+  formData.set("offeringId", offeringId);
+  const saved = await runOfferingAction(formData, userId, request);
+  if ("error" in saved) return fail(saved);
+  if (!picksTemplate) return { ok: true };
+  const bound = await bindOfferingCertificateTemplate({
+    request,
+    offeringId,
+    templateId: String(formData.get("templateId") ?? "") || null,
+    actorId: userId,
+  });
+  return "error" in bound ? fail(bound) : { ok: true };
+};
+
 const moveWaitlistEntryHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const result = await moveWaitlistEntry({
     request,
@@ -429,6 +446,7 @@ export const MANAGE_CONTENT_ACTIONS = {
   "decide-application": decideApplicationHandler,
   "approve-all-pending": approveAllPendingHandler,
   "move-waitlist-entry": moveWaitlistEntryHandler,
+  "save-course-settings": saveCourseSettingsHandler,
   "move-page": movePageHandler,
   "move-file": moveFileHandler,
   "rename-page": renamePageHandler,
@@ -487,6 +505,6 @@ export async function runManageOfferingAction(request: Request, offeringId: stri
     return Response.json({ error: result.error }, { status: result.status });
   if (formData.get("intent") === "delete-offering") return redirect("/education/offerings");
   if (formData.get("intent") === "duplicate-offering" && "id" in result && result.id)
-    return redirect(`/education/manage/${result.id}`);
+    return redirect(`/education/${result.id}`);
   return result;
 }

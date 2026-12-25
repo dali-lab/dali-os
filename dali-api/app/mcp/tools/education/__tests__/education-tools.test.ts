@@ -1177,6 +1177,7 @@ describe("close_out_education_offering", () => {
     vi.mocked(previewCloseOut).mockResolvedValue({
       eligible: ["Alice Smith", "Bob Jones"],
       belowThreshold: ["Charlie Brown"],
+      issuedTo: ["Dana Fox"],
       alreadyIssued: 1,
     });
     const result = await runCloseOutEducationOffering(ctx(), {

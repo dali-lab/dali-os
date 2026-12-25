@@ -1,7 +1,6 @@
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, Form, useActionData, useNavigation } from "react-router";
-import { useOsChrome } from "~/components/os-chrome";
 import { redirectToLogin } from "~/lib/login-next";
 import type { Route } from "./+types/education.manage.new";
 import { requireAuth, forbidden } from "~/lib/auth";
@@ -19,8 +18,6 @@ export const handle = { breadcrumbTrail: [LISTS.offerings, { label: "New offerin
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  // Creating an offering is Core-only — an instructor (member or external) lands
-  // back on their manageable list.
   if (!(await isCore(auth.user.sub))) return redirect("/education/offerings");
   return null;
 }
@@ -35,11 +32,10 @@ export async function action({ request }: Route.ActionArgs) {
   const result = await runOfferingAction(formData, auth.user.sub);
   if ("error" in result)
     return Response.json({ error: result.error }, { status: result.status });
-  return redirect(`/education/manage/${result.id}`);
+  return redirect(`/education/${result.id}`);
 }
 
 export default function NewOffering() {
-  const chrome = useOsChrome();
   const actionData = useActionData<{ error?: string }>();
   const navigation = useNavigation();
 
@@ -50,9 +46,7 @@ export default function NewOffering() {
           New offering
         </PageTitle>
         <p className="mt-2 text-sm text-muted-foreground">
-          Offerings start as drafts. Add sessions, a description, and an
-          application form, then publish when it&apos;s ready to appear in the
-          catalog.
+          This makes a draft that only instructors and Core can see. Its page lists what to do before you open sign-up.
         </p>
       </header>
 
@@ -62,10 +56,10 @@ export default function NewOffering() {
       >
         <OfferingFields />
         {actionData?.error && (
-          <p className="text-sm text-destructive">{actionData.error}</p>
+          <p role="alert" className="text-sm text-destructive">{actionData.error}</p>
         )}
         <div>
-          <Button type="submit" disabled={navigation.state !== "idle"}>
+          <Button type="submit" pending={navigation.state !== "idle"}>
             Create draft
           </Button>
         </div>

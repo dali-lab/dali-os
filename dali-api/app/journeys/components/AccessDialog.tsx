@@ -1,33 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useFetcher } from "react-router";
-import { HelpCircle, ShieldCheck, X } from "lucide-react";
-import { Modal } from "~/components/Modal";
+import { HelpCircle } from "lucide-react";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { IconButton } from "~/components/ui/IconButton";
 import type { loader as accessLoader } from "~/journeys/routes/journeys.access";
 import { accessPath } from "~/journeys/lib/paths";
 import { JourneyAccessDetail } from "./JourneyAccess";
 
-/** Who can edit one journey, opened from that journey's Access button. */
-export function AccessButton({ journeyId, variant = "icon", size = "sm" }: { journeyId: string; variant?: "icon" | "button"; size?: "sm" | "md" }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      {variant === "icon" ? (
-        <IconButton label="Access" icon={ShieldCheck} onClick={() => setOpen(true)} />
-      ) : (
-        <button type="button" onClick={() => setOpen(true)} className={buttonClasses("secondary", size)}>
-          <ShieldCheck className={size === "md" ? "size-icon" : "size-icon-sm"} aria-hidden />
-          Access
-        </button>
-      )}
-      {open && <AccessDialog journeyId={journeyId} onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () => void }) {
+/** Who can edit one journey. */
+export function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () => void }) {
   const fetcher = useFetcher<typeof accessLoader>();
   useEffect(() => {
     fetcher.load(accessPath(journeyId));
@@ -38,11 +21,11 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
 
   return (
     <Modal open onClose={onClose} labelledBy="journey-access-title" containerClassName={modalCardClass("large")}>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <h2 id="journey-access-title" className="text-base font-semibold text-foreground">
-            Access
-          </h2>
+      <ModalHeader
+        titleId="journey-access-title"
+        title="Access"
+        onClose={onClose}
+        actions={
           <IconButton
             label="What each role can do"
             tooltip={
@@ -63,13 +46,12 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
             }
             icon={HelpCircle}
           />
-        </div>
-        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
-      </div>
+        }
+      />
       {loaded && "entry" in loaded ? (
         <JourneyAccessDetail entry={loaded.entry} people={loaded.people} viewerId={loaded.viewerId} />
       ) : (
-        <p className="py-10 text-center text-sm text-muted-foreground">Loading</p>
+        <SkeletonRows rows={3} />
       )}
     </Modal>
   );

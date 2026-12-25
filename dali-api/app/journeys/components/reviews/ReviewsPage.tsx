@@ -1,8 +1,7 @@
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { useLoaderData, useSearchParams } from "react-router";
-import { FileText, Inbox, Presentation } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
+import { FileText, Presentation } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Segmented } from "~/components/ui/Segmented";
 import { cn } from "~/lib/cn";
@@ -11,8 +10,6 @@ import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { loader } from "~/journeys/routes/journeys.reviews";
-import { BackLink } from "~/components/ui/BackLink";
-import { JOURNEYS_HOME } from "~/journeys/lib/paths";
 import { NoReviewsWaitingState } from "~/journeys/components/JourneyEmptyStates";
 import { ReviewDetail } from "./ReviewDetail";
 
@@ -21,7 +18,6 @@ type Filter = "waiting" | "reviewed";
 /** Lab work sent for review on journeys the viewer can edit. */
 export function ReviewsPage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, bodyText } = useOsChrome();
   const [params, setParams] = useSearchParams();
   const requested = params.get("submission");
   const [filter, setFilter] = useState<Filter>(() =>
@@ -41,10 +37,7 @@ export function ReviewsPage() {
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col gap-6">
-      <header className="shrink-0">
-        <BackLink to={JOURNEYS_HOME}>Journeys</BackLink>
-        <PageTitle hidden>Reviews</PageTitle>
-      </header>
+      <PageTitle hidden>Reviews</PageTitle>
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-6 @3xl:grid-cols-[280px_minmax(0,1fr)] @3xl:grid-rows-1 @5xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3">
@@ -59,11 +52,6 @@ export function ReviewsPage() {
             ]}
           />
           <ul className="max-h-[320px] min-h-0 flex-1 space-y-0.5 overflow-y-auto @3xl:max-h-none">
-            {visible.length === 0 && (
-              <li className={filter === "waiting" ? undefined : "px-3 py-6 text-sm text-os-muted"}>
-                {filter === "waiting" ? <NoReviewsWaitingState /> : "No reviewed work yet."}
-              </li>
-            )}
             {visible.map((e) => {
               const active = selected?.submission.id === e.submission.id;
               const KindIcon = e.studio.kind === "canvas" ? Presentation : FileText;
@@ -108,13 +96,10 @@ export function ReviewsPage() {
         <div className="min-h-0">
           {selected ? (
             <ReviewDetail key={`${selected.submission.id}:${selected.submission.status}`} entry={selected} />
+          ) : filter === "waiting" ? (
+            <NoReviewsWaitingState />
           ) : (
-            <div className="grid h-full min-h-[320px] place-items-center border border-border bg-card rounded-os-card p-5 text-center">
-              <div>
-                <Inbox className="mx-auto size-icon-xl text-os-muted" aria-hidden />
-                <p className="mt-3 text-muted-foreground">Pick a submission to review it.</p>
-              </div>
-            </div>
+            <p className="px-3 py-6 text-sm text-os-muted">No reviewed work yet.</p>
           )}
         </div>
       </div>

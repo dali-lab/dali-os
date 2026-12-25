@@ -1,21 +1,22 @@
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
-import { ArrowRight, Maximize2, Minimize2, Pencil, PartyPopper, RotateCcw } from "lucide-react";
+import { ArrowRight, Maximize2, Minimize2, Pencil, PartyPopper, RotateCcw, ShieldCheck } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
-import { buttonClasses } from "~/components/ui/Button";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { Notice } from "~/components/ui/Notice";
 import { IconButton } from "~/components/ui/IconButton";
 import { Z } from "~/components/ui/z";
 import { useDialog } from "~/components/ui/dialog";
 import { Segmented } from "~/components/ui/Segmented";
 import { cn } from "~/lib/cn";
 import { JourneyGraph } from "~/journeys/components/graph/JourneyGraph";
-import { ProgressBar } from "~/journeys/components/JourneyCards";
+import { JourneyProgressBar } from "~/journeys/components/JourneyCards";
 import { ModuleListView } from "~/journeys/components/ModuleListView";
 import { ModulePreviewPanel } from "~/journeys/components/ModulePreviewPanel";
-import { AccessButton } from "~/journeys/components/AccessDialog";
-import { BackLink } from "~/components/ui/BackLink";
+import { AccessDialog } from "~/journeys/components/AccessDialog";
 import { PreviewBanner } from "~/journeys/components/PreviewBanner";
 import { getJourneyProgress, journeyTitle, nextAvailableModule } from "~/journeys/lib/journey";
 import type { JourneyCreator } from "~/journeys/lib/journeys.server";
@@ -29,7 +30,6 @@ const LEGEND = [
 
 export interface LearnerJourneyLinks {
   base: string;
-  back: { to: string; label: string };
   edit: string | null;
 }
 
@@ -44,7 +44,7 @@ export interface JourneyMapData {
 
 export function JourneyMapView({ data, links }: { data: JourneyMapData; links: LearnerJourneyLinks }) {
   const { journey, role, creator, completed: completedKeys, preview, updateAvailable } = data;
-  const { pageTitle, bodyText } = useOsChrome();
+  const { bodyText } = useOsChrome();
   const dialog = useDialog();
   const reset = useFetcher();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -63,6 +63,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
       { replace: true },
     );
 
+  const [accessOpen, setAccessOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
     if (!fullscreen) return;
@@ -111,37 +112,37 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
     <div className="flex flex-col gap-6">
       {preview && links.edit && <PreviewBanner editHref={links.edit} />}
       {updateAvailable && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border border-border bg-card rounded-os-card px-5 py-3">
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">This journey was updated.</span> You're still on the version
-            you started.
-          </p>
-          <button type="button" onClick={handleAdopt} disabled={adopt.state !== "idle"} className={buttonClasses("primary")}>
-            Switch to the newest version
-          </button>
-        </div>
+        <Notice
+          action={
+            <Button variant="secondary" onClick={handleAdopt} pending={adopt.state !== "idle"}>
+              Switch to the newest version
+            </Button>
+          }
+        >
+          <span className="font-semibold">This journey was updated.</span> You're still on the version you started.
+        </Notice>
       )}
       <header className="flex shrink-0 flex-col gap-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 max-w-2xl">
-            <BackLink to={links.back.to}>{links.back.label}</BackLink>
-            <PageTitle className="mt-2">{journeyTitle(journey)}</PageTitle>
+            <PageTitle>{journeyTitle(journey)}</PageTitle>
             {journey.description && <p className={cn(bodyText, "mt-2")}>{journey.description}</p>}
             {creator && (
-              <p className="mt-2 flex items-center gap-1.5 text-sm text-os-muted">
+              <div className="mt-2 flex items-center gap-1.5 text-sm text-os-muted">
                 <Avatar photoUrl={creator.photoUrl} name={creator.name} size="xs" className="shrink-0" />
                 Created by {creator.name}
-              </p>
+              </div>
             )}
           </div>
           {role && !preview && links.edit && (
-            <div className="flex shrink-0 items-center gap-2">
-              <Link to={links.edit} className={buttonClasses("secondary")}>
-                <Pencil className="size-icon-sm" aria-hidden />
+            <>
+              <Link to={links.edit} className={buttonClasses("secondary", "md", "shrink-0")}>
+                <Pencil className="size-icon" aria-hidden />
                 Edit journey
               </Link>
-              <AccessButton journeyId={journey.id} variant="button" />
-            </div>
+              <PageBarMenuItems items={[{ group: "place", key: "access", label: "Access", icon: ShieldCheck, onSelect: () => setAccessOpen(true) }]} />
+              {accessOpen && <AccessDialog journeyId={journey.id} onClose={() => setAccessOpen(false)} />}
+            </>
           )}
         </div>
 
@@ -163,7 +164,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
                 </button>
               )}
             </div>
-            <ProgressBar done={done} total={total} label={`${journeyTitle(journey)} progress`} className="mt-2" />
+            <JourneyProgressBar journey={journey} completed={completed} className="mt-2" />
           </div>
           {next ? (
             <Link to={`${basePath}/${next.id}`} className={buttonClasses("primary", "md", "max-w-xs")}>

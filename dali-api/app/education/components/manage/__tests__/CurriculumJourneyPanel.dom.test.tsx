@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
-import type { PairableJourney } from "~/education/lib/journey-link.server";
+import type { OfferingJourney, PairableJourney } from "~/education/lib/journey-link.server";
 import { CurriculumJourneyPanel, JOURNEYS_PER_PAGE } from "../CurriculumJourneyPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,12 +28,12 @@ let container: HTMLDivElement;
 let root: Root;
 let posted: Record<string, string>[] = [];
 
-async function mount(pairable = journeys) {
+async function mount(pairable = journeys, paired: OfferingJourney | null = null) {
   posted = [];
   const Stub = createRoutesStub([
     {
       path: "/",
-      Component: () => <CurriculumJourneyPanel journey={null} pairableJourneys={pairable} />,
+      Component: () => <CurriculumJourneyPanel journey={paired} pairableJourneys={pairable} />,
       action: async ({ request }) => {
         posted.push(Object.fromEntries((await request.formData()).entries()) as Record<string, string>);
         return null;
@@ -58,8 +58,8 @@ afterEach(() => {
 
 const search = () => document.body.querySelector<HTMLInputElement>('input[aria-label="Search journeys"]')!;
 const domainTrigger = () => document.body.querySelector<HTMLButtonElement>('button[aria-label="Domain"]')!;
-const rows = () => Array.from(document.body.querySelectorAll("li")).filter((li) => li.querySelector('button[aria-label^="Pair "]'));
-const titles = () => rows().map((li) => li.querySelector(".font-semibold")?.textContent);
+const rows = () => Array.from(document.body.querySelectorAll("li")).filter((li) => li.querySelector('button[aria-label^="Use "]'));
+const titles = () => rows().map((li) => li.querySelector("p")?.textContent);
 const button = (label: string) => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const text = () => document.body.textContent ?? "";
 
@@ -82,34 +82,31 @@ describe("CurriculumJourneyPanel journey picker", () => {
   it("lists journeys in the order given, newest published first, with domain, modules and status", async () => {
     await mount();
     expect(titles()).toEqual(["Digital Fab", "UX Research", "Web Basics"]);
-    expect(rows()[0]!.textContent).toContain("Engineering · 6 modules · Published Nov 2026");
-    expect(rows()[1]!.textContent).toContain("Design · 1 module · Published Oct 2026");
-    expect(rows()[2]!.textContent).toContain("Engineering · 4 modules · Draft");
-    expect(text()).toContain("3 journeys");
+    expect(rows()[0]!.textContent).toContain("Engineering, 6 modules, published Nov 2026");
+    expect(rows()[1]!.textContent).toContain("Design, 1 module, published Oct 2026");
+    expect(rows()[2]!.textContent).toContain("Engineering, 4 modules, draft");
   });
 
-  it("narrows to one domain and says how many are in it", async () => {
+  it("narrows to one domain", async () => {
     await mount();
     await pickDomain("Engineering");
     expect(titles()).toEqual(["Digital Fab", "Web Basics"]);
-    expect(text()).toContain("2 journeys in Engineering");
   });
 
   it("finds journeys by part of a title or a domain", async () => {
     await mount();
     await type(search(), "fab");
     expect(titles()).toEqual(["Digital Fab"]);
-    expect(text()).toContain("1 journey");
     await type(search(), "design");
     expect(titles()).toEqual(["UX Research"]);
     await type(search(), "zzz");
     expect(titles()).toEqual([]);
-    expect(text()).toContain("No journeys match.");
+    expect(text()).toContain("No journeys match");
   });
 
   it("pairs the journey on the row clicked", async () => {
     await mount();
-    await click(button("Pair UX Research"));
+    await click(button("Use UX Research"));
     expect(posted).toEqual([{ intent: "pair-journey", journeyId: "j-ux" }]);
   });
 
@@ -153,9 +150,58 @@ describe("CurriculumJourneyPanel journey picker", () => {
     });
   });
 
-  it("says to create a journey first when none are free to pair", async () => {
+  it("says what to do when there is no journey you can edit", async () => {
     await mount([]);
-    expect(text()).toContain("No journeys you can pair yet. Create one in Journeys, or duplicate one to make your own copy.");
+    expect(text()).toContain("No journey you can edit yet. Make one in Journeys");
     expect(search()).toBeNull();
+  });
+});
+
+describe("CurriculumJourneyPanel with a journey", () => {
+  const paired = {
+    id: "j-ux",
+    title: "UX Research",
+    domainName: "Design",
+    domainSlug: "design",
+    isPublished: true,
+    publicized: false,
+    moduleCount: 1,
+    modules: [],
+  } as unknown as OfferingJourney;
+  const labelled = (label: string) => Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent?.trim() === label)!;
+  const dialogButton = (label: string) =>
+    Array.from(document.body.querySelector('[role="dialog"]')!.querySelectorAll("button")).find((b) => b.textContent?.trim() === label)!;
+
+  it("changes it for another one, leaving the current one out of the list", async () => {
+    await mount(journeys, paired);
+    expect(titles()).toEqual([]);
+    await click(labelled("Change"));
+    expect(titles()).toEqual(["Digital Fab", "Web Basics"]);
+    await click(button("Use Web Basics"));
+    expect(posted).toEqual([{ intent: "pair-journey", journeyId: "j-web" }]);
+  });
+
+  it("has nothing to change to when it is the only one", async () => {
+    await mount([journeys[1]!], paired);
+    expect(labelled("Change").getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("asks before taking it off the course", async () => {
+    await mount(journeys, paired);
+    await click(labelled("Remove"));
+    expect(posted).toEqual([]);
+    await click(dialogButton("Remove"));
+    await act(async () => {});
+    expect(posted).toEqual([{ intent: "unpair-journey" }]);
+  });
+
+  it("lists it in Journeys only when the switch is pressed", async () => {
+    await mount(journeys, paired);
+    const toggle = document.body.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    expect(toggle.checked).toBe(false);
+    await act(async () => void toggle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    expect(posted).toEqual([]);
+    await click(toggle);
+    expect(posted).toEqual([{ intent: "set-journey-publicized", publicized: "1" }]);
   });
 });

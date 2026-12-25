@@ -187,7 +187,7 @@ export function StudioLabView({
               <div className={cn("mb-6 rounded-os-item p-4 text-sm", status === "approved" ? "bg-os-green/10" : "bg-destructive/10")}>
                 <p className={cn("font-medium", status === "approved" ? "text-os-green" : "text-destructive")}>
                   {status === "approved" ? "Approved" : "Needs changes"}
-                  {reviewerName && <span className="font-normal text-muted-foreground"> · {reviewerName}</span>}
+                  {reviewerName && <span className="font-normal text-muted-foreground"> by {reviewerName}</span>}
                 </p>
                 {mentorNote && <p className="mt-1.5 whitespace-pre-line leading-6 text-foreground/85">{mentorNote}</p>}
               </div>

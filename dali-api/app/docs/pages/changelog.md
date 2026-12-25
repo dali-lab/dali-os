@@ -29,6 +29,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 ### Changed
 
 - `list_applications` returns `submittedAt` as null for an application that was withdrawn and reopened but not submitted again.
+- `manage_journey` `publish` works on a journey that is already live, and the journey tools can edit its draft without unpublishing. People who already started keep their version until they choose the new one, and `offered` counts them.
 - `get_application` hides identifying answers from a reviewer during blind review: they read "Hidden in blind review", names are masked in prose, and uploads and links come as DALI OS addresses. `search` leaves out applications the reviewer sees blind. Leads get the same data as before.
 - `close_out_education_offering` no longer issues certificates for workshops. It still archives them and grants instructor CE credits.
 - `enhance_meeting_notes` corrects misheard names and terms against the project's team, PI, partner contacts, epics, stories and shared documents. An action item can carry `ownerHeard`, the owner's name as the transcript had it.

@@ -2,7 +2,7 @@
 
 import { issuesCertificates, type OfferingType } from "./offering-type";
 
-export const OFFERING_STAGES = ["Draft", "Registration open", "Running", "Ended", "Closed out"] as const;
+export const OFFERING_STAGES = ["Draft", "Open for sign-up", "Running", "Ended", "Closed out"] as const;
 export type OfferingStage = (typeof OFFERING_STAGES)[number];
 
 type StageInput = {
@@ -15,80 +15,71 @@ type StageInput = {
 export function offeringStage(o: StageInput, now: Date = new Date()): OfferingStage {
   if (o.closedOutAt) return "Closed out";
   if (o.status !== "Published") return "Draft";
-  if (now.getTime() < new Date(o.registrationClosesAt).getTime()) return "Registration open";
+  if (now.getTime() < new Date(o.registrationClosesAt).getTime()) return "Open for sign-up";
   if (o.endsAt && now.getTime() > new Date(o.endsAt).getTime()) return "Ended";
   return "Running";
 }
 
-export type StudioSection =
-  | "overview"
-  | "sessions"
-  | "curriculum"
-  | "registration"
-  | "certificate"
-  | "applications"
-  | "waitlist"
-  | "attendance"
-  | "journey"
-  | "discussion"
-  | "feedback"
-  | "closeout";
-
-export const STUDIO_GROUPS: { label: string; items: { key: StudioSection; label: string }[] }[] = [
-  {
-    label: "Setup",
-    items: [
-      { key: "overview", label: "Overview" },
-      { key: "sessions", label: "Sessions" },
-      { key: "curriculum", label: "Curriculum" },
-      { key: "registration", label: "Registration" },
-      { key: "certificate", label: "Certificate" },
-    ],
-  },
-  {
-    label: "Enrollment",
-    items: [
-      { key: "applications", label: "Applications" },
-      { key: "waitlist", label: "Waitlist" },
-    ],
-  },
-  {
-    label: "Run",
-    items: [
-      { key: "attendance", label: "Attendance" },
-      { key: "journey", label: "Journey progress" },
-      { key: "discussion", label: "Discussion" },
-    ],
-  },
-  {
-    label: "Wrap up",
-    items: [
-      { key: "feedback", label: "Feedback" },
-      { key: "closeout", label: "Close out" },
-    ],
-  },
-];
-
-const SECTION_KEYS = new Set<string>(STUDIO_GROUPS.flatMap((g) => g.items.map((i) => i.key)));
-
-// Old flat-tab deep links keep landing somewhere sensible.
-const LEGACY_TABS: Record<string, StudioSection> = {
-  details: "overview",
-  roster: "attendance",
-  announcements: "discussion",
-  materials: "curriculum",
-  assignments: "curriculum",
-};
-
-export function hiddenStudioSections(o: { type: OfferingType; hasJourney: boolean }): StudioSection[] {
-  return [...(o.hasJourney ? [] : ["journey" as const]), ...(issuesCertificates(o.type) ? [] : ["certificate" as const])];
+/** What people read as the course's status: the stage, except that a published course can still be waiting for sign-up to open. */
+export function courseStatusWord(
+  o: StageInput & { registrationOpensAt?: string | Date | null },
+  now: Date = new Date(),
+): OfferingStage | "Not open" {
+  const stage = offeringStage(o, now);
+  if (stage === "Open for sign-up" && o.registrationOpensAt && new Date(o.registrationOpensAt) > now) return "Not open";
+  return stage;
 }
 
-export function resolveStudioSection(tab: string | null, type?: OfferingType): StudioSection {
-  if (tab === "certificate" && type && !issuesCertificates(type)) return "overview";
-  if (tab && SECTION_KEYS.has(tab)) return tab as StudioSection;
-  if (tab && LEGACY_TABS[tab]) return LEGACY_TABS[tab];
-  return "overview";
+export const COURSE_TAB_LABELS = {
+  overview: "Overview",
+  sessions: "Sessions",
+  discussions: "Discussions",
+  people: "People",
+  curriculum: "Curriculum",
+  applications: "Applications",
+  "wrap-up": "Wrap up",
+  settings: "Settings",
+} as const;
+export type CourseTab = keyof typeof COURSE_TAB_LABELS;
+
+export const STUDENT_TABS = ["overview", "sessions", "discussions", "people"] as const satisfies readonly CourseTab[];
+
+const LEGACY_TABS: Record<string, { tab: CourseTab; view?: string; status?: string }> = {
+  details: { tab: "overview" },
+  timeline: { tab: "sessions" },
+  roster: { tab: "sessions", view: "attendance" },
+  attendance: { tab: "sessions", view: "attendance" },
+  journey: { tab: "sessions", view: "attendance" },
+  announcements: { tab: "discussions" },
+  discussion: { tab: "discussions" },
+  materials: { tab: "curriculum" },
+  assignments: { tab: "curriculum" },
+  waitlist: { tab: "applications", status: "Waitlisted" },
+  feedback: { tab: "wrap-up" },
+  closeout: { tab: "wrap-up" },
+  registration: { tab: "settings" },
+  certificate: { tab: "settings" },
+};
+
+/** The open tab for a manager, or for a student, who has only the first four. */
+export function resolveCourseTab(raw: string | null, audience: "manager" | "student" = "manager"): CourseTab {
+  const tab = raw === null ? "overview" : Object.hasOwn(COURSE_TAB_LABELS, raw) ? (raw as CourseTab) : (LEGACY_TABS[raw]?.tab ?? "overview");
+  if (audience === "student" && !(STUDENT_TABS as readonly string[]).includes(tab)) return "overview";
+  return tab;
+}
+
+/** The query string of an old hub or manage address, in the course page's own words. */
+export function courseSearch(search: string): string {
+  const params = new URLSearchParams(search);
+  const old = LEGACY_TABS[params.get("tab") ?? ""];
+  if (old) {
+    params.set("tab", old.tab);
+    if (old.view) params.set("view", old.view);
+    if (old.status) params.set("status", old.status);
+  }
+  if (params.get("tab") === "overview") params.delete("tab");
+  const next = params.toString();
+  return next ? `?${next}` : "";
 }
 
 export interface SetupItem {
@@ -96,111 +87,92 @@ export interface SetupItem {
   label: string;
   detail: string;
   done: boolean;
-  optional?: boolean;
-  to: StudioSection;
+  /** Sign-up can't open without it. */
+  required?: boolean;
+  action: string;
 }
 
 export function setupChecklist(input: {
-  sessionCount: number;
-  sessionsSummary: string;
-  instructorNames: string[];
-  registrationSummary: string;
-  hasApplicationForm: boolean;
+  hasDescription: boolean;
+  sessionsSummary: string | null;
+  hasInstructors: boolean;
+  /** Null while the form is being set up. */
+  questionCount: number | null;
   requiresReview: boolean;
-  journeyTitle: string | null;
-  journeyModuleCount: number | null;
-  /** Null when this type of offering has no certificates. */
-  certificateSummary: string | null;
+  signUpCloses: string | null;
 }): SetupItem[] {
   return [
     {
       key: "description",
-      label: "Description",
-      detail: "What learners read before applying.",
-      done: true,
-      to: "overview",
+      label: "Write about the course",
+      detail: "Shows on the course page",
+      done: input.hasDescription,
+      action: "Write",
     },
     {
       key: "sessions",
-      label: "Sessions",
-      detail: input.sessionCount > 0 ? input.sessionsSummary : "Add at least one session. Course dates follow them.",
-      done: input.sessionCount > 0,
-      to: "sessions",
+      label: "Add sessions",
+      detail: input.sessionsSummary ?? "You need at least one before anyone can sign up",
+      done: input.sessionsSummary !== null,
+      required: true,
+      action: "Add sessions",
     },
-    {
-      key: "instructors",
-      label: "Instructors",
-      detail: input.instructorNames.length > 0 ? input.instructorNames.join(", ") : "Who teaches and manages this course.",
-      done: input.instructorNames.length > 0,
-      to: "overview",
-    },
-    {
-      key: "registration",
-      label: "Registration window",
-      detail: input.registrationSummary,
-      done: true,
-      to: "registration",
-    },
-    {
-      key: "form",
-      label: "Application form",
-      detail: input.hasApplicationForm
-        ? "Copied from the template. Check the questions fit."
-        : "The form is still being set up.",
-      done: input.hasApplicationForm,
-      optional: !input.requiresReview,
-      to: "registration",
-    },
-    {
-      key: "journey",
-      label: "Journey",
-      detail: input.journeyTitle
-        ? `${input.journeyTitle}${input.journeyModuleCount != null ? ` · ${input.journeyModuleCount} modules` : ""}`
-        : "Optional. A self-paced curriculum learners follow between sessions.",
-      done: input.journeyTitle !== null,
-      optional: true,
-      to: "curriculum",
-    },
-    ...(input.certificateSummary === null
+    ...(input.hasInstructors
       ? []
       : [
           {
-            key: "certificate",
-            label: "Certificate",
-            detail: input.certificateSummary,
-            done: true,
-            optional: true,
-            to: "certificate" as const,
+            key: "instructors",
+            label: "Add an instructor",
+            detail: "Who teaches and runs this course",
+            done: false,
+            required: true,
+            action: "Add",
           },
         ]),
+    {
+      key: "form",
+      label: "Write the application form",
+      detail:
+        input.questionCount === null
+          ? "The form is still being set up"
+          : `${input.questionCount} ${input.questionCount === 1 ? "question" : "questions"}`,
+      done: input.questionCount !== null,
+      required: input.requiresReview,
+      action: "Open form",
+    },
+    {
+      key: "closes",
+      label: "Set when sign-up closes",
+      detail: input.signUpCloses ?? "Nobody can sign up until this is in the future",
+      done: input.signUpCloses !== null,
+      action: "Set a date",
+    },
   ];
 }
 
-/** What closing out and reopening do, for the close-out section and its confirm dialogs. `runsUntil` is null when no end date is known. */
+/** What closing out and reopening do. `runsUntil` is null when no end date is known. */
 export function closeOutCopy(o: { type: OfferingType; hasEnded: boolean; runsUntil: string | null }) {
   const certificates = issuesCertificates(o.type);
   const noun = o.type === "Workshop" ? "workshop" : "course";
-  const unfinished = `This ${noun} ${o.runsUntil ? `runs until ${o.runsUntil} and ` : ""}hasn't finished yet.`;
-  const archives = `The ${noun} is archived and its instructors get their CE credit.`;
-  const early = certificates
-    ? `${unfinished} Closing out now issues certificates to everyone who has already met the attendance threshold and emails them. Anyone still to attend is left out, and the course is archived. You can reopen it afterward.`
-    : `${unfinished} ${archives} You can reopen it afterward.`;
-  const onTime = certificates
-    ? "Certificates are issued to every approved student meeting the attendance threshold, and each gets an email. The course is archived. Re-running only issues missing certificates."
-    : archives;
+  const unfinished = o.runsUntil ? `This ${noun} runs until ${o.runsUntil}.` : `This ${noun} isn't finished.`;
+  const archives = `The ${noun} is archived and its instructors get CE credit.`;
+  const sends = `Everyone who attended enough gets a certificate by email. ${archives}`;
   return {
     summary: certificates
-      ? "Closing out issues certificates to every approved student who met the attendance threshold, emails them, and archives the course. Re-running only issues missing certificates."
-      : `Closing out archives the ${noun} and gives its instructors their CE credit.`,
-    button: `Close out ${noun}`,
+      ? "Sends a certificate to every student who attended enough, gives the instructors CE credit, then archives the course."
+      : `Archives the ${noun} and gives its instructors CE credit.`,
     confirm: {
       title: o.hasEnded ? `Close out this ${noun}?` : "Close out before it's finished?",
-      description: o.hasEnded ? onTime : early,
+      description: o.hasEnded
+        ? certificates
+          ? sends
+          : archives
+        : `${unfinished} ${certificates ? `Only people who have already attended enough get a certificate. ${archives}` : archives} You can reopen it.`,
       confirmLabel: o.hasEnded ? "Close out" : "Close out anyway",
     },
     reopen: {
       title: `Reopen this ${noun}?`,
-      description: `This unarchives the ${noun} and clears the close-out, so it leaves Past offerings and can be edited and closed out again later.${certificates ? " Certificates already issued stay valid." : ""}`,
+      description: `It goes back to being an active ${noun}, and you can close it out again later.${certificates ? " Certificates people already have stay valid." : ""}`,
       confirmLabel: "Reopen",
     },
   };
@@ -210,45 +182,52 @@ export function unpublishConfirm(type: OfferingType) {
   const noun = type === "Workshop" ? "workshop" : "course";
   return {
     title: `Unpublish this ${noun}?`,
-    description: `It leaves the catalog and nobody new can sign up. Any calendar invites for upcoming sessions are cancelled. Anyone already enrolled keeps their place, and you can publish it again.`,
+    description: `It leaves Offerings and nobody new can sign up. Any calendar invites for upcoming sessions are cancelled. Anyone already enrolled keeps their place, and you can open sign-up again.`,
     confirmLabel: "Unpublish",
   };
 }
 
-/** Required items still missing; publishing is gated on this reaching zero. */
+/** Required items still missing. Sign-up opens only at zero. */
 export function setupItemsLeft(items: SetupItem[]): number {
-  return items.filter((i) => !i.done && !i.optional).length;
+  return items.filter((i) => i.required && !i.done).length;
 }
 
-export type TeachingAction = { label: string; section: StudioSection; urgent?: boolean };
+export type TeachingAction = { label: string; search: string };
 
 /** The one thing an offering needs from its instructor right now, or null when nothing does. */
 export function teachingNextAction(o: {
   stage: OfferingStage;
   setupLeft: number;
   pendingCount: number;
-  unmarkedPastSession: number | null;
+  unmarkedPastSession: { id: string; sequence: number } | null;
 }): TeachingAction | null {
   const review: TeachingAction = {
     label: `Review ${o.pendingCount} application${o.pendingCount === 1 ? "" : "s"}`,
-    section: "applications",
-    urgent: true,
+    search: "?tab=applications",
   };
   switch (o.stage) {
     case "Draft":
       return o.setupLeft > 0
-        ? { label: `Finish setup · ${o.setupLeft} left`, section: "overview" }
-        : { label: "Ready to publish", section: "overview" };
-    case "Registration open":
+        ? { label: `Finish setup, ${o.setupLeft} left`, search: "" }
+        : { label: "Ready to open sign-up", search: "" };
+    case "Open for sign-up":
       return o.pendingCount > 0 ? review : null;
     case "Running":
-      if (o.unmarkedPastSession != null) {
-        return { label: `Mark attendance · Session ${o.unmarkedPastSession}`, section: "attendance", urgent: true };
+      if (o.unmarkedPastSession !== null) {
+        const { id, sequence } = o.unmarkedPastSession;
+        return { label: `Mark attendance, Session ${sequence}`, search: `?tab=sessions&view=attendance&session=${id}` };
       }
-      return o.pendingCount > 0 ? { ...review, urgent: false } : null;
+      return o.pendingCount > 0 ? review : null;
     case "Ended":
-      return { label: "Close out", section: "closeout" };
+      return { label: "Close out", search: "?tab=wrap-up" };
     case "Closed out":
       return null;
   }
 }
+
+export const startCourseConfirm = {
+  title: "Close sign-up and start the course?",
+  description:
+    "Sign-up closes now, so nobody else can apply and the waitlist stops moving up on its own. You can still accept people yourself, or set a later closing date in Settings.",
+  confirmLabel: "Start",
+};

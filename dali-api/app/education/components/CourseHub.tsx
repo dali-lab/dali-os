@@ -1,47 +1,29 @@
-import type { StatusMeaning } from "~/lib/status-meaning";
+import { useEffect, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
-import { useEffect, useId, useMemo, useState } from "react";
+import { CalendarDays, Check, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Reply, Users } from "lucide-react";
+import { useFeatureFlag } from "~/components/FeatureFlags";
+import { PageTabRow } from "~/components/os-page";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Avatar } from "~/components/ui/Avatar";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
-import { Pill } from "~/components/ui/Pill";
-import { PageTabRow } from "~/components/os-page";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { formatDateTime, formatSessionWhen } from "~/lib/display";
-import {
-  OfferingDiscussion,
-  type DiscussionPost as OfferingDiscussionPost,
-} from "./OfferingDiscussion";
+import { Notice } from "~/components/ui/Notice";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
+import { TextArea } from "~/components/ui/TextArea";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
-import { isSessionPast, isSessionUpcoming } from "~/education/lib/session-time";
-import { Avatar } from "~/components/ui/Avatar";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Users } from "lucide-react";
-import { IconButton } from "~/components/ui/IconButton";
-import { Segmented } from "~/components/ui/Segmented";
-import { Modal, ModalHeader } from "~/components/Modal";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { toDatetimeLocal } from "~/education/components/OfferingFields";
-import { SessionCalendar, type CalendarSession } from "~/education/components/manage/SessionCalendar";
-import { useFeatureFlag } from "~/components/FeatureFlags";
+import { formatDateTime, formatDeadline, formatSessionWhen } from "~/lib/display";
+import { APPLICATION_TZ } from "~/lib/timezone";
+import { CourseHeader } from "~/education/components/course/CourseHeader";
+import { AboutCourse, FactRows, NextSession, nextUp, sessionName } from "~/education/components/course/parts";
+import { WithdrawCourse } from "~/education/components/course/WithdrawCourse";
+import { OfferingPhotoGallery, type OfferingPhoto } from "~/education/components/OfferingPhotos";
+import type { CourseHeaderData } from "~/education/lib/offering-page.server";
+import { COURSE_TAB_LABELS, resolveCourseTab, STUDENT_TABS } from "~/education/lib/studio-model";
 import { portalJourneyPath, withJourneyBase } from "~/journeys/lib/paths";
-import {
-  addDays,
-  formatDayLabel,
-  formatMonthLabel,
-  formatWeekLabel,
-  initialFocusDay,
-  monthOf,
-  shiftMonth,
-  splitLocal,
-  ymd,
-  type CalendarView,
-} from "~/education/components/manage/session-calendar";
-import { TextArea } from "~/components/ui/TextArea";
-
-// The enrolled course hub, shared by the member surface and the portal
-// mirror. `basePath` decides where page/assignment links land
-// (/education/:id vs /portal/education/:id); posting to discussions goes to
-// the surrounding route's action.
+import { OfferingDiscussion, type DiscussionPost as OfferingDiscussionPost } from "./OfferingDiscussion";
 
 export type HubData = {
   journey: {
@@ -114,169 +96,220 @@ type DiscussionPost = {
   replies?: DiscussionPost[];
 };
 
-const TABS = [
-  { key: "overview", label: "Overview", icon: LayoutGrid },
-  { key: "sessions", label: "Sessions", icon: CalendarDays },
-  { key: "discussions", label: "Discussions", icon: MessagesSquare },
-  { key: "people", label: "People", icon: Users },
-] as const;
+export const TAB_ICONS = {
+  overview: LayoutGrid,
+  sessions: CalendarDays,
+  discussions: MessagesSquare,
+  people: Users,
+} as const;
 
-const ATTENDANCE_TONE: Record<string, StatusMeaning> = {
-  Present: "done",
-  Absent: "stopped",
-  Excused: "waiting",
-};
+export const tabHref = (tab: string) => (tab === "overview" ? "?" : `?tab=${tab}`);
 
-export function resolveHubTab(raw: string | null): (typeof TABS)[number]["key"] {
-  if (raw === "timeline") return "sessions";
-  return TABS.find((t) => t.key === raw)?.key ?? "overview";
-}
-
+/** The course as an enrolled student sees it, in the member app and the portal. */
 export function CourseHub({
+  course,
   data,
   basePath,
-  collabToken,
+  preview = false,
 }: {
+  course: CourseHeaderData & { photos?: OfferingPhoto[] };
   data: HubData;
   basePath: string;
-  collabToken?: string | null;
+  preview?: boolean;
 }) {
-  const chrome = useOsChrome();
   const [searchParams] = useSearchParams();
-  const tz = useUserTimeZone();
   const journeysOn = useFeatureFlag("onboarding-journeys");
   const journey = !basePath.startsWith("/portal")
     ? data.journey
     : journeysOn && data.journey
       ? withJourneyBase(data.journey, portalJourneyPath(data.offering.id))
       : null;
-  const tab = resolveHubTab(searchParams.get("tab"));
-  const announcements = data.announcements.filter((a) => a.kind === "Announcement");
-  const earlierPosts = data.announcements.filter((a) => a.kind !== "Announcement");
-
-  const openAssignments = data.isManager
-    ? 0
-    : data.assignments.filter(
-        (a) => !a.mySubmittedAt && (!a.dueAt || new Date(a.dueAt) > new Date()),
-      ).length;
+  const tab = resolveCourseTab(searchParams.get("tab"), "student");
+  const as = preview ? "as=student" : "";
+  const href = (t: string) => {
+    const query = [as, t === "overview" ? "" : `tab=${t}`].filter(Boolean).join("&");
+    return `${basePath}${query ? `?${query}` : ""}`;
+  };
+  const counts = { discussions: data.threads.length, people: data.classmates.length } as Record<string, number>;
 
   return (
     <div className="flex flex-col gap-6">
+      <CourseHeader course={course} />
       <PageTabRow
-        label="Course sections"
-        tabs={TABS.map((t) => ({
-          label: t.label,
-          icon: t.icon,
-          active: tab === t.key,
-          count: t.key === "sessions" && openAssignments > 0 ? openAssignments : undefined,
-          href: `?tab=${t.key}`,
+        label="Course"
+        tabs={STUDENT_TABS.map((t) => ({
+          label: COURSE_TAB_LABELS[t],
+          icon: TAB_ICONS[t],
+          active: tab === t,
+          count: counts[t] || undefined,
+          href: href(t),
         }))}
       />
 
-      {tab === "sessions" && (
-        <SessionTimeline
-          sessions={data.sessions}
-          myAttendance={data.myAttendance}
-          materials={data.materials}
-          assignments={data.assignments}
-          sharedDocs={data.workspaceDocs}
-          files={data.files}
-          journeyModules={journey?.modules ?? []}
-          basePath={basePath}
-          tz={tz}
+      {tab === "overview" && (
+        <StudentOverview course={course} data={data} journey={journey} basePath={basePath} preview={preview} sessionsHref={href("sessions")} />
+      )}
+      {tab === "sessions" && <StudentSessions data={data} journeyModules={journey?.modules ?? []} basePath={basePath} />}
+      {tab === "people" && <CoursePeople instructors={data.instructors} classmates={data.classmates} />}
+      {tab === "discussions" && (
+        <CourseDiscussions
+          announcements={data.announcements}
+          threads={data.threads}
+          currentUserId={data.currentUserId}
           isManager={data.isManager}
         />
       )}
+    </div>
+  );
+}
 
-      {tab === "people" && (
-        <PeopleTab instructors={data.instructors} classmates={data.classmates} />
-      )}
-
-      {tab === "overview" && (
-        <div className="flex flex-col gap-5">
-          {journey && (
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-card px-5 py-4 border border-border">
+function StudentOverview({
+  course,
+  data,
+  journey,
+  basePath,
+  preview,
+  sessionsHref,
+}: {
+  course: CourseHeaderData & { photos?: OfferingPhoto[] };
+  data: HubData;
+  journey: HubData["journey"];
+  basePath: string;
+  preview: boolean;
+  sessionsHref: string;
+}) {
+  const next = nextUp(data.sessions);
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_304px]">
+      <div className="flex min-w-0 flex-col gap-6">
+        {data.myCertificateId && (
+          <Notice
+            tone="success"
+            icon={GraduationCap}
+            action={
+              <a href={`/education/certificates/${data.myCertificateId}`} className={buttonClasses("primary")}>
+                View certificate
+              </a>
+            }
+          >
+            You completed this course. Your certificate is ready.
+          </Notice>
+        )}
+        {next && (
+          <NextSession
+            session={next}
+            zone
+            action={
+              <Link to={`${sessionsHref}#session-${next.id}`} className={buttonClasses("primary")}>
+                Open session
+              </Link>
+            }
+          />
+        )}
+        {journey && (
+          <section className="flex flex-col gap-3">
+            <SectionHeading title="Journey" />
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-os-card border border-border bg-card px-5 py-4">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-muted-foreground">Course journey</p>
-                <p className="mt-1 truncate text-lg font-semibold text-foreground">{journey.title}</p>
+                <p className="font-semibold text-foreground">{journey.title}</p>
                 {journey.total > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {journey.done} of {journey.total} modules complete
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    {journey.done} of {journey.total} modules done
                   </p>
                 )}
               </div>
-              <Link to={journey.href} className={cn(buttonClasses("primary"), "shrink-0")}>
-                {journey.started ? "Continue journey" : "Start journey"}
+              <Link to={journey.href} className={buttonClasses("secondary")}>
+                {journey.started ? "Continue" : "Start journey"}
               </Link>
-            </section>
-          )}
-          {data.myCertificateId && (
-            <section className="flex items-center justify-between gap-4 rounded-os-card bg-os-accent-ink/10 px-5 py-4">
-              <p className="flex items-center gap-2 text-sm text-foreground">
-                <GraduationCap className="size-icon shrink-0 text-os-accent-ink" aria-hidden />
-                You completed this course. Your certificate is ready.
-              </p>
-              <a
-                href={`/education/certificates/${data.myCertificateId}`}
-                className={buttonClasses("primary") + " shrink-0"}
-              >
-                View certificate
-              </a>
-            </section>
-          )}
-          {data.myFeedback && (
-            <section className="rounded-os-card bg-os-accent-ink/10 p-5">
-              <p className="text-xs font-semibold text-os-accent-ink">
-                Instructor feedback
-                {data.myFeedback.authorName ? ` · ${data.myFeedback.authorName}` : ""}
-              </p>
-              <p className="text-sm text-foreground whitespace-pre-wrap mt-1">
-                {data.myFeedback.feedback}
-              </p>
-            </section>
-          )}
-          <section className="rounded-os-card bg-card p-5 border border-border">
-            <h2 className={chrome.sectionTitle}>
-              About this course
-            </h2>
-            {data.offering.descriptionHtml ? (
-              <div
-                className="prose prose-sm dark:prose-invert mt-2 max-w-none"
-                dangerouslySetInnerHTML={{ __html: data.offering.descriptionHtml }}
-              />
-            ) : (
-              <p className="mt-2 text-sm text-muted-foreground">
-                No description yet.
-              </p>
-            )}
+            </div>
           </section>
-
-        </div>
-      )}
-
-      {tab === "discussions" && (
-        <div className="flex flex-col gap-6">
-          {announcements.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h2 className={chrome.sectionTitle}>Announcements</h2>
-              <OfferingDiscussion posts={announcements} currentUserId={data.currentUserId} readOnly />
-            </section>
-          )}
+        )}
+        {data.myFeedback && (
           <section className="flex flex-col gap-3">
-            <h2 className={chrome.sectionTitle}>Discussion</h2>
-            <DiscussionBoard
-              threads={data.threads}
-              currentUserId={data.currentUserId}
-              isManager={data.isManager}
-            />
+            <SectionHeading title="Feedback from your instructor" hint={data.myFeedback.authorName} />
+            <p className="whitespace-pre-wrap rounded-os-card border border-border bg-card px-5 py-4 text-sm text-foreground">
+              {data.myFeedback.feedback}
+            </p>
           </section>
-          {earlierPosts.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h2 className={chrome.sectionTitle}>Earlier posts</h2>
-              <OfferingDiscussion posts={earlierPosts} currentUserId={data.currentUserId} readOnly />
-            </section>
-          )}
-        </div>
+        )}
+        <AboutCourse html={data.offering.descriptionHtml} empty="No description yet." />
+        <OfferingPhotoGallery photos={course.photos ?? []} />
+      </div>
+
+      <YourProgress course={course} data={data} preview={preview} basePath={basePath} />
+    </div>
+  );
+}
+
+function certificateLine(needed: number, attended: number, left: number): string {
+  const more = needed - attended;
+  if (more <= 0) return "You've attended enough";
+  return more > left ? "Not enough sessions left" : `Attend ${more} more`;
+}
+
+function YourProgress({
+  course,
+  data,
+  preview,
+  basePath,
+}: {
+  course: CourseHeaderData;
+  data: HubData;
+  preview: boolean;
+  basePath: string;
+}) {
+  const { attended = 0, held = 0, total = 0 } = data.myAttendance ?? {};
+  const handedIn = data.assignments.filter((a) => a.mySubmittedAt).length;
+  const rows = [
+    ["Attended", held === 0 ? "No sessions yet" : `${attended} of ${held}${held < total ? " so far" : ""}`],
+    data.assignments.length > 0 && ["Assignments", `${handedIn} of ${data.assignments.length} handed in`],
+    course.sessionsForCertificate !== null &&
+      total > 0 && ["For a certificate", certificateLine(course.sessionsForCertificate, attended, total - held)],
+  ].filter(Boolean) as [string, string][];
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionHeading title="Your progress" />
+      <div className="rounded-os-card border border-border bg-card px-5 py-4">
+        {preview ? (
+          <p className="text-sm text-muted-foreground">Each student sees their own attendance and assignments here.</p>
+        ) : (
+          <>
+            <FactRows rows={rows} />
+            <WithdrawCourse title={course.title} status="Approved" sessions={course.sessions} action={basePath} className="mt-4 border-t border-border pt-3" />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Announcements, then the board. Managers write announcements, students only read them. */
+export function CourseDiscussions({
+  announcements: posts,
+  threads,
+  currentUserId,
+  isManager,
+  canAnnounce = false,
+}: {
+  announcements: OfferingDiscussionPost[];
+  threads: DiscussionPost[];
+  currentUserId: string;
+  isManager: boolean;
+  canAnnounce?: boolean;
+}) {
+  const announcements = posts.filter((a) => a.kind === "Announcement");
+  const earlierPosts = posts.filter((a) => a.kind !== "Announcement");
+  return (
+    <div className="flex max-w-reading flex-col gap-8">
+      {(announcements.length > 0 || canAnnounce) && (
+        <OfferingDiscussion title="Announcements" posts={announcements} currentUserId={currentUserId} canAnnounce={canAnnounce} readOnly={!canAnnounce} />
+      )}
+      <section className="flex flex-col gap-3">
+        <SectionHeading title="Discussion" />
+        <DiscussionBoard threads={threads} currentUserId={currentUserId} isManager={isManager} />
+      </section>
+      {earlierPosts.length > 0 && (
+        <OfferingDiscussion title="Earlier posts" posts={earlierPosts} currentUserId={currentUserId} readOnly={!canAnnounce} canAnnounce={canAnnounce} compose={false} />
       )}
     </div>
   );
@@ -302,11 +335,7 @@ function ResourceChip({ r, basePath }: { r: TimelineResource; basePath: string }
     <>
       <Icon className="size-icon-sm" aria-hidden />
       {r.title}
-      {r.kind === "shared" && (
-        <span className="rounded-full bg-os-accent-ink/15 px-1.5 text-xs font-semibold text-os-accent-ink">
-          Shared
-        </span>
-      )}
+      {r.kind === "shared" && <Pill>Students can edit</Pill>}
     </>
   );
   if (r.kind === "file") {
@@ -323,90 +352,41 @@ function ResourceChip({ r, basePath }: { r: TimelineResource; basePath: string }
   );
 }
 
-/** Full-width resource card, used in the "Whole course" group. */
-function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }) {
-  const Icon = RESOURCE_ICON[r.kind];
-  const className =
-    "group flex items-center gap-3 rounded-os-card bg-card px-5 py-3.5 transition-colors hover:bg-os-card-hover border border-border";
-  const inner = (
-    <>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/10 text-os-accent-ink">
-        <Icon className="size-icon" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-[color:var(--area,var(--color-os-accent))]">
-        {r.title}
-      </span>
-      {r.kind === "shared" && (
-        <span className="shrink-0 rounded-full bg-os-accent-ink/15 px-2 py-0.5 text-xs font-semibold text-os-accent-ink">
-          Shared
-        </span>
-      )}
-      <ChevronRight
-       className="size-icon shrink-0 text-os-muted group-hover:text-[color:var(--area,var(--color-os-accent))]"
-        aria-hidden
-      />
-    </>
-  );
-  if (r.kind === "file") {
-    return (
-      <a href={r.href} target="_blank" rel="noreferrer" className={className}>
-        {inner}
-      </a>
-    );
-  }
-  return (
-    <Link to={`${basePath}/page/${r.id}`} className={className}>
-      {inner}
-    </Link>
-  );
-}
-
-/** Canvas-style roster: instructors and students, each as an avatar row. */
-function PeopleTab({
+/** Instructors, then students, each with their photo. */
+export function CoursePeople({
   instructors,
   classmates,
 }: {
   instructors: HubData["instructors"];
-  classmates: HubData["classmates"];
+  classmates: { id: string; name: string; photoUrl: string | null; isMe?: boolean }[];
 }) {
-  const chrome = useOsChrome();
-  const Group = ({
-    label,
-    people,
-  }: {
-    label: string;
-    people: { id: string; name: string; photoUrl: string | null; isMe?: boolean; role?: string }[];
-  }) => (
-    <section>
-      <h2 className={cn(chrome.sectionTitle, "mb-3")}>
-        {label} · {people.length}
-      </h2>
-      <ul className="divide-y divide-border rounded-os-card bg-card border border-border">
-        {people.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
-            <Avatar photoUrl={p.photoUrl} name={p.name} size="sm" />
-            <span className="text-sm font-medium text-foreground">{p.name}</span>
-            {p.isMe && (
-              <span className="rounded-full bg-os-accent-ink/10 px-2 py-0.5 text-xs font-semibold text-os-accent-ink">
-                You
-              </span>
-            )}
-            {p.role && <span className="ml-auto text-xs text-muted-foreground">{p.role}</span>}
-          </li>
-        ))}
-      </ul>
+  const group = (label: string, people: { id: string; name: string; photoUrl: string | null; isMe?: boolean }[]) => (
+    <section className="flex flex-col gap-3">
+      <SectionHeading title={label} count={people.length} />
+      {people.length > 0 && (
+        <ul className={ROWS_CLASS}>
+          {people.map((p) => (
+            <li key={p.id} className={cn(ROW_CLASS, "flex items-center gap-3 px-4 py-2.5")}>
+              <Avatar photoUrl={p.photoUrl} name={p.name} size="sm" />
+              <span className="text-sm font-medium text-foreground">{p.name}</span>
+              {p.isMe && <Pill>You</Pill>}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
-
+  if (instructors.length + classmates.length === 0) {
+    return (
+      <EmptyState art="people-row" title="Nobody here yet">
+        Instructors and enrolled students show up here.
+      </EmptyState>
+    );
+  }
   return (
-    <div className="flex flex-col gap-5">
-      {instructors.length > 0 && (
-        <Group
-          label={instructors.length === 1 ? "Instructor" : "Instructors"}
-          people={instructors.map((i) => ({ ...i, role: "Instructor" }))}
-        />
-      )}
-      <Group label="Students" people={classmates} />
+    <div className="flex max-w-reading flex-col gap-6">
+      {instructors.length > 0 && group(instructors.length === 1 ? "Instructor" : "Instructors", instructors)}
+      {group("Students", classmates)}
     </div>
   );
 }
@@ -489,11 +469,7 @@ export function DiscussionBoard({
           </div>
         </div>
       ))}
-      {threads.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No posts yet. Start the discussion above.
-        </p>
-      )}
+      {threads.length === 0 && <p className="text-sm text-muted-foreground">No posts yet. Start the discussion above.</p>}
     </div>
   );
 }
@@ -554,13 +530,10 @@ function ReplyForm({ parentId }: { parentId: string }) {
   }, [fetcher.state, fetcher.data]);
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="self-start text-xs text-muted-foreground hover:text-foreground underline"
-      >
+      <Button variant="ghost" size="sm" className="self-start" onClick={() => setOpen(true)}>
+        <Reply className="size-icon-sm" aria-hidden />
         Reply
-      </button>
+      </Button>
     );
   }
   return (
@@ -621,7 +594,7 @@ function SessionCheckInButton({
   }
 
   if (present) {
-    return <span className="text-xs font-semibold text-os-accent-ink">✓ Checked in</span>;
+    return <StatusTag word="Present">Checked in</StatusTag>;
   }
   return (
     <div className="flex flex-col items-end gap-1">
@@ -633,356 +606,144 @@ function SessionCheckInButton({
   );
 }
 
-function SessionTimeline({
-  sessions,
-  myAttendance,
-  materials,
-  assignments,
-  sharedDocs,
-  files,
+function StudentSessions({
+  data,
   journeyModules,
   basePath,
-  tz,
-  isManager,
 }: {
-  sessions: HubData["sessions"];
-  myAttendance?: HubData["myAttendance"];
-  materials: HubData["materials"];
-  assignments: HubData["assignments"];
-  /** Co-edited docs + uploaded files placed on the timeline. */
-  sharedDocs: HubData["workspaceDocs"];
-  files: HubData["files"];
+  data: HubData;
   journeyModules: NonNullable<NonNullable<HubData["journey"]>["modules"]>;
   basePath: string;
-  tz: string;
-  isManager: boolean;
 }) {
+  const { sessions, materials, assignments, workspaceDocs, files, isManager } = data;
   const now = new Date();
-  const today = toDatetimeLocal(now, tz).slice(0, 10);
-  const calendarSessions = useMemo<CalendarSession[]>(
-    () =>
-      sessions.map((s) => {
-        const start = splitLocal(toDatetimeLocal(s.datetime, tz));
-        const end = s.endsAt ? splitLocal(toDatetimeLocal(s.endsAt, tz)) : null;
-        return {
-          id: s.id,
-          day: start.day,
-          start: start.time,
-          end: end && end.day === start.day ? end.time : null,
-          label: s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`,
-          location: s.location,
-        };
-      }),
-    [sessions],
-  );
-  const [view, setView] = useState<CalendarView>("list");
-  const [focusDay, setFocusDay] = useState(() => initialFocusDay(calendarSessions, today));
-  const [openId, setOpenId] = useState<string | null>(null);
-  const titleId = useId();
-  const step = (dir: 1 | -1) => {
-    if (view === "week") return setFocusDay(addDays(focusDay, 7 * dir));
-    const next = shiftMonth(monthOf(focusDay), dir);
-    setFocusDay(ymd(next.year, next.month, 1));
-  };
-  // Flatten the 2-level materials tree; folders themselves aren't openable.
-  const flatMaterials = materials.flatMap((m) => [
-    { id: m.id, title: m.title, sessionId: m.sessionId, isFolder: m.isFolder },
-    ...m.children.map((c) => ({ id: c.id, title: c.title, sessionId: c.sessionId, isFolder: false })),
-  ]);
-  // Files open in the member file viewer (/documents/file/:id); the portal shell
-  // bounces Dartmouth students there, so on the portal surface they go through
-  // the enrollment-gated portal file route instead.
-  const fileHref = (id: string) =>
-    basePath.startsWith("/portal") ? `${basePath}/file/${id}` : `/documents/file/${id}`;
-  // Every timeline resource (material / shared doc / file) reduced to one shape,
-  // tagged with the session it belongs to (null = whole course).
-  const allResources: (TimelineResource & { sessionId: string | null })[] = [
-    ...flatMaterials
-      .filter((f) => !f.isFolder)
-      .map((m) => ({ kind: "material" as const, id: m.id, title: m.title, sessionId: m.sessionId })),
-    ...sharedDocs.map((d) => ({ kind: "shared" as const, id: d.id, title: d.title, sessionId: d.sessionId })),
+  // Files open in the member file viewer; the portal shell bounces Dartmouth students there, so they get the enrollment-gated portal route.
+  const fileHref = (id: string) => (basePath.startsWith("/portal") ? `${basePath}/file/${id}` : `/documents/file/${id}`);
+  const resources: (TimelineResource & { sessionId: string | null })[] = [
+    ...materials.flatMap((m) => [
+      ...(m.isFolder ? [] : [{ kind: "material" as const, id: m.id, title: m.title, sessionId: m.sessionId }]),
+      ...m.children.map((c) => ({ kind: "material" as const, id: c.id, title: c.title, sessionId: c.sessionId })),
+    ]),
+    ...workspaceDocs.map((d) => ({ kind: "shared" as const, id: d.id, title: d.title, sessionId: d.sessionId })),
     ...files.map((f) => ({ kind: "file" as const, id: f.id, title: f.title, href: fileHref(f.id), sessionId: f.sessionId })),
   ];
-  const resourcesForSession = (sid: string) => allResources.filter((r) => r.sessionId === sid);
-  const generalResources = allResources.filter((r) => r.sessionId == null);
-  const assignmentsForSession = (seq: number) =>
-    assignments.filter((a) => a.sessionSequence === seq);
+  const general = resources.filter((r) => r.sessionId == null);
   const generalAssignments = assignments.filter((a) => a.sessionSequence == null);
+  const nextId = nextUp(sessions, now)?.id ?? null;
 
-  const present = myAttendance?.attended ?? sessions.filter((s) => s.myAttendance === "Present").length;
-  const held = myAttendance?.held ?? sessions.filter((s) => isSessionPast(s, now)).length;
-  const submitted = assignments.filter((a) => a.mySubmittedAt).length;
-  const nextId =
-    sessions
-      .filter((s) => isSessionUpcoming(s, now))
-      .sort((a, b) => +new Date(a.datetime) - +new Date(b.datetime))[0]?.id ?? null;
-  const nextSession = sessions.find((s) => s.id === nextId) ?? null;
-
-  const sessionCard = (s: HubData["sessions"][number]) => {
-    const past = isSessionPast(s, now);
-    const isNext = s.id === nextId;
-    const res = resourcesForSession(s.id);
-    const asgs = assignmentsForSession(s.sequence);
-    const linked = new Set(s.journeyModuleIds ?? []);
-    const mods = journeyModules.filter((m) => linked.has(m.id));
+  if (sessions.length === 0 && resources.length === 0 && assignments.length === 0) {
     return (
-      <div className="flex items-start gap-3">
-        <SessionDot present={s.myAttendance === "Present"} past={past} isNext={isNext} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-foreground">
-              {s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`}
-            </p>
-            {s.myAttendance ? (
-              <Pill dot={ATTENDANCE_TONE[s.myAttendance] ?? "unset"}>
-                {s.myAttendance}
-              </Pill>
-            ) : !isManager && s.checkInOpen ? (
-              <SessionCheckInButton sessionId={s.id} initialPresent={false} />
-            ) : null}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {formatSessionWhen(s.datetime, s.endsAt, tz)}
-            {s.location ? ` · ${s.location}` : ""}
-          </p>
-          {s.notes && (
-            <p className="mt-1 text-xs text-os-muted whitespace-pre-line">
-              {s.notes}
-            </p>
-          )}
-          {(res.length > 0 || s.recordingUrl) && (
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-              {res.map((r) => (
-                <ResourceChip key={`${r.kind}-${r.id}`} r={r} basePath={basePath} />
-              ))}
-              {s.recordingUrl && (
-                <a
-                  href={s.recordingUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
-                >
-                  <PlayCircle className="size-icon-sm" aria-hidden />
-                  Recording
-                </a>
-              )}
-            </div>
-          )}
-          {mods.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-              {mods.map((m) => (
-                <span key={m.id} className="inline-flex items-center gap-2">
-                  {m.done && <Check className="size-icon-sm text-os-green" aria-label="Finished" />}
-                  <span className="text-foreground">{m.title}</span>
-                  <Link to={m.href} className={buttonClasses("secondary")}>
-                    {m.done ? "Review module" : "Start module"}
-                  </Link>
-                </span>
-              ))}
-            </div>
-          )}
-          {asgs.map((a) => (
-            <AssignmentRow key={a.id} a={a} basePath={basePath} tz={tz} />
-          ))}
-        </div>
-      </div>
-    );
-  };
-  const openSession = sessions.find((s) => s.id === openId) ?? null;
-
-  if (sessions.length === 0 && allResources.length === 0 && assignments.length === 0) {
-    return (
-      <div className="rounded-os-card bg-card border border-border">
-        <EmptyState art="term-calendar" title="Nothing scheduled yet">
-          Sessions, materials and assignments show up here once your instructor adds them.
-        </EmptyState>
-      </div>
+      <EmptyState art="term-calendar" title="Nothing scheduled yet">
+        Sessions, materials and assignments show up here once your instructor adds them.
+      </EmptyState>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Header strip: where the student stands + what's next. */}
+    <div className="flex flex-col gap-6">
       {sessions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-os-card bg-card px-5 py-3.5 text-sm border border-border">
-          <span className="text-foreground">
-            <strong className="font-semibold">
-              {present}/{held}
-            </strong>{" "}
-            <span className="text-muted-foreground">
-              attended{held < sessions.length ? " so far" : ""}
-            </span>
-          </span>
-          {assignments.length > 0 && (
-            <span className="text-foreground">
-              <strong className="font-semibold">
-                {submitted}/{assignments.length}
-              </strong>{" "}
-              <span className="text-muted-foreground">submitted</span>
-            </span>
-          )}
-          {nextSession && (
-            <span className="text-muted-foreground">
-              next: {nextSession.title ? nextSession.title : `Session ${nextSession.sequence}`} ·{" "}
-              {formatSessionWhen(nextSession.datetime, nextSession.endsAt, tz)}
-            </span>
-          )}
-        </div>
-      )}
-
-      {sessions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          {view !== "list" && (
-            <div className="flex items-center gap-1">
-              <IconButton label={view === "week" ? "Previous week" : "Previous month"} icon={ChevronLeft} onClick={() => step(-1)} />
-              <IconButton label={view === "week" ? "Next week" : "Next month"} icon={ChevronRight} onClick={() => step(1)} />
-              <Button variant="ghost" onClick={() => setFocusDay(today)}>
-                Today
-              </Button>
-              <h3 className="ml-2 text-lg font-semibold text-foreground">
-                {view === "month" ? formatMonthLabel(monthOf(focusDay)) : formatWeekLabel(focusDay)}
-              </h3>
-            </div>
-          )}
-          <div className="ml-auto">
-            <Segmented<CalendarView>
-              value={view}
-              onChange={setView}
-              ariaLabel="Session view"
-              options={[
-                { value: "list", label: "List" },
-                { value: "month", label: "Month" },
-                { value: "week", label: "Week" },
-              ]}
-            />
-          </div>
-        </div>
-      )}
-
-      {view === "list" ? (
-        <ol className="flex flex-col gap-2">
-          {sessions.map((s) => (
-            <li
-              key={s.id}
-              className={cn("rounded-os-card bg-card p-5 border border-border", s.id === nextId ? "ring-2 ring-os-accent-ink/40" : "")}
-            >
-              {sessionCard(s)}
-            </li>
-          ))}
+        <ol className={ROWS_CLASS}>
+          {sessions.map((s) => {
+            const res = resources.filter((r) => r.sessionId === s.id);
+            const linked = new Set(s.journeyModuleIds ?? []);
+            return (
+              <li key={s.id} id={`session-${s.id}`} className={cn(ROW_CLASS, "flex scroll-mt-20 items-start gap-4 px-5 py-4")}>
+                <span className="w-5 shrink-0 text-sm tabular-nums text-muted-foreground">{s.sequence}</span>
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">{sessionName(s)}</p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        {formatSessionWhen(s.datetime, s.endsAt, APPLICATION_TZ)} ET
+                        {s.location ? `. ${s.location}` : ""}
+                      </p>
+                    </div>
+                    {s.myAttendance ? (
+                      <StatusTag word={s.myAttendance} />
+                    ) : !isManager && s.checkInOpen ? (
+                      <SessionCheckInButton sessionId={s.id} initialPresent={false} />
+                    ) : s.id === nextId ? (
+                      <span className="text-sm font-semibold text-os-accent-ink">Next</span>
+                    ) : null}
+                  </div>
+                  {s.notes && <p className="whitespace-pre-line text-sm text-foreground">{s.notes}</p>}
+                  {(res.length > 0 || s.recordingUrl) && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                      {res.map((r) => (
+                        <ResourceChip key={`${r.kind}-${r.id}`} r={r} basePath={basePath} />
+                      ))}
+                      {s.recordingUrl && (
+                        <a href={s.recordingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent-ink hover:underline">
+                          <PlayCircle className="size-icon-sm" aria-hidden />
+                          Recording
+                        </a>
+                      )}
+                    </div>
+                  )}
+                  {journeyModules
+                    .filter((m) => linked.has(m.id))
+                    .map((m) => (
+                      <div key={m.id} className="flex flex-wrap items-center gap-2 text-sm">
+                        {m.done && <Check className="size-icon-sm text-os-green" aria-label="Finished" />}
+                        <span className="text-foreground">{m.title}</span>
+                        <Link to={m.href} className="font-semibold text-os-accent-ink hover:underline">
+                          {m.done ? "Review module" : "Start module"}
+                        </Link>
+                      </div>
+                    ))}
+                  {assignments
+                    .filter((a) => a.sessionSequence === s.sequence)
+                    .map((a) => (
+                      <AssignmentRow key={a.id} a={a} basePath={basePath} />
+                    ))}
+                </div>
+              </li>
+            );
+          })}
         </ol>
-      ) : (
-        <div className="pb-6">
-          <SessionCalendar view={view} focusDay={focusDay} today={today} sessions={calendarSessions} onOpen={setOpenId} />
-        </div>
       )}
 
-      {openSession && (
-        <Modal open onClose={() => setOpenId(null)} labelledBy={titleId} containerClassName={modalCardClass("large")}>
-          <ModalHeader
-            titleId={titleId}
-            title={calendarSessions.find((c) => c.id === openSession.id)?.label ?? "Session"}
-            subtitle={formatDayLabel(splitLocal(toDatetimeLocal(openSession.datetime, tz)).day)}
-            onClose={() => setOpenId(null)}
-          />
-          {sessionCard(openSession)}
-        </Modal>
-      )}
-
-      {(generalResources.length > 0 || generalAssignments.length > 0) && (
-        <section className="rounded-os-card bg-card p-5 border border-border">
-          <h3 className="mb-2 text-sm font-semibold text-foreground">
-            Whole course
-          </h3>
-          <div className="flex flex-col gap-2">
-            {generalResources.map((r) => (
-              <ResourceCard key={`${r.kind}-${r.id}`} r={r} basePath={basePath} />
+      {(general.length > 0 || generalAssignments.length > 0) && (
+        <section className="flex flex-col gap-3">
+          <SectionHeading title="Whole course" />
+          <ul className={ROWS_CLASS}>
+            {general.map((r) => (
+              <li key={`${r.kind}-${r.id}`} className={cn(ROW_CLASS, "px-5 py-3 text-sm")}>
+                <ResourceChip r={r} basePath={basePath} />
+              </li>
             ))}
             {generalAssignments.map((a) => (
-              <AssignmentRow key={a.id} a={a} basePath={basePath} tz={tz} />
+              <li key={a.id} className={cn(ROW_CLASS, "px-5 py-3")}>
+                <AssignmentRow a={a} basePath={basePath} />
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
     </div>
   );
 }
 
-function SessionDot({
-  present,
-  past,
-  isNext,
-}: {
-  present: boolean;
-  past: boolean;
-  isNext: boolean;
-}) {
-  if (present) {
-    return (
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
-        <Check className="size-icon-sm" aria-hidden />
-      </span>
-    );
-  }
-  return (
-    <span
-      className={cn(
-        "mt-0.5 h-5 w-5 shrink-0 rounded-full border-2",
-        isNext ? "border-os-accent-ink" : past ? "border-muted-foreground/40" : "border-border",
-      )}
-      aria-hidden
-    />
-  );
-}
-
-function AssignmentRow({
-  a,
-  basePath,
-  tz,
-}: {
-  a: HubData["assignments"][number];
-  basePath: string;
-  tz: string;
-}) {
+function AssignmentRow({ a, basePath }: { a: HubData["assignments"][number]; basePath: string }) {
   const graded = a.graded ?? (a.myGrade != null || a.myScore != null);
   const overdue = !a.mySubmittedAt && a.dueAt != null && new Date(a.dueAt) < new Date();
+  const score = a.myScore != null && a.points != null ? `${a.myScore}/${a.points}` : (a.myGrade ?? (a.myScore != null ? String(a.myScore) : null));
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <span className="text-muted-foreground">Assignment:</span>
-      <Link
-        to={`${basePath}/assignments/${a.id}`}
-        className="font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
-      >
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+      <span className="text-muted-foreground">Assignment</span>
+      <Link to={`${basePath}/assignments/${a.id}`} className="font-semibold text-os-accent-ink hover:underline">
         {a.title}
       </Link>
-      {graded ? (
-        <Pill dot="done">
-          {a.myScore != null && a.points != null
-            ? `${a.myScore}/${a.points}`
-            : (a.myGrade ?? (a.myScore != null ? String(a.myScore) : "Graded"))}
-        </Pill>
-      ) : null}
+      {graded && <Pill dot="done">{score ?? "Graded"}</Pill>}
       {a.needsRegrade ? (
-        <Pill dot="waiting">
-          Resubmitted, awaiting regrade
-        </Pill>
+        <Pill dot="waiting">Resubmitted, awaiting regrade</Pill>
       ) : graded ? null : a.mySubmittedAt ? (
-        <Pill dot="active">
-          Submitted
-        </Pill>
+        <StatusTag word="Submitted" />
+      ) : overdue ? (
+        <StatusTag word="Overdue">Overdue, was due {formatDeadline(a.dueAt!)}</StatusTag>
       ) : (
-        <>
-          <span className={overdue ? "font-medium text-destructive" : "text-muted-foreground"}>
-            {a.dueAt ? `due ${formatDateTime(a.dueAt, tz)}` : "no due date"}
-          </span>
-          <Link
-            to={`${basePath}/assignments/${a.id}`}
-            className="font-semibold text-os-accent-ink hover:underline"
-          >
-            Open
-          </Link>
-        </>
+        <span className="text-muted-foreground">{a.dueAt ? `Due ${formatDeadline(a.dueAt)}` : "No due date"}</span>
       )}
     </div>
   );
 }
-

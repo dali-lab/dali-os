@@ -52,7 +52,7 @@ export function StudioLabSummary({
           <Icon className="size-icon-sm" aria-hidden />
           {KIND_LABELS[studio.kind]} lab · {detail}
         </p>
-        <h4 className="mt-1 font-semibold">{studio.title || "Untitled lab"}</h4>
+        <h3 className="mt-1 font-semibold">{studio.title || "Untitled lab"}</h3>
         {studio.brief && <p className="mt-1 line-clamp-3 text-sm leading-6 text-muted-foreground">{studio.brief}</p>}
       </div>
 

@@ -15,6 +15,7 @@ export function CoverCard({
   status,
   facts,
   action,
+  menu,
   fill = false,
   className,
   style,
@@ -33,6 +34,8 @@ export function CoverCard({
   status?: ReactNode;
   facts?: ReactNode;
   action?: ReactNode;
+  /** The card's ⋯ menu, beside its name. */
+  menu?: ReactNode;
   /** Stretch to the parent's height, the cover taking what is left. */
   fill?: boolean;
   className?: string;
@@ -49,7 +52,7 @@ export function CoverCard({
       <div className={cn("relative overflow-hidden bg-os-well", fill ? "min-h-24 flex-1" : "h-[156px] shrink-0 max-md:h-[120px]")} style={coverStyle}>
         {cover}
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-4">
+      <div className={cn("relative flex flex-1 flex-col gap-1 p-4", menu ? "pr-14" : undefined)}>
         <h2 className="flex min-w-0 items-start gap-1.5 text-base font-bold text-foreground" style={titleStyle}>
           {icon && <span className="flex h-[1lh] shrink-0 items-center">{icon}</span>}
           {to ? (
@@ -68,6 +71,7 @@ export function CoverCard({
           </p>
         )}
         {status && <div className="flex flex-wrap items-center gap-1.5 pt-1">{status}</div>}
+        {menu && <div className="absolute right-3 top-4 z-10">{menu}</div>}
         {action && <div className="relative z-10 mt-auto pt-3">{action}</div>}
       </div>
     </article>

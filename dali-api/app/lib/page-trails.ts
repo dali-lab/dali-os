@@ -13,6 +13,7 @@ export const LISTS = {
   stories: { label: "Stories", to: "/stories" },
   gallery: { label: "Gallery", to: "/community/gallery" },
   offerings: { label: "Offerings", to: "/education/offerings" },
+  teaching: { label: "Teaching", to: "/education/teaching" },
   certificateTemplates: { label: "Certificate templates", to: "/education/certificate-templates" },
   journeys: { label: "Journeys", to: "/journeys" },
   hiringWork: { label: "My work", to: "/hiring" },

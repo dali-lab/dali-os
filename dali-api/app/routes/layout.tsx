@@ -39,6 +39,7 @@ import { resolveFeatureFlags } from '~/lib/feature-flags.server'
 import { FeatureFlagsProvider } from '~/components/FeatureFlags'
 import { resolveActiveActivitiesForUser } from '~/lib/activities.server'
 import { ActivitiesProvider } from '~/components/activities/ActivitiesProvider'
+import { isOfferingManager } from '~/lib/offering-manager.server'
 import { InstructorChrome } from '~/components/InstructorChrome'
 import { timed } from '~/lib/server-timing'
 import { educationPortalTwin } from '~/education/lib/portal-twin'
@@ -49,6 +50,12 @@ import type { Route } from './+types/layout'
 
 const isInstructorPath = (pathname: string) =>
   pathname.startsWith('/education/manage') || pathname === '/education/offerings'
+
+/** The page of one course that this instructor runs. Any other course sends them to its portal page. */
+async function isOwnCoursePage(userId: string, pathname: string) {
+  const offeringId = /^\/education\/([^/]+)\/?$/.exec(pathname)?.[1]
+  return offeringId !== undefined && (await isOfferingManager(userId, offeringId))
+}
 
 export async function loader({ request }: Route.LoaderArgs) {
   const __loaderStart = performance.now()
@@ -85,7 +92,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     // without a second lookup — both loaders run concurrently for one nav.
     timed(request, 'shellUser', () => loadShellUser(auth.user.sub, request)),
   ])
-  const instructorPage = roles.isInstructor && isInstructorPath(pathname)
+  const instructorPage =
+    roles.isInstructor && (isInstructorPath(pathname) || (!labMember && (await isOwnCoursePage(auth.user.sub, pathname))))
   const portalTwin = educationPortalTwin(pathname) !== null
   if (!labMember && !instructorPage && !portalTwin) {
     return (await publicDoc()) ?? redirect('/portal')
@@ -115,11 +123,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   // type, so a NetID-native member is never misfiled here. Partners/applicants
   // were already redirected above.
   const instructorChrome = !isLabMember
-  if (instructorChrome) {
-    const url = new URL(request.url)
-    const twin = educationPortalTwin(url.pathname)
-    if (twin) return redirect(twin + url.search)
-    if (!isInstructorPath(url.pathname)) return (await publicDoc()) ?? redirect('/portal')
+  if (instructorChrome && !instructorPage && !isInstructorPath(pathname)) {
+    const twin = educationPortalTwin(pathname)
+    if (twin) return redirect(twin + new URL(request.url).search)
+    return (await publicDoc()) ?? redirect('/portal')
   }
 
   // Hard gates, resolved together since neither depends on the other:

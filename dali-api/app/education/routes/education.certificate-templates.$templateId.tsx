@@ -22,6 +22,7 @@ import { useDialog } from "~/components/ui/dialog";
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => [
+    LISTS.offerings,
     LISTS.certificateTemplates,
     { label: (data as { template?: { name?: string } }).template?.name || "Template" },
   ],

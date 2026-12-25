@@ -15,7 +15,7 @@ test.describe('education catalog', () => {
     page,
     loginAs,
   }) => {
-    await loginAs({ daliEmail: 'jordan.taylor@dali.dartmouth.edu' });
+    await loginAs({ daliEmail: 'priya.raman@dali.dartmouth.edu' });
     await page.goto('/education');
     await expect(page.getByRole('heading', { name: 'Education' })).toBeVisible();
 
@@ -32,7 +32,7 @@ test.describe('education catalog', () => {
     await expect(page.getByRole('link', { name: 'Sign up' })).toBeVisible();
   });
 
-  test('instructor sees the manage surface with builder tabs', async ({
+  test('instructor runs the course from its own page', async ({
     page,
     loginAs,
   }) => {
@@ -43,10 +43,17 @@ test.describe('education catalog', () => {
     await expect(page.getByRole('heading', { name: 'Offerings' })).toBeVisible();
     await expect(page.getByText('Figma Crash Course')).toBeVisible();
 
-    await page.goto(`/education/manage/${WORKSHOP_ID}`);
-    await expect(page.getByRole('button', { name: 'Sessions' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Applications' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Attendance' })).toBeVisible();
+    await page.goto(`/education/manage/${WORKSHOP_ID}?tab=roster`);
+    await expect(page).toHaveURL(new RegExp(`/education/${WORKSHOP_ID}\\?`));
+    const tabs = page.getByRole('navigation', { name: 'Course' });
+    for (const tab of ['Overview', 'Sessions', 'Discussions', 'People', 'Curriculum', 'Applications', 'Wrap up']) {
+      await expect(tabs.getByRole('link', { name: tab })).toBeVisible();
+    }
+    await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Settings' })).toBeVisible();
+
+    await page.goto(`/education/${WORKSHOP_ID}?as=student`);
+    await expect(tabs.getByRole('link', { name: 'People' })).toBeVisible();
+    await expect(tabs.getByRole('link', { name: 'Applications' })).toHaveCount(0);
   });
 });
 
@@ -77,7 +84,7 @@ test.describe('portal RSVP, waitlist, and auto-promotion', () => {
 
   async function rsvp(page: import('@playwright/test').Page) {
     await page.goto(`/portal/education/${WORKSHOP_ID}/apply`);
-    await page.getByRole('button', { name: 'RSVP' }).click();
+    await page.getByRole('button', { name: 'Sign up' }).click();
     // The action redirects back to the offering detail page on success.
     await page.waitForURL(`**/portal/education/${WORKSHOP_ID}`);
   }
@@ -89,12 +96,12 @@ test.describe('portal RSVP, waitlist, and auto-promotion', () => {
     // Seat 1: Alice.
     await loginAs({ netId: 'f007al1' });
     await rsvp(page);
-    await expect(page.getByText("You're enrolled", { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sessions' })).toBeVisible();
 
     // Seat 2: Bob.
     await loginAs({ netId: 'f007bo2' });
     await rsvp(page);
-    await expect(page.getByText("You're enrolled", { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sessions' })).toBeVisible();
 
     // Carol lands on the waitlist (capacity 2).
     await loginAs({ netId: 'f007ca3' });
@@ -107,15 +114,13 @@ test.describe('portal RSVP, waitlist, and auto-promotion', () => {
     // Withdraw confirmation is now an in-app dialog, not a native confirm.
     await page.getByRole('button', { name: 'Withdraw' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Withdraw' }).click();
-    await expect(page.getByRole('link', { name: 'Sign up' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Join the waitlist' })).toBeVisible();
 
     await loginAs({ netId: 'f007ca3' });
     await page.goto(`/portal/education/${WORKSHOP_ID}`);
-    await expect(page.getByText("You're enrolled", { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sessions' })).toBeVisible();
 
-    // The enrolled student can open the course hub. Overview is the default
-    // tab; Sessions (once "Timeline") holds the session-by-session content.
-    await page.getByRole('link', { name: 'Open course', exact: true }).click();
+    // An enrolled student's course page has the course's tabs.
     await expect(page.getByRole('link', { name: 'Overview' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sessions' })).toBeVisible();
   });
