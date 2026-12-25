@@ -1062,6 +1062,18 @@ describe("manage_education_assignment", () => {
     );
   });
 
+  it.each([
+    ["2026-04-01T23:59", "2026-04-02T03:59:00.000Z"],
+    ["2026-04-01T23:59:00Z", "2026-04-01T23:59:00.000Z"],
+  ])("reads dueAt %s as Eastern unless it names an offset", async (dueAt, stored) => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    vi.mocked(createAssignment).mockResolvedValue({ ok: true, id: "a1" });
+    await runManageEducationAssignment(ctx(), {
+      action: "create", offeringId: "o1", title: "HW", submissionType: "Text", dueAt,
+    });
+    expect(vi.mocked(createAssignment).mock.lastCall![0].dueAt!.toISOString()).toBe(stored);
+  });
+
   it("rejects an unparseable dueAt on create and update", async () => {
     vi.mocked(isOfferingManager).mockResolvedValue(true);
     mockPrisma.educationAssignment.findUnique.mockResolvedValue({

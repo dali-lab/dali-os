@@ -2813,7 +2813,7 @@ Create, update, or delete an assignment within an education offering. Instructor
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"delete"`. |
 | `assignmentId` | string | No | Required for update and delete. |
-| `dueAt` | string | No | ISO datetime, or empty string for no due date. |
+| `dueAt` | string | No | ISO datetime, or empty string for no due date. Without an offset it is read as Eastern time. |
 | `offeringId` | string | Yes | Minimum length 1. |
 | `points` | number | No | Optional point value (≥ 1). null means complete/incomplete grading. On update, omitted fields keep their stored values. |
 | `sessionId` | string | No | If provided, scopes the assignment to a session (create only). |

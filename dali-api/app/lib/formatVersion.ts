@@ -1,3 +1,5 @@
+import { formatDateShort } from "~/lib/display";
+
 // Pure label helpers for challenge/rubric version pickers.
 // Server-side derivation of ChallengeVersion.versionNumber lives in the
 // loaders that consume this — see admin.cycle.$id.tsx and domain-lead.tsx.
@@ -26,12 +28,12 @@ export function formatVersionName(opts: VersionLabelInput): string {
   return opts.versionNumber != null ? `${name} (v${opts.versionNumber})` : name;
 }
 
-/** "10/1/2026 · Sophie P.", or null when neither is known. */
+/** "Oct 1 · Sophie P.", or null when neither is known. */
 export function formatVersionMeta(opts: VersionLabelInput): string | null {
   const parts: string[] = [];
   if (opts.createdAt) {
     const d = typeof opts.createdAt === "string" ? new Date(opts.createdAt) : opts.createdAt;
-    if (!isNaN(d.getTime())) parts.push(d.toLocaleDateString());
+    if (!isNaN(d.getTime())) parts.push(formatDateShort(d));
   }
   const creator = formatCreator(opts.createdBy ?? null);
   if (creator) parts.push(creator);

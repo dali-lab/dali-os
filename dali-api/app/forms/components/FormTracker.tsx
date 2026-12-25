@@ -1,3 +1,4 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
@@ -57,6 +58,7 @@ export function FormTracker({
 }
 
 function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void }) {
+  const timeZone = useUserTimeZone();
   const loader = useFetcher<{ list: TrackerList | null }>();
   const sender = useFetcher<{ ok?: true; sent?: number; error?: string }>();
   const toast = useToast();
@@ -171,7 +173,7 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
           </ul>
           <div className="mt-6 flex items-center justify-between gap-4">
             <p className="text-xs text-muted-foreground">
-              {block ? reminderBlockMessage(block, lastRemindedAt, now) : dismissedNote(dismissed)}
+              {block ? reminderBlockMessage(block, lastRemindedAt, now, timeZone) : dismissedNote(dismissed)}
             </p>
             <Button className="shrink-0" onClick={startComposing} disabled={block !== null}>
               {remindLabel(remindable)}

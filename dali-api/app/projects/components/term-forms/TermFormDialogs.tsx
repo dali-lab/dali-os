@@ -1,3 +1,4 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDay } from "~/lib/display";
 import { useState } from "react";
 import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
@@ -128,6 +129,7 @@ export type RemindDialogProps = {
 };
 
 export function RemindDialog({ slot, termId, formName, closesAt, published, lastRemindedAt, names, intentGroup, onClose, onDone }: RemindDialogProps) {
+  const timeZone = useUserTimeZone();
   const toast = useToast();
   const [message, setMessage] = useState(() => defaultReminderMessage(formName, closesAt ? new Date(closesAt) : null));
   const [pending, setPending] = useState(false);
@@ -163,7 +165,7 @@ export function RemindDialog({ slot, termId, formName, closesAt, published, last
         />
       </div>
       {(error || block) && (
-        <p className="mt-2 text-sm text-destructive">{error ?? reminderBlockMessage(block!, last, now)}</p>
+        <p className="mt-2 text-sm text-destructive">{error ?? reminderBlockMessage(block!, last, now, timeZone)}</p>
       )}
       <div className="mt-6 flex items-center justify-end gap-2">
         <ModalCancel onCancel={onClose} disabled={pending} />
