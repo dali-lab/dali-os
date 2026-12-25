@@ -4,6 +4,7 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 vi.mock("~/lib/db.server");
 
 import { shouldRevalidate as domainLead } from "~/hiring/routes/domain-lead";
+import { shouldRevalidate as reviewerPage } from "~/hiring/routes/reviewer.application.$id";
 import { shouldRevalidate as leadCycle } from "~/hiring/routes/lead.cycle.$id";
 
 const args = (current: string, next: string, formMethod?: string) =>
@@ -35,5 +36,14 @@ describe("cycle page shouldRevalidate", () => {
   it("refetches after a save, and on a plain reload", () => {
     expect(leadCycle(args("?tab=setup", "?tab=setup&notice=term-dates-saved", "POST"))).toBe(true);
     expect(leadCycle(args("?tab=setup", "?tab=setup"))).toBe(true);
+  });
+});
+
+describe("reviewer page shouldRevalidate", () => {
+  it("doesn't refetch the application to switch between answers and the review", () => {
+    expect(reviewerPage(args("", "?view=review"))).toBe(false);
+  });
+  it("refetches after a save", () => {
+    expect(reviewerPage(args("?view=review", "?view=review", "POST"))).toBe(true);
   });
 });

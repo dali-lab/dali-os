@@ -370,7 +370,7 @@ export function ReviewsSection({
 
                 <div className="mt-2">
                   <div className="text-xs font-semibold text-os-muted mb-1">
-                    Internal feedback
+                    Feedback for the team
                   </div>
                   {review.feedback ? (
                     <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-2 whitespace-pre-wrap">
@@ -384,7 +384,7 @@ export function ReviewsSection({
                 </div>
                 <div className="mt-2">
                   <div className="text-xs font-semibold text-os-muted mb-1">
-                    Rejection rationale
+                    Reason, if we say no
                   </div>
                   {review.rejectionRationale ? (
                     <p className="text-sm text-foreground whitespace-pre-wrap">

@@ -16,38 +16,61 @@ const render = (props: Partial<Parameters<typeof ReviewsCard>[0]>) =>
   renderToStaticMarkup(
     createElement(ReviewsCard, {
       reviews: [review("r1", "Rae One", "Strong portfolio"), review("r2", "Sam Two", "Needs depth")],
-      criteria: { c1: { label: "Craft", maxScore: 5 } },
-      selectedId: null,
-      onSelect: () => {},
+      criteria: { c1: { label: "Craft", maxScore: 5 }, c2: { label: "Voice" } },
       ...props,
     }),
   );
 
 describe("ReviewsCard", () => {
-  it("says so and shows no picker when nothing is submitted", () => {
+  it("says so when there are none", () => {
     const html = render({ reviews: [] });
-    expect(html).toContain("No submitted reviews yet.");
-    expect(html).not.toContain("Reviewer");
+    expect(html).toContain("No reviews yet.");
+    expect(html).not.toContain(" in<");
   });
 
-  it("opens on the first review when none is selected", () => {
+  it("lists every review with its recommendation, scores and feedback", () => {
     const html = render({});
-    expect(html).toContain("2 submitted");
-    expect(html).toContain("Strong portfolio");
-    expect(html).not.toContain("Needs depth");
+    expect(html).toContain("2 in");
+    for (const text of ["Rae One", "Strong portfolio", "Sam Two", "Needs depth", "Craft 4/5", "Hire"]) {
+      expect(html).toContain(text);
+    }
   });
 
-  it("shows the selected review", () => {
-    const html = render({ selectedId: "r2" });
-    expect(html).toContain("Needs depth");
-    expect(html).not.toContain("Strong portfolio");
+  it("counts against everyone assigned, and marks a review that isn't in", () => {
+    const html = render({
+      reviews: [review("r1", "Rae One", "Good"), { id: "r3", reviewerName: "Lee Three" }],
+      expected: 2,
+    });
+    expect(html).toContain("1 of 2 in");
+    expect(html).toContain("In progress");
   });
 
-  it("falls back to the first review when the selected id is stale", () => {
-    expect(render({ selectedId: "gone" })).toContain("Strong portfolio");
+  it("leaves off the maximum when there is none, and shows the key of a criterion that is gone", () => {
+    const html = render({ reviews: [{ ...review("r1", "Rae One", ""), scores: { c2: 3, "crit-old": 2 } }] });
+    expect(html).toContain("Voice 3, crit-old 2");
   });
 
-  it("appends the page's footer copy after the submitted date", () => {
-    expect(render({ footerSuffix: " Highlights appear inline." })).toContain("Highlights appear inline.");
+  it("shows the reason for a no only when one was written", () => {
+    expect(render({})).not.toContain("Reason, if we say no");
+    const html = render({ reviews: [{ ...review("r1", "Rae One", ""), rejectionRationale: "Too early" }] });
+    expect(html).toContain("Reason, if we say no");
+    expect(html).toContain("Too early");
+  });
+
+  it("puts an editor in place of the reason, even an empty one", () => {
+    const html = render({
+      reviews: [{ ...review("r1", "Rae One", ""), rejectionRationale: "Old text" }],
+      renderRejectionRationale: () => createElement("div", { "data-testid": "editor" }),
+    });
+    expect(html).toContain('data-testid="editor"');
+    expect(html).not.toContain("Old text");
+  });
+
+  it("offers highlights only for a review that has some", () => {
+    const reviews = [{ ...review("r1", "Rae One", ""), highlights: 2 }, { ...review("r2", "Sam Two", ""), highlights: 1 }, review("r3", "Lee", "")];
+    const html = render({ reviews, highlightsFrom: "r1", onShowHighlights: () => {} });
+    expect(html.match(/Highlights shown/g)).toHaveLength(1);
+    expect(html.match(/Show highlights/g)).toHaveLength(1);
+    expect(render({ reviews })).not.toContain("ighlights");
   });
 });

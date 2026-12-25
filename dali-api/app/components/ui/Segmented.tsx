@@ -38,7 +38,7 @@ export function Segmented<T extends string>({
   onChange?: (next: T) => void;
   /** Posts the picked value under this name inside a plain `<Form>`; nothing is posted while nothing is picked. */
   name?: string;
-  /** "track" is the switch; "tiles" is separate small squares (1-5 scores). */
+  /** "track" is the switch; "tiles" is separate small boxes (1-5 scores, a recommendation). */
   look?: "track" | "tiles";
   disabled?: boolean;
   options: SegmentedOption<T>[];
@@ -137,7 +137,7 @@ export function Segmented<T extends string>({
               "whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50",
               look === "tiles" &&
                 cn(
-                  "h-7 w-7 rounded-lg border text-xs touch:h-[40px] touch:w-[40px]",
+                  "h-7 min-w-7 rounded-lg border px-2 text-xs touch:h-[40px] touch:min-w-[40px]",
                   checked
                     ? "border-foreground bg-foreground text-background"
                     : "border-border text-muted-foreground enabled:hover:bg-muted",

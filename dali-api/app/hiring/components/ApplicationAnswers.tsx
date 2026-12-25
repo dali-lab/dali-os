@@ -2,6 +2,8 @@ import type { Question } from "~/types";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import { fileAnswerName, isLayoutOnly, parseFileAnswer } from "~/forms/lib/form-answers";
 import { visibleQuestions } from "~/forms/lib/form-logic";
+import { Pill } from "~/components/ui/Pill";
+import { parseSkillsRating } from "~/lib/skills-rating";
 
 export function renderSkillsRating(value: string): React.ReactNode {
   return <AnswerValue value={value} kind="skills" />;
@@ -22,6 +24,20 @@ export interface AnswerDisplayProps {
 const URL_TYPES: ReadonlyArray<Question["type"]> = ["github_url", "figma_url", "drive_url"];
 
 export function AnswerDisplay({ question, answer, presigned = true, referenceLabels }: AnswerDisplayProps) {
+  const skills = question.type === "skills_rating" ? Object.entries(parseSkillsRating(answer)) : [];
+  if (skills.length > 0) {
+    return (
+      <ul className="flex flex-wrap gap-1.5 pt-1">
+        {skills.map(([skill, rating]) => (
+          <li key={skill}>
+            <Pill>
+              {skill} <span className="font-semibold tabular-nums">{rating}</span>
+            </Pill>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   const files =
     question.type === "file"
       ? parseFileAnswer(answer).map((key) => ({

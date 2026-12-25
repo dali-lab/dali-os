@@ -4,7 +4,6 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDay, formatTimeRange } from '~/lib/display'
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router'
-import { CalendarDays } from 'lucide-react'
 import { Button, buttonClasses } from '~/components/ui/Button'
 import { useOsChrome } from '~/components/os-chrome'
 import { cn } from '~/lib/cn'
@@ -34,7 +33,7 @@ export function InterviewsView({
   const tz = useUserTimeZone()
   const dialog = useDialog()
   const toast = useToast()
-  const { panel, bodyText, sectionTitle } = useOsChrome()
+  const { panel, sectionTitle } = useOsChrome()
   const [scheduledInterviews, setScheduledInterviews] = useState<any[]>([])
 
   const loadScheduledInterviews = useCallback(() => {

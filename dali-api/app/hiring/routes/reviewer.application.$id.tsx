@@ -1,18 +1,23 @@
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatTimeOnly } from "~/lib/display";
 import { LISTS, personLabel } from "~/lib/page-trails";
-import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
-import { PageTitle } from "~/components/PageTitle";
+import type { SaveState } from "~/components/ui/SaveStatus";
 import { useState, useEffect, useRef } from 'react'
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
-import { useOsChrome } from '~/components/os-chrome'
-import { buttonClasses } from '~/components/ui/Button'
+import { PageTabRow } from '~/components/os-page'
+import { OS_SURFACE_CLASS } from '~/components/ui/floating/styles'
+import { StatusTag } from '~/components/ui/Pill'
+import { ApplicantDetailHeader } from '~/hiring/components/ApplicantDetailHeader'
+import { ReviewForm, scoredCount, type RubricSection } from '~/hiring/components/ReviewForm'
+import { loadNextReview } from '~/hiring/lib/next-review.server'
+import { useTabHref } from '~/hooks/useTabHref'
+import { skipClientOnlySearchChange } from '~/lib/should-revalidate'
 import { cn } from '~/lib/cn'
 import { Z } from '~/components/ui/z'
-import { data, useFetcher, useLoaderData, useRevalidator } from 'react-router';
+import { data, Link, useFetcher, useLoaderData, useRevalidator, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { useToast } from '~/components/ui/toast'
 import { changeReviewSubmission, type SubmissionAction } from '~/hiring/lib/review-submission'
-import { HelpCircle, X, Check } from 'lucide-react'
+import { ChevronRight, ClipboardList, FileText } from 'lucide-react'
 import { prisma } from '~/lib/db.server'
 import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { recordRouteVisit } from '~/lib/user-pages.server'
@@ -36,7 +41,6 @@ import { safeParseJsonString } from '~/forms/lib/forms-data'
 import type { Route } from './+types/reviewer.application.$id'
 import { ApplicationViewer } from '~/hiring/components/ApplicationViewer'
 import { loadContinuedInterestView } from '~/hiring/lib/continued-interest.server'
-import { DocEditor } from '~/components/doc'
 import { PresenceProvider } from '~/components/collab/PresenceProvider'
 import { PresenceBar } from '~/components/collab/PresenceBar'
 import { getEducationEngagement } from '~/education/lib/engagement.server'
@@ -44,10 +48,7 @@ import { EducationEngagementPanel } from '~/education/components/EducationEngage
 import { getHiringEventEngagement } from '~/hiring/lib/hiring-events.server'
 import { ApplicationEventsPanel } from '~/hiring/components/ApplicationEventsPanel'
 import { PriorApplicationsPanel } from '~/hiring/components/PriorApplicationsPanel'
-import { Radio } from '~/components/ui/Radio'
-import { Tooltip, InfoTip } from "~/components/ui/floating";
 import type { Question, RubricCriterion } from '~/types'
-import { TextArea } from "~/components/ui/TextArea"
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => [
@@ -60,6 +61,10 @@ export const meta: Route.MetaFunction = ({ data }) => {
   const user = data?.application?.user
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim()
   return [{ title: `${name || 'Application'} · Reviews · DALI OS` }]
+}
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, [])
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -199,13 +204,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     request,
   )
 
-  // Helper: resolve a domainApplication's effective Domain.
-  function daDomain(da: (typeof domainApplications)[number]) {
-    return da.domain ?? null
-  }
-  function daDomainId(da: (typeof domainApplications)[number]): string | null {
-    return da.domainId ?? null
-  }
 
   const presignedDomainApplications = await Promise.all(
     domainApplications.map(async (da: any) => {
@@ -270,10 +268,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   let review = existingReview
   if (!review) {
     const cycleReviewer = cycleReviewers.find((cr) =>
-      domainApplications.some((da) => daDomainId(da) === cr.domainId),
+      domainApplications.some((da) => da.domainId === cr.domainId),
     )
     const matchingDa = cycleReviewer
-      ? domainApplications.find((da) => daDomainId(da) === cycleReviewer.domainId)
+      ? domainApplications.find((da) => da.domainId === cycleReviewer.domainId)
       : null
     if (cycleReviewer && matchingDa) {
       review = await openReview({
@@ -287,6 +285,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   const userName = presenceUser?.name ?? fallbackName
+  const upNext = await loadNextReview({
+    userId: auth.user.sub,
+    cycleId,
+    applicationId: applicationBase.id,
+    domainIds: cycleReviewers.map((cr) => cr.domainId),
+  })
 
   const referenceLabels = await applicationReferenceLabels(application)
 
@@ -295,6 +299,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     referenceLabels: blind ? maskProse(referenceLabels, blind.mask) : referenceLabels,
     reviewer,
     existingReview: review,
+    upNext,
     educationEngagement: blind ? maskProse(educationEngagement, blind.mask) : educationEngagement,
     hiringEventEngagement,
     priorApplications,
@@ -391,14 +396,18 @@ export async function clientAction({ serverAction }: Route.ClientActionArgs) {
   return data({ saved: false }, { status: 500 })
 }
 
-const RECOMMENDATIONS = ['Strong Hire', 'Hire', 'Lean Hire', 'Lean No Hire', 'No Hire'] as const
-
 export default function ReviewerApplicationReview() {
+  const { application } = useLoaderData<typeof loader>()
+  return <ReviewerApplication key={application.id} />
+}
+
+function ReviewerApplication() {
   const tz = useUserTimeZone();
   const {
     application,
     reviewer,
     existingReview,
+    upNext,
     educationEngagement,
     hiringEventEngagement,
     priorApplications,
@@ -414,18 +423,20 @@ export default function ReviewerApplicationReview() {
   const saver = useFetcher<{ saved: boolean }>()
   const revalidator = useRevalidator()
   const toast = useToast()
-  const { pageTitle, bodyText, panel, popover, sectionTitle, heading, headingIcon } = useOsChrome()
+  const { tabHref } = useTabHref('view')
+  const [searchParams] = useSearchParams()
+  const onReview = searchParams.get('view') === 'review'
 
   const cycle = application.applicationCycle
   const formQuestions = (application.applicationFormVersion?.questions as unknown as Question[]) ?? []
 
   // Collect all rubric criteria: general form rubric + per-domain-application
   // rubrics. A domain rubric scores the challenge, so it's skipped without one.
-  const allCriteria: { sectionLabel: string; criteria: RubricCriterion[] }[] = []
+  const sections: RubricSection[] = []
   const generalRubricVersion = cycle.generalRubricVersion
   if (generalRubricVersion) {
     const criteria = generalRubricVersion.criteria as unknown as RubricCriterion[]
-    if (criteria.length > 0) allCriteria.push({ sectionLabel: 'General application', criteria })
+    if (criteria.length > 0) sections.push({ label: 'The whole application', criteria })
   }
   for (const da of cycle.hasChallenges ? application.domainApplications : []) {
     const dDomainId = (da as any).domainId ?? null
@@ -436,11 +447,10 @@ export default function ReviewerApplicationReview() {
     if (rv) {
       const criteria = rv.criteria as unknown as RubricCriterion[]
       if (criteria.length > 0) {
-        allCriteria.push({ sectionLabel: dDomain.displayName ?? dDomain.name, criteria })
+        sections.push({ label: dDomain.displayName ?? dDomain.name, criteria })
       }
     }
   }
-  const flatCriteria = allCriteria.flatMap((s) => s.criteria)
 
   const [scores, setScores] = useState<Record<string, number>>(
     (existingReview?.scores as Record<string, number>) ?? {}
@@ -456,7 +466,7 @@ export default function ReviewerApplicationReview() {
     existingReview?.updatedAt ? new Date(existingReview.updatedAt) : null,
   )
   const saveWaiters = useRef<((saved: boolean) => void)[]>([])
-  const [showRubric, setShowRubric] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const isFirstRender = useRef(true)
 
@@ -483,15 +493,16 @@ export default function ReviewerApplicationReview() {
 
   const isSubmitted = !!existingReview?.submittedAt
 
-  const changeSubmission = (action: SubmissionAction) => {
-    if (!existingReview) return
-    return changeReviewSubmission({
+  const changeSubmission = async (action: SubmissionAction) => {
+    if (!existingReview || submitting) return
+    setSubmitting(true)
+    await changeReviewSubmission({
       reviewId: existingReview.id,
       action,
       flushSave,
       revalidate: () => revalidator.revalidate(),
       onError: toast.error,
-    })
+    }).finally(() => setSubmitting(false))
   }
 
   // Auto-save scores, recommendation, and annotations on change.
@@ -510,6 +521,11 @@ export default function ReviewerApplicationReview() {
       saveWaiters.current.push(resolve)
       save()
     })
+
+  const { scored, total } = scoredCount(sections, scores)
+  const domainNames = application.domainApplications.flatMap((da: any) =>
+    da.domain ? [da.domain.displayName ?? da.domain.name] : [],
+  )
 
   // Build question label lookup from form + challenge versions
   const questionLabels: Record<string, string> = {}
@@ -532,20 +548,26 @@ export default function ReviewerApplicationReview() {
       photoUrl={presencePhotoUrl}
       subtitle={presenceSubtitle}
     >
-    <div className="flex flex-col gap-6 pb-12 touch:pb-24 relative">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <PageTitle>
-            {application.user.firstName} {application.user.lastName}
-          </PageTitle>
-          <p className={bodyText}>Review · {cycle.name}</p>
-        </div>
-        <PresenceBar />
-      </header>
+    <div className="flex flex-col gap-6 pb-12">
+      <ApplicantDetailHeader
+        name={`${application.user.firstName} ${application.user.lastName}`.trim()}
+        domainName={domainNames.join(' and ')}
+        cycleName={cycle.name}
+        status={cycle.statusUpdates?.[0]?.newStatus === 'UnderReview' && <StatusTag word="In review" />}
+        actions={<PresenceBar />}
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left: Application Content */}
-        <div className="lg:col-span-2 space-y-6">
+      <PageTabRow
+        label="Application"
+        className="lg:hidden"
+        tabs={[
+          { label: 'Answers', icon: FileText, href: tabHref(null), active: !onReview },
+          { label: 'Your review', icon: ClipboardList, href: tabHref('review'), active: onReview },
+        ]}
+      />
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div className={cn('space-y-6 lg:col-span-2', onReview && 'max-lg:hidden')}>
           <ApplicationViewer
             application={application}
             questionLabels={questionLabels}
@@ -567,224 +589,49 @@ export default function ReviewerApplicationReview() {
             applicationId={application.id}
             defaultOpen={false}
           />
-        </div>
-
-        {/* Right: Review Form. Pinned beside the application on wide screens,
-            scrolling on its own when it's taller than the window, so only the
-            application scrolls with the page. */}
-        <div className="space-y-6 lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto">
-          <div className={panel}>
-            <div className="px-6 pt-5 flex items-center justify-between gap-3">
-              <h2 className={sectionTitle}>Your review</h2>
-              {!existingReview && (
-                <p className="text-sm text-muted-foreground">Only assigned reviewers can save a review.</p>
+          {existingReview && (
+            <Link
+              to={tabHref('review')}
+              preventScrollReset={false}
+              className={cn(
+                'sticky bottom-4 flex min-h-[48px] items-center justify-between gap-3 px-5 text-sm font-semibold text-foreground lg:hidden',
+                OS_SURFACE_CLASS,
+                Z.sticky,
               )}
-              {existingReview && !isSubmitted && (
-                <SaveStatus
-                  state={saveState}
-                  onRetry={save}
-                  title={lastSaved ? `Saved at ${formatTimeOnly(lastSaved, tz)}` : undefined}
-                />
-              )}
-            </div>
-            <div className="px-6 pb-6 pt-4 space-y-6">
-
-              {/* Scoring */}
-              <div>
-                <h3 className={cn(heading, "mb-4")}>Scoring</h3>
-                {flatCriteria.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No rubric attached to this application.</p>
-                ) : (
-                  <div className="space-y-6">
-                    {allCriteria.map((section) => (
-                      <div key={section.sectionLabel}>
-                        {allCriteria.length > 1 && (
-                          <p className="text-xs text-muted-foreground mb-3">{section.sectionLabel}</p>
-                        )}
-                        <div className="space-y-4">
-                          {section.criteria.map((criterion) => (
-                            <div key={criterion.key}>
-                              <div className="flex justify-between items-center mb-1">
-                                <label className="text-sm font-medium text-foreground">{criterion.label}</label>
-                                <span className="text-xs font-semibold tabular-nums text-os-accent-ink bg-os-accent-ink/15 px-2 py-0.5 rounded-full">
-                                  {scores[criterion.key] ?? 0} / {criterion.maxScore}
-                                </span>
-                              </div>
-                              {criterion.description && (
-                                <p className="text-xs text-muted-foreground mb-1">{criterion.description}</p>
-                              )}
-                              <input
-                                type="range" min="0" max={criterion.maxScore}
-                                value={scores[criterion.key] ?? 0}
-                                onChange={(e) => setScores((prev) => ({ ...prev, [criterion.key]: parseInt(e.target.value) }))}
-                                // The track is painted here, not left to the
-                                // browser: accent up to the score, then a
-                                // visible gray, so it reads in both themes.
-                                style={{
-                                  background: `linear-gradient(to right, var(--color-os-accent) ${((scores[criterion.key] ?? 0) / criterion.maxScore) * 100}%, var(--color-os-container-hi) ${((scores[criterion.key] ?? 0) / criterion.maxScore) * 100}%)`,
-                                }}
-                                className="w-full h-2 rounded-full appearance-none cursor-pointer accent-[var(--color-os-accent)]"
-                              />
-                              <div className="flex justify-between text-xs text-muted-foreground mt-1"><span>0</span><span>{criterion.maxScore}</span></div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Feedback — collaborative editor */}
-              <div>
-                <h3 className={cn(heading, "mb-2")}>Internal feedback</h3>
-                <p className="text-xs text-muted-foreground mb-2">For other reviewers. The applicant never sees this.</p>
-                {existingReview && collabToken ? (
-                  <DocEditor
-                    features="notes"
-                    density="compact"
-                    editable={!isSubmitted}
-                    placeholder="Strengths, weaknesses, areas to probe in interview..."
-                    className={`rounded-lg border ${
-                      isSubmitted
-                        ? 'border-os-field-edge bg-os-field opacity-75'
-                        : 'border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-ring'
-                    }`}
-                    collab={{
-                      documentName: `review:${existingReview.id}:feedback`,
-                      token: collabToken,
-                      userName,
-                      userId: currentUserId,
-                    }}
-                  />
-                ) : (
-                  <TextArea
-                    rows={4}
-                    disabled
-                    placeholder="Save the review first to enable collaborative editing..."
-                  />
-                )}
-              </div>
-
-              {/* Rejection Rationale — collaborative editor */}
-              <div>
-                <h3 className={cn(heading, "mb-2")}>
-                  Rejection rationale <span className="font-normal normal-case tracking-normal">(optional)</span>
-                </h3>
-                {existingReview && collabToken ? (
-                  <DocEditor
-                    features="notes"
-                    density="compact"
-                    editable={!isSubmitted}
-                    placeholder="If we reject this candidate, what feedback should we provide?"
-                    className={`rounded-lg border ${
-                      isSubmitted
-                        ? 'border-os-field-edge bg-os-field opacity-75'
-                        : 'border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-ring'
-                    }`}
-                    collab={{
-                      documentName: `review:${existingReview.id}:rejectionRationale`,
-                      token: collabToken,
-                      userName,
-                      userId: currentUserId,
-                    }}
-                  />
-                ) : (
-                  <TextArea
-                    rows={3}
-                    disabled
-                    placeholder="Save the review first to enable collaborative editing..."
-                  />
-                )}
-              </div>
-
-              {/* Overall Recommendation */}
-              <div className="pt-4 border-t border-border">
-                <h3 className={cn(heading, "mb-3")}>
-                  Overall recommendation
-                  <InfoTip content="Your overall hiring signal. Strong Hire means bring them in, Strong No Hire means a clear pass. Used in delibs to compare reviewers." />
-                </h3>
-                <div className="space-y-2">
-                  {RECOMMENDATIONS.map((rec) => (
-                    <Radio
-                      key={rec}
-                      name="recommendation"
-                      value={rec}
-                      checked={overallRecommendation === rec}
-                      onChange={() => setOverallRecommendation(rec)}
-                      label={rec}
-                      className={`p-3 rounded-os-item transition-colors ${overallRecommendation === rec ? 'bg-os-accent-ink/15 text-foreground' : 'bg-popover hover:bg-os-hover'}`}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              {/* Submit */}
-              <div className="pt-4 space-y-2">
-                {!existingReview?.submittedAt ? (
-                  <>
-                    {existingReview && (
-                      <button
-                        onClick={() => changeSubmission('submit')}
-                        className={buttonClasses('primary', 'md', 'w-full')}
-                      >
-                        Submit review
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-center gap-2 py-3 rounded-os-item bg-os-well">
-                      <Check className="size-icon text-os-accent-ink" />
-                      <span className="text-sm font-medium text-foreground">Review submitted</span>
-                    </div>
-                    <button
-                      onClick={() => changeSubmission('unsubmit')}
-                      className={buttonClasses('secondary', 'md', 'w-full')}
-                    >
-                      Unsubmit and edit
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+            >
+              {isSubmitted
+                ? 'Your review, submitted'
+                : total > 0
+                  ? `Your review, ${scored} of ${total} scored`
+                  : 'Your review'}
+              <ChevronRight className="size-icon shrink-0" aria-hidden />
+            </Link>
+          )}
         </div>
-      </div>
 
-      {/* Floating rubric toggle */}
-      <div className={cn("fixed bottom-6 right-4 sm:bottom-8 sm:right-8 flex flex-col gap-4", Z.modal)}>
-        <Tooltip content="Scoring guide" placement="left">
-          <button
-            onClick={() => setShowRubric(!showRubric)}
-            aria-label="Scoring guide"
-            className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${showRubric ? 'bg-os-accent text-os-on-accent' : 'bg-card text-os-accent-ink hover:bg-muted'}`}
-          >
-            {showRubric ? <X className="size-icon-xl" /> : <HelpCircle className="size-icon-xl" />}
-          </button>
-        </Tooltip>
+        <ReviewForm
+          className={cn(!onReview && 'max-lg:hidden')}
+          reviewId={existingReview?.id ?? null}
+          submittedAt={existingReview?.submittedAt ?? null}
+          sections={sections}
+          scores={scores}
+          onScore={(key, score) => setScores((prev) => ({ ...prev, [key]: score }))}
+          recommendation={overallRecommendation}
+          onRecommend={setOverallRecommendation}
+          save={{
+            state: saveState,
+            title: lastSaved ? `Saved at ${formatTimeOnly(lastSaved, tz)}` : undefined,
+            onRetry: save,
+          }}
+          submission={{
+            pending: submitting,
+            submit: () => void changeSubmission('submit'),
+            unsubmit: () => void changeSubmission('unsubmit'),
+          }}
+          upNext={upNext}
+          collab={{ token: collabToken, userName, userId: currentUserId }}
+        />
       </div>
-
-      {showRubric && (
-        <div className={cn(popover, "fixed bottom-20 right-4 sm:bottom-24 sm:right-8 w-80 max-w-[calc(100vw-2rem)] overflow-hidden", Z.modal)}>
-          <div className="px-4 pt-4 pb-2">
-            <h3 className={heading}><HelpCircle className={headingIcon} />Scoring guide</h3>
-          </div>
-          <ul className="divide-y divide-border max-h-[50vh] overflow-y-auto">
-            {flatCriteria.length === 0 ? (
-              <li className="p-4 text-sm text-muted-foreground">No rubric attached.</li>
-            ) : flatCriteria.map((c) => (
-              <li key={c.key} className="p-4">
-                <div className="flex justify-between items-start mb-1">
-                  <h4 className="font-bold text-foreground">{c.label}</h4>
-                  <span className="text-xs font-semibold tabular-nums text-os-accent-ink bg-os-accent-ink/15 px-2 py-0.5 rounded-full">Max {c.maxScore}</span>
-                </div>
-                {c.description && <p className="text-xs text-muted-foreground">{c.description}</p>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
     </PresenceProvider>
   )

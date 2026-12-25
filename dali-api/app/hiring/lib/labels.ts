@@ -63,6 +63,9 @@ export const STAGE_LABELS: Record<string, string> = {
   Released: "Released",
 };
 
+/** The stored values. Show them with `recommendationLabel`. */
+export const RECOMMENDATIONS = ["Strong Hire", "Hire", "Lean Hire", "Lean No Hire", "No Hire"] as const;
+
 /** A reviewer's opinion, shown as a plain tag without a dot. */
 export function recommendationLabel(recommendation: string): string {
   return recommendation.charAt(0) + recommendation.slice(1).toLowerCase();

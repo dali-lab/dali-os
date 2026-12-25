@@ -39,7 +39,16 @@ const page = {
   presencePhotoUrl: null,
   presenceSubtitle: null,
   referenceLabels: {},
+  upNext: { left: 0, next: null },
 };
+
+const rubric = (...labels: string[]) => ({
+  ...page.application,
+  applicationCycle: {
+    ...page.application.applicationCycle,
+    generalRubricVersion: { criteria: labels.map((label) => ({ key: label, label, maxScore: 5 })) },
+  },
+});
 
 let answerSave: (outcome: { saved: boolean } | Error) => void;
 let saves = 0;
@@ -70,7 +79,11 @@ async function open(over: Record<string, unknown> = {}) {
 const tick = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 const status = (el: HTMLElement) => el.querySelector("[data-save-state]")?.getAttribute("data-save-state");
 const pick = (el: HTMLElement, value: string) =>
-  act(async () => el.querySelector<HTMLInputElement>(`input[value="${value}"]`)!.click());
+  act(async () => choice(el, value).click());
+const choice = (el: HTMLElement, label: string, group = "Recommendation") =>
+  [...el.querySelectorAll<HTMLButtonElement>(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)].find(
+    (b) => b.textContent === label,
+  )!;
 const press = (el: HTMLElement, label: string) =>
   act(async () => [...el.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
 const answer = async (outcome: { saved: boolean } | Error) => {
@@ -110,7 +123,7 @@ describe("what a reviewer is told about saving", () => {
     await tick(1000);
     await answer(outcome);
     expect(status(el)).toBe("error");
-    expect(el.querySelector<HTMLInputElement>('input[value="Hire"]')!.checked).toBe(true);
+    expect(choice(el, "Hire").getAttribute("aria-checked")).toBe("true");
     await press(el, "Try again");
     await answer({ saved: true });
     expect([saves, status(el)]).toEqual([2, "saved"]);
@@ -120,7 +133,7 @@ describe("what a reviewer is told about saving", () => {
     const el = await open();
     await pick(el, "Hire");
     await tick(1000);
-    await pick(el, "No Hire");
+    await pick(el, "No hire");
     await answer({ saved: true });
     expect(status(el)).toBe("saving");
   });
@@ -142,5 +155,52 @@ describe("what a reviewer is told about saving", () => {
     await tick(5000);
     expect([saves, status(el)]).toEqual([0, undefined]);
     expect(el.textContent).toContain("Only assigned reviewers can save a review.");
+  });
+});
+
+describe("scoring", () => {
+  it("tells a zero from a score that was never given", async () => {
+    const el = await open({ application: rubric("Craft", "Voice") });
+    expect(el.textContent).toContain("0 of 2 scored");
+    expect(el.querySelectorAll('[aria-label="Craft"] [aria-checked="true"]')).toHaveLength(0);
+    await act(async () => choice(el, "0", "Craft").click());
+    expect(el.textContent).toContain("1 of 2 scored");
+    expect(choice(el, "0", "Craft").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("can't be done by someone who isn't assigned", async () => {
+    const el = await open({ application: rubric("Craft"), existingReview: null });
+    expect(choice(el, "3", "Craft").disabled).toBe(true);
+    expect(el.textContent).not.toContain("Submit review");
+  });
+});
+
+describe("after submitting", () => {
+  const submitted = {
+    ...page.existingReview,
+    submittedAt: "2026-10-01T20:10:00Z",
+    scores: { Craft: 4 },
+    overallRecommendation: "Lean Hire",
+  };
+
+  it("shows what was sent, read only, and the next review", async () => {
+    const el = await open({
+      application: rubric("Craft"),
+      existingReview: submitted,
+      upNext: { left: 4, next: { applicationId: "app-2", name: "Applicant 2" } },
+    });
+    expect(el.querySelector("[role=radio]")).toBeNull();
+    expect(el.textContent).toContain("Submitted Thu, Oct 1, 4:10 PM");
+    expect(el.textContent).toContain("Craft4");
+    expect(el.textContent).toContain("Lean hire");
+    expect(el.textContent).toContain("4 reviews left");
+    const next = [...el.querySelectorAll("a")].find((a) => a.textContent === "Next: Applicant 2");
+    expect(next?.getAttribute("href")).toBe("/hiring/reviewer/application/app-2");
+  });
+
+  it("says when that was the last one", async () => {
+    const el = await open({ existingReview: submitted });
+    expect(el.textContent).toContain("That was your last review.");
+    expect(el.textContent).toContain("Back to My work");
   });
 });

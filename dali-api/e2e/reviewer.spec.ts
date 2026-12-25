@@ -74,16 +74,16 @@ test.describe.serial('reviewer workflow', () => {
       await expect(page.getByRole('heading', { name: 'Your review' })).toBeVisible({ timeout: 10_000 });
 
       // Engineering rubric criteria from seed data
-      await expect(page.getByText('Technical Depth')).toBeVisible();
-      await expect(page.getByText('Problem Solving')).toBeVisible();
+      await expect(page.getByRole('radiogroup', { name: 'Technical Depth' })).toBeVisible();
+      await expect(page.getByRole('radiogroup', { name: 'Problem Solving' })).toBeVisible();
 
       // Recommendation options
-      await expect(page.getByText('Strong Hire')).toBeVisible();
-      await expect(page.getByText('No Hire', { exact: true })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'Strong hire', exact: true })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'No hire', exact: true })).toBeVisible();
 
       // Collaborative notes sections on the review panel.
-      await expect(page.getByRole('heading', { name: 'Internal feedback' })).toBeVisible();
-      await expect(page.getByRole('heading', { name: /Rejection rationale/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Feedback for the team' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Reason, if we say no/ })).toBeVisible();
     });
   });
 

@@ -33,13 +33,13 @@ function interview(jointNotes: Data["jointNotes"]): Data {
 let root: Root;
 let host: HTMLDivElement;
 
-async function mount(data: Data, variant?: "full" | "compact") {
+async function mount(data: Data) {
   docEditorProps.length = 0;
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () => {
-    root.render(createElement(InterviewNotesCard, { interview: data, variant }));
+    root.render(createElement(InterviewNotesCard, { interview: data }));
   });
 }
 
@@ -49,32 +49,43 @@ afterEach(() => {
 });
 
 describe("InterviewNotesCard joint notes", () => {
-  for (const variant of ["full", "compact"] as const) {
-    it(`renders the doc read-only in the notes preset (${variant})`, async () => {
-      await mount(interview({ blocks: [toggleHeading], updatedAt: null }), variant);
+  it("renders the doc read-only in the notes preset", async () => {
+    await mount(interview({ blocks: [toggleHeading], updatedAt: null }));
 
-      expect(host.querySelectorAll("[data-testid=doc]")).toHaveLength(1);
-      expect(docEditorProps[0]).toMatchObject({
-        features: "notes",
-        editable: false,
-        initialContent: [toggleHeading],
-      });
+    expect(host.querySelectorAll("[data-testid=doc]")).toHaveLength(1);
+    expect(docEditorProps[0]).toMatchObject({
+      features: "notes",
+      editable: false,
+      initialContent: [toggleHeading],
     });
-  }
+  });
+
+  it("says where it is, who ran it and what they recommend", async () => {
+    await mount({
+      ...interview(null),
+      room: { name: "Pod Appa" },
+      recommendation: "Lean Hire",
+      recommendationNotes: "Ask about the second project",
+      interviewers: [{ id: "a1", name: "Rae One", role: "InDomain", domainName: "Design", notes: "Calm under pressure" }],
+    });
+    for (const text of ["Pod Appa", "Rae One (Design)", "Lean hire", "Ask about the second project", "Calm under pressure"]) {
+      expect(host.textContent).toContain(text);
+    }
+  });
 
   it("shows the empty state for a doc with no content", async () => {
     await mount(interview({ blocks: [emptyParagraph], updatedAt: "2026-10-10T15:00:00Z" }));
 
     expect(host.querySelector("[data-testid=doc]")).toBeNull();
-    expect(host.textContent).toContain("No notes yet.");
+    expect(host.textContent).toContain("No interview notes yet.");
     expect(host.textContent).not.toContain("Last edit");
   });
 
   it("shows the empty state when there are no joint notes", async () => {
-    await mount(interview(null), "compact");
+    await mount(interview(null));
 
     expect(host.querySelector("[data-testid=doc]")).toBeNull();
-    expect(host.textContent).toContain("No interview notes.");
+    expect(host.textContent).toContain("No interview notes yet.");
   });
 
   it("shows the last edit time under the notes", async () => {

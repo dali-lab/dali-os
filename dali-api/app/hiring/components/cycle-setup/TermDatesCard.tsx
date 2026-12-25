@@ -53,7 +53,7 @@ export function TermDatesCard({
   /** Cycles whose decisions go out by email. */
   showRespondBy?: boolean;
 }) {
-  const { panel, panelPad, sectionTitle, bodyText, fieldLabel } = useOsChrome();
+  const { panel, panelPad, sectionTitle, fieldLabel } = useOsChrome();
   const fetcher = useFetcher<{ error?: string }>();
   const saving = fetcher.state !== "idle";
   const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, saving);

@@ -48,7 +48,7 @@ describe("Segmented in a form", () => {
   it("tiles look fills the picked option and skip the sliding thumb", () => {
     const tiles = form({ look: "tiles", defaultValue: "Present" });
     expect(radios(tiles)[0].className).toContain("bg-foreground text-background");
-    expect(radios(tiles)[0].className).toContain("h-7 w-7");
+    expect(radios(tiles)[0].className).toContain("h-7 min-w-7");
   });
 
   it("moves the pick with arrow keys, skipping disabled options, and roves tabindex", () => {

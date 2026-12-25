@@ -165,7 +165,6 @@ export type DecisionListContext = {
 };
 
 export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; decisions: PendingDecisionsState; ctx: DecisionListContext }) {
-  const os = useOsChrome();
   const dialog = useDialog();
   const {
     pendingDecisions, releasing, releasingAll, setReleasingAll, finalizing,

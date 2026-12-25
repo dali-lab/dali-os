@@ -1,9 +1,9 @@
-import { Fragment, useState, useRef, useCallback, useEffect, useMemo } from 'react'
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { Z } from '~/components/ui/z'
 import { Button } from '~/components/ui/Button'
 import { autoUpdate, flip, FloatingPortal, offset, shift, useFloating } from '@floating-ui/react'
 import { cn } from '~/lib/cn'
-import { X } from 'lucide-react'
+import { Lock, X } from 'lucide-react'
 import type { Question } from '~/types'
 import { DocEditor } from '~/components/doc'
 import { useDialog } from '~/components/ui/dialog'
@@ -13,11 +13,9 @@ import { visibleQuestions } from '~/forms/lib/form-logic'
 import { AnswerDisplay } from '~/hiring/components/ApplicationAnswers'
 import { TextArea } from "~/components/ui/TextArea"
 import { useMediaQuery } from '~/hooks/useIsMobile'
-import {
-  PANEL_CARD as CARD,
-  PANEL_HEADER as CARD_HEADER,
-  PANEL_TITLE as CARD_TITLE,
-} from '~/components/ApplicantPanel'
+import { PANEL_CARD } from '~/components/ApplicantPanel'
+import { SectionHeading } from '~/components/SectionHeading'
+import { HIDDEN_ANSWER } from '~/hiring/lib/blind-answers'
 import { IconButton } from "~/components/ui/IconButton";
 
 const NON_ANNOTATABLE_TYPES: ReadonlyArray<Question['type']> = [
@@ -315,7 +313,7 @@ function AnnotatableField({
   return (
     <div ref={containerRef} className="relative">
       <div onMouseUp={captureSelection}
-        className="text-base text-foreground whitespace-pre-wrap leading-relaxed select-text cursor-text">
+        className="text-sm text-foreground whitespace-pre-wrap leading-relaxed select-text cursor-text">
         {renderAnnotatedText(value, fieldKey, annotations, handleAnnotationClick,
           popover && !popover.annotationId ? { start: popover.start, end: popover.end, color: pendingColor } : undefined)}
       </div>
@@ -441,6 +439,98 @@ export function answerEntries(
   ]
 }
 
+type AnswerEntry = [key: string, value: unknown]
+
+const WRITTEN_TYPES: ReadonlyArray<Question['type']> = ['textarea', 'skills_rating']
+const SHORT_ANSWER_MAX = 80
+
+/** Facts sit two to a row; anything that reads as a paragraph gets the full width. */
+export function isWrittenAnswer(question: Question | undefined, value: unknown): boolean {
+  if (!question) return true
+  if (question.type === 'text') return answerText(value).length > SHORT_ANSWER_MAX
+  return WRITTEN_TYPES.includes(question.type)
+}
+
+const listOf = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
+
+function AnswerSection({
+  title,
+  hint,
+  description,
+  descriptionKey,
+  entries,
+  questions,
+  questionLabels = {},
+  referenceLabels,
+  fieldKeyPrefix = '',
+  columns = false,
+  fieldProps,
+}: {
+  title: string
+  hint?: string
+  description?: unknown
+  descriptionKey?: string
+  entries: AnswerEntry[]
+  questions: Record<string, Question>
+  questionLabels?: Record<string, string>
+  referenceLabels?: Record<string, string>
+  fieldKeyPrefix?: string
+  columns?: boolean
+  fieldProps: Omit<AnnotatableFieldProps, 'fieldKey' | 'value'>
+}) {
+  const labelOf = (key: string) => questions[key]?.data.label ?? questionLabels[key] ?? key
+  const hidden = entries.filter(([, value]) => value === HIDDEN_ANSWER).map(([key]) => labelOf(key))
+  const shown = entries.filter(([, value]) => value !== HIDDEN_ANSWER)
+  const hasIntro = !isEmptyBlocks(description)
+  return (
+    <section className="flex flex-col gap-2">
+      <SectionHeading title={title} hint={hint} />
+      {(hasIntro || entries.length > 0) && (
+        <div className={cn(PANEL_CARD, 'flex flex-col gap-5 p-5')}>
+          {hasIntro && (
+            <DocEditor
+              key={descriptionKey}
+              features="notes"
+              density="compact"
+              editable={false}
+              initialContent={description}
+            />
+          )}
+          {hidden.length > 0 && (
+            <p className="flex items-start gap-2 rounded-lg bg-os-well px-3 py-2 text-sm text-muted-foreground">
+              <Lock className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
+              {listOf.format(hidden)} {hidden.length === 1 ? 'is' : 'are'} hidden while you review.
+            </p>
+          )}
+          {shown.length > 0 && (
+            <div className={cn('grid grid-cols-1 gap-x-8 gap-y-5', columns && 'sm:grid-cols-2')}>
+              {shown.map(([key, value]) => {
+                const question = questions[key]
+                return (
+                  <div key={key} className="min-w-0 [overflow-wrap:anywhere]">
+                    <h3 className="mb-0.5 text-xs font-normal text-muted-foreground">{labelOf(key)}</h3>
+                    {value == null || value === '' ? (
+                      <span className="text-sm text-muted-foreground">{BLANK_ANSWER}</span>
+                    ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
+                      <AnswerDisplay question={question} answer={answerShown(question, value, referenceLabels)} />
+                    ) : (
+                      <AnnotatableField
+                        fieldKey={`${fieldKeyPrefix}${key}`}
+                        value={answerShown(question, value, referenceLabels)}
+                        {...fieldProps}
+                      />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function ApplicationViewer({ application, questionLabels, referenceLabels, initialAnnotations, onAnnotationsChange, readOnly = false }: ApplicationViewerProps) {
   const [annotations, setAnnotations] = useState<Annotation[]>((initialAnnotations as Annotation[]) ?? [])
 
@@ -476,139 +566,64 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
 
   const fieldProps = { annotations, onAddAnnotation: addAnnotation, onUpdateAnnotation: updateAnnotation, onDeleteAnnotation: deleteAnnotation, readOnly }
 
-  const generalQuestions =
-    (application.generalChallengeVersion?.questions as unknown as Question[] | undefined) ?? []
-  const generalQuestionsByKey = buildQuestionMap(generalQuestions)
+  const questionsOf = (version: { questions: unknown } | null | undefined) =>
+    (version?.questions as unknown as Question[] | undefined) ?? []
+  const answersOf = (answers: unknown) => (answers ?? {}) as Record<string, unknown>
+
+  const general = application.generalChallengeVersion
+  const generalQuestions = buildQuestionMap(questionsOf(general))
+  const generalEntries = answerEntries(questionsOf(general), answersOf(application.answers))
+  const written = generalEntries.filter(([key, value]) => isWrittenAnswer(generalQuestions[key], value))
+  const facts = generalEntries.filter((entry) => !written.includes(entry))
+  const shared = { questionLabels, referenceLabels, fieldProps }
 
   return (
     <div className="space-y-6">
-      {/* General answers */}
-      <div className={CARD}>
-        <div className={CARD_HEADER}>
-          <h2 className={CARD_TITLE}>General information</h2>
-        </div>
-        <div className="px-6 pb-6 pt-3 space-y-6">
-          {!isEmptyBlocks(application.generalChallengeVersion?.description) && (
-            <div className="rounded-os-item bg-popover px-4 py-3 border border-border">
-              <DocEditor
-                key={application.generalChallengeVersion?.id ?? 'general'}
-                features="notes"
-                density="compact"
-                editable={false}
-                initialContent={application.generalChallengeVersion!.description}
-              />
-            </div>
-          )}
-          {answerEntries(generalQuestions, (application.answers ?? {}) as Record<string, unknown>).map(([key, value]) => {
-            const question = generalQuestionsByKey[key]
-            const label = question?.data.label ?? questionLabels[key] ?? key
-            return (
-              <div key={key}>
-                <h3 className="text-sm font-medium text-muted-foreground mb-1.5">{label}</h3>
-                {value == null || value === '' ? (
-                  <span className="text-muted-foreground">{BLANK_ANSWER}</span>
-                ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                  <AnswerDisplay question={question} answer={answerShown(question, value, referenceLabels)} />
-                ) : (
-                  <AnnotatableField fieldKey={key} value={answerShown(question, value, referenceLabels)} {...fieldProps} />
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </div>
+      {(facts.length > 0 || !isEmptyBlocks(general?.description)) && (
+        <AnswerSection
+          title="About the applicant"
+          description={general?.description}
+          descriptionKey={general?.id ?? 'general'}
+          entries={facts}
+          questions={generalQuestions}
+          columns
+          {...shared}
+        />
+      )}
+      {written.length > 0 && (
+        <AnswerSection title="Written answers" entries={written} questions={generalQuestions} {...shared} />
+      )}
 
-      {/* Domain challenge answers */}
-      {application.domainApplications.map((dapp) => {
+      {application.domainApplications.flatMap((dapp) => {
         const cv = dapp.challengeVersion
-        const directDomain = dapp.domain
-        const domainName = cv?.domain?.displayName ?? cv?.domain?.name ?? directDomain?.displayName ?? directDomain?.name ?? 'Domain'
+        const domain = cv?.domain ?? dapp.domain
+        const domainName = domain?.displayName ?? domain?.name ?? 'Domain'
         const ci = dapp.continuedInterest
-        const ciQuestions = (ci?.questions as unknown as Question[] | undefined) ?? []
-        const ciQuestionsByKey = buildQuestionMap(ciQuestions)
-        // Below the application it was filed on top of.
-        const continuedInterestCard = ci && (
-          <div key={`${dapp.id}:continued`} className={CARD}>
-            <div className={CARD_HEADER}>
-              <h2 className={CARD_TITLE}>{domainName} continued interest</h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                Reusing the application waitlisted in {ci.fromCycleName}.
-              </p>
-            </div>
-            <div className="px-6 pb-6 pt-3 space-y-6">
-              {answerEntries(ciQuestions, (ci.answers ?? {}) as Record<string, unknown>).map(([key, value]) => {
-                const question = ciQuestionsByKey[key]
-                return (
-                  <div key={key}>
-                    <h3 className="text-sm font-medium text-muted-foreground mb-1.5">{question?.data.label ?? key}</h3>
-                    {value == null || value === '' ? (
-                      <span className="text-muted-foreground">{BLANK_ANSWER}</span>
-                    ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                      <AnswerDisplay question={question} answer={answerShown(question, value, referenceLabels)} />
-                    ) : (
-                      <AnnotatableField fieldKey={`${dapp.id}:continued:${key}`} value={answerShown(question, value, referenceLabels)} {...fieldProps} />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )
-        if (!cv) {
-          // Fellowship domain selection — no challenge content to render.
-          return (
-            <Fragment key={dapp.id}>
-              <div className={CARD}>
-                <div className={cn(CARD_HEADER, 'pb-5')}>
-                  <h2 className={CARD_TITLE}>{domainName}</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Target domain. This cycle has no challenge.</p>
-                </div>
-              </div>
-              {continuedInterestCard}
-            </Fragment>
-          )
-        }
-        const challengeQuestions = (cv.questions as unknown as Question[] | undefined) ?? []
-        const challengeQuestionsByKey = buildQuestionMap(challengeQuestions)
-        return (
-          <Fragment key={dapp.id}>
-          <div className={CARD}>
-            <div className={CARD_HEADER}>
-              <h2 className={CARD_TITLE}>{domainName} challenge</h2>
-            </div>
-            <div className="px-6 pb-6 pt-3 space-y-6">
-              {!isEmptyBlocks(cv.description) && (
-                <div className="rounded-os-item bg-popover px-4 py-3 border border-border">
-                  <DocEditor
-                    key={dapp.id}
-                    features="notes"
-                    density="compact"
-                    editable={false}
-                    initialContent={cv.description}
-                  />
-                </div>
-              )}
-              {answerEntries(challengeQuestions, (dapp.answers ?? {}) as Record<string, unknown>).map(([key, value]) => {
-                const question = challengeQuestionsByKey[key]
-                const label = question?.data.label ?? questionLabels[key] ?? key
-                return (
-                  <div key={key}>
-                    <h3 className="text-sm font-medium text-muted-foreground mb-1.5">{label}</h3>
-                    {value == null || value === '' ? (
-                      <span className="text-muted-foreground">{BLANK_ANSWER}</span>
-                    ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                      <AnswerDisplay question={question} answer={answerShown(question, value, referenceLabels)} />
-                    ) : (
-                      <AnnotatableField fieldKey={`${dapp.id}:${key}`} value={answerShown(question, value, referenceLabels)} {...fieldProps} />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-          {continuedInterestCard}
-          </Fragment>
-        )
+        return [
+          <AnswerSection
+            key={dapp.id}
+            title={cv ? `${domainName} challenge` : domainName}
+            hint={cv ? undefined : 'This cycle has no challenge.'}
+            description={cv?.description}
+            descriptionKey={dapp.id}
+            entries={cv ? answerEntries(questionsOf(cv), answersOf(dapp.answers)) : []}
+            questions={buildQuestionMap(questionsOf(cv))}
+            fieldKeyPrefix={`${dapp.id}:`}
+            {...shared}
+          />,
+          ci && (
+            <AnswerSection
+              key={`${dapp.id}:continued`}
+              title={`${domainName} continued interest`}
+              hint={`Reusing the application waitlisted in ${ci.fromCycleName}.`}
+              entries={answerEntries(questionsOf(ci), answersOf(ci.answers))}
+              questions={buildQuestionMap(questionsOf(ci))}
+              fieldKeyPrefix={`${dapp.id}:continued:`}
+              referenceLabels={referenceLabels}
+              fieldProps={fieldProps}
+            />
+          ),
+        ]
       })}
     </div>
   )
