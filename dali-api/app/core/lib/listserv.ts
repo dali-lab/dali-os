@@ -2,6 +2,9 @@ import type { StatusMeaning } from "~/lib/status-meaning";
 import { z } from "zod";
 import { getZonedYMD, APPLICATION_TZ } from "~/lib/timezone";
 
+export const LISTSERV_PATH = "/core/communications/listserv";
+export const LISTSERV_SETTINGS_PATH = `${LISTSERV_PATH}?tab=settings`;
+
 // Client-safe: the listserv page and its server module share these.
 
 export type ListservStatus = "Submitted" | "ChangesRequested" | "Approved" | "Sent";

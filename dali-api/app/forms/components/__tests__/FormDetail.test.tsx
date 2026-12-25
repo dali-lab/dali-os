@@ -60,6 +60,7 @@ function loaderData(overrides: Record<string, unknown> = {}) {
       opensAt: null,
       closesAt: null,
       folderPageId: null,
+      rankedChoiceBlocks: [],
       draft: null,
       versions: [
         {
@@ -505,12 +506,43 @@ describe("FormDetail", () => {
 
     it("moves settings, QR code and Unpublish into the overflow", async () => {
       await mount(published());
-      expect(await overflow()).toEqual(["Copy link", "QR code", "Form settings", "Unpublish"]);
+      expect(await overflow()).toEqual(["Copy link", "QR code", "Settings", "Unpublish"]);
     });
 
     it("offers no QR code or Unpublish before publishing", async () => {
       await mount(loaderData());
-      expect(await overflow()).toEqual(["Copy link", "Form settings"]);
+      expect(await overflow()).toEqual(["Copy link", "Settings"]);
+    });
+
+    it("opens settings on the page, in place of the questions", async () => {
+      await mount(loaderData());
+      await click(container.querySelector("a[aria-label='Settings']"));
+      expect(container.querySelector("[data-testid=search]")!.textContent).toBe("?view=settings");
+      const settings = container.querySelector<HTMLElement>("section[aria-label='Form settings']")!;
+      expect(settings.textContent).toContain("One response per member");
+      expect(container.querySelector("h4")!.closest("[hidden]")).not.toBeNull();
+      await click([...container.querySelectorAll("nav[aria-label='Form view'] a")][0]);
+      expect(container.querySelector("section[aria-label='Form settings']")).toBeNull();
+      expect(container.querySelector("h4")!.closest("[hidden]")).toBeNull();
+    });
+
+    it("keeps the draft editor and its edits while settings are open", async () => {
+      const data = loaderData();
+      data.form.draft = { questions: [question], description: null } as never;
+      await mount(data);
+      await click(container.querySelector("[aria-label='Edit question']"));
+      const editor = () => [...container.querySelectorAll<HTMLInputElement>("input")].find((i) => i.value.startsWith("Name"))!;
+      const before = editor();
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(before, "Name you go by");
+        before.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await click(container.querySelector("a[aria-label='Settings']"));
+      expect(editor().closest("[hidden]")).not.toBeNull();
+      await click([...container.querySelectorAll("nav[aria-label='Form view'] a")][0]);
+      expect(editor()).toBe(before);
+      expect(editor().value).toBe("Name you go by");
+      expect(editor().closest("[hidden]")).toBeNull();
     });
 
     it("adds Discard draft to the overflow when a draft exists", async () => {

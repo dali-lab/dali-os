@@ -221,11 +221,11 @@ describe("level up", () => {
 });
 
 describe("settings", () => {
-  const tabNames = (el: HTMLElement) => [...el.querySelectorAll("[role='tab']")].map((t) => t.textContent?.replace(/\d+$/, ""));
-  const settingsTab = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[role='tab']")].find((t) => t.textContent === "Settings")!;
+  const tabNames = (el: HTMLElement) => [...el.querySelectorAll("[role='tab']")].map((t) => t.getAttribute("aria-label") ?? t.textContent?.replace(/\d+$/, ""));
+  const settingsTab = (el: HTMLElement) => el.querySelector<HTMLElement>("[role='tab'][aria-label='Settings']")!;
   const menuRow = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-menu-row='settings']");
 
-  it("is the last tab, in place of the responses, with the lock", async () => {
+  it("is the tab at the end of the row, in place of the responses, with the lock", async () => {
     const el = await mount(data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Group" } } as never }));
     expect(tabNames(el)).toEqual(["Responded", "Missing", "Settings"]);
     expect(el.querySelector('[data-testid="settings"]')).toBeNull();

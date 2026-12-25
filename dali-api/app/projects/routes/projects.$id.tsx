@@ -221,15 +221,13 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
 
       <PageTabRow
         label="Project sections"
-        tabs={[
-          ...OS_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
-            label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
-            icon: OS_TAB_ICONS[t],
-            active: !settingsOpen && tab === t,
-            onClick: () => setTab(t),
-          })),
-          ...(canViewScope ? [{ label: "Settings", icon: Settings, active: settingsOpen, onClick: () => setTab("settings") }] : []),
-        ]}
+        tabs={OS_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
+          label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
+          icon: OS_TAB_ICONS[t],
+          active: !settingsOpen && tab === t,
+          onClick: () => setTab(t),
+        }))}
+        settings={canViewScope && { active: settingsOpen, onClick: () => setTab("settings") }}
       />
 
       {/* Page-level action errors — above the tab content so a failed save

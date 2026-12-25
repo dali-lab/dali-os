@@ -59,7 +59,7 @@ If some projects collect bids on a separate form, such as an engineering bid for
 
 ## Form settings
 
-On a form's page, the **Settings** tab holds the form's settings for that term. It is also in the ⋯ menu.
+On a form's page, the gear at the right end of the tab row opens **Settings**, which holds the form's settings for that term. It is also in the ⋯ menu.
 
 - **Form** changes which form the term collects with. Responses already in keep the old form's questions. Members who haven't responded get the new form.
 - **Close date** moves or clears the close date while the form is open, without closing it.

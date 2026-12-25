@@ -47,7 +47,7 @@ When Core finalizes staffing for a project with **Create team email group** tick
 
 ## Project settings
 
-Core and staffing leads see a **Settings** tab at the end of the tab row. It is also in the ⋯ menu. Staffing leads can read it, but only Core can change it, save a template or delete the project. It holds:
+Core and staffing leads see a gear at the right end of the tab row, which opens **Settings**. It is also in the ⋯ menu. Staffing leads can read it, but only Core can change it, save a template or delete the project. It holds:
 
 - **Status**: Active, Paused or Archived.
 - **Visibility**: a private project is left out of project dropdowns on forms. It is still listed on the hub and in search, and its team still sees it.

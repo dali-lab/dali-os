@@ -9,7 +9,7 @@ import { ContactsTab } from "../components/org/ContactsTab";
 import { ProjectsTab } from "../components/org/ProjectsTab";
 import {
   ORG_TAB_LABELS,
-  ORG_TAB_VALUES,
+  ORG_SECTIONS,
   isOrgTab,
   type OrgTab,
 } from "../components/org/org-tabs";
@@ -26,7 +26,6 @@ const ORG_TAB_ICONS = {
   applications: Kanban,
   projects: FolderKanban,
   finance: Wallet,
-  settings: Settings,
 } as const;
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -192,12 +191,13 @@ export default function PartnerOrgDetail() {
 
       <PageTabRow
         label="Organization sections"
-        tabs={ORG_TAB_VALUES.map((t) => ({
+        tabs={ORG_SECTIONS.map((t) => ({
           label: ORG_TAB_LABELS[t],
           icon: ORG_TAB_ICONS[t],
           active: tab === t,
           onClick: () => setTab(t),
         }))}
+        settings={{ active: tab === "settings", onClick: () => setTab("settings") }}
       />
 
       {error && (

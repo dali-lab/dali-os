@@ -241,10 +241,8 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
                 ...(config.hasMissing && missingCount !== null
                   ? [{ label: "Missing", icon: CircleDashed, count: missingCount, active: view === "missing", onClick: () => setView("missing") }]
                   : []),
-                ...(canManage
-                  ? [{ label: "Settings", icon: Settings, active: view === "settings", onClick: () => setView("settings") }]
-                  : []),
               ]}
+              settings={canManage && { active: view === "settings", onClick: () => setView("settings") }}
             />
           )}
           {view === "settings" ? (

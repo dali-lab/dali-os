@@ -81,9 +81,9 @@ test.describe('partner CRM settings (Core)', () => {
     await expect(page.locator('input[name="staleDays"]')).toHaveValue(next);
   });
 
-  test('opens settings from the last tab, and an old link lands there', async ({ page }) => {
+  test('opens settings from the tab at the end of the row, and an old link lands there', async ({ page }) => {
     await page.goto('/core/partners');
-    await page.getByRole('navigation', { name: 'Partners' }).getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').click();
     await expect(page).toHaveURL(/\/core\/partners\/settings$/);
     await expect(page.getByRole('heading', { name: 'Maintenance prices' })).toBeVisible();
 

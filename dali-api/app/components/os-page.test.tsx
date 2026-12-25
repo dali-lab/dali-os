@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act } from "react";
 import { Download, List, Plus, Search, LayoutGrid } from "lucide-react";
+import { MemoryRouter } from "react-router";
 import { renderDom, click, typeInto } from "~/test-utils/render";
 import { Modal } from "./Modal";
 import {
@@ -42,7 +43,7 @@ function mockWidths(widths = WIDTHS) {
     const slot = this.dataset.slot;
     const density = this.closest("[data-density]")?.getAttribute("data-density") ?? "full";
     const width =
-      slot === "tabs" ? widths.tabs : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
+      slot === "tabs" ? widths.tabs : slot === "settings" ? 40 : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
     return { width, height: 28, top: 0, left: 0, right: width, bottom: 28, x: 0, y: 0, toJSON() {} } as DOMRect;
   });
 }
@@ -245,6 +246,88 @@ describe("PageTabRow", () => {
     const item = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === "Document")!;
     click(item);
     expect(onSelect).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the settings tab", () => {
+  const settingsTab = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-slot="settings"] [role="tab"]')!;
+
+  it("is an icon with a name, after the controls and outside the scrolling tabs", () => {
+    const onClick = vi.fn();
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} controls={controls()} settings={{ active: false, onClick }} />,
+    );
+    const tab = settingsTab(container);
+    expect(tab.textContent).toBe("");
+    expect(tab.getAttribute("role")).toBe("tab");
+    expect(container.querySelector('[data-slot="tabs"]')!.contains(tab)).toBe(false);
+    const slots = [...container.querySelectorAll("[data-slot]")].map((e) => e.getAttribute("data-slot"));
+    expect(slots.indexOf("settings")).toBeGreaterThan(slots.indexOf("controls"));
+    click(tab);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("shows its name on focus", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={{ active: false, onClick: () => {} }} />);
+    act(() => settingsTab(container).focus());
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Settings");
+  });
+
+  it("looks like any open tab when it is open", () => {
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} settings={{ active: true, onClick: () => {} }} />,
+    );
+    const open = container.querySelector('[data-slot="tabs"] [aria-selected="true"]')!;
+    const tab = settingsTab(container);
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    for (const c of ["bg-os-tab", "after:h-[2px]", "after:bg-[var(--os-accent-ink)]"]) {
+      expect(open.classList).toContain(c);
+      expect(tab.classList).toContain(c);
+    }
+  });
+
+  it("is a link with its own name when given an address", () => {
+    const { container } = renderDom(
+      <MemoryRouter>
+        <PageTabRow label="Sections" tabs={TABS} settings={{ active: true, href: "/x/settings", label: "Listserv settings" }} />
+      </MemoryRouter>,
+    );
+    const link = container.querySelector('a[aria-label="Listserv settings"]')!;
+    expect(link.getAttribute("href")).toBe("/x/settings");
+    expect(link.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("does not open from an arrow key, since it is the only tab in its group", () => {
+    const onClick = vi.fn();
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={{ active: false, onClick }} />);
+    act(() => void settingsTab(container).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("is left out when the page has none", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={false} />);
+    expect(container.querySelector('[data-slot="settings"]')).toBeNull();
+  });
+
+  it("keeps room beside a long tab strip", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={{ active: false, onClick: () => {} }} />);
+    expect(container.querySelector('[data-slot="tabs"]')!.classList).toContain("max-w-[calc(100%-3.5rem)]");
+    expect(container.querySelector('[data-slot="settings"]')!.classList).toContain("ml-auto");
+  });
+
+  it("counts toward what fits, and stays with the tabs when the controls drop to their own row", () => {
+    mockWidths();
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} controls={controls()} settings={{ active: false, onClick: () => {} }} />,
+    );
+    resize!(200 + 400 + 12 + 40 + 12);
+    expect(densityOf(container)).toBe("full");
+    resize!(200 + 400 + 12 + 40);
+    expect(densityOf(container)).toBe("icons");
+    resize!(300);
+    expect(densityOf(container)).toBe("stacked");
+    expect(container.querySelector('[data-slot="controls"]')!.classList).toContain("order-2");
+    expect(container.querySelector('[data-slot="settings"]')!.classList).toContain("ml-auto");
   });
 });
 

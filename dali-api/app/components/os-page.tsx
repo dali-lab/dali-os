@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChevronDown, MoreHorizontal, Search, type LucideIcon } from "lucide-react";
+import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, Popover } from "~/components/ui/floating";
@@ -20,7 +20,7 @@ import { Tabs, type PanelTabItem, type TabItem } from "~/components/ui/Tabs";
 import { cn } from "~/lib/cn";
 
 // The parts a dali.os hub page is built from — the hero's labelled clusters,
-// the page row (the tabs, the open tab's controls and the settings gear) under it, and the hairlined facts card its sections state their
+// the page row (the tabs, the open tab's controls and the settings tab) under it, and the hairlined facts card its sections state their
 // details in. Shared by the project detail page and the member profile so the
 // two read as one page shape rather than two that drift.
 
@@ -544,8 +544,12 @@ function controlsSignature(controls: PageRowControl[]) {
     .join("|");
 }
 
+/** The page's settings, as an icon-only tab at the right end of its row. */
+export type PageRowSettings = { active: boolean; label?: string } & ({ href: string } | { onClick: () => void });
+
 export function PageTabRow({
   label,
+  settings,
   controls = [],
   className,
   prefetch,
@@ -555,6 +559,7 @@ export function PageTabRow({
   prefetch?: "intent";
   /** The open tab's own actions; they swap when the tab does. */
   controls?: PageRowControl[];
+  settings?: PageRowSettings | false | null;
   className?: string;
 } & ({ size?: "md"; tabs: TabItem[] } | { size: "sm"; tabs: PanelTabItem[] })) {
   const [row, setRow] = useState<HTMLDivElement | null>(null);
@@ -562,6 +567,7 @@ export function PageTabRow({
   const [density, setDensity] = useState<PageRowDensity>("full");
   const tabsRef = useRef<HTMLDivElement>(null);
   const clusterRef = useRef<HTMLDivElement>(null);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const widths = useRef<Partial<Record<PageRowDensity, number>>>({});
   const measuredFor = useRef("");
   const registered = useContext(RegisteredControlsContext);
@@ -587,7 +593,8 @@ export function PageTabRow({
     }
     if (density !== "stacked") widths.current[density] = clusterRef.current?.getBoundingClientRect().width ?? 0;
     const tabsWidth = tabsRef.current?.getBoundingClientRect().width ?? 0;
-    const available = rowWidth - tabsWidth - ROW_GAP;
+    const settingsWidth = settingsRef.current ? settingsRef.current.getBoundingClientRect().width + ROW_GAP : 0;
+    const available = rowWidth - tabsWidth - settingsWidth - ROW_GAP;
     for (const step of DENSITY_ORDER) {
       const width = widths.current[step];
       if (width === undefined || width <= available) {
@@ -596,7 +603,7 @@ export function PageTabRow({
       }
     }
     if (density !== "stacked") setDensity("stacked");
-  }, [rowWidth, signature, density, all.length]);
+  }, [rowWidth, signature, density, all.length, !!settings]);
 
   const hasTabs = tabs.tabs.length > 0;
   return (
@@ -609,7 +616,7 @@ export function PageTabRow({
         <div
           ref={tabsRef}
           data-slot="tabs"
-          className="max-w-full shrink-0"
+          className={cn("shrink-0", settings ? "max-w-[calc(100%-3.5rem)]" : "max-w-full")}
         >
           {tabs.size === "sm" ? (
             <Tabs size="sm" items={tabs.tabs} label={label} line={false} />
@@ -628,6 +635,20 @@ export function PageTabRow({
       >
         <ControlsCluster controls={all} density={density} />
       </div>
+      {settings && (
+        <div
+          ref={settingsRef}
+          data-slot="settings"
+          className={cn("shrink-0", (all.length === 0 || density === "stacked") && "ml-auto")}
+        >
+          <Tabs
+            label={settings.label ?? "Settings"}
+            line={false}
+            prefetch={prefetch}
+            items={[{ ...settings, label: settings.label ?? "Settings", icon: Settings, iconOnly: true }]}
+          />
+        </div>
+      )}
       {hasTabs && <span data-slot="line" aria-hidden className="order-1 -mt-px h-px basis-full bg-muted" />}
     </div>
   );

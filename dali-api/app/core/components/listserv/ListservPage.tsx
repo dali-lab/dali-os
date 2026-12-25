@@ -1,10 +1,12 @@
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { PageRowControls } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { SaveBar } from "~/components/ui/SaveBar";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
-import { useFetcher } from "react-router";
+import { useFetcher, useSearchParams } from "react-router";
 import { Check, Copy, ListChecks, MessageSquareWarning, Pencil, Plus, Settings, Trash2, Undo2 } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -19,6 +21,7 @@ import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import {
+  LISTSERV_SETTINGS_PATH,
   STATUS_DOT,
   URGENCY_TEXT,
   bySendBy,
@@ -97,7 +100,8 @@ export function ListservPage({ data }: { data: ListservData }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [composer, setComposer] = useState<{ open: boolean; editing: ListservRow | null }>({ open: false, editing: null });
   const [markOpen, setMarkOpen] = useState(false);
-  const [configOpen, setConfigOpen] = useState(false);
+  const [searchParams] = useSearchParams();
+  const settingsOpen = data.isAdmin && searchParams.get("tab") === "settings";
 
   const queue = useMemo(() => data.submissions.filter((s) => s.status !== "Sent"), [data.submissions]);
   const sent = useMemo(() => data.submissions.filter((s) => s.status === "Sent" && s.sentOn), [data.submissions]);
@@ -127,13 +131,24 @@ export function ListservPage({ data }: { data: ListservData }) {
     );
   });
 
+  const menu = (
+    <PageBarMenuItems
+      items={[data.isAdmin && { group: "contents", key: "settings", label: "Listserv settings", icon: Settings, to: LISTSERV_SETTINGS_PATH }]}
+    />
+  );
+  if (settingsOpen)
+    return (
+      <>
+        {menu}
+        <ListservSettings data={data} />
+      </>
+    );
+
   return (
     <div className="flex flex-col gap-6">
+      {menu}
       <PageRowControls
         controls={[
-          ...(data.isAdmin
-            ? [{ key: "settings", label: "Listserv settings", icon: Settings, onClick: () => setConfigOpen(true) }]
-            : []),
           { key: "new", label: "Submit an email", icon: Plus, primary: true, onClick: () => setComposer({ open: true, editing: null }) },
         ]}
       />
@@ -253,7 +268,6 @@ export function ListservPage({ data }: { data: ListservData }) {
         onConfirm={(ids, sentOn) => marked.run({ intent: "mark-sent", ids, sentOn })}
       />
 
-      {data.isAdmin && <ConfigModal open={configOpen} data={data} onClose={() => setConfigOpen(false)} />}
     </div>
   );
 }
@@ -701,51 +715,45 @@ function MarkSentModal({
   );
 }
 
-const CONFIG_TITLE = "listserv-config-title";
-
-function ConfigModal({ open, data, onClose }: { open: boolean; data: ListservData; onClose: () => void }) {
+function ListservSettings({ data }: { data: ListservData }) {
   const os = useOsChrome();
   const toast = useToast();
-  const [leadUserId, setLeadUserId] = useState(data.lead?.id ?? "");
+  const savedLead = data.lead?.id ?? "";
+  const [leadUserId, setLeadUserId] = useState(savedLead);
   const [fromAddress, setFromAddress] = useState(data.fromAddress);
-  const save = useListservAction(() => {
-    toast.success("Listserv settings saved");
-    onClose();
-  });
+  const save = useListservAction(() => toast.success("Listserv settings saved"));
   return (
-    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} containerClassName={modalCardClass("small")}>
-      <ModalHeader
-        titleId={CONFIG_TITLE}
-        title="Listserv settings"
-        subtitle="Who reviews submissions and where they go out from. Admins can always review too."
-        onClose={onClose}
-      />
-      <div className={cn(os.formClass, "flex flex-col gap-5")}>
-        <div className={os.fieldLabel}>
-          Outreach lead
-          <Combobox
-            value={leadUserId}
-            ariaLabel="Outreach lead"
-            placeholder="Pick a member"
-            options={data.candidates.map(personOption)}
-            onChange={setLeadUserId}
-          />
-        </div>
-        <label className={os.fieldLabel}>
-          Sends from
-          <TextInput value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
-        </label>
-        <div className="flex justify-end gap-2">
-          <button type="button" className={buttonClasses("ghost")} onClick={onClose}>
-            Cancel
-          </button>
-          <Button variant="primary" type="button"
-            disabled={save.busy}
-            onClick={() => save.run({ intent: "set-config", leadUserId, fromAddress })}>
-            Save
-          </Button>
-        </div>
+    <section
+      aria-label="Listserv settings"
+      className={cn("max-w-3xl rounded-os-card border border-border bg-card", os.panelPad, os.formClass, "flex flex-col gap-5")}
+    >
+      <p className="text-sm text-muted-foreground">
+        Who reviews submissions and where they go out from. Admins can always review too.
+      </p>
+      <div className={os.fieldLabel}>
+        Outreach lead
+        <Combobox
+          value={leadUserId}
+          ariaLabel="Outreach lead"
+          placeholder="Pick a member"
+          options={data.candidates.map(personOption)}
+          onChange={setLeadUserId}
+        />
       </div>
-    </Modal>
+      <label className={os.fieldLabel}>
+        Sends from
+        <TextInput value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
+      </label>
+      <SaveBar
+        className="-mx-5 -mb-5 rounded-b-os-card"
+        dirty={leadUserId !== savedLead || fromAddress !== data.fromAddress}
+        saving={save.busy}
+        onDiscard={() => {
+          setLeadUserId(savedLead);
+          setFromAddress(data.fromAddress);
+        }}
+        onSave={() => save.run({ intent: "set-config", leadUserId, fromAddress })}
+      />
+    </section>
   );
 }

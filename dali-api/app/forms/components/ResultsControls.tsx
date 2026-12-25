@@ -1,10 +1,11 @@
 import { useSearchParams } from "react-router";
 import { ChartColumn, ClipboardList, Download, Inbox, type LucideIcon } from "lucide-react";
-import { Tabs } from "~/components/ui/Tabs";
+import { PageTabRow } from "~/components/os-page";
 import { buttonClasses } from "~/components/ui/Button";
 import { Tooltip } from "~/components/ui/floating";
 
 export type ResultsView = "questions" | "summary" | "responses";
+export type FormView = ResultsView | "settings";
 
 export function resultsViewParams(
   searchParams: URLSearchParams,
@@ -23,14 +24,11 @@ export function resultsViewParams(
 
 export function ResultsTabs({
   view,
-  versionNumber,
-  responseCount,
-  byline,
+  version,
 }: {
-  view: ResultsView;
-  versionNumber: number;
-  responseCount: number;
-  byline: string;
+  view: FormView;
+  /** The published version whose results the tabs open; none while a draft is open. */
+  version: { number: number; responseCount: number; byline: string } | null;
 }) {
   const [searchParams] = useSearchParams();
   const tab = (to: ResultsView, label: string, icon: LucideIcon, count?: number) => ({
@@ -38,19 +36,21 @@ export function ResultsTabs({
     icon,
     count,
     active: view === to,
-    href: `?${resultsViewParams(searchParams, to, versionNumber)}`,
+    href: `?${resultsViewParams(searchParams, to, version?.number ?? 1)}`,
   });
   return (
     <div className="flex flex-col gap-2">
-      <Tabs
+      <PageTabRow
         label="Form view"
-        items={[
+        tabs={[
           tab("questions", "Questions", ClipboardList),
-          tab("summary", "Summary", ChartColumn),
-          tab("responses", "Responses", Inbox, responseCount),
+          ...(version
+            ? [tab("summary", "Summary", ChartColumn), tab("responses", "Responses", Inbox, version.responseCount)]
+            : []),
         ]}
+        settings={{ active: view === "settings", href: "?view=settings" }}
       />
-      <p className="text-xs text-os-muted">{byline}</p>
+      {version && view !== "settings" && <p className="text-xs text-os-muted">{version.byline}</p>}
     </div>
   );
 }

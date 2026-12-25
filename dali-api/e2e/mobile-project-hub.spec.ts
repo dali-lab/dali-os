@@ -54,19 +54,25 @@ test.describe('project hub on phones @mobile', () => {
     await expect(tabs).not.toHaveAttribute('data-overflow-start', 'true');
   });
 
-  test('settings open from the page menu, and their tab scrolls into view', async ({ page }) => {
+  test('the settings tab stays at the right edge however far the tabs scroll', async ({ page }) => {
     const tabs = await openHub(page);
-    await page.getByRole('button', { name: 'More actions' }).tap();
-    await page.getByRole('menuitem', { name: 'Settings', exact: true }).tap();
-    const settings = tabs.getByRole('tab', { name: 'Settings' });
+    const settings = page.getByRole('tab', { name: 'Settings', exact: true });
+    const strip = (await tabs.boundingBox())!;
+    const box = (await settings.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(strip.x + strip.width);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(Math.abs(box.y + box.height - (strip.y + strip.height))).toBeLessThanOrEqual(1);
+    await expectTouchTarget(settings, 40, 'Settings tab');
+    await settings.tap();
     await expect(settings).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(/[?&]tab=settings/);
-    await expect.poll(async () => {
-      const strip = (await tabs.boundingBox())!;
-      const tab = (await settings.boundingBox())!;
-      return tab.x >= strip.x - 1 && tab.x + tab.width <= strip.x + strip.width + 1;
-    }).toBe(true);
-    await expectTouchTarget(settings, 40, 'Settings tab');
+  });
+
+  test('settings also open from the page menu', async ({ page }) => {
+    await openHub(page);
+    await page.getByRole('button', { name: 'More actions' }).tap();
+    await page.getByRole('menuitem', { name: 'Settings', exact: true }).tap();
+    await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('section tabs and the view switch are big enough to tap', async ({ page }) => {

@@ -33,7 +33,7 @@ Open a row to see the organization page. Its tabs are:
 - **Applications**: the organization's applications, with their stages.
 - **Projects**: funded projects. **Link project** ties the organization to a project. You can later end the partnership, which keeps the history, or unlink it. The organization shows Active while a link is open.
 - **Finance**: deal terms from accepted applications, chart strings, and **Invoices**.
-- **Settings**: name, type, address, legal entity name, tags, notes, website and whether the partner agreed to be showcased. The Individual checkbox is for a person partnering on their own. Here you can also merge.
+- **Settings**, the gear at the right end of the tab row: name, type, address, legal entity name, tags, notes, website and whether the partner agreed to be showcased. The Individual checkbox is for a person partnering on their own. Here you can also merge.
 
 For an individual partner, the **Contacts** tab has **Send sign-in link** (or **Resend sign-in link** once they have signed in), which emails a one-time link to the partner portal. Only a few can be sent in a short time.
 

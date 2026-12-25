@@ -173,6 +173,32 @@ describe("Listserv", () => {
     expect(text()).toContain("1 of 3 emails");
   });
 
+  const ListservAsAdmin = () => <ListservPage data={{ ...listserv, isAdmin: true, candidates: [] } as never} />;
+  const settings = () => host.querySelector("section[aria-label='Listserv settings']");
+
+  it("shows an admin the settings in place of the list, and nothing to save until something changes", async () => {
+    await mount(ListservAsAdmin, "/?tab=settings");
+    expect(settings()).not.toBeNull();
+    expect(rows()).toHaveLength(0);
+    expect(host.querySelector("[data-save-bar]")).toBeNull();
+    const from = host.querySelector<HTMLInputElement>("input[type=email]")!;
+    const saved = from.value;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(from, "new@example.edu");
+      from.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(host.querySelector("[data-save-bar]")).not.toBeNull();
+    await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Discard")!.click());
+    expect(from.value).toBe(saved);
+    expect(host.querySelector("[data-save-bar]")).toBeNull();
+  });
+
+  it("ignores a settings link for anyone else", async () => {
+    await mount(Listserv, "/?tab=settings");
+    expect(settings()).toBeNull();
+    expect(rows()).toHaveLength(3);
+  });
+
   it("sorts sent emails by the day they went out", () => {
     const sorted = sortSubmissions([
       { id: 1, status: "Sent" as const, submittedAt: "2026-05-01", sentOn: "2026-05-02" },
