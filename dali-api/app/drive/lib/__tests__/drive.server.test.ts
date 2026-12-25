@@ -752,7 +752,7 @@ describe("buildLinkedProcessMap", () => {
 
     expect(map.get("shared")).toEqual({ label: "Hiring 26F", href: "/hiring/lead/cycle/c1" });
     expect(map.get("challenge")).toEqual({ label: "Hiring 27S", href: "/hiring/lead/cycle/c3" });
-    expect(map.get("edu")).toEqual({ label: "Studio", href: "/education/manage/o2" });
+    expect(map.get("edu")).toEqual({ label: "Studio", href: "/education/o2" });
   });
 
   it("prefers the continued-interest form over a challenge form bound to the same id", async () => {
