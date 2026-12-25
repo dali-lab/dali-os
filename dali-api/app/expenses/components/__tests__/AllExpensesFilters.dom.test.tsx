@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
 import { click, renderDom } from "~/test-utils/render";
 import { AllExpensesFilters, expenseFilterChanges, expenseFilterState } from "../AllExpensesFilters";
 
 const cards = [{ id: "c1", nickname: "Design", last4: "4242" }] as never[];
 const categories = [{ id: "cat1", label: "Food" }] as never[];
-const terms = [{ id: "t1", code: "26F" }];
+const terms = [{ id: "t1", code: "26F", isCurrent: true }, { id: "t0", code: "26X" }];
+const counts = { DRAFT: 0, SUBMITTED: 4, RETURNED: 2, APPROVED: 3, PAID: 3 };
 
 function mount(query: string) {
   const onChange = vi.fn();
   const { container } = renderDom(
-    <AllExpensesFilters params={new URLSearchParams(query)} onChange={onChange} cards={cards} categories={categories} terms={terms} total={12} />,
+    <MemoryRouter>
+      <AllExpensesFilters params={new URLSearchParams(query)} onChange={onChange} cards={cards} categories={categories} terms={terms} counts={counts} />
+    </MemoryRouter>,
   );
   return { container, onChange };
 }
@@ -19,17 +23,40 @@ const byText = (sel: string, text: string) =>
   Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => e.textContent?.trim().startsWith(text))!;
 
 describe("AllExpensesFilters", () => {
-  it("says how many expenses match", () => {
-    expect(mount("").container.textContent).toContain("12 expenses");
+  it("counts each status in the order people work through them, zeros included", () => {
+    const chips = [...mount("").container.querySelectorAll("[role=group][aria-label=Status] button")];
+    expect(chips.map((c) => c.textContent)).toEqual(["All12", "In review4", "Needs changes2", "Approved3", "Paid3", "Draft0"]);
+    expect(chips.map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false", "false", "false"]);
+  });
+
+  it("picks one status from the chips, and All clears it", () => {
+    const { container, onChange } = mount("status=SUBMITTED");
+    const chip = (label: string) => [...container.querySelectorAll<HTMLElement>("[role=group] button")].find((c) => c.textContent!.startsWith(label))!;
+    click(chip("Approved"));
+    click(chip("All"));
+    expect(onChange.mock.calls).toEqual([[{ status: "APPROVED" }], [{ status: null }]]);
+  });
+
+  it("keeps Status and Term out of the Filter menu", () => {
+    const { container } = mount("");
+    click([...container.querySelectorAll("button")].find((b) => b.textContent!.startsWith("Filter"))!);
+    expect([...document.querySelectorAll("[data-column]")].map((c) => c.textContent)).toEqual(["Card", "Category", "Purchased", "Needs attention"]);
+  });
+
+  it("puts the term first, and All terms takes it out of the address", () => {
+    const { container, onChange } = mount("termId=t1");
+    const picker = container.querySelector<HTMLElement>('[data-slot="filter-bar"]')!.querySelector<HTMLElement>("button")!;
+    expect(picker.textContent).toContain("26F (current)");
+    click(picker);
+    click(byText("[role='option']", "All terms"));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ termId: null });
   });
 });
 
 describe("expenseFilterState", () => {
   it("turns the params into one filter per column", () => {
     expect(expenseFilterState(new URLSearchParams("status=DRAFT,PAID&cardId=c1&termId=t1&noReceipt=1"))).toEqual([
-      { columnKey: "status", values: ["DRAFT", "PAID"] },
       { columnKey: "card", values: ["c1"] },
-      { columnKey: "term", values: ["t1"] },
       { columnKey: "flag", values: ["noReceipt"] },
     ]);
   });
@@ -46,13 +73,13 @@ describe("expenseFilterState", () => {
 });
 
 describe("expenseFilterChanges", () => {
-  it("adds a status without touching other params", () => {
-    const params = new URLSearchParams("status=RETURNED&cardId=c1");
+  it("adds a category without touching the status, the term or other params", () => {
+    const params = new URLSearchParams("status=RETURNED&termId=t1&cardId=c1");
     const next = [
-      { columnKey: "status", values: ["RETURNED", "PAID"] },
+      { columnKey: "category", values: ["cat1"] },
       { columnKey: "card", values: ["c1"] },
     ];
-    expect(expenseFilterChanges(next, params)).toEqual({ status: "RETURNED,PAID" });
+    expect(expenseFilterChanges(next, params)).toEqual({ categoryId: "cat1" });
   });
 
   it("keeps the newest pick for a single-value column", () => {
@@ -62,7 +89,7 @@ describe("expenseFilterChanges", () => {
   });
 
   it("clears a param when its column is removed", () => {
-    expect(expenseFilterChanges([], new URLSearchParams("termId=t1&outstanding=1"))).toEqual({ termId: null, outstanding: null });
+    expect(expenseFilterChanges([], new URLSearchParams("cardId=c1&outstanding=1"))).toEqual({ cardId: null, outstanding: null });
   });
 
   it("sets and clears the date bounds from the range filter", () => {
@@ -81,22 +108,22 @@ describe("expenseFilterChanges", () => {
 
 describe("AllExpensesFilters", () => {
   it("shows each active filter as a pill", () => {
-    const { container } = mount("status=RETURNED&termId=t1");
-    expect(container.querySelector("button[aria-label^='Status: Needs changes']")).not.toBeNull();
-    expect(container.querySelector("button[aria-label^='Term: 26F']")).not.toBeNull();
+    const { container } = mount("cardId=c1&noReceipt=1");
+    expect(container.querySelector("button[aria-label^='Card: Design ··4242']")).not.toBeNull();
+    expect(container.querySelector("button[aria-label^='Needs attention: No receipt']")).not.toBeNull();
   });
 
   it("changes only the picked column", () => {
     const { container, onChange } = mount("status=RETURNED");
-    click(container.querySelector("button[aria-haspopup='dialog']")!);
+    click([...container.querySelectorAll("button")].find((b) => b.textContent!.startsWith("Filter"))!);
     click(byText("[data-column]", "Category"));
     click(byText("[role='option']", "Food"));
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ categoryId: "cat1" });
   });
 
   it("keeps the export links carrying the current filters", () => {
-    const { container } = mount("status=PAID");
+    const { container } = mount("status=PAID&q=amtrak");
     const csv = Array.from(container.querySelectorAll("a")).find((a) => a.textContent?.includes("Export CSV"))!;
-    expect(csv.getAttribute("href")).toContain("status=PAID");
+    expect(csv.getAttribute("href")).toBe("/expenses/export?format=csv&scope=all&q=amtrak&status=PAID");
   });
 });

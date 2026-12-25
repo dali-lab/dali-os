@@ -1,23 +1,21 @@
 import { formatDateShort } from "~/lib/display";
-import { filterCountText } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
+import { TermPicker } from "~/components/TermPicker";
+import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useMemo } from "react";
 import { Download } from "lucide-react";
-import { CalendarDays, CalendarRange, CreditCard, Flag, ListChecks, Tag } from "lucide-react";
+import { CalendarRange, CreditCard, Flag, Tag } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { ColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
 import type { ExpenseStatusValue } from "../lib/status";
 import { exportHref } from "./export-link";
+import { statusPill } from "./format";
 import type { CardOption, CategoryOption } from "./types";
 
-const STATUSES: { value: ExpenseStatusValue; label: string }[] = [
-  { value: "DRAFT", label: "Draft" },
-  { value: "SUBMITTED", label: "In review" },
-  { value: "RETURNED", label: "Needs changes" },
-  { value: "APPROVED", label: "Approved" },
-  { value: "PAID", label: "Paid" },
-];
+const STATUS_ORDER = ["SUBMITTED", "RETURNED", "APPROVED", "PAID", "DRAFT"] as const satisfies readonly ExpenseStatusValue[];
 
 const FLAGS = [
   { key: "noReceipt", label: "No receipt" },
@@ -30,14 +28,10 @@ const DAY_LABEL = (v: string) => {
   return `${kind === "from" ? "From" : "To"} ${text}`;
 };
 
-const SINGLE_PARAMS = { card: "cardId", category: "categoryId", term: "termId" } as const;
-
-const csv = (raw: string | null) => (raw ?? "").split(",").filter(Boolean);
+const SINGLE_PARAMS = { card: "cardId", category: "categoryId" } as const;
 
 export function expenseFilterState(params: URLSearchParams): ColumnFilter[] {
   const state: ColumnFilter[] = [];
-  const status = csv(params.get("status"));
-  if (status.length) state.push({ columnKey: "status", values: status });
   for (const [key, param] of Object.entries(SINGLE_PARAMS)) {
     const value = params.get(param);
     if (value) state.push({ columnKey: key, values: [value] });
@@ -53,11 +47,6 @@ export function expenseFilterState(params: URLSearchParams): ColumnFilter[] {
 export function expenseFilterChanges(next: readonly ColumnFilter[], params: URLSearchParams): Record<string, string | null> {
   const values = (key: string) => next.find((f) => f.columnKey === key)?.values ?? [];
   const changes: Record<string, string | null> = {};
-  const status = values("status");
-  const currentStatus = csv(params.get("status"));
-  if (status.length !== currentStatus.length || status.some((v) => !currentStatus.includes(v))) {
-    changes.status = status.length ? status.join(",") : null;
-  }
   for (const [key, param] of Object.entries(SINGLE_PARAMS)) {
     const current = params.get(param) ?? "";
     const picked = values(key);
@@ -83,21 +72,20 @@ export function AllExpensesFilters({
   cards,
   categories,
   terms,
-  total,
+  counts,
 }: {
   params: URLSearchParams;
   onChange: (changes: Record<string, string | null>) => void;
   cards: CardOption[];
   categories: CategoryOption[];
-  terms: { id: string; code: string }[];
-  total: number;
+  terms: TermOption[];
+  counts: Record<ExpenseStatusValue, number>;
 }) {
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
   const columns = useMemo<FilterColumn[]>(() => {
     const labels = (pairs: { id: string; label: string }[]) => new Map(pairs.map((p) => [p.id, p.label]));
-    const statusLabels = labels(STATUSES.map((s) => ({ id: s.value, label: s.label })));
     const cardLabels = labels(cards.map((c) => ({ id: c.id, label: `${c.nickname} ··${c.last4}` })));
     const categoryLabels = labels(categories.map((c) => ({ id: c.id, label: c.label })));
-    const termLabels = labels(terms.map((t) => ({ id: t.id, label: t.code })));
     const flagLabels = labels(FLAGS.map((f) => ({ id: f.key, label: f.label })));
     const column = (key: string, label: string, icon: FilterColumn["icon"], map: Map<string, string>): FilterColumn => ({
       key,
@@ -108,10 +96,8 @@ export function AllExpensesFilters({
       optionLabel: (v) => map.get(v) ?? v,
     });
     return [
-      column("status", "Status", ListChecks, statusLabels),
       ...(cards.length > 0 ? [column("card", "Card", CreditCard, cardLabels)] : []),
       ...(categories.length > 0 ? [column("category", "Category", Tag, categoryLabels)] : []),
-      ...(terms.length > 0 ? [{ ...column("term", "Term", CalendarDays, termLabels), scope: true }] : []),
       {
         key: "purchased",
         label: "Purchased",
@@ -134,32 +120,47 @@ export function AllExpensesFilters({
       },
       column("flag", "Needs attention", Flag, flagLabels),
     ];
-  }, [cards, categories, terms]);
+  }, [cards, categories]);
   const filters = useMemo(() => expenseFilterState(params), [params]);
   return (
-    <ColumnFilters
-      columns={columns}
-      rows={[]}
-      filters={filters}
-      onChange={(next) => {
-        const changes = expenseFilterChanges(next, params);
-        if (Object.keys(changes).length > 0) onChange(changes);
-      }}
-      shownCount={0}
-      showCount={false}
-      end={
-        <>
-          <p className="text-xs text-os-muted" aria-live="polite">
-            {filterCountText(total, total, ["expense", "expenses"])}
-          </p>
-          <a className={buttonClasses("secondary")} href={exportHref("csv", "all", params)}>
-            <Download className="size-icon-sm" aria-hidden /> Export CSV
-          </a>
-          <a className={buttonClasses("secondary")} href={exportHref("pdf", "all", params)}>
-            <Download className="size-icon-sm" aria-hidden /> Receipts PDF
-          </a>
-        </>
-      }
-    />
+    <div className="flex flex-col gap-3">
+      <ColumnFilters
+        lead={
+          <TermPicker
+            terms={terms}
+            selected={params.get("termId") ?? ALL_TERMS}
+            onChange={(v) => onChange({ termId: v === ALL_TERMS ? null : v })}
+          />
+        }
+        search={{ value: query, onChange: setQuery, placeholder: "Search expenses" }}
+        columns={columns}
+        rows={[]}
+        filters={filters}
+        onChange={(next) => {
+          const changes = expenseFilterChanges(next, params);
+          if (Object.keys(changes).length > 0) onChange(changes);
+        }}
+        shownCount={0}
+        showCount={false}
+        end={
+          <>
+            <a className={buttonClasses("secondary")} href={exportHref("csv", "all", params)}>
+              <Download className="size-icon-sm" aria-hidden /> Export CSV
+            </a>
+            <a className={buttonClasses("secondary")} href={exportHref("pdf", "all", params)}>
+              <Download className="size-icon-sm" aria-hidden /> Receipts PDF
+            </a>
+          </>
+        }
+      />
+      <StatusCounts
+        counts={STATUS_ORDER.map((value) => {
+          const { label, tone } = statusPill({ status: value, paidWith: null });
+          return { value: value as string, label, dot: tone, count: counts[value] };
+        })}
+        value={params.get("status")}
+        onChange={(status) => onChange({ status })}
+      />
+    </div>
   );
 }

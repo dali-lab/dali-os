@@ -1,25 +1,26 @@
 import { Skeleton } from "~/components/ui/Skeleton";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { SectionHeading } from "~/components/SectionHeading";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { IconButton } from "~/components/ui/IconButton";
 import { PagerLinks } from "~/components/ui/Pager";
 import { Tabs, type TabItem } from "~/components/ui/Tabs";
 import { useToast } from "~/components/ui/toast";
-import { ClipboardCheck, CreditCard, Receipt, Rows3, X } from "lucide-react";
+import { ClipboardCheck, CreditCard, Receipt, Rows3 } from "lucide-react";
 import { cn } from "~/lib/cn";
 import type { ExpensesLoaderData } from "../routes/page.server";
 import { tabHref } from "../lib/surface";
+import { FILTER_KEYS } from "../lib/filters";
 import { AllExpensesFilters } from "./AllExpensesFilters";
 import { CardsTab } from "./CardsTab";
 import { DropZone } from "./DropZone";
 import { ExpenseCard } from "./ExpenseCard";
-import { ExpenseList } from "./ExpenseList";
+import { ExpenseQueue, ExpenseTable } from "./ExpenseList";
 import { NoReceiptForm, type NoReceiptCharge } from "./NoReceiptForm";
 import { formatCents } from "../lib/money";
 import { formatDay } from "./format";
@@ -144,10 +145,9 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
               error={intake.error ?? createError}
             />
           )}
-          <section className={cn(panel, "flex flex-col gap-2 p-2")}>
-            <h2 className="px-3 pt-2 text-sm font-semibold text-foreground">Recent</h2>
+          <section className="flex flex-col gap-3">
+            <SectionHeading title="Recent" />
             {data.rows.length > 0 && (
-              <div className="px-3 pb-1">
                 <FilterBar
                   columns={[
                     choiceFilter({
@@ -164,9 +164,8 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
                   ]}
                   count={filterCountText(recent.length, data.rows.length, ["expense", "expenses"])}
                 />
-              </div>
             )}
-            <ExpenseList
+            <ExpenseTable
               rows={recent}
               onOpen={open}
               empty={
@@ -185,8 +184,13 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
 
       {data.tab === "approvals" && (
         <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <section className={cn(panel, "p-2")} aria-label="In review">
-            <ExpenseList rows={data.rows} onOpen={open} selectedId={data.expense?.id} showFiler empty={<EmptyState title="Nothing is waiting on you" />} />
+          <section className={cn(panel, "self-start overflow-hidden")} aria-label="In review">
+            <ExpenseQueue
+              rows={data.rows}
+              onOpen={open}
+              selectedId={data.expense?.id}
+              empty={<EmptyState title="Nothing is waiting on you">Expenses you review show up here.</EmptyState>}
+            />
           </section>
           <section className={cn(panel, "p-5")}>{card ?? <p className="text-sm text-muted-foreground">Pick an expense to review.</p>}</section>
         </div>
@@ -200,11 +204,22 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
             cards={data.allCards}
             categories={data.categories}
             terms={data.terms}
-            total={data.allPage?.total ?? data.rows.length}
+            counts={data.statusCounts!}
           />
-          <section className={cn(panel, "p-2")}>
-            <ExpenseList rows={data.rows} onOpen={open} showFiler empty={<NoResults title="No expenses match" onClear={() => setParams({ tab: "all" }, { preventScrollReset: true })} />} />
-          </section>
+          <ExpenseTable
+            rows={data.rows}
+            onOpen={open}
+            showFiler
+            empty={
+              FILTER_KEYS.some((key) => params.has(key)) ? (
+                <NoResults title="No expenses match" onClear={() => setParams({ tab: "all" }, { preventScrollReset: true })} />
+              ) : (
+                <EmptyState art="receipt" title="No expenses yet">
+                  Expenses show up here once someone files one.
+                </EmptyState>
+              )
+            }
+          />
           {data.allPage && data.allPage.total > 0 && (
             <div className="flex flex-col gap-2">
               <p className="text-xs text-os-muted">{allPageSummary(data.allPage, data.rows.length)}</p>
@@ -235,19 +250,12 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
       )}
 
       <Modal open={modalOpen} onClose={close} labelledBy="expense-title" containerClassName={modalCardClass("full")}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="expense-title" className="text-lg font-semibold text-foreground">
-            {data.expense?.merchant ?? "Expense"}
-          </h2>
-          <IconButton label="Close" icon={X} onClick={close} />
-        </div>
+        <ModalHeader titleId="expense-title" title={data.expense?.merchant ?? "Expense"} onClose={close} />
         {modalOpen && card}
       </Modal>
 
       <Modal open={noReceiptOpen} onClose={() => setNoReceiptOpen(false)} labelledBy="no-receipt-title" containerClassName={modalCardClass("large")}>
-        <h2 id="no-receipt-title" className="mb-4 text-lg font-semibold text-foreground">
-          No receipt
-        </h2>
+        <ModalHeader titleId="no-receipt-title" title="No receipt" onClose={() => setNoReceiptOpen(false)} />
         <NoReceiptForm
           charge={noReceiptCharge}
           cards={data.fileableCards}

@@ -29,6 +29,7 @@ import { row } from "./fixtures";
 
 vi.setSystemTime(new Date("2026-12-10T16:00:00Z"));
 
+const patchParams = vi.fn();
 let container: HTMLDivElement;
 let root: Root;
 
@@ -48,7 +49,7 @@ function mount(tab: CardsTabData, categories: Parameters<typeof CardsTab>[0]["ca
   root = createRoot(container);
   act(() =>
     root.render(
-      createElement(CardsTab, { viewer, categories, tab, fileableCards: [], params: new URLSearchParams(), patchParams: vi.fn(), onOpenExpense: vi.fn() }),
+      createElement(CardsTab, { viewer, categories, tab, fileableCards: [], params: new URLSearchParams(), patchParams, onOpenExpense: vi.fn() }),
     ),
   );
 }
@@ -80,7 +81,7 @@ describe("Cards tab charges", () => {
   it("lists a waiting charge with Open and no Unmatch", () => {
     mount(data({ charges: [charge({ state: "waiting", canReview: true, expenseId: "e1", filedBy: "Ada Lovelace" })] }));
     expect(text()).toContain("Waiting on you");
-    expect(text()).toContain("Filed by Ada Lovelace");
+    expect(text()).toContain("filed by Ada Lovelace");
     expect(buttonIn(container, "Open")).toBeTruthy();
     expect(buttonIn(container, "Unmatch")).toBeUndefined();
   });
@@ -115,6 +116,21 @@ describe("Cards tab charges", () => {
   });
 });
 
+describe("Cards tab with no charges", () => {
+  it("says the card has none yet when nothing is filtered", () => {
+    mount(data());
+    expect(container.textContent).toContain("No charges on this card yet");
+  });
+
+  it("says nothing matches, and offers to clear, when a filter hides them all", () => {
+    mount(data({ chargeFilter: "waiting" }));
+    expect(container.textContent).toContain("No charges match");
+    expect(container.textContent).not.toContain("No charges on this card yet");
+    act(() => [...container.querySelectorAll("button")].filter((b) => /^Clear/.test(b.textContent!)).at(-1)!.click());
+    expect(patchParams).toHaveBeenCalledWith({ charges: null });
+  });
+});
+
 describe("Not on the statement yet", () => {
   const expense = (over: Partial<ExpenseRow> = {}) => row({ id: "e1", status: "APPROVED", paidWith: "STAFF_CARD", merchant: "Gnomon Copy", purpose: "Posters", submitterName: "Ada Lovelace", ...over });
 
@@ -126,7 +142,8 @@ describe("Not on the statement yet", () => {
   it("lists reviewed expenses with who filed them", () => {
     mount(data({ candidates: [expense()], openCharges: [charge()] }));
     const section = container.querySelector('[aria-label="Not on the statement yet"]')!;
-    expect(section.textContent).toContain("Reviewed expenses on this card with no matching charge. Most show up on the next statement.");
+    act(() => section.querySelector<HTMLElement>('[aria-label="More information"]')!.focus());
+    expect(document.body.textContent).toContain("Reviewed expenses on this card with no matching charge. Most show up on the next statement.");
     expect(section.textContent).toContain("Gnomon Copy");
     expect(section.textContent).toContain("Posters · filed by Ada Lovelace");
     expect(section.textContent).toContain("Reviewed");
