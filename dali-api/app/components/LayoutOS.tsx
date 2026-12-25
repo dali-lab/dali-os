@@ -93,6 +93,8 @@ interface LayoutOSProps {
   impersonating?: boolean
   impersonationAllowsWrites?: boolean
   focusMode?: boolean
+  /** Sent with the page, so it is there from the first paint. */
+  desktopBanner?: boolean
   desktopHintDismissed?: boolean
   /** The routed page fills the shell's main column instead of growing past it
    *  (see `handle.fitViewport`) — the shell is then bounded to the window and
@@ -129,6 +131,7 @@ export function LayoutOS({
   impersonating = false,
   impersonationAllowsWrites = false,
   focusMode = false,
+  desktopBanner = false,
   desktopHintDismissed = false,
   fitViewport = false,
   tabStripHint = false,
@@ -497,7 +500,7 @@ export function LayoutOS({
           {showTabs && <DockedNavigationProgress />}
         </div>
         {tasksDrawer}
-        <DesktopBanner />
+        <DesktopBanner shown={desktopBanner} />
         <ActivityLauncher />
         <div
           className="flex min-h-0 flex-1 flex-col"

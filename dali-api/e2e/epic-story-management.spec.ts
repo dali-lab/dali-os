@@ -58,7 +58,6 @@ async function labelOrder(page: Page): Promise<string[]> {
 
 test.describe('Epic and story management (flag on)', () => {
   test.beforeEach(async ({ page, loginAs }) => {
-    await page.addInitScript(() => window.localStorage.setItem('dali:desktop-banner:dismissed', '1'));
     await loginAs({ daliEmail: MEMBER_A.email });
   });
 
