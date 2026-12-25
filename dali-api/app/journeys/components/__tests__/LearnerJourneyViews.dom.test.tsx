@@ -6,6 +6,7 @@ import { createRoutesStub } from "react-router";
 
 vi.mock("~/journeys/lib/journeys.server", () => ({}));
 vi.mock("~/journeys/lib/progress-action.server", () => ({}));
+vi.mock("~/journeys/lib/lab-site.server", () => ({}));
 vi.mock("~/journeys/lib/studio.server", () => ({}));
 vi.mock("~/journeys/components/graph/JourneyGraph", () => ({ JourneyGraph: () => null }));
 vi.mock("~/journeys/components/LessonView", () => ({
@@ -33,7 +34,7 @@ const mapData = (over: Partial<JourneyMapData> = {}): JourneyMapData => ({
   updateAvailable: false,
   ...over,
 });
-const moduleData = { journey, module: journey.modules[0], started: true, completed: [], submission: null, preview: false };
+const moduleData = { journey, module: journey.modules[0], started: true, completed: [], submission: null, labSite: null, preview: false };
 
 const PORTAL: LearnerJourneyLinks = {
   base: "/portal/education/off1/journey",

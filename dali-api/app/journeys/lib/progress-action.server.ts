@@ -2,6 +2,8 @@ import { data } from "react-router";
 import { z } from "zod";
 import { safeJsonParse } from "./safe-json-field";
 import { adoptLatestVersion, completeSteps, resetProgress, startJourney, type JourneyViewer } from "./journeys.server";
+import { labFilesSchema } from "./content-schema";
+import { saveMyLabSite } from "./lab-site.server";
 import { resetMyWork, saveMyWork, submitMyWork } from "./studio.server";
 import { parseStudioWork } from "./studio-schema";
 
@@ -29,6 +31,11 @@ export async function progressAction(request: Request, viewer: JourneyViewer, jo
         const selfChecks = form.has("selfChecks") ? selfChecksSchema.safeParse(safeJsonParse(form.get("selfChecks"))) : undefined;
         if (work === null || selfChecks?.success === false) return { ok: false as const, status: 400, error: "That work couldn't be read." };
         return saveMyWork(viewer, journeyId, moduleId, { work, selfChecks: selfChecks?.data });
+      }
+      case "lab-files-save": {
+        const files = labFilesSchema.safeParse(safeJsonParse(form.get("files")));
+        if (!files.success) return { ok: false as const, status: 400, error: "Those files couldn't be saved." };
+        return saveMyLabSite(viewer, journeyId, moduleId, files.data);
       }
       case "lab-submit":
         return submitMyWork(viewer, journeyId, moduleId, request);

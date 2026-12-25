@@ -445,6 +445,8 @@
       <div class="swatches" id="sw-surface"></div>
       <div class="eyebrow">Ink and accent</div>
       <div class="swatches" id="sw-ink"></div>
+      <p>Code colors, used by the journey code lab. Brackets repeat by nesting depth.</p>
+      <div class="swatches" id="sw-code"></div>
       <div class="eyebrow">Area tones</div>
       <div class="legend"><span>Left half: tint (dark)</span><span>Right half: ink (light)</span></div>
       <div class="swatches" id="sw-area"></div>
@@ -899,6 +901,21 @@
     ['os-red', '#c0362f', '#ff6b6b', 'Status red: danger pill dot, danger buttons'],
     ['--os-danger-ink', '#c0362f', '#ff6b6b', 'Errors, required marks, destructive']
   ];
+  var code = [
+    ['--os-code-keyword', '#b3261e', '#ff8e7f', 'const, let, function, =>'],
+    ['--os-code-control', '#9b1fa0', '#d58fd6', 'if, return, import, @media'],
+    ['--os-code-function', '#6d3fd0', '#d2a8ff', 'Function names and calls'],
+    ['--os-code-variable', '#0b5cad', '#8cc4ff', 'Variables, CSS properties'],
+    ['--os-code-parameter', '#a14300', '#ffa657', 'Parameters, HTML attributes, class selectors'],
+    ['--os-code-type', '#0b6e5f', '#5fd0b0', 'Classes, HTML tags'],
+    ['--os-code-constant', '#2a4bc4', '#6ca6e8', 'true, null, this, CSS values'],
+    ['--os-code-number', '#3d6b00', '#b5cea8', 'Numbers and units'],
+    ['--os-code-string', '#0a3069', '#a5d6ff', 'Strings'],
+    ['--os-code-comment', '#5a6875', '#8f98a3', 'Comments'],
+    ['--os-code-bracket-1', '#8a5a00', '#ffd34d', 'Brackets, outermost'],
+    ['--os-code-bracket-2', '#a3248f', '#da7fdc', 'Brackets, one level in'],
+    ['--os-code-bracket-3', '#0a63c9', '#4fa6ff', 'Brackets, two levels in']
+  ];
   var wash = [
     ['os-hover', 'rgba(19,41,58,.06)', 'rgba(255,255,255,.055)', 'Quiet row hover'],
     ['os-hover-strong', 'rgba(19,41,58,.10)', 'rgba(255,255,255,.10)', 'A lone control hover'],
@@ -920,6 +937,7 @@
   }
   render('sw-surface', surface, false);
   render('sw-ink', ink, false);
+  render('sw-code', code, false);
   render('sw-wash', wash, true);
   render('sw-area', [
     ['Projects', '#8FB6F2', '#2F5FB5', 'Default'],

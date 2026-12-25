@@ -4,6 +4,7 @@ import { moduleTitle } from "~/journeys/lib/journey";
 import { portalJourneyPath } from "~/journeys/lib/paths";
 import { loadPortalJourneyModule, portalProgressAction } from "~/education/lib/portal-journey.server";
 import { PORTAL_SURFACE, surfaceTitle } from "~/education/lib/offering-surface";
+import { labSafeClientAction } from "~/journeys/lib/lab-save-client";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: surfaceTitle(PORTAL_SURFACE, data ? moduleTitle(data.module) : "Module") },
@@ -15,6 +16,10 @@ export const loader = ({ request, params }: Route.LoaderArgs) =>
   loadPortalJourneyModule(request, params.offeringId, params.moduleId);
 
 export const action = ({ request, params }: Route.ActionArgs) => portalProgressAction(request, params.offeringId);
+
+export async function clientAction(args: Route.ClientActionArgs) {
+  return labSafeClientAction(args);
+}
 
 export default function PortalJourneyModule({ loaderData }: Route.ComponentProps) {
   return (
