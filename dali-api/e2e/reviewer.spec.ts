@@ -73,7 +73,15 @@ test.describe.serial('reviewer workflow', () => {
 
       await expect(page.getByRole('heading', { name: 'Your review' })).toBeVisible({ timeout: 10_000 });
 
-      // Engineering rubric criteria from seed data
+      const reopen = page.getByRole('button', { name: 'Unsubmit and edit' });
+      const submit = page.getByRole('button', { name: 'Submit review' });
+      await expect(reopen.or(submit)).toBeVisible();
+      if (await reopen.isVisible()) {
+        await expect(page.getByRole('definition').filter({ hasText: 'Strong hire' })).toBeVisible();
+        await expect(page.getByRole('radiogroup')).toHaveCount(0);
+        await reopen.click();
+      }
+
       await expect(page.getByRole('radiogroup', { name: 'Technical Depth' })).toBeVisible();
       await expect(page.getByRole('radiogroup', { name: 'Problem Solving' })).toBeVisible();
 
@@ -84,6 +92,9 @@ test.describe.serial('reviewer workflow', () => {
       // Collaborative notes sections on the review panel.
       await expect(page.getByRole('heading', { name: 'Feedback for the team' })).toBeVisible();
       await expect(page.getByRole('heading', { name: /Reason, if we say no/ })).toBeVisible();
+
+      await submit.click();
+      await expect(reopen).toBeVisible();
     });
   });
 
