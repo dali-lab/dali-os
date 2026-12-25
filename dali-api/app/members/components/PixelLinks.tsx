@@ -23,7 +23,7 @@ export function PixelLinks() {
           key={to}
           to={to}
           onClick={to === PIXEL_LAB_HREF ? enterLab : undefined}
-          className="pixel-link flex-1 px-0 sm:flex-none sm:px-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-1"
+          className="pixel-link flex-1 px-0 sm:flex-none sm:px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-1"
         >
           {label}
         </Link>

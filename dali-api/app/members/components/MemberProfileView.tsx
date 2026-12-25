@@ -436,8 +436,12 @@ function MemberHeader({
         )}
 
       </div>
-      {pixelCharacter && isSelf && <PixelLinks />}
-      {pixelCharacter && <PixelCharacter config={pixelCharacter} name={member.firstName} />}
+      {pixelCharacter && (
+        <div className="contents lg:flex lg:shrink-0 lg:items-center">
+          <PixelCharacter config={pixelCharacter} name={member.firstName} />
+          {isSelf && <PixelLinks />}
+        </div>
+      )}
     </header>
   );
 }
