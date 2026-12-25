@@ -10,14 +10,13 @@ import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { isCore, currentTerm } from "~/lib/roles";
 import { PageRowControls } from "~/components/os-page";
-import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
-import { boardMenuItems } from "../components/board-menu";
+import { BoardDisplayButton } from "../components/BoardDisplayButton";
 import { PartnerBoard } from "../components/PartnerBoard";
 import { PartnerApplicationModal } from "../components/PartnerApplicationModal";
 import {
   ACTIVITY_OPTIONS,
   columnFiltersFromParams,
-  filterPartnerCards,
+  countPartnerCards,
   boardPrefsFromParams,
   partnerCardCells,
   partnerFiltersFromColumns,
@@ -196,8 +195,8 @@ export default function PartnersApplications() {
     [cards, staleDays],
   );
   const filters = partnerFiltersFromColumns(columnFilters.active, prefs);
-  const shownCount = useMemo(
-    () => filterPartnerCards(cards, filters, query, { staleDays, currentTermStartIso }).length,
+  const counts = useMemo(
+    () => countPartnerCards(cards, filters, query, { staleDays, currentTermStartIso }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cards, columnFilters.active, prefs, query, staleDays, currentTermStartIso],
   );
@@ -210,7 +209,6 @@ export default function PartnersApplications() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <PageBarMenuItems items={boardMenuItems(prefs, setPrefs)} />
       <PageRowControls
         controls={[
           { key: "new", label: "New application", icon: Plus, primary: true, onClick: () => setCreating(true) },
@@ -223,8 +221,25 @@ export default function PartnersApplications() {
         rows={filterRows}
         filters={columnFilters.filters}
         onChange={columnFilters.setFilters}
-        shownCount={shownCount}
-        noun={["application", "applications"]}
+        shownCount={counts.shown}
+        count={
+          <>
+            {counts.shown} {counts.shown === 1 ? "application" : "applications"}
+            {counts.hidden > 0 && (
+              <>
+                {", "}
+                <button
+                  type="button"
+                  onClick={() => setPrefs({ showPaused: true, showRejectedPastTerms: true })}
+                  className="font-semibold text-os-accent-ink underline"
+                >
+                  {counts.hidden} hidden
+                </button>
+              </>
+            )}
+          </>
+        }
+        end={<BoardDisplayButton prefs={prefs} counts={counts} onChange={setPrefs} />}
       />
 
       <PartnerBoard

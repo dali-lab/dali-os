@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
+import { SectionHeading } from "~/components/SectionHeading";
 import { personOption } from "~/components/ui/PersonPicker";
 import { MultiSelect } from "~/components/ui/floating";
 import { SaveBar } from "~/components/ui/SaveBar";
@@ -20,10 +21,10 @@ type ActionResult = { ok?: boolean; error?: string };
 export function PartnerSettingsView({ data }: { data: PartnerSettingsData }) {
   const os = useOsChrome();
   return (
-    <div className="flex max-w-reading flex-col gap-6">
+    <div className="flex max-w-reading flex-col gap-4">
       <PipelineSettingsForm data={data} />
-      <section className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-5")}>
-        <h2 className="text-base font-semibold text-foreground">Partner forms</h2>
+      <section className={cn(os.panel, os.panelPad, "flex flex-col gap-5")}>
+        <SectionHeading title="Partner forms" />
         <FormBindingRow
           title="Application form"
           description="Extra questions partners answer when they pitch a project."
@@ -86,13 +87,12 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
       action={SETTINGS_PATH}
       className="os-form flex flex-col gap-4"
     >
-      <div className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-6")}>
       <input type="hidden" name="intent" value="settings-save" />
-      <section className="flex flex-col gap-4">
-        <h2 className="text-base font-semibold text-foreground">Interviews and follow-up</h2>
+      <section className={cn(os.panel, os.panelPad, "flex flex-col gap-4")}>
+        <SectionHeading title="Interviews and follow-up" />
         <InterviewPanelField members={data.coreMembers} saved={settings.interviewPanelUserIds} />
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm text-muted-foreground">Mark an application stale after</span>
+          <span className="text-sm font-semibold text-foreground">Mark an application stale after</span>
           <span className="flex items-center gap-2 text-sm text-foreground">
             <TextInput
               name="staleDays"
@@ -106,9 +106,9 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
           </span>
         </div>
       </section>
-      <section className="flex flex-col gap-4">
+      <section className={cn(os.panel, os.panelPad, "flex flex-col gap-4")}>
         <div>
-          <h2 className="text-base font-semibold text-foreground">Maintenance prices</h2>
+          <SectionHeading title="Maintenance prices" />
           <p className="text-sm text-muted-foreground">
             Price per term for each maintenance plan. Choosing a plan on Renewals fills in this price, and you can
             change it per project.
@@ -117,7 +117,7 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
         <div className="grid gap-3 sm:grid-cols-3">
           {MAINTENANCE_PLANS.map((plan) => (
             <label key={plan} className="flex flex-col gap-1.5">
-              <span className="text-sm text-muted-foreground">{maintenanceLabel(plan)}</span>
+              <span className="text-sm font-semibold text-foreground">{maintenanceLabel(plan)}</span>
               <TextInput
                 name={plan}
                 inputMode="decimal"
@@ -129,7 +129,6 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
           ))}
         </div>
       </section>
-      </div>
       <SaveBar
         dirty={form.dirty}
         changed={form.changed}
@@ -148,7 +147,7 @@ function InterviewPanelField({ members, saved }: { members: PartnerSettingsData[
       {ids.map((id) => (
         <input key={id} type="hidden" name="interviewPanelUserIds" value={id} />
       ))}
-      <span className="text-sm text-muted-foreground">Interview panel</span>
+      <span className="text-sm font-semibold text-foreground">Interview panel</span>
       <MultiSelect
         values={ids}
         onChange={setIds}

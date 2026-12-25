@@ -79,6 +79,7 @@ export function ColumnFilters({
   shownCount,
   noun = ["row", "rows"],
   showCount = true,
+  count,
   search,
   lead,
   end,
@@ -95,6 +96,8 @@ export function ColumnFilters({
   noun?: [singular: string, plural: string];
   // Hide the count when the filters scope something other than the rows shown.
   showCount?: boolean;
+  // Replaces the "N of M" line, for a page that says more.
+  count?: ReactNode;
   search?: FilterSearch;
   lead?: ReactNode;
   end?: ReactNode;
@@ -156,7 +159,7 @@ export function ColumnFilters({
         for (const c of extraColumns) if (c.count > 0 && !c.scope) c.onClear();
       }}
       search={search}
-      count={showCount ? filterCountText(shownCount, rows.length, noun) : undefined}
+      count={showCount ? (count ?? filterCountText(shownCount, rows.length, noun)) : undefined}
       end={end}
     />
   );
