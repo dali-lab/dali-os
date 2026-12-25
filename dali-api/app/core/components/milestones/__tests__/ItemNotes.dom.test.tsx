@@ -20,9 +20,20 @@ vi.mock("~/components/doc", () => ({
   },
 }));
 
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
+
 import { ItemNotes, NOTES_EDITOR_CLASS, NOTES_SAVE_DELAY_MS } from "../ItemNotes";
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  confirm.mockReset().mockResolvedValue(true);
+});
+
+const remove = async (button: Element) => {
+  click(button);
+  await act(async () => {});
+};
 afterEach(() => {
   unmount();
   vi.useRealTimers();
@@ -72,34 +83,46 @@ describe("ItemNotes", () => {
     expect(onSave).toHaveBeenCalledWith([{ type: "paragraph", content: "AB" }]);
   });
 
-  it("removes saved notes and closes", () => {
+  it("keeps the notes, and an edit still saving, when removal is cancelled", async () => {
+    confirm.mockResolvedValue(false);
     const { removeButton, onSave, onClose } = setup();
-    click(removeButton);
+    edit([{ type: "paragraph", content: "Draft" }]);
+    await remove(removeButton);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+    wait(NOTES_SAVE_DELAY_MS);
+    expect(onSave).toHaveBeenCalledExactlyOnceWith([{ type: "paragraph", content: "Draft" }]);
+  });
+
+  it("removes saved notes and closes", async () => {
+    const { removeButton, onSave, onClose } = setup();
+    await remove(removeButton);
     expect(onSave).toHaveBeenCalledWith(null);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("drops a pending edit when removed", () => {
+  it("drops a pending edit when removed", async () => {
     const { removeButton, onSave } = setup();
     edit([{ type: "paragraph", content: "Draft" }]);
-    click(removeButton);
+    await remove(removeButton);
     wait(NOTES_SAVE_DELAY_MS * 2);
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith(null);
   });
 
-  it("closes without saving when nothing was ever saved", () => {
+  it("closes without saving when nothing was ever saved", async () => {
     const { removeButton, onSave, onClose } = setup([]);
-    click(removeButton);
+    await remove(removeButton);
+    expect(confirm).not.toHaveBeenCalled();
     expect(onSave).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("clears notes it saved itself before removal", () => {
+  it("clears notes it saved itself before removal", async () => {
     const { removeButton, onSave } = setup([]);
     edit([{ type: "paragraph", content: "New" }]);
     wait(NOTES_SAVE_DELAY_MS);
-    click(removeButton);
+    await remove(removeButton);
     expect(onSave).toHaveBeenLastCalledWith(null);
   });
 

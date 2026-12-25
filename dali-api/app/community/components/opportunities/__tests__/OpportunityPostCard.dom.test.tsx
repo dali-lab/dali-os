@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const submit = vi.fn();
+const confirm = vi.fn(async (_opts: { title: string }) => true);
 vi.mock("react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) => (
     <a href={to} {...rest}>
@@ -15,7 +16,7 @@ vi.mock("react-router", () => ({
 vi.mock("~/components/ReactionBar", () => ({ ReactionBar: () => null, useReactionToggle: () => ({ reactions: [], react: vi.fn() }) }));
 vi.mock("~/components/PostComments", () => ({ PostComments: () => null }));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(async () => true) }) }));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: (opts: { title: string }) => confirm(opts) }) }));
 vi.mock("~/components/ui/floating", () => ({
   Menu: ({ trigger, children }: { trigger: React.ReactNode; children: React.ReactNode }) => (
     <div>
@@ -136,6 +137,18 @@ describe("job post", () => {
     expect(buttons()).not.toContain("I'm interested");
     expect(buttons()).toContain("Mark as filled");
     expect(buttons()).toContain("Delete");
+  });
+
+  it("asks before closing a post", async () => {
+    render({ isOwn: true, canClose: true });
+    confirm.mockResolvedValueOnce(false);
+    click("Mark as filled");
+    await act(async () => {});
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Mark as filled?" }));
+    expect(submit).not.toHaveBeenCalled();
+    click("Mark as filled");
+    await act(async () => {});
+    expect(submit).toHaveBeenCalledExactlyOnceWith({ intent: "close", postId: "p1" }, { method: "post" });
   });
 
   it("shows no controls to a non-author, and only Delete to Core", () => {

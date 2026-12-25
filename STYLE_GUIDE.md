@@ -270,8 +270,8 @@ Ask: does the person need the page behind it while they use it?
 ### Saving and loading
 
 - Documents and single settings save by themselves and say so with `SaveStatus`.
-- A page form with several fields has one `SaveBar`, shown only when something
-  changed. `useFormDirty` watches a form that keeps its own values. Dialogs keep
+- A page form with several fields has one `SaveBar`, shown only when there is
+  something to save: an edit, or settings copied in that aren't saved here yet. `useFormDirty` watches a form that keeps its own values. Dialogs keep
   their footer.
 - Don't make a save automatic when it notifies people or goes live.
 - Lists and panels load as `SkeletonRows` or `SkeletonText`. No "Loading…".

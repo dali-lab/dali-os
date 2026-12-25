@@ -136,7 +136,15 @@ export function OverviewTab({
                         External
                       </span>
                     </span>
-                    <Form method="post">
+                    <Form
+                      method="post"
+                      onSubmit={confirmSubmit({
+                        title: `Remove ${x.name}?`,
+                        description: "They're no longer an instructor here. You can invite them again.",
+                        confirmLabel: "Remove",
+                        tone: "destructive",
+                      })}
+                    >
                       <input type="hidden" name="intent" value="remove-external-instructor" />
                       <input type="hidden" name="userId" value={x.userId} />
                       <button type="submit" aria-label={`Remove ${x.name}`} className="os-icon-btn hover:text-destructive">

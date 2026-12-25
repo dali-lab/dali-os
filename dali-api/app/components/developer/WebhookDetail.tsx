@@ -81,6 +81,14 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
     });
     if (ok) submit({ intent: "delete", next });
   }
+  async function turnOff() {
+    const ok = await confirm({
+      title: `Turn off ${webhook.name}?`,
+      description: "DALI OS stops calling this URL. Events that happen while it's off aren't sent, even after you turn it back on.",
+      confirmLabel: "Turn off",
+    });
+    if (ok) submit({ intent: "disable" });
+  }
   async function rotate() {
     const ok = await confirm({
       title: "Rotate the signing secret?",
@@ -117,7 +125,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
             <Button variant="secondary" disabled={busy || webhook.disabled} onClick={() => submit({ intent: "test" })}>
               Send test event
             </Button>
-            <Button variant="secondary" disabled={busy} onClick={() => submit({ intent: webhook.disabled ? "enable" : "disable" })}>
+            <Button variant="secondary" disabled={busy} onClick={() => (webhook.disabled ? submit({ intent: "enable" }) : void turnOff())}>
               {webhook.disabled ? "Turn on" : "Turn off"}
             </Button>
             <Menu

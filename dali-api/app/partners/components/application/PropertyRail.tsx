@@ -383,7 +383,7 @@ function PausedUntilField({
   );
 }
 
-function DomainsField({
+export function DomainsField({
   applicationId,
   domains,
   availableDomains,
@@ -396,6 +396,7 @@ function DomainsField({
   canEdit: boolean;
   onChanged: () => void;
 }) {
+  const dialog = useDialog();
   const [adding, setAdding] = useState(false);
   const [newDomainId, setNewDomainId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -448,7 +449,14 @@ function DomainsField({
     }
   }
 
-  async function removeDomain(domainRowId: string) {
+  async function removeDomain(domainRowId: string, name: string) {
+    const ok = await dialog.confirm({
+      title: `Remove ${name}?`,
+      description: "Its team size and challenge count are removed too.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     try {
@@ -500,7 +508,7 @@ function DomainsField({
                 label={`Remove ${d.domainName}`}
                 icon={X}
                 tone="destructive"
-                onClick={() => void removeDomain(d.id)}
+                onClick={() => void removeDomain(d.id, d.domainName)}
                 disabled={busy}
               />
             )}

@@ -212,7 +212,6 @@ export function unpublishConfirm(type: OfferingType) {
     title: `Unpublish this ${noun}?`,
     description: `It leaves the catalog and nobody new can sign up. Any calendar invites for upcoming sessions are cancelled. Anyone already enrolled keeps their place, and you can publish it again.`,
     confirmLabel: "Unpublish",
-    tone: "destructive" as const,
   };
 }
 
