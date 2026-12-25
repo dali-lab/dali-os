@@ -1,3 +1,4 @@
+import { cycleLabel } from "~/lib/terms.shared";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { CalendarDays, Layers, RefreshCw } from "lucide-react";
@@ -778,7 +779,7 @@ export default function HiringOnboarding() {
               icon: RefreshCw,
               scope: true,
               value: cycleValue === "all" ? null : cycleValue || null,
-              options: cycles.map((c) => ({ value: c.id, label: c.name })),
+              options: cycles.map((c) => ({ value: c.id, label: cycleLabel(c.name) })),
               onChange: (id) => setParam("cycle", id ?? "all"),
             }),
             ...(terms.length > 1 || (terms.length === 1 && hasUntermed)

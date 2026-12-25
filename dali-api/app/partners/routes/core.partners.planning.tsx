@@ -28,7 +28,7 @@ import { FolderKanban, Inbox, Layers, RefreshCcw } from "lucide-react";
 import { ProjectPlanningTable } from "../components/ProjectPlanningTable";
 import { loadPlanningData } from "../lib/planning-gap.server";
 import { buildPlanningGap, buildPlanningProjects, findPlanningProject, type IntentSetup } from "../lib/planning-gap";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { slotBoardHref } from "~/projects/lib/term-forms-copy";
 
@@ -274,7 +274,7 @@ export default function PartnersPlanning() {
     <div className="flex flex-col gap-4">
       <PageRowControls controls={rowControls} />
       <FilterBar
-        lead={data.termId && <TermFilter terms={data.terms} selected={data.termId} includeAll={false} replace />}
+        lead={data.termId && <TermPicker terms={data.terms} selected={data.termId} includeAll={false} replace />}
         columns={[
           listFilter({
             key: "include",

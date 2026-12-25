@@ -25,7 +25,7 @@ import { defaultIntentFilter, type IntentFilter } from "~/projects/lib/bid-inten
 import { MissingList } from "./MissingList";
 import { emptyIntentGroup, filterByIntent, IntentGroupBar, OddBidders, OtherBidFormsDialog } from "./BidIntent";
 import { OpenDialog, RemindDialog } from "./TermFormDialogs";
-import { TermPicker, type PickerData } from "./TermPicker";
+import { TermFormTermPicker, type PickerData } from "./TermFormTermPicker";
 import { TermFormSettingsView } from "./TermFormSettingsView";
 
 export type TermFormPageData = {
@@ -140,7 +140,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <TermPicker slot={slot} selected={term} picker={picker} />
+        <TermFormTermPicker slot={slot} selected={term} picker={picker} />
         <Pill dot={chip.tone}>{chip.label}</Pill>
         {lockLabel && (
           <Pill dot="waiting">

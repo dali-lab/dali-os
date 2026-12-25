@@ -1,16 +1,16 @@
+import { TermPicker } from "~/components/TermPicker";
 import { useMemo, type ReactNode } from "react";
-import { CalendarDays, FolderKanban, Layers } from "lucide-react";
+import { FolderKanban, Layers } from "lucide-react";
 import { choiceFilter, filterCountText, type FilterSearch } from "~/components/FilterBar";
 import { ColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
-import { ALL_TERMS, termFilterOrder, type TermOption } from "~/lib/terms.shared";
+import { type TermOption } from "~/lib/terms.shared";
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
 
 type Domain = { id: string; name: string };
 
-export function staffingFilterState(domainId: string, termId: string): ColumnFilter[] {
+export function staffingFilterState(domainId: string): ColumnFilter[] {
   return [
     ...(domainId ? [{ columnKey: "domain", values: [domainId] }] : []),
-    ...(termId && termId !== ALL_TERMS ? [{ columnKey: "term", values: [termId] }] : []),
   ];
 }
 
@@ -20,7 +20,7 @@ export function pickedValue(next: readonly string[], current: string, fallback: 
   return next.find((v) => v !== current) ?? next[0];
 }
 
-/** Domain and term filters for the Staffing board, in the same builder the other boards use. */
+/** The term, search and domain filter over the Staffing board. */
 export function StaffingFilters({
   domains,
   domainId,
@@ -48,18 +48,17 @@ export function StaffingFilters({
   end?: ReactNode;
 }) {
   const domainLabels = useMemo(() => new Map(domains.map((d) => [d.id, d.name])), [domains]);
-  const termLabels = useMemo(() => new Map(termFilterOrder(terms, { includeAll: false }).map((o) => [o.value, o.label])), [terms]);
   const columns = useMemo<FilterColumn[]>(
     () => [
       { key: "domain", label: "Domain", icon: Layers, hideCounts: true, order: domains.map((d) => d.id), optionLabel: (v) => domainLabels.get(v) ?? v },
-      { key: "term", label: "Term", scope: true, required: true, icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
     ],
-    [domains, domainLabels, termLabels],
+    [domains, domainLabels],
   );
   return (
     <ColumnFilters
       columns={columns}
       rows={[]}
+      lead={<TermPicker terms={terms} selected={termId} onChange={onTermChange} includeAll={false} />}
       search={search}
       extraColumns={
         project
@@ -74,13 +73,11 @@ export function StaffingFilters({
           {end}
         </>
       }
-      filters={staffingFilterState(domainId, termId)}
+      filters={staffingFilterState(domainId)}
       onChange={(next) => {
         const values = (key: string) => next.find((f) => f.columnKey === key)?.values ?? [];
         const domain = pickedValue(values("domain"), domainId, "");
         if (domain !== domainId) onDomainChange(domain);
-        const term = pickedValue(values("term"), termId, termId);
-        if (term !== termId) onTermChange(term);
       }}
       shownCount={0}
       showCount={false}

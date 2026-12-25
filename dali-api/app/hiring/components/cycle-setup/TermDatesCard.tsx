@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import { InfoTip, MultiSelect, Select } from "~/components/ui/floating";
 import { DateField } from "~/components/ui/DateField";
 import { useOsChrome } from "~/components/os-chrome";
-import { termFilterOrder, type TermOption } from "~/lib/terms.shared";
+import { termChoices, type TermOption } from "~/lib/terms.shared";
 import {
   eligibleStartTerms,
   pruneStartTermIds,
@@ -116,7 +116,7 @@ export function TermDatesCard({
             value={term}
             placeholder="Pick a term"
             onChange={setTerm}
-            options={termFilterOrder(termOptions, { includeAll: false })}
+            options={termChoices(termOptions, { includeAll: false })}
             buttonClassName="w-full"
           />
         </div>

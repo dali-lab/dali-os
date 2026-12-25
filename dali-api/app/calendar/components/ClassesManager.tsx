@@ -1,3 +1,4 @@
+import { termChoices } from "~/lib/terms.shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import { useFetcher } from "react-router";
@@ -813,7 +814,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
       <Select
         value={selectedTermId}
         onChange={setSelectedTermId}
-        options={data.classTerms.map((t) => ({ value: t.id, label: t.code }))}
+        options={termChoices(data.classTerms, { includeAll: false })}
         ariaLabel="Term"
         buttonClassName="w-full"
       />

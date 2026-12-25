@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { TermFilter } from "../TermFilter";
+import { CyclePicker, TermPicker } from "../TermPicker";
 import type { TermOption } from "~/lib/terms.shared";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 
@@ -19,12 +19,12 @@ let container: HTMLDivElement;
 let root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 
-async function mount(props: Partial<Parameters<typeof TermFilter>[0]> = {}, entry = "/list?q=ada") {
+async function mount(props: Partial<Parameters<typeof TermPicker>[0]> = {}, entry = "/list?q=ada") {
   router = createMemoryRouter(
     [
       {
         path: "/list",
-        Component: () => createElement(TermFilter, { terms: TERMS, selected: "t-26f", ...props }),
+        Component: () => createElement(TermPicker, { terms: TERMS, selected: "t-26f", ...props }),
       },
     ],
     { initialEntries: ["/start", entry] },
@@ -35,7 +35,7 @@ async function mount(props: Partial<Parameters<typeof TermFilter>[0]> = {}, entr
   await act(async () => root.render(createElement(RouterProvider, { router })));
 }
 
-const trigger = () => document.querySelector<HTMLButtonElement>("button[aria-label='Filter by term']")!;
+const trigger = () => document.querySelector<HTMLButtonElement>("button[aria-label='Term']")!;
 
 async function open() {
   await act(async () => {
@@ -46,7 +46,7 @@ async function open() {
 }
 
 async function pick(label: string) {
-  const option = (await open()).find((o) => o.textContent === label)!;
+  const option = (await open()).find((o) => o.textContent!.startsWith(label))!;
   await act(async () => option.click());
 }
 
@@ -57,10 +57,10 @@ afterEach(() => {
   container.remove();
 });
 
-describe("TermFilter", () => {
-  it("lists All terms, then the current term, then the rest newest first", async () => {
+describe("TermPicker", () => {
+  it("lists All terms, then every term newest first with the current one marked", async () => {
     await mount();
-    expect((await open()).map((o) => o.textContent)).toEqual(["All terms", "26F (current)", "27W", "26X"]);
+    expect((await open()).map((o) => o.textContent)).toEqual(["All terms", "27WWinter 2027", "26FFall 2026Current", "26XSummer 2026"]);
   });
 
   it("shows the selected term on the trigger", async () => {
@@ -70,7 +70,7 @@ describe("TermFilter", () => {
 
   it("leaves out All terms for a single-term switcher", async () => {
     await mount({ includeAll: false });
-    expect((await open()).map((o) => o.textContent)).toEqual(["26F (current)", "27W", "26X"]);
+    expect((await open()).map((o) => o.textContent)).toEqual(["27WWinter 2027", "26FFall 2026Current", "26XSummer 2026"]);
   });
 
   it("offers Current & upcoming when asked", async () => {
@@ -103,12 +103,12 @@ describe("TermFilter", () => {
     expect(router.state.historyAction).toBe("REPLACE");
   });
 
-  it("wraps option labels with formatLabel", async () => {
+  it("words the trigger with formatLabel and keeps the rows plain", async () => {
     await mount({ includeAll: false, formatLabel: (label) => `Active in ${label}` });
     expect((await open()).map((o) => o.textContent)).toEqual([
-      "Active in 26F (current)",
-      "Active in 27W",
-      "Active in 26X",
+      "27WWinter 2027",
+      "26FFall 2026Current",
+      "26XSummer 2026",
     ]);
     expect(trigger().textContent).toContain("Active in 26F (current)");
   });
@@ -122,6 +122,43 @@ describe("TermFilter", () => {
     expect(params().get("q")).toBe("ada");
   });
 
+  it("hands the choice to onChange and leaves the URL alone", async () => {
+    const picked: string[] = [];
+    await mount({ onChange: (v) => picked.push(v) });
+    await pick("27W");
+    expect(picked).toEqual(["t-27w"]);
+    expect(params().has("term")).toBe(false);
+  });
+
+  it("spells terms out for people outside the lab", async () => {
+    await mount({ fullNames: true });
+    expect(trigger().textContent).toBe("Fall 2026");
+  });
+
+  it("picks a hiring cycle into ?cycle=", async () => {
+    router = createMemoryRouter([
+      {
+        path: "/list",
+        Component: () =>
+          createElement(CyclePicker, {
+            cycles: [{ id: "c1", name: "Fall 2026" }, { id: "c2", name: "Winter 2027", hint: "Not opened yet" }],
+            selected: "c1",
+          }),
+      },
+    ], { initialEntries: ["/list"] });
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(RouterProvider, { router })));
+    const button = container.querySelector("button")!;
+    expect(button.textContent).toBe("26F");
+    await act(async () => button.click());
+    const rows = [...document.querySelectorAll<HTMLElement>("[role='option']")];
+    expect(rows.map((r) => r.textContent)).toEqual(["26FFall 2026", "27WWinter 2027Not opened yet"]);
+    await act(async () => rows[1].click());
+    expect(params().get("cycle")).toBe("c2");
+  });
+
   describe("next to a search that is still on its way to the URL", () => {
     let search: (next: string) => void;
 
@@ -131,7 +168,7 @@ describe("TermFilter", () => {
       let first = true;
       const Page = () => {
         search = useSearchParamState("q")[1];
-        return createElement(TermFilter, { terms: TERMS, selected: "t-26f", replace: true });
+        return createElement(TermPicker, { terms: TERMS, selected: "t-26f", replace: true });
       };
       await mount();
       act(() => root.unmount());

@@ -143,7 +143,7 @@ describe("Rail", () => {
     });
     expect(switcher()).toBeNull();
     const header = [...container.querySelectorAll("p")].find((p) => p.textContent === "Lab")!;
-    expect(header.className).toContain("uppercase");
+    expect(header.className).toContain("text-xs");
     expect(header.className).toContain("text-muted-foreground");
     expect(header.querySelector("svg")).toBeNull();
     // No divider between the search box and the lone section either.

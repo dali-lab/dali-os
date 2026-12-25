@@ -301,7 +301,7 @@ describe("FormDetail", () => {
 
     it("shows the version and who published it beside the switch", async () => {
       await mount(loaderData({ results: null, summary } as never), url);
-      expect(container.textContent).toMatch(/v1 · published by .+, [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+      expect(container.textContent).toMatch(/v1 · published by .+, [A-Z][a-z]{2} \d{1,2}(, \d{4})?/);
     });
 
     it("shows the search box on Responses only", async () => {
@@ -467,7 +467,7 @@ describe("FormDetail", () => {
 
     it("shows a published version in the status slot", async () => {
       await mount(published());
-      expect(status()).toContain("v1 · Published");
+      expect(status()).toContain("v1 · Live");
     });
 
     it("shows an unpublished version as not published", async () => {

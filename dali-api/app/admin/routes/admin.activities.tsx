@@ -2,6 +2,7 @@
 // creates a new one (name + mechanic + term; the window defaults and is refined
 // on the detail page). Distinct from the audit log.
 
+import { termChoices } from "~/lib/terms.shared";
 import { formatDateShort, formatDateRange } from "~/lib/display";
 import { useEffect, useState } from "react";
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
@@ -137,7 +138,7 @@ function NewActivityModal({
             name="termId"
             ariaLabel="Term"
             defaultValue=""
-            options={[{ value: "", label: "None" }, ...terms.map((t) => ({ value: t.id, label: t.code }))]}
+            options={[{ value: "", label: "None" }, ...termChoices(terms, { includeAll: false })]}
             buttonClassName="w-full"
           />
         </label>

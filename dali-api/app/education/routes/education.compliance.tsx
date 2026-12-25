@@ -37,7 +37,7 @@ import {
   automaticOutcome,
 } from "~/education/lib/ce-status";
 import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
@@ -329,7 +329,7 @@ export default function CECompliance() {
 
       <FilterBar
         lead={
-          <TermFilter
+          <TermPicker
             terms={terms}
             selected={selected}
             includeAll={false}

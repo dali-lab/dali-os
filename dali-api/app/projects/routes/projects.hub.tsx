@@ -19,7 +19,7 @@ import type { Route } from "./+types/projects.hub";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, getUserRoles } from "~/lib/roles";
-import { termFilterOrder } from "~/lib/terms.shared";
+import { termChoices } from "~/lib/terms.shared";
 import {
   captureProjectTemplate,
   instantiateProjectTemplate,
@@ -90,7 +90,7 @@ function filterColumns(
       label: "Term",
       scope: true,
       icon: CalendarRange,
-      order: termFilterOrder(
+      order: termChoices(
         terms.map((t) => ({ id: t.code, code: t.code, isCurrent: t.code === currentTermCode })),
         { includeAll: false },
       ).map((o) => o.value),

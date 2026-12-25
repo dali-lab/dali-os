@@ -32,7 +32,7 @@ import { Popover, Tooltip, InfoTip } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { ALL_LEVELS, isLevel } from "~/lib/level";
 import {
   buildPayrollRows,
@@ -415,7 +415,7 @@ export default function PayrollExport() {
       <div className="flex flex-col gap-4">
         <FilterBar
           lead={
-            <TermFilter
+            <TermPicker
               terms={terms}
               selected={selectedTermId}
               includeAll={false}

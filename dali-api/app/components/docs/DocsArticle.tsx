@@ -73,7 +73,7 @@ export function DocsArticle({
               if (isChangeLabel(label)) {
                 return (
                   <h3
-                    className={`mt-5 mb-2 text-sm font-semibold ${label === "Added" ? "text-os-green" : "text-foreground"}`}
+                    className={`mt-5 mb-2 text-sm font-semibold ${label === "Added" ? "text-os-green" : "text-muted-foreground"}`}
                   >
                     {children}
                   </h3>

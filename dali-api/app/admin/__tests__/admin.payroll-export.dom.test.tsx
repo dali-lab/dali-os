@@ -207,14 +207,14 @@ describe("Payroll hire setup page", () => {
 
   it("switching the term reloads that term and drops the old term's domain and level picks", async () => {
     await mount(DATA, "/admin/payroll/hire-setup?term=t-26s&domain=d-eng&level=P1");
-    const trigger = document.querySelector<HTMLButtonElement>("button[aria-label='Filter by term']")!;
+    const trigger = document.querySelector<HTMLButtonElement>("button[aria-label='Term']")!;
     expect(trigger.textContent).toContain("26S (current)");
     await act(async () => {
       trigger.click();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     const options = Array.from(document.querySelectorAll<HTMLElement>("[role='option']"));
-    expect(options.map((o) => o.textContent)).toEqual(["26S (current)", "26W"]);
+    expect(options.map((o) => o.textContent)).toEqual(["26SSpring 2026Current", "26WWinter 2026"]);
     await click(options[1]);
     const url: URL = loaderSpy.mock.lastCall![0];
     expect(url.searchParams.get("term")).toBe("t-26w");

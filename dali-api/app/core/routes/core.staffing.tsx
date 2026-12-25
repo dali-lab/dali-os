@@ -92,7 +92,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       .find((t) => t.startDate.getTime() > now) ??
     null;
 
-  // The term is addressed by id, matching the shared TermFilter convention
+  // The term is addressed by id, matching the shared TermPicker convention
   // used by every other term-scoped page (?term=<id>). Honouring a bare code
   // here would silently miss id-based links from the rest of the app and fall
   // back to the current term, so a chosen term (e.g. 26S) wouldn't stick.

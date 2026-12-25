@@ -10,7 +10,7 @@ vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/education/lib/access.server", () => ({ redirectNonMemberToPortalEducation: vi.fn() }));
 vi.mock("~/education/lib/ce-credits.server", () => ({ myCeStatus: vi.fn(), submitReflection: vi.fn() }));
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
-vi.mock("~/components/TermFilter", () => ({ TermFilter: () => null }));
+vi.mock("~/components/TermPicker", () => ({ TermPicker: () => null }));
 
 import CeCreditPage from "../education.ce-credit";
 

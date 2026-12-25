@@ -2,7 +2,7 @@ import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Link, useFetcher, useLoaderData } from "react-router";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreementsButton";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill, StatusTag } from "~/components/ui/Pill";
@@ -115,7 +115,7 @@ export function AgreementsConsole() {
               </Button>
             )}
             {terms.length > 0 && termId && (
-              <TermFilter terms={terms} selected={selected} includeAll={false} replace />
+              <TermPicker terms={terms} selected={selected} includeAll={false} replace />
             )}
             {termId && (
               <IssueTermAgreementsButton

@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
-vi.mock("~/components/TermFilter", () => ({ TermFilter: () => null }));
+vi.mock("~/components/TermPicker", () => ({ TermPicker: () => null }));
 const view = vi.hoisted(() => ({ current: "card" }));
 vi.mock("~/components/ViewToggle", () => ({
   ViewToggle: () => null,
@@ -118,6 +118,12 @@ describe("OfferingsBrowser", () => {
     const card = (id: string) => [...container.querySelectorAll("article")].find((a) => a.textContent?.includes(`Course ${id}`))!;
     expect(card("f").querySelector("p")!.textContent).toContain("25F");
     expect(card("n").textContent).not.toMatch(/\d{2}[WSXF]\b/);
+  });
+
+  it("spells the term out on the portal", () => {
+    mount([offering("f", { termCode: "25F" })], "/portal/education");
+    expect(container.textContent).toContain("Fall 2025");
+    expect(container.textContent).not.toContain("25F");
   });
 
   it("leads the table's detail line with the term", () => {

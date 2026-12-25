@@ -6,7 +6,7 @@ import { renderDom } from "~/test-utils/render";
 
 vi.mock("~/signing/routes/core.agreements", () => ({}));
 vi.mock("~/signing/components/IssueTermAgreementsButton", () => ({ IssueTermAgreementsButton: () => null }));
-vi.mock("~/components/TermFilter", () => ({ TermFilter: () => null }));
+vi.mock("~/components/TermPicker", () => ({ TermPicker: () => null }));
 
 import { AgreementsConsole } from "./AgreementsConsole";
 

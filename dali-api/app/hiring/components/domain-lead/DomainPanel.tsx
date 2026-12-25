@@ -1,3 +1,4 @@
+import { CyclePicker } from "~/components/TermPicker";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatSessionWhen } from "~/lib/display";
 import { Table } from "~/components/ui/Table";
@@ -11,7 +12,7 @@ import { useToast } from "~/components/ui/toast";
 import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId, findFinalizableDraft } from "~/hiring/lib/decision-pills";
 import { HiringFormEmbed } from "~/hiring/components/HiringFormEmbed";
 import { STATUS_LABELS, STATUS_TONES, INTERVIEW_STATUS_LABELS } from "~/hiring/lib/labels";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Tooltip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useFinalizeDecisions } from "~/hiring/components/domain-lead/use-finalize-decisions";
@@ -56,29 +57,22 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
 
   // The picker carries every cycle this domain has run, so a name alone no
   // longer identifies one — two Students cycles a year apart read the same.
-  // The status rides along as the option's description. Rendered whenever
+  // The status rides along as the row's hint. Rendered whenever
   // there is a cycle you are not already on, which includes the case where no
   // cycle is selected at all: a domain whose cycles have all completed has no
   // default, and without the picker there would be no way to reach them.
   const cyclePicker = (availableCycles ?? []).some(
     (c: { id: string }) => c.id !== cycle?.id,
   ) ? (
-    <div className="w-56">
-      <Select
-        ariaLabel="Cycle"
-        value={cycle?.id}
-        placeholder="Pick a cycle"
-        onChange={setCycle}
-        options={(availableCycles ?? []).map(
-          (c: { id: string; name: string; status?: string | null }) => ({
-            value: c.id,
-            label: c.name,
-            description: c.status ? (STATUS_LABELS[c.status] ?? c.status) : undefined,
-          }),
-        )}
-        buttonClassName="w-full"
-      />
-    </div>
+    <CyclePicker
+      cycles={(availableCycles ?? []).map((c: { id: string; name: string; status?: string | null }) => ({
+        id: c.id,
+        name: c.name,
+        hint: c.status ? (STATUS_LABELS[c.status] ?? c.status) : undefined,
+      }))}
+      selected={cycle?.id ?? ""}
+      onChange={setCycle}
+    />
   ) : null;
 
   const header = (

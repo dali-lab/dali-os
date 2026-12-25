@@ -42,7 +42,7 @@ import type { JobBreakdown } from "~/admin/lib/payroll-collation";
 import { adminHandle } from "~/admin/adminNav";
 import { Figure, Pill } from "~/admin/components/console-ui";
 import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
 import { formatUsd } from "~/lib/money";
@@ -305,7 +305,7 @@ export default function PayrollReconcile() {
         ]}
       />
       <FilterBar
-        lead={<TermFilter terms={data.terms} selected={data.selected} />}
+        lead={<TermPicker terms={data.terms} selected={data.selected} />}
         columns={[]}
         end={
           <>

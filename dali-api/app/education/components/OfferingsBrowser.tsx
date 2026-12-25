@@ -1,3 +1,4 @@
+import { TermPicker } from "~/components/TermPicker";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { CoverCard } from "~/components/ui/CoverCard";
 import { Table } from "~/components/ui/Table";
@@ -6,22 +7,21 @@ import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useMemo, type ComponentProps } from "react";
 import { Link, useNavigate } from "react-router";
-import { CalendarDays, Check, Shapes } from "lucide-react";
+import { Check, Shapes } from "lucide-react";
 import type { OfferingType } from "~/education/lib/offering-type";
 import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
 import { OfferingCoverArt } from "~/education/components/OfferingCover";
 import { filterCountText } from "~/components/FilterBar";
 import { ColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
-import { pickedValue } from "~/projects/components/StaffingFilters";
 import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { UPCOMING, termFilterOrder, type TermOption } from "~/lib/terms.shared";
+import { UPCOMING, type TermOption } from "~/lib/terms.shared";
 import { cn } from "~/lib/cn";
-import { formatDateShort, formatDateTime, formatDateRange } from "~/lib/display";
+import { formatDateShort, formatDateTime, formatDateRange, termCodeLabel } from "~/lib/display";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export type BrowseOffering = {
@@ -58,10 +58,9 @@ export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessi
   return formatDateRange(start, end, tz);
 }
 
-export function offeringFilterState(types: readonly OfferingType[], termId: string): ColumnFilter[] {
+export function offeringFilterState(types: readonly OfferingType[]): ColumnFilter[] {
   return [
     ...(types.length ? [{ columnKey: "type", values: [...types] }] : []),
-    ...(termId ? [{ columnKey: "term", values: [termId] }] : []),
   ];
 }
 
@@ -70,7 +69,7 @@ function OfferingFilters({
   onTypesChange,
   terms,
   termId,
-  defaultTerm,
+  fullNames,
   onTermChange,
   search,
   count,
@@ -81,30 +80,27 @@ function OfferingFilters({
   onTypesChange: (next: OfferingType[]) => void;
   terms: TermOption[];
   termId: string;
-  defaultTerm: string;
+  fullNames: boolean;
   onTermChange: (id: string) => void;
 }) {
-  const termLabels = useMemo(() => new Map(termFilterOrder(terms, { includeUpcoming: true }).map((o) => [o.value, o.label])), [terms]);
   const columns = useMemo<FilterColumn[]>(
     () => [
       { key: "type", label: "Type", icon: Shapes, hideCounts: true, order: TYPES.map((t) => t.value), optionLabel: (v) => TYPES.find((t) => t.value === v)?.label ?? v },
-      { key: "term", label: "Term", scope: true, required: termId === defaultTerm, icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
     ],
-    [termLabels, termId, defaultTerm],
+    [],
   );
   return (
     <ColumnFilters
       columns={columns}
       rows={[]}
-      filters={offeringFilterState(types, termId)}
+      filters={offeringFilterState(types)}
       onChange={(next) => {
         const values = (key: string) => next.find((f) => f.columnKey === key)?.values ?? [];
         onTypesChange(values("type") as OfferingType[]);
-        const term = pickedValue(values("term"), termId, defaultTerm);
-        if (term !== termId) onTermChange(term);
       }}
       shownCount={0}
       showCount={false}
+      lead={<TermPicker terms={terms} selected={termId} onChange={onTermChange} includeUpcoming fullNames={fullNames} />}
       search={search}
       end={
         <>
@@ -138,6 +134,9 @@ function SignUpChip({ offering }: { offering: BrowseOffering }) {
 }
 
 type Base = "/education" | "/portal/education";
+
+const termText = (o: BrowseOffering, base: Base) =>
+  o.termCode && (base === "/portal/education" ? termCodeLabel(o.termCode) : o.termCode);
 
 function OfferingAction({ offering, base, block = false }: { offering: BrowseOffering; base: Base; block?: boolean }) {
   const width = block ? "w-full justify-center" : "";
@@ -204,7 +203,7 @@ function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base
       facts={[
         whenLabel(offering, tz),
         offering.type,
-        offering.termCode,
+        termText(offering, base),
         sessionsLabel(offering.sessionCount),
         ...offering.locations.slice(0, 1),
       ]
@@ -246,7 +245,7 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
                   {o.title}
                 </Link>
                 <p className="text-xs text-muted-foreground">
-                  {[o.termCode, o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].filter(Boolean).join(" · ")}
+                  {[termText(o, base), o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].filter(Boolean).join(" · ")}
                 </p>
               </td>
               <td className="text-muted-foreground">{whenLabel(o, tz)}</td>
@@ -323,7 +322,7 @@ export function OfferingsBrowser({
         onTypesChange={setTypes}
         terms={terms}
         termId={selectedTerm}
-        defaultTerm={defaultTerm}
+        fullNames={base === "/portal/education"}
         onTermChange={setTerm}
         end={<ViewToggle value={view} onChange={setView} />}
       />

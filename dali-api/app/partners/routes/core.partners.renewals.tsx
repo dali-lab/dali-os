@@ -9,7 +9,7 @@ import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, currentTerm } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { RenewalsBoard } from "../components/RenewalsBoard";
 import {
   isMaintenancePlan,
@@ -173,7 +173,7 @@ export default function PartnersRenewals() {
       <FilterBar
         lead={
           picked && (
-            <TermFilter
+            <TermPicker
               terms={termOptions}
               selected={picked.id}
               includeAll={false}

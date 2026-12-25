@@ -6,7 +6,7 @@ import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { useFilteredList } from "~/hooks/useFilteredList";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { Button } from "~/components/ui/Button";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { ColumnFilters, useColumnFilters } from "~/projects/components/ColumnFilters";
 import { BoardCsvLink, BoardTable, type BoardRow } from "~/projects/components/BoardTable";
 import { BoardSettings } from "~/projects/components/BoardSettings";
@@ -121,7 +121,7 @@ function Loaded<R extends Row>({
       )}
 
       <ColumnFilters
-        lead={!termForm && <TermFilter terms={data.termOptions} selected={data.selectedTerm} />}
+        lead={!termForm && <TermPicker terms={data.termOptions} selected={data.selectedTerm} />}
         search={{ value: search, onChange: setSearch, placeholder: "Search by name or email", label: "Search submissions" }}
         extraColumns={[
           choiceFilter({

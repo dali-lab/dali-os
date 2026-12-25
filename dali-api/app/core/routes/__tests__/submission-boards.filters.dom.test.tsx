@@ -137,7 +137,7 @@ async function mount(board: (typeof BOARDS)[number], entry: string = board.path)
 }
 
 const picker = () =>
-  document.querySelector<HTMLButtonElement>("button[aria-label='Filter by term']");
+  document.querySelector<HTMLButtonElement>("button[aria-label='Term']");
 
 const text = () => document.body.textContent ?? "";
 

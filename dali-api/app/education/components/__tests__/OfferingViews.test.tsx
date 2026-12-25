@@ -32,7 +32,7 @@ describe("ApplyView", () => {
 
   it("keeps the member frame and links back to the offering", () => {
     const out = html(createElement(ApplyView, { ...base, surface: MEMBER_SURFACE }));
-    expect(out).toContain("max-w-2xl");
+    expect(out).toContain("max-w-reading");
     expect(out).toContain(PAGE_TITLE_CLASS);
     expect(out).toContain("bg-card border border-border");
     expect(out).toContain('href="/education/o1"');

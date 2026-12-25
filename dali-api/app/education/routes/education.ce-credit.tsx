@@ -13,7 +13,7 @@ import {
   myCeStatus,
   submitReflection,
 } from "~/education/lib/ce-credits.server";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { Button } from "~/components/ui/Button";
 import { TextArea } from "~/components/ui/TextArea";
 import { Card } from "~/components/ui/Card";
@@ -193,7 +193,7 @@ export default function CeCreditPage() {
           )}
           <PageTitle hidden>CE credit</PageTitle>
         </div>
-        <TermFilter terms={terms} selected={selected} includeAll={false} replace />
+        <TermPicker terms={terms} selected={selected} includeAll={false} replace />
       </header>
 
       {!term ? (

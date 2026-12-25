@@ -6,7 +6,7 @@ import { CalendarDays } from 'lucide-react'
 import { Button, buttonClasses } from '~/components/ui/Button'
 import { useOsChrome } from '~/components/os-chrome'
 import { cn } from '~/lib/cn'
-import { CycleSelector } from '~/hiring/components/CycleSelector'
+import { CyclePicker } from '~/components/TermPicker'
 import { ConfidentialityGate } from '~/hiring/components/ConfidentialityGate'
 import { useDialog } from '~/components/ui/dialog'
 import { useToast } from '~/components/ui/toast'
@@ -162,7 +162,7 @@ export function InterviewsView({
 
   return (
     <div className="flex flex-col gap-8">
-      {cycles.length > 1 && <CycleSelector cycles={cycles} activeId={cycleId} />}
+      {cycles.length > 1 && <CyclePicker cycles={cycles} selected={cycleId} replace />}
 
       {unsignedAgreement && (
         <ConfidentialityGate cycleId={cycleId} reason="unsigned" next="/hiring?view=interviews" />

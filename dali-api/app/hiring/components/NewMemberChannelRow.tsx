@@ -1,3 +1,4 @@
+import { termChoices } from "~/lib/terms.shared";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -47,7 +48,7 @@ export function NewMemberChannelRow({
             value={termId}
             disabled={busy}
             onChange={setTermId}
-            options={terms.map((t) => ({ value: t.id, label: t.code }))}
+            options={termChoices(terms, { includeAll: false })}
             buttonClassName="w-24"
           />
           <Button variant="secondary" pending={busy} onClick={() => void run()}>

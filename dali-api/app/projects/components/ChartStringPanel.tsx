@@ -9,6 +9,7 @@
  * Core-only. The rows never reach a non-Core payload at all (the loader sends
  * an empty list), so there is nothing here to hide client-side. */
 
+import { termChoices } from "~/lib/terms.shared";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { useFetcher } from "react-router";
@@ -297,7 +298,7 @@ export function ChartStringPanel({
               name="termId"
               value={termId}
               onChange={setTermId}
-              options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
+              options={termChoices(termOptions, { includeAll: false })}
               required
             />
           </label>

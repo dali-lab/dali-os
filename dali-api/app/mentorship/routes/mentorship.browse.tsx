@@ -34,7 +34,7 @@ import { TemplatesModal } from "../components/TemplatesModal";
 import { NudgeModal } from "../components/NudgeModal";
 import { MentorGridTable } from "../components/MentorGrid";
 import { MentorshipGridEmpty } from "~/mentorship/components/MentorshipEmptyStates";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { browseTermId } from "../lib/browse-term";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
 import { useToast } from "~/components/ui/toast";
@@ -481,7 +481,7 @@ export default function MentorshipBrowse() {
 
       <ColumnFilters
         lead={
-          <TermFilter
+          <TermPicker
             terms={data.options.terms}
             selected={data.filters.termId || ALL_TERMS}
             clearOnChange={["termId"]}

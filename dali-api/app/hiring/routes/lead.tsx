@@ -1,3 +1,4 @@
+import { termChoices } from "~/lib/terms.shared";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Form, Link, redirect, useLoaderData } from "react-router";
@@ -179,10 +180,10 @@ export default function HiringLeadDashboard() {
               name="termId"
               ariaLabel="Term"
               defaultValue={data?.currentTermId ?? ""}
-              options={(data?.terms ?? []).map((t: { id: string; code: string }) => ({
-                value: t.id,
-                label: t.id === data?.currentTermId ? `${t.code} (current)` : t.code,
-              }))}
+              options={termChoices(
+                (data?.terms ?? []).map((t: { id: string; code: string }) => ({ ...t, isCurrent: t.id === data?.currentTermId })),
+                { includeAll: false },
+              )}
               buttonClassName="w-full"
             />
             <span className="text-xs">Phase weeks count from this term's start.</span>

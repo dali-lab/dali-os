@@ -7,7 +7,7 @@ import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, isCore } from "~/lib/roles";
 import { Popover } from "~/components/ui/floating";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { ALL_TERMS } from "~/lib/terms.shared";
 import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 import { useOsChrome } from "~/components/os-chrome";
@@ -254,7 +254,7 @@ export default function PartnerReports() {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="sr-only">Reports</h2>
-      <FilterBar lead={<TermFilter terms={terms} selected={selectedTermId ?? ALL_TERMS} />} columns={[]} count={filterCountText(funnel.total, funnel.total, ["application", "applications"])} />
+      <FilterBar lead={<TermPicker terms={terms} selected={selectedTermId ?? ALL_TERMS} />} columns={[]} count={filterCountText(funnel.total, funnel.total, ["application", "applications"])} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Funnel" caption="Percent is the share of the stage before.">

@@ -38,8 +38,8 @@ vi.mock("~/projects/components/StaffingBoardPage", () => ({
 vi.mock("~/projects/components/AddResponseDialog", () => ({
   AddResponseDialog: () => createElement("div", null, "add-response-dialog"),
 }));
-vi.mock("../TermPicker", () => ({
-  TermPicker: ({ selected }: { selected: { code: string } | null }) =>
+vi.mock("../TermFormTermPicker", () => ({
+  TermFormTermPicker: ({ selected }: { selected: { code: string } | null }) =>
     createElement("button", { type: "button" }, selected ? `picker ${selected.code}` : "picker none"),
 }));
 

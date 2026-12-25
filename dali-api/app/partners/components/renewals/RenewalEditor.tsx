@@ -1,6 +1,7 @@
 // The renewal decision fields, appended inside an expanded board card —
 // deciding happens on the card itself, not in a modal.
 
+import { termChoices } from "~/lib/terms.shared";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Select } from "~/components/ui/floating";
@@ -128,7 +129,7 @@ export function RenewalEditorFields({
               ariaLabel="Term"
               value={termId}
               onChange={setTermId}
-              options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
+              options={termChoices(termOptions, { includeAll: false })}
             />
           </div>
           <div className="flex flex-col gap-1.5">

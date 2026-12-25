@@ -1,3 +1,4 @@
+import { cycleLabel } from "~/lib/terms.shared";
 import { formatDateShort } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
@@ -133,7 +134,7 @@ export default function WaitlistsPage() {
                   label: "Cycle",
                   icon: RefreshCw,
                   value: filtering ? cycleFilter : null,
-                  options: cycleOptions.map((c) => ({ value: c.id, label: c.name, count: c.count })),
+                  options: cycleOptions.map((c) => ({ value: c.id, label: cycleLabel(c.name), count: c.count })),
                   onChange: (id) => setCycleParam(id ?? ""),
                 }),
               ]

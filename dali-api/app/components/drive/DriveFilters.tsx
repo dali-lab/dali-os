@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { CalendarDays, Layers, Tag as TagIcon } from "lucide-react";
-import { ALL_TERMS, termFilterOrder, type TermOption } from "~/lib/terms.shared";
+import { ALL_TERMS, termChoices, type TermOption } from "~/lib/terms.shared";
 import { ColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
 import type { DriveItem } from "~/drive/lib/drive.server";
@@ -58,7 +58,7 @@ export function DriveFilters<T extends DriveTypeFilter>({
 }) {
   const typeLabels = useMemo(() => new Map(typeOptions.map((o) => [o.value as string, o.label])), [typeOptions]);
   const tagLabels = useMemo(() => new Map(tags.map((t) => [t.id, t.label])), [tags]);
-  const termLabels = useMemo(() => new Map(termFilterOrder(terms, { includeAll: false }).map((o) => [o.value, o.label])), [terms]);
+  const termLabels = useMemo(() => new Map(termChoices(terms, { includeAll: false }).map((o) => [o.value, o.label])), [terms]);
   const columns = useMemo<FilterColumn[]>(
     () => [
       ...(terms.length > 0 && onTermChange

@@ -1,3 +1,4 @@
+import { termChoices } from "~/lib/terms.shared";
 import { Notice } from "~/components/ui/Notice";
 // Admin → Onboarding → <activity> (specs/archive/activities.md §7.8). The mechanic's
 // own config editor comes from the client registry; the teams panel is
@@ -397,7 +398,7 @@ export default function AdminActivityEditor() {
                   value={termId}
                   onChange={setTermId}
                   ariaLabel="Term"
-                  options={[{ value: "", label: "None" }, ...terms.map((t) => ({ value: t.id, label: t.code }))]}
+                  options={[{ value: "", label: "None" }, ...termChoices(terms, { includeAll: false })]}
                   buttonClassName="w-full"
                 />
               </label>

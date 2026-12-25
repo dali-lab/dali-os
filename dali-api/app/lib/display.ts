@@ -1,4 +1,4 @@
-import { dateToTermCode } from "~/lib/terms.shared";
+import { dateToTermCode, termName } from "~/lib/terms.shared";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, getZonedYMD } from "~/lib/timezone";
 
 /** "Jane Smith" -> "JS"; "Jane" -> "JA"; "" -> "?". */
@@ -29,26 +29,13 @@ export function userInitials(user: {
 export const UNKNOWN_LABEL = "Unknown";
 export const EMPTY_DISPLAY = "—";
 
-export const SEASON_NAMES: Record<string, string> = {
-  W: "Winter",
-  S: "Spring",
-  X: "Summer",
-  F: "Fall",
-};
-
-const TERM_CODE = /^(\d{2})([WSXF])$/;
-
 /** "26S" -> "Spring 2026", for sentences, emails and anyone outside the lab. Lists, pickers and tags show the code. */
-export function termCodeLabel(code: string): string {
-  const m = TERM_CODE.exec(code);
-  if (!m) return code;
-  return `${SEASON_NAMES[m[2]!]} 20${m[1]}`;
-}
+export const termCodeLabel = termName;
 
 /** "26S" -> "spring", for "Open for spring". */
 export function termSeason(code: string): string {
-  const m = TERM_CODE.exec(code);
-  return m ? SEASON_NAMES[m[2]!]!.toLowerCase() : code;
+  const name = termName(code);
+  return name === code ? code : name.split(" ")[0]!.toLowerCase();
 }
 
 /** { season: "S", year: 2026 } -> "26S". */

@@ -1,3 +1,5 @@
+import { STATUS_LABELS } from "~/hiring/lib/labels";
+import { CyclePicker } from "~/components/TermPicker";
 import { PageTitle } from "~/components/PageTitle";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useMemo } from "react";
@@ -27,7 +29,6 @@ import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { getEngagementSummaries, type EngagementSummary } from "~/hiring/lib/email-engagement.server";
-import { Select } from "~/components/ui/floating";
 import { FilterBar, choiceFilter, filterCountText, listFilter } from "~/components/FilterBar";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -516,18 +517,10 @@ export default function ApplicationsDatabase() {
 
       <FilterBar
         lead={
-          <Select
-            ariaLabel="Cycle"
-            value={data.selectedCycleId}
-            onChange={(cycleId) => {
-              const next = new URLSearchParams(searchParams);
-              next.set("cycle", cycleId);
-              for (const key of CYCLE_SCOPED_PARAMS) next.delete(key);
-              setSearchParams(next);
-            }}
-            options={data.cycles.map((c) => ({ value: c.id, label: `${c.name} · ${c.status}` }))}
-            buttonClassName="w-full sm:w-56"
-            size="sm"
+          <CyclePicker
+            cycles={data.cycles.map((c) => ({ id: c.id, name: c.name, hint: STATUS_LABELS[c.status as keyof typeof STATUS_LABELS] ?? c.status }))}
+            selected={data.selectedCycleId}
+            clearOnChange={CYCLE_SCOPED_PARAMS}
           />
         }
         search={{

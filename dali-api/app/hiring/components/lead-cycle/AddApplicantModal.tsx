@@ -1,3 +1,4 @@
+import { termChoices } from "~/lib/terms.shared";
 import { STATUS_LABELS } from "~/hiring/lib/labels";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Eye } from "lucide-react";
@@ -243,7 +244,7 @@ export function AddApplicantModal({
                         onChange={setStartTermId}
                         placeholder="Pick a term"
                         ariaLabel="Start term"
-                        options={form.startTerms.map((t) => ({ value: t.id, label: t.code }))}
+                        options={termChoices(form.startTerms, { includeAll: false })}
                       />
                     </Field>
                   )}

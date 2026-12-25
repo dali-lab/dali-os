@@ -40,6 +40,9 @@ export type SelectOption<T extends string = string> = {
   value: T;
   label: string;
   description?: string;
+  /** A row led by a bold code, then `detail` in grey: "26S Spring 2026". The trigger still shows `label`. */
+  code?: string;
+  detail?: string;
   /** Draws a divider above this option. */
   separatorBefore?: boolean;
   disabled?: boolean;
@@ -74,7 +77,14 @@ function OptionBody<T extends string>({ option, searching }: { option: SelectOpt
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cn("flex items-center gap-1.5 font-medium text-foreground", option.edge && LABEL_TONE[option.edge])}>
           {option.icon}
-          {option.label}
+          {option.code ? (
+            <>
+              <span className="min-w-[28px] font-semibold">{option.code}</span>
+              <span className="font-normal text-muted-foreground">{option.detail}</span>
+            </>
+          ) : (
+            option.label
+          )}
         </span>
         {option.description && !detail && (
           <span className="text-xs text-muted-foreground">{option.description}</span>
@@ -89,6 +99,10 @@ function OptionBody<T extends string>({ option, searching }: { option: SelectOpt
       {option.hint && !searching && <span className="shrink-0 text-xs text-muted-foreground">{option.hint}</span>}
     </>
   );
+}
+
+function Tick({ on }: { on: boolean }) {
+  return <Check className={cn("mt-0.5 size-icon-sm shrink-0", on ? "text-os-accent-ink" : "opacity-0")} />;
 }
 
 export function Select<T extends string = string>({
@@ -249,6 +263,7 @@ export function Select<T extends string = string>({
   ]);
 
   const current = options.find((o) => o.value === selected);
+  const coded = options.some((o) => o.code);
 
   return (
     <>
@@ -354,12 +369,9 @@ export function Select<T extends string = string>({
                           },
                         })}
                       >
-                        <Check
-                          className={`mt-0.5 size-icon-sm shrink-0 ${
-                            isSelected ? "text-os-accent-ink" : "opacity-0"
-                          }`}
-                        />
+                        {!coded && <Tick on={isSelected} />}
                         <OptionBody option={o} searching={false} />
+                        {coded && <Tick on={isSelected} />}
                       </button>
                     </li>
                   );

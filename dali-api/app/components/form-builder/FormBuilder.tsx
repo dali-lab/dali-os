@@ -1,3 +1,4 @@
+import { termChoices } from "~/lib/terms.shared";
 import { buttonClasses } from "~/components/ui/Button";
 import { Fragment, useState, useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
 import { Menu, MenuItem, MenuSeparator, MultiSelect, Select, InfoTip } from "~/components/ui/floating";
@@ -978,7 +979,7 @@ export function FormBuilderTab({
                       })
                     }
                     placeholder="Select a term…"
-                    options={terms.map((t) => ({ value: t.id, label: t.code }))}
+                    options={termChoices(terms, { includeAll: false })}
                     buttonClassName="w-full"
                   />
                   <p className="text-xs text-muted-foreground mt-1">
