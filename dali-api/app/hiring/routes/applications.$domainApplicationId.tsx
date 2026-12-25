@@ -304,6 +304,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         stage: true,
         notes: true,
         waitlistRank: true,
+        interviewRoundId: true,
         createdAt: true,
         madeBy: { select: { firstName: true, lastName: true } },
       },
