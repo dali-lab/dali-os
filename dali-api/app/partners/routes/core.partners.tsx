@@ -1,3 +1,4 @@
+import { filterCountText } from "~/components/FilterBar";
 import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
 import { useMemo, useState } from "react";
 import { redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
@@ -224,7 +225,7 @@ export default function PartnersApplications() {
         shownCount={counts.shown}
         count={
           <>
-            {counts.shown} {counts.shown === 1 ? "application" : "applications"}
+            {filterCountText(counts.shown, counts.shown, ["application", "applications"])}
             {counts.hidden > 0 && (
               <>
                 {", "}
