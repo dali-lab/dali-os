@@ -154,6 +154,11 @@ describe("WebhookDetail", () => {
     await mount(createElement(WebhookDetail, { detail: detail() }), { tested: true });
     await click(button("Send test event"));
     await click(button("Turn off"));
+    expect(document.querySelector("[role=dialog]")!.textContent).toContain("Turn off");
+    await click(button("Cancel"));
+    expect(submitted.map((f) => f.get("intent"))).toEqual(["test"]);
+    await click(button("Turn off"));
+    await click([...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === "Turn off"));
     expect(submitted.map((f) => f.get("intent"))).toEqual(["test", "disable"]);
   });
 

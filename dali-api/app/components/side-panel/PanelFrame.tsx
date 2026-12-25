@@ -335,11 +335,6 @@ function PanelFrameInner({
             </Tooltip>
           </>
         )}
-        <Tooltip content="Copy link">
-          <button type="button" aria-label="Copy link" onClick={() => void copyLink()} className={HEADER_BUTTON}>
-            <Link2 className="size-icon" aria-hidden />
-          </button>
-        </Tooltip>
         <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
         {fullPage && panel.type === "help" && (
           <Link
@@ -351,7 +346,9 @@ function PanelFrameInner({
             Open in Help
           </Link>
         )}
-        <OverflowMenu />
+        <OverflowMenu
+          shellItems={[{ group: "link", key: "copy-link", label: "Copy link", icon: Link2, onSelect: () => void copyLink() }]}
+        />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4", record && "pt-3")}>{children}</div>
       {footer && <div className="shrink-0 px-4">{footer}</div>}

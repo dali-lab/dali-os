@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import { ChevronDown, ChevronUp, Gavel } from "lucide-react";
 import { useToast } from "~/components/ui/toast";
-import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId } from "~/hiring/lib/decision-pills";
+import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId, findFinalizableDraft } from "~/hiring/lib/decision-pills";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { StatusMark } from "~/components/ui/Pill";
@@ -13,6 +13,7 @@ import type { EngagementSummary } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEngagementChip } from "~/hiring/components/ApplicantEmailPanel";
 import { canAssignReviewersIn } from "~/hiring/lib/domain-windows";
 import { OS_TABLE_HEAD, OS_TABLE_ROW } from "~/hiring/components/domain-lead/table-shared";
+import { useFinalizeDecisions } from "~/hiring/components/domain-lead/use-finalize-decisions";
 import { DecisionPillBadge, PrePipelinePillBadge } from "~/hiring/components/domain-lead/DecisionPills";
 import { ReviewerAssignmentCell } from "~/hiring/components/domain-lead/ReviewerAssignmentCell";
 import type { DomainApp, DraftDecision, CycleReviewerRow, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
@@ -40,24 +41,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
   // Which draft is currently being finalized — disables its Finalize button so a
   // double-click can't POST twice (the append-only Decision model would otherwise
   // create duplicate Final rows before the revalidate lands).
-  const [finalizingId, setFinalizingId] = useState<string | null>(null);
-  const handleFinalize = async (draftId: string) => {
-    if (finalizingId) return;
-    setFinalizingId(draftId);
-    try {
-      const res = await fetch(`/api/hiring/decisions/${draftId}/finalize`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!res.ok && res.status !== 409) {
-        const body = await res.json().catch(() => null);
-        toast.error(body?.error ?? "Failed to finalize. Please try again.");
-      }
-    } finally {
-      setFinalizingId(null);
-      revalidator.revalidate();
-    }
-  };
+  const { finalize, finalizing } = useFinalizeDecisions();
   const filter: "all" | "finalize" = searchParams.get("app_filter") === "finalize" ? "finalize" : "all";
   const query = searchParams.get("q") ?? "";
   // Default sort is "none" — preserves the loader's order (newest application
@@ -198,22 +182,12 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
           <>
           {canFinalize && filter === "finalize" && finalizableApps.length > 0 && (
             <button
-              onClick={async () => {
-                for (const app of finalizableApps) {
-                  const da = app.domainApplications[0];
-                  const allDecisions = da?.decisions ?? [];
-                  const draft = allDecisions.find((d) => {
-                    if (d.stage !== "Draft") return false;
-                    return !allDecisions.some(
-                      (other) => other.type === d.type && (other.stage === "Final" || other.stage === "Released")
-                    );
-                  });
-                  if (draft) {
-                    await fetch(`/api/hiring/decisions/${draft.id}/finalize`, { method: "POST", credentials: "include" });
-                  }
-                }
-                revalidator.revalidate();
-              }}
+              disabled={finalizing.length > 0}
+              onClick={() =>
+                void finalize(
+                  finalizableApps.flatMap((app) => findFinalizableDraft(app.domainApplications[0]?.decisions ?? [])?.id ?? []),
+                )
+              }
               className={buttonClasses("primary")}
             >
               Finalize all ({finalizableApps.length})
@@ -362,8 +336,8 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   <div className="flex flex-wrap items-center justify-end gap-2">
                   {canFinalize && draftToFinalize ? (
                     <Button
-                      onClick={() => handleFinalize(draftToFinalize.id)}
-                      pending={finalizingId === draftToFinalize.id}
+                      onClick={() => void finalize([draftToFinalize.id])}
+                      pending={finalizing.includes(draftToFinalize.id)}
                       variant="secondary" size="sm"
                     >
                       Finalize
@@ -451,8 +425,8 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
               {canFinalize && draftToFinalize && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    onClick={() => handleFinalize(draftToFinalize.id)}
-                    pending={finalizingId === draftToFinalize.id}
+                    onClick={() => void finalize([draftToFinalize.id])}
+                    pending={finalizing.includes(draftToFinalize.id)}
                     variant="secondary" size="sm"
                   >
                     Finalize

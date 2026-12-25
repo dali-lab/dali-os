@@ -1,4 +1,5 @@
 import { Button } from "~/components/ui/Button";
+import { useDialog } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
 import type { PollSpec } from "~/components/slides/deck/content";
 import type { PollsState } from "./polls";
@@ -22,6 +23,16 @@ export interface PresenterPollsProps {
 
 /** Live vote counts for the polls on this slide, with the presenter's controls over voting and reactions. */
 export function PresenterPolls({ polls, state, reactionsOff, joinHidden = false, onJoinHidden, onClose, onOpen, onReset, onReactionsOff }: PresenterPollsProps) {
+  const dialog = useDialog();
+  const reset = async (id: string, total: number) => {
+    const ok = await dialog.confirm({
+      title: "Reset this poll?",
+      description: `${total === 1 ? "The 1 vote is" : `All ${total} votes are`} deleted. You can't get them back.`,
+      confirmLabel: "Reset",
+      tone: "destructive",
+    });
+    if (ok) onReset(id);
+  };
   return (
     <div className="flex flex-col gap-3" data-testid="presenter-polls">
       <Toggle tone="os" label="Allow reactions" checked={!reactionsOff} onChange={(e) => onReactionsOff(!e.target.checked)} />
@@ -50,7 +61,7 @@ export function PresenterPolls({ polls, state, reactionsOff, joinHidden = false,
                 <Button variant="secondary" size="sm" onClick={() => (closed ? onOpen(id) : onClose(id))}>
                   {closed ? "Reopen voting" : "Close voting"}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => onReset(id)} disabled={(result?.total ?? 0) === 0}>
+                <Button variant="ghost" size="sm" onClick={() => void reset(id, result?.total ?? 0)} disabled={(result?.total ?? 0) === 0}>
                   Reset
                 </Button>
               </span>

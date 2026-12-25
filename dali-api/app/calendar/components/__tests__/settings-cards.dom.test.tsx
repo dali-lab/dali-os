@@ -19,6 +19,8 @@ vi.mock("react-router", async () => {
     },
   };
 });
+const confirm = vi.fn();
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 vi.mock("~/components/os-chrome", () => ({
   useOsChrome: () => ({ card: "", cardPad: "", heading: "", headingIcon: "" }),
 }));
@@ -34,6 +36,7 @@ const week = [0, 1, 2, 3, 4, 5, 6].map((d) => day(d, d >= 1 && d <= 5 ? [seg] : 
 
 beforeEach(async () => {
   submit.mockReset();
+  confirm.mockReset().mockResolvedValue(true);
   fetcherState = { state: "idle" };
   nextSlot = 0;
   container = document.createElement("div");
@@ -100,6 +103,29 @@ describe("WorkingHoursCard reset", () => {
     fetcherState = { state: "submitting", formData: fd };
     await render();
     expect(times()).toEqual(["09:00 AM"]);
+  });
+});
+
+describe("WorkingHoursCard losing custom hours", () => {
+  const press = (label: string) => act(async () => container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!.click());
+
+  it.each([
+    ["Working hours enabled", "Turn off working hours?", "reset-working-hours"],
+    ["Reset working hours to defaults", "Reset working hours?", "seed-working-hours"],
+  ])("%s asks first", async (label, title, intent) => {
+    confirm.mockResolvedValueOnce(false);
+    await press(label);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title }));
+    expect(submit).not.toHaveBeenCalled();
+    await press(label);
+    expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ intent }), { method: "post" });
+  });
+
+  it("turns on without asking", async () => {
+    await act(async () => root.render(createElement(WorkingHoursCard, { workingHours: week, hasPersisted: false })));
+    await press("Working hours enabled");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(submit).toHaveBeenCalledOnce();
   });
 });
 

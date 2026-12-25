@@ -63,13 +63,13 @@ async function mount(opts: { enabled?: boolean } = {}) {
         slot: "actions",
         children: createElement("i", { "data-bar": data.path }),
       }),
-      createElement(m.bar.PageBarMenuItems, { children: createElement("b", { "data-menu": data.path }) }),
+      createElement(m.bar.PageBarMenuItems, { items: [{ group: "contents", key: data.path, label: data.path, onSelect: () => {} }] }),
     );
   }
 
   function Bar() {
     const { actionsRef } = m.bar.usePageBarTargetSetters();
-    const items = m.bar.usePageBarMenuItems();
+    const items = m.bar.usePageMenu().items;
     return createElement("div", { id: "bar", ref: actionsRef, "data-menu-count": items.length });
   }
 

@@ -12,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { useNavigate, useRevalidator } from "react-router";
-import { BookOpen, Copy, Download, FileDown, FolderInput, FolderSearch, History, LayoutTemplate, Link, List, MessageSquare, MoreHorizontal, Printer, Search, Upload, Users } from "lucide-react";
+import { BookOpen, Copy, Download, FileDown, FolderInput, FolderSearch, History, LayoutTemplate, Link, List, MessageSquare, MoreHorizontal, Printer, Replace, Search, Type, Upload, Users } from "lucide-react";
 import { DocEditor, appendBlocks, stripBlockIds, type DocSyncState, type TocHeading } from "~/components/doc";
 import type { DocEditorInstance } from "~/components/doc/schema/build";
 import { DocCommentsPanel, useDocThreadCount } from "~/components/doc/comments";
@@ -23,6 +23,8 @@ import { FIND_SHORTCUT, isFindShortcut, isVersionHistoryShortcut, VERSION_HISTOR
 import { VersionHistoryPanel } from "./collab/VersionHistoryPanel";
 import { TagPicker, canManageDocTags, type DocTag } from "./TagPicker";
 import { PageBarTitle } from "~/components/shell/page-bar-slot";
+import { PageMenuRows } from "~/components/shell/OverflowMenu";
+import type { PageMenuItems } from "~/components/shell/page-menu";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { PageBarMenuItems, PageBarPortal, SHELL_HEADER_VAR, pageBarTextButton, usePageBarSlot } from "~/components/shell/page-bar-slot";
 import { useTaskProjects } from "~/components/doc/task/task-api";
@@ -31,7 +33,7 @@ import { PageIconPicker } from "./doc-chrome/PageIconPicker";
 import { PageCover } from "./doc-chrome/PageCover";
 import { DocToc } from "./doc-chrome/DocToc";
 import { relativeTime } from "~/lib/relative-time";
-import { Menu, Select, Tooltip } from "~/components/ui/floating";
+import { Menu, Tooltip } from "~/components/ui/floating";
 import { revealInDriveHref } from "~/drive/lib/drive-crumbs";
 import { useOsChrome } from "~/components/os-chrome";
 import { Spinner } from "~/components/ui/Spinner";
@@ -45,7 +47,7 @@ import { useToast } from "~/components/ui/toast";
 import { MARKDOWN_IMPORT_ACCEPT, importMarkdownFile } from "~/lib/markdown-import-client";
 import { createNotebookRequest, notebookRequest, sendJson } from "~/components/notebooks/notebook-requests";
 import { ImportTemplateDialog } from "./doc-chrome/ImportTemplateDialog";
-import { labMeetingNoteDefaultOptions, templateToggleLabel, type MeetingNoteType } from "./doc-chrome/template-menu";
+import { labMeetingNoteDefaultOptions, type MeetingNoteType } from "./doc-chrome/template-menu";
 import { FindReplaceBar } from "./doc/find";
 import {
   DEFAULT_TYPOGRAPHY,
@@ -79,6 +81,18 @@ const DOWNLOAD_FORMATS = [
   { format: "pdf", label: "PDF" },
   { format: "docx", label: "Word" },
   { format: "md", label: "Markdown" },
+] as const;
+
+const FONTS = [
+  { key: "default", label: "Default font" },
+  { key: "serif", label: "Serif font" },
+  { key: "mono", label: "Mono font" },
+] as const;
+
+const TYPOGRAPHY_SWITCHES = [
+  { key: "smallText", label: "Small text" },
+  { key: "fullWidth", label: "Full width" },
+  { key: "nestingGuides", label: "Nesting guides" },
 ] as const;
 
 type HistoryEditor = { surface: { current: HTMLElement | null }; panel: boolean };
@@ -234,7 +248,6 @@ export function DocumentEditor({
   const pendingTitleRef = useRef(initialTitle);
   const titleFocusedRef = useRef(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -517,7 +530,6 @@ export function DocumentEditor({
   }
 
   async function duplicateDoc() {
-    setMoreMenuOpen(false);
     const res = await fetch(`/api/pages/${pageId}/duplicate`, {
       method: "POST",
       credentials: "include",
@@ -528,7 +540,6 @@ export function DocumentEditor({
   }
 
   async function convertToNotebook() {
-    setMoreMenuOpen(false);
     const title = titleRef.current?.textContent?.trim() || initialTitle;
     const created = await sendJson<{ id: string }>(
       createNotebookRequest({
@@ -554,7 +565,6 @@ export function DocumentEditor({
   async function toggleTemplate() {
     const next = !templateMarked;
     setTemplateMarked(next);
-    setMoreMenuOpen(false);
     await fetch(`/api/pages/${pageId}/template`, {
       method: "POST",
       credentials: "include",
@@ -567,7 +577,6 @@ export function DocumentEditor({
   async function toggleProjectMeetingNoteTemplate() {
     const next = !projectMeetingNoteActive;
     setProjectMeetingNoteActive(next);
-    setMoreMenuOpen(false);
     await fetch(`/api/pages/${pageId}/template`, {
       method: "POST",
       credentials: "include",
@@ -695,19 +704,6 @@ export function DocumentEditor({
     }
   }
 
-  // ⋯ More menu dismiss on outside click.
-  const moreMenuRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!moreMenuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
-        setMoreMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [moreMenuOpen]);
-
   useEffect(() => {
     if (!backlinksOpen) return;
     const onDown = (e: MouseEvent) => {
@@ -726,141 +722,108 @@ export function DocumentEditor({
       : null;
 
   // ── Top bar ───────────────────────────────────────────────────────────────
-  const row = (
-    key: string,
-    icon: ReactNode,
-    label: ReactNode,
-    onSelect: () => void,
-    shortcut?: string,
-  ) =>
-    docked ? (
-      <Menu.Item key={key} icon={icon} shortcut={shortcut} onSelect={onSelect}>
-        {label}
-      </Menu.Item>
-    ) : (
-      <button
-        key={key}
-        type="button"
-        onClick={() => { onSelect(); setMoreMenuOpen(false); }}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-foreground hover:bg-muted"
-      >
-        <span className="shrink-0 text-muted-foreground">{icon}</span>
-        {label}
-      </button>
-    );
-  const smallIcon = "size-icon-sm";
-
-  const overflowRows = (
-    <>
-      {docked && headings.length > 0 && row("contents", <List className={smallIcon} />, "Contents", () => setTocOpen(true))}
-      {inPanel && hasComments && row(
-        "comments",
-        <MessageSquare className={smallIcon} />,
-        commentsOpen ? "Hide comments" : "Show comments",
-        () => setCommentsOpen((o) => !o),
-      )}
-      {row("find", <Search className={smallIcon} />, <>Find &amp; replace</>, () => { setFindInitialQuery(""); setFindOpen(true); }, docked ? FIND_SHORTCUT : undefined)}
-      {collabToken && row("history", <History className={smallIcon} />, "Version history", () => setHistoryOpen(true), docked ? VERSION_HISTORY_SHORTCUT : undefined)}
-      {row("duplicate", <Copy className={smallIcon} />, "Duplicate", () => void duplicateDoc())}
-      {row("reveal", <FolderSearch className={smallIcon} />, "Reveal in Drive", () => window.location.assign(revealInDriveHref(pageId)))}
-      {canManageAccess && row("move", <FolderInput className={smallIcon} />, "Move to…", () => setMoveOpen(true))}
-      {notebookConversion && row("notebook", <BookOpen className={smallIcon} />, "Convert to notebook", () => void convertToNotebook())}
-      {canEdit && row("template", <LayoutTemplate className={smallIcon} />, templateToggleLabel(templateMarked, workspaceType), () => void toggleTemplate())}
-      {templateMarked && meetingNoteTemplateAction?.scope === "project" && row(
-        "project-template",
-        <LayoutTemplate className={smallIcon} />,
-        projectMeetingNoteActive
-          ? `In use for ${meetingNoteTemplateAction.projectName}'s meeting notes`
-          : `Use for ${meetingNoteTemplateAction.projectName}'s meeting notes`,
-        () => void toggleProjectMeetingNoteTemplate(),
-      )}
-            {templateMarked && meetingNoteTemplateAction?.scope === "lab" && (
-              <div className="flex flex-col gap-1 px-2 py-1.5">
-                <span className="text-xs text-muted-foreground">Lab default for meeting notes</span>
-                <Select
-                  value={labMeetingNoteDefault ?? "none"}
-                  onChange={(v) =>
-                    void applyLabMeetingNoteDefault(v === "none" ? null : (v as MeetingNoteType))
-                  }
-                  options={labMeetingNoteDefaultOptions(meetingNoteTemplateAction.current)}
-                  ariaLabel="Lab default for meeting notes"
-                />
-              </div>
-            )}
-      {docked && DOWNLOAD_FORMATS.map((f) =>
-        row(`download-${f.format}`, <FileDown className={smallIcon} />, `Download ${f.label}`, () =>
-          window.location.assign(`/documents/${pageId}/export?format=${f.format}`),
-        ),
-      )}
-      {row("print", <Printer className={smallIcon} />, "Print / Save as PDF", () => window.print())}
-      {canEdit && row("import-md", <Upload className={smallIcon} />, importingMarkdown ? "Importing…" : "Import Markdown", () => { if (!importingMarkdown) mdImportInputRef.current?.click(); })}
-      {canEdit && row("import-template", <LayoutTemplate className={smallIcon} />, "Import template", () => setTemplateImportOpen(true))}
-            {canEdit && (
-              <>
-                <div className="my-1 border-t border-border" />
-                <div className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">Page style</div>
-            <div className="grid grid-cols-3 gap-1">
-              {(
-                [
-                  { key: "default", label: "Default", preview: "font-sans" },
-                  { key: "serif", label: "Serif", preview: "font-serif" },
-                  { key: "mono", label: "Mono", preview: "font-mono" },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => void saveTypography({ ...typo, font: f.key })}
-                  aria-pressed={typo.font === f.key}
-                  className={cn(
-                    "rounded-md border px-1 py-1.5 text-center transition-colors",
-                    typo.font === f.key
-                      ? "border-os-accent-ink/40 bg-os-accent-ink/10"
-                      : "border-border hover:bg-muted",
-                  )}
-                >
-                  <span className={`block text-lg leading-none text-foreground ${f.preview}`}>
-                    Ag
-                  </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {f.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="my-2 border-t border-border" />
-            <TypographyToggle
-              label="Small text"
-              checked={typo.smallText}
-              onToggle={() =>
-                void saveTypography({ ...typo, smallText: !typo.smallText })
-              }
-            />
-            <TypographyToggle
-              label="Full width"
-              checked={typo.fullWidth}
-              onToggle={() =>
-                void saveTypography({ ...typo, fullWidth: !typo.fullWidth })
-              }
-            />
-            <TypographyToggle
-              label="Nesting guides"
-              checked={typo.nestingGuides}
-              onToggle={() =>
-                void saveTypography({
-                  ...typo,
-                  nestingGuides: !typo.nestingGuides,
-                })
-              }
-            />
-              </>
-            )}
-            <div className="my-1 border-t border-border" />
-            <div className="px-2 py-1.5 text-muted-foreground text-xs tabular-nums">
-              {wordCount} {wordCount === 1 ? "word" : "words"}
-            </div>
-    </>
-  );
+  const download = (format: string) => window.location.assign(`/documents/${pageId}/export?format=${format}`);
+  const turnInto = [
+    ...(notebookConversion ? [{ key: "notebook", label: "Notebook", icon: BookOpen, onSelect: () => void convertToNotebook() }] : []),
+    ...(canEdit && !templateMarked
+      ? [{ key: "template", label: workspaceType === "Member" ? "Private template" : "Template", icon: LayoutTemplate, onSelect: () => void toggleTemplate() }]
+      : []),
+  ];
+  const menuItems: PageMenuItems = [
+    inPanel && hasComments && { group: "overflow", key: "comments", label: commentsOpen ? "Hide comments" : "Show comments", icon: MessageSquare, onSelect: () => setCommentsOpen((o) => !o) },
+    { group: "place", key: "duplicate", label: "Duplicate", icon: Copy, onSelect: () => void duplicateDoc() },
+    canManageAccess && { group: "place", key: "move", label: "Move to…", icon: FolderInput, onSelect: () => setMoveOpen(true) },
+    { group: "place", key: "reveal", label: "Show in Drive", icon: FolderSearch, onSelect: () => window.location.assign(revealInDriveHref(pageId)) },
+    docked && headings.length > 0 && { group: "contents", key: "contents", label: "Contents", icon: List, keywords: ["outline", "headings"], onSelect: () => setTocOpen(true) },
+    {
+      group: "contents",
+      key: "find",
+      label: "Find and replace",
+      icon: Search,
+      shortcut: docked ? FIND_SHORTCUT : undefined,
+      onSelect: () => {
+        setFindInitialQuery("");
+        setFindOpen(true);
+      },
+    },
+    collabToken && { group: "contents", key: "history", label: "Version history", icon: History, shortcut: docked ? VERSION_HISTORY_SHORTCUT : undefined, onSelect: () => setHistoryOpen(true) },
+    canEdit && {
+      group: "contents",
+      key: "page-style",
+      label: "Page style",
+      icon: Type,
+      keywords: ["font"],
+      rows: [
+        ...FONTS.map((f) => ({
+          key: `font-${f.key}`,
+          label: f.label,
+          keywords: ["font"],
+          checked: typo.font === f.key,
+          keepOpen: true,
+          onSelect: () => void saveTypography({ ...typo, font: f.key }),
+        })),
+        ...TYPOGRAPHY_SWITCHES.map((t) => ({
+          key: t.key,
+          label: t.label,
+          checked: typo[t.key],
+          keepOpen: true,
+          onSelect: () => void saveTypography({ ...typo, [t.key]: !typo[t.key] }),
+        })),
+      ],
+    },
+    {
+      group: "contents",
+      key: "download",
+      label: "Download",
+      icon: Download,
+      rows: [
+        ...DOWNLOAD_FORMATS.map((f) => ({ key: `download-${f.format}`, label: f.label, icon: FileDown, onSelect: () => download(f.format) })),
+        { key: "print", label: "Print or save as PDF", icon: Printer, onSelect: () => window.print() },
+      ],
+    },
+    canEdit && {
+      group: "contents",
+      key: "import",
+      label: "Import",
+      icon: Upload,
+      rows: [
+        {
+          key: "import-md",
+          label: importingMarkdown ? "Importing…" : "Markdown",
+          icon: Upload,
+          disabled: importingMarkdown,
+          onSelect: () => mdImportInputRef.current?.click(),
+        },
+        { key: "import-template", label: "Template", icon: LayoutTemplate, onSelect: () => setTemplateImportOpen(true) },
+      ],
+    },
+    turnInto.length > 0 && { group: "contents", key: "turn-into", label: "Turn into", icon: Replace, rows: turnInto },
+    canEdit && templateMarked && { group: "contents", key: "unmark-template", label: "Unmark as template", icon: LayoutTemplate, onSelect: () => void toggleTemplate() },
+    templateMarked && meetingNoteTemplateAction?.scope === "project" && {
+      group: "contents",
+      key: "project-template",
+      label: `Use for ${meetingNoteTemplateAction.projectName}'s meeting notes`,
+      icon: LayoutTemplate,
+      checked: projectMeetingNoteActive,
+      onSelect: () => void toggleProjectMeetingNoteTemplate(),
+    },
+    templateMarked && meetingNoteTemplateAction?.scope === "lab" && {
+      group: "contents",
+      key: "lab-default",
+      label: "Lab default for meeting notes",
+      icon: LayoutTemplate,
+      rows: labMeetingNoteDefaultOptions(meetingNoteTemplateAction.current).map(({ value, label }) => ({
+        key: `lab-default-${value}`,
+        label,
+        checked: (labMeetingNoteDefault ?? "none") === value,
+        onSelect: () => void applyLabMeetingNoteDefault(value === "none" ? null : value),
+      })),
+    },
+  ];
+  const menuFacts = [
+    `${wordCount.toLocaleString("en-US")} ${wordCount === 1 ? "word" : "words"}`,
+    ...(editedLabel ? [editedLabel] : []),
+  ];
 
   const statusNodes = (
     <>
@@ -957,42 +920,16 @@ export function DocumentEditor({
 
       <Menu
         align="right"
-        ariaLabel="Download"
+        tall
+        ariaLabel={`Actions for ${initialTitle || "Untitled"}`}
         trigger={
-          <button type="button" aria-label="Download" className={headerBtn()}>
-            <Download className={actionIcon} />
-            <span className="hidden sm:inline">Download</span>
+          <button type="button" aria-label={`Actions for ${initialTitle || "Untitled"}`} className={headerBtn()}>
+            <MoreHorizontal className={actionIcon} />
           </button>
         }
       >
-        {DOWNLOAD_FORMATS.map((f) => (
-          <Menu.Item
-            key={f.format}
-            icon={<FileDown className="size-icon-sm" />}
-            onSelect={() => window.location.assign(`/documents/${pageId}/export?format=${f.format}`)}
-          >
-            {f.label}
-          </Menu.Item>
-        ))}
+        <PageMenuRows items={menuItems} facts={menuFacts} />
       </Menu>
-
-      <div ref={moreMenuRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setMoreMenuOpen((o) => !o)}
-          aria-haspopup="true"
-          aria-expanded={moreMenuOpen}
-          aria-label="More options"
-          className={headerBtn(moreMenuOpen)}
-        >
-          <MoreHorizontal className={actionIcon} />
-        </button>
-        {moreMenuOpen && (
-          <div className={cn("absolute right-0 mt-1 w-56 max-w-[calc(100vw-1rem)] p-1 text-sm", Z.chrome, popover)}>
-            {overflowRows}
-          </div>
-        )}
-      </div>
     </div>
   );
 
@@ -1374,7 +1311,7 @@ export function DocumentEditor({
         />
       )}
       {inPanel ? <PageBarPortal slot="actions">{topBar}</PageBarPortal> : topBar}
-      {docked && <PageBarMenuItems>{overflowRows}</PageBarMenuItems>}
+      {docked && <PageBarMenuItems items={menuItems} facts={menuFacts} />}
       {tocDialog}
       {canvas}
       {inlineComments}
@@ -1427,38 +1364,5 @@ export function DocumentEditor({
     </PresenceProvider>
   ) : (
     body
-  );
-}
-
-function TypographyToggle({
-  label,
-  checked,
-  onToggle,
-}: {
-  label: string;
-  checked: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={onToggle}
-      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-foreground hover:bg-muted"
-    >
-      <span>{label}</span>
-      <span
-        className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-os-accent" : "bg-muted-foreground/30"
-        }`}
-      >
-        <span
-          className={`absolute left-0 top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${
-            checked ? "translate-x-3.5" : "translate-x-0.5"
-          }`}
-        />
-      </span>
-    </button>
   );
 }

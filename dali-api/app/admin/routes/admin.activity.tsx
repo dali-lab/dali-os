@@ -225,7 +225,7 @@ export default function AdminConsoleActivity() {
   const { panel } = useOsChrome();
   const [, setSearchParams] = useQueuedSearchParams();
   const [person, setPerson] = useSearchParamState("person", { debounceMs: 300, resets: "page" });
-  const patch = (next: Record<string, string>) =>
+  const patch = (next: Partial<Record<string, string>>) =>
     setSearchParams((prev) => {
       for (const [key, value] of Object.entries(next)) {
         if (value) prev.set(key, value);

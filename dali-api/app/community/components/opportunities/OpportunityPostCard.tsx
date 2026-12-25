@@ -168,6 +168,16 @@ function PostMenu({ post }: { post: Post }) {
   const closeLabel = post.kind === "Job" ? "Mark as filled" : "Mark as done";
   if (!post.canDelete && !post.canClose) return null;
 
+  async function onMarkClosed() {
+    const ok = await dialog.confirm({
+      title: `${closeLabel}?`,
+      description: "The post comes off Opportunities for everyone, and it can't be reopened.",
+      confirmLabel: closeLabel,
+      tone: "destructive",
+    });
+    if (ok) act.submit({ intent: "close", postId: post.id }, { method: "post" });
+  }
+
   async function onDelete() {
     const ok = await dialog.confirm({
       title: "Delete this post?",
@@ -181,7 +191,7 @@ function PostMenu({ post }: { post: Post }) {
   return (
     <Menu trigger={<IconButton label="More" icon={MoreHorizontal} />} align="right">
       {post.canClose && (
-        <MenuItem onSelect={() => act.submit({ intent: "close", postId: post.id }, { method: "post" })}>
+        <MenuItem onSelect={() => void onMarkClosed()}>
           {closeLabel}
         </MenuItem>
       )}

@@ -1,3 +1,4 @@
+import type { PageMenuItem } from "~/components/shell/page-menu";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
@@ -552,11 +553,9 @@ export function SigningDocumentDetail() {
     </>
   );
 
-  const menuItems = (
-    <Menu.Item icon={<Archive className="size-icon-sm" />} onSelect={() => void archiveAgreement()}>
-      Archive
-    </Menu.Item>
-  );
+  const menuItems: PageMenuItem[] = [
+    { group: "end", key: "archive", label: "Archive", icon: Archive, destructive: true, safety: "asks", onSelect: () => void archiveAgreement() },
+  ];
 
   return (
     <ManagedEditorShell

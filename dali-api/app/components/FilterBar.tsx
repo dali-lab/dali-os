@@ -118,7 +118,8 @@ export function dateRangeFilter({
 }: Pick<FilterBarColumn, "key" | "label" | "icon"> & {
   from: string;
   to: string;
-  onChange: (next: { from: string; to: string }) => void;
+  /** Gets only the day that changed, so a quick second pick keeps the first. */
+  onChange: (next: { from?: string; to?: string }) => void;
 }): FilterBarColumn {
   return {
     ...column,
@@ -128,8 +129,8 @@ export function dateRangeFilter({
     onClear: () => onChange({ from: "", to: "" }),
     renderPicker: () => (
       <div className="flex flex-col gap-2 p-1.5">
-        <DateField mode="date" ariaLabel={`${column.label} from`} placeholder="From" value={from} onChange={(v) => onChange({ from: v, to })} />
-        <DateField mode="date" ariaLabel={`${column.label} to`} placeholder="To" value={to} onChange={(v) => onChange({ from, to: v })} />
+        <DateField mode="date" ariaLabel={`${column.label} from`} placeholder="From" value={from} onChange={(v) => onChange({ from: v })} />
+        <DateField mode="date" ariaLabel={`${column.label} to`} placeholder="To" value={to} onChange={(v) => onChange({ to: v })} />
       </div>
     ),
   };

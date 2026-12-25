@@ -36,6 +36,7 @@ import {
   Loader2,
   Link as LinkIcon,
   AppWindow,
+  SquareArrowOutUpRight,
   Download,
   Sparkles,
   Library,
@@ -49,7 +50,10 @@ import { createSearchCache, sameItems, type SearchCache } from "~/lib/search-cac
 import { highlightParts, shortAge } from "~/lib/search-display";
 import { looksLikeQuestion } from "~/ask/thread";
 import { setFocusPreference } from "~/lib/focus-mode";
-import { COPY_PAGE_LINK_EVENT } from "~/drive/lib/page-link";
+import { renameItem } from "~/components/shell/PageBarTitleCrumb";
+import { usePageBarTitle, usePageMenu } from "~/components/shell/page-bar-slot";
+import { pageCommands, type PageMenuItems } from "~/components/shell/page-menu";
+import { COPY_LINK_SHORTCUT } from "~/lib/shortcuts";
 import type { SearchResult, SearchResultType } from "~/lib/search";
 import { iconForCategory } from "~/lib/file-icon";
 import { ADMIN_SECTIONS } from "~/admin/adminNav";
@@ -77,6 +81,8 @@ interface CommandPaletteProps {
    *  describes surfaces a student can't reach, so none of it is offered. */
   portalNav?: PortalNavItem[];
   searchEndpoint?: string;
+  /** Adds Copy link to "On this page". */
+  onCopyLink?: () => void;
   /** Set only in a desktop browser with the app available; adds the open and download commands. */
   onOpenInDesktop?: () => void;
   /** Open a result. `toSide` = ⌘/Ctrl+Enter (side panel, background desktop tab, or a new browser tab). */
@@ -105,6 +111,7 @@ interface PaletteItem {
   /** Custom emoji for entity results (project + page/document icons); shown
    *  instead of the type glyph when set. */
   iconEmoji?: string | null;
+  destructive?: boolean;
   action: PaletteAction;
 }
 
@@ -196,7 +203,7 @@ function searchCacheFor(endpoint: string): SearchCache<SearchResult> {
 
 export const paletteSearchCache = searchCacheFor("/api/search");
 
-export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, searchEndpoint = "/api/search", onOpen, onOpenInDesktop, onAsk }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, searchEndpoint = "/api/search", onOpen, onCopyLink, onOpenInDesktop, onAsk }: CommandPaletteProps) {
   const searchCache = searchCacheFor(searchEndpoint);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -262,6 +269,30 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       ),
     [],
   );
+
+  const pageMenu = usePageMenu();
+  const pageTitle = usePageBarTitle();
+  const onThisPage = useMemo((): PaletteItem[] => {
+    const shellItems: PageMenuItems = [
+      renameItem(pageTitle),
+      onCopyLink && { group: "link", key: "copy-link", label: "Copy link", icon: LinkIcon, keywords: ["copy link to this page", "url", "share"], shortcut: COPY_LINK_SHORTCUT, onSelect: onCopyLink },
+      onOpenInDesktop && { group: "link", key: "open-in-app", label: "Open in desktop app", icon: AppWindow, onSelect: onOpenInDesktop },
+    ];
+    const q = query.trim().toLowerCase();
+    return pageCommands([...shellItems, ...pageMenu.items])
+      .filter((c) => q !== "" || !c.nested)
+      .map((c): PaletteItem => ({
+        id: `page-${c.key}`,
+        title: c.label,
+        keywords: c.keywords,
+        subtitle: c.shortcut,
+        icon: c.icon ?? SquareArrowOutUpRight,
+        destructive: c.destructive,
+        // After the palette has closed, so a dialog the row opens keeps its focus.
+        action: "to" in c ? { kind: "navigate", url: c.to, label: c.label } : { kind: "run", run: () => window.setTimeout(c.onSelect, 0) },
+      }))
+      .filter((item) => paletteMatches(item, q));
+  }, [pageMenu.items, pageTitle, onCopyLink, onOpenInDesktop, query]);
 
   // Static "Go to" + "Commands" entries, built from role flags (no round-trip)
   // and filtered client-side by the current query.
@@ -361,22 +392,8 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
             } satisfies PaletteItem,
           ]
         : []),
-      {
-        id: "copy-page-link",
-        title: "Copy link to this page",
-        subtitle: "Command",
-        icon: LinkIcon,
-        action: { kind: "run", run: () => window.dispatchEvent(new CustomEvent(COPY_PAGE_LINK_EVENT)) },
-      },
       ...(onOpenInDesktop
         ? [
-            {
-              id: "cmd-open-desktop",
-              title: "Open this page in the desktop app",
-              subtitle: "Command",
-              icon: AppWindow,
-              action: { kind: "run", run: onOpenInDesktop },
-            } satisfies PaletteItem,
             {
               id: "cmd-download-desktop",
               title: "Download the desktop app",
@@ -433,11 +450,15 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
 
   const sections = useMemo(() => {
     const out: { key: string; label: string; items: PaletteItem[] }[] = [];
+    const here = { key: "page", label: "On this page", items: onThisPage };
+    const searching = query.trim() !== "";
+    if (here.items.length && !searching) out.push(here);
     if (staticSections.nav.length) out.push({ key: "nav", label: "Go to", items: staticSections.nav });
     if (staticSections.core.length)
       out.push({ key: "core", label: "Core", items: staticSections.core });
     if (staticSections.admin.length)
       out.push({ key: "admin", label: "Admin", items: staticSections.admin });
+    if (here.items.length && searching) out.push(here);
     if (staticSections.commands.length)
       out.push({ key: "cmd", label: "Commands", items: staticSections.commands });
     for (const section of effectiveSectionOrder) {
@@ -465,7 +486,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       else out.push(ask);
     }
     return out;
-  }, [staticSections, results, effectiveMeta, effectiveSectionOrder, query, onAsk]);
+  }, [onThisPage, staticSections, results, effectiveMeta, effectiveSectionOrder, query, onAsk]);
 
   const flatItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
 
@@ -577,7 +598,8 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                     onMouseMove={() => setSelectedIndex(idx)}
                     onClick={(e) => select(item, e.metaKey || e.ctrlKey)}
                     className={`block w-full px-4 py-2 text-left text-sm transition-colors ${
-                      active ? "bg-os-accent-ink/15 text-foreground" : "text-foreground/80 hover:bg-muted/50"
+                      active ? "bg-os-accent-ink/15" : "hover:bg-muted/50"
+                    } ${item.destructive ? "text-destructive" : active ? "text-foreground" : "text-foreground/80"
                     }`}
                   >
                     <span className="flex items-center gap-3">

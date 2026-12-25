@@ -441,6 +441,7 @@ export function InterviewsTab({
 }) {
   const os = useOsChrome();
   const { config, setConfig, savedConfig, configSaving, availableRooms, holdConflicts, saveConfig, keepTheirBookings } = state;
+  const configChanged = JSON.stringify(config) !== JSON.stringify(savedConfig);
   return (
     <>
       <NavSection id="interview-config" title="Interview schedule">
@@ -572,11 +573,12 @@ export function InterviewsTab({
         </div>
         <SaveBar
           className="-mx-5 -mb-5 rounded-b-os-card"
-          dirty={JSON.stringify(config) !== JSON.stringify(savedConfig)}
+          dirty={configChanged || config.id === null}
+          note={configChanged ? undefined : 'Copied from the last round. Save to use these settings.'}
           saving={configSaving}
           disabled={!config.interviewStartDate || !config.interviewEndDate}
           error={!config.interviewStartDate || !config.interviewEndDate ? 'Pick the first and last interview day to save.' : null}
-          onDiscard={() => setConfig(savedConfig)}
+          onDiscard={configChanged ? () => setConfig(savedConfig) : undefined}
           onSave={() => saveConfig()}
         />
         {holdConflicts && (

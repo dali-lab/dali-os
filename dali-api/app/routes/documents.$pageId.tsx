@@ -7,7 +7,6 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
-import { Menu } from "~/components/ui/floating";
 import type { Route } from "./+types/documents.$pageId";
 import { prisma } from "~/lib/db.server";
 import { ensureOccurrenceRoster, resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
@@ -638,11 +637,7 @@ function WhiteboardLink({ pageId }: { pageId: string }) {
   const to = `/whiteboard/${pageId}`;
   if (usePageBarSlot()) {
     return (
-      <PageBarMenuItems>
-        <Menu.LinkItem to={to} icon={<Shapes className="size-icon-sm" />}>
-          Whiteboard
-        </Menu.LinkItem>
-      </PageBarMenuItems>
+      <PageBarMenuItems items={[{ group: "overflow", key: "whiteboard", label: "Whiteboard", icon: Shapes, to }]} />
     );
   }
   return (

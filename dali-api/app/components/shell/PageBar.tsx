@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
-import { AppWindow, Link as LinkIcon, Star, type LucideIcon } from 'lucide-react'
-import { Menu, Tooltip } from '~/components/ui/floating'
+import { AppWindow, Link as LinkIcon, Star, StarOff, type LucideIcon } from 'lucide-react'
+import { Tooltip } from '~/components/ui/floating'
 import { AreaTile } from '~/components/shell/AreaTile'
 import { OverflowMenu } from '~/components/shell/OverflowMenu'
+import type { PageMenuItems } from '~/components/shell/page-menu'
 import { cn } from '~/lib/cn'
 import { COPY_LINK_SHORTCUT, FAVORITE_SHORTCUT } from '~/lib/shortcuts'
 import { HelpButton } from '~/components/help/HelpButton'
 import { type Crumb, PageBarTrail, useDocumentTitle, usePageTrail } from '~/components/Breadcrumbs'
 import { TablessHistoryNav } from '~/components/TablessHistoryNav'
-import { usePageBarTargetSetters } from '~/components/shell/page-bar-slot'
+import { usePageBarTargetSetters, usePageBarTitle } from '~/components/shell/page-bar-slot'
+import { renameItem } from '~/components/shell/PageBarTitleCrumb'
 import { pageBarCrumbs } from '~/components/shell/page-bar-model'
 import type { FeatureFlagMap } from '~/lib/feature-flags'
 import type { RoleFlags } from '~/lib/nav-areas'
@@ -101,6 +103,19 @@ export function PageBar({
   const browserDesktop = useIsBrowserDesktopCandidate()
   const openInApp = useOpenCurrentPageInDesktop()
   const narrow = useIsMobile()
+  const title = usePageBarTitle()
+  const shellItems: PageMenuItems = [
+    renameItem(title),
+    onCopyLink && { group: 'link', key: 'copy-link', label: 'Copy link', icon: LinkIcon, shortcut: COPY_LINK_SHORTCUT, onSelect: onCopyLink },
+    star && browserDesktop && { group: 'link', key: 'open-in-app', label: 'Open in desktop app', icon: AppWindow, onSelect: openInApp },
+    narrow && star?.canToggle && {
+      group: 'link',
+      key: 'favorite',
+      label: star.favorited ? 'Remove from favorites' : 'Add to favorites',
+      icon: star.favorited ? StarOff : Star,
+      onSelect: () => void star.toggle(),
+    },
+  ]
 
   return (
     <div
@@ -154,32 +169,7 @@ export function PageBar({
             </>
           )}
         </div>
-        <OverflowMenu
-          shellItems={onCopyLink && (
-            <>
-              {narrow && star?.canToggle && (
-                <Menu.Item
-                  icon={<Star className={cn('size-icon-sm', star.favorited && 'fill-current')} />}
-                  onSelect={() => void star.toggle()}
-                >
-                  {star.favorited ? 'Remove from favorites' : 'Add to favorites'}
-                </Menu.Item>
-              )}
-              {browserDesktop && (
-                <Menu.Item icon={<AppWindow className="size-icon-sm" />} onSelect={openInApp}>
-                  Open in desktop app
-                </Menu.Item>
-              )}
-              <Menu.Item
-                icon={<LinkIcon className="size-icon-sm" />}
-                shortcut={COPY_LINK_SHORTCUT}
-                onSelect={onCopyLink}
-              >
-                Copy link
-              </Menu.Item>
-            </>
-          )}
-        />
+        <OverflowMenu shellItems={shellItems} />
       </div>
     </div>
   )

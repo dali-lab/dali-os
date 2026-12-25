@@ -95,12 +95,14 @@ export function EpicPanel({ id }: EpicPanelProps) {
   const patch = async (body: Record<string, unknown>, local: Partial<EpicDetail>) => {
     const previous = detail ? previousFields(detail, local) : {};
     setDetail((d) => (d ? { ...d, ...local } : d));
-    if (!(await save(`/api/epics/${id}`, "POST", body))) setDetail((d) => (d ? { ...d, ...previous } : d));
+    const saved = await save(`/api/epics/${id}`, "POST", body);
+    if (!saved) setDetail((d) => (d ? { ...d, ...previous } : d));
+    return saved;
   };
   const span = sprintSpan(own, sprints);
   const editable = canEdit && managed;
   const setArchived = (archived: boolean) =>
-    void patch(
+    patch(
       { archived },
       {
         archivedAt: archived ? new Date().toISOString() : null,
@@ -146,9 +148,9 @@ export function EpicPanel({ id }: EpicPanelProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="epic">
-      {managed && canEdit && detail && <ArchiveMenuItem archived={!!detail.archivedAt} onSet={setArchived} />}
+      {managed && canEdit && detail && <ArchiveMenuItem kind="epic" archived={!!detail.archivedAt} onSet={setArchived} />}
       {managed && detail?.archivedAt && (
-        <ArchivedBanner kind="epic" archivedAt={detail.archivedAt} archivedBy={detail.archivedBy} canRestore={canEdit} onRestore={() => setArchived(false)} />
+        <ArchivedBanner kind="epic" archivedAt={detail.archivedAt} archivedBy={detail.archivedBy} canRestore={canEdit} onRestore={() => void setArchived(false)} />
       )}
       <div className="flex flex-col gap-1">
         <PanelEyebrow tone="epic">Epic</PanelEyebrow>

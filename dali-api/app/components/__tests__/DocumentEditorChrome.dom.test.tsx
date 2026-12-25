@@ -94,6 +94,14 @@ const openMenu = () =>
   act(async () => {
     container.querySelector<HTMLElement>("[aria-label='More actions']")!.click();
   });
+const originalFetch = globalThis.fetch;
+const subRows = () => [...document.body.querySelectorAll<HTMLElement>("[data-menu-sub] [role^='menuitem']")];
+const subRow = (label: string) => subRows().find((el) => el.textContent === label)!;
+async function submenu(label: string) {
+  await openMenu();
+  await act(async () => [...document.body.querySelectorAll<HTMLElement>("[aria-haspopup='menu'][role='menuitem']")].find((el) => el.textContent === label)!.click());
+  return subRows().map((el) => el.textContent);
+}
 const items = () => [...document.body.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent);
 
 afterEach(() => {
@@ -116,12 +124,91 @@ describe.each(["pageBar", "panel"] as const)("DocumentEditor in the %s", (chrome
     expect(container.querySelectorAll("[aria-label='More actions']")).toHaveLength(1);
   });
 
-  it("offers Download as menu items and shows the find shortcut", async () => {
-    await mount(chrome);
+  it("lists its rows in the shared order, with the find shortcut and the word count", async () => {
+    await mount(chrome, { collabToken: "t", notebookConversion: { parentPageId: null } });
     await openMenu();
-    const labels = items();
-    expect(labels).toEqual(expect.arrayContaining(["Download PDF", "Download Word", "Download Markdown", "Duplicate"]));
-    expect(labels.find((l) => l?.startsWith("Find"))).toContain(FIND_SHORTCUT);
+    expect(items().map((l) => l?.replace(/[⌘⌥⇧^].*$/, ""))).toEqual([
+      "Duplicate",
+      "Move to…",
+      "Show in Drive",
+      "Find and replace",
+      "Version history",
+      "Page style",
+      "Download",
+      "Import",
+      "Turn into",
+    ]);
+    expect(items().find((l) => l?.startsWith("Find"))).toContain(FIND_SHORTCUT);
+    expect(document.body.querySelector("[role='menu']")!.lastElementChild!.textContent).toMatch(/^0 words/);
+  });
+
+  it("offers every download in one submenu", async () => {
+    await mount(chrome);
+    expect(await submenu("Download")).toEqual(["PDF", "Word", "Markdown", "Print or save as PDF"]);
+  });
+
+  it("leaves out what a reader can't do", async () => {
+    await mount(chrome, { canEdit: false, canManageAccess: false });
+    await openMenu();
+    expect(items().map((l) => l?.replace(FIND_SHORTCUT, ""))).toEqual(["Duplicate", "Show in Drive", "Find and replace", "Download"]);
+  });
+});
+
+describe("DocumentEditor menu settings", () => {
+  const stubFetch = () => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => new Response("{}", { status: /\/(typography|template)$/.test(url) ? 200 : 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    return (path: string) =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith(path)).map(([, init]) => JSON.parse(init!.body as string));
+  };
+  afterEach(() => vi.stubGlobal("fetch", originalFetch));
+
+  it("saves page style from the submenu, which stays open and checks the choice", async () => {
+    const sent = stubFetch();
+    await mount("pageBar");
+    await submenu("Page style");
+    expect(subRow("Default font").getAttribute("aria-checked")).toBe("true");
+    await act(async () => subRow("Serif font").click());
+    expect(subRow("Serif font").getAttribute("aria-checked")).toBe("true");
+    await act(async () => subRow("Small text").click());
+    expect(sent("/typography")).toEqual([
+      expect.objectContaining({ font: "serif", smallText: false }),
+      expect.objectContaining({ font: "serif", smallText: true }),
+    ]);
+  });
+
+  it.each([
+    ["Member", "Private template"],
+    ["Lab", "Template"],
+  ])("turns a %s document into a template", async (workspaceType, label) => {
+    const sent = stubFetch();
+    await mount("pageBar", { workspaceType });
+    expect(await submenu("Turn into")).toEqual([label]);
+    await act(async () => subRow(label).click());
+    expect(sent("/template")).toEqual([{ intent: "setTemplate", isTemplate: true }]);
+  });
+
+  it("unmarks a template from the menu itself", async () => {
+    await mount("pageBar", { isTemplate: true });
+    await openMenu();
+    expect(items()).toContain("Unmark as template");
+    expect(items()).not.toContain("Turn into");
+  });
+
+  it("picks the lab default for meeting notes in a submenu", async () => {
+    const sent = stubFetch();
+    await mount("pageBar", { isTemplate: true, meetingNoteTemplateAction: { scope: "lab", current: "Team" } });
+    await submenu("Lab default for meeting notes");
+    expect(subRow("Project notebooks").getAttribute("aria-checked")).toBe("true");
+    await act(async () => subRow("No default").click());
+    expect(sent("/template")).toHaveLength(1);
+  });
+
+  it("checks the project's meeting notes row while the template is in use", async () => {
+    await mount("pageBar", { isTemplate: true, meetingNoteTemplateAction: { scope: "project", projectName: "Atlas", active: true } });
+    await openMenu();
+    const row = [...document.body.querySelectorAll("[role='menuitemcheckbox']")].find((el) => el.textContent === "Use for Atlas's meeting notes")!;
+    expect(row.getAttribute("aria-checked")).toBe("true");
   });
 });
 
@@ -153,8 +240,6 @@ describe("DocumentEditor page bar slots", () => {
     expect(card.className).toContain("bg-card");
   });
 });
-
-const originalFetch = globalThis.fetch;
 
 describe("DocumentEditor title crumb", () => {
   it("renames from the crumb through the document save path", async () => {
@@ -196,11 +281,11 @@ describe("DocumentEditor panel", () => {
 });
 
 describe("DocumentEditor inline", () => {
-  it("keeps its own toolbar with Download and More options buttons", async () => {
+  it("keeps its own toolbar, with one menu named after the document", async () => {
     await mount("inline");
     expect(container.querySelector(".doc-topbar")).not.toBeNull();
-    expect(container.querySelector("[aria-label='Download']")).not.toBeNull();
-    expect(container.querySelector("[aria-label='More options']")).not.toBeNull();
+    await act(async () => container.querySelector<HTMLElement>("[aria-label='Actions for Notes']")!.click());
+    expect(items()).toEqual(expect.arrayContaining(["Duplicate", "Find and replace", "Download"]));
   });
 });
 

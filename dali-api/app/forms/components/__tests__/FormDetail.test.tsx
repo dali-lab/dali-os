@@ -100,7 +100,7 @@ function Bar() {
     createElement(PageBarTrail, { crumbs: [{ label: "Forms", to: "/forms" }, { label: "My form", icon: createElement("span", { "data-testid": "glyph" }, "G") }] }),
     createElement("div", { "data-testid": "status", ref: statusRef }),
     createElement("div", { "data-testid": "actions", ref: actionsRef }),
-    createElement(OverflowMenu, { shellItems: createElement("span", null, "shell") }),
+    createElement(OverflowMenu, { shellItems: [{ group: "link", key: "copy", label: "Copy link", onSelect: () => {} }] }),
   );
 }
 
@@ -505,12 +505,12 @@ describe("FormDetail", () => {
 
     it("moves settings, QR code and Unpublish into the overflow", async () => {
       await mount(published());
-      expect(await overflow()).toEqual(["Form settings", "QR code", "Unpublish"]);
+      expect(await overflow()).toEqual(["Copy link", "Form settings", "QR code", "Unpublish"]);
     });
 
     it("offers no QR code or Unpublish before publishing", async () => {
       await mount(loaderData());
-      expect(await overflow()).toEqual(["Form settings"]);
+      expect(await overflow()).toEqual(["Copy link", "Form settings"]);
     });
 
     it("adds Discard draft to the overflow when a draft exists", async () => {

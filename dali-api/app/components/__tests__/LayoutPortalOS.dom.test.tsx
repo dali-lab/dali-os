@@ -62,6 +62,15 @@ afterEach(() => {
 });
 
 describe("LayoutPortalOS", () => {
+  it("has the page menu with Copy link, on phones too, and hands it to the palette", async () => {
+    mount();
+    const bar = container.querySelector("[data-page-bar]")!;
+    expect(bar.parentElement!.className.split(" ")).not.toContain("hidden");
+    await click(button("More actions", bar));
+    expect([...document.body.querySelectorAll("[role=menuitem]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/^Copy link/)]);
+    expect(palette.props).toHaveProperty("onCopyLink");
+  });
+
   it("offers Settings in the palette alongside the portal rows", () => {
     mount();
     const rows = palette.props?.portalNav?.map((r) => [r.label, r.href]);
@@ -102,6 +111,15 @@ describe("LayoutPortalOS", () => {
     expect(container.querySelector("aside")).toBeNull();
     expect(localStorage.getItem("dali:sidebar:collapsed")).toBe("1");
     await click(button("Show sidebar"));
+    expect(container.querySelector("aside")).not.toBeNull();
+  });
+
+  it("hides and shows the sidebar with the shortcut its tooltip names", async () => {
+    mount();
+    const press = () => act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "\\", metaKey: true })));
+    await press();
+    expect(container.querySelector("aside")).toBeNull();
+    await press();
     expect(container.querySelector("aside")).not.toBeNull();
   });
 

@@ -798,7 +798,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         {(() => {
           const { before: beforeQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return beforeQuestions.length > 0 ? (
-            <div id="section-general-before" className="rounded-os-card bg-card px-6 py-5 space-y-6 scroll-mt-24 border border-border">
+            <div id="section-general-before" className="rounded-os-card bg-card px-6 py-5 space-y-6 scroll-mt-24 max-md:scroll-mt-32 border border-border">
               <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">General questions</h3>
               {!isEmptyBlocks(generalDescription) && (
                 <div className="text-foreground">
@@ -853,7 +853,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         {(() => {
           const { after: afterQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return afterQuestions.length > 0 ? (
-            <div id="section-general-after" className="rounded-os-card bg-card px-6 py-5 space-y-6 scroll-mt-24 border border-border">
+            <div id="section-general-after" className="rounded-os-card bg-card px-6 py-5 space-y-6 scroll-mt-24 max-md:scroll-mt-32 border border-border">
               <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">Anything else</h3>
               {generalFrozen && (
                 <QuestionList questions={afterQuestions} answers={answers} presigned={false} />

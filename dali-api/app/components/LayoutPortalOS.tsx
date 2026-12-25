@@ -7,6 +7,7 @@ import { useAttentionFeed } from '~/components/NotificationBell'
 import { TasksDrawer, attentionTotal } from '~/components/AttentionPanel'
 import { CommandPalette } from '~/components/CommandPalette'
 import { useShellNav } from '~/components/shell-nav'
+import { useCopyPageLink } from '~/components/shell/useCopyPageLink'
 import { useOsShellRoot } from '~/lib/os-shell'
 import { AccountAvatar } from '~/components/shell/AccountMenu'
 import { PageBar } from '~/components/shell/PageBar'
@@ -20,6 +21,7 @@ import { cn } from '~/lib/cn'
 import { useHandleTrail } from '~/components/Breadcrumbs'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
+import { useToggleSidebarShortcut } from '~/components/shell/useToggleSidebarShortcut'
 import { Z } from '~/components/ui/z'
 
 /* The shell for people outside the lab: applicants and partners. It is the
@@ -89,6 +91,8 @@ export function LayoutPortalOS({
       return next
     })
   }
+  useToggleSidebarShortcut(true, toggleRail)
+  const copyPageLink = useCopyPageLink()
 
   const initials = userInitials(user)
   const paletteNav = useMemo(
@@ -258,13 +262,14 @@ export function LayoutPortalOS({
             userName={`${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email}
           />
         )}
-        <div className={`sticky top-0 ${Z.shell} hidden shrink-0 bg-background md:block`}>
+        <div className={`sticky top-os-topbar ${Z.shell} shrink-0 bg-background md:top-0`}>
           <PageBar
             tabs={false}
             leading={railHidden ? railToggle : undefined}
             areaKey={PORTAL_AREA}
             icon={activeItem?.icon ?? Settings}
             crumbs={crumbTrail}
+            onCopyLink={() => void copyPageLink()}
           />
         </div>
         {/* No "See all": the full history lives at /notifications, a member route. */}
@@ -294,7 +299,6 @@ export function LayoutPortalOS({
           {children}
         </div>
       </main>
-      </PageBarSlotProvider>
 
       <CommandPalette
         open={paletteOpen}
@@ -302,8 +306,10 @@ export function LayoutPortalOS({
         focusMode={false}
         portalNav={paletteNav}
         searchEndpoint="/api/portal/search"
+        onCopyLink={() => void copyPageLink()}
         onOpen={openFromPalette}
       />
+      </PageBarSlotProvider>
     </div>
   )
 }

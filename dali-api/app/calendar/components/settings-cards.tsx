@@ -4,6 +4,7 @@ import { Clock, Plus, X, RotateCcw, Building2, Wifi } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Toggle } from "~/components/ui/Toggle";
+import { useDialog } from "~/components/ui/dialog";
 import { Tooltip } from "~/components/ui/floating";
 import {
   defaultWorkingHours,
@@ -154,6 +155,7 @@ export function WorkingHoursCard({
   hint?: string;
 }) {
   const { card, cardPad, iconBtn } = useOsChrome();
+  const { confirm } = useDialog();
   const resetFetcher = useFetcher();
   const toggleFetcher = useFetcher();
 
@@ -199,9 +201,26 @@ export function WorkingHoursCard({
     // sensible values and every day has a real row.
     toggleFetcher.submit(seedFields(), { method: "post" });
   };
-  const turnOff = () => {
+  const turnOff = async () => {
+    const ok = await confirm({
+      title: "Turn off working hours?",
+      description: "The hours you set are cleared. Turning it back on starts from Monday to Friday, 9 to 5.",
+      confirmLabel: "Turn off",
+      tone: "destructive",
+    });
+    if (!ok) return;
     setOptimisticEnabled(false);
     toggleFetcher.submit({ intent: "reset-working-hours" }, { method: "post" });
+  };
+
+  const reset = async () => {
+    const ok = await confirm({
+      title: "Reset working hours?",
+      description: "The hours you set are replaced with Monday to Friday, 9 to 5.",
+      confirmLabel: "Reset",
+      tone: "destructive",
+    });
+    if (ok) resetFetcher.submit(seedFields(), { method: "post" });
   };
 
   return (
@@ -223,10 +242,8 @@ export function WorkingHoursCard({
               <resetFetcher.Form
                 method="post"
                 onSubmit={(e) => {
-                  // Re-seed the default week rather than wiping to "off" — this
-                  // button resets hours, it doesn't disable the feature.
                   e.preventDefault();
-                  resetFetcher.submit(seedFields(), { method: "post" });
+                  void reset();
                 }}
               >
                 <Tooltip content="Reset working hours to defaults">
@@ -247,7 +264,7 @@ export function WorkingHoursCard({
             checked={enabled}
             disabled={toggleBusy}
             aria-label="Working hours enabled"
-            onChange={() => (enabled ? turnOff() : turnOn())}
+            onChange={() => (enabled ? void turnOff() : turnOn())}
           />
         </div>
       </div>

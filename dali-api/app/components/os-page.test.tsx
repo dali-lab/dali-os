@@ -165,7 +165,7 @@ describe("PageTabRow", () => {
     expect(container.querySelector('button[aria-label="Search files"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Export"]')).toBeNull();
     expect(container.querySelector('[role="radiogroup"][aria-label="View"]')).toBeNull();
-    expect(container.querySelector('button[aria-label="More actions"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="More options"]')).not.toBeNull();
     click(byText(container, "New")!);
     expect(onNew).toHaveBeenCalledOnce();
   });
@@ -174,7 +174,7 @@ describe("PageTabRow", () => {
     mockWidths();
     const { container } = mountRow();
     resize!(400);
-    click(container.querySelector('button[aria-label="More actions"]')!);
+    click(container.querySelector('button[aria-label="More options"]')!);
     const items = [...document.querySelectorAll('[role^="menuitem"]')].map((e) => e.textContent?.trim());
     expect(items).toEqual(expect.arrayContaining(["Export", "List view", "Grid view"]));
   });
@@ -292,7 +292,7 @@ describe("PageTabRow", () => {
     resize!(400);
     expect(densityOf(container)).toBe("menu");
     expect(container.querySelector('button[aria-label="Add"]')).toBeNull();
-    click(container.querySelector('button[aria-label="More actions"]')!);
+    click(container.querySelector('button[aria-label="More options"]')!);
     expect(document.body.textContent).toContain("Add");
   });
 
@@ -350,7 +350,7 @@ describe("custom controls", () => {
     mockWidths();
     const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} controls={custom()} />);
     resize!(400);
-    click(container.querySelector('button[aria-label="More actions"]')!);
+    click(container.querySelector('button[aria-label="More options"]')!);
     const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((e) => e.textContent?.includes("Include backlog"));
     expect(item?.getAttribute("aria-checked")).toBe("true");
   });

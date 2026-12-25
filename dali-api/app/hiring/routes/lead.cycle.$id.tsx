@@ -217,7 +217,7 @@ export default function HiringLeadCycleDetails() {
         <CompleteConfirmModal
           cycleId={cycleId!}
           onClose={() => setShowCompleteConfirm(false)}
-          onCompleted={(forced) => { setShowCompleteConfirm(false); setCycleStatus('Completed'); loadInterviews(); }}
+          onCompleted={() => { setShowCompleteConfirm(false); setCycleStatus('Completed'); loadInterviews(); }}
           onError={(msg) => { setShowCompleteConfirm(false); setStatusError(msg); }}
         />
       )}

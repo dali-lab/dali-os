@@ -40,13 +40,13 @@ const data = (over: Partial<CardsTabData> = {}): CardsTabData => ({
   holders: [{ id: "h1", name: "Ada Lovelace" }, { id: "h2", name: "Grace Hopper" }], lastBatch: null, members: [], staff: [], groups: [], ...over,
 });
 
-function mount(tab: CardsTabData) {
+function mount(tab: CardsTabData, categories: Parameters<typeof CardsTab>[0]["categories"] = []) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() =>
     root.render(
-      createElement(CardsTab, { viewer, categories: [], tab, fileableCards: [], params: new URLSearchParams(), patchParams: vi.fn(), onOpenExpense: vi.fn() }),
+      createElement(CardsTab, { viewer, categories, tab, fileableCards: [], params: new URLSearchParams(), patchParams: vi.fn(), onOpenExpense: vi.fn() }),
     ),
   );
 }
@@ -170,5 +170,20 @@ describe("Undo upload", () => {
   it("shows no Undo before anything was uploaded", () => {
     mount(data());
     expect(buttonIn(container, "Undo upload")).toBeUndefined();
+  });
+});
+
+describe("archiving a category", () => {
+  it("asks first, since it can't be brought back", async () => {
+    mount(data(), [{ id: "cat1", label: "Travel", chartString: null, archived: false } as never]);
+    const row = [...container.querySelectorAll("li")].find((li) => li.textContent?.includes("Travel"))!;
+    const archive = () => act(async () => buttonIn(row, "Archive")!.click());
+    m.confirm.mockResolvedValueOnce(false);
+    await archive();
+    expect(m.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Archive Travel?" }));
+    expect(m.submit).not.toHaveBeenCalled();
+    m.confirm.mockResolvedValueOnce(true);
+    await archive();
+    expect(m.submit).toHaveBeenCalledExactlyOnceWith("category-archive", { id: "cat1" });
   });
 });

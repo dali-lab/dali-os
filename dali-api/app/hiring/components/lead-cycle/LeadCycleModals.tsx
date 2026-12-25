@@ -1,5 +1,5 @@
 import { Notice } from "~/components/ui/Notice";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { renderEmail } from "~/lib/email";
 import { lintTemplate, type TemplateSlot } from "~/hiring/lib/email-variables";
@@ -207,54 +207,32 @@ export function RoomHoldConflictModal({ conflicts, timezone, saving, onKeep, onO
 export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }: {
   cycleId: string;
   onClose: () => void;
-  onCompleted: (forced: boolean) => void;
+  onCompleted: () => void;
   onError: (msg: string) => void;
 }) {
-  const [checking, setChecking] = useState(true);
-  const [pendingInterviews, setPendingInterviews] = useState(0);
-  const [undecidedApps, setUndecidedApps] = useState(0);
-  const [hasBlockers, setHasBlockers] = useState(false);
+  const [unfinished, setUnfinished] = useState<{ interviews: number; undecided: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Try without force first to check for blockers
-  useEffect(() => {
-    (async () => {
+  async function complete(force: boolean) {
+    setSubmitting(true);
+    try {
       const res = await fetch(`/api/hiring/cycles/${cycleId}/status`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newStatus: 'Completed', force: false }),
+        body: JSON.stringify({ newStatus: 'Completed', force }),
       });
-      if (res.ok) {
-        // No blockers — cycle completed
-        onCompleted(false);
-        return;
-      }
+      if (res.ok) return onCompleted();
       const body = await res.json().catch(() => ({}));
       if (res.status === 409 && (body.pendingInterviews > 0 || body.undecidedApplications > 0)) {
-        setPendingInterviews(body.pendingInterviews ?? 0);
-        setUndecidedApps(body.undecidedApplications ?? 0);
-        setHasBlockers(true);
+        setUnfinished({ interviews: body.pendingInterviews ?? 0, undecided: body.undecidedApplications ?? 0 });
       } else {
-        onError(body.error ?? 'Failed to complete cycle.');
+        onError(body.error ?? "Couldn't complete the cycle.");
       }
-      setChecking(false);
-    })();
-  }, [cycleId]);
-
-  async function forceComplete() {
-    setSubmitting(true);
-    const res = await fetch(`/api/hiring/cycles/${cycleId}/status`, {
-      method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newStatus: 'Completed', force: true }),
-    });
-    if (res.ok) {
-      onCompleted(true);
-    } else {
-      const body = await res.json().catch(() => ({}));
-      onError(body.error ?? 'Failed to force-complete cycle.');
+    } catch {
+      onError("Couldn't complete the cycle. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
 
   return (
@@ -265,45 +243,44 @@ export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }:
       disableEscape={submitting}
       containerClassName={cn(modalCardClass("small"), "space-y-4")}
     >
-      <>
-        {checking ? (
-          <div className="text-center py-4">
-            <p className="text-sm text-muted-foreground">Checking cycle readiness...</p>
-          </div>
-        ) : hasBlockers ? (
-          <>
-            <h2 id="complete-confirm-title" className="text-lg font-semibold text-foreground">Cycle has unfinished work</h2>
-            <div className="space-y-2">
-              {pendingInterviews > 0 && (
-                <Notice tone="warning">
-                  <span className="font-semibold text-os-amber">{pendingInterviews}</span>
-                  <span className="text-os-amber">interview{pendingInterviews !== 1 ? 's' : ''} not yet completed</span>
-                </Notice>
-              )}
-              {undecidedApps > 0 && (
-                <Notice tone="warning">
-                  <span className="font-semibold text-os-amber">{undecidedApps}</span>
-                  <span className="text-os-amber">applicant{undecidedApps !== 1 ? 's' : ''} without a released decision</span>
-                </Notice>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Resolve these before completing the cycle, or force-close if you're sure.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={onClose}
-                className={buttonClasses("secondary")}
-              >
-                Go back
-              </button>
-              <Button variant="secondary" tone="danger" onClick={forceComplete} pending={submitting}>
-                Force Close
-              </Button>
-            </div>
-          </>
-        ) : null}
-      </>
+      <h2 id="complete-confirm-title" className="text-lg font-semibold text-foreground">
+        {unfinished ? 'Cycle has unfinished work' : 'Complete this cycle?'}
+      </h2>
+      {unfinished && (
+        <div className="space-y-2">
+          {unfinished.interviews > 0 && (
+            <Notice tone="warning">
+              <span className="font-semibold text-os-amber">{unfinished.interviews}</span>
+              <span className="text-os-amber">interview{unfinished.interviews !== 1 ? 's' : ''} not yet completed</span>
+            </Notice>
+          )}
+          {unfinished.undecided > 0 && (
+            <Notice tone="warning">
+              <span className="font-semibold text-os-amber">{unfinished.undecided}</span>
+              <span className="text-os-amber">applicant{unfinished.undecided !== 1 ? 's' : ''} without a released decision</span>
+            </Notice>
+          )}
+        </div>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {unfinished
+          ? "Finish these first, or complete the cycle anyway. You can't reopen it."
+          : "This marks the cycle as finished. You can't reopen it."}
+      </p>
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="secondary" onClick={onClose} disabled={submitting}>
+          {unfinished ? 'Go back' : 'Cancel'}
+        </Button>
+        {unfinished ? (
+          <Button variant="secondary" tone="danger" onClick={() => complete(true)} pending={submitting}>
+            Complete anyway
+          </Button>
+        ) : (
+          <Button onClick={() => complete(false)} pending={submitting}>
+            Complete cycle
+          </Button>
+        )}
+      </div>
     </Modal>
   );
 }
