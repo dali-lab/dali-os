@@ -57,7 +57,7 @@ test.describe('on a phone', () => {
     await expect(name).toBeFocused();
     expect((await name.boundingBox())!.width).toBeGreaterThan(120);
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show hidden path segments' })).toBeVisible();
   });
 
   test('the applicant portal has the page menu too', async ({ page, loginAs }) => {
