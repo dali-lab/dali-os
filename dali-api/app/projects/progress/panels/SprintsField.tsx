@@ -1,21 +1,23 @@
 import { useMemo, useState } from "react";
 import { Popover } from "~/components/ui/floating";
+import { PANEL_FIELD, PanelFact, PanelFieldValue } from "~/components/PanelField";
 import { cn } from "~/lib/cn";
 import { epicSpanOptions, spanHint } from "../deadline";
 import { formatDay, sprintSpanLabel, type FlatSprint } from "../sprints";
 import { epicDatesBody } from "../timeline/actions";
 import type { LabMilestone } from "../types";
-import { PANEL_VALUE } from "./fields";
 
 type Dates = { startsAt: string; endsAt: string };
 
-export function EpicSprints({
+/** The sprints an epic or a story runs in. `fallback` is what its tasks say while nobody has set them. */
+export function SprintsField({
   startsAt,
   endsAt,
   sprints,
   milestones,
   todayMs,
   disabled,
+  fallback = null,
   onChange,
 }: {
   startsAt: string | null;
@@ -24,18 +26,20 @@ export function EpicSprints({
   milestones: readonly Pick<LabMilestone, "title" | "startsOn">[];
   todayMs: number;
   disabled: boolean;
+  fallback?: string | null;
   onChange: (dates: Dates) => void;
 }) {
   const startMs = startsAt ? Date.parse(startsAt) : null;
   const endMs = endsAt ? Date.parse(endsAt) : null;
-  const label = sprintSpanLabel(startMs, endMs, sprints);
-  if (disabled) return <span className="text-sm font-semibold text-foreground">{label}</span>;
+  const set = startMs !== null || endMs !== null;
+  const label = set ? sprintSpanLabel(startMs, endMs, sprints) : fallback;
+  if (disabled) return <PanelFact empty="Not scheduled">{label}</PanelFact>;
   return (
     <Popover
       ariaLabel="Sprints"
       trigger={
-        <button type="button" aria-label={`Sprints: ${label}`} className={PANEL_VALUE}>
-          {label}
+        <button type="button" aria-label={`Sprints: ${label ?? "Not scheduled"}`} className={PANEL_FIELD}>
+          <PanelFieldValue add="Set sprints">{label}</PanelFieldValue>
         </button>
       }
     >

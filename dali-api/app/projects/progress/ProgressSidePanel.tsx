@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { AlumPanel } from "~/alumni/components/outreach/AlumPanel";
 import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
-import type { PanelCrumb as FrameCrumb, PanelNav } from "~/components/side-panel/PanelFrame";
+import { panelNav, type PanelCrumb as FrameCrumb, type PanelNav } from "~/components/side-panel/PanelFrame";
 import { useProgress } from "./context";
 import { useSidePanel } from "./hooks";
 import { SIDE_PANELS, SIDE_PANEL_TITLES } from "./panels/registry";
@@ -23,24 +23,28 @@ export function stepNav(order: readonly string[] | null, id: string, open: (id: 
 
 export function ProgressSidePanel() {
   const { panel, close, openTask, openStory, openEpic } = useSidePanel();
-  const { boardKind, tasks, options } = useProgress();
+  const { boardKind, tasks, options, data } = useProgress();
   const order = useTaskOrder();
   const outreach = boardKind === "AlumniOutreach";
-  const nav = useMemo(
-    () => (panel?.type === "task" ? stepNav(order, panel.id, openTask) : undefined),
-    [panel?.type, panel?.id, order, openTask],
-  );
+  const nav = useMemo(() => {
+    if (panel?.type === "task") return stepNav(order, panel.id, openTask);
+    if (panel?.type === "epic") {
+      return panelNav(options.epics.filter((e) => !e.archived).map((e) => e.id), panel.id, openEpic);
+    }
+    if (panel?.type !== "story") return undefined;
+    const epicId = options.stories.find((s) => s.id === panel.id)?.epicId;
+    return panelNav(options.stories.filter((s) => s.epicId === epicId && !s.archived).map((s) => s.id), panel.id, openStory);
+  }, [panel?.type, panel?.id, order, options, openTask, openEpic, openStory]);
   if (!panel || (outreach && panel.type !== "task")) return null;
   const Body = outreach ? AlumPanel : SIDE_PANELS[panel.type];
   const title = outreach ? "Alum" : SIDE_PANEL_TITLES[panel.type];
   const crumbs: FrameCrumb[] = outreach
     ? []
-    : panelCrumbs(panel, tasks, options).map((c) => ({
-        id: c.id,
-        label: c.title,
-        color: `var(--os-${c.kind}-title)`,
-        onSelect: c.current ? undefined : () => (c.kind === "story" ? openStory(c.id) : openEpic(c.id)),
-      }));
+    : panel.type === "epic"
+      ? [{ id: data.projectId, label: data.projectName }]
+      : panelCrumbs(panel, tasks, options)
+          .filter((c) => !c.current)
+          .map((c) => ({ id: c.id, label: c.title, onSelect: () => (c.kind === "story" ? openStory(c.id) : openEpic(c.id)) }));
 
   return (
     <SidePanelContent type={panel.type} id={panel.id} title={title} crumbs={crumbs} nav={nav} onClose={close}>
