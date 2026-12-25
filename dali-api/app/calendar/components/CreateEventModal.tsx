@@ -48,6 +48,7 @@ import type { LoaderData, SchedulingData } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -627,14 +628,7 @@ export function CreateEventModal({
         {/* ── Right panel: form ──────────────────────────────────────────── */}
         <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
           <div className="flex items-center justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-icon" />
-            </button>
+            <IconButton label="Close" icon={X} size="md" onClick={onClose} />
           </div>
 
           {/* No writable dest: show empty state */}

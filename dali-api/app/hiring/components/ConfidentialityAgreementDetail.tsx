@@ -9,6 +9,7 @@ import { formatDateTime, fullName, UNKNOWN_LABEL } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { buttonClasses } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function ConfidentialityAgreementDetail() {
   const { agreement, canEdit } = useLoaderData<typeof loader>();
@@ -75,14 +76,7 @@ export function ConfidentialityAgreementDetail() {
                 {agreement.name}
               </PageTitle>
               {canEdit && (
-                <button
-                  type="button"
-                  onClick={() => setIsRenaming(true)}
-                  className="text-muted-foreground/70 hover:text-foreground"
-                  aria-label="Rename agreement"
-                >
-                  <Pencil className="size-icon" />
-                </button>
+                <IconButton label="Rename agreement" icon={Pencil} onClick={() => setIsRenaming(true)} />
               )}
             </div>
           )}

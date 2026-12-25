@@ -62,9 +62,6 @@ export function useOsChrome() {
     bodyText: "text-sm text-muted-foreground",
     panelPad: "p-5",
     cardPad: "p-4",
-    /** An icon-only control: week arrows, refresh, reset, remove. */
-    iconBtn:
-      "rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
     /** The glyph inside a button. */
     actionIcon: "h-4 w-4",
   };

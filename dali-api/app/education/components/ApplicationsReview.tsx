@@ -8,6 +8,7 @@ import { ApplicationAnswers } from "./ApplicationAnswers";
 import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import { InfoTip, Tooltip } from "~/components/ui/floating";
 import { TextArea } from "~/components/ui/TextArea";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Reviewing applications is a read-then-decide loop, so the list and the thing
 // you're deciding on sit side by side: pick a name on the left, their answers
@@ -125,18 +126,7 @@ function ReorderButton({
       <input type="hidden" name="intent" value="move-waitlist-entry" />
       <input type="hidden" name="applicationId" value={applicationId} />
       <input type="hidden" name="direction" value={direction} />
-      <button
-        type="submit"
-        disabled={disabled}
-        aria-label={label}
-        className="os-icon-btn disabled:cursor-not-allowed disabled:opacity-30"
-      >
-        {direction === "up" ? (
-          <ChevronUp className="size-icon" />
-        ) : (
-          <ChevronDown className="size-icon" />
-        )}
-      </button>
+      <IconButton label={label} icon={direction === "up" ? ChevronUp : ChevronDown} size="md" type="submit" disabled={disabled} />
     </Form>
   );
 }

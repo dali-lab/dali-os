@@ -2,6 +2,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { Link } from "react-router";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { IconLink } from "~/components/ui/IconButton";
 
 // Each day is a list of chips. Cells are inert: the only thing that navigates
 // is a meeting chip, which opens its notes. Paged by `?month=<n>`.
@@ -109,22 +110,20 @@ export function MonthCalendarPanel({
               Today
             </Link>
           )}
-          <Link
+          <IconLink
+            label="Previous month"
+            icon={ChevronLeft}
+            className="border border-border"
             to={monthHref(monthOffset - 1)}
             prefetch="intent"
-            aria-label="Previous month"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-          >
-            <ChevronLeft className="size-icon" />
-          </Link>
-          <Link
+          />
+          <IconLink
+            label="Next month"
+            icon={ChevronRight}
+            className="border border-border"
             to={monthHref(monthOffset + 1)}
             prefetch="intent"
-            aria-label="Next month"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-          >
-            <ChevronRight className="size-icon" />
-          </Link>
+          />
         </div>
       </div>
 

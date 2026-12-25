@@ -4,6 +4,7 @@ import { useFetcher, useRevalidator } from "react-router";
 import { Select } from "~/components/ui/floating";
 import { Upload, X } from "lucide-react";
 import { uploadFileToS3 } from "~/lib/upload-client";
+import { IconButton } from "~/components/ui/IconButton";
 
 
 // What a session's materials are, and the place to change them. The Sessions
@@ -106,14 +107,12 @@ export function SessionMaterials({
           <a href={m.href} className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline">
             {m.title}
           </a>
-          <button
-            type="button"
+          <IconButton
+            label={`Remove ${m.title} from this session`}
+            icon={X}
+            tone="destructive"
             onClick={() => setSession(m, "")}
-            aria-label={`Remove ${m.title} from this session`}
-            className="text-muted-foreground transition-colors hover:text-destructive"
-          >
-            <X className="size-icon-sm" />
-          </button>
+          />
         </span>
       ))}
       {attached.length === 0 && <span className="text-muted-foreground">None yet.</span>}

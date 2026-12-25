@@ -14,6 +14,7 @@ import {
   type NotebookRow,
   type PickedNotebook,
 } from "~/components/notebooks/notebook-picker";
+import { IconButton } from "~/components/ui/IconButton";
 
 export type { NotebookRow, PickedNotebook };
 
@@ -175,14 +176,7 @@ export function PanelHeader({ title, onClose }: { title: string; onClose: () => 
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
       <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <X className="size-icon" />
-      </button>
+      <IconButton label="Close" icon={X} size="md" onClick={onClose} />
     </div>
   );
 }

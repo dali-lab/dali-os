@@ -9,6 +9,7 @@ import { NewDot, BirthdayBadge } from "~/members/components/WarmthBadges";
 import { MoreHorizontal } from "lucide-react";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { IconButton } from "~/components/ui/IconButton";
 
 export type MemberSelection = {
   ids: ReadonlySet<string>;
@@ -177,13 +178,7 @@ export function MembersTable({
                     align="right"
                     ariaLabel={`Actions for ${name}`}
                     trigger={
-                      <button
-                        type="button"
-                        aria-label={`Actions for ${name}`}
-                        className="rounded-lg p-1 text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground touch:p-2.5"
-                      >
-                        <MoreHorizontal className="size-icon" aria-hidden />
-                      </button>
+                      <IconButton label={`Actions for ${name}`} icon={MoreHorizontal} />
                     }
                   >
                     <MenuItem onSelect={() => open(m)}>View profile</MenuItem>

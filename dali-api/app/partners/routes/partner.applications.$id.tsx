@@ -37,10 +37,10 @@ import { formAnswerRows, type FormAnswerRow } from "~/forms/lib/answer-rows.serv
 import type { Question } from "~/types";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
-import { Tooltip } from "~/components/ui/floating";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import { NOT_APPLICANT_ERROR, PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconLink } from "~/components/ui/IconButton";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const t = (data as { application?: { title: string } } | undefined)?.application?.title;
@@ -274,15 +274,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                     </div>
                     <div className="flex items-center gap-2">
                       <PresenceBar />
-                      <Tooltip content="Open as full page">
-                        <Link
-                          to={`/partner/applications/${application.id}/sow`}
-                          aria-label="Open as full page"
-                          className="inline-flex rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-                        >
-                          <Maximize2 className="size-icon" aria-hidden />
-                        </Link>
-                      </Tooltip>
+                      <IconLink label="Open as full page" icon={Maximize2} to={`/partner/applications/${application.id}/sow`} />
                     </div>
                   </div>
                 }

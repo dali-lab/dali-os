@@ -16,6 +16,7 @@ import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { itemCount } from "~/components/drive/move-batch";
+import { IconButton } from "~/components/ui/IconButton";
 
 
 export const trashKey = (item: { type: string; id: string }) => `${item.type}:${item.id}`;
@@ -188,9 +189,7 @@ export function TrashPanel({
         <h2 id={titleId} className="text-base font-semibold text-foreground flex items-center gap-2">
           <Trash2 className="size-icon text-muted-foreground" /> Trash
         </h2>
-        <button type="button" aria-label="Close trash" onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground">
-          <X className="size-icon" />
-        </button>
+        <IconButton label="Close trash" icon={X} onClick={onClose} />
       </div>
       <div className="flex items-center justify-between gap-3 mb-3">
         <div data-testid="trash-drive-filter">

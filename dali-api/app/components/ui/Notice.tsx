@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { IconButton } from "./IconButton";
 
 export type NoticeTone = "info" | "warning" | "danger" | "success";
 
@@ -48,9 +49,7 @@ export function Notice({
       <div className="min-w-0 flex-1 max-sm:min-w-[60%]">{children}</div>
       {action && <div className="flex shrink-0 items-center gap-2 max-sm:order-last max-sm:basis-full max-sm:pl-7">{action}</div>}
       {onClose && (
-        <button type="button" onClick={onClose} aria-label="Dismiss" className="os-icon-btn -mr-2 shrink-0">
-          <X className="size-icon" aria-hidden />
-        </button>
+        <IconButton label="Dismiss" icon={X} size="md" className="-mr-2" onClick={onClose} />
       )}
     </div>
   );

@@ -26,6 +26,7 @@ import type {
   PartnerProjectViewData,
   PartnerWrapUp,
 } from "~/partners/lib/partner-project-view.server";
+import { IconButton } from "~/components/ui/IconButton";
 
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -549,14 +550,7 @@ function SharedFilePreviewModal({
               Download
             </a>
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="text-muted-foreground/70 hover:text-foreground rounded-md p-1 hover:bg-muted"
-          >
-            <X className="size-icon-lg" aria-hidden />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
       </div>
 

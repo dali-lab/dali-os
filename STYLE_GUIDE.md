@@ -187,8 +187,8 @@ wordmark.
 | Filled red (`destructive`) | The confirm button in a destructive dialog, and nowhere else |
 
 - 32px, or 28px (`size="sm"`) inside a row or card. 40px on touch.
-- Icon only: `IconButton`. Its label is the tooltip and the accessible name.
-- A toggle is a grey button with `aria-pressed`.
+- Icon only: `IconButton` or `IconLink`, 28px or 32px (`md`). Its label names it.
+- A toggle is a grey button with `aria-pressed`; pressed adds a grey ring.
 - While it works, pass `pending`. The words and width stay and a spinner takes
   the icon's place. Never swap the label for "Saving…".
 
@@ -196,7 +196,7 @@ wordmark.
 
 - One look for text, area, select, date, time, combobox, number and search:
   34px in forms, 32px in toolbars (`size="sm"`). The component owns the look; a
-  caller passes layout classes only.
+  caller passes layout classes only. `readOnly` draws a well with no edge.
 - `FormField` draws the label, "Optional", the hint and the error. An error is a
   red edge with a message.
 - Look in `app/components/ui/` first: there is one for text, a number, a pick, a
@@ -371,7 +371,7 @@ Light / dark. Text needs 4.5. Don't put small green text on `os-well`, or small 
 | --- | --- | --- |
 | projects | `#8fb6f2` | `#2f5fb5` |
 | community | `#80d5cd` | `#0f6e7d` |
-| education | `#ffd461` | `#8f6500` |
+| education | `#ffd461` | `#855d00` |
 | hiring | `#c9b2f5` | `#6b4ac2` |
 | core | `#e68fbe` | `#a03078` |
 | admin | `#9fb8d1` | `#46637f` |

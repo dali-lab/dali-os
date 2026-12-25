@@ -5,7 +5,7 @@ import { EllipsisVertical, FilePlus, FileText, List, MoreHorizontal, PanelLeftCl
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, iconButtonClass } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Combobox, InfoTip, Menu, Select, Tooltip } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
@@ -152,7 +152,7 @@ function NotebookControls({
               </button>
             ) : iconOnly ? (
               <Tooltip content="Add">
-                <button type="button" className="os-icon-btn">
+                <button type="button" className={iconButtonClass("md")}>
                   <Plus className="size-icon" aria-hidden />
                   <span className="sr-only">Add</span>
                 </button>
@@ -197,7 +197,7 @@ function NotebookControls({
               <button
                 type="button"
                 aria-label="Notebook options"
-                className={iconOnly ? "os-icon-btn" : buttonClasses("ghost", "sm")}
+                className={iconOnly ? iconButtonClass("md") : buttonClasses("ghost", "sm")}
               >
                 <MoreHorizontal className="size-icon" aria-hidden />
               </button>

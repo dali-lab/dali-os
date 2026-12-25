@@ -7,6 +7,7 @@ import { flagCodec, usePersistedState } from "~/hooks/usePersistedState";
 import { desktopVersion } from "~/lib/desktop";
 import { isRecordPromptWindow } from "./meeting-recorder/record-prompt-window";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const dismissKey = (meetingId: string, occurrenceStart: string) =>
@@ -106,13 +107,7 @@ export function RecordPromptBanner({
             align="right"
             ariaLabel="More options"
             trigger={
-              <button
-                type="button"
-                aria-label="More options"
-                className="os-icon-btn"
-              >
-                <MoreHorizontal className="size-icon" />
-              </button>
+              <IconButton label="More options" icon={MoreHorizontal} size="md" />
             }
           >
             <Menu.Item

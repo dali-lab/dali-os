@@ -5,6 +5,7 @@ import { MessageSquarePlus, MessagesSquare, PenLine } from "lucide-react";
 import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { useFeedbackComposer } from "./FeedbackComposer";
+import { IconButton } from "~/components/ui/IconButton";
 
 /**
  * The shell's feedback button. Two paths: open the feature request feed, or
@@ -60,13 +61,7 @@ export function FeedbackButton({
         !composer.capturing &&
         createPortal(
           menu(
-            <button
-              type="button"
-              aria-label="Feedback"
-              className="inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
-            >
-              <MessageSquarePlus className="size-icon-lg" aria-hidden />
-            </button>,
+            <IconButton label="Feedback" icon={MessageSquarePlus} />,
           ),
           mobileSlot,
         )}

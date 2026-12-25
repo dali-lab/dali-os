@@ -4,6 +4,7 @@ import { Download, Maximize2, Minimize2, X } from "lucide-react";
 import { buttonClasses, Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
 import { checkInOpensLine, checkInPhase, type CheckInWindow } from "~/components/check-in-phase";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Rendered above AttendanceChecklist on a meeting-note page whose
 // ScheduledMeeting.attendanceMode is "SelfCheckIn" — an alternative to
@@ -285,14 +286,7 @@ function QrFullscreenOverlay({
             )}
             {isNativeFullscreen ? "Exit" : "Fullscreen"}
           </button>
-          <button
-            type="button"
-            onClick={() => void close()}
-            aria-label="Close"
-            className="text-muted-foreground hover:text-foreground rounded-md p-1.5 hover:bg-muted"
-          >
-            <X className="size-icon-lg" aria-hidden />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={() => void close()} />
         </div>
       </div>
 
@@ -304,7 +298,7 @@ function QrFullscreenOverlay({
         <p className="text-sm text-muted-foreground text-center max-w-md">
           Scan while signed in to mark yourself present.
         </p>
-        <p className="text-xs text-muted-foreground/80 break-all text-center max-w-lg">
+        <p className="text-xs text-os-muted break-all text-center max-w-lg">
           {checkInUrl}
         </p>
       </div>

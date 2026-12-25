@@ -314,19 +314,18 @@ function RoleRow({
       </span>
       <span className="flex w-4 shrink-0 justify-end">
         {onDelete && (
-          <button
-            type="button"
+          <IconButton
+            label={`Remove ${label}`}
+            icon={X}
+            tone="destructive"
+            className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
             onPointerDown={(e) => {
               e.preventDefault();
               e.stopPropagation();
               onDelete();
             }}
-            aria-label={`Remove ${label}`}
             title="Remove this job"
-            className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
-          >
-            <X className="size-icon-sm" />
-          </button>
+          />
         )}
       </span>
       {open && (

@@ -17,7 +17,7 @@ import { ChevronLeft, ChevronRight, Search, X, List as ListIcon, LayoutGrid, Upl
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { type DriveTypeFilter } from "~/components/drive/type-filter";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
-import { ContextMenu, Tooltip, isInFloatingLayer } from "~/components/ui/floating";
+import { ContextMenu, isInFloatingLayer } from "~/components/ui/floating";
 import { useSidePanel } from "~/components/side-panel/use-side-panel";
 import { ShareDialog, type ShareTarget } from "~/components/sharing/ShareDialog";
 import { useRevalidator } from "react-router";
@@ -64,6 +64,7 @@ import { canRenameInPlace } from "~/components/drive/item-menu";
 import type { RowHandlers, RowActions } from "./row-types";
 import { TextInput } from "~/components/ui/TextInput";
 import { Segmented, type SegmentedOption } from "~/components/ui/Segmented";
+import { IconButton } from "~/components/ui/IconButton";
 
 const VIEW_OPTIONS = [
   { value: "columns", label: "Column view", icon: Columns, testId: "drive-view-columns" },
@@ -730,36 +731,28 @@ export function DriveBrowser({
   // never shift sideways.
   const historyPair = (
     <div data-testid="drive-history" className="inline-flex shrink-0 items-center">
-      <Tooltip content="Back">
-        <button
-          type="button"
-          data-testid="drive-back"
-          aria-label="Back"
-          disabled={!canGoBack}
-          onClick={(e) => {
+      <IconButton
+        label="Back"
+        icon={ChevronLeft}
+        size="md"
+        data-testid="drive-back"
+        disabled={!canGoBack}
+        onClick={(e) => {
             e.stopPropagation();
             goHistory(-1);
           }}
-          className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-        >
-          <ChevronLeft className="size-icon" />
-        </button>
-      </Tooltip>
-      <Tooltip content="Forward">
-        <button
-          type="button"
-          data-testid="drive-forward"
-          aria-label="Forward"
-          disabled={!canGoForward}
-          onClick={(e) => {
+      />
+      <IconButton
+        label="Forward"
+        icon={ChevronRight}
+        size="md"
+        data-testid="drive-forward"
+        disabled={!canGoForward}
+        onClick={(e) => {
             e.stopPropagation();
             goHistory(1);
           }}
-          className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-        >
-          <ChevronRight className="size-icon" />
-        </button>
-      </Tooltip>
+      />
     </div>
   );
 
@@ -807,7 +800,7 @@ export function DriveBrowser({
         }}
         onChange={(e) => onSearchChange(e.target.value)}
         className={cn(
-          "h-8 rounded-full bg-card py-0 pl-8 text-sm transition-all duration-open",
+          "h-control rounded-full bg-card py-0 pl-8 text-sm transition-all duration-open",
           searchExpanded ? "pr-8 cursor-text" : "pr-0 cursor-pointer",
         )}
       />

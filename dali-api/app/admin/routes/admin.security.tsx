@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatMonthDayTime, formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { Link, redirect, useFetcher, useLoaderData } from "react-router";
+import { redirect, useFetcher, useLoaderData } from "react-router";
 import { History, Plus, ShieldCheck, X } from "lucide-react";
 import type { Route } from "./+types/admin.security";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -18,12 +18,13 @@ import {
   removeIpRule,
   type IpRuleKind,
 } from "~/lib/ip-rules.server";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export const handle = adminHandle("security");
 
@@ -135,7 +136,6 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher<ActionResult>();
   const dialog = useDialog();
-  const { iconBtn } = useOsChrome();
   const address = rule.cidr.replace(/\/(32|128)$/, "");
   const isBlock = rule.kind === "block";
   const removeLabel = isBlock ? `Unblock ${rule.cidr}` : `Stop trusting ${rule.cidr}`;
@@ -169,27 +169,20 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
         {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <Tooltip content="Activity from this address">
-          <Link
-            to={`/admin/insights/audit-log?person=${encodeURIComponent(address)}`}
-            aria-label={`Activity from ${address}`}
-            className={iconBtn}
-          >
-            <History className="size-icon" />
-          </Link>
-        </Tooltip>
+        <IconLink
+          label={`Activity from ${address}`}
+          tooltip="Activity from this address"
+          icon={History}
+          to={`/admin/insights/audit-log?person=${encodeURIComponent(address)}`}
+        />
         {canEdit && (
-          <Tooltip content={isBlock ? "Unblock" : "Remove"}>
-            <button
-              type="button"
-              onClick={remove}
-              disabled={fetcher.state !== "idle"}
-              aria-label={removeLabel}
-              className={cn(iconBtn, "disabled:opacity-50")}
-            >
-              <X className="size-icon" />
-            </button>
-          </Tooltip>
+          <IconButton
+            label={removeLabel}
+            tooltip={isBlock ? "Unblock" : "Remove"}
+            icon={X}
+            onClick={remove}
+            disabled={fetcher.state !== "idle"}
+          />
         )}
       </div>
     </li>

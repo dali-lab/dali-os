@@ -1,7 +1,6 @@
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { Link } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
-import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
 import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
 import { formatDateShort } from "~/lib/display";
@@ -21,6 +20,7 @@ import {
   OFFERING_TYPE_DESCRIPTIONS,
   type OfferingType,
 } from "~/education/lib/offering-type";
+import { IconButton } from "~/components/ui/IconButton";
 
 export type OfferingCardData = {
   id: string;
@@ -229,13 +229,7 @@ export function OfferingCard({
                 >
                   <Menu
                     trigger={
-                      <button
-                        type="button"
-                        aria-label="Offering options"
-                        className="inline-flex items-center justify-center h-6 w-6 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        <MoreHorizontal className="size-icon" />
-                      </button>
+                      <IconButton label="Offering options" icon={MoreHorizontal} />
                     }
                     align="right"
                   >

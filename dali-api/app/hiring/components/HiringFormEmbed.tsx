@@ -4,6 +4,7 @@ import { ChevronDown, FileText, Trash2, ArrowUpRight } from "lucide-react";
 import type { Question } from "~/types";
 import { ChallengePreview } from "~/hiring/components/ChallengePreview";
 import { useConfirmSubmit } from "~/components/ui/dialog";
+import { IconButton } from "~/components/ui/IconButton";
 
 export interface HiringFormEmbedProps {
   /** The bound Drive Form id — links to the Forms builder. */
@@ -63,7 +64,7 @@ export function HiringFormEmbed({
             </div>
           </div>
           <ChevronDown
-            className={`size-icon text-muted-foreground/70 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+            className={`size-icon text-os-muted shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
           />
         </button>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -92,13 +93,7 @@ export function HiringFormEmbed({
               {Object.entries(remove.fields).map(([k, v]) => (
                 <input key={k} type="hidden" name={k} value={v} />
               ))}
-              <button
-                type="submit"
-                aria-label={`Remove ${name}`}
-                className="text-muted-foreground hover:text-destructive transition p-1"
-              >
-                <Trash2 className="size-icon" />
-              </button>
+              <IconButton label={`Remove ${name}`} icon={Trash2} tone="destructive" type="submit" />
             </Form>
           )}
         </div>

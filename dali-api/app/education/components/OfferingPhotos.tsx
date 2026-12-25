@@ -6,6 +6,7 @@ import { uploadOfferingImage, OFFERING_IMAGE_ACCEPT } from "~/education/lib/uplo
 import { Button } from "~/components/ui/Button";
 import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { IconButton } from "~/components/ui/IconButton";
 
 export type OfferingPhoto = { key: string; src: string };
 
@@ -64,14 +65,12 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
                 ) : (
                   <Skeleton className="h-28 w-full" />
                 )}
-                <button
-                  type="button"
-                  aria-label="Remove photo"
+                <IconButton
+                  label="Remove photo"
+                  icon={X}
                   onClick={() => save(keys.filter((k) => k !== key))}
-                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-popover/85 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                >
-                  <X className="size-icon-sm" aria-hidden />
-                </button>
+                  className="absolute right-1.5 top-1.5 rounded-full bg-popover/90 text-foreground opacity-0 transition-opacity hover:bg-popover group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100"
+                />
               </li>
             );
           })}

@@ -30,6 +30,7 @@ import { FavoriteStar } from "~/components/FavoriteStar";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { useActionErrorToast } from "~/lib/useActionErrorToast";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Manager-side course content tabs: Materials (offering-workspace pages),
 // Assignments (CRUD + inline collab instructions), Announcements (composer).
@@ -629,13 +630,7 @@ function RowMenu({
       align="right"
       ariaLabel="Item actions"
       trigger={
-        <button
-          type="button"
-          aria-label="Item actions"
-          className="os-icon-btn shrink-0"
-        >
-          <MoreHorizontal className="size-icon" />
-        </button>
+        <IconButton label="Item actions" icon={MoreHorizontal} size="md" />
       }
     >
       {onRename && (

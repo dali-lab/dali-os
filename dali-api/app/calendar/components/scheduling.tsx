@@ -17,7 +17,7 @@ import {
   useRole,
   FloatingPortal,
 } from "@floating-ui/react";
-import { Tooltip, Combobox, type SelectOption } from "~/components/ui/floating";
+import { Combobox, type SelectOption } from "~/components/ui/floating";
 import { PersonLabel } from "~/components/ui/PersonPicker";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { useOsChrome } from "~/components/os-chrome";
@@ -36,6 +36,7 @@ import { findOptimalSlots, type RankedSlot } from "~/calendar/lib/optimal-times"
 import { slotStatus } from "~/calendar/lib/slot-availability";
 import { type GroupOption, type UserOption, type GroupAvailResponse, type WhDay, type EventBlock } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export function userLabel(u: UserOption) {
   const name = fullName(u);
@@ -69,7 +70,6 @@ export function WeekToolbar({
    */
   weekNav?: { onShift: (weeks: number) => void; onToday: () => void };
 }) {
-  const { iconBtn } = useOsChrome();
   // Use URL-relative resolution so "?weekStart=…" stays on /calendar instead of
   // bubbling up to the parent route (which would land on /).
   const prev = `?weekStart=${shiftWeekParam(weekStartIso, -1)}`;
@@ -89,63 +89,30 @@ export function WeekToolbar({
         <div className="flex items-center gap-1">
           {weekNav ? (
             <>
-              <button
-                type="button"
-                aria-label="Previous week"
-                onClick={() => weekNav.onShift(-1)}
-                className={iconBtn}
-              >
-                <ChevronLeft className="size-icon" />
-              </button>
+              <IconButton label="Previous week" icon={ChevronLeft} onClick={() => weekNav.onShift(-1)} />
               <button type="button" onClick={weekNav.onToday} className={todayClass}>
                 Today
               </button>
-              <button
-                type="button"
-                aria-label="Next week"
-                onClick={() => weekNav.onShift(1)}
-                className={iconBtn}
-              >
-                <ChevronRight className="size-icon" />
-              </button>
+              <IconButton label="Next week" icon={ChevronRight} onClick={() => weekNav.onShift(1)} />
             </>
           ) : (
             <>
-              <Link
-                to={prev}
-                relative="path"
-                aria-label="Previous week"
-                preventScrollReset
-                className={iconBtn}
-              >
-                <ChevronLeft className="size-icon" />
-              </Link>
+              <IconLink label="Previous week" icon={ChevronLeft} to={prev} relative="path" preventScrollReset />
               <Link to="?" relative="path" preventScrollReset className={todayClass}>
                 Today
               </Link>
-              <Link
-                to={next}
-                relative="path"
-                aria-label="Next week"
-                preventScrollReset
-                className={iconBtn}
-              >
-                <ChevronRight className="size-icon" />
-              </Link>
+              <IconLink label="Next week" icon={ChevronRight} to={next} relative="path" preventScrollReset />
             </>
           )}
           {onRefresh && (
-            <Tooltip content={refreshing ? "Refreshing…" : "Refresh availability"}>
-              <button
-                type="button"
-                onClick={onRefresh}
-                disabled={refreshing}
-                aria-label="Refresh availability"
-                className={cn(iconBtn, "disabled:opacity-50")}
-              >
-                <RefreshCw className={`size-icon ${refreshing ? "animate-spin" : ""}`} />
-              </button>
-            </Tooltip>
+            <IconButton
+              label="Refresh availability"
+              tooltip={refreshing ? "Refreshing…" : "Refresh availability"}
+              icon={RefreshCw}
+              iconClassName={`${refreshing ? "animate-spin" : ""}`}
+              onClick={onRefresh}
+              disabled={refreshing}
+            />
           )}
         </div>
       </div>
@@ -299,7 +266,7 @@ export function ParticipantPicker({
     Accepted: "text-os-green",
     Declined: "text-destructive",
     Tentative: "text-os-amber",
-    Pending: "text-muted-foreground/40",
+    Pending: "text-os-muted",
   };
   const listId = "participant-list";
 
@@ -1424,7 +1391,7 @@ export function ParticipantAvailabilityList({
         <div className="flex flex-wrap items-center gap-1.5">
           {unknown.map((u) => unknownChip(u))}
         </div>
-        <div className="mt-1 text-[10px] text-muted-foreground/80">
+        <div className="mt-1 text-[10px] text-os-muted">
           Availability unknown — not counted as free.
         </div>
       </div>

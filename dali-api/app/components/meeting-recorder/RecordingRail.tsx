@@ -127,7 +127,7 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
               </span>
             )}
           </h2>
-          <IconButton label="Close" icon={X} onClick={() => rec.setOpen(false)} />
+          <IconButton label="Close" icon={X} size="md" onClick={() => rec.setOpen(false)} />
         </div>
         <RailSteps state={state} />
         {/* "Kept N changes."/"Reverted N changes." — a dedicated live region
