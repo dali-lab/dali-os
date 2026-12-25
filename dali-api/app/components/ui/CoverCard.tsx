@@ -52,7 +52,7 @@ export function CoverCard({
       <div className={cn("relative overflow-hidden bg-os-well", fill ? "min-h-24 flex-1" : "h-[156px] shrink-0 max-md:h-[120px]")} style={coverStyle}>
         {cover}
       </div>
-      <div className={cn("relative flex flex-1 flex-col gap-1 p-4", menu && "pr-14")}>
+      <div className={cn("relative flex flex-1 flex-col gap-1 p-4", menu ? "pr-14" : undefined)}>
         <h2 className="flex min-w-0 items-start gap-1.5 text-base font-bold text-foreground" style={titleStyle}>
           {icon && <span className="flex h-[1lh] shrink-0 items-center">{icon}</span>}
           {to ? (

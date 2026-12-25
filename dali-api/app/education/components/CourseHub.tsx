@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
-import { CalendarDays, Check, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Users } from "lucide-react";
+import { CalendarDays, Check, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Reply, Users } from "lucide-react";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { PageTabRow } from "~/components/os-page";
 import { SectionHeading } from "~/components/SectionHeading";
@@ -530,13 +530,10 @@ function ReplyForm({ parentId }: { parentId: string }) {
   }, [fetcher.state, fetcher.data]);
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="self-start text-xs font-semibold text-os-accent-ink hover:underline"
-      >
+      <Button variant="ghost" size="sm" className="self-start" onClick={() => setOpen(true)}>
+        <Reply className="size-icon-sm" aria-hidden />
         Reply
-      </button>
+      </Button>
     );
   }
   return (

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Form } from "react-router";
 import { Megaphone, Reply, Trash2 } from "lucide-react";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { SectionHeading } from "~/components/SectionHeading";
 import { Avatar } from "~/components/ui/Avatar";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -159,29 +159,19 @@ export function OfferingDiscussion({
                   placeholder="Write a reply…"
                 />
                 <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setReplyTo(null)}
-                    className={buttonClasses("ghost")}
-                  >
+                  <Button variant="ghost" onClick={() => setReplyTo(null)}>
                     Cancel
-                  </button>
+                  </Button>
                   <Button type="submit">
                     Reply
                   </Button>
                 </div>
               </Form>
             ) : (
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setReplyTo(p.id)}
-                  className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-                >
-                  <Reply className="size-icon-sm" />
-                  Reply
-                </button>
-              </div>
+              <Button variant="ghost" size="sm" className="mt-3 self-start" onClick={() => setReplyTo(p.id)}>
+                <Reply className="size-icon-sm" aria-hidden />
+                Reply
+              </Button>
             )}
           </article>
         );

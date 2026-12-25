@@ -76,7 +76,7 @@ test.describe.serial('assignment loop', () => {
     await loginAs({ daliEmail: ADMIN_EMAIL });
     await page.goto(`/education/manage/assignments/${assignmentId}`);
     await expect(page.getByText(ANSWER)).toBeVisible();
-    await expect(page.getByText('1 submission')).toBeVisible();
+    await expect(page.getByText('No due date. 1 handed in')).toBeVisible();
     await page.getByLabel(/Score/).fill('9');
     await page.getByLabel('Grade', { exact: true }).fill('Great work');
     await page.getByRole('button', { name: 'Release grade' }).click();
@@ -175,7 +175,7 @@ test.describe.serial('discussion', () => {
     await loginAs({ daliEmail: ADMIN_EMAIL });
     await page.goto(`${course}?tab=discussions`);
     await expect(page.getByText(QUESTION)).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'Reply' }).click();
+    await page.getByRole('button', { name: 'Reply' }).last().click();
     await page.getByPlaceholder('Write a reply…').fill(REPLY);
     await page.getByRole('button', { name: 'Reply' }).last().click();
     await expect(page.getByText(REPLY)).toBeVisible({ timeout: 30_000 });

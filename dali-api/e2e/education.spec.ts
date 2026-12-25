@@ -114,7 +114,7 @@ test.describe('portal RSVP, waitlist, and auto-promotion', () => {
     // Withdraw confirmation is now an in-app dialog, not a native confirm.
     await page.getByRole('button', { name: 'Withdraw' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Withdraw' }).click();
-    await expect(page.getByRole('link', { name: 'Sign up' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Join the waitlist' })).toBeVisible();
 
     await loginAs({ netId: 'f007ca3' });
     await page.goto(`/portal/education/${WORKSHOP_ID}`);
