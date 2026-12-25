@@ -2,6 +2,7 @@
 // link sendPartnerSurvey emails. Renders the bound PartnerSurveyFormBinding
 // form the same way /partner/apply renders the bound application form.
 
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
 import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
@@ -13,6 +14,10 @@ import { loadSurveyForm } from "~/partners/lib/partner-survey.server";
 import { validateAnswers } from "~/forms/lib/public-form";
 import { recordSurveyResponse } from "~/partners/lib/partner-survey-response.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [LISTS.partnerHome, { label: `${(data as { projectName?: string }).projectName ?? "Project"} survey` }],
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "Project survey · DALI OS" }];
 

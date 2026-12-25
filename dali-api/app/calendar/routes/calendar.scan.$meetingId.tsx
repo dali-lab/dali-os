@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useLoaderData } from "react-router";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
@@ -12,9 +13,9 @@ import type { Route } from "./+types/calendar.scan.$meetingId";
 export const meta: Route.MetaFunction = () => [{ title: "Scan check-in · DALI OS" }];
 
 export const handle = {
-  breadcrumb: (data: unknown) => {
-    const d = data as { meetingLabel?: string } | undefined;
-    return d?.meetingLabel ? `Scan · ${d.meetingLabel}` : "Scan check-in";
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { meetingId?: string; meetingLabel?: string };
+    return [LISTS.attendance, { label: d.meetingLabel || "Event", to: `/calendar/meeting/${d.meetingId}` }, { label: "Scan check-in" }];
   },
 };
 

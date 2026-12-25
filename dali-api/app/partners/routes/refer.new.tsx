@@ -23,6 +23,10 @@ import {
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 
+export const handle = {
+  breadcrumbTrail: [{ label: "Refer a partner", to: "/refer" }, { label: "New referral" }],
+};
+
 export const meta: Route.MetaFunction = () => [
   { title: "New referral · DALI OS" },
 ];

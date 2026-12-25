@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useState, useCallback } from "react";
 import { useParams, useLoaderData, useSearchParams } from "react-router";
@@ -36,6 +37,13 @@ import { ReviewTab, InterviewersSection } from "~/hiring/components/lead-cycle/R
 import { InterviewsTab } from "~/hiring/components/lead-cycle/InterviewsTab";
 import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
 import { canAcceptAfterCycle } from "~/hiring/lib/post-cycle-accept";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringCycles,
+    { label: (data as { cycle?: { name?: string } }).cycle?.name || "Cycle" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = data && "cycle" in data ? data.cycle.name : null;

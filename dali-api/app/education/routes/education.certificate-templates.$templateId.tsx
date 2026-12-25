@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useFetcher, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useState } from "react";
@@ -19,7 +20,14 @@ import { useDialog } from "~/components/ui/dialog";
 // Route types aren't generated until the route is registered in routes.ts, so
 // we use loose arg types here rather than importing from ./+types/...
 
-export const meta = () => [{ title: "Edit Certificate Template · DALI OS" }];
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.certificateTemplates,
+    { label: (data as { template?: { name?: string } }).template?.name || "Template" },
+  ],
+};
+
+export const meta = () => [{ title: "Edit certificate template · DALI OS" }];
 
 export async function loader({
   request,

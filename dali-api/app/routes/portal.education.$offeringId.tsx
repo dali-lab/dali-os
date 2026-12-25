@@ -1,3 +1,4 @@
+import { portalCourseTrail } from "~/lib/page-trails";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/portal.education.$offeringId";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
@@ -8,6 +9,10 @@ import { getMyApplication } from "~/education/lib/apply.server";
 import { offeringPageData } from "~/education/lib/offering-page.server";
 import { OfferingSignUpPage } from "~/education/components/OfferingSignUpPage";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => portalCourseTrail((data as { offering?: { id: string; title: string } }).offering),
+};
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.offering.title ?? "Offering"} · DALI OS` },

@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef } from "react";
 import { redirect, useLoaderData, useFetcher, Link } from "react-router";
@@ -21,6 +22,10 @@ import {
 import { withdrawApplication } from "~/hiring/lib/application-status.server";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { useOsChrome } from "~/components/os-chrome";
+
+export const handle = {
+  breadcrumbTrail: [LISTS.portalApplications, { label: "Your application" }],
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "My application · DALI OS" }];
 

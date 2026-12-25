@@ -1,3 +1,4 @@
+import { journeyTrail } from "~/journeys/lib/journey-trail";
 import { PageTitle } from "~/components/PageTitle";
 import { useMemo, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
@@ -33,7 +34,7 @@ export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.domain.name ?? "Onboarding"} journeys · DALI OS` },
 ];
 
-export const handle = { hideBreadcrumbs: true };
+export const handle = { breadcrumbTrail: (data: unknown) => journeyTrail(data as Parameters<typeof journeyTrail>[0]) };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);

@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
@@ -25,7 +26,7 @@ export const handle = {
     const app = (data as { application?: { id: string; title: string; iconEmoji: string | null } } | undefined)
       ?.application;
     return [
-      { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
+      LISTS.partnerHome,
       {
         label: app?.title ?? "Application",
         to: app ? `/partner/applications/${app.id}` : undefined,

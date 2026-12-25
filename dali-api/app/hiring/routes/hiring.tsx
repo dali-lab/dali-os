@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { ClipboardList, ListOrdered, Mic } from "lucide-react";
@@ -12,6 +13,35 @@ import { ReviewsView } from "~/hiring/components/my-work/ReviewsView";
 import { DelibsView } from "~/hiring/components/my-work/DelibsView";
 import { InterviewsView } from "~/hiring/components/my-work/InterviewsView";
 import { cn } from "~/lib/cn";
+
+const VIEWS = {
+  reviews: { label: "Reviews", icon: ClipboardList },
+  interviews: { label: "Interviews", icon: Mic },
+  delibs: { label: "Delibs", icon: ListOrdered },
+} as const;
+type View = keyof typeof VIEWS;
+
+type MyWorkData = Pick<Awaited<ReturnType<typeof getMyWorkData>>, "reviews" | "interviews">;
+
+function openViews({ reviews, interviews }: MyWorkData): View[] {
+  return [
+    ...(reviews ? (["reviews"] as const) : []),
+    ...(interviews ? (["interviews"] as const) : []),
+    ...(reviews && reviews.delibsSessions.length > 0 ? (["delibs"] as const) : []),
+  ];
+}
+
+function pickView(available: View[], params: URLSearchParams): View | undefined {
+  return available.find((v) => v === params.get("view")) ?? available[0];
+}
+
+export const handle = {
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
+    const available = openViews(data as MyWorkData);
+    const view = available.length > 1 ? pickView(available, params) : undefined;
+    return [LISTS.hiringWork, ...(view ? [{ label: VIEWS[view].label }] : [])];
+  },
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "My work · Hiring · DALI OS" }];
 

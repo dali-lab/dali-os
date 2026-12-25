@@ -1,3 +1,4 @@
+import { LISTS, personLabel } from "~/lib/page-trails";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { useState, useEffect, useRef } from 'react'
@@ -43,6 +44,13 @@ import { Radio } from '~/components/ui/Radio'
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import type { Question, RubricCriterion } from '~/types'
 import { TextArea } from "~/components/ui/TextArea"
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringWork,
+    { label: personLabel((data as { application?: { user?: { firstName?: string; lastName?: string } } }).application?.user, "Application") },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const user = data?.application?.user

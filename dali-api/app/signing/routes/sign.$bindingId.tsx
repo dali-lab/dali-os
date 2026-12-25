@@ -2,6 +2,7 @@
 // sign page: renders the in-force version with the member's fields interactive,
 // validates + records the signature, and shows the signed copy afterward.
 
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
@@ -51,6 +52,10 @@ async function resolveSigning(
   if (memberState.status === "signed") return { role: "member", status: "signed" };
   return null;
 }
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [LISTS.toSign, { label: (data as { name?: string }).name || "Sign" }],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${(data as { name?: string } | undefined)?.name ?? "Sign"} · DALI OS` },

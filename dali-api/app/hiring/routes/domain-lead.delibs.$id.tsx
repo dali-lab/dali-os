@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
@@ -28,6 +29,13 @@ import { useDialog } from "~/components/ui/dialog";
 import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEngagementChip } from "~/hiring/components/ApplicantEmailPanel";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringDomain,
+    { label: `${(data as { session?: { domain?: { name?: string } } }).session?.domain?.name ?? ""} delibs`.trim() },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const domain = (data as any)?.session?.domain?.name;

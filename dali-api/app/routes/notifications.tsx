@@ -1,3 +1,4 @@
+import { tabCrumb } from "~/lib/page-trails";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
@@ -56,7 +57,10 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 export const handle = {
-  breadcrumb: () => "My Tasks",
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => [
+    { label: "My Tasks", to: "/notifications" },
+    ...((data as { singleFeed?: boolean }).singleFeed ? [] : [tabCrumb(params, "tab", PAGE_TAB_LABELS, "work")]),
+  ],
 };
 
 // Tab is driven by ?tab=work|open|history. `open` is the General feed; `work`

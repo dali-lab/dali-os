@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import { Outlet, useFetcher, useLoaderData } from "react-router";
@@ -16,6 +17,13 @@ async function domainChoices(userId: string, core: boolean, current: string) {
   const options = (await hubDomainOptions(userId, core)).map((d) => (d.id === current ? { ...d, taken: false } : d));
   return options.some((d) => d.id === current) ? options : null;
 }
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.resources,
+    { label: (data as { hub?: { title?: string } }).hub?.title || "Hub" },
+  ],
+};
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { viewer, page, canEdit } = await loadHubShell(request, params.pageId!);

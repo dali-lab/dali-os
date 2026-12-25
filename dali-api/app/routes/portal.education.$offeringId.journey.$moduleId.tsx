@@ -1,3 +1,4 @@
+import { portalCourseTrail } from "~/lib/page-trails";
 import type { Route } from "./+types/portal.education.$offeringId.journey.$moduleId";
 import { JourneyModuleView } from "~/journeys/components/JourneyModuleView";
 import { moduleTitle } from "~/journeys/lib/journey";
@@ -9,7 +10,13 @@ export const meta: Route.MetaFunction = ({ data }) => [
   { title: surfaceTitle(PORTAL_SURFACE, data ? moduleTitle(data.module) : "Module") },
 ];
 
-export const handle = { fitViewport: true };
+export const handle = {
+  fitViewport: true,
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { offering?: { id: string; title: string }; journey: { title: string }; module: { title: string } };
+    return portalCourseTrail(d.offering, { label: journeyTitle(d.journey), to: d.offering && portalJourneyPath(d.offering.id) }, { label: moduleTitle(d.module) });
+  },
+};
 
 export const loader = ({ request, params }: Route.LoaderArgs) =>
   loadPortalJourneyModule(request, params.offeringId, params.moduleId);

@@ -1,3 +1,5 @@
+import { ReconcileEmpty } from "~/admin/components/AdminEmptyStates";
+import { tabCrumb } from "~/lib/page-trails";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { SortableTh, type SortDir } from "~/components/ui/SortableTh";
@@ -50,7 +52,19 @@ import { PayrollUploadModal } from "~/admin/components/PayrollUploadModal";
 import { PayrollBudgetPanel } from "~/admin/components/PayrollBudgetPanel";
 import { Button, buttonClasses } from "~/components/ui/Button";
 
-export const handle = adminHandle("reconcile");
+const VIEW_LABELS = {
+  summary: "Summary",
+  "payroll-data": "Payroll data",
+  projects: "Project summaries",
+  "chart-strings": "Chart strings",
+  discrepancies: "Discrepancies",
+  external: "External",
+  budget: "Budget",
+};
+type TabKey = keyof typeof VIEW_LABELS;
+const VIEWS = Object.keys(VIEW_LABELS) as TabKey[];
+
+export const handle = adminHandle("reconcile", (params) => tabCrumb(params, "view", VIEW_LABELS, "summary"));
 
 export const meta: Route.MetaFunction = () => [
   { title: "Reconcile · Admin · DALI OS" },

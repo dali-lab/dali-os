@@ -8,6 +8,10 @@ import type { Route } from "./+types/refer.done";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 
+export const handle = {
+  breadcrumbTrail: [{ label: "Refer a partner", to: "/refer" }, { label: "Referral submitted" }],
+};
+
 export const meta: Route.MetaFunction = () => [
   { title: "Referral submitted · DALI OS" },
 ];

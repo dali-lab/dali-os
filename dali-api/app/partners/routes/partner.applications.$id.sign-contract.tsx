@@ -6,6 +6,7 @@
 // cohorts, so the generic /sign/:bindingId route would always redirect them
 // away (see partner-contract.server.ts's header comment).
 
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
@@ -24,6 +25,17 @@ import {
 import { partnerApplicationScope } from "~/partners/lib/partner-application-view.server";
 import { CONTRACT_SIGNER_SELECT, pickContractSigner } from "~/partners/lib/partner-contract";
 import { SigningFillView } from "~/signing/components/SigningFillView";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { applicationId?: string; title?: string };
+    return [
+      LISTS.partnerHome,
+      { label: d.title ?? "Application", to: d.applicationId && `/partner/applications/${d.applicationId}` },
+      { label: "Sign contract" },
+    ];
+  },
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const title = (data as { title?: string } | undefined)?.title;

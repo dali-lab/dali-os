@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useState } from "react";
@@ -54,6 +55,10 @@ import { isTermFormRole, type TermForms } from "../lib/term-forms";
 import { loadTermForms, setTermForm } from "../lib/term-forms.server";
 import { LinkFormsModal } from "../components/TermFormStatus";
 import { listSelectableForms } from "~/projects/lib/form-slots";
+export const handle = {
+  breadcrumbTrail: [LISTS.mentorship, LISTS.mentorshipNotes],
+};
+
 
 export const meta: Route.MetaFunction = () => [
   { title: "Notes · DALI OS" },

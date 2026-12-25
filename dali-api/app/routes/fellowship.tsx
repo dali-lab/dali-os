@@ -9,6 +9,10 @@ import {
   type PortalCopy,
 } from "~/hiring/components/InternalCyclePortalView";
 
+export const handle = {
+  breadcrumbTrail: [{ label: "Fellowship" }],
+};
+
 export const meta: Route.MetaFunction = () => [{ title: "Fellowship · DALI OS" }];
 
 // The *internal* applicant portal for Interns (Fellowship) cycles. Lives under the

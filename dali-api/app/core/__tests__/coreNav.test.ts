@@ -23,8 +23,8 @@ describe("coreTrail", () => {
   });
 
   it("gives Roles & domains a flat Core trail", () => {
-    expect(coreTrail("alumni", false)).toEqual([{ label: "Core", to: "/core" }, { label: "Alumni" }]);
-    expect(coreTrail("access", false)).toEqual([{ label: "Core", to: "/core" }, { label: "Roles & domains" }]);
+    expect(coreTrail("alumni", false)).toEqual([{ label: "Core", to: "/core" }, { label: "Alumni", to: "/core/alumni" }]);
+    expect(coreTrail("access", false)).toEqual([{ label: "Core", to: "/core" }, { label: "Roles & domains", to: "/core/access" }]);
   });
 
   // An unknown key yields a lone root crumb, which Breadcrumbs hides — so a

@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Link, useLoaderData } from "react-router";
@@ -15,8 +16,14 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  breadcrumb: (match: { data?: { showcase: { name: string } } }) =>
-    match.data?.showcase.name ?? "Project",
+  breadcrumbTrail: (data: unknown) => {
+    const { showcase } = data as { showcase?: { id: string; name: string } };
+    return [
+      LISTS.projects,
+      ...(showcase ? [{ label: showcase.name, to: `/projects/${showcase.id}` }] : []),
+      { label: "Website card" },
+    ];
+  },
   headerAction: (data: unknown) => {
     const d = data as { showcase?: { id: string }; canSwitchViews?: boolean } | undefined;
     if (!d?.showcase || !d.canSwitchViews) return null;

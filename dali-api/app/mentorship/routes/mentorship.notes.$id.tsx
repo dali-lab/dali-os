@@ -1,3 +1,4 @@
+import { LISTS, personLabel } from "~/lib/page-trails";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/mentorship.notes.$id";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
@@ -22,6 +23,11 @@ export const meta: Route.MetaFunction = () => [
   { title: "Mentor note · DALI OS" },
 ];
 
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.mentorship,
+    LISTS.mentorshipNotes,
+    { label: personLabel((data as { mentee?: { firstName: string; lastName: string } }).mentee, "Mentor note") },
+  ],
 export const handle = {
 };
 

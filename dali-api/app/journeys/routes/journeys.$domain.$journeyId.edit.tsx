@@ -1,3 +1,4 @@
+import { journeyTrail } from "~/journeys/lib/journey-trail";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
@@ -43,7 +44,12 @@ import type { Journey } from "~/journeys/lib/types";
 
 export const meta: Route.MetaFunction = () => [{ title: "Edit journey · DALI OS" }];
 
-export const handle = { hideBreadcrumbs: true };
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const { domain, editor } = data as Awaited<ReturnType<typeof loader>>;
+    return journeyTrail({ domain, journey: editor.role ? editor.draft : editor }, "Edit");
+  },
+};
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);

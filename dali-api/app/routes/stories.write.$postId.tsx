@@ -41,6 +41,13 @@ import { useToast } from "~/components/ui/toast";
 import { TextArea } from "~/components/ui/TextArea";
 import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.stories,
+    { label: (data as { post?: { title?: string } }).post?.title || "Untitled" },
+  ],
+};
+
 export const meta: Route.MetaFunction = () => [{ title: "Write · DALI OS" }];
 
 export async function loader({ request, params }: Route.LoaderArgs) {

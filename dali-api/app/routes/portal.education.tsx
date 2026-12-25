@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
@@ -37,6 +38,19 @@ const TABS = [
   { key: "courses", label: "My courses", icon: BookOpen },
   { key: "browse", label: "Browse offerings", icon: Compass },
 ] as const;
+
+function openTab(dashboard: { myCourses: { isPast: boolean }[] }, params: URLSearchParams): EducationTab {
+  const requested = params.get("tab");
+  if (requested === "courses" || requested === "browse") return requested;
+  return dashboard.myCourses.some((c) => !c.isPast) ? "courses" : "browse";
+}
+
+export const handle = {
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
+    const tab = openTab((data as { dashboard: Parameters<typeof openTab>[0] }).dashboard, params);
+    return [LISTS.portalEducation, { label: TABS.find((t) => t.key === tab)!.label }];
+  },
+};
 
 export default function PortalEducation() {
   const chrome = useOsChrome();

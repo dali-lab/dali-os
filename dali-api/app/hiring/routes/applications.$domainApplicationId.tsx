@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { Notice } from "~/components/ui/Notice";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
@@ -54,6 +55,13 @@ import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.serve
 import { ApplicantEmailPanel } from "~/hiring/components/ApplicantEmailPanel";
 import type { Question, RubricCriterion } from "~/types";
 import { findRound, groupByInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringApplications,
+    { label: (data as { applicantName?: string }).applicantName || "Application" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = (data as { applicantName?: string } | undefined)?.applicantName;

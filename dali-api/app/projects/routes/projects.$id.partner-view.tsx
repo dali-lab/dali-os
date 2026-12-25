@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/projects.$id.partner-view";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
@@ -17,21 +18,13 @@ export const meta: Route.MetaFunction = ({ data }) => {
 // view" leaf on top of it. Which view you're in is the header's job (the
 // ProjectViewSwitch below), not the trail's.
 export const handle = {
-  // breadcrumbTrail, not breadcrumb: a leaf label can only rename its OWN
-  // segment, and this route's path has an id segment in the middle. Breadcrumbs
-  // drops a mid-path id only when it looks opaque (a cuid); project ids here are
-  // human-slugged, so `project-dali-os` survived the walk and titlecased itself
-  // into a crumb — leaving "Projects › Project Dali Os › DALI OS", the project
-  // nested inside a mangled copy of its own id. Declaring the whole trail skips
-  // the segment walk entirely and gives the same two crumbs the project page
-  // itself renders, icon included.
   breadcrumbTrail: (data: unknown) => {
     const p = (
       data as { project?: { id: string; name: string; iconEmoji: string | null } } | undefined
     )?.project;
     if (!p) return null;
     return [
-      { label: "Projects", to: "/projects" },
+      LISTS.projects,
       {
         label: p.name,
         to: `/projects/${p.id}`,

@@ -24,6 +24,7 @@ import {
 import { useLocation, useRouteLoaderData } from "react-router";
 import { useFeatureFlags } from "~/components/FeatureFlags";
 import { PageTabRow, type PageRowControl } from "~/components/os-page";
+import type { Crumb } from "~/components/Breadcrumbs";
 import { clusterTrail, type NavCluster, type NavSection } from "~/lib/cluster-nav";
 
 // Admin is one sidebar entry per tool family ("section"), each with its tools as
@@ -36,6 +37,8 @@ export type AdminSection = Omit<NavCluster, "hubPath"> & {
   /** The section's own URL. It redirects to the first tab the viewer can open. */
   path: string;
   hubPath: string;
+  /** The page name two rail rows share, shown above them in the trail. */
+  group?: string;
   alert?: AdminAlertKey;
 };
 
@@ -51,6 +54,7 @@ export const ADMIN_OVERVIEW = {
 export const ADMIN_SECTIONS: AdminSection[] = [
   section({
     key: "hire-setup",
+    group: "Payroll",
     label: "Hire setup",
     path: "/admin/payroll/hire-setup",
     description: "The per-term payroll export: project, Core, Instructor and Technigala hires.",
@@ -62,6 +66,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
   }),
   section({
     key: "reconcile",
+    group: "Payroll",
     label: "Reconcile",
     path: "/admin/payroll/reconcile",
     description: "TimesheetX actuals against DALI OS staffing, by project and student.",
@@ -183,23 +188,35 @@ export function adminTrail(active: string, isAdmin: boolean) {
   // A single-tab section stops the trail at the section, so it never reads
   // "Onboarding › Onboarding".
   const single = ADMIN_SECTIONS.find((s) => s.sections.length === 1 && s.sections[0]!.key === active);
-  return clusterTrail({
+  const trail = clusterTrail({
     rootLabel: "Admin",
     rootPath: "/admin",
     clusters: ADMIN_SECTIONS,
     active: single?.key ?? active,
     isAdmin,
   });
+  if (!single?.group) return trail;
+  const [root, section] = trail;
+  const mates = ADMIN_SECTIONS.filter((s) => s.group === single.group);
+  return [
+    root!,
+    { ...section!, label: single.group },
+    {
+      label: single.label,
+      to: single.path,
+      siblings: mates.map((s) => ({ label: s.label, to: s.path, current: s.key === single.key })),
+    },
+  ];
 }
 
 // A route's `handle` opts into the admin trail: `export const handle =
 // adminHandle("jobs")`. Reads the viewer's admin status from the route's loader
 // data (`isAdmin`, or `viewerIsAdmin` on the pages that name it that way).
-export function adminHandle(active: string) {
+export function adminHandle(active: string, leaf?: (params: URLSearchParams) => Crumb) {
   return {
-    breadcrumbTrail: (data: unknown) => {
+    breadcrumbTrail: (data: unknown, params = new URLSearchParams()) => {
       const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
-      return adminTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin);
+      return [...adminTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin), ...(leaf ? [leaf(params)] : [])];
     },
   };
 }

@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useRef } from "react";
 import { useFetcher, useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
@@ -29,6 +30,13 @@ import {
   type DomainAppData,
 } from "~/hiring/components/ApplicationTracker";
 import { useOsChrome } from "~/components/os-chrome";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const { cycleName } = data as { cycleName?: string | null };
+    return [LISTS.portalApplications, { label: cycleName ? `${cycleName} application portal` : "Application portal" }];
+  },
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "Apply to DALI · DALI OS" }];
 

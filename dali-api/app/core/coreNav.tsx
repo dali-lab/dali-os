@@ -82,11 +82,10 @@ export const CORE_SETTINGS_CLUSTER: NavCluster = {
 // Roles & domains sits here rather than in an Access cluster: a cluster only
 // bought an extra hop between the sidebar and the page.
 const STANDALONE_LABELS: Record<string, string> = {
-  attendance: "Attendance",
   staffing: "Staffing",
-  "intent-to-work": "Intent to Work",
-  "project-bids": "Project Bids",
-  "level-up": "Level Up",
+  "intent-to-work": "Intent to work",
+  "project-bids": "Project bids",
+  "level-up": "Level up",
   access: "Roles & domains",
   agreements: "Agreements",
   "term-forms": "Term forms",
@@ -110,7 +109,7 @@ export function coreTrail(active: string, isAdmin: boolean) {
   if (standalone) {
     return [
       { label: "Core", to: "/core" },
-      { label: standalone },
+      { label: standalone, to: `/core/${active}` },
     ];
   }
   return clusterTrail({
@@ -129,20 +128,17 @@ export function coreTrail(active: string, isAdmin: boolean) {
  * files rather than shared route ids.
  *
  * `leafLabel`, when given, resolves an extra trailing crumb from the loader
- * data — e.g. `coreHandle("partners", (data) => data?.trailLabel)` so a
- * record page's trail reads "Core › Partner CRM › <record name>" instead of
- * stopping at the standalone label. Existing call sites that omit it are
- * unchanged.
+ * data or the query string: a record's name, or the open tab.
  */
 export function coreHandle(
   active: string,
-  leafLabel?: (data: unknown) => string | null | undefined,
+  leafLabel?: (data: unknown, params: URLSearchParams) => string | null | undefined,
 ) {
   return {
-    breadcrumbTrail: (data: unknown) => {
+    breadcrumbTrail: (data: unknown, params = new URLSearchParams()) => {
       const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
       const trail = coreTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin);
-      const label = leafLabel?.(data);
+      const label = leafLabel?.(data, params);
       return label ? [...trail, { label }] : trail;
     },
   };

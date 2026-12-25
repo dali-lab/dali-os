@@ -1,3 +1,4 @@
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
 import { memberActor } from "~/lib/events/emit.server";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.partners.settings";
@@ -22,7 +23,7 @@ import {
   setSurveyFormBinding,
 } from "../lib/partner-survey.server";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/settings"), areaSubnav: true };
 
 export const meta: Route.MetaFunction = () => [{ title: "Partner settings · DALI OS" }];
 

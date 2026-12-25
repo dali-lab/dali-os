@@ -26,7 +26,11 @@ import { NoCertificateTemplatesState } from "~/education/components/EducationEmp
 // Route types aren't generated until the route is registered in routes.ts, so
 // we use loose arg types here.
 
-export const meta = () => [{ title: "Certificate Templates · DALI OS" }];
+export const handle = {
+  breadcrumbTrail: [{ label: "Certificate templates" }],
+};
+
+export const meta = () => [{ title: "Certificate templates · DALI OS" }];
 
 export async function loader({ request }: { request: Request }) {
   const auth = await requireAuth(request);

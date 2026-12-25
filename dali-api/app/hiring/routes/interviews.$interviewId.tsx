@@ -1,3 +1,4 @@
+import { LISTS, personLabel } from "~/lib/page-trails";
 import { Button } from "~/components/ui/Button";
 import { Notice } from "~/components/ui/Notice";
 import { useState, useCallback } from 'react'
@@ -68,6 +69,19 @@ const ROLE_LABELS: Record<string, string> = {
   InDomain: 'In-domain',
   CrossDomain: 'Cross-domain',
 }
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringWork,
+    {
+      label: personLabel(
+        (data as { interview?: { domainApplication?: { application?: { user?: { firstName?: string; lastName?: string } } } } })
+          .interview?.domainApplication?.application?.user,
+        "Interview",
+      ),
+    },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const user = (data as any)?.interview?.domainApplication?.application?.user

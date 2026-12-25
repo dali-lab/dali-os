@@ -1,3 +1,5 @@
+import { GALLERY_TAB_LABELS } from "~/community/components/GalleryNavRow";
+import { LISTS, tabCrumb } from "~/lib/page-trails";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -48,9 +50,10 @@ import { isTextEmbedConfigured } from "~/lib/gallery-embed.server";
 export const meta: Route.MetaFunction = () => [{ title: "Gallery · DALI OS" }];
 
 export const handle = {
-  breadcrumb: (data: unknown) => {
-    const album = (data as { album?: { title: string } | null } | undefined)?.album;
-    return album ? [{ label: "Gallery", to: GALLERY_FEED }, { label: album.title }] : "Gallery";
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
+    const { album } = data as { album?: { title: string } | null };
+    if (album) return [LISTS.gallery, { label: GALLERY_TAB_LABELS.albums, to: galleryFeedHref({ view: "albums" }) }, { label: album.title }];
+    return [LISTS.gallery, tabCrumb(params, "view", GALLERY_TAB_LABELS, "feed")];
   },
 };
 

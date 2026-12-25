@@ -1,4 +1,5 @@
-import { FilterBar, listFilter } from "~/components/FilterBar";
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
+import { FilterBar, filterCountText, listFilter } from "~/components/FilterBar";
 import { Segmented } from "~/components/ui/Segmented";
 import { useCallback, useMemo, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
@@ -31,7 +32,7 @@ import { TermFilter } from "~/components/TermFilter";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { slotBoardHref } from "~/projects/lib/term-forms-copy";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/planning"), areaSubnav: true };
 
 export const meta: Route.MetaFunction = () => [{ title: "Partner planning · DALI OS" }];
 

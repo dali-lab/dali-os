@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { redirect } from 'react-router'
 import type { Route } from './+types/rubrics.$id'
 import { prisma } from '~/lib/db.server'
@@ -7,6 +8,13 @@ import { createRubricVersion } from '~/hiring/lib/rubrics.server'
 import { redirectToLogin } from '~/lib/login-next'
 import { getCollabToken } from "~/lib/collab-token.server";
 import { RubricDetail } from '~/hiring/components/RubricDetail'
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringLibrary,
+    { label: (data as { rubric?: { name?: string } }).rubric?.name || "Rubric" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = (data as any)?.rubric?.name

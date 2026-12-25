@@ -11,6 +11,12 @@ export const SETTINGS_TABS: (OsTab & { key: SettingsTabKey })[] = [
   { key: "security", label: "Sign-in & security", to: "/settings/security", icon: ShieldCheck },
 ];
 
+/** The settings page's `handle`: Settings, then the open tab by the name it wears. */
+export function settingsHandle(key: SettingsTabKey) {
+  const tab = SETTINGS_TABS.find((t) => t.key === key)!;
+  return { breadcrumbTrail: [{ label: "Settings", to: "/settings" }, { label: tab.label }] };
+}
+
 export function visibleSettingsTabs(canUseDeveloper: boolean) {
   return SETTINGS_TABS.filter((t) => t.key !== "developer" || canUseDeveloper);
 }

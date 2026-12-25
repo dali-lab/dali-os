@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { STAGE_TONE } from "../lib/partner-home";
@@ -51,7 +52,7 @@ export const handle = {
   breadcrumbTrail: (data: unknown) => {
     const app = (data as { application?: { iconEmoji: string | null; title: string } } | undefined)?.application;
     return [
-      { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
+      LISTS.partnerHome,
       {
         label: app?.title ?? "Application",
         emoji: app?.iconEmoji ?? null,

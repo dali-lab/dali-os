@@ -11,12 +11,7 @@ import { formatCents, formatDay } from "~/partners/lib/partner-home";
 
 export const meta: Route.MetaFunction = () => [{ title: "Documents · DALI OS" }];
 
-export const handle = {
-  breadcrumbTrail: () => [
-    { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
-    { label: "Documents", icon: <FileText className="size-icon-sm" /> },
-  ],
-};
+export const handle = { breadcrumbTrail: [{ label: "Documents" }] };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const ctx = await requirePartnerAccount(request);

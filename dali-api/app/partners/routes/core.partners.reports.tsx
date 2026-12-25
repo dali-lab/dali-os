@@ -1,4 +1,5 @@
-import { FilterBar } from "~/components/FilterBar";
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.partners.reports";
@@ -32,7 +33,7 @@ import {
 } from "../lib/partner-reports";
 import { PARTNER_STAGE_LABELS, PARTNER_REJECT_REASON_LABELS } from "../lib/partner-application";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/reports"), areaSubnav: true };
 
 export const meta: Route.MetaFunction = () => [{ title: "Partner reports · DALI OS" }];
 

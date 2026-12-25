@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { useLoaderData } from "react-router";
 import type { Route } from "./+types/education.$offeringId.hub";
 import { OfferingHubView } from "~/education/components/OfferingHubView";
@@ -9,19 +10,13 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  // Offering pages name themselves in their own headers, so the trail above
-  // them only repeated where you already are.
-  hideBreadcrumbs: true,
-  // Flat routes drop the opaque :offeringId, so the offering's own landing page
-  // (/education/:id) can't appear from the segment walk — declare the trail so
-  // the hub links back up to it (replacing the old inline "Offering details").
   breadcrumbTrail: (
     data: { hub: { offering: { id: string; title: string } } } | undefined,
   ) => {
     if (!data) return null;
     const { id, title } = data.hub.offering;
     return [
-      { label: "Education", to: "/education" },
+      LISTS.offerings,
       { label: title, to: `/education/${id}` },
       { label: "Course hub" },
     ];
