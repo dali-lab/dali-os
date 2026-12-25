@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PARTNER_STATUS_MEANING } from "~/partners/components/org/OrgStatusPill";
 import { STAGE_TONE } from "~/partners/lib/partner-home";
@@ -8,19 +6,10 @@ import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
 import { STATUS_DOT, STATUS_WORDS, type StatusMeaning } from "~/lib/status-meaning";
 import { TASK_STATUS_MEANING } from "~/projects/progress/PropertyChip";
 import { APP_CSS, contrast, over, token, type Mode } from "./lib/contrast";
+import { appFilesWithText } from "./lib/source";
 
-const APP = resolve(__dirname, "../..");
 const MEANINGS = Object.keys(STATUS_DOT) as StatusMeaning[];
-
-function sources(dir = ""): string[] {
-  return readdirSync(join(APP, dir)).flatMap((name) => {
-    const rel = join(dir, name);
-    if (name === "__tests__" || name === "generated" || /\.test\.tsx?$/.test(name)) return [];
-    if (statSync(join(APP, rel)).isDirectory()) return sources(rel);
-    return /\.tsx?$/.test(name) ? [rel] : [];
-  });
-}
-const FILES = sources().map((f) => ({ f, src: readFileSync(join(APP, f), "utf8") }));
+const FILES = appFilesWithText();
 const offenders = (re: RegExp) => FILES.filter(({ src }) => re.test(src)).map(({ f }) => f);
 
 describe.each(["light", "dark"] as Mode[])("the status tag in %s", (mode) => {

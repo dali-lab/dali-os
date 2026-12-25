@@ -36,6 +36,8 @@ const LOADED: unknown = new Proxy({}, {
 });
 
 const routes = new Map<string, { path: string; files: string[] }>();
+const loaded = new Map<string, RouteModule>();
+const DRAWN_BY_THE_SHELL = /routes\/(layout|applicant-layout|partner-layout)\.tsx$/;
 
 beforeAll(async () => {
   const walk = (entries: RouteConfigEntry[], base: string, parents: string[]) => {
@@ -47,17 +49,17 @@ beforeAll(async () => {
     }
   };
   walk(await routeConfig, "", []);
-});
+  const needed = new Set(Object.keys(TRAILS).flatMap((key) => routes.get(key.split("?")[0]!)!.files).filter((f) => !DRAWN_BY_THE_SHELL.test(f)));
+  await Promise.all([...needed].map(async (f) => loaded.set(f, await modules[`../../${f}`]!())));
+}, 240_000);
 
-async function trailOf(file: string, search: string): Promise<string | null> {
+function trailOf(file: string, search: string): string | null {
   const route = routes.get(file)!;
   const path = route.path.replace(/\/:\w+\?/g, "").replace(/:\w+|\*/g, ID);
-  const loaded = await Promise.all(
-    route.files.filter((f) => !/routes\/(layout|applicant-layout|partner-layout)\.tsx$/.test(f)).map((f) => modules[`../../${f}`]!()),
-  );
-  const matches = loaded.map((m) => ({ pathname: path, handle: m.handle, data: LOADED }));
+  const chain = route.files.flatMap((f) => loaded.get(f) ?? []);
+  const matches = chain.map((m) => ({ pathname: path, handle: m.handle, data: LOADED }));
   const portal = /^\/(portal|partner)(\/|$)/.test(path);
-  const title = stripAppTitle(loaded.at(-1)!.meta?.({ data: LOADED, params: {} })?.[0]?.title ?? "");
+  const title = stripAppTitle(chain.at(-1)!.meta?.({ data: LOADED, params: {} })?.[0]?.title ?? "");
   const crumbs: Crumb[] | null = portal
     ? resolveHandleTrail(matches, search)
     : pageBarCrumbs({ path: path + search, trail: resolvePageBarTrail(matches, path, search)?.crumbs ?? [], title, flags: FLAGS });
@@ -73,11 +75,11 @@ describe("page trails", () => {
     expect(listed.filter((f) => !FILES.includes(f))).toEqual([]);
   });
 
-  it("names the section, the page, its open tab and the record", { timeout: 240_000 }, async () => {
+  it("names the section, the page, its open tab and the record", () => {
     const actual: Record<string, string | null> = {};
     for (const key of Object.keys(TRAILS)) {
       const [file, query] = key.split("?") as [string, string?];
-      actual[key] = await trailOf(file, query ? `?${query}` : "");
+      actual[key] = trailOf(file, query ? `?${query}` : "");
     }
     expect(actual).toEqual(TRAILS);
   });
