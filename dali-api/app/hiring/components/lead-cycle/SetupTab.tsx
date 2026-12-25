@@ -15,6 +15,7 @@ import { AudienceCard } from "~/hiring/components/cycle-setup/AudienceCard";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
 import { type DomainChallenge } from "~/hiring/components/cycle-setup/ChallengeLine";
 import { TimelineCard } from "~/hiring/components/cycle-setup/TimelineCard";
+import { SetupSaveBar } from "~/hiring/components/cycle-setup/SetupSaveBar";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { ConfidentialityAgreementPicker } from "~/hiring/components/ConfidentialityAgreementPicker";
 import { CloseDateCard } from "~/hiring/components/lead-cycle/CloseDateCard";
@@ -50,6 +51,7 @@ export function SetupTab({
 
   return (
     <div className="flex flex-col gap-6">
+      <SetupSaveBar>
       <NavSection id="term-dates" title="Term and dates">
       <TermDatesCard
         termId={cycle.termId ?? null}
@@ -202,10 +204,6 @@ export function SetupTab({
         </NavSection>
       )}
 
-
-
-
-
       {/* Blind review */}
       <NavSection id="blind-review" title="Blind review">
       <BlindReviewToggle anonymizeReview={cycle.anonymizeReview ?? true} />
@@ -258,6 +256,7 @@ export function SetupTab({
         />
         </NavSection>
       )}
+      </SetupSaveBar>
     </div>
   );
 }

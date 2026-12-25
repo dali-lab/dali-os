@@ -1,4 +1,3 @@
-import { SaveBar } from "~/components/ui/SaveBar";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 import { GripVertical, Plus, X } from "lucide-react";
@@ -34,6 +33,7 @@ import {
 import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import { AlertIcon, SetupCard } from "./SetupCard";
+import { useSetupPart } from "./SetupSaveBar";
 import { TextInput } from "~/components/ui/TextInput";
 import { IconButton } from "~/components/ui/IconButton";
 
@@ -96,6 +96,18 @@ export function TimelineCard({
   const dirty = JSON.stringify(draft) !== saved;
   const invalid =
     validateTimeline(draft) ?? (structureLocked ? openTimelineChange(timeline, draft, withBoards) : null);
+  useSetupPart("timeline", {
+    label: "Timeline",
+    dirty,
+    saving: busy,
+    invalid,
+    error: saveError,
+    save: () => void fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" }),
+    discard: () => {
+      clearError();
+      setDraft(timeline);
+    },
+  });
   // Rows whose weeks don't line up get a "!" with the reason.
   const issues = weekIssues(draft);
 
@@ -232,7 +244,6 @@ export function TimelineCard({
   };
 
   return (
-    <div className="flex flex-col gap-4">
     <SetupCard title="Timeline">
       <div className={cn(formClass, "flex flex-col gap-2")}>
         {head.map((b, i) => row(b, i, null))}
@@ -281,18 +292,6 @@ export function TimelineCard({
       )}
       {!dirty && fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
     </SetupCard>
-      <SaveBar
-        dirty={dirty}
-        saving={busy}
-        disabled={invalid !== null}
-        error={invalid ?? saveError}
-        onDiscard={() => {
-          clearError();
-          setDraft(timeline);
-        }}
-        onSave={() => fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" })}
-      />
-    </div>
   );
 }
 
