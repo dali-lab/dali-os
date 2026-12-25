@@ -2,13 +2,13 @@ import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Lock, Unlink } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { DocEditor } from "~/components/doc";
+import { cn } from "~/lib/cn";
 import { isEmptyBlocks } from "~/lib/blocks";
 import type { HiringFormLink } from "~/forms/lib/form-links.server";
 import type { RankedBlock } from "~/forms/lib/ranked-blocks";
@@ -18,102 +18,85 @@ import { RankedChoicesPanel } from "./RankedChoicesPanel";
 type Usage = { kind: string; label: string; href?: string | null };
 
 // Everything about a form that isn't its questions — response rules, the
-// publish schedule, and where it's in use — behind the editor's
-// settings button. A managed form (its distribution owned by a hiring cycle,
-// offering, etc.) shows only where it's managed and used.
-export function FormSettingsDialog({
-  open,
-  onClose,
+// publish schedule, and where it's in use. A managed form (its distribution
+// owned by a hiring cycle, offering, etc.) shows only where it's managed and used.
+export function FormSettingsView({
   managing,
   usages,
   hiringLinks,
   rankedChoices,
   ...fields
 }: {
-  open: boolean;
-  onClose: () => void;
   managing: { kind?: string; label: string; href?: string | null } | null;
   usages: Usage[];
   hiringLinks: HiringFormLink[];
   rankedChoices?: { questions: Question[]; blocks: RankedBlock[] };
 } & Parameters<typeof FormSettingsFields>[0]) {
-  const { heading } = useOsChrome();
+  const os = useOsChrome();
   return (
-    <>
-      <Modal
-        open={open}
-        onClose={onClose}
-        labelledBy="form-settings-title"
-        containerClassName={modalCardClass("medium", "os-form")}
-      >
-        <ModalHeader
-          titleId="form-settings-title"
-          title="Settings"
-          onClose={onClose}
-        />
-        <div className="flex flex-col gap-6">
-          {managing ? (
-            <Notice tone="info" icon={Lock}>
-              <div className="flex flex-col gap-1">
-                <span>
-                  Managed by{" "}
-                  {managing.href ? (
-                    <Link to={managing.href} className="font-semibold underline hover:no-underline">
-                      {managing.label}
-                    </Link>
-                  ) : (
-                    <span className="font-semibold">{managing.label}</span>
-                  )}
-                </span>
-                {/* The response rules below are hidden for a managed form, so
-                    name the one the staffing slot enforces instead of leaving
-                    it to be discovered from a refused submission. */}
-                {managing.kind === "staffing" && (
-                  <span className="text-xs text-muted-foreground">
-                    One response per member, always: a second submit is refused
-                    and the member sees when they filled it. Unbind the slot to
-                    hand the form's settings back.
-                  </span>
+    <section aria-label="Form settings" className={cn("os-form max-w-3xl rounded-os-card border border-border bg-card", os.panelPad)}>
+      <div className="flex flex-col gap-6">
+        {managing ? (
+          <Notice tone="info" icon={Lock}>
+            <div className="flex flex-col gap-1">
+              <span>
+                Managed by{" "}
+                {managing.href ? (
+                  <Link to={managing.href} className="font-semibold underline hover:no-underline">
+                    {managing.label}
+                  </Link>
+                ) : (
+                  <span className="font-semibold">{managing.label}</span>
                 )}
-              </div>
-            </Notice>
-          ) : (
-            <FormSettingsFields {...fields} />
-          )}
-
-          {usages.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <span className={heading}>In use</span>
-              <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                {usages.map((u) => {
-                  const className =
-                    "inline-flex items-center px-2.5 py-1 rounded-full bg-os-accent-ink/15 text-os-accent-ink font-medium";
-                  return u.href ? (
-                    <Link
-                      key={`${u.kind}:${u.label}`}
-                      to={u.href}
-                      className={`${className} hover:bg-os-accent-ink/25 transition-colors`}
-                    >
-                      {u.label}
-                    </Link>
-                  ) : (
-                    <span key={`${u.kind}:${u.label}`} className={className}>
-                      {u.label}
-                    </span>
-                  );
-                })}
-              </div>
+              </span>
+              {/* The response rules below are hidden for a managed form, so
+                  name the one the staffing slot enforces instead of leaving
+                  it to be discovered from a refused submission. */}
+              {managing.kind === "staffing" && (
+                <span className="text-xs text-muted-foreground">
+                  One response per member, always: a second submit is refused
+                  and the member sees when they filled it. Unbind the slot to
+                  hand the form's settings back.
+                </span>
+              )}
             </div>
-          )}
+          </Notice>
+        ) : (
+          <FormSettingsFields {...fields} />
+        )}
 
-          {rankedChoices && rankedChoices.questions.length > 0 && (
-            <RankedChoicesPanel formId={fields.formId} {...rankedChoices} />
-          )}
+        {usages.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className={os.heading}>In use</span>
+            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+              {usages.map((u) => {
+                const className =
+                  "inline-flex items-center px-2.5 py-1 rounded-full bg-os-accent-ink/15 text-os-accent-ink font-medium";
+                return u.href ? (
+                  <Link
+                    key={`${u.kind}:${u.label}`}
+                    to={u.href}
+                    className={`${className} hover:bg-os-accent-ink/25 transition-colors`}
+                  >
+                    {u.label}
+                  </Link>
+                ) : (
+                  <span key={`${u.kind}:${u.label}`} className={className}>
+                    {u.label}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
-          {hiringLinks.length > 0 && <HiringLinksPanel links={hiringLinks} />}
-        </div>
-      </Modal>
-    </>
+        {rankedChoices && rankedChoices.questions.length > 0 && (
+          <RankedChoicesPanel formId={fields.formId} {...rankedChoices} />
+        )}
+
+        {hiringLinks.length > 0 && <HiringLinksPanel links={hiringLinks} />}
+      </div>
+    </section>
   );
 }
 

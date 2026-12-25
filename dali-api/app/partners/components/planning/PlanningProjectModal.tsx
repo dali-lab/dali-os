@@ -185,7 +185,7 @@ function MaintenanceSection({
         <span className="text-sm text-foreground">{fee}</span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Changing the plan uses its price from Partner settings. Start or end maintenance on Renewals.
+        Changing the plan uses its price from the Settings tab. Start or end maintenance on Renewals.
       </p>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </section>

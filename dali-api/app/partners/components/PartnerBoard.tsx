@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { ChevronsLeft, ChevronsRight, MoreHorizontal } from "lucide-react";
-import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Tooltip } from "~/components/ui/floating";
+import { IconButton } from "~/components/ui/IconButton";
 import { Confetti } from "~/components/Confetti";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import { cn } from "~/lib/cn";
@@ -181,26 +182,12 @@ export function PartnerBoard({
       meaning: STAGE_TONE[stage],
       className: "w-full md:flex-1 md:min-w-[15rem]",
       headerExtra: (
-          <Menu
-            align="right"
-            ariaLabel={`${label} column actions`}
-            trigger={
-              <button
-                type="button"
-                className="rounded-md p-0.5 text-muted-foreground hover:bg-muted"
-                aria-label={`${label} column actions`}
-              >
-                <MoreHorizontal className="size-icon" aria-hidden />
-              </button>
-            }
-          >
-            <MenuItem
-              icon={<ChevronsLeft className="size-icon" aria-hidden />}
-              onSelect={() => toggleCollapsed(stage)}
-            >
-              Collapse column
-            </MenuItem>
-          </Menu>
+          <IconButton
+            label={`Collapse ${label}`}
+            icon={ChevronsLeft}
+            className="h-6 w-6 p-0"
+            onClick={() => toggleCollapsed(stage)}
+          />
       ),
       cards: stageCards,
       // Below md the columns stack and cap themselves; from md up the

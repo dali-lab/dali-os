@@ -78,7 +78,7 @@ describe("staffing usage", () => {
       const usages = await formUsages("form-1", { termForms: true });
 
       expect(managingUsage(usages)?.href).toBe(
-        `/core/term-forms/${slot}?term=term-27w&settings=1`,
+        `/core/term-forms/${slot}?term=term-27w&view=settings`,
       );
     },
   );
@@ -109,7 +109,7 @@ describe("partner usages", () => {
   it.each([
     ["partnerApplicationFormBinding", "partner-application"],
     ["partnerSurveyFormBinding", "partner-survey"],
-  ])("%s links to the partner settings modal", async (delegate, kind) => {
+  ])("%s links to the partner settings", async (delegate, kind) => {
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([]);
     mockPrisma[delegate].findFirst.mockResolvedValue({ id: "b1" });
 
@@ -117,7 +117,7 @@ describe("partner usages", () => {
 
     expect(managingUsage(usages)).toMatchObject({
       kind,
-      href: "/core/partners?settings=1",
+      href: "/core/partners/settings",
     });
   });
 });

@@ -203,7 +203,7 @@ export const DEFAULT_FILTERS: PartnerFilters = {
   showRejectedPastTerms: false,
 };
 
-/** Board display options, edited in Partner settings and kept in the URL. */
+/** Board display options, changed from the page menu and kept in the URL. */
 export type PartnerBoardPrefs = {
   sort: PartnerCardSort;
   showPaused: boolean;

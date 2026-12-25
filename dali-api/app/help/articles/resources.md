@@ -38,7 +38,7 @@ Links to a doc that the hub doesn't link to, links to other sites and links to D
 
 ## Change the title, description and cover
 
-If you can edit the hub, the gear at the end of the page row opens **Edit hub details**. Change the title or the optional description, which shows under the title, then pick a pattern or upload an image for the cover, and select **Save**.
+If you can edit the hub, choose **Edit hub details** in the ⋯ menu. Change the title or the optional description, which shows under the title, then pick a pattern or upload an image for the cover, and select **Save**.
 
 ## Move a hub to another domain
 

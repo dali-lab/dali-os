@@ -4,7 +4,7 @@ import { Select, Combobox } from "~/components/ui/floating";
 import { AtSign, Building2, Eye, Globe, Image as ImageIcon, Landmark, MapPin, Pencil, Star, Tag, Tags, User, UserPlus } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Button } from "~/components/ui/Button";
-import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
+import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { DetailEditRow, DetailRow, OS_DETAIL_CARD, OS_DETAIL_ICON } from "~/components/os-page";
 import { cn } from "~/lib/cn";
@@ -287,16 +287,13 @@ export function SettingsTab({
   otherOrgs,
   allContacts,
   canEdit,
-  canDeleteOrg,
 }: {
   org: PartnerOrgLoaderData["org"];
   otherOrgs: PartnerOrgLoaderData["otherOrgs"];
   allContacts: PartnerOrgLoaderData["allContacts"];
   canEdit: boolean;
-  canDeleteOrg: boolean;
 }) {
   const submit = useSubmit();
-  const confirmSubmit = useConfirmSubmit();
   const detailsFormRef = useRef<HTMLFormElement>(null);
   return (
     <>
@@ -316,32 +313,6 @@ export function SettingsTab({
 
     {canEdit && <MergeOrgCard org={org} otherOrgs={otherOrgs} />}
 
-    {/* Cleanup for duplicate-org husks — only offered when truly empty. */}
-    {canDeleteOrg && (
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-destructive/30 p-5">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Delete organization</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            No members, projects, applications, or pending invites. This organization can
-            be removed.
-          </p>
-        </div>
-        <Form
-          method="post"
-          onSubmit={confirmSubmit({
-            title: `Delete ${org.name}?`,
-            description: "This can't be undone.",
-            confirmLabel: "Delete",
-            tone: "destructive",
-          })}
-        >
-          <input type="hidden" name="intent" value="org-delete" />
-          <Button type="submit" variant="secondary" tone="danger">
-            Delete organization
-          </Button>
-        </Form>
-      </section>
-    )}
     </>
   );
 }

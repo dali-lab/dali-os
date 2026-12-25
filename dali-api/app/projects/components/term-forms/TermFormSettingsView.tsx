@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Modal, ModalHeader } from "~/components/Modal";
-import { modalCardClass } from "~/components/os-chrome";
+import { useOsChrome } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { TimeField } from "~/components/ui/TimeField";
@@ -21,8 +21,6 @@ import {
 } from "~/projects/lib/term-forms-copy";
 import type { TermFormBindingView, TermFormState } from "~/projects/lib/term-forms.server";
 
-const TITLE_ID = "term-form-settings-title";
-
 export type TermFormSettingsProps = {
   slot: TermFormSlot;
   slotLabel: string;
@@ -33,7 +31,7 @@ export type TermFormSettingsProps = {
   responded: number;
   missing: number | null;
   gateAudience: string | null;
-  onClose: () => void;
+  onUndone: () => void;
   onChanged: () => void;
 };
 
@@ -49,8 +47,9 @@ function Section({ title, hint, children }: { title: string; hint: string; child
   );
 }
 
-export function TermFormSettingsModal(props: TermFormSettingsProps) {
-  const { slot, slotLabel, term, binding, state, forms, responded, missing, onClose, onChanged } = props;
+export function TermFormSettingsView(props: TermFormSettingsProps) {
+  const { slot, slotLabel, term, binding, state, forms, responded, missing, onUndone, onChanged } = props;
+  const os = useOsChrome();
   const toast = useToast();
   const { confirm } = useDialog();
   const termName = termLabel(term.code);
@@ -94,15 +93,14 @@ export function TermFormSettingsModal(props: TermFormSettingsProps) {
       tone: "destructive",
     });
     if (!ok) return;
-    if (await post("undo", { intent: "undo-open" }, `${slotLabel} isn't open for ${termName} anymore.`)) onClose();
+    if (await post("undo", { intent: "undo-open" }, `${slotLabel} isn't open for ${termName} anymore.`)) onUndone();
   }
 
   const datesEditable = state === "open" || state === "scheduled";
   const missingNote = gate === "Group" ? lockMissingNote(missing) : null;
 
   return (
-    <Modal open onClose={onClose} labelledBy={TITLE_ID} disableEscape={pending !== null} containerClassName={modalCardClass("large")}>
-      <ModalHeader titleId={TITLE_ID} title={`${slotLabel} settings`} subtitle={termName} onClose={onClose} />
+    <section aria-label={`${slotLabel} settings`} className={cn("max-w-3xl rounded-os-card border border-border bg-card", os.panelPad)}>
       <div className="os-form flex flex-col divide-y divide-border">
         <section className="pb-5">
           <FormBindingRow
@@ -173,7 +171,7 @@ export function TermFormSettingsModal(props: TermFormSettingsProps) {
           </div>
         </Section>
       </div>
-      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-    </Modal>
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+    </section>
   );
 }

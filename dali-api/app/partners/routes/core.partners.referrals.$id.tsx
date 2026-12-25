@@ -3,15 +3,16 @@
 
 import { PageTitle } from "~/components/PageTitle";
 import { Pill } from "~/components/ui/Pill";
-import { buttonClasses } from "~/components/ui/Button";
-import { Form, Link, redirect, useFetcher, useLoaderData } from "react-router";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { useToast } from "~/components/ui/toast";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { Form, redirect, useFetcher, useLoaderData } from "react-router";
 import {
-  ArrowLeft,
-  Check,
   Handshake,
   Mail,
   Rocket,
   Snowflake,
+  Undo2,
   UserCircle2,
 } from "lucide-react";
 import type { Route } from "./+types/core.partners.referrals.$id";
@@ -125,20 +126,33 @@ export default function ReferralDetail() {
   const Icon = TIER_ICON[referral.tier];
   const [notes, setNotes] = useState(referral.coreNotes ?? "");
 
+  const toast = useToast();
+  const mark = useFetcher();
+  const marking = mark.state !== "idle";
   const reached = !!referral.reachedOutAt;
+  const setReached = (next: boolean) =>
+    mark.submit({ intent: "toggle-reached-out", reached: next ? "1" : "0" }, { method: "post" });
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">
-      <div>
-        <Link
-          to="/core/partners/referrals"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-icon-sm" /> All referrals
-        </Link>
-      </div>
-
-      <header className="flex items-start gap-4">
+      <PageBarMenuItems
+        items={[
+          reached && {
+            group: "end",
+            key: "not-reached-out",
+            label: "Mark as not reached out",
+            icon: Undo2,
+            safety: "undo",
+            onSelect: async () => {
+              await setReached(false);
+              toast.success("Marked as not reached out", {
+                actions: [{ label: "Undo", onClick: () => void setReached(true) }],
+              });
+            },
+          },
+        ]}
+      />
+      <header className="flex items-start gap-4 max-md:flex-wrap">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
           <Icon className="size-icon-xl" />
         </div>
@@ -147,67 +161,31 @@ export default function ReferralDetail() {
             <PageTitle>
               {referral.partnerName}
             </PageTitle>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-              {REFERRAL_TIER_LABEL[referral.tier]} · $
-              {REFERRAL_TIER_PAYOUT_USD[referral.tier]}
-            </span>
+            <Pill dot={REFERRAL_STATUS_MEANING[referral.status]}>{REFERRAL_STATUS_LABEL[referral.status]}</Pill>
+            <Pill>
+              {REFERRAL_TIER_LABEL[referral.tier]} · ${REFERRAL_TIER_PAYOUT_USD[referral.tier]}
+            </Pill>
           </div>
           <p className="text-sm text-muted-foreground">
             {REFERRAL_TIER_BLURB[referral.tier]}
           </p>
           <p className="text-xs text-muted-foreground">
             Received {relativeTime(referral.createdAt)}
+            {referral.reachedOutAt && ` · Reached out ${relativeTime(referral.reachedOutAt)}`}
+            {referral.reachedOutAt &&
+              referral.reachedOutBy &&
+              ` by ${referral.reachedOutBy.firstName} ${referral.reachedOutBy.lastName}`}
           </p>
         </div>
+        {!reached && (
+          <Button className="max-md:w-full" pending={marking} onClick={() => void setReached(true)}>
+            Mark as reached out
+          </Button>
+        )}
       </header>
 
-      <section className="rounded-os-card bg-card border border-border">
-        <div className="flex items-center justify-between border-b border-border px-5 py-3">
-          <span className="text-sm font-medium text-foreground">Status</span>
-          <fetcher.Form method="post">
-            <input type="hidden" name="intent" value="toggle-reached-out" />
-            <input type="hidden" name="reached" value={reached ? "0" : "1"} />
-            <button
-              type="submit"
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition",
-                reached
-                  ? "bg-muted text-foreground hover:bg-muted/70"
-                  : "bg-foreground text-background hover:opacity-90",
-              )}
-            >
-              {reached ? (
-                <>
-                  <Check className="size-icon-sm" /> Reached out — undo
-                </>
-              ) : (
-                "Mark as reached out"
-              )}
-            </button>
-          </fetcher.Form>
-        </div>
-        {reached && (
-          <div className="px-5 py-3 text-xs text-muted-foreground">
-            Marked {relativeTime(referral.reachedOutAt!)}
-            {referral.reachedOutBy && (
-              <>
-                {" "}
-                by {referral.reachedOutBy.firstName}{" "}
-                {referral.reachedOutBy.lastName}
-              </>
-            )}
-            .
-          </div>
-        )}
-      </section>
-
       <section className="flex flex-col gap-2 rounded-os-card bg-card px-5 py-4 border border-border">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-foreground">
-            Partner application
-          </span>
-          <Pill dot={REFERRAL_STATUS_MEANING[referral.status]}>{REFERRAL_STATUS_LABEL[referral.status]}</Pill>
-        </div>
+        <span className="text-sm font-medium text-foreground">Partner application</span>
         <Combobox
           value={referral.partnerApplicationId ?? ""}
           ariaLabel="Partner application"
@@ -283,7 +261,7 @@ export default function ReferralDetail() {
           <div className="flex items-center justify-end">
             <button
               type="submit"
-              className={buttonClasses("primary")}
+              className={buttonClasses("secondary")}
             >
               Save notes
             </button>

@@ -16,7 +16,7 @@ These pages sit next to the partner board in Core. Open [Partners](/core/partner
 Cards sit in four columns: **Undecided**, **Continuing**, **Maintaining** and **Not continuing**.
 
 - **Maintaining** is for projects that don't continue as term work but go onto DALI's recurring maintenance plan. Click **Maintain** on a card, or drag it there, then pick the plan: **Hosting**, **Mild** or **Medium**. The fee fills in from that plan's price and you can change it. The plan starts the next term and lasts until you move the card to another column, so these projects stay in Maintaining whichever term you pick. Moving a card out of Maintaining ends its plan.
-- Set each plan's price per term in **Partner settings** (the gear on the Applications board), under **Maintenance prices**.
+- Set each plan's price per term in [Partners settings](/core/partners/settings), the gear at the right end of the tab row, under **Maintenance prices**.
 - Maintained projects don't count toward spots on Planning. Their tier also shows on the project page and on the partner's page in the Directory.
 
 - Click **Continue** or **Not continuing** on a card to record the decision.

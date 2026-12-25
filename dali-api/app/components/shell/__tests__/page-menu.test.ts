@@ -20,6 +20,11 @@ describe("groupPageMenu", () => {
 describe("pageCommands", () => {
   const commands = pageCommands(items);
 
+  it("puts Settings last in its group, whoever added it first", () => {
+    const row = (key: string) => ({ group: "contents" as const, key, label: key, onSelect: run });
+    expect(groupPageMenu([row("settings"), row("sort"), row("export")])[0].map((r) => r.key)).toEqual(["sort", "export", "settings"]);
+  });
+
   it("flattens submenus under their name and leaves out greyed-out rows", () => {
     expect(commands.map((c) => c.label)).toEqual(["Partner view", "Download › PDF", "Find and replace", "Delete"]);
     expect(commands.map((c) => c.nested)).toEqual([false, true, false, false]);

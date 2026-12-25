@@ -481,20 +481,21 @@ function TeamSection({ org }: { org: OrgData }) {
                   {m.role ? ` · ${m.role}` : ""}
                 </div>
               </div>
-              {(showMakePrimary || showRemove) && (
+              {showMakePrimary && !showRemove && (
+                <Button size="sm" variant="secondary" disabled={rowAction.busy} onClick={() => void makePrimary(m.id, name)}>
+                  Make primary contact
+                </Button>
+              )}
+              {showMakePrimary && showRemove && (
                 <Menu
                   align="right"
                   ariaLabel={`Actions for ${name}`}
-                  trigger={<IconButton label="More" icon={MoreHorizontal} disabled={rowAction.busy} />}
+                  trigger={<IconButton label={`Actions for ${name}`} icon={MoreHorizontal} disabled={rowAction.busy} />}
                 >
-                  {showMakePrimary && (
-                    <Menu.Item onSelect={() => void makePrimary(m.id, name)}>Make primary contact</Menu.Item>
-                  )}
-                  {showRemove && (
-                    <Menu.Item destructive onSelect={() => void remove(m.id, name)}>
-                      Remove
-                    </Menu.Item>
-                  )}
+                  <Menu.Item onSelect={() => void makePrimary(m.id, name)}>Make primary contact</Menu.Item>
+                  <Menu.Item destructive onSelect={() => void remove(m.id, name)}>
+                    Remove
+                  </Menu.Item>
                 </Menu>
               )}
             </li>
@@ -507,15 +508,15 @@ function TeamSection({ org }: { org: OrgData }) {
               <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Invited</span>
               <div className="text-xs text-muted-foreground">Expires {inv.expires}</div>
             </div>
-            <Menu
-              align="right"
-              ariaLabel={`Actions for ${inv.email}`}
-              trigger={<IconButton label="More" icon={MoreHorizontal} disabled={rowAction.busy} />}
+            <Button
+              size="sm"
+              variant="secondary"
+              tone="danger"
+              disabled={rowAction.busy}
+              onClick={() => void revoke(inv.id, inv.email)}
             >
-              <Menu.Item destructive onSelect={() => void revoke(inv.id, inv.email)}>
-                Revoke invite
-              </Menu.Item>
-            </Menu>
+              Revoke invite
+            </Button>
           </li>
         ))}
       </ul>

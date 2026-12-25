@@ -1,5 +1,5 @@
 import { Notice } from "~/components/ui/Notice";
-import { buttonClasses } from "~/components/ui/Button";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useId, useMemo, useState } from "react";
 import { PartnerDirectoryEmpty } from "~/partners/components/PartnerEmptyStates";
 import {
@@ -292,6 +292,13 @@ const FILTER_COLUMNS: FilterColumn[] = [
 
 type CreateKind = "org" | "individual" | "contact";
 
+function downloadFrom(href: string) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = "";
+  link.click();
+}
+
 export default function PartnersDirectory() {
   const { rows } = useLoaderData<typeof loader>();
   const os = useOsChrome();
@@ -331,6 +338,19 @@ export default function PartnersDirectory() {
       />
       <NewContactModal open={creating === "contact"} onClose={() => setCreating(null)} />
 
+      <PageBarMenuItems
+        items={[
+          {
+            group: "contents",
+            key: "export",
+            label: "Export CSV",
+            icon: Download,
+            keywords: ["download", "spreadsheet"],
+            onSelect: () => downloadFrom(directoryExportHref(query, columnFilters.active)),
+          },
+        ]}
+      />
+
       <PageRowControls
         controls={[
           {
@@ -356,16 +376,6 @@ export default function PartnersDirectory() {
         onChange={columnFilters.setFilters}
         shownCount={filtered.length}
         noun={["record", "records"]}
-        end={
-          <a
-            href={directoryExportHref(query, columnFilters.active)}
-            download
-            data-discover="false"
-            className={buttonClasses("secondary")}
-          >
-            <Download className="size-icon" aria-hidden /> Export CSV
-          </a>
-        }
       />
 
       <div className={cn(os.panel, "overflow-hidden")}>

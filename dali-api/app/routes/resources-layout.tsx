@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
 import { Outlet, useFetcher, useLoaderData } from "react-router";
 import type { Route } from "./+types/resources-layout";
 import { uploadEditorImage } from "~/components/doc";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubHeader } from "~/components/resources/HubHeader";
 import { HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
@@ -81,6 +83,20 @@ export default function ResourcesLayout() {
 
   return (
     <PageRowControlsScope>
+      <PageBarMenuItems
+        items={[
+          canEdit && {
+            group: "contents",
+            key: "hub-details",
+            label: "Edit hub details",
+            icon: Pencil,
+            onSelect: () => {
+              setStaleResult(fetcher.data);
+              setEditing(true);
+            },
+          },
+        ]}
+      />
       <div className="flex min-h-dvh flex-col gap-4">
         <HubHeader
           title={hub.title}
@@ -88,20 +104,7 @@ export default function ResourcesLayout() {
           coverUrl={hub.coverUrl}
           published={hub.published}
         />
-        <PageTabRow
-          label="Hub"
-          tabs={[]}
-          onSettings={
-            canEdit
-              ? () => {
-                  setStaleResult(fetcher.data);
-                  setEditing(true);
-                }
-              : undefined
-          }
-          settingsLabel="Edit hub details"
-          settingsActive={editing}
-        />
+        <PageTabRow label="Hub" tabs={[]} />
         <Outlet />
         {editing && (
           <HubCoverStudio

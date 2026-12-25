@@ -6,10 +6,6 @@ import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock("~/components/ui/floating", () => ({
-  Tooltip: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 import { ExportCsvLink, ResultsTabs, resultsViewParams } from "~/forms/components/ResultsControls";
 
 let container: HTMLDivElement | undefined;
@@ -60,15 +56,33 @@ describe("resultsViewParams", () => {
 });
 
 describe("ResultsTabs", () => {
+  const version = { number: 3, responseCount: 49, byline: "v3 · published by Ada, Nov 5, 2026" };
+  const show = (props: Parameters<typeof ResultsTabs>[0]) =>
+    render(
+      createElement(RouterProvider, {
+        router: createMemoryRouter([{ path: "*", element: createElement(ResultsTabs, props) }]),
+      }),
+    );
+  const views = () => [...container!.querySelectorAll("nav[aria-label='Form view'] a")];
+  const settings = () => container!.querySelector("a[aria-label='Settings']")!;
+
+  it("is only Questions and settings while a draft is open", async () => {
+    await show({ view: "questions", version: null });
+    expect(views().map((t) => t.textContent)).toEqual(["Questions"]);
+    expect(settings().getAttribute("href")).toBe("/?view=settings");
+    expect(settings().getAttribute("aria-current")).toBeNull();
+  });
+
+  it("marks settings, and none of the views, while settings are open", async () => {
+    await show({ view: "settings", version });
+    expect(settings().getAttribute("aria-current")).toBe("page");
+    expect(views().some((t) => t.getAttribute("aria-current"))).toBe(false);
+    expect(container!.textContent).not.toContain("published by");
+  });
+
   it("is three link tabs, a count on Responses and the byline under them", async () => {
-    const element = createElement(ResultsTabs, {
-      view: "summary",
-      versionNumber: 3,
-      responseCount: 49,
-      byline: "v3 · published by Ada, Nov 5, 2026",
-    });
-    await render(createElement(RouterProvider, { router: createMemoryRouter([{ path: "*", element }]) }));
-    const tabs = [...container!.querySelectorAll("a")];
+    await show({ view: "summary", version });
+    const tabs = views();
     expect(tabs.map((t) => t.textContent)).toEqual(["Questions", "Summary", "Responses49"]);
     expect(tabs.map((t) => t.getAttribute("aria-current"))).toEqual([null, "page", null]);
     expect(tabs[2].getAttribute("href")).toBe("/?view=results&version=3&show=responses");

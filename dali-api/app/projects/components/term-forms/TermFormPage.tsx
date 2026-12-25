@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
-import { CircleCheck, CircleDashed, ClipboardList, Files } from "lucide-react";
+import { CircleCheck, CircleDashed, ClipboardList, Files, Settings } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
@@ -33,7 +33,7 @@ import { MissingList } from "./MissingList";
 import { emptyIntentGroup, filterByIntent, IntentGroupBar, OddBidders, OtherBidFormsDialog } from "./BidIntent";
 import { OpenDialog, RemindDialog } from "./TermFormDialogs";
 import { TermPicker, type PickerData } from "./TermPicker";
-import { TermFormSettingsModal } from "./TermFormSettingsModal";
+import { TermFormSettingsView } from "./TermFormSettingsView";
 
 export type TermFormPageData = {
   slot: TermFormSlot;
@@ -49,8 +49,8 @@ export type TermFormPageData = {
   forms: { id: string; name: string; published: boolean }[];
 };
 
-type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | "settings" | null;
-type View = "responded" | "missing";
+type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | null;
+type View = "responded" | "missing" | "settings";
 
 export function TermFormPage({ data }: { data: TermFormPageData }) {
   const { slot, row, picker, canManage, board, missing, reuse, forms } = data;
@@ -65,7 +65,11 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [adding, setAdding] = useState(false);
   const [formId, setFormId] = useState<string | undefined>(undefined);
-  const [view, setView] = useSearchParamChoice<View>("view", config.hasMissing ? ["responded", "missing"] : ["responded"], "responded");
+  const [view, setView] = useSearchParamChoice<View>(
+    "view",
+    ["responded", ...(config.hasMissing ? (["missing"] as const) : []), ...(canManage ? (["settings"] as const) : [])],
+    "responded",
+  );
 
   const term = row.term;
   const binding = row.binding;
@@ -156,6 +160,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           items={[
             { group: "overflow", key: "form", label: "Open the form", icon: ClipboardList, to: `/forms/edit/${binding.formId}` },
             bids && canManage && { group: "overflow", key: "other-forms", label: "Other bid forms", icon: Files, onSelect: () => setDialog("other-bid-forms") },
+            canManage && board && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setView("settings") },
           ]}
         />
       )}
@@ -230,23 +235,32 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
         <>
           {(config.hasMissing || canManage) && (
             <PageTabRow
-              label="Responses or missing"
-              tabs={
-                config.hasMissing
-                  ? [
-                      { label: "Responded", icon: CircleCheck, count: responded, active: view === "responded", onClick: () => setView("responded") },
-                      ...(missingCount === null
-                        ? []
-                        : [{ label: "Missing", icon: CircleDashed, count: missingCount, active: view === "missing", onClick: () => setView("missing") }]),
-                    ]
-                  : []
-              }
-              onSettings={canManage ? () => setDialog("settings") : undefined}
-              settingsActive={dialog === "settings"}
-              settingsLabel={`${config.label} settings`}
+              label={config.label}
+              tabs={[
+                { label: "Responded", icon: CircleCheck, count: responded, active: view === "responded", onClick: () => setView("responded") },
+                ...(config.hasMissing && missingCount !== null
+                  ? [{ label: "Missing", icon: CircleDashed, count: missingCount, active: view === "missing", onClick: () => setView("missing") }]
+                  : []),
+              ]}
+              settings={canManage && { active: view === "settings", onClick: () => setView("settings") }}
             />
           )}
-          {view === "missing" && config.hasMissing ? (
+          {view === "settings" ? (
+            <TermFormSettingsView
+              key={`${term.id}:${binding.closesAt}`}
+              slot={slot}
+              slotLabel={config.label}
+              term={term}
+              binding={binding}
+              state={row.state}
+              forms={forms}
+              responded={responded}
+              missing={missingCount}
+              gateAudience={gateAudience}
+              onUndone={() => setView("responded")}
+              onChanged={() => revalidator.revalidate()}
+            />
+          ) : view === "missing" ? (
             <>
               {bids?.hasIntent && <IntentGroupBar people={missing} value={intentGroup} onChange={setIntentGroup} />}
               <MissingList
@@ -276,7 +290,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           )}
         </>
       )}
-      {view === "missing" && adding && board?.gate === "ok" && board.cycle.id && (
+      {view !== "responded" && adding && board?.gate === "ok" && board.cycle.id && (
         <AddResponseDialog cycleId={board.cycle.id} slot={slot} slotLabel={config.label} onClose={() => setAdding(false)} />
       )}
 
@@ -312,21 +326,6 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           intentGroup={bids?.hasIntent ? intentGroup : undefined}
           onClose={() => setDialog(null)}
           onDone={done}
-        />
-      )}
-      {dialog === "settings" && term && binding && (
-        <TermFormSettingsModal
-          slot={slot}
-          slotLabel={config.label}
-          term={term}
-          binding={binding}
-          state={row.state}
-          forms={forms}
-          responded={responded}
-          missing={missingCount}
-          gateAudience={gateAudience}
-          onClose={() => setDialog(null)}
-          onChanged={() => revalidator.revalidate()}
         />
       )}
       {dialog === "other-bid-forms" && term && bids && binding && (

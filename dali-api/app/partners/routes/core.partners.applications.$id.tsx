@@ -1,7 +1,6 @@
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
-import { useOsChrome } from "~/components/os-chrome";
 import {
   Form,
   Link,
@@ -11,20 +10,14 @@ import {
   useNavigate,
   useRevalidator,
 } from "react-router";
-import {
-  Pencil,
-  Calendar,
-  LayoutGrid,
-  ClipboardList,
-  Info,
-  FileText,
-  Mail,
-} from "lucide-react";
+import { FolderKanban, Pencil } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { IconButton } from "~/components/ui/IconButton";
 import { deletePartnerApplication } from "../lib/partner-application-delete.server";
-import { DeleteApplicationButton } from "../components/application/DeleteApplicationButton";
+import { useDeleteApplicationRow } from "../components/application/useDeleteApplicationRow";
+import { PageBarMenuItems, PageBarTitle } from "~/components/shell/page-bar-slot";
+import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/core.partners.applications.$id";
@@ -77,7 +70,7 @@ import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { listActiveCoreMembers, resolveApplicationIcon } from "~/lib/core-members.server";
 import { STAGE_TONE } from "../lib/partner-home";
 import { DetailsLayout, RailGroup } from "../components/application/rail";
-import { RECORD_TABS, type RecordTab } from "../lib/record-tab";
+import { APPLICATION_TABS, RECORD_TABS, type RecordTab } from "../lib/record-tab";
 import { EvaluationTab } from "../components/application/EvaluationTab";
 import { ActivityTab } from "../components/application/ActivityTab";
 import { EmailTab } from "../components/application/EmailTab";
@@ -965,15 +958,6 @@ export default function PartnerApplicationDetail() {
     <EmailTab contactId={application.applicant?.id ?? ""} threads={emailThreads} />
   );
 
-  const TABS = [
-    { key: "overview", label: "Overview", icon: LayoutGrid },
-    { key: "evaluation", label: "Evaluation", icon: ClipboardList },
-    { key: "meetings", label: "Meetings", icon: Calendar },
-    { key: "details", label: "Details", icon: Info },
-    { key: "sow", label: "Statement of work", icon: FileText },
-    { key: "email", label: "Email", icon: Mail },
-  ] as const;
-
   return (
     <>
     <div className="flex flex-col gap-6">
@@ -986,7 +970,7 @@ export default function PartnerApplicationDetail() {
 
       <PageTabRow
         label="Record sections"
-        tabs={TABS.map((t) => ({
+        tabs={APPLICATION_TABS.map((t) => ({
           label: t.label,
           icon: t.icon,
           active: tab === t.key,
@@ -1046,66 +1030,47 @@ function Header({
   application: LoaderData["application"];
   canEdit: boolean;
 }) {
-  const chrome = useOsChrome();
   const revalidator = useRevalidator();
   const navigate = useNavigate();
-  const [editing, setEditing] = useState(false);
+  const toast = useToast();
+  const deleteRow = useDeleteApplicationRow({
+    application,
+    canEdit,
+    onDeleted: () => navigate("/core/partners"),
+  });
+
+  async function save(intent: "title" | "icon", fields: Record<string, string | null>) {
+    const result = await postPartnerApplicationIntent(application.id, intent, fields);
+    if (!result.ok) toast.error(result.error ?? "Couldn't save that.");
+    await revalidator.revalidate();
+  }
 
   return (
     <header className="flex min-w-0 flex-col gap-3">
+      <PageBarTitle title={application.title} onRename={canEdit ? (title) => save("title", { title }) : undefined} />
+      <PageBarMenuItems
+        items={[
+          application.resultingProjectId && {
+            group: "overflow",
+            key: "project",
+            label: "Open project",
+            icon: FolderKanban,
+            to: `/projects/${application.resultingProjectId}`,
+          },
+          deleteRow,
+        ]}
+      />
       <div className="flex items-center gap-2 flex-wrap">
-        {editing ? (
-          <Form
-            method="post"
-            onSubmit={() => setEditing(false)}
-            className="flex items-center gap-2"
-          >
-            <input type="hidden" name="intent" value="title" />
-            <TextInput
-              size="lg"
-              name="title"
-              defaultValue={application.title}
-              autoFocus
-              aria-label="Application title"
-              className="min-w-0 flex-1 text-lg font-bold"
-            />
-            <button type="submit" className={buttonClasses("primary")}>
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              className={buttonClasses("ghost")}
-            >
-              Cancel
-            </button>
-          </Form>
+        {canEdit ? (
+          <ProjectIconPicker
+            iconEmoji={application.iconEmoji}
+            editing
+            onChange={(iconEmoji) => void save("icon", { iconEmoji })}
+          />
         ) : (
-          <>
-            {canEdit ? (
-              <ProjectIconPicker
-                iconEmoji={application.iconEmoji}
-                editing
-                onChange={(emoji) => {
-                  void postPartnerApplicationIntent(application.id, "icon", { iconEmoji: emoji }).then(() => revalidator.revalidate());
-                }}
-              />
-            ) : (
-              application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
-            )}
-            <PageTitle>{application.title}</PageTitle>
-            {canEdit && (
-              <IconButton label="Edit title" icon={Pencil} onClick={() => setEditing(true)} />
-            )}
-            {canEdit && !application.resultingProjectId && (
-              <DeleteApplicationButton
-                applicationId={application.id}
-                title={application.title}
-                onDeleted={() => navigate("/core/partners")}
-              />
-            )}
-          </>
+          application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
         )}
+        <PageTitle>{application.title}</PageTitle>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">

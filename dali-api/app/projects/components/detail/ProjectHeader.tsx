@@ -95,7 +95,7 @@ export function ProjectHeader({
   // pencil). Only the name needs a transient draft while you type; icon
   // read/writes project state directly, so the field never drifts from the
   // loader. Status, terms and roles are read-only here now — they live in
-  // Project settings (the gear), the one place that edits project scope.
+  // the Settings tab, the one place that edits project scope.
   const [editingName, setEditingName] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.name);
@@ -142,7 +142,7 @@ export function ProjectHeader({
 
   // The design's right-hand clusters: a muted label over a row of plain chips,
   // the same dress for terms and roles. Read-only in the hero: terms and roles
-  // are project scope, so Core edits them in Project settings (the gear), not
+  // are project scope, so Core edits them in the Settings tab, not
   // from the title row.
   const osTagGroup = (
     <div className="flex flex-wrap items-start gap-6">

@@ -182,7 +182,7 @@ export async function formUsages(
       key: `staffing:${b.staffingCycleId}:${b.slot}`,
       label: `${b.staffingCycle.term.code} ${slotName}`,
       href: isSlot(b.slot)
-        ? `${slotBoardPath(b.slot, termForms)}?term=${encodeURIComponent(b.staffingCycle.term.id)}&settings=1`
+        ? `${slotBoardPath(b.slot, termForms)}?term=${encodeURIComponent(b.staffingCycle.term.id)}&${termForms ? "view=settings" : "settings=1"}`
         : "/core/staffing",
       controlsOpen: true,
       oneResponse: true,
@@ -197,7 +197,7 @@ export async function formUsages(
       kind: "partner-application",
       key: "partner-application",
       label: "Partner application",
-      href: "/core/partners?settings=1",
+      href: "/core/partners/settings",
       controlsOpen: true,
       oneResponse: false,
       ended: false,
@@ -208,7 +208,7 @@ export async function formUsages(
       kind: "partner-survey",
       key: "partner-survey",
       label: "Partner post-project survey",
-      href: "/core/partners?settings=1",
+      href: "/core/partners/settings",
       controlsOpen: true,
       oneResponse: false,
       ended: false,

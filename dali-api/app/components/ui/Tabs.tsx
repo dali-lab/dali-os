@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type RefObject } from "react";
 import { Link } from "react-router";
 import { Check, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Tooltip } from "./floating/Tooltip";
 import { cn } from "~/lib/cn";
 
 /** Where a tab stands in a row that is a sequence of phases. */
@@ -20,9 +21,13 @@ type TabBase = {
 };
 
 /** A tab in a page's own row. Every one has an icon. */
-export type TabItem = TabBase & { icon: LucideIcon };
+export type TabItem = TabBase & {
+  icon: LucideIcon;
+  /** Settings only: the label becomes the tooltip and the accessible name. */
+  iconOnly?: boolean;
+};
 /** A tab in a panel or dialog, which has none. */
-export type PanelTabItem = TabBase & { icon?: undefined };
+export type PanelTabItem = TabBase & { icon?: undefined; iconOnly?: undefined };
 
 export type TabsProps = {
   label?: string;
@@ -119,12 +124,14 @@ function TabContent({ item }: { item: TabItem | PanelTabItem }) {
         <Icon className={cn("size-icon shrink-0", item.active ? "text-[var(--os-accent-ink)]" : "text-muted-foreground")} aria-hidden />
       )}
       {/* The hidden bold copy holds the width, so opening a tab doesn't shift its neighbours. */}
-      <span
-        data-label={item.label}
-        className="inline-grid after:invisible after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-label)]"
-      >
-        {item.label}
-      </span>
+      {!item.iconOnly && (
+        <span
+          data-label={item.label}
+          className="inline-grid after:invisible after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-label)]"
+        >
+          {item.label}
+        </span>
+      )}
       {!!item.count && (
         <span
           className={cn(
@@ -145,11 +152,21 @@ function tabClass(item: TabItem | PanelTabItem, size: "sm" | "md", stretch: bool
     "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg text-sm transition-colors touch:h-[40px]",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     size === "md" ? "h-[38px]" : "h-[34px]",
-    item.icon ? "pl-[11px] pr-[13px]" : "px-[13px]",
+    item.iconOnly ? "justify-center px-[11px] touch:min-w-[40px]" : item.icon ? "pl-[11px] pr-[13px]" : "px-[13px]",
     stretch && "flex-1 justify-center",
     item.active
       ? "bg-os-tab font-bold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[var(--os-accent-ink)]"
       : "font-medium text-muted-foreground hover:bg-os-tab-hover",
+  );
+}
+
+function withName(item: TabItem | PanelTabItem, tab: ReactElement) {
+  return item.iconOnly ? (
+    <Tooltip key={item.label} content={item.label} placement="bottom">
+      {tab}
+    </Tooltip>
+  ) : (
+    tab
   );
 }
 
@@ -180,6 +197,7 @@ export function Tabs(props: TabsProps) {
 
   function onKeyDown(e: KeyboardEvent<HTMLElement>, index: number) {
     const last = items.length - 1;
+    if (last === 0) return;
     const next =
       e.key === "ArrowRight"
         ? index === last
@@ -205,11 +223,12 @@ export function Tabs(props: TabsProps) {
 
   const strip = linkStrip ? (
     <nav ref={setTrack} {...trackProps}>
-      {items.map((item) => (
+      {items.map((item) => withName(item,
         <Link
           key={item.label}
           to={item.href!}
           prefetch={prefetch}
+          aria-label={item.iconOnly ? item.label : undefined}
           aria-current={item.active ? "page" : undefined}
           className={tabClass(item, size, stretch)}
         >
@@ -219,7 +238,7 @@ export function Tabs(props: TabsProps) {
     </nav>
   ) : (
     <div ref={setTrack} role="tablist" {...trackProps}>
-      {items.map((item, i) => (
+      {items.map((item, i) => withName(item,
         <button
           key={item.label}
           ref={(el) => {
@@ -227,6 +246,7 @@ export function Tabs(props: TabsProps) {
           }}
           type="button"
           role="tab"
+          aria-label={item.iconOnly ? item.label : undefined}
           aria-selected={item.active ?? false}
           tabIndex={i === tabbable ? 0 : -1}
           onClick={item.onClick}

@@ -9,6 +9,8 @@ import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { isCore, currentTerm } from "~/lib/roles";
 import { PageRowControls } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { boardMenuItems } from "../components/board-menu";
 import { PartnerBoard } from "../components/PartnerBoard";
 import { PartnerApplicationModal } from "../components/PartnerApplicationModal";
 import {
@@ -19,6 +21,8 @@ import {
   partnerCardCells,
   partnerFiltersFromColumns,
   SOURCE_OPTIONS,
+  writeBoardPrefsParams,
+  type PartnerBoardPrefs,
   type PartnerCardModel,
 } from "../lib/partner-board";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
@@ -197,8 +201,15 @@ export default function PartnersApplications() {
     [cards, columnFilters.active, prefs, query, staleDays, currentTermStartIso],
   );
 
+  const setPrefs = (patch: Partial<PartnerBoardPrefs>) =>
+    setSearchParams((prev) => writeBoardPrefsParams(prev, { ...boardPrefsFromParams(prev), ...patch }), {
+      replace: true,
+      preventScrollReset: true,
+    });
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <PageBarMenuItems items={boardMenuItems(prefs, setPrefs)} />
       <PageRowControls
         controls={[
           { key: "new", label: "New application", icon: Plus, primary: true, onClick: () => setCreating(true) },

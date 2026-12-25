@@ -1,5 +1,15 @@
-// The modal's "view all" links say activity; on the full page that feed is
-// Overview, which an unknown tab falls back to.
-export const RECORD_TABS = ["overview", "evaluation", "meetings", "details", "sow", "email"] as const;
+import { Calendar, ClipboardList, FileText, Info, LayoutGrid, Mail } from "lucide-react";
 
-export type RecordTab = (typeof RECORD_TABS)[number];
+/** An application's tabs, in the same order on its page and in its pop-up. */
+export const APPLICATION_TABS = [
+  { key: "overview", label: "Overview", icon: LayoutGrid },
+  { key: "evaluation", label: "Evaluation", icon: ClipboardList },
+  { key: "meetings", label: "Meetings", icon: Calendar },
+  { key: "details", label: "Details", icon: Info },
+  { key: "sow", label: "Statement of work", icon: FileText },
+  { key: "email", label: "Email", icon: Mail },
+] as const;
+
+export type RecordTab = (typeof APPLICATION_TABS)[number]["key"];
+
+export const RECORD_TABS: readonly RecordTab[] = APPLICATION_TABS.map((t) => t.key);

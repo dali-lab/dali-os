@@ -1,6 +1,8 @@
 import { BarChart3, Building2, CalendarRange, Kanban, RefreshCcw, UserPlus } from "lucide-react";
 import type { TabItem } from "~/components/ui/Tabs";
 
+export const PARTNER_SETTINGS_PATH = "/core/partners/settings";
+
 const TABS = [
   { label: "Applications", href: "/core/partners", icon: Kanban },
   { label: "Renewals", href: "/core/partners/renewals", icon: RefreshCcw },

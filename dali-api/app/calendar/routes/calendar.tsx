@@ -15,6 +15,7 @@ import { ChevronLeft, ChevronRight, Plus, CalendarDays, Clock3, Loader2, Setting
 import { getZonedYMD } from "~/lib/timezone";
 import { formatDayRange, formatPayPeriod, payPeriodFor } from "~/lib/pay-period";
 import { useToast } from "~/components/ui/toast";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useDialog } from "~/components/ui/dialog";
 import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
 import { submitCalendarAction } from "~/calendar/lib/calendar-actions.server";
@@ -750,6 +751,9 @@ function CalendarScreen({ data }: { data: LoaderData }) {
           </button>
         </div>
         <PageTitle hidden>Calendar</PageTitle>
+        <PageBarMenuItems
+          items={[{ group: "contents", key: "settings", label: "Calendar settings", icon: Settings, onSelect: () => setSettingsOpen(true) }]}
+        />
         <p aria-live="polite" className="text-lg font-bold text-foreground">{rangeLabel}</p>
         {rangeLoading && (
           <Loader2
@@ -794,6 +798,10 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                   </Link>
                 </Tooltip>
               )}
+              <button type="button" onClick={() => startCreate()} className={buttonClasses("primary")}>
+                <Plus className="size-icon stroke-[3]" />
+                {timesheetCreateMode ? "Log hours" : "Add event"}
+              </button>
               <Tooltip content="Calendars, classes and working hours">
                 <button
                   type="button"
@@ -804,11 +812,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                   <Settings className="size-icon" />
                 </button>
               </Tooltip>
-
-              <button type="button" onClick={() => startCreate()} className={buttonClasses("primary")}>
-                <Plus className="size-icon stroke-[3]" />
-                {timesheetCreateMode ? "Log hours" : "Add event"}
-              </button>
             </>
         </div>
       </header>

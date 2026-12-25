@@ -6,7 +6,6 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { renderDom, click } from "~/test-utils/render";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
-vi.mock("../../components/PartnerSettingsModal", () => ({ PartnerSettingsModal: () => null }));
 vi.mock("../../components/PlanningTable", () => ({ PlanningTable: () => null }));
 vi.mock("../../components/ProjectPlanningTable", () => ({ ProjectPlanningTable: () => null }));
 vi.mock("../../components/planning/StartReturnModal", () => ({
@@ -18,15 +17,24 @@ vi.mock("../../lib/planning-gap", () => ({
   findPlanningProject: () => null,
 }));
 
+import { OverflowMenu } from "~/components/shell/OverflowMenu";
+import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
 import Layout from "../partners-crm-layout";
 import Directory from "../core.partners.directory";
 import Planning from "../core.partners.planning";
 
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
+const WithPageMenu = () => (
+  <PageBarSlotProvider>
+    <OverflowMenu />
+    <Layout />
+  </PageBarSlotProvider>
+);
+
 function mount(path: string, loaderData: object, Page: () => React.ReactElement | null) {
   const router = createMemoryRouter(
-    [{ Component: Layout, children: [{ path: path.split("?")[0], loader: () => loaderData, Component: Page }] }],
+    [{ Component: WithPageMenu, children: [{ path: path.split("?")[0], loader: () => loaderData, Component: Page }] }],
     { initialEntries: [path] },
   );
   return { router, ...renderDom(<RouterProvider router={router} />) };
@@ -58,18 +66,31 @@ const planningData = (over: object = {}) => ({
 const filters = (c: HTMLElement) => c.querySelector("[data-slot=filter-bar]")!;
 
 describe("Partner pages put the main action beside the tabs and the rest in the row below", () => {
-  it("directory: search, filters, export and a primary New menu", async () => {
+  it("directory: search, filters and a primary New menu", async () => {
     const { container } = mount("/core/partners/directory", { rows: [] }, Directory as never);
     await settle();
     const r = row(container);
     const f = filters(container);
     expect(f.contains(container.querySelector('input[aria-label="Search the directory"]'))).toBe(true);
     expect(f.textContent).toContain("0 records");
-    expect([...f.querySelectorAll("a")].some((a) => a.textContent?.trim() === "Export CSV")).toBe(true);
+    expect(f.textContent).not.toContain("Export CSV");
     const primary = [...r.querySelectorAll("button")].find((b) => b.textContent?.includes("New"))!;
     click(primary);
     const items = [...document.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent?.trim());
     expect(items).toEqual(["Organization", "Individual partner", "Contact"]);
+  });
+
+  it("directory: exports the rows that match from the page menu", async () => {
+    const hrefs: string[] = [];
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      hrefs.push(this.getAttribute("href")!);
+    });
+    const { container } = mount("/core/partners/directory?q=tuck", { rows: [] }, Directory as never);
+    await settle();
+    click(container.querySelector('button[aria-label="More actions"]')!);
+    click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => e.textContent?.trim() === "Export CSV")!);
+    expect(hrefs).toEqual(["/api/partner-directory.csv?q=tuck"]);
+    clicked.mockRestore();
   });
 
   it("planning: group toggle, option toggles, term filter and the Start a return primary", async () => {
