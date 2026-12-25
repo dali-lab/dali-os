@@ -123,6 +123,7 @@ afterEach(() => {
   container.remove();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("AttendancePanel", () => {
@@ -197,6 +198,7 @@ describe("AttendancePanel", () => {
       pendingRequests: [],
     });
     respond(200, okRow({ status: "Here" }));
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-18T15:00:00.000Z") });
     await mount(d, new Date("2026-12-18T15:00:00.000Z"));
     expect(container.textContent).toContain("Marked absent at close · 1");
     await click(container.querySelector('[aria-label="Change Maya Chen"]'));
