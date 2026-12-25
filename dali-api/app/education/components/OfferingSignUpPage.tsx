@@ -113,7 +113,7 @@ export function deadlineLabel(msLeft: number, verb: string): string {
   return `${days} day${days === 1 ? "" : "s"} left to ${verb}`;
 }
 
-function WithdrawButton({ approved }: { approved: boolean }) {
+function WithdrawButton({ approved, title }: { approved: boolean; title: string }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const { confirm } = useDialog();
   const pending = fetcher.state !== "idle";
@@ -127,7 +127,7 @@ function WithdrawButton({ approved }: { approved: boolean }) {
         pending={pending}
         onClick={async () => {
           const ok = await confirm({
-            title: "Withdraw from this offering?",
+            title: `Withdraw from ${title}?`,
             description: approved
               ? "You give up your seat in this course."
               : "This removes your sign-up. You can sign up again while sign-ups are open.",
@@ -345,7 +345,7 @@ export function OfferingSignUpPage({
             {signedUp && myStatus === "Approved" && enrolledDropLocked(firstSessionStart(sessions), now) ? (
               <p className="text-center text-sm text-muted-foreground">{DROP_AFTER_START_MESSAGE}</p>
             ) : (
-              signedUp && <WithdrawButton approved={myStatus === "Approved"} />
+              signedUp && <WithdrawButton title={offering.title} approved={myStatus === "Approved"} />
             )}
           </div>
         </aside>

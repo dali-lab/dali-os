@@ -152,7 +152,7 @@ export function BoardTable<R extends BoardRow>({
   trailing?: FixedColumn<R>[];
   drawerFooter?: (row: R) => ReactNode;
   listLabel?: string;
-  emptyMessage: string;
+  emptyMessage: ReactNode;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const edit = useColumnEdits();

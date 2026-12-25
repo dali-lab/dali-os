@@ -81,7 +81,7 @@ export function ChallengeLine({
       .confirm({
         title: "Move this form here?",
         description: refused.error ?? "",
-        confirmLabel: "Move it here",
+        confirmLabel: "Move",
         tone: "destructive",
       })
       .then((ok) => ok && add(triedId, true));

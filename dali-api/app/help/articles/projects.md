@@ -51,7 +51,7 @@ Core and staffing leads see a gear at the right end of the tab row, which opens 
 
 - **Status**: Active, Paused or Archived.
 - **Visibility**: a private project is left out of project dropdowns on forms. It is still listed on the hub and in search, and its team still sees it.
-- **Recording policy**: turn meeting recording off for this project's meetings.
+- **Meeting recording**: turn meeting recording off for this project's meetings.
 - Declared roles (domains), the project's terms, and a written challenge for each role in each term. The current term's challenge shows on **Project details**.
 - **Save as template**: turn the project's structure into a template for new projects.
 - **Danger zone**: **Delete project** asks you to type the project name first. It is blocked while the project still has things attached, and the message lists what.

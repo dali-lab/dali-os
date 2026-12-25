@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Segmented } from "~/components/ui/Segmented";
 import React, { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -775,11 +776,7 @@ export function WeekGridEvent({
     setDetailOpen(false);
     if (!e.recurring) {
       const ok = await dialog.confirm({
-        title: e.label
-          ? `${tracked ? STOP_TRACKING_LABEL : "Delete"} "${e.label}"?`
-          : tracked
-            ? "Stop tracking this meeting?"
-            : "Delete this event?",
+        title: `${tracked ? STOP_TRACKING_LABEL : "Delete"} ${quoted(e.label, tracked ? "this meeting" : "this event")}?`,
         description: tracked ? STOP_TRACKING_DESCRIPTION : "The event is removed from the calendar. This can't be undone.",
         confirmLabel: tracked ? STOP_TRACKING_LABEL : "Delete",
         tone: "destructive",

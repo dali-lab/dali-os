@@ -103,7 +103,7 @@ function RankCard({
             <Combobox
               value={answers[block.choiceKey] ?? ""}
               ariaLabel={`Choice ${rank + 1}`}
-              placeholder="Search"
+              placeholder="Search options"
               options={choiceOptions(choice)}
               onChange={(v) => onChange(block.choiceKey, v)}
             />

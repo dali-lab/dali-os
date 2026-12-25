@@ -1,7 +1,7 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
-import { FileText, Home, ScrollText } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sow";
 import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
@@ -25,14 +25,13 @@ export const handle = {
     const app = (data as { application?: { id: string; title: string; iconEmoji: string | null } } | undefined)
       ?.application;
     return [
-      { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
+      LISTS.partnerHome,
       {
         label: app?.title ?? "Application",
         to: app ? `/partner/applications/${app.id}` : undefined,
         emoji: app?.iconEmoji ?? null,
-        icon: <ScrollText className="size-icon-sm" />,
       },
-      { label: "Statement of work", icon: <FileText className="size-icon-sm" /> },
+      { label: "Statement of work" },
     ];
   },
 };

@@ -1,3 +1,4 @@
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
 import { useMemo, useState } from "react";
 import { redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
@@ -34,7 +35,7 @@ import {
 import { Activity, CalendarRange, Inbox, Plus, Shapes } from "lucide-react";
 
 // fitViewport: the board's columns scroll internally, so the page must never grow the document.
-export const handle = { hideBreadcrumbs: true, areaSubnav: true, fitViewport: true };
+export const handle = { ...partnerTabHandle("/core/partners"), areaSubnav: true, fitViewport: true };
 
 export const meta: Route.MetaFunction = () => [
   { title: "Partners · DALI OS" },
@@ -233,6 +234,10 @@ export default function PartnersApplications() {
           currentTermStartIso={currentTermStartIso}
           query={query}
           filters={filters}
+          onClearFilters={() => {
+            columnFilters.setFilters([]);
+            setQuery("");
+          }}
           sort={prefs.sort}
           onOpen={(id) => setParam("application", id)}
       />

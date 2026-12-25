@@ -242,7 +242,7 @@ export function ManagedClassRow({
               title: `Remove ${classShortName(c)}?`,
               description: removeClassCopy(c),
               tone: "destructive",
-              confirmLabel: "Remove class",
+              confirmLabel: "Remove",
             });
             if (ok) {
               onRemoved();

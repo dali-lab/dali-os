@@ -392,7 +392,7 @@ describe("editing a link with bookings", () => {
     fetchMock.reply(200, { ok: true, cancelled: 0 });
     await mount(props({ link: link({ upcomingCount: 0, nextBookingAt: null }) }));
     await clickText(document.body, "Delete link");
-    await clickText(document.body, "Delete link", "[role='dialog'] button");
+    await clickText(document.body, "Delete", "[role='dialog'] button");
     expect(fetchMock.last().method).toBe("DELETE");
     expect(bodyText()).toContain("links list");
   });

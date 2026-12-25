@@ -9,32 +9,33 @@ in `dali-api/`. A test fails when they are stale.
 
 ## 1. The short version
 
-- One look everywhere, sign-in, the portals and guest booking included. Only
-  certificates, games, landing scenes and slides have their own.
+- One look everywhere, sign-in, the portals and guest booking included. Only certificates, games,
+  landing scenes and slides have their own.
 - Use the shared component. If it can't do what you need, extend it.
-- Tokens only. No hex, no raw Tailwind palette color, no `text-[Npx]`.
-- The section color is for the main button, the open tab, the open sidebar row
-  and links. Everything else is neutral.
-- Cards are white, flat, with a 1px line. Only things that float cast a shadow.
+- Tokens only. No hex, no raw Tailwind palette color, no `text-[Npx]`. Cards are white, flat, with a
+  1px line. Only things that float cast a shadow.
+- The section color is for the main button, the open tab, the open sidebar row and links. Everything
+  else is neutral.
 - Look at your page in light, in dark and at 390px wide before you call it done.
 
-## 2. Page titles
+## 2. Page titles and the trail
 
-A page about one named thing shows its name. A place you go to find things
-doesn't.
+A page about one named thing shows its name. A place you go to find things doesn't.
 
-- **No visible title**: lists, boards, calendars, dashboards, settings and
-  every Admin section. `<PageTitle hidden>` keeps the `h1` for screen readers,
-  and the name must be in the trail.
-- **Title**: one project, person, organization, application, meeting, cycle,
-  course or album, on all its tabs, with its status beside it. Also
-  a document, a full-page form or agreement, and a page with no sidebar or
-  trail. Use `<PageTitle>`, or `RecordHeader` with a line and actions.
+- **No visible title**: lists, boards, calendars, dashboards, settings and every Admin section.
+  `<PageTitle hidden>` keeps the `h1` for screen readers, and the trail has the name.
+- **Title**: one project, person, organization, application, meeting, cycle, course or album, on all
+  its tabs, with its status beside it. Also a document, a full-page form or agreement, and a page
+  with no sidebar or trail. Use `<PageTitle>`, or `RecordHeader` with a line and actions.
 - Home keeps its greeting. It is the only exception.
-- An Admin page has no description line. If people need the explanation, put it
-  in an `InfoTip` beside the main action.
-- Add a new route to `app/__tests__/guards/page-titles.table.ts`. Its test fails
-  until you do.
+- An Admin page has no description line. Put an explanation in an `InfoTip` beside the main action.
+- **The trail** is section / page / open tab / record, in sentence case. Each part is that place's own
+  label; a record goes last by its name, and its own tabs stay out. The last part never links, and a
+  page with a trail has no "Back to" link.
+- Write the trail once, in the route's `handle.breadcrumbTrail`, with parents from
+  `app/lib/page-trails.ts`. The section is added for you.
+- Add a new route and its trail to `app/__tests__/guards/page-titles.table.ts`. Its tests fail until
+  you do.
 
 ## 3. Tabs, switches and filters
 
@@ -51,11 +52,11 @@ Pick the control by what it does. First match wins.
 
 **Tabs**
 
-- 38px tall, 34px in a panel or dialog (`size="sm"`), 40px on touch. The
-  component owns every measurement.
-- One row per page. A second row that narrows a list is a filter. A second row
-  that opens more content means the page needs splitting.
-- Every page tab has its own URL. Refresh returns to it.
+- 38px tall, 34px in a panel or dialog (`size="sm"`), 40px on touch. The component owns them all.
+- One row per page. A second row that narrows a list is a filter; one that opens more content means
+  the page needs splitting.
+- Every page tab is a link with its own URL (`useTabHref`). Arrow keys move along the row,
+  Enter opens.
 - Tabs in a page's row have a 16px icon; tabs in a panel or dialog have none.
   No two icons repeat. Labels are one or two words. Aim for seven at most.
 - A count is plain text after the label. Zero is left off.
@@ -75,18 +76,18 @@ clearable filter drawn as tabs, a tab bar built in a page.
 
 ## 4. The rows above a list
 
-- **Row 1**: the tabs, then every button at the right end, 8px above the line
+- **Row 1**: the tabs, then every button at the right end, 6px above the line
   (below it when narrow): grey, the one filled, the gear (`settings`, also in ⋯).
   `PageTabRow` with `controls`, or `PageRowControls` in a `PageRowControlsScope`.
 - **Row 2**: search (280px), Filter, the applied chips, then at the right the
   count and the List or Board switch. `FilterBar` draws it.
 - With no tabs, buttons go beside the title, or end row 2 if there is no title.
-- The count comes from `filterCountText`: "18 applications", or "4 of 18
-  applications" when filtered.
+- The count comes from `filterCountText`: "4 of 18 applications" when filtered.
+  The info icon follows it. Search boxes say "Search" and what they search.
 - Build filters with `choiceFilter` (one value), `listFilter` (several) or
   `dateRangeFilter`. Use `ColumnFilters` when the choices come from the rows.
 - Clear removes the filters and the search. A filter marked `scope` (a term)
-  says what the page is about, so Clear leaves it.
+  says what the page is about, so Clear leaves it. `required` drops its x.
 - Filters live in the URL: `useSearchParamChoice`, `useSearchParamState` or
   `useColumnFilters({ inUrl: true })`. Pass `resets: "page"` on a paged list,
   and run its search and filters on the server.
@@ -111,9 +112,9 @@ clearable filter drawn as tabs, a tab bar built in a page.
 
 - `Pill` without a dot is a plain label. A domain, term or tag keeps its own
   chip (`DomainChips`, `BoardCardChip`).
-- **Board columns** are a card: 1px line, 12px corners. The header is the dot,
-  the name and the count. No colored header, no stripe on a card, no Add button
-  per column. Use `KanbanBoard`, or `app/components/board/column.tsx`.
+- **Board columns** are a card: 1px line, 12px corners. The header is the dot, the name and the count.
+  No colored header, no stripe on a card. Task boards keep a quiet "Add task" in each column, which
+  starts it in that status; other boards have none. Use `KanbanBoard`, or `board/column.tsx`.
 - Tasks, stories and epics: `StatusDot`, `StatusPill` and `TASK_STATUS_OPTIONS`
   in `app/projects/progress/PropertyChip.tsx`.
 
@@ -191,6 +192,7 @@ wordmark.
 - A toggle is a grey button with `aria-pressed`; pressed adds a grey ring.
 - While it works, pass `pending`. The words and width stay and a spinner takes
   the icon's place. Never swap the label for "Saving…".
+- A grey button says why with `disabledReason`, never `title` or a tooltip.
 
 ### Fields
 
@@ -212,9 +214,9 @@ Ask: does the person need the page behind it while they use it?
 | Surface | Use for | Not for |
 |---|---|---|
 | Side panel (`?side=`) | A record opened from a list or board; documents, Help, Ask | Creating; confirms |
-| `Modal` | Short focused work: a small form, a picker, consent | Records worked down a list; a modal from a modal |
+| `Modal` | Creating something from a few fields; a picker, consent | Records worked down a list; a modal from a modal |
 | `useDialog`, `useConfirmSubmit` | Confirm, alert, prompt, pick one | More than one field |
-| `Drawer` | Secondary work that needs height: compose, mobile nav | Records |
+| `Drawer` | Writing something long, such as an announcement or an email; mobile nav | Records |
 | `AnchoredCard`, `Popover` | Quick create or a peek at the click | Many sections |
 | Page | Long work with its own list or sections | Quick actions |
 
@@ -223,7 +225,8 @@ Ask: does the person need the page behind it while they use it?
   divider lines.
 - Widths go by name, `modalCardClass(size)`: small 420, medium 480, large 640,
   wide 840, full 960. The header and footer stay put and the body scrolls.
-- Closing never throws work away: it autosaves, or `isDirty` asks first.
+- Closing never throws work away: it autosaves, or asks first. `Modal` asks once something
+  is typed; `ModalCancel` and `ModalClose` go through the same question.
 - A record panel uses `useRecordPanel` and `SidePanelContent`, with `j` / `k`.
 - Feedback is `useToast()`.
 
@@ -234,7 +237,8 @@ Ask: does the person need the page behind it while they use it?
   can't be walked back, such as making a document public.
 - A reversible move (a status change, an archive) offers Undo, or asks in the
   default tone. Removing an empty row from an unsaved draft needs no confirm.
-- The title is a question that names the thing. The button is the verb alone.
+- The title is a question that names the thing, a typed title in “ ” (`quoted()`),
+  a person or place bare. The button is the verb alone.
   The description says what is lost and whether it comes back. For a project or
   a database, `dialog.prompt` has them type the name.
 
@@ -261,15 +265,15 @@ Ask: does the person need the page behind it while they use it?
 - First use, on every page, list, board and folder: `EmptyState` with an `art`,
   a title saying what is missing, one line on what shows up there, and the
   page's create action. Dash a line in a drawing only where something gets added.
-- Search or filters that match nothing: `NoResults`. No drawing, "No projects
-  match", one line, and Clear filters, which clears the search too.
+- Search or filters that match nothing: `NoResults`, which clears both.
 - Inside a card: one 13px grey line.
 
 ### Saving and loading
 
 - Documents and single settings save by themselves and say so with `SaveStatus`.
 - A page form with several fields has one `SaveBar`, shown for an edit or copied
-  settings not saved yet (`useFormDirty`). Dialogs keep their footer.
+  settings not saved yet (`useFormDirty`). It asks before leaving and shows a
+  refused save in `error`. Dialogs keep their footer.
 - Don't make a save automatic when it notifies people or goes live.
 - Lists and panels load as `SkeletonRows` or `SkeletonText`. No "Loading…".
 

@@ -10,7 +10,7 @@ const SLOT = "intent-to-work" as const;
 
 export const handle = coreHandle(SLOT);
 
-export const meta: Route.MetaFunction = () => [{ title: "Intent to Work · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Intent to work · DALI OS" }];
 
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
   return skipClientOnlySearchChange(args, ["term"]);
@@ -30,5 +30,5 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function IntentToWorkDatabase() {
   const data = useLoaderData<typeof loader>();
-  return <StaffingBoardPage data={data} slot={SLOT} label="Intent to Work" emptyLabel="intent" />;
+  return <StaffingBoardPage data={data} slot={SLOT} label="Intent to work" emptyLabel="intent" />;
 }

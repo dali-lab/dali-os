@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
@@ -41,8 +42,10 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  breadcrumb: (data: unknown) =>
-    (data as { post?: { author: { name: string } } } | undefined)?.post?.author.name ?? "Post",
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.gallery,
+    { label: (data as { post?: { author: { name: string } } } | undefined)?.post?.author.name ?? "Post" },
+  ],
 };
 
 const TAKEN_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });

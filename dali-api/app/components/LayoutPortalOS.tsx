@@ -50,8 +50,6 @@ interface LayoutPortalOSProps {
   /** A second identity line under the user's name in the rail foot — the
    *  partner's org name. Applicant portal has none. */
   subtitle?: string | null
-  /** Show the route's `handle.breadcrumbTrail` on the left of the top bar. */
-  crumbs?: boolean
   children: React.ReactNode
 }
 
@@ -65,7 +63,6 @@ export function LayoutPortalOS({
   homeHref = '/portal',
   settingsHref = '/portal/settings',
   subtitle = null,
-  crumbs = false,
   children,
 }: LayoutPortalOSProps) {
   const location = useLocation()
@@ -109,7 +106,7 @@ export function LayoutPortalOS({
 
   const activeItem = nav.find((item) => isPortalNavActive(path, item, homeHref))
   const pageLabel = activeItem?.label ?? (location.pathname === settingsHref ? 'Settings' : null)
-  const crumbTrail = (crumbs && handleTrail) || (pageLabel ? [{ label: pageLabel }] : [])
+  const crumbTrail = handleTrail ?? (pageLabel ? [{ label: pageLabel }] : [])
   const area: NavArea = { key: PORTAL_AREA, label: 'Portal', icon: Home, hubPath: homeHref, subtabs: [] }
 
   const renderRail = (hideable: boolean) => (
@@ -267,7 +264,7 @@ export function LayoutPortalOS({
             tabs={false}
             leading={railHidden ? railToggle : undefined}
             areaKey={PORTAL_AREA}
-            icon={activeItem?.icon ?? Settings}
+            icon={activeItem?.icon ?? (location.pathname === settingsHref ? Settings : Home)}
             crumbs={crumbTrail}
             onCopyLink={() => void copyPageLink()}
           />

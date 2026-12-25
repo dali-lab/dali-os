@@ -31,7 +31,7 @@ To comment on a passage, select the text and click **Add comment** in the toolba
 
 ## Find and replace
 
-Press the Find shortcut (Cmd-F on Mac) or choose **Find & replace** from the menu.
+Press the Find shortcut (Cmd-F on Mac) or choose **Find and replace** from the menu.
 
 ## Version history
 

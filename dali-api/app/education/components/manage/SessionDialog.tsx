@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Form } from "react-router";
 import { Repeat } from "lucide-react";
@@ -46,7 +47,7 @@ export function SessionDialog({
   const titleId = useId();
   const formId = useId();
   const confirmDelete = useConfirmSubmit()({
-    title: "Delete this session?",
+    title: `Delete ${quoted(state?.kind === "edit" ? state.label : "", "this session")}?`,
     description: "Its assignments are deleted and its calendar invite is cancelled. Materials stay with the course.",
     confirmLabel: "Delete",
     tone: "destructive",

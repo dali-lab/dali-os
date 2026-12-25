@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -27,7 +28,7 @@ import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import type { PageTabControl } from "~/components/os-page";
 import { ResultsTabs, type FormView } from "~/forms/components/ResultsControls";
-import { PAGE_BAR_ICON_ON_PHONE, PageBarTitle, PageBarMenuItems, PageBarPortal, pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { PageBarTitle, PageBarMenuItems, PageBarPortal, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
 import { FormQrDialog } from "~/forms/components/FormQrDialog";
@@ -51,7 +52,7 @@ import type { loader } from "~/forms/routes/forms.edit.$formId";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatInTimeZone } from "~/lib/timezone";
 import { cn } from "~/lib/cn";
-import { useIsMobile } from "~/hooks/useIsMobile";
+import { useMediaQuery } from "~/hooks/useIsMobile";
 import { useOsChrome } from "~/components/os-chrome";
 import { Z } from "~/components/ui/z";
 
@@ -112,7 +113,7 @@ export function FormDetail() {
   const toast = useToast();
   const renameFetcher = useFetcher();
   const [shareOpen, setShareOpen] = useState(false);
-  const narrow = useIsMobile();
+  const tight = useMediaQuery("(max-width: 1100px)");
   const [qrOpen, setQrOpen] = useState(false);
 
   // Deleting a not-yet-used version (accidental-versioning cleanup). Guarded by
@@ -307,9 +308,9 @@ export function FormDetail() {
 
   async function discardDraft() {
     const confirmed = await dialog.confirm({
-      title: "Discard this draft?",
+      title: `Discard the draft of ${quoted(form.name, "this form")}?`,
       description: "Your unpublished changes are deleted. The live version stays as it is.",
-      confirmLabel: "Discard draft",
+      confirmLabel: "Discard",
       tone: "destructive",
     });
     if (!confirmed) return;
@@ -334,6 +335,7 @@ export function FormDetail() {
     (() => { questions: Question[]; description: unknown }) | null
   >(null);
 
+  const canPreview = !previewResolving && (isEditing || !!selectedVersion);
   function preview() {
     if (isEditing && builderSnapshot.current) {
       requestPreview(builderSnapshot.current());
@@ -371,7 +373,7 @@ export function FormDetail() {
     form.published && form.publicToken
       ? `${typeof window !== "undefined" ? window.location.origin : ""}/forms/fill/${form.publicToken}`
       : null;
-  const publishToggle = usePublishToggle({ formId: form.id, published: form.published, inUse: usages.length > 0 });
+  const publishToggle = usePublishToggle({ formId: form.id, name: form.name, published: form.published, inUse: usages.length > 0 });
 
   async function copyFillLink() {
     if (!fillUrl) return;
@@ -457,25 +459,27 @@ export function FormDetail() {
         </div>
       </PageBarPortal>
       <PageBarPortal slot="actions">
+        {!tight && (
         <button
           type="button"
           onClick={preview}
-          disabled={previewResolving || (!isEditing && !selectedVersion)}
-          className={cn(pageBarTextButton(), PAGE_BAR_ICON_ON_PHONE, "disabled:opacity-40")}
+          disabled={!canPreview}
+          className={cn(pageBarTextButton(), "disabled:opacity-40")}
         >
           {previewResolving ? <Loader2 className="size-icon animate-spin" /> : <Eye className="size-icon" aria-hidden />}
-          <span className="max-md:sr-only">Preview</span>
+          Preview
         </button>
+        )}
         {!managing && (
           <>
-            {fillUrl ? (
-              <button type="button" onClick={() => void copyFillLink()} className={cn(pageBarTextButton(), "max-md:hidden")}>
+            {tight ? null : fillUrl ? (
+              <button type="button" onClick={() => void copyFillLink()} className={pageBarTextButton()}>
                 <Copy className="size-icon" />
                 Copy form link
               </button>
             ) : (
               <Tooltip content="Publish to get a link">
-                <span className="max-md:hidden">
+                <span>
                   <button type="button" disabled className={cn(pageBarTextButton(), "opacity-40")}>
                     <Copy className="size-icon" />
                     Copy form link
@@ -486,17 +490,17 @@ export function FormDetail() {
             <PageBarShareButton onClick={() => setShareOpen(true)} />
           </>
         )}
-        {managing && (
+        {managing && !tight && (
           <Tooltip content="This feature decides who can fill the form and when, so publishing and sharing happen there.">
             {managing.href ? (
-              <Link to={managing.href} className={cn(pageBarTextButton(), PAGE_BAR_ICON_ON_PHONE)}>
+              <Link to={managing.href} className={pageBarTextButton()}>
                 <Lock className="size-icon" aria-hidden />
-                <span className="max-md:sr-only">Managed by {managing.label}</span>
+                Managed by {managing.label}
               </Link>
             ) : (
-              <span className={cn(pageBarTextButton(), PAGE_BAR_ICON_ON_PHONE)}>
+              <span className={pageBarTextButton()}>
                 <Lock className="size-icon" aria-hidden />
-                <span className="max-md:sr-only">Managed by {managing.label}</span>
+                Managed by {managing.label}
               </span>
             )}
           </Tooltip>
@@ -505,11 +509,14 @@ export function FormDetail() {
       <PageBarMenuItems
         items={[
           { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setSearchParams({ view: "settings" }) },
-          narrow && fillUrl && !managing && { group: "contents", key: "copy-form-link", label: "Copy form link", icon: Copy, onSelect: () => void copyFillLink() },
+          tight && { group: "overflow", key: "preview", label: "Preview", icon: Eye, disabled: !canPreview, onSelect: preview },
+          tight && !!managing?.href && { group: "overflow", key: "managed-by", label: `Managed by ${managing.label}`, icon: Lock, to: managing.href },
+          tight && fillUrl && !managing && { group: "contents", key: "copy-form-link", label: "Copy form link", icon: Copy, onSelect: () => void copyFillLink() },
           fillUrl && !managing && { group: "contents", key: "qr", label: "QR code", icon: QrCode, onSelect: () => setQrOpen(true) },
           hasDraft && { group: "end", key: "discard-draft", label: "Discard draft", icon: Undo2, destructive: true, safety: "asks", onSelect: () => void discardDraft() },
           form.published && !managing && { group: "end", key: "unpublish", label: "Unpublish", icon: Unlink, destructive: true, safety: "asks", onSelect: () => void publishToggle.toggle() },
         ]}
+        facts={tight && managing && !managing.href ? [`Managed by ${managing.label}`] : undefined}
       />
       {!managing && (
         <ShareDialog
@@ -947,7 +954,7 @@ function FormVersionMenu({
   );
 }
 
-function usePublishToggle({ formId, published, inUse }: { formId: string; published: boolean; inUse: boolean }) {
+function usePublishToggle({ formId, name, published, inUse }: { formId: string; name: string; published: boolean; inUse: boolean }) {
   const fetcher = useFetcher<{ error?: string }>();
   const dialog = useDialog();
 
@@ -956,7 +963,7 @@ function usePublishToggle({ formId, published, inUse }: { formId: string; publis
       published &&
       inUse &&
       !(await dialog.confirm({
-        title: "Unpublish this form?",
+        title: `Unpublish ${quoted(name, "this form")}?`,
         tone: "destructive",
         description: "It's in use elsewhere. Unpublishing hides it there until you publish again.",
         confirmLabel: "Unpublish",

@@ -15,7 +15,7 @@ export function useFinalizeDecisions() {
     const ok = await dialog.confirm({
       title: one ? "Finalize this decision?" : `Finalize ${draftIds.length} decisions?`,
       description: `This locks ${one ? "the decision" : "them"} in and hands ${one ? "it" : "them"} to the hiring lead to release. Nothing is emailed to ${one ? "the applicant" : "applicants"} yet.`,
-      confirmLabel: one ? "Finalize" : "Finalize all",
+      confirmLabel: "Finalize",
     });
     if (!ok) return;
     setFinalizing(draftIds);

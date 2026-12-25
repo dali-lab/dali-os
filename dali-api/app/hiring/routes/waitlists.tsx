@@ -23,7 +23,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/Button";
-import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { RefreshCw } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -138,7 +138,7 @@ export default function WaitlistsPage() {
               ]
             : []
         }
-        count={`${filtering ? `${shownEntries.length} of ${entries.length}` : entries.length} waitlisted`}
+        count={filterCountText(shownEntries.length, entries.length, ["person", "people"])}
         end={
           shownEntries.length > 0 && (
             <Button variant="secondary" onClick={() => setRemovingAll(true)}>
@@ -430,7 +430,7 @@ function WaitlistRow({
           entry.cycle.applicants === "Students"
             ? "They get the continued interest email, inviting them to reapply next cycle with this application. Their other waitlist entries are unaffected."
             : "No email will be sent. Their other waitlist entries are unaffected.",
-        confirmLabel: "Remove from waitlist",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )

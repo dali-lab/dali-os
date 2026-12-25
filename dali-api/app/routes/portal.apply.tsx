@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { useState, useRef, useEffect } from "react";
 import { useLoaderData, useFetcher } from "react-router";
 import type { Route } from "./+types/portal.apply";
@@ -9,6 +10,7 @@ import { WaitlistedModal } from "~/components/portal/apply/WaitlistedModal";
 import { DomainQuestionsCard } from "~/components/portal/apply/DomainQuestionsCard";
 import { useApplyUrlChecks } from "~/components/portal/apply/use-apply-url-checks";
 import { CycleChooser } from "~/components/portal/apply/CycleChooser";
+import { PageTitle } from "~/components/PageTitle";
 import { ReopenApplication } from "~/components/portal/apply/ReopenApplication";
 import { useApplyAutosave } from "~/components/portal/apply/use-apply-autosave";
 import { domainRemoval } from "~/components/portal/apply/domain-removal";
@@ -38,6 +40,13 @@ import { Spinner } from "~/components/ui/Spinner";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const { cycleName } = data as { cycleName?: string | null };
+    return [LISTS.portalApplications, { label: cycleName ? `${cycleName} application` : "Apply" }];
+  },
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "Apply · DALI OS" }];
 
@@ -197,7 +206,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         title: `Start a new ${domainName} application?`,
         description:
           "Your waitlisted application stays on file, but your continued interest answers are cleared and you answer this cycle's questions instead.",
-        confirmLabel: "Start new",
+        confirmLabel: "Start",
         tone: "destructive",
       }))
     )
@@ -759,6 +768,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
 
   return (
     <div className="px-6 py-10 touch:pb-24">
+      <PageTitle hidden>{`${cycleName} application`}</PageTitle>
       <div className={cn("lg:hidden sticky top-0 -mx-6 px-6 pt-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 mb-2", Z.chrome)}>
         <SectionNavMobile sections={sections} activeSection={activeSection} />
       </div>

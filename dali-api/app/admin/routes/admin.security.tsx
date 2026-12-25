@@ -229,7 +229,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
       placeholder={isBlock ? "IP address or range" : "10.8.0.0/16"}
       autoComplete="off"
       spellCheck={false}
-      className={isBlock ? "sm:w-48" : "flex-1"}
+      className={isBlock ? "@md:w-48" : "flex-1"}
     />
   );
   const reasonInput = (
@@ -237,7 +237,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
       name="reason"
       aria-label="Reason"
       placeholder={isBlock ? "Reason" : "Label, like Lab VPN"}
-      className={isBlock ? "flex-1" : undefined}
+      className={isBlock ? "@md:flex-1" : undefined}
     />
   );
 
@@ -246,10 +246,10 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
       <input type="hidden" name="intent" value="add" />
       <input type="hidden" name="kind" value={kind} />
       {isBlock ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 @md:flex-row @md:items-center">
           {cidrInput}
           {reasonInput}
-          <div className="sm:w-36">
+          <div className="@md:w-36">
             <Select<Duration>
               name="duration"
               value={duration}
@@ -302,7 +302,7 @@ function RuleSection({
 }) {
   const { panel, sectionTitle, bodyText } = useOsChrome();
   const form = canEdit && (
-    <div className={cn("p-4", kind === "block" ? "border-b" : "border-t", "border-border")}>
+    <div className={cn("@container p-4", kind === "block" ? "border-b" : "border-t", "border-border")}>
       <AddRuleForm kind={kind} />
     </div>
   );
@@ -334,7 +334,7 @@ function RuleSection({
 export default function AdminSecurity() {
   const { blocked, trusted, canEdit } = useLoaderData<typeof loader>();
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="accounts" />
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <RuleSection

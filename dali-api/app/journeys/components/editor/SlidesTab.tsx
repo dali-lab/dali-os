@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useCallback, useState } from "react";
 import { ExternalLink, Eye, FilePlus2, FileUp, FolderOpen, Link2, Maximize2, Plus, Presentation, Trash2, Unlink } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -106,7 +107,7 @@ export function SlidesTab({
 
   const unlinkDeck = async () => {
     const ok = await dialog.confirm({
-      title: "Unlink this deck?",
+      title: `Unlink ${quoted(mod.deck?.title, "this deck")}?`,
       description: "The deck stays in Drive. Learners stop seeing it once you publish again.",
       confirmLabel: "Unlink",
       tone: "destructive",

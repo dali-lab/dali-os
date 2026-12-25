@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useMemo, useState } from "react";
 import { useFetcher } from "react-router";
 import type { DragEndEvent } from "@dnd-kit/core";
@@ -36,6 +37,7 @@ type Editing = { projectId: string; decision: RenewalColumn };
 export function RenewalsBoard({
   cards,
   query,
+  onClearSearch,
   lastTermCode,
   decisionTerm,
   termOptions,
@@ -46,6 +48,7 @@ export function RenewalsBoard({
 }: {
   cards: RenewalCardModel[];
   query: string;
+  onClearSearch: () => void;
   lastTermCode: string;
   decisionTerm: { id: string; code: string };
   termOptions: TermOption[];
@@ -103,9 +106,6 @@ export function RenewalsBoard({
     <div className="flex flex-col gap-3">
       {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
       {piFetcher.data?.error && <p className="text-sm text-destructive">{piFetcher.data.error}</p>}
-      {query.trim() && cards.length > 0 && RENEWAL_COLUMNS.every((c) => grouped[c].length === 0) && (
-        <p className="text-sm text-muted-foreground">No projects match &ldquo;{query.trim()}&rdquo;.</p>
-      )}
       <KanbanBoard<RenewalCardModel>
         id="renewals-board"
         columns={columns}
@@ -113,6 +113,12 @@ export function RenewalsBoard({
         getCardData={(c) => ({ projectId: c.projectId, column: c.column })}
         draggable
         onDragEnd={handleDragEnd}
+        emptyLabel="No projects here"
+        noResults={
+          query.trim() && cards.length > 0 && RENEWAL_COLUMNS.every((c) => grouped[c].length === 0) ? (
+            <NoResults title="No projects match" onClear={onClearSearch} />
+          ) : null
+        }
         renderOverlay={(activeId) => {
           const c = activeId ? cards.find((x) => x.projectId === activeId) : null;
           return c ? (

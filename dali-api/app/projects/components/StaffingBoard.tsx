@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -723,10 +724,13 @@ export function StaffingBoard({
   // it shrink within the column's max-height so overflow-y kicks in.
   const listClass = "flex flex-col gap-2 p-2 flex-1 min-h-0 overflow-y-auto";
   // An empty column keeps a tall drop target so a card can be dropped into it.
-  const emptyDropTarget = () => (
-    <div className="min-h-[12rem] py-6 text-center text-xs text-muted-foreground">No one placed yet.</div>
+  const emptyDropTarget = (assigned: number) => (
+    <div className="min-h-[12rem] py-6 text-center text-xs text-muted-foreground">
+      {filtering && assigned > 0 ? "No one here matches." : "No one placed yet."}
+    </div>
   );
 
+  const filtering = !!boardQuery.trim() || !!selectedDomainId;
   const unassignedCards = board[UNASSIGNED] ?? [];
   const waitlistCardCount = unassignedCards.filter((c) => c.possibleHire).length;
 
@@ -745,7 +749,7 @@ export function StaffingBoard({
       ),
       renderEmpty: () => (
         <div className="min-h-[12rem] py-6 text-center text-xs text-muted-foreground">
-          {boardQuery.trim() || selectedDomainId ? "No one matches." : "Everyone is placed."}
+          {filtering ? "No one matches." : "Everyone is placed."}
         </div>
       ),
       listHeader:
@@ -812,7 +816,7 @@ export function StaffingBoard({
         cards,
         className: shell(p.status !== "Active"),
         listClassName: listClass,
-        renderEmpty: emptyDropTarget,
+        renderEmpty: () => emptyDropTarget(roster.assigned),
       };
     }),
   ];
@@ -968,6 +972,18 @@ export function StaffingBoard({
         sortable
         onDragEnd={handleDragEnd}
         renderCard={renderMemberCard}
+        emptyLabel="No one here"
+        noResults={
+          filtering && columns.every((c) => c.cards.length === 0) ? (
+            <NoResults
+              title="No one matches"
+              onClear={() => {
+                setBoardQuery("");
+                patchParam("domain", "");
+              }}
+            />
+          ) : null
+        }
         renderOverlay={(activeId) => {
           const card = activeId ? cardByCardId.get(activeId) : undefined;
           return (

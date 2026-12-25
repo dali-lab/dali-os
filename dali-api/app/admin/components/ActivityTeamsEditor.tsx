@@ -98,7 +98,7 @@ export function ActivityTeamsEditor({
       title: "Clear every team?",
       description:
         "All pairings are removed. Codes members already found are kept. They stop counting toward a team until you pair people up again.",
-      confirmLabel: "Clear teams",
+      confirmLabel: "Clear",
       tone: "destructive",
     });
     if (ok) onTeamsChange([]);
@@ -261,7 +261,7 @@ export function ActivityTeamsEditor({
                       people={addPeople}
                       onChange={(userId) => userId && addMember(i, userId)}
                       ariaLabel={`Add a member to ${team.name || `team ${i + 1}`}`}
-                      placeholder="Search people…"
+                      placeholder="Search people"
                       noMatchesLabel={addPeople.length === 0 ? "Everyone is assigned" : "No matches"}
                     />
                   </div>

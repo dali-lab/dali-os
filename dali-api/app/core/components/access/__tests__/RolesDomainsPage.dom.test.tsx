@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 import { RolesDomainsPage } from "../RolesDomainsPage";
 import type { AccessDomain, AccessMember } from "~/core/lib/access";
 
@@ -43,7 +44,7 @@ beforeEach(async () => {
     {
       path: "/",
       Component: () =>
-        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(RolesDomainsPage, { data }))),
+        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(SidePanelSlotProvider, null, createElement(RolesDomainsPage, { data })))),
     },
   ]);
   root = createRoot(container);
@@ -87,7 +88,7 @@ describe("RolesDomainsPage domain cards", () => {
 });
 
 describe("RolesDomainsPage member rows", () => {
-  it("puts each member's name in a button that opens their access drawer", async () => {
+  it("puts each member's name in a button that opens their access in the side panel, with the next person one step away", async () => {
     const names = [...container.querySelectorAll<HTMLButtonElement>("tbody tr td:first-child button")].map(
       (b) => b.textContent,
     );
@@ -95,6 +96,10 @@ describe("RolesDomainsPage member rows", () => {
     await act(async () =>
       [...container.querySelectorAll<HTMLButtonElement>("tbody button")].find((b) => b.textContent === "Ada Lovelace")!.click(),
     );
-    expect(document.body.textContent).toContain("Ada Lovelace");
+    const panel = document.querySelector('[data-side-panel="member"]');
+    expect(panel?.getAttribute("aria-label")).toBe("Ada Lovelace");
+    expect(panel?.textContent).toContain("1 of 2");
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Next"]')!.click());
+    expect(document.querySelector('[data-side-panel="member"]')?.getAttribute("aria-label")).toBe("Grace Hopper");
   });
 });

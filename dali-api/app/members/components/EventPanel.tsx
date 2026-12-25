@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useEffect } from "react";
 import { Link, useFetcher } from "react-router";
 import { Check, ExternalLink, MapPin, Video, X } from "lucide-react";
@@ -144,7 +145,7 @@ export function EventPanel({
             <cancel.Form
               method="post"
               onSubmit={confirmSubmit({
-                title: "Cancel this event?",
+                title: `Cancel ${quoted(event.title, "this event")}?`,
                 description: "It comes off the map and people who said they are going will not see it.",
                 confirmLabel: "Cancel event",
                 cancelLabel: "Keep event",

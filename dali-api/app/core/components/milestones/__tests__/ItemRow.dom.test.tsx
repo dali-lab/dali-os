@@ -32,14 +32,14 @@ beforeEach(() => send.mockReset());
 
 describe("milestone row menu", () => {
   it.each([
-    ["Delete", 'Delete "Kickoff"?', { intent: "delete", id: "m1" }],
+    ["Delete", 'Delete “Kickoff”?', { intent: "delete", id: "m1" }],
     ["Remove notes", "Remove these notes?", { intent: "update", id: "m1", notesDoc: "null" }],
     ["Remove checklist", "Its item is deleted.", { intent: "checklist-clear", id: "m1" }],
   ])("%s asks first", async (row, asks, sent) => {
     await pick(row);
     expect(dialog().textContent).toContain(asks);
     expect(send).not.toHaveBeenCalled();
-    await act(async () => getButton(dialog(), row).click());
+    await act(async () => getButton(dialog(), row.split(" ")[0]).click());
     expect(send).toHaveBeenCalledExactlyOnceWith(sent);
   });
 

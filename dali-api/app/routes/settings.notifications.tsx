@@ -1,3 +1,4 @@
+import { settingsHandle } from "~/components/settings/settings-tabs";
 import { requireAuth, unauthorized, forbidden, isPartnerAccount, isLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isAdmin, isCore } from "~/lib/roles";
@@ -8,7 +9,8 @@ import { saveNotificationSettings } from "~/lib/notification-settings.server";
 import { useSettingsData } from "./settings";
 import type { Route } from "./+types/settings.notifications";
 
-export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
+export const handle = settingsHandle("notifications");
+export const meta: Route.MetaFunction = () => [{ title: "Notifications · Settings · DALI OS" }];
 
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);

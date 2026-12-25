@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Flag, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
@@ -201,7 +202,7 @@ export function TimelineEditor({
                   onClick={async () => {
                     setFanOpen(null);
                     const ok = await dialog.confirm({
-                      title: "Delete this step?",
+                      title: `Delete ${quoted(it.label, `step ${n}`)}?`,
                       description: it.label ? `Step ${n}, “${it.label}”, will be removed.` : `Step ${n} will be removed.`,
                       confirmLabel: "Delete",
                       tone: "destructive",

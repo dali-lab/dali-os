@@ -3,7 +3,6 @@ import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
 import { vaultAddOutcome } from "~/lib/infra/console-messages";
 import type { NeedsAction, NeedsItem, NeedsTag, OrgLink } from "~/lib/infra/console-model";
@@ -142,7 +141,7 @@ export function NeedsYou({
       <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Needs you</h2>
       <div className="rounded-os-card bg-card border border-border">
         {items.length === 0 ? (
-          <EmptyState>Nothing needs attention right now.</EmptyState>
+          <p className="px-5 py-4 text-sm text-os-muted">Nothing needs attention right now.</p>
         ) : (
           <ul>
             {items.map((item) => (

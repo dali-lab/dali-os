@@ -6,7 +6,7 @@ import { ContextMenu } from "./ContextMenu";
 import { Menu } from "./Menu";
 
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
-const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 40))));
 const press = async (key: string) => {
   const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
   act(() => void document.activeElement!.dispatchEvent(e));

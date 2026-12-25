@@ -1,4 +1,5 @@
 import { useTabHref } from "~/hooks/useTabHref";
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { useParams, useLoaderData, useSearchParams } from "react-router";
@@ -36,6 +37,13 @@ import { ReviewTab, InterviewersSection } from "~/hiring/components/lead-cycle/R
 import { InterviewsTab } from "~/hiring/components/lead-cycle/InterviewsTab";
 import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
 import { canAcceptAfterCycle } from "~/hiring/lib/post-cycle-accept";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringCycles,
+    { label: (data as { cycle?: { name?: string } }).cycle?.name || "Cycle" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = data && "cycle" in data ? data.cycle.name : null;
@@ -167,7 +175,7 @@ export default function HiringLeadCycleDetails() {
         title: 'Close applications?',
         description:
           "This stops accepting new applications and moves the cycle to under review. Applicants who haven't submitted won't be able to submit.",
-        confirmLabel: 'Close applications',
+        confirmLabel: 'Close',
         tone: 'destructive',
       }))
     )

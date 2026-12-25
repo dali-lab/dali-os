@@ -22,7 +22,7 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
   const hasGettingStarted = areas.some((a) => a.groups.some((g) => g.pages.some((p) => p.slug === "getting-started")));
   return (
     <HelpLayout nav={nav}>
-      <main className="min-w-0 max-w-[760px] flex-1">
+      <main className="@container min-w-0 max-w-[760px] flex-1">
         <PageTitle hidden>Help</PageTitle>
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
           How to find your way around DALI OS and get things done in it.{" "}
@@ -51,15 +51,15 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
             <section
               key={area.key}
               aria-labelledby={`area-${area.key}`}
-              className="flex flex-col gap-3 border-t border-border py-5 sm:flex-row sm:gap-6"
+              className="flex flex-col gap-3 border-t border-border py-5 @xl:flex-row @xl:gap-6"
             >
-              <div className="sm:w-48 sm:shrink-0">
+              <div className="@xl:w-48 @xl:shrink-0">
                 <h2 id={`area-${area.key}`} className="text-base font-semibold text-foreground">
                   {area.title}
                 </h2>
                 {area.description ? <p className="mt-1 text-sm text-os-muted">{area.description}</p> : null}
               </div>
-              <ul className="min-w-0 flex-1 columns-1 gap-x-6 sm:columns-2">
+              <ul className="min-w-0 flex-1 columns-1 gap-x-6 @xl:columns-2">
                 {area.groups
                   .flatMap((g) => g.pages)
                   .map((page) => (

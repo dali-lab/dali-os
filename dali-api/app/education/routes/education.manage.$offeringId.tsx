@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
@@ -25,16 +26,17 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  // Offering pages name themselves in their own headers, so the trail above
-  // them only repeated where you already are.
-  hideBreadcrumbs: true,
   // The page fills the shell's main column instead of growing the document:
   // the title, lifecycle and rail stay put and each section's content scrolls
   // under them. Desktop only — below `md` the shell isn't height-capped, so
   // the page scrolls normally there.
   fitViewport: true,
-  breadcrumb: (data: { offering: { title: string } } | undefined) =>
-    data?.offering.title ?? "Offering",
+  breadcrumbTrail: (data: unknown) => {
+    const offering = (data as { offering?: { id: string; title: string } }).offering;
+    return offering
+      ? [LISTS.offerings, { label: offering.title, to: `/education/${offering.id}` }, { label: "Manage" }]
+      : null;
+  },
 };
 
 // Only ?session= (the roster session) reaches the loader; ?tab= is client-only.

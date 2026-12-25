@@ -1,3 +1,4 @@
+import { ServiceAccountsEmpty } from "~/admin/components/AdminEmptyStates";
 import { Table } from "~/components/ui/Table";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -61,16 +62,13 @@ export default function AdminServiceAccounts() {
   const { accounts, options } = useLoaderData<typeof loader>();
   const [creating, setCreating] = useState(false);
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader
         section="accounts"
         controls={[{ key: "new", label: "New service account", icon: Plus, primary: true, onClick: () => setCreating(true) }]}
       />
       {accounts.length === 0 ? (
-        <div className="rounded-os-card bg-card px-6 py-9 text-center border border-border">
-          <p className="font-semibold text-foreground">No service accounts</p>
-          <p className="mt-1 text-sm text-os-muted">Add one for a kiosk, a website or a bot that should keep working when people graduate.</p>
-        </div>
+        <ServiceAccountsEmpty onNew={() => setCreating(true)} />
       ) : (
         <Table minWidth={760}>
             <thead>

@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
 import { SkeletonRows, SkeletonText } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -266,7 +267,7 @@ function TemplateDetail({
 
   async function confirmDelete() {
     const ok = await dialog.confirm({
-      title: name.trim() ? `Delete "${name.trim()}"?` : "Delete this template?",
+      title: `Delete ${quoted(name, "this template")}?`,
       description:
         "Notes already written from it keep their content. New notes can't use it again.",
       confirmLabel: "Delete",

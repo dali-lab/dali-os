@@ -378,7 +378,7 @@ export default function AdminFeatureFlags() {
   const visible = flags.filter((f) => matchesFlagQuery(f, query));
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="platform" />
         <FilterBar
           search={{ value: query, onChange: setQuery, placeholder: "Search flags" }}

@@ -266,10 +266,10 @@ function ApplicationDetail({
             onSubmit={confirmSubmit({
               title:
                 s === "Approved"
-                  ? "Approve this applicant?"
+                  ? `Approve ${applicantName(a)}?`
                   : s === "Waitlisted"
-                    ? "Move to waitlist?"
-                    : "Reject this applicant?",
+                    ? `Move ${applicantName(a)} to the waitlist?`
+                    : `Reject ${applicantName(a)}?`,
               description: "Emails the applicant their decision.",
               confirmLabel:
                 s === "Approved" ? "Approve" : s === "Waitlisted" ? "Waitlist" : "Reject",

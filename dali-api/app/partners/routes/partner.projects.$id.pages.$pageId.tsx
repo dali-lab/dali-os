@@ -1,5 +1,4 @@
 import { useLoaderData } from "react-router";
-import { FileText, FolderKanban } from "lucide-react";
 import type { Route } from "./+types/partner.projects.$id.pages.$pageId";
 import { prisma } from "~/lib/db.server";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -28,12 +27,10 @@ export const handle = {
         label: d.projectName,
         to: `/partner/projects/${d.projectId}`,
         emoji: d.projectEmoji,
-        icon: <FolderKanban className="size-icon-sm" />,
       },
       {
         label: d.page.title,
         emoji: d.page.iconEmoji,
-        icon: <FileText className="size-icon-sm" />,
       },
     ];
   },

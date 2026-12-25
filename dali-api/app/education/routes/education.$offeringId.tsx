@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { redirect, useLoaderData } from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
 import type { Route } from "./+types/education.$offeringId";
@@ -15,9 +16,10 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  hideBreadcrumbs: true,
-  breadcrumb: (data: { offering: { title: string } } | undefined) =>
-    data?.offering.title ?? "Offering",
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.offerings,
+    { label: (data as { offering?: { title?: string } }).offering?.title ?? "Offering" },
+  ],
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {

@@ -16,7 +16,13 @@ vi.mock("~/hooks/useEventStream", () => ({ useEventStream: () => {} }));
 vi.mock("~/components/side-panel/use-side-panel", () => ({ useRecordPanel: () => ({ open: vi.fn() }) }));
 vi.mock("../BidSidePanel", () => ({ BidSidePanel: () => null }));
 vi.mock("../AddMemberFlow", () => ({ AddMemberFlow: () => null }));
-vi.mock("../StaffingFilters", () => ({ StaffingFilters: () => null }));
+const filters = vi.hoisted(() => ({ props: null as null | { search: { onChange: (v: string) => void } } }));
+vi.mock("../StaffingFilters", () => ({
+  StaffingFilters: (props: { search: { onChange: (v: string) => void } }) => {
+    filters.props = props;
+    return null;
+  },
+}));
 vi.mock("../TermSetup", () => ({ TermSetup: () => null }));
 vi.mock("../FinalizeModal", () => ({ FinalizeModal: () => null }));
 vi.mock("../FinalizeAllModal", () => ({ FinalizeAllModal: () => null }));
@@ -190,6 +196,17 @@ describe("StaffingBoard columns", () => {
     expect(column("Atlas").textContent).toContain("Finalized");
     expect(column("Beacon").textContent).toContain("Not finalized");
     expect(column("Beacon").textContent).toContain("No one placed yet.");
+  });
+
+  it("says no one matches in a column and, when no column has anyone, offers to clear", async () => {
+    await mount([row("u1", "p1", "Confirmed"), row("u2", "p2", "Confirmed")]);
+    act(() => filters.props!.search.onChange("ada"));
+    expect(column("Beacon").textContent).toContain("No one here matches.");
+    act(() => filters.props!.search.onChange("zzz"));
+    expect(document.body.querySelector("[data-no-results]")!.textContent).toContain("No one matches");
+    act(() => [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!.click());
+    expect(document.body.querySelector("[data-no-results]")).toBeNull();
+    expect(column("Atlas").textContent).toContain("Ada Lovelace");
   });
 
   it("gives read-only viewers no controls", async () => {

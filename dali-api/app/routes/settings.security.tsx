@@ -1,3 +1,4 @@
+import { settingsHandle } from "~/components/settings/settings-tabs";
 import { useState } from "react";
 import { useLoaderData } from "react-router";
 import { requireAuth } from "~/lib/auth";
@@ -16,7 +17,8 @@ import {
 import { useSettingsData } from "./settings";
 import type { Route } from "./+types/settings.security";
 
-export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
+export const handle = settingsHandle("security");
+export const meta: Route.MetaFunction = () => [{ title: "Sign-in & security · Settings · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);

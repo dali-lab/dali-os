@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
@@ -75,16 +76,12 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 export const meta: Route.MetaFunction = () => [{ title: "Meeting · DALI OS" }];
 
 export const handle = {
-  breadcrumb: (data: unknown) => {
-    const d = data as { meetingLabel?: string } | undefined;
-    return d?.meetingLabel || "Meeting";
-  },
   // This page is the attendance/check-in surface for a meeting, so its home is
   // Attendance, not the URL-derived Calendar > Meeting trail.
   breadcrumbTrail: (data: unknown) => {
     const d = data as { meetingLabel?: string } | undefined;
     return [
-      { label: "Attendance", to: "/attendance" },
+      LISTS.attendance,
       { label: d?.meetingLabel || "Event" },
     ];
   },
@@ -774,7 +771,7 @@ export default function CalendarMeetingPage() {
     if (!on && busyWith) {
       // Pulls the iPads out from under another event's live check-in.
       const ok = await dialog.confirm({
-        title: `Switch iPads from "${busyWith}"?`,
+        title: `Switch iPads from “${busyWith}”?`,
         description: `Check-in stops for "${busyWith}" and every door display starts scanning for this event instead.`,
         confirmLabel: "Switch",
         tone: "destructive",

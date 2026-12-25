@@ -27,6 +27,7 @@ vi.mock("~/components/Modal", () => ({
     createElement("div", null, createElement("h2", null, title), subtitle && createElement("p", null, subtitle)),
 }));
 vi.mock("~/components/shell/page-bar-slot", () => ({
+  usePageBarSlot: () => null,
   PageBarPortal: ({ children }: { children: React.ReactNode }) => createElement("div", { "data-testid": "page-bar" }, children),
   PageBarMenuItems: ({ items }: { items: ({ key: string; label: string; onSelect?: () => void } | false | null)[] }) =>
     items.map((i) => i && createElement("button", { key: i.key, type: "button", "data-menu-row": i.key, onClick: i.onSelect }, i.label)),
@@ -423,7 +424,7 @@ describe("close", () => {
       expect.objectContaining({
         title: "Close Intent to work?",
         description: "3 members haven't responded. They can't fill it out once it's closed. Core can still add a response or reopen it.",
-        confirmLabel: "Close form",
+        confirmLabel: "Close",
       }),
     );
     const body = fetchMock.mock.calls[0][1].body as FormData;

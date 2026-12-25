@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { HardDrive } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
@@ -126,10 +127,10 @@ export function TrashPanel({
 
   async function purge(item: TrashItem) {
     const confirmed = await dialog.confirm({
-      title: `Delete "${item.title || "Untitled"}" permanently?`,
+      title: `Delete ${quoted(item.title, "this item")} permanently?`,
       description: item.inside ? `This also deletes the ${itemCount(item.inside)} inside it. This can't be undone.` : "This can't be undone.",
       tone: "destructive",
-      confirmLabel: "Delete permanently",
+      confirmLabel: "Delete",
     });
     if (!confirmed) return;
     const fd = new FormData();
@@ -151,7 +152,7 @@ export function TrashPanel({
       title: drive === ALL_DRIVES ? "Empty trash?" : `Empty trash for ${driveOptions.find((o) => o.value === drive)?.label ?? "this drive"}?`,
       description: "Everything in Trash that you can delete is removed for good. This can't be undone.",
       tone: "destructive",
-      confirmLabel: "Empty trash",
+      confirmLabel: "Empty",
     });
     if (!confirmed) return;
     const fd = new FormData();

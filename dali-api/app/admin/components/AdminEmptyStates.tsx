@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import type { ReactNode } from "react";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
@@ -109,6 +110,30 @@ export function SiteUsersEmpty({ filtered, onClear }: { filtered: boolean; onCle
   return (
     <EmptyState art="people-row" title="No users yet">
       Anyone who signs in to the site shows up here.
+    </EmptyState>
+  );
+}
+
+export function GamesEmpty() {
+  return (
+    <EmptyState art="bar-chart" title="No tunnel runs in this range">
+      Scores and how runs end show up here once someone plays.
+    </EmptyState>
+  );
+}
+
+export function ServiceAccountsEmpty({ onNew }: { onNew: () => void }) {
+  return (
+    <EmptyState art="card-plus" title="No service accounts yet" actions={<Button onClick={onNew}>New service account</Button>}>
+      Add one for a kiosk, a website or a bot that should keep working when people graduate.
+    </EmptyState>
+  );
+}
+
+export function ReconcileEmpty({ onUpload }: { onUpload: () => void }) {
+  return (
+    <EmptyState art="statement-upload" title="No timesheet data for this term yet" actions={<Button onClick={onUpload}>Upload CSV</Button>}>
+      Upload a TimesheetX CSV export to compare actual hours with DALI OS staffing.
     </EmptyState>
   );
 }

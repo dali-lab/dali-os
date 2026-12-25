@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, Form, useActionData, useNavigation } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
@@ -10,14 +11,10 @@ import { Button } from "~/components/ui/Button";
 import { OfferingFields } from "~/education/components/OfferingFields";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "New Offering · DALI OS" },
+  { title: "New offering · DALI OS" },
 ];
 
-export const handle = {
-  // Offering pages name themselves in their own headers, so the trail above
-  // them only repeated where you already are.
-  hideBreadcrumbs: true,
-};
+export const handle = { breadcrumbTrail: [LISTS.offerings, { label: "New offering" }] };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);

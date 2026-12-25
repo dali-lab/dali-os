@@ -572,7 +572,7 @@ export function FolderPicker(props: FolderPickerProps) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onListKeyDown}
-        placeholder="Search folders…"
+        placeholder="Search folders"
         aria-label="Search destination folders"
         containerClassName="mb-3"
       />

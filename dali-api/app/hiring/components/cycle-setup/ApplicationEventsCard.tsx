@@ -196,7 +196,7 @@ function EventRow({
 
   async function handleDelete() {
     const ok = await dialog.confirm({
-      title: `Delete "${event.title}"?`,
+      title: `Delete “${event.title}”?`,
       description: "This removes the event and its attendance records. Applicants already emailed keep the invite in their inbox.",
       confirmLabel: "Delete",
       tone: "destructive",
@@ -223,8 +223,8 @@ function EventRow({
     const resend = event.announcementSentAt != null;
     const ok = await dialog.confirm({
       title: resend
-        ? `Resend the announcement for "${event.title}"?`
-        : `Email ${recipientCount} applicant${recipientCount === 1 ? "" : "s"} about "${event.title}"?`,
+        ? `Resend the announcement for “${event.title}”?`
+        : `Email ${recipientCount} applicant${recipientCount === 1 ? "" : "s"} about “${event.title}”?`,
       description: resend
         ? "Only applicants who started since the last send receive it. Everyone already emailed about this event is skipped."
         : "Everyone who started an application in this cycle and hasn't withdrawn gets the announcement with a calendar invite. This can't be unsent.",

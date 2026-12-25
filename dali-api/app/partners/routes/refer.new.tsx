@@ -23,6 +23,10 @@ import {
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 
+export const handle = {
+  breadcrumbTrail: [{ label: "Refer a partner", to: "/refer" }, { label: "New referral" }],
+};
+
 export const meta: Route.MetaFunction = () => [
   { title: "New referral · DALI OS" },
 ];
@@ -111,7 +115,7 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
   const [partnerEmail, setPartnerEmail] = useState("");
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
+    <div className="mx-auto flex max-w-2xl flex-col gap-6">
       <div>
         <Link
           to="/refer"

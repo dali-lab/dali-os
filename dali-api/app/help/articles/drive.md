@@ -30,7 +30,7 @@ Click **Drive** at the top of the page to step back out to the list of drives.
 
 Drive can show folders as columns, a list or a grid. Select an image or PDF and press the spacebar for a quick preview.
 
-Use the **Search Drive** box in the toolbar to search across every drive you can open. While you search, each item appears once, newest first after the best title matches, and results show where it lives. Words inside documents are searched too, and a matching passage appears under the title. The **Filter by type** menu narrows the view to documents, notebooks, whiteboards, files, forms and so on. If the lab has tags, a tag filter also appears; see [Sharing and visibility](/help/articles/sharing).
+Use the **Search Drive** box in the toolbar to search across every drive you can open. While you search, each item appears once, newest first after the best title matches, and results show where it lives. Words inside documents are searched too, and a matching passage appears under the title. The **Type** filter narrows the view to documents, notebooks, whiteboards, files, forms and so on. If the lab has tags, a **Tags** filter also appears; see [Sharing and visibility](/help/articles/sharing).
 
 ## Create something
 
@@ -93,4 +93,4 @@ Trash lists only what you can restore, which means items you could have edited.
 
 ## Templates
 
-**Templates** in the same three-dot menu opens [Templates](/drive/templates). It lists **Your templates** (only you see these), lab document templates, and project templates (Core only). Click a card to start from it. A template of yours creates the new document in your space, and a lab template creates it in General. To make a document a template, open it, use its three-dot menu and choose **Mark as template**.
+**Templates** in the same three-dot menu opens [Templates](/drive/templates). It lists **Your templates** (only you see these), lab document templates, and project templates (Core only). Click a card to start from it. A template of yours creates the new document in your space, and a lab template creates it in General. To make a document a template, open it, use its three-dot menu and choose **Turn into**, then **Template**.

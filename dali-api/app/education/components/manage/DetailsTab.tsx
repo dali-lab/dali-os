@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { ManageSection, WELL_ROW_CLASS } from "./manage-ui";
 import { DecisionEmailRow } from "./DecisionEmailRow";
@@ -174,7 +175,7 @@ export function OverviewTab({
         <Form
           method="post"
           onSubmit={confirmSubmit({
-            title: "Delete this draft offering?",
+            title: `Delete the draft of ${quoted(offering.title, "this offering")}?`,
             description: "This can't be undone.",
             confirmLabel: "Delete",
             tone: "destructive",

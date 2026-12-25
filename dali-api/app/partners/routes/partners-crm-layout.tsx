@@ -19,10 +19,8 @@ export default function PartnersCrmLayout() {
           { group: "contents", key: "settings", label: "Settings", icon: Settings, to: PARTNER_SETTINGS_PATH },
         ]}
       />
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <header className="flex flex-col gap-1">
-          <PageTitle hidden>Partners</PageTitle>
-        </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-6">
+        <PageTitle hidden>Partners</PageTitle>
         <PageTabRow
           label="Partners"
           tabs={partnerCrmTabs(pathname)}

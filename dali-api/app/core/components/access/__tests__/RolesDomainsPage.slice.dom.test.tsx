@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 import { RolesDomainsPage } from "../RolesDomainsPage";
 import type { AccessDomain, AccessMember } from "~/core/lib/access";
 
@@ -46,7 +47,7 @@ beforeEach(async () => {
     {
       path: "/",
       Component: () =>
-        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(RolesDomainsPage, { data }))),
+        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(SidePanelSlotProvider, null, createElement(RolesDomainsPage, { data })))),
     },
   ]);
   root = createRoot(container);

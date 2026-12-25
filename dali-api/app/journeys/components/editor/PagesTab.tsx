@@ -30,7 +30,7 @@ export function PagesTab({
   const deletePage = async (page: LessonPage) => {
     const ok = await dialog.confirm({
       title: `Delete ${page.title.trim() || "this page"}?`,
-      confirmLabel: "Delete page",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) setPages((ps) => ps.filter((p) => p.id !== page.id));

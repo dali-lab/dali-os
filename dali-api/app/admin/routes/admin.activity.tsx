@@ -1,5 +1,5 @@
 import { Bot, CalendarRange, Layers, ScrollText } from "lucide-react";
-import { FilterBar, choiceFilter, dateRangeFilter } from "~/components/FilterBar";
+import { FilterBar, choiceFilter, dateRangeFilter, filterCountText } from "~/components/FilterBar";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { Link, redirect, useLoaderData } from "react-router";
@@ -253,7 +253,7 @@ export default function AdminConsoleActivity() {
       <AdminSectionHeader section="insights" />
 
       <FilterBar
-        search={{ value: person, onChange: setPerson, placeholder: "Name, email, id or IP", label: "Person or IP" }}
+        search={{ value: person, onChange: setPerson, placeholder: "Search by person, ID or IP", label: "Person or IP" }}
         columns={[
           choiceFilter({
             key: "area",
@@ -289,9 +289,9 @@ export default function AdminConsoleActivity() {
           }),
         ]}
         onClearAll={clearAll}
-        count={`Page ${page} · Times in ${APPLICATION_TZ_LABEL}`}
+        count={filterCountText(entries.length, entries.length, ["entry on this page", "entries on this page"])}
         end={
-          <InfoTip content="A person matches as the one who acted or the one it was done to. An IP address matches requests from it; a partial one like 129.170 matches the range." />
+          <InfoTip content={`A person matches as the one who acted or the one it was done to. An IP address matches requests from it; a partial one like 129.170 matches the range. Times are in ${APPLICATION_TZ_LABEL}.`} />
         }
       />
 

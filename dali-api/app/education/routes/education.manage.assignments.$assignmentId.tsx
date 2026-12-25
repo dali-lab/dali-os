@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Form } from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
@@ -25,12 +26,6 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  // Offering pages name themselves in their own headers, so the trail above
-  // them only repeated where you already are.
-  hideBreadcrumbs: true,
-  // The manage-assignment URL has no offering segment (flat route), so the
-  // offering vanishes from the segment walk — declare the full trail back to
-  // the offering's Assignments tab (replacing the old inline back link).
   breadcrumbTrail: (
     data:
       | { offeringId: string; offeringTitle: string; assignment: { title: string } }
@@ -39,8 +34,7 @@ export const handle = {
     if (!data) return null;
     const manage = `/education/manage/${data.offeringId}`;
     return [
-      { label: "Education", to: "/education" },
-      { label: "Offerings", to: "/education/offerings" },
+      LISTS.offerings,
       { label: data.offeringTitle, to: manage },
       { label: "Assignments", to: `${manage}?tab=assignments` },
       { label: data.assignment.title },

@@ -218,7 +218,7 @@ describe("New task dialog", () => {
     await openDialog();
     await type(title(), "Unsaved");
     await press(dialog()!.parentElement ?? document.body, { key: "Escape" });
-    expect(document.body.textContent).toContain("Discard this task?");
+    expect(document.body.textContent).toContain("Discard “Unsaved”?");
   });
 
   it("sends no deadline and a null sprint for Backlog", async () => {

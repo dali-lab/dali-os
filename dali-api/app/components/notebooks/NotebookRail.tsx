@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
@@ -113,7 +114,7 @@ function NotebookControls({
 
   async function dissolve() {
     const ok = await dialog.confirm({
-      title: "Dissolve this notebook?",
+      title: `Dissolve ${quoted(notebook.title, "this notebook")}?`,
       description: "Each note becomes a plain document in the folder the notebook is in, and the notebook goes away.",
       confirmLabel: "Dissolve",
       tone: "destructive",
@@ -123,7 +124,7 @@ function NotebookControls({
 
   async function trash() {
     const ok = await dialog.confirm({
-      title: "Move this notebook to Trash?",
+      title: `Move ${quoted(notebook.title, "this notebook")} to Trash?`,
       description: "The notebook and all of its notes go to Trash.",
       confirmLabel: "Move to trash",
       tone: "destructive",
@@ -496,7 +497,7 @@ function TabMenu({
 
   async function detach() {
     const ok = await dialog.confirm({
-      title: "Detach from the meeting?",
+      title: `Detach ${quoted(tab.label, "this note")} from the meeting?`,
       description: `“${tab.label}” becomes a plain document in the folder this notebook is in. It leaves the notebook and is no longer that meeting's note.`,
       confirmLabel: "Detach",
     });
@@ -505,7 +506,7 @@ function TabMenu({
 
   async function remove() {
     const ok = await dialog.confirm({
-      title: "Remove from the notebook?",
+      title: `Remove ${quoted(tab.label, "this note")} from the notebook?`,
       description: `“${tab.label}” moves to the folder this notebook is in.`,
       confirmLabel: "Remove",
     });
@@ -519,7 +520,7 @@ function TabMenu({
 
   async function trashNote() {
     const ok = await dialog.confirm({
-      title: "Move this note to Trash?",
+      title: `Move ${quoted(tab.label, "this note")} to Trash?`,
       description: `“${tab.label}” goes to Trash. You can restore it from there.`,
       confirmLabel: "Move to trash",
       tone: "destructive",

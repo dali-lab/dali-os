@@ -95,7 +95,7 @@ export function ApplicantLinkSection({
 
   async function unlink() {
     const ok = await dialog.confirm({
-      title: "Unlink this applicant?",
+      title: `Unlink ${link?.name ?? "this applicant"}?`,
       description: "You can relink it later, or auto-linking will pick it up again on the next sync.",
       confirmLabel: "Unlink",
       tone: "destructive",

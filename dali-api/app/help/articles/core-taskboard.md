@@ -3,8 +3,8 @@ title: Core taskboard and milestones
 summary: Track Core's own tasks on a board and plan each week of the term with milestones and plan items.
 audience: [core]
 paths: [/core, /core/milestones]
-keywords: [core, taskboard, /task, milestones, plan, term, week, goals, kanban, fill from last year, deadline, groups, all projects, project timeline, checklist, meeting notes, add to taskboard]
-questions: ["How do I add a task to the Core board?","What are milestones and plan items?","How do I fill the term from last year?"]
+keywords: [core, taskboard, /task, milestones, plan, term, week, goals, kanban, fill from last term, deadline, groups, all projects, project timeline, checklist, meeting notes, add to taskboard]
+questions: ["How do I add a task to the Core board?","What are milestones and plan items?","How do I fill the term from last term?"]
 ---
 
 The Core area has two tabs for Core's own work. **Taskboard** is a board of Core's tasks. **Milestones** is the plan for a term, week by week. Only Core members can see them, and any Core member can edit everything.
@@ -52,6 +52,6 @@ If you step past the last term, the page says that term isn't set up yet. An adm
 - In the **⋯** menu, choose **Move to week…** to pick a week, or **Make it a milestone** or **Make it a plan item** to switch its kind. It lands at the end of the other section.
 - **Delete** removes the item.
 
-## Fill from last year
+## Fill from last term
 
-When a term has nothing planned, **Fill from last year** copies milestones and plan items, with their titles, owners, groups and order, from the same season last year. Projects come along when they run this term too. Notes and checklists are left empty. It only fills weeks that have nothing yet, so running it again adds nothing. Choose **Start blank** to plan from scratch instead.
+When a term has nothing planned, **Fill from last term** copies milestones and plan items, with their titles, owners, groups and order, from the term before. Projects come along when they run this term too. Notes and checklists are left empty. It only fills weeks that have nothing yet, so running it again adds nothing. Choose **Start blank** to plan from scratch instead.

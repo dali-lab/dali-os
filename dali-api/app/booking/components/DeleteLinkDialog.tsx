@@ -80,7 +80,7 @@ export function DeleteLinkDialog({
       </div>
       <ModalFooter onCancel={onClose} cancelDisabled={busy}>
         <Button variant="destructive" onClick={confirm} disabled={busy}>
-          Delete link
+          Delete
         </Button>
       </ModalFooter>
     </Modal>

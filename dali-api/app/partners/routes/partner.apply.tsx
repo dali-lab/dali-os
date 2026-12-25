@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/partner.apply";
@@ -16,6 +17,10 @@ import { isEmptyBlocks } from "~/lib/blocks";
 import type { Question } from "~/types";
 import { sendApplicationReceivedEmail } from "~/partners/lib/partner-emails.server";
 import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
+
+export const handle = {
+  breadcrumbTrail: [LISTS.partnerHome, { label: "Apply" }],
+};
 
 export const meta: Route.MetaFunction = () => [
   { title: "Apply · DALI OS" },

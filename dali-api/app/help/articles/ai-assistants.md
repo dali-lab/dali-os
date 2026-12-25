@@ -85,6 +85,6 @@ Ready-made prompts show up as commands in the assistant, such as `/dali:weekly-d
 
 Open [Settings, Connections](/settings/connections) and find **AI & connected apps**. Each connected app shows its name, the access you gave it, when you authorized it and when it was last used.
 
-Select **Revoke**, then **Revoke access**, to cut off an app right away and sign it out. You can authorize it again at any time. A connected app also appears under **Where you're signed in** in [Settings, Sign-in & security](/settings/security), where **Revoke** does the same. The list reads "No apps have access" when nothing is connected.
+Select **Revoke**, then **Revoke** again to confirm, to cut off an app right away and sign it out. You can authorize it again at any time. A connected app also appears under **Where you're signed in** in [Settings, Sign-in & security](/settings/security), where **Revoke** does the same. The list reads "No apps have access" when nothing is connected.
 
 Revoke any app you no longer use, or that you don't recognize.

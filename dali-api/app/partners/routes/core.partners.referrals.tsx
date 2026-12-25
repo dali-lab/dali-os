@@ -1,3 +1,4 @@
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
 import { Table } from "~/components/ui/Table";
 // Core triage view for the Partner Bounty referrals that members submit at
 // /refer. Replaces the old slot-based generic-form submissions database — each
@@ -30,7 +31,7 @@ export const meta: Route.MetaFunction = () => [
   { title: "Referrals · DALI OS" },
 ];
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/referrals"), areaSubnav: true };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);

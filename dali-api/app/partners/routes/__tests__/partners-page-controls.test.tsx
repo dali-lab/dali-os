@@ -13,7 +13,7 @@ vi.mock("../../components/planning/StartReturnModal", () => ({
 }));
 vi.mock("../../lib/planning-gap", () => ({
   buildPlanningGap: () => ({}),
-  buildPlanningProjects: () => ({}),
+  buildPlanningProjects: () => ({ renewing: [{}], fresh: [{}, {}], totals: { renewing: 1, fresh: 2, spots: 0 } }),
   findPlanningProject: () => null,
 }));
 
@@ -108,6 +108,7 @@ describe("Partner pages put the main action beside the tabs and the rest in the 
     await settle();
     expect(router.state.location.search).not.toContain("group=domain");
     expect(container.textContent).not.toContain("3 of 10 replied");
+    expect(filters(container).textContent).toContain("3 projects");
     expect(container.querySelector('[data-testid="start-return"]')).toBeNull();
     click([...r.querySelectorAll("button")].find((b) => b.textContent === "Start a return")!);
     expect(container.querySelector('[data-testid="start-return"]')).not.toBeNull();

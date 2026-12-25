@@ -1,7 +1,7 @@
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { CalendarDays, Layers, RefreshCw } from "lucide-react";
-import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { memberActor } from "~/lib/events/emit.server";
 import { NoAcceptedApplicantsState } from "~/hiring/components/HiringEmptyStates";
 import {
@@ -810,7 +810,7 @@ export default function HiringOnboarding() {
               : []),
           ]}
           onClearAll={() => setParams({ term: null, domain: null })}
-          count={`${rows.length} ${rows.length === 1 ? "member" : "members"}`}
+          count={filterCountText(rows.length, rows.length, ["member", "members"])}
         />
       )}
 

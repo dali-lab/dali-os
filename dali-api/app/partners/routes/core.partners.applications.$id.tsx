@@ -1,4 +1,5 @@
 import { useTabHref } from "~/hooks/useTabHref";
+import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
@@ -88,7 +89,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
   return [
     {
       title: a
-        ? `${a.title} · Partner Applications · DALI OS`
+        ? `${a.title} · Partner applications · DALI OS`
         : "Partner Application · DALI OS",
     },
   ];
@@ -97,7 +98,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
 // The trailing crumb reads the application title off `trailLabel`, set below,
 // so the trail is "Core › Partner CRM › <application title>".
 export const handle = {
-  ...coreHandle("partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
+  ...partnerRecordHandle("/core/partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
 
@@ -907,6 +908,7 @@ export default function PartnerApplicationDetail() {
   // details) is the default, front-and-center, like every CRM record page.
   const activityFeed = (
     <ActivityTab
+      card
       applicationId={application.id}
       activities={activities}
       actorNames={actorNames}

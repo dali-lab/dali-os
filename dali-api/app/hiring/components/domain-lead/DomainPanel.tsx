@@ -146,7 +146,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
       description: reviewer
         ? "They will no longer be assignable to applicants in this domain. Any reviews they've already submitted for this cycle will be deleted."
         : "They will no longer be assignable to interviews for this domain.",
-      confirmLabel: reviewer ? "Remove reviewer" : "Remove interviewer",
+      confirmLabel: "Remove",
       tone: "destructive",
     });
     if (!ok) return;

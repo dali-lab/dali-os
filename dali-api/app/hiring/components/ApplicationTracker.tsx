@@ -573,10 +573,10 @@ export function InterviewScheduledView({
     setCancelling(true);
     try {
       await dialog.confirm({
-        title: `Cancel and withdraw from ${domainApp.domainName}?`,
+        title: `Withdraw from ${domainApp.domainName}?`,
         description:
           `Cancelling your interview withdraws you from ${domainApp.domainName}. You won't be considered for it and you can't book another interview. To keep your place, reschedule instead.`,
-        confirmLabel: "Cancel and withdraw",
+        confirmLabel: "Withdraw",
         cancelLabel: "Go back",
         tone: "destructive",
         onConfirm: async () => {

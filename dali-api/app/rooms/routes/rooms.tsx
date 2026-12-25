@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 // General ▸ Rooms. Pick a day, see every DALI room's bookings and meetings side
 // by side on one day timeline, and book a free slot or open what's there. The
@@ -209,7 +210,7 @@ export default function RoomsPage() {
     }
 
     const ok = await dialog.confirm({
-      title: underway ? "End this booking now?" : "Cancel this booking?",
+      title: `${underway ? "End" : "Cancel"} ${quoted(item.title, "this booking")}${underway ? " now" : ""}?`,
       description: underway ? "The rest of the slot frees up for others." : undefined,
       confirmLabel: underway ? "End now" : "Cancel booking",
       cancelLabel: "Keep it",

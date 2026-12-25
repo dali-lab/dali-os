@@ -85,7 +85,7 @@ export function WalletSettingsBlock({
             title: "Reset your membership pass?",
             description:
               "Every copy of your current pass stops working right away. You'll need to add the new pass to your wallet again.",
-            confirmLabel: "Reset pass",
+            confirmLabel: "Reset",
             tone: "destructive",
           })}
         >

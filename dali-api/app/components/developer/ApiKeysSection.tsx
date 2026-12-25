@@ -74,7 +74,7 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
             description: `Anything using this key stops working right away. ${
               keyRow.lastUsedAt ? `It was last used ${relativeTime(keyRow.lastUsedAt)}.` : "It has never been used."
             }`,
-            confirmLabel: "Revoke key",
+            confirmLabel: "Revoke",
             tone: "destructive",
           })}
         >

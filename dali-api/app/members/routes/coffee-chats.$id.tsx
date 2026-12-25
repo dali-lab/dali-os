@@ -19,7 +19,7 @@ const heading = (data: unknown) =>
 export const meta: Route.MetaFunction = ({ data }) => [{ title: `${heading(data)} · DALI OS` }];
 
 export const handle = {
-  breadcrumb: heading,
+  breadcrumbTrail: (data: unknown) => [{ label: heading(data) }],
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {

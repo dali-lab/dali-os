@@ -213,7 +213,7 @@ export function AdminToggle({ member, disabled }: { member: Member; disabled?: b
         ? "Admins can manage members, roles, domains, and all admin settings."
         : "This removes all Admin access. The action takes effect immediately.",
       tone: granting ? "default" : "destructive",
-      confirmLabel: granting ? "Grant Admin" : "Revoke Admin",
+      confirmLabel: granting ? "Grant" : "Revoke",
     });
     if (!ok) return;
     fetcher.submit(
@@ -267,7 +267,7 @@ export function StaffToggle({ member, disabled }: { member: Member; disabled?: b
         ? "Staff members gain full Admin access and are exempt from student checklist items."
         : "This removes the Staff flag. The member retains Admin access unless that is also revoked.",
       tone: granting ? "default" : "destructive",
-      confirmLabel: granting ? "Mark Staff" : "Remove Staff",
+      confirmLabel: granting ? "Mark" : "Remove",
     });
     if (!ok) return;
     fetcher.submit(
@@ -378,7 +378,7 @@ function RemoveCoreTitleButton({
       method="post"
       className="inline"
       onSubmit={confirmSubmit({
-        title: `Remove the "${title}" Core title from ${name}?`,
+        title: `Remove the “${title}” Core title from ${name}?`,
         description:
           "This ends their Core assignment for the current term, which affects pay. Admins will be notified.",
         confirmLabel: "Remove",
@@ -389,7 +389,7 @@ function RemoveCoreTitleButton({
       <input type="hidden" name="assignmentId" value={assignmentId} />
       <button
         type="submit"
-        aria-label={`Remove the "${title}" Core title from ${name}`}
+        aria-label={`Remove the “${title}” Core title from ${name}`}
         className="hover:text-os-green ml-0.5 p-2 -m-1.5 inline-flex items-center justify-center"
       >
         <X className="size-icon-sm" />
@@ -424,7 +424,7 @@ export function CorePicker({ member }: { member: Member }) {
     if (!title.trim()) return;
     const name = fullName(member) || member.daliEmail || "this member";
     const ok = await dialog.confirm({
-      title: `Add "${title.trim()}" Core title to ${name}?`,
+      title: `Add “${title.trim()}” Core title to ${name}?`,
       description: "This creates a Core assignment for the current term, which affects pay. Admins will be notified.",
       confirmLabel: "Add Core title",
     });

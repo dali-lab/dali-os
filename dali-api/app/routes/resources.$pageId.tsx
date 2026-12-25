@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
@@ -94,7 +95,7 @@ export default function ResourcesPage() {
 
   async function remove() {
     const ok = await dialog.confirm({
-      title: "Delete this hub?",
+      title: `Delete ${quoted(page.title, "this hub")}?`,
       confirmLabel: "Delete",
       tone: "destructive",
     });

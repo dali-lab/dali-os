@@ -66,7 +66,7 @@ export function AbsenceNoteButton({
       label: "Note",
       placeholder: "Class conflict",
       defaultValue: note ?? "",
-      confirmLabel: "Save note",
+      confirmLabel: "Save",
       validate: (v) =>
         v.trim().length > ABSENCE_NOTE_MAX
           ? `Keep it under ${ABSENCE_NOTE_MAX} characters.`

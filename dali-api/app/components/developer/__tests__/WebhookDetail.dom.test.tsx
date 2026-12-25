@@ -219,7 +219,7 @@ describe("revoking a key", () => {
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain("Revoke Standup bot?");
     expect(submitted).toHaveLength(0);
-    await click(Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Revoke key"));
+    await click(Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Revoke"));
     expect(submitted[0]!.get("intent")).toBe("revoke-key");
     expect(submitted[0]!.get("keyId")).toBe("k1");
   });

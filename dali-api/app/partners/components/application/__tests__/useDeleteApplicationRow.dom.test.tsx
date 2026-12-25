@@ -81,7 +81,7 @@ describe("useDeleteApplicationRow", () => {
     vi.mocked(postPartnerApplicationIntent).mockResolvedValue({ ok: true });
     await mount();
     await act(async () => byLabel("Delete application")!.click());
-    await act(async () => byText("Delete application")!.click());
+    await act(async () => byText("Delete")!.click());
     expect(postPartnerApplicationIntent).toHaveBeenCalledWith("a1", "delete");
     expect(onDeleted).toHaveBeenCalledTimes(1);
   });
@@ -93,7 +93,7 @@ describe("useDeleteApplicationRow", () => {
     });
     await mount();
     await act(async () => byLabel("Delete application")!.click());
-    await act(async () => byText("Delete application")!.click());
+    await act(async () => byText("Delete")!.click());
     expect(document.body.textContent).toContain("This application became a project, so it can't be deleted.");
     expect(onDeleted).not.toHaveBeenCalled();
   });

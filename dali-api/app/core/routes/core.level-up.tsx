@@ -14,7 +14,7 @@ const SLOT = "level-up" as const;
 
 export const handle = coreHandle(SLOT);
 
-export const meta: Route.MetaFunction = () => [{ title: "Level Up · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Level up · DALI OS" }];
 
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
   return skipClientOnlySearchChange(args, ["term"]);
@@ -36,6 +36,6 @@ export default function LevelUpDatabase() {
   const data = useLoaderData<typeof loader>();
   const { tableProps } = useLevelUpTable(data.gate === "ok" && data.canManage, false);
   return (
-    <StaffingBoardPage data={data} slot={SLOT} label="Level Up" emptyLabel="Level Up" tableProps={tableProps} />
+    <StaffingBoardPage data={data} slot={SLOT} label="Level up" emptyLabel="Level Up" tableProps={tableProps} />
   );
 }

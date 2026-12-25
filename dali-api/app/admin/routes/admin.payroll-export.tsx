@@ -286,7 +286,7 @@ export default function PayrollExport() {
 
   if (!data.selectedTermId) {
     return (
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-6">
         <AdminSectionHeader section="hire-setup" />
         <div className={panel}>
           <PayrollEmpty title="No terms found">Seed terms before generating a payroll export.</PayrollEmpty>
@@ -410,7 +410,7 @@ export default function PayrollExport() {
   const emptyState = emptyLabel[view];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="hire-setup" />
       <div className="flex flex-col gap-4">
         <FilterBar
@@ -668,7 +668,7 @@ function TechnigalaPicker({
             size="sm"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a lab member"
+            placeholder="Search lab members"
             aria-label="Find a lab member"
             autoFocus
           />

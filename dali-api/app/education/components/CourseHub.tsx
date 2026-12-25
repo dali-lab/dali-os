@@ -161,7 +161,7 @@ export function CourseHub({
       ).length;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <PageTabRow
         label="Course sections"
         tabs={TABS.map((t) => ({

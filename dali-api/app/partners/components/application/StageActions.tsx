@@ -128,13 +128,13 @@ export function useStageActions({ application, canEdit, onOpenSchedule, onChange
             title: `Reopen ${reopening.name}?`,
             description:
               "This is a returning project. Its target terms are added back to the same project, with these spots where a term has none, and the two are linked.",
-            confirmLabel: "Reopen project",
+            confirmLabel: "Reopen",
           }
         : {
             title: "Create a project from this application?",
             description:
               "It will carry over the partner, start term, and per-domain role requests, and the two will be linked.",
-            confirmLabel: "Create project",
+            confirmLabel: "Create",
           },
     );
     if (!ok) return;

@@ -481,7 +481,7 @@ export default function StaffingPage() {
         <header>
           <PageTitle hidden>Staffing</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            No terms in the database yet — run the v0-reference seed first.
+            There are no terms yet.
           </p>
         </header>
       </div>
@@ -490,10 +490,8 @@ export default function StaffingPage() {
 
   const page = (
     <div className="flex flex-col gap-4">
-      <header className="flex items-start justify-end gap-3">
-        <PageTitle hidden>Staffing</PageTitle>
-        <PresenceBar />
-      </header>
+      <PageTitle hidden>Staffing</PageTitle>
+      <PresenceBar />
 
       {!data.bidsFormBound && (
         <Notice tone="warning">

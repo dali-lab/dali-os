@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { Form, Link, useFetcher, useRevalidator } from "react-router";
@@ -161,7 +162,7 @@ export function ManageMaterials({
     isFolder = false,
   ) {
     const ok = await dialog.confirm({
-      title: isFolder ? "Delete this folder?" : "Delete this item?",
+      title: `Delete ${quoted(label, isFolder ? "this folder" : "this item")}?`,
         description: isFolder
         ? `"${label}" will be removed. Empty the folder first if it still holds items.`
         : `"${label}" will be removed from the course materials.`,
@@ -890,7 +891,7 @@ export function ManageAssignments({
               <Form
                 method="post"
                 onSubmit={confirmSubmit({
-                  title: "Delete this assignment?",
+                  title: `Delete ${quoted(a.title, "this assignment")}?`,
                   description: "Submissions and grades against it go too. This can't be undone.",
                   confirmLabel: "Delete",
                   tone: "destructive",

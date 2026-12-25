@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appliedFilters, pickFilter } from "~/components/__tests__/filter-bar-helpers";
 import { DialogProvider } from "~/components/ui/dialog";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 import { ToastProvider } from "~/components/ui/toast";
 
 vi.mock("~/lib/db.server");
@@ -146,7 +147,11 @@ const listserv = {
     submission("ready", "Approved", { submittedAt: "2026-03-05T12:00:00Z" }),
   ],
 };
-const Listserv = () => <ListservPage data={listserv as never} />;
+const Listserv = () => (
+  <SidePanelSlotProvider>
+    <ListservPage data={listserv as never} />
+  </SidePanelSlotProvider>
+);
 
 describe("Listserv", () => {
   it("lists everything, unsent first and newest first, and keeps the ready to send summary", async () => {
@@ -163,6 +168,15 @@ describe("Listserv", () => {
     root = createRoot(host);
     await mount(Listserv, "/?view=queue");
     expect(rows()).toHaveLength(3);
+  });
+
+  it("opens an email in the side panel, named in the URL", async () => {
+    await mount(Listserv);
+    await act(async () => [...host.querySelectorAll("li button")].find((b) => b.textContent?.includes("Subject old"))!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(search()).toBe("?side=submission%3Aold");
+    const panel = host.querySelector('[data-side-panel="submission"]');
+    expect(panel?.textContent).toContain("2 of 3");
+    expect(panel?.textContent).toContain("Approve");
   });
 
   it("filters by status into the URL", async () => {

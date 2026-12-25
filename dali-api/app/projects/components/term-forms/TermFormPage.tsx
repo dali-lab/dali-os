@@ -1,4 +1,5 @@
 import { useTabHref } from "~/hooks/useTabHref";
+import { PageTitle } from "~/components/PageTitle";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
@@ -91,7 +92,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
     const ok = await confirm({
       title: `Close ${config.label}?`,
       description: `${missingLine}Core can still add a response or reopen it.`,
-      confirmLabel: "Close form",
+      confirmLabel: "Close",
       onConfirm: async () => {
         const res = await postTermFormAction({ intent: "close", slot, termId: term.id });
         if (!res.ok) return res.error;
@@ -135,7 +136,8 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   if (canManage) controls.push({ key: "add-response", label: "Add response", icon: Plus, primary: true, onClick: () => setAdding(true) });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>{config.label}</PageTitle>
       {binding && (
         <PageBarMenuItems
           items={[

@@ -79,7 +79,7 @@ export default function DriveTemplates() {
   const hasAny = templates.items.length > 0;
 
   return (
-    <div className="w-full max-w-5xl mx-auto flex flex-col gap-6 p-4">
+    <div className="w-full max-w-5xl mx-auto flex flex-col gap-6">
       <PageTitle hidden>Templates</PageTitle>
 
       {!hasAny && <EmptyTemplates />}

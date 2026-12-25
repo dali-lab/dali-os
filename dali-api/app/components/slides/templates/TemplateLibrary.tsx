@@ -57,7 +57,7 @@ export function TemplateLibrary({
               label={`Delete ${row.title}`}
               icon={Trash2}
               onClick={async () => {
-                const ok = await dialog.confirm({ title: `Delete "${row.title}"?`, description: "It is removed for everyone who can use it.", tone: "destructive", confirmLabel: "Delete" });
+                const ok = await dialog.confirm({ title: `Delete “${row.title}”?`, description: "It is removed for everyone who can use it.", tone: "destructive", confirmLabel: "Delete" });
                 if (ok) onDelete(row);
               }}
             />}

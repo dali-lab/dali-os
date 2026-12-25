@@ -154,7 +154,7 @@ describe("pageBarCrumbs for alumni", () => {
     expect(crumbsAt(`/coffee-chats/${ID}`, leaf(`/coffee-chats/${ID}`, "Coffee chat with Ada"), "", ALUM)).toEqual([
       "Lab → /currently",
       "Map → /community",
-      "Coffee Chats",
+      "Coffee chats",
       "Coffee chat with Ada",
     ]);
     expect(crumbsAt(`/stories/write/${ID}`, [], "Draft", ALUM)).toEqual([

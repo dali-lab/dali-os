@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { STAGE_TONE } from "../lib/partner-home";
@@ -5,7 +6,7 @@ import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { Form, Link, useLoaderData, useNavigation, useRevalidator } from "react-router";
-import { FileSignature, Download, Maximize2, ShieldCheck, ScrollText, Home } from "lucide-react";
+import { FileSignature, Download, Maximize2, ShieldCheck } from "lucide-react";
 import { RequestMeetingModal } from "~/partners/components/RequestMeetingModal";
 import { PartnerMeetingsSection } from "~/partners/components/PartnerMeetingsSection";
 import { PartnerPeopleCard } from "~/partners/components/PartnerPeopleCard";
@@ -52,11 +53,10 @@ export const handle = {
   breadcrumbTrail: (data: unknown) => {
     const app = (data as { application?: { iconEmoji: string | null; title: string } } | undefined)?.application;
     return [
-      { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
+      LISTS.partnerHome,
       {
         label: app?.title ?? "Application",
         emoji: app?.iconEmoji ?? null,
-        icon: <ScrollText className="size-icon-sm" />,
       },
     ];
   },

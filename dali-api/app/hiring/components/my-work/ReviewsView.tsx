@@ -82,6 +82,7 @@ export function ReviewsView({
       draggable
       onDragEnd={handleDragEnd}
       error={error}
+      emptyLabel="No reviews here"
       renderCard={(r, { isDragging, dragHandleProps }) => {
         const status = getReviewStatus(r)
         return (

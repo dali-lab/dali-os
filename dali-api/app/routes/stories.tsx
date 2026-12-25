@@ -11,9 +11,6 @@ import { UNTOUCHED_DRAFT, createBlogPost, deleteBlogPosts } from "~/blog/lib/blo
 
 export const meta: Route.MetaFunction = () => [{ title: "Stories · DALI OS" }];
 
-// Edge to edge: Stories is a paper sheet, not cards on a tinted wash.
-export const handle = { bleedPane: true };
-
 export async function loader({ request }: Route.LoaderArgs) {
   await requireStoriesViewer(request);
   return null;
@@ -59,9 +56,9 @@ export default function StoriesLayout() {
   const editing = editingFront && canCurate;
 
   return (
-    <div className="min-h-dvh bg-card px-6 pb-16 sm:px-10">
+    <div>
       <PageTitle hidden>Stories</PageTitle>
-      <div className="flex flex-wrap items-center gap-2 border-b border-border py-4">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
         <p className="mr-auto text-xs font-semibold text-muted-foreground">
           {new Date().toLocaleDateString("en-US", {
             weekday: "long",

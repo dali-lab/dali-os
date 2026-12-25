@@ -1,3 +1,4 @@
+import { LISTS, personLabel } from "~/lib/page-trails";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
@@ -63,6 +64,13 @@ const STATUS_BADGE: Record<string, { tone: StatusMeaning; label: string }> = {
   AcceptedElsewhere: { tone: "unset", label: "Accepted elsewhere" },
   Waitlisted: { tone: "waiting", label: "Waitlisted" },
   Withdrawn: { tone: "unset", label: "Withdrawn" },
+};
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringDomain,
+    { label: personLabel((data as { application?: { user?: { firstName?: string; lastName?: string } } }).application?.user, "Application") },
+  ],
 };
 
 export const meta: Route.MetaFunction = ({ data }) => {

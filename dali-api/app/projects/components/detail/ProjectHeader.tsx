@@ -228,31 +228,22 @@ export function ProjectHeader({
           )}
         />
       ) : (
-        // Click-to-rename keeps the <h1> as the title element; when you can
-        // edit it also acts as a button that turns into the field above.
-        <h1
-          className={cn(
-            nameClasses,
-            canEdit &&
-              "cursor-text rounded-md -mx-1 px-1 transition-colors",
-            canEdit && (band ? "hover:bg-os-band-chip" : "hover:bg-muted/40"),
+        <h1 className={nameClasses}>
+          {canEdit ? (
+            <button
+              type="button"
+              title="Rename project"
+              onClick={startRename}
+              className={cn(
+                "-mx-1 cursor-text rounded-md px-1 text-left transition-colors",
+                band ? "hover:bg-os-band-chip" : "hover:bg-muted/40",
+              )}
+            >
+              {project.name}
+            </button>
+          ) : (
+            project.name
           )}
-          role={canEdit ? "button" : undefined}
-          tabIndex={canEdit ? 0 : undefined}
-          title={canEdit ? "Rename project" : undefined}
-          onClick={canEdit ? startRename : undefined}
-          onKeyDown={
-            canEdit
-              ? (e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    startRename();
-                  }
-                }
-              : undefined
-          }
-        >
-          {project.name}
         </h1>
       )}
     </>
@@ -268,7 +259,7 @@ export function ProjectHeader({
       <header
         data-testid="project-band"
         style={parsed ? { backgroundColor: cardColorHex(parsed.card) } : undefined}
-        className={cn("flex min-h-[176px] gap-6 bg-os-band p-6 text-os-on-band", PANE_BLEED_TOP_CLASS)}
+        className={cn("@container flex min-h-[176px] gap-6 bg-os-band p-6 text-os-on-band", PANE_BLEED_TOP_CLASS)}
       >
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
           <div className="flex flex-col gap-1.5">
@@ -301,7 +292,7 @@ export function ProjectHeader({
               <button
                 type="button"
                 onClick={() => setCoverOpen(true)}
-                className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band md:hidden touch:h-[40px]"
+                className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band @2xl:hidden touch:h-[40px]"
               >
                 <ImagePlus className="size-icon" aria-hidden />
                 Change cover
@@ -309,7 +300,7 @@ export function ProjectHeader({
             )}
           </div>
         </div>
-        <div className="group relative hidden h-[128px] w-[342px] shrink-0 overflow-hidden rounded-xl md:block">
+        <div className="group relative hidden h-[128px] w-[342px] shrink-0 overflow-hidden rounded-xl @2xl:block">
           {parsed ? (
             <div className="h-full w-full" style={{ backgroundColor: coverGround(project.imageUrl!) }}>
               <CoverTile url={project.imageUrl!} />

@@ -1,7 +1,6 @@
 import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
-import { FileText, Home } from "lucide-react";
 import type { Route } from "./+types/partner.documents";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadPartnerDocuments } from "~/partners/lib/partner-home.server";
@@ -11,12 +10,7 @@ import { formatCents, formatDay } from "~/partners/lib/partner-home";
 
 export const meta: Route.MetaFunction = () => [{ title: "Documents · DALI OS" }];
 
-export const handle = {
-  breadcrumbTrail: () => [
-    { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
-    { label: "Documents", icon: <FileText className="size-icon-sm" /> },
-  ],
-};
+export const handle = { breadcrumbTrail: [{ label: "Documents" }] };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const ctx = await requirePartnerAccount(request);

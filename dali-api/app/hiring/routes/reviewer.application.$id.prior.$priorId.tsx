@@ -1,3 +1,4 @@
+import { LISTS, personLabel } from "~/lib/page-trails";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
@@ -27,6 +28,17 @@ import type { Question } from "~/types";
 // that prior cycle are never loaded here, let alone rendered: this is the
 // applicant's submission only. Blind review still applies, keyed to the
 // *current* application the reviewer is assigned to review.
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { application?: { user?: { firstName?: string; lastName?: string } }; currentApplicationId?: string };
+    return [
+      LISTS.hiringWork,
+      { label: personLabel(d.application?.user, "Applicant"), to: `/hiring/reviewer/application/${d.currentApplicationId}` },
+      { label: "Prior application" },
+    ];
+  },
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const user = (data as { application?: { user?: { firstName?: string; lastName?: string } } } | undefined)

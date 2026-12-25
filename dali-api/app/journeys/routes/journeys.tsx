@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect } from "react-router";
 import type { Route } from "./+types/journeys";
@@ -7,7 +8,7 @@ import { domainPath } from "~/journeys/lib/paths";
 
 export const meta: Route.MetaFunction = () => [{ title: "Journeys · DALI OS" }];
 
-export const handle = { hideBreadcrumbs: true };
+export const handle = { breadcrumbTrail: [LISTS.journeys] };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);

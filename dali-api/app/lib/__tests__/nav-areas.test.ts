@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   AREA_TONES,
+  accentAreaKey,
   NAV_AREAS,
   areaForPath,
   areasFor,
@@ -22,6 +23,14 @@ import { ADMIN_SECTIONS } from "~/admin/adminNav";
 import { Bell, Calendar, HardDrive, HelpCircle, Home, Mail, Settings } from "lucide-react";
 
 const projects = NAV_AREAS.find((a) => a.key === "projects")!;
+
+describe("accentAreaKey", () => {
+  it("follows the sidebar on every page, also those in no section, and leaves Home alone", () => {
+    for (const path of ["/documents/d1", "/slides/s1", "/whiteboard/w1", "/forms/edit/f1", "/drive", "/settings/general", "/core"])
+      expect(accentAreaKey(path, "core")).toBe("core");
+    expect(accentAreaKey("/", "core")).toBeUndefined();
+  });
+});
 
 describe("areaForPath", () => {
   it("resolves hubs, sub-tabs and detail routes", () => {

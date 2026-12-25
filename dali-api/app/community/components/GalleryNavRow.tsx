@@ -8,6 +8,8 @@ import { galleryFeedHref } from "~/community/lib/gallery";
 import { GallerySearch, type GallerySearchResults } from "./GallerySearch";
 import { useGalleryFilterColumns } from "./GalleryFilterMenu";
 
+export const GALLERY_TAB_LABELS = { feed: "Posts", albums: "Albums" };
+
 export function GalleryNavRow({
   albums = false,
   postLabel = "Post",
@@ -34,12 +36,12 @@ export function GalleryNavRow({
   const columns = useGalleryFilterColumns({ active: { by, term, q }, person, userId });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <PageTabRow
         label="Gallery"
         tabs={[
-          { label: "Posts", icon: Images, active: !albums, href: galleryFeedHref({ q }) },
-          { label: "Albums", icon: BookImage, active: albums, href: galleryFeedHref({ view: "albums" }) },
+          { label: GALLERY_TAB_LABELS.feed, icon: Images, active: !albums, href: galleryFeedHref({ q }) },
+          { label: GALLERY_TAB_LABELS.albums, icon: BookImage, active: albums, href: galleryFeedHref({ view: "albums" }) },
         ]}
         controls={[{ key: "post", label: postLabel, icon: Plus, primary: true, onClick: onPost }]}
       />

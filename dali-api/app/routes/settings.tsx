@@ -48,7 +48,7 @@ export default function SettingsLayout() {
   }, [location.pathname, location.hash, navigate]);
 
   return (
-    <main className="flex flex-col gap-8">
+    <main className="flex flex-col gap-6">
       <PageTitle hidden>Settings</PageTitle>
       <OsTabStrip label="Settings" tabs={visibleSettingsTabs(data.canUseDeveloper)} />
       <Outlet context={data} />

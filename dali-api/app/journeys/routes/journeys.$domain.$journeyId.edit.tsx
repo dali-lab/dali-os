@@ -1,3 +1,4 @@
+import { journeyTrail } from "~/journeys/lib/journey-trail";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
@@ -43,7 +44,12 @@ import type { Journey } from "~/journeys/lib/types";
 
 export const meta: Route.MetaFunction = () => [{ title: "Edit journey · DALI OS" }];
 
-export const handle = { hideBreadcrumbs: true };
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const { domain, editor } = data as Awaited<ReturnType<typeof loader>>;
+    return journeyTrail({ domain, journey: editor.role ? editor.draft : editor }, "Edit");
+  },
+};
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
@@ -305,7 +311,7 @@ function JourneyEditor({
     const ok = await dialog.confirm(
       isLive
         ? { title: "Discard unpublished changes?", description: "The draft goes back to what learners see now.", confirmLabel: "Discard", tone: "destructive" }
-        : { title: "Discard this journey?", description: "It has never been published, so it's deleted.", confirmLabel: "Discard journey", tone: "destructive" },
+        : { title: "Discard this journey?", description: "It has never been published, so it's deleted.", confirmLabel: "Discard", tone: "destructive" },
     );
     if (ok) lifecycle.submit({ intent: "discard" }, { method: "post", encType: "application/json" });
   };
@@ -314,7 +320,7 @@ function JourneyEditor({
     const ok = await dialog.confirm({
       title: `Delete ${journeyTitle(draft)}?`,
       description: isLive ? "It disappears for learners right away, along with their progress." : undefined,
-      confirmLabel: "Delete journey",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) lifecycle.submit({ intent: "delete" }, { method: "post", encType: "application/json" });

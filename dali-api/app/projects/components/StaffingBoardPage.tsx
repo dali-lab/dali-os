@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { Layers } from "lucide-react";
@@ -168,9 +169,18 @@ function Loaded<R extends Row>({
             listLabel={label}
             {...tableProps}
             emptyMessage={
-              data.submissions.length === 0
-                ? `No ${emptyLabel} submissions yet.`
-                : "No members match the current filters."
+              data.submissions.length === 0 ? (
+                `No ${emptyLabel} submissions yet.`
+              ) : (
+                <NoResults
+                  title="No responses match"
+                  onClear={() => {
+                    setSearch("");
+                    setDomainId("");
+                    columnFilters.setFilters([]);
+                  }}
+                />
+              )
             }
           />
         )}

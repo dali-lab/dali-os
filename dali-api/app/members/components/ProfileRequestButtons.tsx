@@ -14,7 +14,7 @@ const REQUEST_BUTTONS = {
     title: (name: string) => `Invite ${name} to a coffee chat?`,
     description: (name: string) =>
       `${name} gets an email and a notification with your name, class and role, asking to grab coffee.`,
-    confirmLabel: "Send invite",
+    confirmLabel: "Send",
   },
   ResumeReview: {
     intent: "resume-review",
@@ -24,7 +24,7 @@ const REQUEST_BUTTONS = {
     title: (name: string) => `Ask ${name} to review your resume?`,
     description: (name: string) =>
       `${name} gets an email and a notification with your name, class and role, asking for a resume review.`,
-    confirmLabel: "Send request",
+    confirmLabel: "Send",
   },
 } as const;
 

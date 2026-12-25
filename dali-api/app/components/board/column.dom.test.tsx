@@ -12,6 +12,7 @@ const board = (column: Partial<KanbanColumn<Card>>) =>
       getCardData={() => ({})}
       renderCard={(c) => <p>{c.id}</p>}
       draggable={false}
+      emptyLabel="Nothing here"
       onDragEnd={() => {}}
     />,
   );

@@ -57,7 +57,15 @@ describe("adminTrail", () => {
 
   it("reads Admin › Section › Tab on a tab page", () => {
     expect(labels("outbox")).toEqual(["Admin", "Messaging", "Outbox"]);
-    expect(labels("reconcile")).toEqual(["Admin", "Reconcile"]);
+  });
+
+  it("puts the two payroll pages under Payroll and switches between them", () => {
+    expect(labels("reconcile")).toEqual(["Admin", "Payroll", "Reconcile"]);
+    expect(labels("hire-setup")).toEqual(["Admin", "Payroll", "Hire setup"]);
+    expect(adminTrail("reconcile", true).at(-1)!.siblings!.map((s) => [s.label, s.current])).toEqual([
+      ["Hire setup", false],
+      ["Reconcile", true],
+    ]);
   });
 
   it("stops at the section for a single-tab section", () => {

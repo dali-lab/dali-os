@@ -12,6 +12,13 @@ import { PageIconPicker } from "~/components/doc-chrome/PageIconPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { useOsShellRoot } from "~/lib/os-shell";
 
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    { label: "Drive", to: "/drive" },
+    { label: (data as { title?: string }).title || "Shared document" },
+  ],
+};
+
 export const meta: Route.MetaFunction = ({ data }) => {
   if (!data) return [{ title: "Shared document · DALI OS" }];
   const { title, description, url, imageUrl } = data.share;

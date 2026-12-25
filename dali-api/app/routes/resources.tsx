@@ -14,9 +14,6 @@ import { hubDomainOptions, ledDomainIds, requireResourcesViewer } from "~/resour
 
 export const meta: Route.MetaFunction = () => [{ title: "Resources · DALI OS" }];
 
-export const handle = { bleedPane: true };
-
-
 // Everyone sees published hubs. Drafts show only to who can edit them: their
 // creator, the leads of their domain, and Core.
 export async function loader({ request }: Route.LoaderArgs) {
@@ -89,10 +86,8 @@ export default function ResourcesIndex() {
   };
 
   return (
-    <div className="min-h-dvh bg-card px-6 pb-16 sm:px-10">
-      <PageTitle hidden>
-          Resources
-        </PageTitle>
+    <div>
+      <PageTitle hidden>Resources</PageTitle>
 
       {studio && (
         <HubCoverStudio
@@ -110,7 +105,7 @@ export default function ResourcesIndex() {
         />
       )}
 
-      <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <li>
           <button
             type="button"

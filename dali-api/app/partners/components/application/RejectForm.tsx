@@ -3,6 +3,8 @@
 
 import { useState } from "react";
 import { Select } from "~/components/ui/floating";
+import { Field } from "~/components/ui/modal-fields";
+import { FormField } from "~/components/ui/FormField";
 import { Button } from "~/components/ui/Button";
 import {
   PARTNER_REJECT_REASONS,
@@ -10,7 +12,6 @@ import {
   type PartnerRejectReason,
 } from "../../lib/partner-application";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
-import { TextArea } from "~/components/ui/TextArea";
 
 export function RejectForm({
   applicationId,
@@ -47,39 +48,28 @@ export function RejectForm({
 
   return (
     <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
-      <label className="flex flex-col gap-1 text-xs">
-        <span className="font-medium text-muted-foreground">Reason *</span>
+      <Field label="Reason">
         <Select
           value={rejectReason}
           onChange={(v) => setRejectReason(v as PartnerRejectReason)}
           ariaLabel="Rejection reason"
-          placeholder="Choose a reason…"
+          placeholder="Choose a reason"
           options={PARTNER_REJECT_REASONS.map((r) => ({
             value: r,
             label: PARTNER_REJECT_REASON_LABELS[r],
           }))}
           buttonClassName="w-full"
         />
-      </label>
-      <label className="flex flex-col gap-1 text-xs">
-        <span className="font-medium text-muted-foreground">Note (shown to partner, optional)</span>
-        <TextArea
-          size="sm"
-          resize="none"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          rows={2}
-          placeholder="Brief, partner-facing explanation…"
-        />
-      </label>
+      </Field>
+      <FormField label="Note" optional multiline rows={2} value={reason} onChange={setReason} hint="The partner sees this." />
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
         <Button variant="destructive" onClick={() => void submit()} pending={saving}>
           Reject
         </Button>
-        <button type="button" onClick={onCancel} className="text-xs text-muted-foreground hover:underline">
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );

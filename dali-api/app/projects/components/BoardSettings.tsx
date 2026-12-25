@@ -64,7 +64,7 @@ export function BoardSettings({
     void confirm({
       title: "Move this form here?",
       description: refusal.error ?? "",
-      confirmLabel: "Move it here",
+      confirmLabel: "Move",
       tone: "destructive",
     }).then((ok) => {
       if (ok) action.submit({ intent: "set-slot-form", formId: tried, allowMove: "1" });

@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useNavigate, useRevalidator } from "react-router";
@@ -400,9 +401,9 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             variant="ghost"
             onClick={async () => {
               const ok = await dialog.confirm({
-                title: "Delete this task?",
+                title: `Delete ${quoted(task.title, "this task")}?`,
                 description: "The task and its comments are removed. This cannot be undone.",
-                confirmLabel: "Delete task",
+                confirmLabel: "Delete",
                 tone: "destructive",
               });
               if (ok && (await save(`/api/tasks/${id}`, "DELETE"))) onClose();

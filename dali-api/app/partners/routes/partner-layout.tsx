@@ -90,7 +90,6 @@ export default function PartnerLayout() {
       homeHref="/partner"
       settingsHref="/partner/settings"
       subtitle={orgName}
-      crumbs
       impersonating={impersonating}
       impersonationAllowsWrites={impersonationWrites}
     >

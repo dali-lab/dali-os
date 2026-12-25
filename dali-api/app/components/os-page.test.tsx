@@ -4,6 +4,8 @@ import { act, type ReactElement } from "react";
 import { Download, List, Plus, Search, LayoutGrid } from "lucide-react";
 import { MemoryRouter } from "react-router";
 import { renderDom as renderBare, click, typeInto } from "~/test-utils/render";
+import { PageBarSlotProvider, usePageMenu } from "~/components/shell/page-bar-slot";
+import type { PageMenuItems } from "~/components/shell/page-menu";
 import { Modal } from "./Modal";
 import {
   PageRowControls,
@@ -39,6 +41,8 @@ const TABS = [
   { label: "Progress", icon: Plus, active: true, href: "/p?tab=progress" },
   { label: "Drive", icon: Download, href: "/p?tab=drive" },
 ];
+
+const PANEL_TABS = TABS.map(({ icon: _, ...tab }) => tab);
 
 const WIDTHS = { tabs: 200, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
 let spy: ReturnType<typeof vi.spyOn> | null = null;
@@ -131,7 +135,7 @@ describe("PageTabRow", () => {
     expect(container.querySelector('button[aria-label="Search files"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Export"]')).toBeNull();
     expect(container.querySelector('[role="radiogroup"][aria-label="View"]')).toBeNull();
-    expect(container.querySelector('button[aria-label="More options"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Actions for Sections"]')).not.toBeNull();
     click(byText(container, "New")!);
     expect(onNew).toHaveBeenCalledOnce();
   });
@@ -140,9 +144,41 @@ describe("PageTabRow", () => {
     mockWidths();
     const { container } = mountRow();
     resize!(400);
-    click(container.querySelector('button[aria-label="More options"]')!);
+    click(container.querySelector('button[aria-label="Actions for Sections"]')!);
     const items = [...document.querySelectorAll('[role^="menuitem"]')].map((e) => e.textContent?.trim());
     expect(items).toEqual(expect.arrayContaining(["Export", "List view", "Grid view"]));
+  });
+
+  it("folds into the page's own ⋯ in the shell, so a page never has two", () => {
+    mockWidths();
+    let rows: PageMenuItems = [];
+    const Seen = () => {
+      rows = usePageMenu().items;
+      return null;
+    };
+    const page = (size?: "sm") => (
+      <PageBarSlotProvider>
+        {size ? (
+          <PageTabRow label="Sections" size="sm" tabs={PANEL_TABS} controls={controls()} />
+        ) : (
+          <PageTabRow label="Sections" tabs={TABS} controls={controls()} />
+        )}
+        <Seen />
+      </PageBarSlotProvider>
+    );
+    const labels = () => rows.map((r) => r && r.label);
+    const { container, rerender } = renderDom(page());
+    resize!(900);
+    expect(labels()).toEqual([]);
+    resize!(400);
+    expect(container.querySelector('button[aria-label="Actions for Sections"]')).toBeNull();
+    expect(labels()).toEqual(["Export", "List view", "Grid view"]);
+    resize!(900);
+    expect(labels()).toEqual([]);
+    rerender(page("sm"));
+    resize!(400);
+    expect(container.querySelector('button[aria-label="Actions for Sections"]')).not.toBeNull();
+    expect(labels()).toEqual([]);
   });
 
   it("moves the controls to their own row when even the menu does not fit, leaving the tabs on the first", () => {
@@ -201,7 +237,7 @@ describe("PageTabRow", () => {
   it("keeps buttons off the tab line, and adds no space without tabs", () => {
     const space = (tabs: typeof TABS) =>
       renderDom(<PageTabRow label="Form" tabs={tabs} controls={controls()} />)
-        .container.querySelector("[data-slot='controls']")!.classList.contains("mb-2");
+        .container.querySelector("[data-slot='controls']")!.classList.contains("mb-1.5");
     expect(space(TABS)).toBe(true);
     expect(space([])).toBe(false);
   });
@@ -268,7 +304,7 @@ describe("PageTabRow", () => {
     resize!(400);
     expect(densityOf(container)).toBe("menu");
     expect(container.querySelector('button[aria-label="Add"]')).toBeNull();
-    click(container.querySelector('button[aria-label="More options"]')!);
+    click(container.querySelector('button[aria-label="Actions for Sections"]')!);
     expect(document.body.textContent).toContain("Add");
   });
 
@@ -394,7 +430,7 @@ describe("custom controls", () => {
     mockWidths();
     const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} controls={custom()} />);
     resize!(400);
-    click(container.querySelector('button[aria-label="More options"]')!);
+    click(container.querySelector('button[aria-label="Actions for Sections"]')!);
     const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((e) => e.textContent?.includes("Include backlog"));
     expect(item?.getAttribute("aria-checked")).toBe("true");
   });

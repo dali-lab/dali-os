@@ -113,11 +113,9 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
   }, [noReceiptOpen]);
 
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <PageTitle hidden>{review ? "Expense review" : "Expenses"}</PageTitle>
-        {!review && <p className="text-sm text-muted-foreground">Drop a receipt and the details fill in automatically.</p>}
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>{review ? "Expense review" : "Expenses"}</PageTitle>
+      {!review && <p className="text-sm text-muted-foreground">Drop a receipt and the details fill in automatically.</p>}
 
       {tabs.length > 1 && <Tabs items={tabs} label="Expenses sections" />}
 
@@ -202,6 +200,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
             cards={data.allCards}
             categories={data.categories}
             terms={data.terms}
+            total={data.allPage?.total ?? data.rows.length}
           />
           <section className={cn(panel, "p-2")}>
             <ExpenseList rows={data.rows} onOpen={open} showFiler empty={<NoResults title="No expenses match" onClear={() => setParams({ tab: "all" }, { preventScrollReset: true })} />} />

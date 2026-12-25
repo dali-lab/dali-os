@@ -17,6 +17,8 @@ import { Menu, Popover, Tooltip } from "~/components/ui/floating";
 import { Segmented } from "~/components/ui/Segmented";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Tabs, type PanelTabItem, type TabItem } from "~/components/ui/Tabs";
+import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
+import type { PageMenuItems, PageMenuRow } from "~/components/shell/page-menu";
 import { cn } from "~/lib/cn";
 
 // The parts a dali.os hub page is built from — the hero's labelled clusters,
@@ -454,7 +456,55 @@ function isPrimary(c: PageRowControl) {
   return (c.kind === undefined || c.kind === "button" || c.kind === "menu") && !!c.primary;
 }
 
-function ControlsCluster({ controls, density }: { controls: PageRowControl[]; density: PageRowDensity }) {
+function menuRows(items: PageMenuItem[]): PageMenuRow[] {
+  return items.flatMap((item) =>
+    item.items
+      ? menuRows(item.items)
+      : [{ key: item.key, label: item.label, icon: item.icon, disabled: item.disabled, onSelect: item.onSelect ?? (() => {}) }],
+  );
+}
+
+/** What a tight row can't show, as rows of the page's one ⋯ menu. */
+function overflowRows(controls: PageRowControl[]): PageMenuItems {
+  return controls.flatMap((c): PageMenuItems => {
+    if (isPrimary(c) || c.kind === "custom" || c.kind === "search") return [];
+    const base = { group: "overflow", key: `row-${c.key}` } as const;
+    if (c.kind === "toggle")
+      return c.options.map((o) => ({
+        ...base,
+        key: `${base.key}-${o.value}`,
+        label: o.label,
+        icon: o.icon,
+        checked: c.value === o.value,
+        onSelect: () => c.onChange(o.value),
+      }));
+    if (c.kind === "menu") return [{ ...base, label: c.label, icon: c.icon, disabled: c.disabled, rows: menuRows(c.items) }];
+    return [
+      {
+        ...base,
+        label: c.label,
+        icon: c.icon,
+        disabled: c.disabled || c.pending,
+        checked: c.pressed,
+        shortcut: c.shortcut,
+        onSelect: c.onClick,
+      },
+    ];
+  });
+}
+
+function ControlsCluster({
+  controls,
+  density,
+  label,
+  inPageMenu,
+}: {
+  controls: PageRowControl[];
+  density: PageRowDensity;
+  label: string;
+  /** The page's own row: folded controls go to the page's ⋯, so there is never a second one. */
+  inPageMenu: boolean;
+}) {
   const folded = density === "menu";
   const iconOnly = density === "icons";
   const out: ReactNode[] = [];
@@ -509,18 +559,22 @@ function ControlsCluster({ controls, density }: { controls: PageRowControl[]; de
 
   if (foldedEntries.length > 0) {
     out.push(
+      inPageMenu ? (
+        <PageBarMenuItems key="more" items={overflowRows(controls)} />
+      ) : (
       <Menu
         key="more"
         align="right"
-        ariaLabel="More options"
+        ariaLabel={`Actions for ${label}`}
         trigger={
-          <button type="button" aria-label="More options" className={iconButtonClass()}>
+          <button type="button" aria-label={`Actions for ${label}`} className={iconButtonClass()}>
             <MoreHorizontal className="size-icon" aria-hidden />
           </button>
         }
       >
         {foldedEntries}
-      </Menu>,
+      </Menu>
+      ),
     );
   }
 
@@ -576,6 +630,7 @@ export function PageTabRow({
   const registered = useContext(RegisteredControlsContext);
   const all = useMemo(() => [...controls, ...registered], [controls, registered]);
   const signature = controlsSignature(all);
+  const hasPageBar = usePageBarSlot();
 
   useEffect(() => {
     if (!row || typeof ResizeObserver === "undefined") return;
@@ -619,7 +674,7 @@ export function PageTabRow({
         <div
           ref={tabsRef}
           data-slot="tabs"
-          className={cn("shrink-0 self-end", settings ? "max-w-[calc(100%-3.5rem)]" : "max-w-full")}
+          className={cn("shrink-0 self-end touch:flex touch:min-h-[46px] touch:items-end", settings ? "max-w-[calc(100%-3.5rem)]" : "max-w-full")}
         >
           {tabs.size === "sm" ? (
             <Tabs size="sm" items={tabs.tabs} label={label} line={false} />
@@ -634,10 +689,10 @@ export function PageTabRow({
         className={cn(
           "flex items-center gap-2 empty:hidden",
           density === "stacked" ? "order-2 mt-3 w-full flex-wrap justify-start" : "ml-auto shrink-0",
-          hasTabs && density !== "stacked" && "mb-2",
+          hasTabs && density !== "stacked" && "mb-1.5",
         )}
       >
-        <ControlsCluster controls={all} density={density} />
+        <ControlsCluster controls={all} density={density} label={label} inPageMenu={hasPageBar && tabs.size !== "sm"} />
       </div>
       {settings && (
         <div

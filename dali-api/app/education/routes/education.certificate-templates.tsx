@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Notice } from "~/components/ui/Notice";
 import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
 import { Pill } from "~/components/ui/Pill";
@@ -25,7 +26,11 @@ import { NoCertificateTemplatesState } from "~/education/components/EducationEmp
 // Route types aren't generated until the route is registered in routes.ts, so
 // we use loose arg types here.
 
-export const meta = () => [{ title: "Certificate Templates · DALI OS" }];
+export const handle = {
+  breadcrumbTrail: [{ label: "Certificate templates" }],
+};
+
+export const meta = () => [{ title: "Certificate templates · DALI OS" }];
 
 export async function loader({ request }: { request: Request }) {
   const auth = await requireAuth(request);
@@ -174,8 +179,8 @@ export default function CertificateTemplatesPage() {
 
   async function handleDelete(templateId: string, name: string) {
     const ok = await dialog.confirm({
-      title: "Delete this template?",
-      description: `"${name}" will be archived and can no longer be used for new certificates.`,
+      title: `Delete ${quoted(name, "this template")}?`,
+      description: "It can no longer be used for new certificates. Certificates already issued keep their design.",
       confirmLabel: "Delete",
       tone: "destructive",
     });
@@ -184,7 +189,7 @@ export default function CertificateTemplatesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 px-4 py-6 max-w-4xl mx-auto">
+    <div className="flex flex-col gap-6 max-w-4xl mx-auto">
       <div className="flex items-center justify-between gap-4">
         <PageTitle hidden>Certificate templates</PageTitle>
         <div className="flex items-center gap-2">

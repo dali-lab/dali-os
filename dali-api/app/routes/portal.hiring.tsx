@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useRef } from "react";
 import { useFetcher, useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
@@ -29,6 +30,13 @@ import {
   type DomainAppData,
 } from "~/hiring/components/ApplicationTracker";
 import { useOsChrome } from "~/components/os-chrome";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const { cycleName } = data as { cycleName?: string | null };
+    return [LISTS.portalApplications, { label: cycleName ? `${cycleName} application portal` : "Application portal" }];
+  },
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "Apply to DALI · DALI OS" }];
 
@@ -221,7 +229,7 @@ export default function Portal() {
       description: last
         ? `${da.domainName} is the only domain left on your application, so this withdraws your whole application. To undo this, contact the DALI team.`
         : `Your ${da.domainName} application comes out of review. Your other domains stay in review. To undo this, contact the DALI team.`,
-      confirmLabel: last ? "Withdraw application" : "Withdraw",
+      confirmLabel: "Withdraw",
       cancelLabel: "Keep it in review",
       tone: "destructive",
     });

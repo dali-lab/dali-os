@@ -22,7 +22,7 @@ export function ExpenseList({
 }) {
   if (rows.length === 0) return <>{empty}</>;
   return (
-    <ul className="flex flex-col divide-y divide-border">
+    <ul className="@container flex flex-col divide-y divide-border">
       {rows.map((r) => {
         const pill = statusPill(r);
         return (
@@ -45,8 +45,8 @@ export function ExpenseList({
                   {[r.purpose, showFiler ? r.submitterName : null, r.resubmitted ? "Resubmitted" : null, formatDay(r.purchasedAt)].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <span className="hidden w-32 shrink-0 truncate text-xs text-muted-foreground sm:block">{r.categoryLabel ?? "No category"}</span>
-              <span className="hidden w-36 shrink-0 truncate text-xs text-muted-foreground md:block">{r.cardLabel ?? (r.paidWith === "OWN_CARD" ? "Personal card" : "")}</span>
+              <span className="hidden w-32 shrink-0 truncate text-xs text-muted-foreground @2xl:block">{r.categoryLabel ?? "No category"}</span>
+              <span className="hidden w-36 shrink-0 truncate text-xs text-muted-foreground @3xl:block">{r.cardLabel ?? (r.paidWith === "OWN_CARD" ? "Personal card" : "")}</span>
               {r.noReceipt && <Pill dot="waiting">No receipt</Pill>}
               <Pill dot={pill.tone}>{pill.label}</Pill>
               <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">

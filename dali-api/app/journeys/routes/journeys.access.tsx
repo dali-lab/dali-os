@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { data, redirect } from "react-router";
 import type { Route } from "./+types/journeys.access";
@@ -16,7 +17,13 @@ import type { JourneyRole } from "~/journeys/lib/types";
 
 export const meta: Route.MetaFunction = ({ data }) => [{ title: `Access · ${data?.entry.title || "Journey"} · DALI OS` }];
 
-export const handle = { hideBreadcrumbs: true };
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.journeys,
+    { label: (data as { entry?: { title?: string } }).entry?.title || "Journey" },
+    { label: "Access" },
+  ],
+};
 
 // Access is per journey: AccessDialog loads this with ?journey=<id>. Opening the
 // URL directly shows the same panel as a page.

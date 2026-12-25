@@ -2,7 +2,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
-import { ArrowUpRight, Home } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { Route } from "./+types/partner.home";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadPartnerHome } from "~/partners/lib/partner-home.server";
@@ -19,7 +19,7 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 export const handle = {
-  breadcrumbTrail: () => [{ label: "Home", icon: <Home className="size-icon-sm" /> }],
+  breadcrumbTrail: () => [{ label: "Home" }],
 };
 
 // The DALI Lab's public partners page, linked from the portal home so a

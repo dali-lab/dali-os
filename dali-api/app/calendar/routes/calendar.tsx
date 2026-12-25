@@ -70,6 +70,8 @@ export const handle = {
   flushPane: true,
 };
 
+export const meta: Route.MetaFunction = () => [{ title: "Calendar · DALI OS" }];
+
 export async function loader({ request }: Route.LoaderArgs) { return loadCalendarData(request); }
 
 export async function action({ request }: Route.ActionArgs) { return submitCalendarAction(request); }
@@ -343,7 +345,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     const ok = await confirm({
       title: "Change event time?",
       description: `${e.title || "Untitled event"} will move to ${dateLabel}, ${formatHourMinute(startHour)} to ${formatHourMinute(endHour)}.`,
-      confirmLabel: "Change time",
+      confirmLabel: "Change",
     });
     if (!ok) {
       hold();

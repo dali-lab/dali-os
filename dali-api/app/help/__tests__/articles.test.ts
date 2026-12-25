@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
@@ -7,6 +8,7 @@ import routes from "~/routes";
 import { FEATURE_FLAGS } from "~/lib/feature-flags";
 import { STARTER_QUESTIONS_MAX, STARTER_QUESTIONS_MIN } from "~/lib/starter-questions";
 import { helpArticles } from "../library.server";
+import { ABOUT_ANOTHER_APP, BOLD_NOT_A_LABEL } from "./bold-not-a-label";
 
 function routePaths(entries: RouteConfigEntry[], prefix = ""): string[] {
   return entries.flatMap((r) => {
@@ -57,4 +59,27 @@ describe("help articles", () => {
     expect(a.title).toMatch(/^[A-Z0-9⌘]/);
     expect(a.body).not.toMatch(/^# /m);
   });
+
+  it("bold only labels that are on screen, so an article never names a button that is gone", () => {
+    const source = globSync("app/**/*.{ts,tsx}")
+      .filter((f) => !/__tests__|\.test\.|\.server\.|generated|^app\/(help|docs|mcp)\//.test(f))
+      .map((f) => readFileSync(f, "utf8"))
+      .join("\n")
+      .replace(/^\s*(?:import |export .* from |\/\/|\*|\/\*).*$/gm, "")
+      .replace(/&amp;/g, "&")
+      .replace(/&apos;|&rsquo;/g, "'")
+      .replace(/[^\x00-\xff]/g, (c) => (c === "’" ? "'" : "?"));
+    const bold = articles
+      .filter((a) => !ABOUT_ANOTHER_APP.has(a.slug))
+      .flatMap((a) =>
+        [...a.body.matchAll(/\*\*([^*]+)\*\*/g)]
+          .flatMap(([, text]) => text.replace(/\n/g, " ").split(/\s*>\s*/))
+          .map((text) => ({ slug: a.slug, label: text.replace(/[.,:]$/, "").trim() })),
+      );
+    const onScreen = new Map<string, boolean>();
+    for (const { label } of bold)
+      if (!onScreen.has(label)) onScreen.set(label, source.includes(label.replace(/[^\x00-\xff]/g, (c) => (c === "’" ? "'" : "?"))));
+    const gone = bold.filter(({ slug, label }) => !onScreen.get(label) && !BOLD_NOT_A_LABEL[slug]?.includes(label));
+    expect(gone).toEqual([]);
+  }, 60_000);
 });

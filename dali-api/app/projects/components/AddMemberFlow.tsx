@@ -238,7 +238,7 @@ export function AddMemberFlow({
                 autoFocus
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search members by name or email…"
+                placeholder="Search members by name or email"
                 aria-label="Search members"
                 containerClassName="border-b border-border px-1 pb-2"
               />

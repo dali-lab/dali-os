@@ -76,8 +76,8 @@ function LinkRow({
         </Link>
         <p className="truncate text-sm text-muted-foreground">{kindSummary(link)}</p>
       </div>
-      <span className="hidden w-40 shrink-0 text-sm text-muted-foreground md:block">{AUDIENCE_LABEL[link.audience]}</span>
-      <span className="hidden w-28 shrink-0 text-sm text-foreground sm:block">
+      <span className="hidden w-40 shrink-0 text-sm text-muted-foreground @3xl:block">{AUDIENCE_LABEL[link.audience]}</span>
+      <span className="hidden w-28 shrink-0 text-sm text-foreground @xl:block">
         {paused ? <Pill>Paused</Pill> : upcomingLabel(link.upcomingCount)}
       </span>
       {paused ? (
@@ -143,11 +143,11 @@ export function BookedList({
           {filterTitle ? "Nobody has booked this link yet." : "Nobody has booked time with you in the next 7 days."}
         </p>
       ) : (
-        <ul className={ROWS_CLASS}>
+        <ul className={cn(ROWS_CLASS, "@container")}>
           {rows.map((row) => (
             <li
               key={row.key}
-              className={cn(ROW_CLASS, "grid grid-cols-[6rem_5rem_1fr_auto] items-center gap-x-4 md:grid-cols-[7rem_6rem_1fr_12rem_3rem]")}
+              className={cn(ROW_CLASS, "grid grid-cols-[6rem_5rem_1fr_auto] items-center gap-x-4 @3xl:grid-cols-[7rem_6rem_1fr_12rem_3rem]")}
             >
               <span className="font-semibold text-foreground">{bookingDate(row, timezone)}</span>
               <span className="text-foreground">{bookingTime(row, timezone)}</span>
@@ -160,7 +160,7 @@ export function BookedList({
                   </>
                 )}
               </span>
-              <span className="hidden truncate text-muted-foreground md:block">{row.linkTitle}</span>
+              <span className="hidden truncate text-muted-foreground @3xl:block">{row.linkTitle}</span>
               {row.meetingId ? (
                 <Link to={`/calendar/meeting/${row.meetingId}`} className="text-right font-semibold text-os-accent-ink hover:underline">
                   Open
@@ -221,7 +221,7 @@ export function BookingLinksPage({ data }: { data: BookingLinksPageData }) {
   const rows = groupBookings(data.bookings, data.links);
 
   return (
-    <div className="flex w-full flex-col gap-8 px-4 py-6 md:px-6">
+    <div className="flex w-full flex-col gap-8">
       <PageTitle hidden>Booking links</PageTitle>
       <BookingPageBar url={data.bookingPageUrl} onCopy={() => actions.copyLink(data.bookingPageUrl)} />
       {data.links.length === 0 ? (
@@ -233,7 +233,7 @@ export function BookingLinksPage({ data }: { data: BookingLinksPageData }) {
               <h2 className={chrome.heading}>Links</h2>
               <span className="text-sm text-os-muted">{data.links.length}</span>
             </div>
-            <ul className={cn(chrome.panel, "overflow-hidden")}>
+            <ul className={cn(chrome.panel, "@container overflow-hidden")}>
               {data.links.map((link) => (
                 <LinkRow key={link.id} link={link} actions={actions} />
               ))}

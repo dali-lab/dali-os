@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { Calendar, ChevronDown, ChevronRight, GraduationCap, User, X } from "lucide-react";
@@ -186,7 +187,7 @@ function NewTaskForm() {
   );
 
   const requestClose = useCallback(async () => {
-    if (isDirty(form) && !(await dialog.confirm({ title: "Discard this task?", confirmLabel: "Discard", tone: "destructive" }))) return;
+    if (isDirty(form) && !(await dialog.confirm({ title: `Discard ${quoted(form.title, "this task")}?`, confirmLabel: "Discard", tone: "destructive" }))) return;
     close();
   }, [form, dialog, close]);
 

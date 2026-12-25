@@ -40,7 +40,7 @@ async function sendWithTitle() {
   });
   await click(byText("Send now")[0]);
   await flush();
-  await click(byText("Send now").at(-1)!);
+  await click(byText("Send").at(-1)!);
   await flush();
 }
 

@@ -89,7 +89,7 @@ export function TermFormSettingsView(props: TermFormSettingsProps) {
     const ok = await confirm({
       title: `Undo opening ${slotLabel}?`,
       description: undoOpeningDescription(binding.formName),
-      confirmLabel: "Undo opening",
+      confirmLabel: "Undo",
       tone: "destructive",
     });
     if (!ok) return;

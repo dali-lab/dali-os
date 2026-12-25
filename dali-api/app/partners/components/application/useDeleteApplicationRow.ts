@@ -22,7 +22,7 @@ export function useDeleteApplicationRow({
       title: `Delete “${title}”?`,
       description:
         "This removes the application from the pipeline for good, along with its meetings, notes and activity. Use Reject instead if the partner applied and was turned down.",
-      confirmLabel: "Delete application",
+      confirmLabel: "Delete",
       tone: "destructive",
       onConfirm: async () => {
         const result = await postPartnerApplicationIntent(id, "delete");

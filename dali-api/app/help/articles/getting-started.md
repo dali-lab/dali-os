@@ -33,7 +33,7 @@ The sidebar has the same pieces on every page, top to bottom:
 The section switcher shows only the sections your roles allow.
 
 - **Lab**: **Projects**, **People**, **Groups** (Core, admins and instructors), **Mentorship** (mentors and Core), **Attendance**, and **Paperwork** (expenses, partner referrals and other lab tasks).
-- **Education**: **Hub**, **Offerings**, and **CE Compliance** (Core only).
+- **Education**: **Hub**, **Offerings**, and **CE compliance** (Core only).
 - **Core**: staffing, partners, payroll and the other lab processes. Only Core sees it.
 - **Hiring**: applications and reviews. Core, admins and domain leads always see it. Other members see it only while they review or interview on a cycle that is open right now.
 - **Admin**: members, roles and system settings. Only Core sees it.

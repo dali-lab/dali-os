@@ -253,7 +253,7 @@ export function ExtensionSection({
               title: "Remove the deadline extension?",
               description:
                 "The cycle goes back to its original close time. If that time has passed, applications close immediately.",
-              confirmLabel: "Remove extension",
+              confirmLabel: "Remove",
               tone: "destructive",
             })}
           >

@@ -1,4 +1,6 @@
-import { FilterBar } from "~/components/FilterBar";
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { matchesRenewalQuery } from "../lib/partner-renewals";
 import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -27,7 +29,7 @@ import {
   setTermPi,
 } from "../lib/partner-renewals.server";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/renewals"), areaSubnav: true };
 
 export const meta: Route.MetaFunction = () => [{ title: "Partner renewals · DALI OS" }];
 
@@ -182,6 +184,7 @@ export default function PartnersRenewals() {
         }
         search={{ value: query, onChange: setQuery, placeholder: "Search renewals" }}
         columns={[]}
+        count={cards.length > 0 && filterCountText(cards.filter((c) => matchesRenewalQuery(c, query)).length, cards.length, ["project", "projects"])}
       />
       {!picked || !decisionTerm ? (
         <p className="text-sm text-muted-foreground">
@@ -194,6 +197,7 @@ export default function PartnersRenewals() {
           key={picked.id}
           cards={cards}
           query={query}
+          onClearSearch={() => setQuery("")}
           lastTermCode={picked.code}
           decisionTerm={decisionTerm}
           termOptions={terms.filter((t) => t.sortKey >= decisionTerm.sortKey).map((t) => ({ id: t.id, code: t.code }))}

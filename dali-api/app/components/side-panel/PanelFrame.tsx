@@ -54,6 +54,17 @@ export type PanelCrumb = { id: string; label: string; color?: string; onSelect?:
 
 export type PanelNav = { prev?: () => void; next?: () => void; position?: string };
 
+/** Previous, next and "2 of 9" for a record among the ones its list shows. */
+export function panelNav(ids: readonly string[], id: string, open: (id: string) => void): PanelNav | undefined {
+  const at = ids.indexOf(id);
+  if (at < 0) return undefined;
+  return {
+    position: `${at + 1} of ${ids.length}`,
+    prev: at > 0 ? () => open(ids[at - 1]!) : undefined,
+    next: at < ids.length - 1 ? () => open(ids[at + 1]!) : undefined,
+  };
+}
+
 export type PanelFrameProps = {
   panel: RecordSidePanel;
   title: string;

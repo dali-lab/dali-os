@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { type CSSProperties, type ReactNode, useState } from 'react'
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Form, useLoaderData } from 'react-router'
@@ -154,7 +155,7 @@ export function RubricDetail() {
     const idx = criteria.findIndex((c) => c.key === key)
     if (idx === -1) return
     const ok = await dialog.confirm({
-      title: 'Remove this criterion?',
+      title: `Remove ${quoted(criteria[idx].label, "this criterion")}?`,
       description:
         'It disappears for everyone editing this rubric. Scores already given against it in past reviews are kept.',
       confirmLabel: 'Remove',

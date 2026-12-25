@@ -10,7 +10,7 @@ const SLOT = "project-bids" as const;
 
 export const handle = coreHandle(SLOT);
 
-export const meta: Route.MetaFunction = () => [{ title: "Project Bids · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Project bids · DALI OS" }];
 
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
   return skipClientOnlySearchChange(args, ["term"]);
@@ -28,5 +28,5 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function ProjectBidsDatabase() {
   const data = useLoaderData<typeof loader>();
-  return <StaffingBoardPage data={data} slot={SLOT} label="Project Bids" emptyLabel="bid" />;
+  return <StaffingBoardPage data={data} slot={SLOT} label="Project bids" emptyLabel="bid" />;
 }

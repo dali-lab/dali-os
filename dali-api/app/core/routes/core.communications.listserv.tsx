@@ -20,7 +20,7 @@ import {
 } from "~/core/lib/listserv.server";
 import { ListservPage } from "~/core/components/listserv/ListservPage";
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle("listserv");
 
 export const meta: Route.MetaFunction = () => [{ title: "Listserv · Core · DALI OS" }];
 

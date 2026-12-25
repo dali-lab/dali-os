@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
@@ -158,7 +159,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
                   {a.dueAt && <span className="text-os-muted"> · due {fmt(a.dueAt, DAY)}</span>}
                 </div>
               )}
-              <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} />}</div>
+              <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} title={a.title} />}</div>
             </li>
           ))}
         </ul>
@@ -247,7 +248,7 @@ export function AttachFormField({
   );
 }
 
-function CancelScheduled({ id }: { id: string }) {
+function CancelScheduled({ id, title }: { id: string; title: string }) {
   const fetcher = useFetcher();
   const os = useOsChrome();
   const confirmSubmit = useConfirmSubmit();
@@ -255,7 +256,7 @@ function CancelScheduled({ id }: { id: string }) {
     <fetcher.Form
       method="post"
       onSubmit={confirmSubmit({
-        title: "Cancel this scheduled announcement?",
+        title: `Cancel ${quoted(title, "this announcement")}?`,
         description: "It won't send. You'd need to write and schedule it again.",
         confirmLabel: "Cancel announcement",
         cancelLabel: "Keep it scheduled",
@@ -353,7 +354,7 @@ export function Composer({
       description: sendLater
         ? "It goes out in the app, by email and Slack DM at the time you picked."
         : "It goes out now in the app, by email and Slack DM. You can't take it back.",
-      confirmLabel: sendLater ? "Schedule" : "Send now",
+      confirmLabel: sendLater ? "Schedule" : "Send",
     });
     if (!ok) return;
 

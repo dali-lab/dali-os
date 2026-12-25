@@ -1,3 +1,5 @@
+import { quoted } from "~/lib/confirm-copy";
+import { LISTS } from "~/lib/page-trails";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { Button } from "~/components/ui/Button";
@@ -38,6 +40,13 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { TextArea } from "~/components/ui/TextArea";
 import { CoinBadge } from "~/components/alumni-game/CoinBadge";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.stories,
+    { label: (data as { post?: { title?: string } }).post?.title || "Untitled" },
+  ],
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "Write · DALI OS" }];
 
@@ -226,7 +235,7 @@ export default function BlogWritePage() {
 
   async function remove() {
     const ok = await dialog.confirm({
-      title: "Delete this post?",
+      title: `Delete ${quoted(post.title, "this post")}?`,
       description:
         post.isPublic && post.status === "published" ? "It also comes off the DALI website." : undefined,
       confirmLabel: "Delete",
@@ -238,7 +247,7 @@ export default function BlogWritePage() {
   async function changePublished() {
     if (post.status === "published") {
       const ok = await dialog.confirm({
-        title: "Unpublish this post?",
+        title: `Unpublish ${quoted(post.title, "this post")}?`,
         description: `It goes back to a draft and comes off ${post.isPublic ? "Stories and the DALI website" : "Stories"}. You can publish it again.`,
         confirmLabel: "Unpublish",
       });

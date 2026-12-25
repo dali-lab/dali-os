@@ -351,7 +351,7 @@ export default function CECompliance() {
               onSubmit={confirmSubmit({
                 title: `Remind ${toRemind} member${toRemind === 1 ? "" : "s"}?`,
                 description: `${remindDescription}. Each gets an in-app nudge about their next step, and an email if their settings allow it.`,
-                confirmLabel: "Send reminders",
+                confirmLabel: "Send",
               })}
             >
               <input type="hidden" name="intent" value="remind-non-compliant" />
@@ -403,7 +403,7 @@ export default function CECompliance() {
                   <tr key={r.userId}>
                     <td>
                       <span className="flex items-center gap-3">
-                        <Avatar name={r.name} photoUrl={r.photoUrl} size="compact" />
+                        <Avatar name={r.name} photoUrl={r.photoUrl} size="sm" />
                         <span className="font-medium text-foreground">{r.name}</span>
                       </span>
                     </td>

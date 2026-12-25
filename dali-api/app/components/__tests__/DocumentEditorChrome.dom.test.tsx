@@ -223,6 +223,8 @@ describe("DocumentEditor page bar slots", () => {
     await mount("pageBar", { belowTitle: createElement("div", { "data-testid": "below-title" }) });
     const slot = container.querySelector("[data-testid=below-title]")!;
     const title = container.querySelector("[aria-label='Document title']")!;
+    expect(title.closest("h1")).not.toBeNull();
+    expect(title.tagName).not.toBe("H1");
     expect(slot).not.toBeNull();
     expect(title.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

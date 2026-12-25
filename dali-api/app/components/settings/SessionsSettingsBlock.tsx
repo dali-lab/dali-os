@@ -43,7 +43,7 @@ export function SignOutOthersButton({
         title: `Sign out ${others} other ${others === 1 ? "session" : "sessions"}?`,
         description:
           "Every device except this one will need to sign in again, including the desktop app and connected apps.",
-        confirmLabel: "Sign out others",
+        confirmLabel: "Sign out",
         tone: "destructive",
       })}
     >

@@ -34,7 +34,10 @@ import { getCollabToken } from "~/lib/collab-token.server";
 import { signingDraftName } from "~/collab/roomName";
 import { readDocAsBlocks } from "~/collab/read";
 
-export const handle = coreHandle("agreements");
+export const handle = coreHandle(
+  "agreements",
+  (data) => (data as { document?: { name?: string } } | undefined)?.document?.name,
+);
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = (data as { document?: { name?: string } } | undefined)?.document?.name;

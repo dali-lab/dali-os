@@ -55,7 +55,7 @@ export function JourneyRowActions({
               const ok = await dialog.confirm({
                 title: `Delete ${title}?`,
                 description: "It disappears for everyone, along with learners' progress.",
-                confirmLabel: "Delete journey",
+                confirmLabel: "Delete",
                 tone: "destructive",
               });
               if (ok) submit({ intent: "delete" });
