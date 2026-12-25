@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calendarAccess, calendarLinkErrorMessage, visibleLayers } from "~/calendar/lib/calendar-access";
-import { DEFAULT_LAYER_VISIBILITY } from "~/calendar/lib/layers";
+import { calendarAccess, calendarLinkErrorMessage, calendarTab } from "~/calendar/lib/calendar-access";
 import type { RoleInstance } from "~/lib/roles";
 
 const role = { assignmentType: "Instructor", roleRefId: "r1", label: "Instructor" } as unknown as RoleInstance;
@@ -19,15 +18,15 @@ describe("calendarAccess", () => {
   });
 });
 
-describe("visibleLayers", () => {
-  const logged = { ...DEFAULT_LAYER_VISIBILITY, logged: true };
-
-  it("turns off a saved timesheet layer for someone who can't log time", () => {
-    expect(visibleLayers(logged, { canBookRooms: false, canLogTime: false }).logged).toBe(false);
+describe("calendarTab", () => {
+  it("opens the timesheet from its address, only for someone who can log time", () => {
+    expect(calendarTab("timesheet", { canBookRooms: true, canLogTime: true })).toBe("timesheet");
+    expect(calendarTab("timesheet", { canBookRooms: false, canLogTime: false })).toBe("calendar");
   });
 
-  it("leaves the saved layers alone for someone who can log time", () => {
-    expect(visibleLayers(logged, { canBookRooms: true, canLogTime: true })).toBe(logged);
+  it("opens the calendar for no tab or an unknown one", () => {
+    expect(calendarTab(null, { canBookRooms: true, canLogTime: true })).toBe("calendar");
+    expect(calendarTab("schedule", { canBookRooms: true, canLogTime: true })).toBe("calendar");
   });
 });
 

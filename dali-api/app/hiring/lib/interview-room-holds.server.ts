@@ -12,6 +12,7 @@
 // to reject or to evict them.
 
 import { prisma } from "~/lib/db.server";
+import { ROOMS_PATH } from "~/rooms/lib/paths";
 import { withEvents } from "~/lib/events/emit.server";
 import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { rruleUntilBasic } from "~/calendar/lib/meeting-occurrences";
@@ -196,7 +197,7 @@ export async function applyRoomHolds(input: {
               userId: item.organizer.id,
               itemTitle: item.title,
               itemDetail: `${conflict.roomName} on ${formatHoldWhen(item.start, conflict.timezone)} is held for ${name} interviews.`,
-              link: item.kind === "booking" ? "/rooms" : `/calendar?meeting=${item.id}`,
+              link: item.kind === "booking" ? ROOMS_PATH : `/calendar?meeting=${item.id}`,
             });
           }
         }

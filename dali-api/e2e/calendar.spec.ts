@@ -62,17 +62,17 @@ test.describe('meeting with a guest and a room', () => {
 
   test('the meeting holds the room on the Rooms timeline', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: GUEST.email });
-    await page.goto(`/rooms?date=${day}`);
+    await page.goto(`/calendar/rooms?date=${day}`);
     await expect(page.getByRole('button', { name: new RegExp(`^${title}, .*${ORGANIZER.name}$`) })).toBeVisible();
   });
 
   test('a booking that overlaps the meeting is refused, a free time is booked', async ({ page, loginAs }) => {
     const bookTitle = `Pairing ${suffix}`;
     await loginAs({ daliEmail: GUEST.email });
-    await page.goto(`/rooms?date=${day}`);
+    await page.goto(`/calendar/rooms?date=${day}`);
 
     const book = async (from: string, to: string) => {
-      await page.getByRole('button', { name: 'Book', exact: true }).click();
+      await page.getByRole('button', { name: 'Book room' }).click();
       const dialog = page.getByRole('dialog');
       const starts = dialog.getByRole('combobox', { name: 'Starts' });
       const ends = dialog.getByRole('combobox', { name: 'Ends' });
@@ -153,7 +153,7 @@ test.describe('timesheet', () => {
   test('logging hours shows them in the timesheet after a reload', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: ORGANIZER.email });
     await page.goto(`/calendar?anchor=${day}`);
-    await page.getByRole('radio', { name: 'Timesheet' }).click();
+    await page.getByRole('link', { name: 'Timesheet' }).click();
     await page.getByRole('button', { name: 'Log hours' }).click();
     const dialog = page.getByRole('dialog', { name: 'New timesheet entry' });
     await dialog.getByPlaceholder('What did you work on?').fill(note);
@@ -168,7 +168,6 @@ test.describe('timesheet', () => {
     expect(added.ok(), added.url()).toBe(true);
 
     await page.reload();
-    await page.getByRole('radio', { name: 'Timesheet' }).click();
     await page.getByLabel('Hours totalled over').getByRole('radio', { name: 'Week' }).click();
     await expect(page.getByText(note)).toBeVisible();
     await expect(page.getByText('Total').locator('..')).toContainText('1.0h');

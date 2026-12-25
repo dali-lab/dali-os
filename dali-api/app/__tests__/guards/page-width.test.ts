@@ -7,7 +7,6 @@ const APP = resolve(__dirname, "../..");
 
 // A chrome with its own frame, a certificate, a dialog-like editor column, and the agenda.
 const OWN_COLUMN = [
-  "calendar/components/AgendaView.tsx",
   "components/InstructorChrome.tsx",
   "education/routes/certificates.$certificateId.tsx",
   "hiring/components/RubricDetail.tsx",

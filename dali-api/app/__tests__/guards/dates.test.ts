@@ -22,7 +22,6 @@ describe("dates on a page", () => {
       "components/slides/live/PresenterView.tsx",
       "education/components/manage/CurriculumJourneyPanel.tsx",
       "hiring/components/lead-cycle/InterviewCoverage.tsx",
-      "rooms/routes/rooms.tsx",
       "routes/stories.tsx",
       "signing/routes/core.agreements.$id.tsx",
     ]);

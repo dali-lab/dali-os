@@ -10,6 +10,7 @@ import {
   formatDualTime,
   formatInstantWithZoneLabel,
   zonedDateTimeLocalToUtc,
+  zoneName,
   zonesKeepSameTime,
   shouldOfferZoneChange,
 } from "~/lib/timezone";
@@ -265,5 +266,15 @@ describe("shouldOfferZoneChange", () => {
     expect(
       shouldOfferZoneChange("America/Chicago", "America/New_York", "Europe/London", WINTER),
     ).toBe(true);
+  });
+});
+
+describe("zoneName", () => {
+  it("names the zone for a sentence, whatever the season", () => {
+    expect(zoneName("America/New_York")).toBe("Eastern time");
+  });
+
+  it("falls back to the zone itself where it has no name", () => {
+    expect(zoneName("UTC")).toBe("UTC");
   });
 });

@@ -8,6 +8,7 @@ export default [
     route("profile", "routes/profile.tsx"),
     route("onboarding", "routes/onboarding.tsx"),
     route("calendar", "calendar/routes/calendar.tsx"),
+    route("calendar/rooms", "rooms/routes/rooms.tsx"),
     route("calendar/booking-links", "booking/routes/calendar.booking-links.tsx"),
     route("calendar/booking-links/new", "booking/routes/calendar.booking-links.new.tsx"),
     route("calendar/booking-links/:id", "booking/routes/calendar.booking-links.$id.tsx"),
@@ -20,7 +21,7 @@ export default [
     // Organizer/Core scan station: scan members' wallet passes to mark them
     // present (the inverse of self-check-in).
     route("calendar/scan/:meetingId", "calendar/routes/calendar.scan.$meetingId.tsx"),
-    // My Tasks surface: Open tasks + browsable notification history.
+    // My tasks surface: Open tasks + browsable notification history.
     route("notifications", "routes/notifications.tsx"),
     // Lab-wide attendance: every meeting/event the viewer is invited to, with its
     // roster. Lives under General; replaced the retired Core-only overview.
@@ -124,7 +125,6 @@ export default [
     route("core/access", "core/routes/core.access.tsx"),
     route("core/drive-folders", "core/routes/core.drive-folders.tsx"),
     route("core/slack", "core/routes/core.slack.tsx"),
-    route("rooms", "rooms/routes/rooms.tsx"),
     route("core/communications", "core/routes/core.communications.tsx", [
       index("core/routes/core.communications._index.tsx"),
       route("announcements", "core/routes/core.communications.announcements.tsx"),

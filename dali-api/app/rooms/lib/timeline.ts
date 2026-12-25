@@ -54,10 +54,6 @@ export function hhmm(d: Date) {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function timeLabel(iso: string) {
-  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
-
 /** `start`, or the next bookable tick when it has already passed. */
 export function notInPast(start: Date, now: Date) {
   if (start.getTime() >= now.getTime()) return start;

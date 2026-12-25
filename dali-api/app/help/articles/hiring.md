@@ -55,7 +55,7 @@ Interviews are booked by applicants from open time on interviewers' DALI OS cale
 - When you finish, choose a **Recommendation** and click **Mark complete**. It is one recommendation for both interviewers, and either of you can complete it. Only Core sees **Reopen** on a completed interview; ask Core if it needs changing.
 - If you can't make a slot, click **Mark unavailable** on the card. The system looks for a replacement. If none is free, you are asked to contact the hiring lead.
 
-In-person interviews happen in rooms. A cycle can hold its interview rooms so nobody else books them during interview hours; those holds show up as bookings in [Rooms](/rooms).
+In-person interviews happen in rooms. A cycle can hold its interview rooms so nobody else books them during interview hours; those holds show up as bookings in [Rooms](/calendar/rooms).
 
 ## Deliberations
 

@@ -84,7 +84,7 @@ describe("page trails", () => {
 
   it("writes every crumb in sentence case", () => {
     const words = Object.values(TRAILS).flatMap((t) => t.replace(/\{\w+\}/g, "x").split(" / "));
-    const titled = words.filter((w) => w !== "My Tasks" && /^\w+ (?:\w+ )*[A-Z][a-z]/.test(w));
+    const titled = words.filter((w) => w !== "My tasks" && /^\w+ (?:\w+ )*[A-Z][a-z]/.test(w));
     expect([...new Set(titled)]).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ const CASES: Case[] = [
   ["/admin/activities", "/admin/onboarding", 301],
   ["/admin/activities/abc123?tab=x", "/admin/onboarding/abc123?tab=x", 301],
   ["/core/rooms?room=1", "/admin/rooms?room=1", 301],
+  ["/rooms?date=2026-12-30", "/calendar/rooms?date=2026-12-30", 301],
 
   ["/hiring/emails?x=1", "/core/communications/email", 302],
   ["/hiring/emails/t1", "/core/communications/email", 302],

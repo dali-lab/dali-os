@@ -211,7 +211,7 @@ describe("pageBarCrumbs under Paperwork", () => {
 describe("fallbackPageLabel", () => {
   it("names the destinations and home", () => {
     expect(fallbackPageLabel("/calendar?view=week")).toBe("Calendar");
-    expect(fallbackPageLabel("/rooms")).toBe("Calendar");
+    expect(fallbackPageLabel("/calendar/rooms")).toBe("Calendar");
     expect(fallbackPageLabel("/")).toBe("Home");
   });
 
