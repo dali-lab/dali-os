@@ -24,7 +24,7 @@ async function pick(row: string) {
     { path: "/", Component: () => <ToastProvider><DialogProvider><ul><ItemRow item={item} choices={{ members: [], groups: [], projects: [] }} send={send} /></ul></DialogProvider></ToastProvider> },
   ]);
   const { container } = renderDom(<Stub />);
-  await act(async () => container.querySelector<HTMLElement>('[aria-label="More"]')!.click());
+  await act(async () => container.querySelector<HTMLElement>('[aria-label="Actions for this item"]')!.click());
   await act(async () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((r) => r.textContent === row)!.click());
 }
 

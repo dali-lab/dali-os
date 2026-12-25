@@ -387,7 +387,7 @@ export default function PartnerContactDetail() {
               <Link
                 key={m.id}
                 to={`/core/partners/orgs/${m.org.id}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-well px-3 py-[5px] text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground hover:underline"
               >
                 <Building2 className="size-icon-sm text-muted-foreground" aria-hidden />
                 {m.org.name}

@@ -2,6 +2,7 @@
 // creates a new one (name + mechanic + term; the window defaults and is refined
 // on the detail page). Distinct from the audit log.
 
+import { StatusTag } from "~/components/ui/Pill";
 import { termChoices } from "~/lib/terms.shared";
 import { formatDateShort, formatDateRange } from "~/lib/display";
 import { useEffect, useState } from "react";
@@ -9,7 +10,6 @@ import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } fro
 import { Copy, Pencil, Plus } from "lucide-react";
 import type { Route } from "./+types/admin.activities";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, type Tone } from "~/admin/components/console-ui";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { Modal, ModalCancel } from "~/components/Modal";
@@ -87,12 +87,6 @@ export async function action({ request }: Route.ActionArgs) {
   );
   return redirect(`/admin/onboarding/${created.id}`);
 }
-
-const STATUS_TONE: Record<string, Tone> = {
-  Draft: "idle",
-  Published: "ok",
-  Archived: "idle",
-};
 
 function formatDate(d: string | Date | null): string {
   return d ? formatDateShort(d) : "—";
@@ -194,7 +188,7 @@ export default function AdminActivities() {
                 <Link to={`/admin/onboarding/${a.id}`} className="group min-w-0">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-foreground group-hover:text-os-accent-ink">{a.name}</span>
-                    <Pill tone={STATUS_TONE[a.status] ?? "idle"}>{a.status === "Published" ? "Live" : a.status}</Pill>
+                    <StatusTag word={a.status === "Published" ? "Live" : a.status === "Archived" ? "Archived" : "Draft"} />
                   </span>
                   <span className="mt-0.5 block text-sm text-muted-foreground">
                     {activityKindLabel(a.kind)} · {a.startsAt && a.endsAt ? formatDateRange(a.startsAt, a.endsAt) : `${formatDate(a.startsAt)} to ${formatDate(a.endsAt)}`}

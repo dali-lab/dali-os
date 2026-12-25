@@ -37,7 +37,7 @@ function TeamTermGroup({
         {team.members.map((m) => (
           <div
             key={m.assignmentId}
-            className="flex items-center gap-3 rounded-os-item bg-muted/40 p-3"
+            className="flex items-center gap-3 rounded-os-item bg-os-well p-3"
           >
             <Avatar photoUrl={m.photoUrl} name={m.name} size="sm" />
             <div className="min-w-0 flex-1">
@@ -98,7 +98,7 @@ export function PrincipalInvestigatorsSection({
       <h2 className={sectionTitle}>
         Principal Investigators
       </h2>
-      <div className="flex flex-col gap-2 rounded-os-card bg-muted/40 p-3">
+      <div className="flex flex-col gap-2 rounded-os-card bg-os-well p-3">
         {rows.map((t) => {
           const pi = pisByTerm[t.id] ?? null;
           const isCurrent = currentTermId !== null && t.id === currentTermId;

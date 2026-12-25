@@ -510,9 +510,9 @@ function DelibsCard({
           <GripVertical className="size-icon text-os-muted mt-0.5 flex-shrink-0" />
         )}
         <div className="flex-1 min-w-0">
-          <h4 className="font-bold text-foreground text-sm truncate">
+          <h3 className="font-bold text-foreground text-sm truncate">
             {da.application.user.firstName} {da.application.user.lastName}
-          </h4>
+          </h3>
           <div className="flex items-center gap-2 mt-1">
             {missingReviews ? (
               <Pill dot="waiting">{missingReviews}</Pill>

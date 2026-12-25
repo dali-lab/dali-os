@@ -113,7 +113,7 @@ export default function CycleConfidentialityPage() {
         <p className="text-muted-foreground">
           The hiring lead has not yet attached a confidentiality agreement to
           the {cycle.name} cycle. Until they do, sensitive cycle data is hidden
-          from everyone — please ask the hiring lead to bind one.
+          from everyone. Ask the hiring lead to attach one.
         </p>
         <Link
           to="/"
@@ -162,9 +162,9 @@ export default function CycleConfidentialityPage() {
         </PageTitle>
       </div>
       <p className="text-sm text-muted-foreground">
-        To view sensitive data for the <strong>{cycle.name}</strong> cycle —
-        submitted applications, reviews, scheduled interviews, interview notes,
-        and decisions — you must read and sign the agreement below. This applies
+        To view sensitive data for the <strong>{cycle.name}</strong> cycle
+        (submitted applications, reviews, scheduled interviews, interview notes
+        and decisions), you must read and sign the agreement below. This applies
         to everyone, including hiring leads and admins.
       </p>
 

@@ -120,7 +120,7 @@ test.describe('members, core and admin on a phone @mobile', () => {
       expect(assignedToBox.y).toBeGreaterThan(gripBox.y + gripBox.height - 1);
       const title = row.getByRole('textbox', { name: 'Title' });
       expect((await title.boundingBox())!.width).toBeGreaterThan(120);
-      await expectInViewport(page, row.getByRole('button', { name: 'More' }), 'row menu');
+      await expectInViewport(page, row.getByRole('button', { name: 'Actions for this item' }), 'row menu');
     });
   });
 

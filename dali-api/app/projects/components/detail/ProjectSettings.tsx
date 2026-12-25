@@ -120,7 +120,7 @@ export function DeleteProjectSection({
       </p>
 
       {blocked && (
-        <div className="mt-3 rounded-lg border border-border bg-muted/40 p-3">
+        <div className="mt-3 rounded-lg border border-border bg-os-well p-3">
           <p className="text-xs font-medium text-foreground">
             Still attached to this project:
           </p>

@@ -1,6 +1,6 @@
 import { cn } from "~/lib/cn";
 
-const FILL = { accent: "bg-os-accent-ink", success: "bg-os-green" } as const;
+const FILL = { accent: "bg-os-accent-ink", success: "bg-os-green", warning: "bg-os-amber", danger: "bg-destructive" } as const;
 
 export function ProgressBar({
   pct,

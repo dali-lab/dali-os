@@ -135,7 +135,7 @@ export default function MentorshipHub() {
     <main className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <PageTitle hidden>Mentorship</PageTitle>
-        <h3 className="text-lg font-medium text-foreground">{subtitle}</h3>
+        <h2 className="text-lg font-medium text-foreground">{subtitle}</h2>
       </header>
 
       {!data.grid.termSelected ? (

@@ -124,7 +124,7 @@ export function WeekFormsDialog({
           <section
             key={`${s.role}-${s.personId}`}
             aria-label={ROLE_FORM_LABEL[s.role]}
-            className="flex min-w-0 flex-col gap-3 rounded-xl bg-muted/40 p-4"
+            className="flex min-w-0 flex-col gap-3 rounded-xl bg-os-well p-4"
           >
             <header className="flex flex-col gap-0.5 border-b border-border pb-3">
               <span className="text-sm font-semibold text-foreground">{s.formName ?? ROLE_FORM_LABEL[s.role]}</span>

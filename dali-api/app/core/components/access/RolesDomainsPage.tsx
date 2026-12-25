@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { Layers, Shield } from "lucide-react";
@@ -70,6 +71,10 @@ export function RolesDomainsPage({ data }: { data: Data }) {
   const [domainParam, setDomainParam] = useSearchParamState("domain");
   const domainId = domainParam || null;
   const setDomainId = (id: string | null) => setDomainParam(id ?? "");
+  const clearFilters = () => {
+    setRole("all");
+    setDomainId(null);
+  };
   const panel = useRecordPanel("member");
   const [manageOpen, setManageOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);
@@ -181,10 +186,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
             onChange: setDomainId,
           }),
         ]}
-        onClearAll={() => {
-          setRole("all");
-          setDomainId(null);
-        }}
+        onClearAll={clearFilters}
         count={filterCountText(visible.length, data.members.length, ["person", "people"])}
       />
 
@@ -272,15 +274,9 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                 </td>
               </tr>
             ))}
-            {visible.length === 0 && (
-              <tr>
-                <td colSpan={5} className="text-center text-os-muted">
-                  No one matches these filters.
-                </td>
-              </tr>
-            )}
           </tbody>
         </Table>
+      {visible.length === 0 && <NoResults title="No one matches" onClear={clearFilters} />}
       <LoadMore {...pager} />
 
       {selected && <MemberAccessPanel

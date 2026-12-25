@@ -1,4 +1,4 @@
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { useMemo } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -49,7 +49,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate font-medium text-foreground">{row.title}</span>
                 {row.draft && (
-                  <Pill dot="unset">Draft</Pill>
+                  <StatusTag word="Draft" />
                 )}
               </span>
               <span className="truncate text-xs text-muted-foreground">{row.subtitle}</span>

@@ -1,10 +1,11 @@
+import { Pill } from "~/components/ui/Pill";
 import { quoted } from "~/lib/confirm-copy";
 import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Lock, Unlink } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -71,20 +72,13 @@ export function FormSettingsView({
             <span className={os.heading}>In use</span>
             <div className="flex items-center gap-1.5 flex-wrap text-xs">
               {usages.map((u) => {
-                const className =
-                  "inline-flex items-center px-2.5 py-1 rounded-full bg-os-accent-ink/15 text-os-accent-ink font-medium";
+                const key = `${u.kind}:${u.label}`;
                 return u.href ? (
-                  <Link
-                    key={`${u.kind}:${u.label}`}
-                    to={u.href}
-                    className={`${className} hover:bg-os-accent-ink/25 transition-colors`}
-                  >
+                  <Link key={key} to={u.href} className={buttonClasses("secondary", "sm")}>
                     {u.label}
                   </Link>
                 ) : (
-                  <span key={`${u.kind}:${u.label}`} className={className}>
-                    {u.label}
-                  </span>
+                  <Pill key={key}>{u.label}</Pill>
                 );
               })}
             </div>

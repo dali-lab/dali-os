@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -108,9 +108,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {webhook.name}
-            <Pill dot={webhook.disabled ? "unset" : "active"}>
-              {webhook.disabled ? "Turned off" : "Active"}
-            </Pill>
+            <StatusTag word={webhook.disabled ? "Turned off" : "Active"} />
           </span>
         }
         description={

@@ -167,7 +167,7 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
           required={tier !== "Cold"}
           hint={
             tier === "Cold"
-              ? "Optional — share what you know."
+              ? "Optional. Share what you know."
               : "Core will reach out here to coordinate."
           }
         >

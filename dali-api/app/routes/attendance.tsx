@@ -51,7 +51,7 @@ import {
   lockedLine,
   summaryLine,
 } from "~/components/meeting/attendance/attendance-copy";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export const UPCOMING_FOOTER = "Statuses show here once the meeting starts.";
 
@@ -397,14 +397,11 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
               </Link>
             )
           ) : (
-            <Link
+            <IconLink
               to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
-              className="p-1.5 rounded-md text-muted-foreground hover:text-[var(--area)] hover:bg-[color-mix(in_srgb,var(--area)_12%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label="Open meeting"
-              title="Open meeting"
-            >
-              <ClipboardCheck className="size-icon" />
-            </Link>
+              label="Open meeting"
+              icon={ClipboardCheck}
+            />
           )}
           {event.canEdit && (
             <Menu

@@ -1,3 +1,4 @@
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { useIsMobile } from '~/hooks/useIsMobile'
 import { termChoices } from "~/lib/terms.shared";
 import { buttonClasses } from "~/components/ui/Button";
@@ -1019,14 +1020,14 @@ export function FormBuilderTab({
           {editForm.type === 'file' && (
             <div className="col-span-2">
               <label className="block text-sm font-medium text-foreground/80 mb-2">
-                Accepted File Types
+                Accepted file types
               </label>
               <div className="flex flex-wrap gap-2 mb-3">
                 {ACCEPT_PRESETS.map(({ label, value }) => (
-                  <button
+                  <ToggleChip
                     key={value}
-                    type="button"
-                    onClick={() =>
+                    on={acceptPresets.has(value)}
+                    onToggle={() =>
                       setAcceptPresets((prev) => {
                         const next = new Set(prev)
                         if (next.has(value)) next.delete(value)
@@ -1034,14 +1035,9 @@ export function FormBuilderTab({
                         return next
                       })
                     }
-                    className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                      acceptPresets.has(value)
-                        ? 'bg-os-accent-ink/15 text-os-accent-ink border-os-accent-ink/30'
-                        : 'bg-os-well text-muted-foreground border-border hover:border-os-container-hi'
-                    }`}
                   >
                     {label}
-                  </button>
+                  </ToggleChip>
                 ))}
               </div>
               <TextInput

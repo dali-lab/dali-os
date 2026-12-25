@@ -47,7 +47,7 @@ export function RejectForm({
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
+    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-os-well p-3">
       <Field label="Reason">
         <Select
           value={rejectReason}

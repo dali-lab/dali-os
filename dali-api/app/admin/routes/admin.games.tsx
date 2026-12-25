@@ -1,10 +1,11 @@
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { formatDateShort } from "~/lib/display";
 import { GamesEmpty } from "~/admin/components/AdminEmptyStates";
 import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.games";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Figure, MiniBar, Sparkline } from "~/admin/components/console-ui";
+import { Figure, Sparkline } from "~/admin/components/console-ui";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
 import { loadPeopleById } from "~/admin/lib/people.server";
@@ -76,7 +77,7 @@ function Bars({ title, info, rows, total }: { title: string; info?: string; rows
         {rows.map((r) => (
           <li key={r.key} className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)_4.5rem] items-center gap-3 text-sm">
             <span className="truncate text-muted-foreground">{r.label}</span>
-            <MiniBar fraction={r.count / max} className="h-1.5" />
+            <ProgressBar pct={(r.count / max) * 100} label={r.label} />
             <span className="text-right text-foreground">
               {r.count.toLocaleString()}
               {total > 0 && (

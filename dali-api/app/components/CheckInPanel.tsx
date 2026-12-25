@@ -77,7 +77,7 @@ export function CheckInPanel({
   return (
     <div className="flex flex-col gap-3">
       {viewerInvited && (
-        <section className="rounded-os-card bg-muted/40 p-5 flex items-center justify-between gap-4">
+        <section className="rounded-os-card bg-os-well p-5 flex items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-foreground">Your check-in</h2>
             <p className="text-sm text-muted-foreground mt-1">
@@ -106,7 +106,7 @@ export function CheckInPanel({
         </section>
       )}
       {checkInUrl && checkInQrSvg && (
-        <section className="rounded-os-card bg-muted/40 p-5 flex flex-col gap-5 sm:flex-row sm:items-center">
+        <section className="rounded-os-card bg-os-well p-5 flex flex-col gap-5 sm:flex-row sm:items-center">
           <button
             type="button"
             onClick={() => setQrOpen(true)}

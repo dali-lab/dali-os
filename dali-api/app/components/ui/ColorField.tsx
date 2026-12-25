@@ -1,3 +1,4 @@
+import { fieldClass } from "~/components/ui/field-styles";
 import { useEffect, useState } from "react";
 import { Popover } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
@@ -84,7 +85,7 @@ function ColorPanel({ value, onChange, onDone }: { value: string; onChange: (hex
             if (e.key === "Enter") (e.preventDefault(), commit());
             else if (e.key === "Escape") setDraft(value);
           }}
-          className="min-w-0 flex-1 rounded-lg border border-border bg-transparent px-2 py-1 text-sm tabular-nums text-foreground focus:border-os-accent-ink focus:outline-none"
+          className={cn(fieldClass({ variant: "field", size: "sm" }), "min-w-0 flex-1 tabular-nums")}
         />
         <input
           type="color"

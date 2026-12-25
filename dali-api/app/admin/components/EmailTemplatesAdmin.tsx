@@ -317,14 +317,9 @@ function TemplatePanel({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-os-muted">Insert</span>
           {def.variables.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => insert(v)}
-              className="rounded-full bg-os-well px-2.5 py-1 font-mono text-xs text-os-accent-ink transition-colors hover:bg-muted"
-            >
+            <Button key={v} variant="secondary" size="sm" className="font-mono" onClick={() => insert(v)}>
               {`{{${v}}}`}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="text-xs text-os-muted">Leave both fields empty to turn this email off. Sends as {def.purpose}.</p>

@@ -1,3 +1,4 @@
+import { CyclePicker } from "~/components/TermPicker";
 import { LISTS } from "~/lib/page-trails";
 import { useCallback, useEffect, useRef } from "react";
 import { useFetcher, useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
@@ -13,7 +14,6 @@ import { Confetti } from "~/components/Confetti";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { buttonClasses } from "~/components/ui/Button";
 import { Notice } from "~/components/ui/Notice";
-import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { withdrawDomainApplication } from "~/hiring/lib/domain-withdraw.server";
@@ -323,11 +323,11 @@ export default function Portal() {
         edit={edit ? { label: edit.label, adds: edit.adds, href: applyHref } : null}
         picker={
           cycleChoices.length > 1 && (
-            <Select
-              ariaLabel="Cycle"
-              value={cycleId ?? ""}
+            <CyclePicker
+              fullNames
+              cycles={cycleChoices}
+              selected={cycleId ?? ""}
               onChange={(id) => setSearchParams({ cycle: id })}
-              options={cycleChoices.map((c) => ({ value: c.id, label: c.name }))}
             />
           )
         }

@@ -1,5 +1,5 @@
 import { useFetcher } from "react-router";
-import { Video } from "lucide-react";
+import { LoaderCircle, Video } from "lucide-react";
 import type { EventBlock } from "~/calendar/lib/types";
 
 export function AddGoogleMeetButton({
@@ -22,10 +22,14 @@ export function AddGoogleMeetButton({
         <input type="hidden" name="recurringEventId" value={target.recurringEventId ?? ""} />
         <input type="hidden" name="iCalUID" value={target.iCalUID ?? ""} />
         <input type="hidden" name="destination" value={`${target.linkId}:${target.calendarId}`} />
-        <button type="submit" disabled={busy} className={className}>
-          <Video className="size-icon shrink-0 text-muted-foreground" />
+        <button type="submit" disabled={busy} aria-busy={busy || undefined} className={className}>
+          {busy ? (
+            <LoaderCircle className="size-icon shrink-0 animate-spin text-muted-foreground" aria-hidden />
+          ) : (
+            <Video className="size-icon shrink-0 text-muted-foreground" aria-hidden />
+          )}
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="leading-5">{busy ? "Adding…" : "Add Google Meet"}</span>
+            <span className="leading-5">Add Google Meet</span>
             {target.recurringEventId && (
               <span className="text-xs font-normal leading-4 text-os-muted">Adds it to every event in the series</span>
             )}

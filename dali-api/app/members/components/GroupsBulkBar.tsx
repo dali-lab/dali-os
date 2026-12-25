@@ -9,9 +9,6 @@ import type { MemberCardData } from "~/members/components/GroupRoster";
 import { BulkModal } from "~/members/components/MembersBulkModals";
 import { useMemberListActions } from "~/members/components/useMemberListActions";
 
-const RAISED =
-  "bg-card shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_1px_3px_var(--color-os-shadow)] motion-safe:hover:-translate-y-px hover:shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_3px_8px_var(--color-os-shadow)] active:translate-y-0";
-
 export function GroupsBulkBar({
   groupCount,
   memberIds,
@@ -40,19 +37,19 @@ export function GroupsBulkBar({
         )}
         data-testid="groups-bulk-bar"
       >
-        <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground shadow-[inset_0_1px_2px_var(--color-os-shadow)]">
+        <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
           {groupCount} {groupCount === 1 ? "group" : "groups"} · {memberIds.length} {memberIds.length === 1 ? "person" : "people"}
         </span>
-        <Button variant="secondary" className={RAISED} disabled={empty} onClick={() => setEmailing(true)}>
+        <Button variant="secondary" disabledReason={empty && "Nobody is in these groups."} onClick={() => setEmailing(true)}>
           <Mail className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Email</span>
         </Button>
-        <Button variant="secondary" className={RAISED} disabled={empty} onClick={schedule}>
+        <Button variant="secondary" disabledReason={empty && "Nobody is in these groups."} onClick={schedule}>
           <CalendarPlus className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
         </Button>
-        <Button variant="secondary" className={RAISED} disabled={empty} onClick={() => void copyEmails()}>
+        <Button variant="secondary" disabledReason={empty && "Nobody is in these groups."} onClick={() => void copyEmails()}>
           <Copy className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
         </Button>
-        <Button variant="secondary" className={RAISED} disabled={empty} onClick={exportCsv}>
+        <Button variant="secondary" disabledReason={empty && "Nobody is in these groups."} onClick={exportCsv}>
           <Download className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
         </Button>
         <IconButton label="Clear selection" icon={X} tooltipSide="top" onClick={onClear} />

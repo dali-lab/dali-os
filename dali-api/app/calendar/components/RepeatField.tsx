@@ -285,7 +285,7 @@ export function RepeatField({
       />
 
       {value.freq !== "none" && (
-        <div className="mt-2 rounded-lg border border-border bg-muted/40 p-3">
+        <div className="mt-2 rounded-lg border border-border bg-os-well p-3">
           <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-2">
             <span className={RAIL_LABEL}>Every</span>
             <div className="flex items-center gap-2">

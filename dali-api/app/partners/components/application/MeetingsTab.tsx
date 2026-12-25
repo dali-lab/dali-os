@@ -272,7 +272,7 @@ function PendingRequestRow({
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-2.5 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-os-well p-2.5 text-sm">
       <div className="min-w-0">
         <p className="text-foreground">
           {formatAt(request.startTime)} · {request.durationMinutes} min
@@ -361,7 +361,7 @@ function MeetingRow({
       </div>
 
       {debriefOpen && (
-        <div className="mt-1 flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
+        <div className="mt-1 flex flex-col gap-2 rounded-lg border border-border bg-os-well p-3">
           <TextArea
             size="sm"
             resize="none"

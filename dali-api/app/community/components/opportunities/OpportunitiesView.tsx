@@ -16,7 +16,7 @@ import { OPPORTUNITY_IDS_MAX } from "~/community/lib/opportunities";
 import { LoadMore } from "~/components/ui/Pager";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 
 export type OpportunitiesPageData = Awaited<ReturnType<typeof loadOpportunitiesPage>> & { canPostJob: boolean };
@@ -105,8 +105,6 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
   const [, setParams] = useSearchParams();
   const [composing, setComposing] = useState<ComposerKind | null>(null);
   const defaultKind: ComposerKind = data.canPostJob ? "Job" : "ChatAsk";
-  const chip =
-    "rounded-full border border-border px-3 py-1 text-sm text-muted-foreground transition-colors hover:border-os-container-hi hover:text-foreground";
   return (
     <div className="flex flex-col gap-6">
       <PageTitle hidden>Opportunities</PageTitle>
@@ -116,14 +114,14 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
             <Avatar size="md" name={data.me.name} photoUrl={data.me.photoUrl} />
             <span className="mr-auto text-sm text-muted-foreground">Hiring, or open to a chat?</span>
             {data.canPostJob && (
-              <button type="button" className={chip} onClick={() => setComposing("Job")}>
+              <Button variant="secondary" size="sm" onClick={() => setComposing("Job")}>
                 Job
-              </button>
+              </Button>
             )}
-            <button type="button" className={chip} onClick={() => setComposing("ChatAsk")}>
+            <Button variant="secondary" size="sm" onClick={() => setComposing("ChatAsk")}>
               Coffee chat
-            </button>
-            <Link to="/refer" className={cn(chip, "inline-flex items-center gap-1")}>
+            </Button>
+            <Link to="/refer" className={buttonClasses("secondary", "sm")}>
               Refer a partner
               <ExternalLink className="size-icon-sm" aria-hidden />
             </Link>

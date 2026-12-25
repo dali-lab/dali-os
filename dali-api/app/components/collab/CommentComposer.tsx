@@ -3,6 +3,7 @@
 // affordances on the right. CommentsRail and DocCommentsPanel both use it for
 // their top-level composer and their per-thread replies.
 
+import { IconButton } from "~/components/ui/IconButton";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, AtSign } from "lucide-react";
 
@@ -153,14 +154,13 @@ export function CommentComposer({
         }}
       />
       <div className={`${FLANK} gap-1`}>
-        <button
-          type="button"
+        <IconButton
+          label="Mention someone"
+          icon={AtSign}
+          size="md"
+          iconClassName="size-icon-lg"
           onClick={() => inputRef.current?.insertMentionTrigger()}
-          aria-label="Mention someone"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <AtSign className="size-icon-lg" aria-hidden />
-        </button>
+        />
         <button
           type="submit"
           disabled={!canPost}

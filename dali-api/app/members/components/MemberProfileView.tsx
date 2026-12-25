@@ -1134,15 +1134,15 @@ function WorkExperienceCard({
           canEdit && (
             <div className="flex items-center gap-1.5">
               {isSelf && (
-                <button type="button" onClick={() => setImporting(true)} className={CARD_PILL_CLASS}>
+                <Button variant="secondary" size="sm" onClick={() => setImporting(true)}>
                   <Upload className="size-icon-sm" />
                   Import
-                </button>
+                </Button>
               )}
-              <button type="button" onClick={() => setEditing("new")} className={CARD_PILL_CLASS}>
+              <Button variant="secondary" size="sm" onClick={() => setEditing("new")}>
                 <Plus className="size-icon-sm" />
                 Add
-              </button>
+              </Button>
             </div>
           )
         }
@@ -1202,9 +1202,6 @@ function WorkExperienceCard({
     </article>
   );
 }
-
-const CARD_PILL_CLASS =
-  "inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground border border-border hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors";
 
 const RESUME_ACTION_CLASS = "font-semibold text-muted-foreground hover:text-foreground transition-colors";
 
@@ -1421,7 +1418,7 @@ function WalletCard() {
       />
       <div className="px-5 pb-5 flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">
-          Reset this member's wallet pass to revoke a lost or shared one — they'll re-add it to get a working pass.
+          Reset this member's wallet pass to revoke a lost or shared one. They'll re-add it to get a working pass.
         </p>
 
         <div className="pt-3 border-t border-border">

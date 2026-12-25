@@ -104,8 +104,8 @@ function TierPicker() {
         </div>
         <PageTitle>Refer a partner</PageTitle>
         <p className="text-sm text-muted-foreground">
-          Help the lab find great projects. Pick the tier that fits your lead —
-          each pays out when the partner signs on with DALI.
+          Help the lab find great projects. Pick the tier that fits your lead.
+          Each pays out when the partner signs on with DALI.
         </p>
       </header>
 
@@ -181,7 +181,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
 
       {failure && (
         <Notice tone="warning">
-          Not quite — review the highlighted questions and try again.
+          Review the highlighted questions and try again.
         </Notice>
       )}
 

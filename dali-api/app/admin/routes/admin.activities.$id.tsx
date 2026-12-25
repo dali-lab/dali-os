@@ -1,3 +1,4 @@
+import { StatusTag } from "~/components/ui/Pill";
 import { termChoices } from "~/lib/terms.shared";
 import { Notice } from "~/components/ui/Notice";
 // Admin → Onboarding → <activity> (specs/archive/activities.md §7.8). The mechanic's
@@ -10,7 +11,6 @@ import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import { Archive, Copy, Trash2 } from "lucide-react";
 import type { Route } from "./+types/admin.activities.$id";
 import { adminTrail } from "~/admin/adminNav";
-import { Pill, type Tone } from "~/admin/components/console-ui";
 import { useOsChrome } from "~/components/os-chrome";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
@@ -224,12 +224,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   return redirect(`/admin/onboarding/${id}`);
 }
 
-const STATUS_TONE: Record<string, Tone> = {
-  Draft: "idle",
-  Published: "ok",
-  Archived: "idle",
-};
-
 function toLocalInputValue(iso: string): string {
   const d = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -292,7 +286,7 @@ export default function AdminActivityEditor() {
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             {kindLabel}
-            <Pill tone={STATUS_TONE[activity.status] ?? "idle"}>{activity.status === "Published" ? "Live" : activity.status}</Pill>
+            <StatusTag word={activity.status === "Published" ? "Live" : activity.status === "Archived" ? "Archived" : "Draft"} />
           </span>
         }
         actions={
@@ -312,13 +306,13 @@ export default function AdminActivityEditor() {
               disabledReason={!canDelete && "Only a draft with no events can be deleted. Archive it instead."}
             />
             {activity.status !== "Published" ? (
-              <button type="submit" form={FORM_ID} name="intent" value="publish" className={buttonClasses("secondary")}>
+              <Button type="submit" form={FORM_ID} name="intent" value="publish" variant="secondary">
                 Publish
-              </button>
+              </Button>
             ) : (
-              <button type="submit" form={FORM_ID} name="intent" value="unpublish" className={buttonClasses("secondary")}>
+              <Button type="submit" form={FORM_ID} name="intent" value="unpublish" variant="secondary">
                 Unpublish
-              </button>
+              </Button>
             )}
             {saveButton}
           </div>

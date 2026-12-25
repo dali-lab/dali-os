@@ -227,7 +227,7 @@ export function PhotoUploadField({
           or a user who uploads and navigates away silently loses it. */}
       {!readOnly && key !== (initialKey ?? "") && !uploading && (
         <p className="text-xs text-os-amber">
-          Not saved yet — save this form to keep the change.
+          Not saved yet. Save this form to keep the change.
         </p>
       )}
 

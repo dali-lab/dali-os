@@ -7,7 +7,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import type { useConfirmSubmit } from "~/components/ui/dialog";
 import { Popover } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
 import { formatDateTime } from "~/lib/display";
@@ -123,7 +123,7 @@ export function FormVersionMenu({
               >
                 <span className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-foreground">Version {v.versionNumber}</span>
-                  {live && v.id === latestId && <Pill dot="done">Live</Pill>}
+                  {live && v.id === latestId && <StatusTag word="Live" />}
                 </span>
                 <span className="mt-0.5 block text-xs text-muted-foreground">
                   {`${count(v.questions.length, "question", "questions")}, saved by ${v.createdByName}, ${formatDateTime(v.createdAt, tz)}`}

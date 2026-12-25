@@ -1,3 +1,4 @@
+import { StatusMark } from "~/components/ui/Pill";
 import { SectionHeading } from "~/components/SectionHeading";
 import { Card } from "~/components/ui/Card";
 import { Notice } from "~/components/ui/Notice";
@@ -52,7 +53,7 @@ export function InfraSummaryCard({
       {setupErrors.length > 0 && <SetupErrors errors={setupErrors} />}
       {card.access && (
         <p className="flex items-center gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${card.access.complete ? "bg-os-green" : "bg-os-amber"}`} aria-hidden />
+          <StatusMark meaning={card.access.complete ? "done" : "waiting"} />
           {card.access.text}
         </p>
       )}

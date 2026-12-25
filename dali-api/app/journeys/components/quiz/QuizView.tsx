@@ -2,6 +2,7 @@ import { useRef, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
 import type { Quiz } from "~/journeys/lib/types";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { Notice } from "~/components/ui/Notice";
 import { cn } from "~/lib/cn";
 import { useQuiz } from "./useQuiz";
 import { QuizQuestionCard } from "./QuizQuestionCard";
@@ -68,16 +69,8 @@ export function QuizView({
         )}
 
         {result && (
-          <div
-            key={state.attempts}
-            role="status"
-            className={cn(
-              "mt-8 flex flex-col gap-4 rounded-os-card p-5 sm:flex-row sm:items-center sm:justify-between",
-              result.passed ? "bg-os-green/10" : "bg-destructive/10",
-            )}
-          >
-            <div>
-              <p className={cn("text-lg font-semibold", result.passed ? "text-os-green" : "text-destructive")}>
+          <Notice key={state.attempts} tone={result.passed ? "success" : "warning"} className="mt-8" action={action}>
+              <p className="text-lg font-semibold">
                 {result.passed ? "Passed" : "Not passed yet"}, {result.correct} of {result.total} correct
               </p>
               <p className="mt-1 text-sm text-foreground/85">
@@ -85,9 +78,7 @@ export function QuizView({
                   ? `You scored ${result.percent}%. Review the explanations below whenever you like.`
                   : `You scored ${result.percent}% and need ${quiz.passingScore}%. Your correct answers are kept, so just revisit the ones marked below.`}
               </p>
-            </div>
-            <div className="shrink-0">{action}</div>
-          </div>
+          </Notice>
         )}
 
         {total === 0 ? (

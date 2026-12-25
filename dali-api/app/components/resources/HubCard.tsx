@@ -1,5 +1,5 @@
 import { CoverCard } from "~/components/ui/CoverCard";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { useState, type ReactNode } from "react";
 import { useViewTransitionState } from "react-router";
 import { CoverTile, cardColorHex, coverGround, isPatternCover, parseCover } from "~/components/cover/CoverPattern";
@@ -53,7 +53,7 @@ function HubCardLink({
       coverStyle={name(HUB_TRANSITION.cover)}
       title={title}
       titleStyle={name(HUB_TRANSITION.title)}
-      status={draft && <Pill dot="unset">Draft</Pill>}
+      status={draft && <StatusTag word="Draft" />}
       facts={description}
     />
   );

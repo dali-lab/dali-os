@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { Link, useFetcher } from "react-router";
 import { Archive, ArchiveRestore, Settings2, Unplug } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -17,10 +18,7 @@ export function connectHref(target: string) {
 function StatusDot({ error }: { error?: string | null }) {
   if (!error) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">
-      <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
-      Needs reconnect
-    </span>
+    <Pill dot="stopped">Needs reconnect</Pill>
   );
 }
 

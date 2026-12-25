@@ -14,7 +14,7 @@ function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
-      if (entry === "node_modules" || entry === "generated") continue;
+      if (["node_modules", "generated", "__tests__"].includes(entry)) continue;
       walk(full, out);
     } else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) {
       out.push(full);

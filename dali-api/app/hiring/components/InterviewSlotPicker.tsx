@@ -1,3 +1,5 @@
+import { Button } from "~/components/ui/Button";
+
 /**
  * Shared date-grouped time-slot picker used by the scheduling page and portal views.
  * Renders inside a constrained scroll container with sticky date headers.
@@ -23,7 +25,7 @@ interface InterviewSlotPickerProps {
   onSelect: (slot: Slot) => void;
   /** Visual / interaction variant. */
   variant: "schedule" | "selectable";
-  /** Per-slot loading id — shows "Booking..." on that button (schedule variant). */
+  /** Per-slot loading id, which shows a spinner on that button (schedule variant). */
   loadingSlotId?: string | null;
   /** Whether all buttons should be disabled (e.g. while a booking request is in-flight). */
   disabled?: boolean;
@@ -66,14 +68,15 @@ export function InterviewSlotPicker({
 
                 if (variant === "schedule") {
                   return (
-                    <button
+                    <Button
                       key={slot.id}
+                      variant="secondary"
                       onClick={() => onSelect(slot)}
                       disabled={disabled}
-                      className="px-3 py-3 text-sm font-medium rounded-lg border border-border bg-card hover:border-os-accent-ink/60 hover:bg-os-accent-ink/10 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      pending={isLoading}
                     >
-                      {isLoading ? "Booking..." : slot.time}
-                    </button>
+                      {slot.time}
+                    </Button>
                   );
                 }
 

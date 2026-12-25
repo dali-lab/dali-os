@@ -1,3 +1,4 @@
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { formatDateShort } from "~/lib/display";
 import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData } from "react-router";
@@ -9,7 +10,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { loadPeopleById } from "~/admin/lib/people.server";
 import { cn } from "~/lib/cn";
-import { Figure, MiniBar, Sparkline } from "~/admin/components/console-ui";
+import { Figure, Sparkline } from "~/admin/components/console-ui";
 import { AiUsageEmpty } from "~/admin/components/AdminEmptyStates";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
@@ -199,7 +200,7 @@ export default function AdminConsoleAiUsage() {
                         content={`${r.inputTokens.toLocaleString()} input · ${r.outputTokens.toLocaleString()} output`}
                       >
                         <div className="flex items-center gap-3">
-                          <MiniBar fraction={tokens / maxTokens} className="h-1.5 flex-1" />
+                          <ProgressBar pct={(tokens / maxTokens) * 100} label="Tokens beside the heaviest user" className="flex-1" />
                           <span className="w-14 text-right text-foreground">
                             {compact.format(tokens)}
                           </span>

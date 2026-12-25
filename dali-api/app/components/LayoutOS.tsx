@@ -1,3 +1,4 @@
+import { IconButton } from "~/components/ui/IconButton";
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
@@ -315,16 +316,7 @@ export function LayoutOS({
   )
 
   const railToggle = (
-    <Tooltip content={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`}>
-      <button
-        type="button"
-        onClick={toggleRail}
-        aria-label="Show sidebar"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
-      >
-        <PanelLeft className="size-icon-lg" />
-      </button>
-    </Tooltip>
+    <IconButton label="Show sidebar" tooltip={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} icon={PanelLeft} iconClassName="size-icon-lg" onClick={toggleRail} />
   )
 
   const renderRail = (hideable: boolean) => (

@@ -541,7 +541,7 @@ export default function ProjectPublicView() {
                 Project details
               </h2>
               <p className="text-xs text-muted-foreground">
-                Shown under the card on dali.website as headed cards — The
+                Shown under the card on dali.website as headed cards: The
                 Problem, Our Solution, The Impact, and any sections you add.
               </p>
             </div>

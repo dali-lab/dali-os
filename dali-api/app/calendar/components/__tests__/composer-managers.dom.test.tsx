@@ -379,7 +379,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
     });
     await sleep(400);
 
-    const addButtons = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button[title='Add this class']"));
+    const addButtons = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter((b) => b.textContent?.trim() === "Add");
     expect(addButtons()).toHaveLength(2);
     await act(async () => addButtons()[0]!.click());
     expect(addButtons()).toHaveLength(1);
@@ -443,7 +443,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
     };
     return { seen, action };
   };
-  const addButton = () => container.querySelector<HTMLButtonElement>("button[title='Add this class']")!;
+  const addButton = () => [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Add")!;
   const toastButton = (label: string) =>
     Array.from(document.body.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === label);
 
@@ -483,7 +483,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
   it("opens the form with the course filled in for a section with no set time", async () => {
     const { seen, action } = sent();
     await searchFor([{ ...hit("7"), periodCode: "AR", periodText: "Arranged", building: "Kemeny", room: "105" }], action);
-    expect(addButton()).toBeNull();
+    expect(addButton().title).toBe("Set its times, then add it");
     await act(async () => container.querySelector<HTMLButtonElement>("button[title='Set its times, then add it']")!.click());
     expect(seen).toEqual([]);
     expect(container.querySelector<HTMLInputElement>("input[name='title']")!.value).toBe("COSC 52 Course 7");

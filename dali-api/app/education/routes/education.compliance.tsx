@@ -45,7 +45,7 @@ import { TextArea } from "~/components/ui/TextArea";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { PagerLinks } from "~/components/ui/Pager";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { Segmented } from "~/components/ui/Segmented";
 import { Select } from "~/components/ui/floating";
@@ -441,9 +441,7 @@ export default function CECompliance() {
                           View response
                         </Link>
                       ) : (
-                        <Pill dot="unset">
-                          Not submitted
-                        </Pill>
+                        <StatusTag word="Not submitted" />
                       )}
                     </td>
                     <td data-check>

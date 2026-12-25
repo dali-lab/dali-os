@@ -89,10 +89,11 @@ async function builtBy(candidates: string[]) {
   return build(candidates);
 }
 
+const used = new Map<string, string>();
+for (const f of files.filter((f) => /class/i.test(readAppFile(f)))) for (const c of classNames(f)) if (!used.has(c)) used.set(c, f);
+
 describe("app.css", () => {
   it("holds every class the app writes", async () => {
-    const used = new Map<string, string>();
-    for (const f of files) for (const c of classNames(f)) if (!used.has(c)) used.set(c, f);
     const css = (await builtBy([...used.keys()])) + ownStyles();
     const defined = new Set([...css.matchAll(/\.((?:\\[0-9a-f]+ ?|\\.|[\w-])+)/gi)].map(([, c]) => c.replace(/\\3(\d) ?/g, "$1").replace(/\\(.)/g, "$1")));
     const missing = [...used].filter(([c]) => !defined.has(c) && !HOOKS.includes(c) && !/^(group|peer)(\/|$)/.test(c)).map(([c, f]) => `${c} (${f})`);

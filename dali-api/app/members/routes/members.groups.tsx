@@ -3,7 +3,7 @@ import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { ROWS_CLASS } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, filterCountText } from "~/components/FilterBar";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useMemo, useState } from "react";
 import { redirect, useLoaderData, useFetcher } from "react-router";
@@ -31,6 +31,7 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { GroupActionsMenu } from "~/members/components/GroupActionsMenu";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { GroupRoster, type MemberCardData } from "~/members/components/GroupRoster";
 import { Plus, Trash2, ChevronRight, ChevronDown, Archive, ArchiveRestore, ExternalLink } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -499,23 +500,13 @@ function CreateGroupForm({
               {terms.map((t) => {
                 const on = boundTerms.includes(t.id);
                 return (
-                  <button
+                  <ToggleChip
                     key={t.id}
-                    type="button"
-                    onClick={() =>
-                      setBoundTerms(
-                        on ? boundTerms.filter((x) => x !== t.id) : [...boundTerms, t.id],
-                      )
-                    }
-                    aria-pressed={on}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
-                      on
-                        ? "bg-os-accent text-os-on-accent border-os-accent-ink"
-                        : "bg-os-field text-foreground border-border hover:bg-muted/50"
-                    }`}
+                    on={on}
+                    onToggle={() => setBoundTerms(on ? boundTerms.filter((x) => x !== t.id) : [...boundTerms, t.id])}
                   >
                     {t.code}
-                  </button>
+                  </ToggleChip>
                 );
               })}
             </div>
@@ -636,7 +627,7 @@ function GroupCard({
             </Tooltip>
           )}
           {group.archived && (
-            <Pill dot="unset">Archived</Pill>
+            <StatusTag word="Archived" />
           )}
           {group.boundTermCodes.length > 0 && (
             <span

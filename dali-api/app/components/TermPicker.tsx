@@ -80,8 +80,18 @@ export function TermPicker({
 }
 
 /** The hiring cycle a page is about, first in its toolbar row. Writes `?cycle=<id>`. */
-export function CyclePicker({ cycles, param = "cycle", ...rest }: PickerProps & { cycles: CycleOption[] }) {
+export function CyclePicker({
+  cycles,
+  fullNames = false,
+  param = "cycle",
+  ...rest
+}: PickerProps & {
+  cycles: CycleOption[];
+  /** "Fall 2026" in place of "26F", for people outside the lab. */
+  fullNames?: boolean;
+}) {
+  const options = fullNames ? cycles.map((c) => ({ value: c.id, label: c.name })) : cycleChoices(cycles);
   return (
-    <Picker {...rest} param={param} options={cycleChoices(cycles)} ariaLabel="Hiring cycle" placeholder="Pick a cycle" />
+    <Picker {...rest} param={param} options={options} ariaLabel="Hiring cycle" placeholder="Pick a cycle" />
   );
 }

@@ -100,9 +100,6 @@ export type FilingSuggestionInput = {
 
 type PickerRequest = { space: NoteSpace | null; newLabel: string; newSpace: NoteSpace };
 
-const chipClass =
-  "inline-flex max-w-full items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-muted/60";
-
 type GroupChip = { groupId: string; label: string; reason: string; space: NoteSpace };
 
 function FilingOptions({
@@ -126,20 +123,20 @@ function FilingOptions({
         <ul aria-label="Suggested notebooks" className="flex flex-wrap gap-1.5">
           {pairChip && (
             <li>
-              <button type="button" onClick={() => onPair(pairChip.menteeId)} className={chipClass}>
+              <Button variant="secondary" size="sm" className="max-w-full" onClick={() => onPair(pairChip.menteeId)}>
                 <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                 <span className="truncate">{pairChip.label}</span>
                 <span className="text-muted-foreground">{pairChip.reason}</span>
-              </button>
+              </Button>
             </li>
           )}
           {chips.map((c) => (
             <li key={c.groupId}>
-              <button type="button" onClick={() => onChip(c.space)} className={chipClass}>
+              <Button variant="secondary" size="sm" className="max-w-full" onClick={() => onChip(c.space)}>
                 <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                 <span className="truncate">{c.label}</span>
                 <span className="text-muted-foreground">{c.reason}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

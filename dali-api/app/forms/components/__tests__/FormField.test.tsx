@@ -41,7 +41,7 @@ describe("FormField", () => {
       createElement(FormField, { question: infoQ, value: "", onChange: noop }),
     );
     expect(html).toContain("Read this before answering.");
-    expect(html).toContain("bg-muted/30");
+    expect(html).toContain("bg-os-well");
     expect(html).not.toMatch(/<input[^>]*type="text"/);
     // No label / required star on a prose block.
     expect(html).not.toContain("os-required-mark");

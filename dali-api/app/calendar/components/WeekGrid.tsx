@@ -1230,7 +1230,7 @@ export function WeekGridEvent({
                   />
                 )}
                 {(e.onDuplicate || e.onDelete) && (
-                  <Menu align="right" ariaLabel="More event actions" trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+                  <Menu align="right" ariaLabel="Actions for this event" trigger={<IconButton label="Actions for this event" icon={MoreHorizontal} />}>
                     {e.onDuplicate && (
                       <Menu.Item
                         onSelect={() => {

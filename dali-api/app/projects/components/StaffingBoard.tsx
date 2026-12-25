@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
@@ -929,12 +930,7 @@ export function StaffingBoard({
       />
 
       {driftedProjects.length > 0 && (
-        <div
-          className={cn(
-            "px-3 py-2 text-sm",
-            "rounded-os-item border border-os-amber/30 bg-os-amber/10 text-os-amber",
-          )}
-        >
+        <Notice tone="warning">
           {driftedProjects.length} project{driftedProjects.length === 1 ? "" : "s"}{" "}
           {driftedProjects.length === 1 ? "has" : "have"} changes to finalize:{" "}
           {driftedProjects.map((p, i) => (
@@ -953,7 +949,7 @@ export function StaffingBoard({
               )}
             </span>
           ))}
-        </div>
+        </Notice>
       )}
 
       {/* Stable id: with multiple DndContexts mounting (tabbed workspace
