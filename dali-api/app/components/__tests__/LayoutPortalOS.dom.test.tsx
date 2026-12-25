@@ -62,6 +62,15 @@ afterEach(() => {
 });
 
 describe("LayoutPortalOS", () => {
+  it("has the page menu with Copy link, on phones too, and hands it to the palette", async () => {
+    mount();
+    const bar = container.querySelector("[data-page-bar]")!;
+    expect(bar.parentElement!.className.split(" ")).not.toContain("hidden");
+    await click(button("More actions", bar));
+    expect([...document.body.querySelectorAll("[role=menuitem]")].map((r) => r.textContent)).toEqual([expect.stringMatching(/^Copy link/)]);
+    expect(palette.props).toHaveProperty("onCopyLink");
+  });
+
   it("offers Settings in the palette alongside the portal rows", () => {
     mount();
     const rows = palette.props?.portalNav?.map((r) => [r.label, r.href]);

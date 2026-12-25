@@ -130,9 +130,9 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
             </Button>
             <Menu
               align="right"
-              ariaLabel="More actions"
+              ariaLabel={`Actions for ${webhook.name}`}
               trigger={
-                <Button variant="secondary" aria-label="More actions">
+                <Button variant="secondary" aria-label={`Actions for ${webhook.name}`}>
                   <MoreHorizontal className="size-icon" aria-hidden />
                 </Button>
               }

@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
-vi.mock("~/components/shell/page-bar-slot", () => ({ PageBarMenuItems: (p: { children: React.ReactNode }) => createElement("div", null, p.children) }));
-vi.mock("~/components/ui/floating", () => ({
-  Menu: { Item: (p: { children: React.ReactNode; onSelect: () => void }) => createElement("button", { onClick: p.onSelect }, p.children) },
+import type { PageMenuItems } from "~/components/shell/page-menu";
+vi.mock("~/components/shell/page-bar-slot", () => ({
+  PageBarMenuItems: ({ items }: { items: PageMenuItems }) =>
+    createElement("div", null, items.map((i) => i && "onSelect" in i && createElement("button", { key: i.key, onClick: i.onSelect }, i.label))),
 }));
 
 import { DeckPdfMenuItems } from "../PdfMenuItems";

@@ -60,6 +60,7 @@ function MenuRoot({
   align = "left",
   side = "bottom",
   matchWidth = false,
+  tall = false,
   ariaLabel,
 }: {
   /**
@@ -73,6 +74,8 @@ function MenuRoot({
   side?: "bottom" | "top";
   /** At least as wide as the trigger. */
   matchWidth?: boolean;
+  /** Room for a page's whole menu before it scrolls. */
+  tall?: boolean;
   ariaLabel?: string;
 }) {
   const panelClass = usePanelClass();
@@ -98,7 +101,7 @@ function MenuRoot({
         apply({ elements, rects, availableHeight }) {
           Object.assign(elements.floating.style, {
             minWidth: matchWidth ? `${rects.reference.width}px` : "",
-            maxHeight: `${Math.min(availableHeight, 360)}px`,
+            maxHeight: `${Math.min(availableHeight, tall ? 560 : 360)}px`,
           });
         },
       }),
@@ -195,6 +198,7 @@ export function MenuItem({
   className,
   selected,
   itemProps,
+  keepOpen,
 }: {
   children: ReactNode;
   /** Type-ahead text; defaults to `children` when it's a string. */
@@ -212,6 +216,8 @@ export function MenuItem({
   selected?: boolean;
   /** Handlers a caller needs on the row itself, such as opening in a new window tab. */
   itemProps?: ButtonHTMLAttributes<HTMLButtonElement>;
+  /** Leaves the menu open after a click. */
+  keepOpen?: boolean;
 }) {
   const menu = useMenuContext("<Menu.Item>");
   const item = useListItem({ label: disabled ? null : label ?? (typeof children === "string" ? children : undefined) });
@@ -231,11 +237,17 @@ export function MenuItem({
           if (disabled) return;
           itemProps?.onClick?.(e);
           onSelect?.();
-          menu.close();
+          if (!keepOpen) menu.close();
         },
       })}
     >
-      {checked ? <Check className="size-icon shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className={`${ICON_CLASS} ${destructive ? "text-destructive" : "text-muted-foreground"}`}>{icon}</span>}
+      {checked ? (
+        <Check className="size-icon shrink-0 text-muted-foreground" aria-hidden />
+      ) : (
+        (icon || checked === false) && (
+          <span className={`${ICON_CLASS} ${destructive ? "text-destructive" : "text-muted-foreground"}`}>{icon}</span>
+        )
+      )}
       {shortcut ? <span className="min-w-0 flex-1">{children}</span> : children}
       {shortcut && <span className="ml-4 shrink-0 text-xs text-muted-foreground touch:hidden">{shortcut}</span>}
       {selected && <Check className="ml-auto size-icon shrink-0 text-os-accent-ink" aria-hidden />}

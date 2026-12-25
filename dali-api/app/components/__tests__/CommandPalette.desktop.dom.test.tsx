@@ -33,20 +33,22 @@ const row = (title: string) =>
 describe("CommandPalette desktop commands", () => {
   it("omits both commands without the desktop callback", () => {
     mount();
-    expect(text()).not.toContain("Open this page in the desktop app");
+    expect(text()).not.toContain("Open in desktop app");
     expect(text()).not.toContain("Download the desktop app");
   });
 
   it("offers both commands with the callback", () => {
     mount({ onOpenInDesktop: () => {} });
-    expect(row("Open this page in the desktop app")).toBeTruthy();
+    expect(row("Open in desktop app")).toBeTruthy();
     expect(row("Download the desktop app")).toBeTruthy();
   });
 
-  it("runs the open callback", () => {
+  it("runs the open callback once the palette has closed", async () => {
     const onOpenInDesktop = vi.fn();
     mount({ onOpenInDesktop });
-    act(() => row("Open this page in the desktop app")!.click());
+    act(() => row("Open in desktop app")!.click());
+    expect(onOpenInDesktop).not.toHaveBeenCalled();
+    await act(async () => new Promise((r) => setTimeout(r, 5)));
     expect(onOpenInDesktop).toHaveBeenCalledTimes(1);
   });
 

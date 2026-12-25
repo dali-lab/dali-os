@@ -250,7 +250,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
             icon={<FolderSearch className="size-icon" />}
             onSelect={() => window.location.assign(revealInDriveHref(pageId))}
           >
-            Reveal in Drive
+            Show in Drive
           </MainMenu.Item>
           <MainMenu.Separator />
           <MainMenu.DefaultItems.SaveAsImage />

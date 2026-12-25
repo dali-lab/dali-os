@@ -42,7 +42,7 @@ import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import { useDraftAutosave } from "~/forms/lib/use-draft-autosave";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { Menu, Popover, Tooltip } from "~/components/ui/floating";
+import { Popover, Tooltip } from "~/components/ui/floating";
 import type { Question } from "~/types";
 import type { loader } from "~/forms/routes/forms.edit.$formId";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
@@ -492,26 +492,14 @@ export function FormDetail() {
         )}
         {primary}
       </PageBarPortal>
-      <PageBarMenuItems>
-        <Menu.Item icon={<Settings className="size-icon-sm" />} onSelect={() => setSettingsOpen(true)}>
-          Form settings
-        </Menu.Item>
-        {fillUrl && !managing && (
-          <Menu.Item icon={<QrCode className="size-icon-sm" />} onSelect={() => setQrOpen(true)}>
-            QR code
-          </Menu.Item>
-        )}
-        {form.published && !managing && (
-          <Menu.Item icon={<Unlink className="size-icon-sm" />} onSelect={() => void publishToggle.toggle()}>
-            Unpublish
-          </Menu.Item>
-        )}
-        {hasDraft && (
-          <Menu.Item icon={<Undo2 className="size-icon-sm" />} onSelect={() => void discardDraft()}>
-            Discard draft
-          </Menu.Item>
-        )}
-      </PageBarMenuItems>
+      <PageBarMenuItems
+        items={[
+          { group: "contents", key: "settings", label: "Form settings", icon: Settings, onSelect: () => setSettingsOpen(true) },
+          fillUrl && !managing && { group: "contents", key: "qr", label: "QR code", icon: QrCode, onSelect: () => setQrOpen(true) },
+          hasDraft && { group: "end", key: "discard-draft", label: "Discard draft", icon: Undo2, destructive: true, safety: "asks", onSelect: () => void discardDraft() },
+          form.published && !managing && { group: "end", key: "unpublish", label: "Unpublish", icon: Unlink, destructive: true, safety: "asks", onSelect: () => void publishToggle.toggle() },
+        ]}
+      />
       <FormSettingsDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

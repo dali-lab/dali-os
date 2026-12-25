@@ -224,8 +224,7 @@ Ask: does the person need the page behind it while they use it?
 - Widths go by name, `modalCardClass(size)`: small 420, medium 480, large 640,
   wide 840, full 960. The header and footer stay put and the body scrolls.
 - Closing never throws work away: it autosaves, or `isDirty` asks first.
-- A record panel uses `useRecordPanel` and `SidePanelContent`, with previous and
-  next (`j` / `k`) and Copy link.
+- A record panel uses `useRecordPanel` and `SidePanelContent`, with `j` / `k`.
 - Feedback is `useToast()`.
 
 ### Destructive actions
@@ -233,9 +232,8 @@ Ask: does the person need the page behind it while they use it?
 - Anything that deletes, revokes, or can't be undone in the app confirms first
   with `tone: "destructive"`. So does something that reaches outside the lab and
   can't be walked back, such as making a document public.
-- A move that can be reversed (a status change, an archive with an unarchive)
-  uses the default tone. Removing an empty row from an unsaved draft needs no
-  confirm.
+- A reversible move (a status change, an archive) offers Undo, or asks in the
+  default tone. Removing an empty row from an unsaved draft needs no confirm.
 - The title is a question that names the thing. The button is the verb alone.
   The description says what is lost and whether it comes back. For a project or
   a database, `dialog.prompt` has them type the name.
@@ -250,8 +248,8 @@ Ask: does the person need the page behind it while they use it?
 
 ### Menus, notices and other parts
 
-- `Menu` for actions. All rows have an icon or none do. Delete is last, in red
-  text, after a line. A panel of your own wears `chrome.popover`.
+- `Menu` for actions. All rows have an icon or none do. Delete is last, in red,
+  after a line. A panel of your own wears `chrome.popover`.
 - `Notice` for a message in the page or a dialog. Its icon carries the tone; the
   box stays white. Only the impersonation strip is tinted.
 - Stack with `Z` from `ui/z.ts`, never a typed `z-[NN]`. Inside one component,
@@ -270,25 +268,27 @@ Ask: does the person need the page behind it while they use it?
 ### Saving and loading
 
 - Documents and single settings save by themselves and say so with `SaveStatus`.
-- A page form with several fields has one `SaveBar`, shown only when there is
-  something to save: an edit, or settings copied in that aren't saved here yet. `useFormDirty` watches a form that keeps its own values. Dialogs keep
-  their footer.
+- A page form with several fields has one `SaveBar`, shown for an edit or copied
+  settings not saved yet (`useFormDirty`). Dialogs keep their footer.
 - Don't make a save automatic when it notifies people or goes live.
 - Lists and panels load as `SkeletonRows` or `SkeletonText`. No "Loading…".
 
 ### The shell
 
-- `LayoutOS` draws the rail (264px), the page bar (54px) and the page. The page
-  bar holds the trail and the page's own slots (`page-bar-slot.tsx`): status,
-  actions, presence and menu items. Help, Ask, the star and the menu follow.
-- Dialogs portal to `<body>`. Write shell CSS as `.os-shell .x` so it reaches
-  them.
-- Page-level `sticky` offsets by `var(--os-shell-header-h)`. A page that fills
-  the screen sets `handle.fitViewport`.
+- `LayoutOS` draws the rail (264px), the page bar (54px) and the page. The bar
+  holds the trail, the page's slots (`page-bar-slot.tsx`), Help, Ask, the star
+  and the menu.
+- Every page has one ⋯ menu, "More actions", even if Copy link is all it holds;
+  ⌘K repeats it. Rows go in with `PageBarMenuItems`, each in a `group`, sorted
+  by `page-menu.ts`: other views, link, name and place, contents, end, facts.
+  About 12 rows, one level of submenu. Any other ⋯ is "Actions for" its thing.
+- What moves work forward is a button by the title, never only in the menu. A
+  row or card with one action shows that button.
+- Dialogs portal to `<body>`, so write shell CSS as `.os-shell .x`.
+- Offset page `sticky` by `var(--os-shell-header-h)`. Full screen: `fitViewport`.
 - Below 768px the rail is a 56px bar and a drawer. Nothing floats over the page.
-- `LayoutPortalOS` gives applicants and partners the same rail and page bar, with
-  one flat list of rows. Sign-in pages use `AuthShellV2` with the DALI tiles.
-  Guest booking keeps its navy host panel; the rest of it is dali.os.
+- `LayoutPortalOS` gives applicants and partners the same shell with one flat
+  list of rows. Sign-in uses `AuthShellV2`; guest booking keeps its navy panel.
 
 ### Icons
 

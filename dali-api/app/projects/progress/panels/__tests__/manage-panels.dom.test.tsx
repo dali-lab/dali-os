@@ -143,7 +143,8 @@ describe("panels with the flag off", () => {
     expect(byLabel("Description")).not.toBeNull();
     expect(panel.textContent).not.toContain("Activity");
     expect(calls.some((c) => c.url === "/api/epics/e1/comments")).toBe(false);
-    expect(menu("epic")).toBeNull();
+    await click(menu("epic"));
+    expect(menuItems()).toEqual(["Copy link"]);
   });
 
   it("keeps the story panel as it was", async () => {
@@ -337,6 +338,16 @@ describe("EpicPanel with epic management", () => {
     expect(panel.textContent).not.toContain("This epic is archived");
   });
 
+  it.each(["epic", "story"] as const)("offers Undo after archiving the %s", async (kind) => {
+    await render({ url: kind === "epic" ? "/?side=epic:e1" : "/?side=story:s1", options, timeline, flags });
+    await pick(menu(kind), "Archive");
+    await flush();
+    expect(document.body.textContent).toContain(`Archived this ${kind}`);
+    await click(buttonNamed(document.body, "Undo")!);
+    expect(writes().at(-1)).toMatchObject({ body: { archived: false } });
+    expect(q(`[data-panel-body=${kind}]`)!.textContent).not.toContain(`This ${kind} is archived`);
+  });
+
   it("opens an archived epic from a link with its banner and its own stories", async () => {
     calls = mockFetch({ "GET /api/epics/e3": { ...epicDetail, id: "e3", archivedAt: "2026-12-01T15:00:00.000Z" } });
     const archived = {
@@ -400,7 +411,8 @@ describe("EpicPanel with epic management", () => {
     const panel = q("[data-panel-body=epic]")!;
     expect(panel.textContent).toContain("This epic is archived");
     expect(buttonNamed(panel, "Restore")).toBeUndefined();
-    expect(menu("epic")).toBeNull();
+    await click(menu("epic"));
+    expect(menuItems()).toEqual(["Copy link"]);
     expect(byLabel("Owner")).toBeNull();
     expect(q("[aria-label^='Sprints:']")).toBeNull();
     expect(panel.textContent).toContain("Sep 28 – Oct 11");

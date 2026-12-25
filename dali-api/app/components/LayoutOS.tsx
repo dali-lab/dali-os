@@ -28,8 +28,8 @@ import { DesktopTabStrip, useDesktopTabs } from '~/components/DesktopTabs'
 import { TabsShowingProvider } from '~/components/shell/TabKeepAlive'
 import { tabActions } from '~/lib/desktop-tabs-store'
 import type { DesktopTabsState } from '~/lib/desktop-tabs'
-import { buildPageLink, cleanTabUrl, COPY_PAGE_LINK_EVENT, stripHash, writePageLink } from '~/drive/lib/page-link'
-import { useToast } from '~/components/ui/toast'
+import { cleanTabUrl, stripHash } from '~/drive/lib/page-link'
+import { useCopyPageLink } from '~/components/shell/useCopyPageLink'
 import { TOGGLE_FAVORITE_EVENT, useCurrentPageFavorite } from '~/components/favorites-live'
 import { setFocusPreference } from '~/lib/focus-mode'
 import { useOsShellRoot } from '~/lib/os-shell'
@@ -152,25 +152,7 @@ export function LayoutOS({
   const { paletteOpen, setPaletteOpen, openInWorkspace, openFromPalette, tabClickProps } =
     useShellNav({ tabs: showTabs, sidePanel: true })
 
-  const toast = useToast()
-
-  const copyCurrentPageLink = useCallback(
-    async (opts: { native?: boolean; url?: string } = {}) => {
-      const url = opts.url ?? buildPageLink(window.location, window.location.origin)
-      if (await writePageLink(url, opts)) toast.success('Link copied')
-      else toast.error(<span>Couldn&apos;t copy. {url}</span>)
-    },
-    [toast],
-  )
-
-  useEffect(() => {
-    const onCopy = (e: Event) => {
-      const detail = (e as CustomEvent<{ native?: boolean; url?: string } | undefined>).detail
-      void copyCurrentPageLink({ native: detail?.native === true, url: detail?.url })
-    }
-    window.addEventListener(COPY_PAGE_LINK_EVENT, onCopy)
-    return () => window.removeEventListener(COPY_PAGE_LINK_EVENT, onCopy)
-  }, [copyCurrentPageLink])
+  const copyCurrentPageLink = useCopyPageLink()
   const starUrl = stripHash(cleanTabUrl(location.pathname + location.search))
   // Titles are "<page> · DALI OS"; keep the page part.
   const starLabel =
@@ -541,13 +523,6 @@ export function LayoutOS({
           <TabsShowingProvider value={showTabs}>{children}</TabsShowingProvider>
         </div>
       </main>
-      </PageBarSlotProvider>
-
-      <FeedbackButton
-        mobileSlot={feedbackSlot}
-        pagePath={path}
-        onOpenFeed={() => openInWorkspace({ url: '/feedback', label: 'Feedback' })}
-      />
 
       <CommandPalette
         open={paletteOpen}
@@ -557,8 +532,17 @@ export function LayoutOS({
         flags={navFlags}
         onOpen={openFromPalette}
         onOpenInDesktop={browserDesktop ? openCurrentPageInDesktop : undefined}
+        onCopyLink={() => void copyCurrentPageLink()}
         onAsk={openAsk}
       />
+      </PageBarSlotProvider>
+
+      <FeedbackButton
+        mobileSlot={feedbackSlot}
+        pagePath={path}
+        onOpenFeed={() => openInWorkspace({ url: '/feedback', label: 'Feedback' })}
+      />
+
       <OpenInDesktopRedirect />
       <NewTaskAnywhere />
     </div>

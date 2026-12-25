@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
-import { CircleCheck, CircleDashed } from "lucide-react";
+import { CircleCheck, CircleDashed, ClipboardList, Files } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
@@ -152,10 +152,12 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
         </PageBarPortal>
       )}
       {binding && (
-        <PageBarMenuItems>
-          <Menu.LinkItem to={`/forms/edit/${binding.formId}`}>Open the form</Menu.LinkItem>
-          {bids && canManage && <Menu.Item onSelect={() => setDialog("other-bid-forms")}>Other bid forms</Menu.Item>}
-        </PageBarMenuItems>
+        <PageBarMenuItems
+          items={[
+            { group: "overflow", key: "form", label: "Open the form", icon: ClipboardList, to: `/forms/edit/${binding.formId}` },
+            bids && canManage && { group: "overflow", key: "other-forms", label: "Other bid forms", icon: Files, onSelect: () => setDialog("other-bid-forms") },
+          ]}
+        />
       )}
 
       <div className="flex flex-wrap items-center gap-3">
