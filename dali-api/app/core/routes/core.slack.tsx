@@ -46,7 +46,7 @@ export default function CoreSlackPage() {
 
   const error = fetcher.state === "idle" && fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-reading">
       <PageTitle hidden>Slack</PageTitle>
       <p className="text-sm text-muted-foreground">
         Links to Core meeting notes show a picture of the notes in this channel, and only the title and date anywhere

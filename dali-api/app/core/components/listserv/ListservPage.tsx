@@ -739,7 +739,7 @@ function ListservSettings({ data }: { data: ListservData }) {
   return (
     <section
       aria-label="Listserv settings"
-      className={cn("flex max-w-3xl flex-col gap-4", os.formClass)}
+      className={cn("flex max-w-reading flex-col gap-4", os.formClass)}
     >
       <div className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-5")}>
       <p className="text-sm text-muted-foreground">

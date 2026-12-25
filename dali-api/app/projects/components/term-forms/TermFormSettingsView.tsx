@@ -93,7 +93,7 @@ export function TermFormSettingsView(props: TermFormSettingsProps) {
   const missingNote = gate === "Group" ? lockMissingNote(missing) : null;
 
   return (
-    <section aria-label={`${slotLabel} settings`} className={cn("max-w-3xl rounded-os-card border border-border bg-card", os.panelPad)}>
+    <section aria-label={`${slotLabel} settings`} className={cn("max-w-reading rounded-os-card border border-border bg-card", os.panelPad)}>
       <div className="os-form flex flex-col divide-y divide-border">
         <section className="pb-5">
           <FormBindingRow

@@ -285,7 +285,7 @@ export default function SignBindingPage() {
 
   if (data.status === "closed") {
     return (
-      <div className="max-w-3xl mx-auto py-10">
+      <div className="max-w-reading mx-auto py-10">
         <PageTitle hidden>{data.name}</PageTitle>
         <EmptyState
           art="page-seal"
@@ -307,7 +307,7 @@ export default function SignBindingPage() {
 
   if (data.status === "signed") {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading mx-auto py-10 space-y-6">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
             <ShieldCheck className="size-icon-xl text-os-green" />
@@ -345,7 +345,7 @@ export default function SignBindingPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-10 space-y-6">
+    <div className="max-w-reading mx-auto py-10 space-y-6">
       <PageTitle>{data.name}</PageTitle>
       <p className="text-sm text-muted-foreground">
         {data.signerRole === "mentee"

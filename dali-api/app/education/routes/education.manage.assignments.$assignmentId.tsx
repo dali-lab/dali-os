@@ -120,7 +120,7 @@ export default function GradeAssignment() {
   const tz = useUserTimeZone();
 
   return (
-    <div className="flex flex-col gap-4 max-w-3xl">
+    <div className="flex flex-col gap-4 max-w-reading">
       <header>
         <PageTitle>
           {assignment.title}

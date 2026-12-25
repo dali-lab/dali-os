@@ -53,7 +53,7 @@ export default function ProjectShowcase() {
   const tags = [...showcase.products, ...showcase.sectors, ...showcase.techStack];
 
   return (
-    <div className="flex max-w-5xl flex-col gap-10">
+    <div className="flex flex-col gap-10">
       {showcase.coverUrl && (
         <img
           src={showcase.coverUrl}

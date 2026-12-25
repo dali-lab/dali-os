@@ -81,7 +81,7 @@ export function DetailsLayout({ children }: { children: ReactNode }) {
           ))}
         </ul>
       </nav>
-      <div ref={contentRef} className="flex min-w-0 max-w-3xl flex-col divide-y divide-border">
+      <div ref={contentRef} className="flex min-w-0 max-w-reading flex-col divide-y divide-border">
         {children}
       </div>
     </div>

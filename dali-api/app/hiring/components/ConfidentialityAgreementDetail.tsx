@@ -35,7 +35,7 @@ export function ConfidentialityAgreementDetail() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           {isRenaming ? (

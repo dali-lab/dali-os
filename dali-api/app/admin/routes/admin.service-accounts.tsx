@@ -114,7 +114,7 @@ export default function AdminServiceAccounts() {
             </tbody>
           </Table>
       )}
-      <section aria-labelledby="how-they-work" className="max-w-3xl">
+      <section aria-labelledby="how-they-work" className="max-w-reading">
         <h2 id="how-they-work" className="mb-2 text-base font-semibold text-foreground">
           How they work
         </h2>

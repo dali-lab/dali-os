@@ -100,7 +100,7 @@ export default function PartnerHome() {
   const isFresh = !hasProjects && !hasApplications;
 
   return (
-    <div className="flex max-w-5xl flex-col gap-8">
+    <div className="flex max-w-reading flex-col gap-8">
       <PageTitle>
         Welcome{firstName ? `, ${firstName}` : ""}
       </PageTitle>

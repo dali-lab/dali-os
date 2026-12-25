@@ -169,7 +169,7 @@ export default function ReferralDetail() {
   }, [mark.state, mark.data]);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">
+    <div className="flex max-w-reading flex-col gap-6">
       <PageBarMenuItems
         items={[
           reached && {

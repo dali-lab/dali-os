@@ -23,7 +23,7 @@ export default function SignInboxPage() {
   const chrome = useOsChrome();
 
   return (
-    <div className="max-w-2xl mx-auto py-10 space-y-6">
+    <div className="max-w-reading space-y-6">
       <PageTitle hidden>Documents to sign</PageTitle>
 
       {outstanding.length === 0 ? (

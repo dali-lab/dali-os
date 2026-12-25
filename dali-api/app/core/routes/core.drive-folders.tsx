@@ -29,7 +29,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function CoreDriveFoldersPage() {
   const { processId } = useLoaderData<typeof loader>();
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-reading">
       <PageTitle hidden>Drive folders</PageTitle>
       <p className="text-sm text-muted-foreground">
         Where Core files meeting notes, agreements, and templates. Each slot takes any folder inside

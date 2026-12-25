@@ -84,7 +84,7 @@ export function AgreementSettings({ agreement, inForceCount }: AgreementSettings
   }
 
   return (
-    <section aria-label="Agreement settings" className={cn("max-w-3xl rounded-os-card border border-border bg-card", os.panelPad)}>
+    <section aria-label="Agreement settings" className={cn("max-w-reading rounded-os-card border border-border bg-card", os.panelPad)}>
       <div className="os-form flex flex-col divide-y divide-border">
         <Setting
           label="Enforcement"

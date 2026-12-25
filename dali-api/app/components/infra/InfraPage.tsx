@@ -53,7 +53,7 @@ function InfraSettings({ data }: { data: InfraPageData }) {
       method="post"
       action="/api/infra/config"
       aria-label="Infrastructure settings"
-      className="os-form flex max-w-3xl flex-col gap-4"
+      className="os-form flex max-w-reading flex-col gap-4"
     >
       <div className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-6")}>
       <input type="hidden" name="projectId" value={data.project.id} />
@@ -129,7 +129,7 @@ export function InfraPage({
     controls.push({ key: "setup-app", label: "Set up a Fly app", icon: Plus, primary: true, onClick: () => setDialog("setup-app") });
 
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{data.project.name}</PageTitle>
         {!core && <PageTabRow label="Infrastructure" tabs={[]} controls={controls} className="flex-1" />}

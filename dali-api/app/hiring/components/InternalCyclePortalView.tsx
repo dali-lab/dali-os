@@ -45,7 +45,7 @@ export function InternalCyclePortalView({
   }
   if (data.reason === "choose-cycle") {
     return (
-      <div className="max-w-3xl mx-auto py-10 px-6">
+      <div className="max-w-reading mx-auto py-10 px-6">
         <PageTitle className="mb-6">{copy.chooseCycleTitle}</PageTitle>
         <ul className="flex flex-col gap-3">
           {data.cycles.map((c) => (
@@ -73,7 +73,7 @@ export function InternalCyclePortalView({
   const withdrawn = draft?.status === "Withdrawn";
 
   return (
-    <div className="max-w-3xl mx-auto py-10 px-6">
+    <div className="max-w-reading mx-auto py-10 px-6">
       <header className="mb-8">
         <PageTitle className="mb-1">{copy.heading}</PageTitle>
         <p className="text-sm text-muted-foreground">
@@ -152,7 +152,7 @@ function Tracker({
 
 function Message({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="max-w-2xl mx-auto py-16 px-6 text-center">
+    <div className="max-w-reading mx-auto py-16 px-6 text-center">
       <h2 className="text-lg font-bold text-foreground mb-2">{title}</h2>
       <p className="text-sm text-muted-foreground">{children}</p>
       <Link to="/" className="mt-6 inline-block text-sm text-os-accent-ink hover:underline">

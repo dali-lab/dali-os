@@ -35,7 +35,7 @@ export function FormSettingsView({
 } & Parameters<typeof FormSettingsFields>[0]) {
   const os = useOsChrome();
   return (
-    <section aria-label="Form settings" className={cn("os-form max-w-3xl rounded-os-card border border-border bg-card", os.panelPad)}>
+    <section aria-label="Form settings" className={cn("os-form max-w-reading rounded-os-card border border-border bg-card", os.panelPad)}>
       <div className="flex flex-col gap-6">
         {managing ? (
           <Notice tone="info" icon={Lock}>

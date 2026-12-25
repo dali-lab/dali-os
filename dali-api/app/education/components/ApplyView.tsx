@@ -21,12 +21,12 @@ type ApplyViewProps = {
 
 const FRAME = {
   member: {
-    wrapper: "flex flex-col gap-4 max-w-2xl",
+    wrapper: "flex max-w-reading flex-col gap-4",
     h1: "mt-1",
     card: "bg-card border border-border rounded-lg",
   },
   portal: {
-    wrapper: "max-w-2xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-4",
+    wrapper: "max-w-reading mx-auto px-4 sm:px-6 py-8 flex flex-col gap-4",
     h1: "mt-1",
     card: "bg-card rounded-os-card border border-border",
   },

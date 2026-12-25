@@ -289,7 +289,7 @@ export default function Portal() {
           <>
             <ApplicationOpenView cycleName={cycleName} applyHref={applyHref} />
             {openDomainsNote && (
-              <p className="max-w-2xl mx-auto -mt-8 text-center text-sm text-muted-foreground">{openDomainsNote}</p>
+              <p className="max-w-reading mx-auto -mt-8 text-center text-sm text-muted-foreground">{openDomainsNote}</p>
             )}
           </>
         )}
@@ -297,7 +297,7 @@ export default function Portal() {
           <>
             <PendingView />
             {editBanner && (
-              <EditBanner className="max-w-2xl mx-auto mt-4" href={applyHref} cta={editBanner.cta}>
+              <EditBanner className="max-w-reading mx-auto mt-4" href={applyHref} cta={editBanner.cta}>
                 {editBanner.message}
               </EditBanner>
             )}

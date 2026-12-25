@@ -257,7 +257,7 @@ export default function FeedbackFeed() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle hidden>Feature requests</PageTitle>
-      <div className="max-w-3xl">
+      <div className="max-w-reading">
         <FilterBar
           columns={
             alumniView
@@ -316,7 +316,7 @@ function Feed({
     );
   }
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex max-w-reading flex-col gap-4">
       {posts.map((post) => (
         <PostCard key={post.id} post={post} tagAlumni={tagAlumni} />
       ))}

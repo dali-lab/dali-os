@@ -44,7 +44,7 @@ export default function NewOffering() {
   const navigation = useNavigation();
 
   return (
-    <div className="flex flex-col gap-6 max-w-2xl">
+    <div className="flex flex-col gap-6 max-w-reading">
       <header>
         <PageTitle>
           New offering

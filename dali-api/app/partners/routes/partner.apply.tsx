@@ -180,7 +180,7 @@ export default function PartnerApply({ actionData }: Route.ComponentProps) {
 
   if (!applicationForm) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-reading">
         {heading}
         <p className="text-muted-foreground">Applications aren't open right now.</p>
       </div>
@@ -188,7 +188,7 @@ export default function PartnerApply({ actionData }: Route.ComponentProps) {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-reading">
       {heading}
       <p className="text-muted-foreground mb-8">
         Submit this application first. Once the lab accepts it, you can draft a

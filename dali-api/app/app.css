@@ -20,6 +20,8 @@
 @custom-variant touch (@media (hover: none));
 
 @theme {
+  /* `max-w-reading`: settings, forms and anything read as text. */
+  --container-reading: 720px;
   /* One curve, three speeds. A plain transition-* class is the press speed. */
   --ease-os: cubic-bezier(0.23, 1, 0.32, 1);
   --dur-press: 100ms;

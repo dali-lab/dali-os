@@ -405,7 +405,7 @@ export default function ManageOffering() {
           {section === "feedback" && <FeedbackTab data={data} />}
 
           {section === "closeout" && (
-            <div className="flex max-w-2xl flex-col gap-5">
+            <div className="flex max-w-reading flex-col gap-5">
               <section>
                 <h2 className="text-lg font-semibold">Close out</h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">

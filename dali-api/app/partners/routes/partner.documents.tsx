@@ -98,7 +98,7 @@ export default function PartnerDocuments() {
   const chrome = useOsChrome();
   const { invoices, agreements, dueCents } = useLoaderData<typeof loader>();
   return (
-    <div className="flex max-w-5xl flex-col gap-8">
+    <div className="flex max-w-reading flex-col gap-8">
       <PageTitle hidden>Documents</PageTitle>
       <section>
         <SectionHeading title="Invoices" hint={dueCents > 0 ? `${formatCents(dueCents)} due` : undefined} className="mb-3" />

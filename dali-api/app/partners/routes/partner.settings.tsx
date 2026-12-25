@@ -564,7 +564,7 @@ export default function PartnerSettings() {
   const chrome = useOsChrome();
   const { me, photoPreviewUrl, orgs, replies } = useLoaderData<typeof loader>();
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8">
+    <div className="flex max-w-reading flex-col gap-8">
       <PageTitle hidden>Settings</PageTitle>
       <ProfileSection me={me} photoPreviewUrl={photoPreviewUrl} />
       {orgs.map((org) => (

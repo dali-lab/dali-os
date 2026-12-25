@@ -115,7 +115,7 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
   const [partnerEmail, setPartnerEmail] = useState("");
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6">
+    <div className="flex max-w-reading flex-col gap-6">
       <div>
         <Link
           to="/refer"

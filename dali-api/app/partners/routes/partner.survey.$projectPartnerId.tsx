@@ -123,7 +123,7 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
 
   if (alreadySubmitted) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-reading">
         <PageTitle className="mb-2">Thanks for the feedback</PageTitle>
         <p className="text-muted-foreground">
           We already have your answers for {projectName}.
@@ -134,7 +134,7 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
 
   if (!surveyForm) {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-reading">
         <PageTitle className="mb-2">How did {projectName} go?</PageTitle>
         <p className="text-muted-foreground">There's no survey to fill out right now.</p>
       </div>
@@ -142,7 +142,7 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-reading">
       <PageTitle className="mb-2">How did {projectName} go?</PageTitle>
       <p className="text-muted-foreground mb-8">
         Your project with the DALI Lab has wrapped up. A few questions to help us improve.

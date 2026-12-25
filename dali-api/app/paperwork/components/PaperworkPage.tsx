@@ -186,7 +186,7 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
 
 export function PaperworkPage({ data }: { data: Paperwork }) {
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex max-w-reading flex-col gap-6">
       <PageTitle hidden>Paperwork</PageTitle>
       {data.waiting.length > 0 && <Waiting items={data.waiting} />}
       <ThisTerm heading={data.termHeading} label={data.termLabel} rows={data.term} />

@@ -96,7 +96,7 @@ const TIER_ICON: Record<TierKey, typeof Snowflake> = {
 
 function TierPicker() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
+    <div className="flex max-w-reading flex-col gap-6">
       <header className="flex flex-col gap-2">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Megaphone className="size-icon" />
@@ -164,7 +164,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
   const wrongIds = useMemo(() => new Set(failure?.wrong ?? []), [failure]);
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6">
+    <div className="flex max-w-reading flex-col gap-6">
       <header className="flex flex-col gap-2">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Sparkles className="size-icon" />

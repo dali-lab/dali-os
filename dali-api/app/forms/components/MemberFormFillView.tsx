@@ -339,8 +339,8 @@ export function MemberFormCard({
     <div
       className={
         flush
-          ? "relative mx-auto max-w-2xl bg-card border border-border rounded-os-card overflow-hidden"
-          : "relative mx-auto max-w-2xl bg-card border border-border rounded-os-card p-5 sm:p-8"
+          ? "relative mx-auto max-w-reading bg-card border border-border rounded-os-card overflow-hidden"
+          : "relative mx-auto max-w-reading bg-card border border-border rounded-os-card p-5 sm:p-8"
       }
     >
       {editFormHref && (

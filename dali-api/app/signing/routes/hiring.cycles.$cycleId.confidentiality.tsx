@@ -103,7 +103,7 @@ export default function CycleConfidentialityPage() {
 
   if (state.status === "no_agreement") {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
           <AlertTriangle className="size-icon-xl text-os-amber" />
           <PageTitle>
@@ -127,7 +127,7 @@ export default function CycleConfidentialityPage() {
 
   if (state.status === "signed") {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
           <ShieldCheck className="size-icon-xl text-os-green" />
           <PageTitle>
@@ -154,7 +154,7 @@ export default function CycleConfidentialityPage() {
   const empty = !agreementVersion || isEmptyBody(agreementVersion.body);
 
   return (
-    <div className="max-w-3xl mx-auto py-10 space-y-6">
+    <div className="max-w-reading mx-auto py-10 space-y-6">
       <div className="flex items-center gap-3">
         <ShieldCheck className="size-icon-xl text-os-accent-ink" />
         <PageTitle>

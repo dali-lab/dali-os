@@ -20,7 +20,7 @@ type ActionResult = { ok?: boolean; error?: string };
 export function PartnerSettingsView({ data }: { data: PartnerSettingsData }) {
   const os = useOsChrome();
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex max-w-reading flex-col gap-6">
       <PipelineSettingsForm data={data} />
       <section className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-5")}>
         <h2 className="text-base font-semibold text-foreground">Partner forms</h2>
