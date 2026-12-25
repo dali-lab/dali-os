@@ -106,6 +106,7 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
   function onPaneKeyDown(e: ReactKeyboardEvent<HTMLElement>) {
     if (isInFloatingLayer(e.target)) return;
     if ((e.target as Element).closest("input, textarea, select, [contenteditable='true']")) return;
+    if ((e.key === "Enter" || e.key === " ") && (e.target as Element).closest("button, a[href]")) return;
     const mod = modKey(e);
 
     if (e.key === "Delete" || (mod && e.key === "Backspace")) {
@@ -159,6 +160,8 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
     const step = (delta: 1 | -1) => {
       if (rows.length === 0) return;
       e.preventDefault();
+      // Off a button used a moment ago, so Enter opens the row the arrows reached.
+      e.currentTarget?.focus?.({ preventScroll: true });
       const next = idx === -1 ? 0 : Math.min(Math.max(idx + delta, 0), rows.length - 1);
       o.focusOnly(rows[next].id, selectable);
     };
