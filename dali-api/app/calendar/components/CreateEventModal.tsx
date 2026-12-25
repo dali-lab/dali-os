@@ -626,7 +626,7 @@ export function CreateEventModal({
         )}
 
         {/* ── Right panel: form ──────────────────────────────────────────── */}
-        <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
+        <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 [--modal-pad:1.5rem] max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
           <div className="flex items-center justify-end">
             <ModalClose onClose={onClose} />
           </div>

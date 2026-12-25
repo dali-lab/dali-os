@@ -285,7 +285,7 @@ export function ParticipantPicker({
           inputRef.current?.focus();
         }}
         className={cn(
-          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-os-field px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring",
+          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-os-field-edge bg-os-field px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring",
           fieldRadius,
         )}
       >
