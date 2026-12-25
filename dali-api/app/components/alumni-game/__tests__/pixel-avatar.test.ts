@@ -16,6 +16,7 @@ import {
   sitFrameIndex,
   WALK_FRAME_MS,
   buildAvatarSprite,
+  buildIdleFrames,
   IDLE_FRAME_MS,
   IDLE_HEAD_DIPS,
   OUTFITS,
@@ -353,6 +354,21 @@ describe("buildAvatarSprite dance", () => {
     const dance = calls.filter((drawn) => drawn.length >= 2 && drawn[0][0] !== undefined).slice(-9 - 36, -36);
     expect(dance.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448, 512]);
     expect(dance.map((d) => [d[1][1], d[1][2]])).toEqual(DANCE_HAIR.map(([x, y]) => [x, y]));
+  });
+
+  it("builds only the idle strip, the same as the full sprite's, from the front-facing sheets", async () => {
+    const wings = { front: "f.png", side: "s.png", back: "b.png", frontBehind: "fb.png", sideBehind: "sb.png" };
+    const look = { ...DEFAULT_AVATAR, face: "wink", items: ["wings"] };
+    const art = { ...assets(), faces: { wink: "face-wink.png" }, items: { wings } };
+    const positions = (calls: unknown[][][]) => calls.map((drawn) => drawn.map((args) => args.slice(1)));
+    const full = stubCanvas();
+    await buildAvatarSprite(look, art);
+    const fullIdle = positions(full).filter((d) => d.length >= 4).slice(0, 9);
+    vi.unstubAllGlobals();
+    const idle = stubCanvas();
+    expect(await buildIdleFrames(look, art)).toHaveLength(9);
+    expect(positions(idle).slice(-9)).toEqual(fullIdle);
+    expect(idle).toHaveLength(9 + 4);
   });
 
   it("draws a bought face on every front-facing frame and nowhere else", async () => {

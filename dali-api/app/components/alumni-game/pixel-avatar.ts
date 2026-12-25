@@ -1990,6 +1990,69 @@ function tintedLayer(
   return { canvas, ctx };
 }
 
+type Layer = ReturnType<typeof tintedLayer>;
+
+function composeFrame(
+  strip: HTMLImageElement,
+  i: number,
+  dx: number,
+  dy: number,
+  parts: {
+    map: Record<string, Rgb>;
+    look: Look | null;
+    view: View;
+    mirror?: boolean;
+    face: Layer | null;
+    hair: Layer;
+    items?: { over: Layer[]; under: Layer[] };
+  },
+): HTMLCanvasElement {
+  const { map, look, view, mirror = false, face, hair, items } = parts;
+  const frame = tintedLayer(strip, map, i * FRAME.width, look, view);
+  if (mirror) {
+    frame.ctx.save();
+    frame.ctx.translate(FRAME.width, 0);
+    frame.ctx.scale(-1, 1);
+  }
+  const x = mirror ? -dx : dx;
+  if (face) frame.ctx.drawImage(face.canvas, x, dy);
+  frame.ctx.drawImage(hair.canvas, x, dy);
+  for (const over of items?.over ?? []) frame.ctx.drawImage(over.canvas, x, dy);
+  for (const under of items?.under ?? []) {
+    frame.ctx.globalCompositeOperation = "destination-over";
+    frame.ctx.drawImage(under.canvas, x, dy);
+    frame.ctx.globalCompositeOperation = "source-over";
+  }
+  if (mirror) frame.ctx.restore();
+  return frame.canvas;
+}
+
+// Only the front-facing idle strip, for places that show an avatar standing still.
+export async function buildIdleFrames(config: AvatarConfig, assets: AvatarAssets): Promise<HTMLCanvasElement[]> {
+  const style = HAIRSTYLES.find((h) => h.key === config.hairstyle) ?? HAIRSTYLES[0];
+  const faceArt = config.face && config.face !== "default" ? assets.faces?.[config.face] : undefined;
+  const wornArt = wornItems(config).flatMap((key) => (assets.items?.[key] ? [assets.items[key]] : []));
+  const loadAll = (srcs: (string | undefined)[]) => Promise.all(srcs.flatMap((src) => (src ? [loadImage(src)] : [])));
+  const [base, hairImg, faceImg, over, under] = await Promise.all([
+    loadImage(assets.base),
+    loadImage(assets.hair[style.asset]),
+    faceArt ? loadImage(faceArt).catch(() => null) : null,
+    loadAll(wornArt.map((art) => art.front)),
+    loadAll(wornArt.map((art) => art.frontBehind)),
+  ]);
+  const map = avatarPaletteMap(config);
+  const itemLayer = (img: HTMLImageElement) => tintedLayer(img, {}, 0);
+  const parts = {
+    map,
+    look: lookFor(config),
+    view: "front" as const,
+    face: faceImg && tintedLayer(faceImg, map, 0),
+    hair: tintedLayer(hairImg, map),
+    items: { over: over.map(itemLayer), under: under.map(itemLayer) },
+  };
+  return IDLE_HEAD_DIPS.map((dip, i) => composeFrame(base, i, 0, dip, parts));
+}
+
 // Builds the tinted, hair-composited idle frames for a config.
 export async function buildAvatarSprite(
   config: AvatarConfig,
@@ -2030,24 +2093,7 @@ export async function buildAvatarSprite(
   ]);
   const compose = (strip: HTMLImageElement, i: number, dx: number, dy: number, top = hair, mirror = false) => {
     const view: View = top === hair ? "front" : top === backHair ? "back" : mirror ? "left" : "right";
-    const frame = tintedLayer(strip, map, i * FRAME.width, look, view);
-    if (mirror) {
-      frame.ctx.save();
-      frame.ctx.translate(FRAME.width, 0);
-      frame.ctx.scale(-1, 1);
-    }
-    const x = mirror ? -dx : dx;
-    if (face && top === hair) frame.ctx.drawImage(face.canvas, x, dy);
-    frame.ctx.drawImage(top.canvas, x, dy);
-    const items = worn.get(top);
-    for (const over of items?.over ?? []) frame.ctx.drawImage(over.canvas, x, dy);
-    for (const under of items?.under ?? []) {
-      frame.ctx.globalCompositeOperation = "destination-over";
-      frame.ctx.drawImage(under.canvas, x, dy);
-      frame.ctx.globalCompositeOperation = "source-over";
-    }
-    if (mirror) frame.ctx.restore();
-    return frame.canvas;
+    return composeFrame(strip, i, dx, dy, { map, look, view, mirror, face: top === hair ? face : null, hair: top, items: worn.get(top) });
   };
   return {
     frames: IDLE_HEAD_DIPS.map((dip, i) => compose(baseImg, i, 0, dip)),
