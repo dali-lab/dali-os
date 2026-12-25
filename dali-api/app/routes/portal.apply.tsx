@@ -688,7 +688,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
                   key={d.id}
                   content={`Closed ${closeLabel}.${isSelected ? " In review." : ""}`}
                 >
-                  <button type="button" disabled className={pillClasses}>
+                  <button type="button" aria-disabled="true" aria-pressed={isSelected} className={`${pillClasses} cursor-default`}>
                     {label}
                   </button>
                 </Tooltip>

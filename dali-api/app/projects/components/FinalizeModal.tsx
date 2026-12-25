@@ -1,6 +1,7 @@
 import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { useRevalidator } from "react-router";
+import { Check, X } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -427,16 +428,14 @@ export function FinalizeModal({
                 )}
                 {r && (
                   <p
-                    className={`text-xs mt-1.5 ${
-                      r.status === "ok"
-                        ? "text-os-green"
-                        : r.status === "error"
-                          ? "text-destructive"
-                          : "text-muted-foreground"
-                    }`}
+                    className={cn(
+                      "mt-1.5 flex items-start gap-1.5 text-xs",
+                      r.status === "error" ? "text-destructive" : "text-muted-foreground",
+                    )}
                   >
-                    {r.status === "ok" ? "✓ " : r.status === "error" ? "✗ " : "– "}
-                    {r.message}
+                    {r.status === "ok" && <Check className="size-icon-sm shrink-0 text-os-green" aria-label="Went through" />}
+                    {r.status === "error" && <X className="size-icon-sm shrink-0" aria-label="Failed" />}
+                    <span>{r.message}</span>
                   </p>
                 )}
               </div>
@@ -481,7 +480,10 @@ export function FinalizeModal({
             </>
           )}
           {savedNote && !fieldsDirty && (
-            <span className="text-xs text-os-green">{savedNote}</span>
+            <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Check className="size-icon-sm text-os-green" aria-hidden />
+              {savedNote}
+            </span>
           )}
         </div>
 

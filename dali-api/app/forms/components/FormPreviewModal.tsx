@@ -1,6 +1,5 @@
-import { Eye, X } from "lucide-react";
 import type { Question } from "~/types";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { MemberFormCard, MemberFormFillView } from "~/forms/components/MemberFormFillView";
 import { modalCardClass } from "~/components/os-chrome";
 
@@ -35,20 +34,13 @@ export function FormPreviewModal({
       labelledBy={headingId}
       containerClassName={modalCardClass("large", "max-h-[90vh]")}
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-os-accent text-os-on-accent px-5 py-3 rounded-t-xl">
-        <div id={headingId} className="flex items-center gap-2 text-sm font-medium">
-          <Eye className="size-icon flex-shrink-0" />
-          Preview of what respondents will see once published
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close preview"
-          className="text-background/80 hover:text-background rounded-md p-1 hover:bg-background/10 flex-shrink-0"
-        >
-          <X className="size-icon" />
-        </button>
-      </div>
+      <ModalHeader
+        titleId={headingId}
+        title="Preview"
+        subtitle="What people see once this is published."
+        onClose={onClose}
+        closeLabel="Close preview"
+      />
 
       <div className="p-4 sm:p-8">
         {questions.length === 0 ? (

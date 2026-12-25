@@ -587,8 +587,8 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                        className="ml-2 text-os-accent-ink hover:text-os-accent-hover">Join Google meet</a>
                                   )}
                                 </div>
-                                <div className="text-xs text-muted-foreground"><span className="font-medium">In-Domain:</span> {row.inDomain}</div>
-                                <div className="text-xs text-muted-foreground"><span className="font-medium">Cross-Domain:</span> {row.crossDomain}</div>
+                                <div className="text-xs text-muted-foreground"><span className="font-medium">In-domain:</span> {row.inDomain}</div>
+                                <div className="text-xs text-muted-foreground"><span className="font-medium">Cross-domain:</span> {row.crossDomain}</div>
                               </>
                             )}
                             <div>

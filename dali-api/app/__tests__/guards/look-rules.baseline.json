@@ -13,39 +13,19 @@
     "components/drive/beside.tsx": 1,
     "components/portal/apply/SectionNav.tsx": 1,
     "components/whiteboard/WhiteboardImpl.tsx": 1,
-    "forms/components/FormPreviewModal.tsx": 1,
     "journeys/components/studio/canvas/CanvasToolbar.tsx": 1
-  },
-  "disabled without saying why": {
-    "routes/portal.apply.tsx": 1
   },
   "control with its own height": {
     "core/components/milestones/ItemChecklist.tsx": 1
-  },
-  "record action beside the title": {
-    "admin/routes/admin.activities.$id.tsx": 3
-  },
-  "save bar by hand": {
-    "admin/routes/admin.activities.$id.tsx": 1,
-    "partners/routes/core.partners.applications.$id.tsx": 1
   },
   "save status in the page": {
     "mentorship/components/MentorNoteView.tsx": 1
   },
   "editor bar by hand": {
-    "admin/routes/admin.activities.$id.tsx": 2,
     "signing/components/SigningDocumentDetail.tsx": 1
   },
   "floating over the page": {
     "components/portal/apply/SectionNav.tsx": 1
-  },
-  "notice in a tinted box": {
-    "components/infra/InfraStatusBanner.tsx": 1,
-    "projects/progress/board/MilestoneBanner.tsx": 1
-  },
-  "status as colored text": {
-    "projects/components/FinalizeModal.tsx": 1,
-    "projects/components/SlotColumnMapper.tsx": 1
   },
   "shadow on a card": {
     "components/whiteboard/WhiteboardImpl.tsx": 1
