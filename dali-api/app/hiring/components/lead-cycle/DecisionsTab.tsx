@@ -11,7 +11,7 @@ import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
 import { Pill, StatusTag } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
-import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection } from "~/components/SectionNav";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Gavel, Layers } from "lucide-react";

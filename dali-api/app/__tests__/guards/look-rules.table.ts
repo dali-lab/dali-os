@@ -499,7 +499,7 @@ export const RULES = {
       "booking/components/WindowsWeekGrid.tsx": "a block in a week grid",
       "calendar/components/WeekGrid.tsx": "a block in a week grid",
       "components/portal/apply/SectionNav.tsx": "marks where you are in a long form",
-      "hiring/components/cycle-setup/SectionNav.tsx": "marks where you are in a long form",
+      "components/SectionNav.tsx": "marks where you are in a long form",
     },
     breaks: ['<li className={cn("border-l-2", late && "border-os-amber")} />', '<button className="border-l-4 border-l-os-accent-ink" />'],
     allows: ['<blockquote className="border-l-2 border-border" />', '<div className="border-l-2 border-border pl-3" />'],

@@ -19,7 +19,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useFinalizeDecisions } from "~/hiring/components/domain-lead/use-finalize-decisions";
 import { useOsChrome } from "~/components/os-chrome";
-import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection, SectionNavLayout } from "~/components/SectionNav";
 import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
 import { Pill } from "~/components/ui/Pill";
 import { AlertIcon, SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
