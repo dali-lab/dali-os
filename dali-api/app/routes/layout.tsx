@@ -199,7 +199,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   // Where Onboarding sits in the sidebar: pinned for the incoming cohort.
   const isNewMember =
-    flags['onboarding-journeys'] && isCurrentMember && !core
+    isCurrentMember && !core
       ? await timed(request, 'newMember', () => layoutIsNewMember(auth.user.sub))
       : false
 

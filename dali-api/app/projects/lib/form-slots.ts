@@ -8,9 +8,8 @@ import {
 import type { ColumnOp } from "~/forms/lib/column-ops";
 import type { Question } from "~/types";
 import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
-import { setFormPublished } from "~/forms/lib/form-publish.server";
 import { memberActor, withEvents } from "~/lib/events/emit.server";
-import { emitTermFormBindingChanged, emitTermFormClosed, emitTermFormPublished } from "./term-form-events.server";
+import { emitTermFormBindingChanged } from "./term-form-events.server";
 
 // Audiences an operator can lock a bound form to (a subset of the signing
 // SigningAudience enum, whose resolvers the gate reuses). Manual/HiringParticipants
@@ -360,31 +359,6 @@ export async function setSlotGate(
     });
   });
   return { ok: true };
-}
-
-// Open or close the bound form for submissions. The form is managed, so Forms
-// refuses to publish it; this is the only place a staffing manager can.
-export async function setSlotPublished(
-  staffingCycleId: string,
-  slot: Slot,
-  published: boolean,
-  actorId: string,
-  window?: { opensAt?: Date | null; closesAt?: Date | null },
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const binding = await prisma.staffingCycleFormBinding.findUnique({
-    where: { staffingCycleId_slot: { staffingCycleId, slot } },
-    select: { id: true, formId: true },
-  });
-  if (!binding)
-    return { ok: false, error: "Connect a form before opening it." };
-  return withEvents(async (tx) => {
-    const result = await setFormPublished(binding.formId, published, { window, actor: memberActor(actorId), tx });
-    if ("error" in result) return { ok: false as const, error: result.error };
-    const ref = { id: binding.id, slot, cycleId: staffingCycleId };
-    if (published) await emitTermFormPublished(tx, { binding: ref, actor: memberActor(actorId), via: "slot" });
-    else await emitTermFormClosed(tx, { binding: ref, actor: memberActor(actorId) });
-    return { ok: true as const };
-  });
 }
 
 // Clearing a slot returns it to default (no form surfaced to members).

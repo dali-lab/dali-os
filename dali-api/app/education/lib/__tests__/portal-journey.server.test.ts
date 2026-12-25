@@ -11,7 +11,6 @@ const db = vi.hoisted(() => ({
 }));
 const auth = vi.hoisted(() => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(), forbidden: () => new Response("forbidden", { status: 403 }) }));
 const roles = vi.hoisted(() => ({ getUserRoles: vi.fn(), isCore: vi.fn(), isInstructor: vi.fn(), leadDomainIds: vi.fn() }));
-const flags = vi.hoisted(() => ({ isFeatureEnabled: vi.fn() }));
 const studio = vi.hoisted(() => ({
   loadMySubmission: vi.fn(),
   labApproved: vi.fn(),
@@ -26,7 +25,6 @@ vi.mock("~/lib/db.server", async () => {
 });
 vi.mock("~/lib/auth", () => auth);
 vi.mock("~/lib/roles", () => roles);
-vi.mock("~/lib/feature-flags.server", () => flags);
 vi.mock("~/lib/login-next", () => ({
   redirectToLogin: () => new Response(null, { status: 302, headers: { Location: "/login" } }),
 }));
@@ -84,7 +82,6 @@ beforeEach(() => {
   auth.isLabMemberSession.mockResolvedValue(false);
   roles.getUserRoles.mockResolvedValue({ isLabMember: false, isCore: false, isInstructor: false });
   roles.isCore.mockResolvedValue(false);
-  flags.isFeatureEnabled.mockResolvedValue(true);
   db.instructorAssignment.findFirst.mockResolvedValue(null);
   db.educationOffering.findUnique.mockResolvedValue({ id: "off1", title: "Intro to design", journey: { id: "j1", domainId: "dom-1" } });
   db.onboardingJourney.findFirst.mockResolvedValue(journeyRow());
@@ -135,13 +132,6 @@ describe("portal journey access", () => {
     db.educationApplication.count.mockResolvedValue(0);
     const res = await thrown(loadPortalJourney(get(), "off1"));
     expect(res.headers.get("Location")).toBe("/portal/education/off1/hub");
-  });
-
-  it("is off when the journeys flag is off for the student", async () => {
-    flags.isFeatureEnabled.mockResolvedValue(false);
-    const res = await thrown(loadPortalJourney(get(), "off1"));
-    expect(res.status).toBe(404);
-    expect(flags.isFeatureEnabled).toHaveBeenCalledWith("onboarding-journeys", "stu", expect.anything(), expect.any(Request));
   });
 
   it("sends a lab member to the member hub", async () => {

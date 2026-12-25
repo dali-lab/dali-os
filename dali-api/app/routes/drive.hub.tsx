@@ -7,7 +7,6 @@ import type { Route } from "./+types/drive.hub";
 import { FileText, ClipboardList, FileSignature, Paperclip, Plus, ChevronDown, LayoutTemplate, Trash2, MoreHorizontal, Shapes, Presentation, NotebookPen } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadSpacesColumn } from "~/drive/lib/space-data.server";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
@@ -123,12 +122,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   }
 
   const inHiringLibrary = url.pathname.startsWith("/hiring/library");
-  const spacesOn = !inHiringLibrary && (await isFeatureEnabled("drive-spaces", userId, roles, request));
   const termId = termFilter.isAll ? null : termFilter.termId;
   const [args, allTags, spaces] = await Promise.all([
-    buildDriveScopeArgs({ auth, isCore: roles.isCore, termId, request, withOwners: spacesOn || inHiringLibrary }),
+    buildDriveScopeArgs({ auth, isCore: roles.isCore, termId, request, withOwners: true }),
     loadAllDocTags(),
-    spacesOn ? loadSpacesColumn({ userId, isCore: roles.isCore, termId }) : null,
+    inHiringLibrary ? null : loadSpacesColumn({ userId, isCore: roles.isCore, termId }),
   ]);
   const drives = await loadDriveScopeList(args);
 
@@ -680,29 +678,6 @@ export default function DriveHub() {
           <HuntSpot spot="drive-star" recheckEvent={FAVORITES_CHANGED_EVENT} />
         </div>
       )}
-      {!spaces && !isHiringLibrary && (
-        <header className="flex items-start justify-between gap-3 flex-wrap">
-          {/* Inside a drive the title doubles as the way back out to the drive
-              chooser — the Finder move of clicking the window's own title to step
-              out of the volume. The breadcrumb starts at the drive itself, so
-              without this a top-level folder listing had no click path back. */}
-          <h1 className={chrome.pageTitle}>
-            {effectiveScopeId && !isHiringLibrary ? (
-              <button
-                type="button"
-                data-testid="drive-title-root"
-                title="All drives"
-                onClick={() => onNavigate(null, null)}
-                className="transition-colors hover:text-os-accent"
-              >
-                Drive
-              </button>
-            ) : (
-              (isHiringLibrary ? "Library" : "Drive")
-            )}
-          </h1>
-        </header>
-      )}
       {spaces && spaceView === "home" && <HomePanel spaces={[...spaces.projects, ...spaces.courses]} onOpen={(href) => void navigate(href)} />}
       {spaces && spaceView === "past" && (
         <PastPanel onOpenSpace={(space) => void navigate(spaceHref(space.scope, space.id, { term: "all" }))} />
@@ -784,7 +759,7 @@ export default function DriveHub() {
 
   return (
     <DriveHistoryContext.Provider value={history}>
-      <SpacesLayoutContext.Provider value={!!spaces || isHiringLibrary}>
+      <SpacesLayoutContext.Provider value>
         {spaces ? (
           <div className="flex w-full gap-6">
             <SpacesColumn
@@ -803,7 +778,7 @@ export default function DriveHub() {
             <div key={`${activeSpace.kind}:${"id" in activeSpace ? activeSpace.id : ""}`} className="os-enter-rise flex min-w-0 flex-1 flex-col gap-4">{body}</div>
           </div>
         ) : (
-          <div className={cn("w-full flex flex-col gap-4", isHiringLibrary && "os-enter-rise")}>{body}</div>
+          <div className={"w-full flex flex-col gap-4 os-enter-rise"}>{body}</div>
         )}
       </SpacesLayoutContext.Provider>
     </DriveHistoryContext.Provider>

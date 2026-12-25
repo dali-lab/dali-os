@@ -7,7 +7,6 @@ import { dotOf } from "./status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const ON = { "epic-story-management": true };
 const sprint = sprints[1]!.startsOn;
 const fields = { sprintStartsOn: sprint, carryCount: 0, carriedAt: null, completedAt: null, dueAtDefault: true, offeringId: null, outreach: null };
 
@@ -70,7 +69,7 @@ afterEach(() => {
 
 async function mount(url: string, over: { tasks?: TaskCardModel[] } = {}) {
   mockFetch();
-  return render({ url, flags: ON, data: data(), tasks: over.tasks ?? tasks, options, timeline });
+  return render({ url, data: data(), tasks: over.tasks ?? tasks, options, timeline });
 }
 
 const marks = () => [...document.querySelectorAll<HTMLElement>("[data-blocked-mark]")];

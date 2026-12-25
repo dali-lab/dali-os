@@ -6,7 +6,6 @@ const h = vi.hoisted(() => ({
     googleReconcileLog: { findMany: vi.fn() },
     userCalendarLink: { count: vi.fn() },
   },
-  flag: vi.fn(),
   record: vi.fn(),
   changed: vi.fn(),
   googleWrite: vi.fn(),
@@ -14,7 +13,6 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
-vi.mock("~/calendar/lib/google-reconcile.server", () => ({ googleReconcileEnabled: h.flag }));
 vi.mock("~/calendar/lib/meeting-events.server", () => ({ recordMeetingCancelled: h.record }));
 vi.mock("~/calendar/lib/external-cache.server", () => ({ markCalendarChanged: h.changed }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
@@ -60,7 +58,6 @@ const state = (viewerId = "org", isCore = false) => loadGoogleSyncState({ meetin
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.flag.mockResolvedValue(true);
   h.prisma.scheduledMeeting.findUnique.mockResolvedValue(row());
   h.prisma.googleReconcileLog.findMany.mockResolvedValue([]);
   h.prisma.userCalendarLink.count.mockResolvedValue(0);
@@ -68,12 +65,6 @@ beforeEach(() => {
 });
 
 describe("loadGoogleSyncState", () => {
-  it("returns nothing with the flag off, without reading the meeting", async () => {
-    h.flag.mockResolvedValue(false);
-    expect(await state()).toBeNull();
-    expect(h.prisma.scheduledMeeting.findUnique).not.toHaveBeenCalled();
-  });
-
   it("is quiet for a meeting with nothing to say", async () => {
     expect(await state()).toEqual({ updated: null, continuation: null, unreachable: null, maybeDeleted: null });
   });
@@ -258,11 +249,7 @@ describe("maybe-deleted actions", () => {
   it.each([
     ["keep", keepMaybeDeletedMeeting],
     ["cancel", cancelMaybeDeletedMeeting],
-  ])("refuses %s with the flag off or a missing meeting", async (_name, run) => {
-    flagged();
-    h.flag.mockResolvedValue(false);
-    expect(await run("m1", "org")).toMatchObject({ ok: false, status: 404 });
-    h.flag.mockResolvedValue(true);
+  ])("refuses %s for a missing meeting", async (_name, run) => {
     h.prisma.scheduledMeeting.findUnique.mockResolvedValue(null);
     expect(await run("m1", "org")).toMatchObject({ ok: false, status: 404 });
   });

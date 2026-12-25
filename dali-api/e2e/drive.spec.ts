@@ -1,6 +1,5 @@
 import { test, expect, dismissFirstRunPrompts } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
-import { setFeatureFlag } from './helpers';
 import { mintUploadKey } from '../app/lib/upload-keys';
 
 // E2E tests for the Finder/Google-Drive-style Drive hub.
@@ -594,17 +593,9 @@ test.describe('Drive loads one drive at a time', () => {
 });
 
 // ── Drag helper (adapted from kanban-drag.spec.ts) ────────────────────────────
-// With the `drive-spaces` flag forced on: a spaces column inside the Drive page, Home as the
+// A spaces column inside the Drive page, Home as the
 // landing page, space pages with a header and who-can-see column, and Past.
-test.describe('Drive spaces (flag on)', () => {
-  test.beforeAll(async () => {
-    await setFeatureFlag('drive-spaces', true);
-  });
-
-  test.afterAll(async () => {
-    await setFeatureFlag('drive-spaces', false);
-  });
-
+test.describe('Drive spaces', () => {
   test.beforeEach(async ({ loginAs }) => {
     await loginAs({ daliEmail: DRIVE_USER });
   });

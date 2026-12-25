@@ -6,7 +6,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
 import type { DriveBrowserProps } from "~/components/drive/DriveBrowser";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
@@ -97,7 +96,6 @@ export function ProjectDriveTab({
 }) {
   const revalidator = useRevalidator();
   const navigate = useNavigate();
-  const spacesLayout = useFeatureFlag("drive-spaces");
   const dialog = useDialog();
   const toast = useToast();
   const [search, setSearch] = useState("");
@@ -464,7 +462,7 @@ export function ProjectDriveTab({
   );
 
   return (
-    <SpacesLayoutContext.Provider value={spacesLayout}>
+    <SpacesLayoutContext.Provider value>
     <DriveHistoryContext.Provider value={history}>
       <DriveBrowser
         scopes={visibleScopes}

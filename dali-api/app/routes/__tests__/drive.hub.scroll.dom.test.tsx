@@ -4,13 +4,13 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, Outlet, ScrollRestoration, useLocation } from "react-router";
 
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true), redirectPartnerToPortal: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/drive/lib/drive-scopes.server", () => ({ loadDriveScopes: vi.fn() }));
 vi.mock("~/drive/lib/drive-roots.server", () => ({ findHiringFolder: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/drive/lib/space-data.server", () => ({ loadSpacesColumn: vi.fn() }));
 vi.mock("~/drive/lib/drive-hub.server", () => ({
   loadProjectWorkspaces: vi.fn(),
@@ -54,6 +54,8 @@ const loaderData = {
   viewerId: "u1",
 };
 
+(globalThis as { CSS?: unknown }).CSS ??= { escape: (v: string) => v };
+
 let container: HTMLDivElement | undefined;
 let root: Root | undefined;
 let search = "";
@@ -92,11 +94,11 @@ async function mountHub(url: string) {
   await settle();
 }
 
-async function click(testId: string) {
+async function open(testId: string) {
   const el = container!.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!;
   expect(el).not.toBeNull();
   await act(async () => {
-    el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    el.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
   });
   await settle();
 }
@@ -110,7 +112,7 @@ describe("DriveHub scroll position", () => {
     await mountHub("/drive?scope=lab");
     scrollTo.mockClear();
 
-    await click("drive-item-folder-f1");
+    await open("drive-item-folder-f1");
 
     expect(new URLSearchParams(search).get("folder")).toBe("f1");
     expect(scrolledToTop(scrollTo)).toBe(false);
@@ -121,7 +123,7 @@ describe("DriveHub scroll position", () => {
     await mountHub("/drive?scope=lab&folder=f1");
     scrollTo.mockClear();
 
-    await click("drive-item-folder-f2");
+    await open("drive-item-folder-f2");
 
     expect(new URLSearchParams(search).get("folder")).toBe("f2");
     expect(scrolledToTop(scrollTo)).toBe(false);

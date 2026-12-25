@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock, flagOn, syncAccess, appEnv, quotaAlerts, needsCount } = vi.hoisted(() => ({
+const { logError, prismaMock, listCreds, getCreds, neonMock, flyMock, syncAccess, appEnv, quotaAlerts, needsCount } = vi.hoisted(() => ({
   quotaAlerts: vi.fn(),
   needsCount: vi.fn(),
-  flagOn: vi.fn(),
   syncAccess: vi.fn(),
   appEnv: vi.fn(),
   logError: vi.fn(),
@@ -33,7 +32,6 @@ vi.mock("~/lib/infra/project-infra.server", () => ({
 }));
 vi.mock("~/lib/log.server", () => ({ logError }));
 vi.mock("~/lib/infra/fly.server", () => flyMock);
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: flagOn }));
 vi.mock("~/lib/infra/neon-access.server", () => ({ syncProjectNeonAccess: syncAccess }));
 vi.mock("~/lib/infra/quota-alerts.server", () => ({ notifyQuotaThresholds: quotaAlerts }));
 vi.mock("~/lib/infra/console.server", () => ({ refreshNeedsYouCount: needsCount }));
@@ -91,9 +89,9 @@ const calls = (): Opts[] => neonMock.getConsumption.mock.calls.map((c) => c[0]);
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.infraSnapshot.create.mockImplementation(async () => ({ id: "snap" }));
-  flagOn.mockResolvedValue(false);
   vwMock.vaultwardenConfigured.mockReturnValue(false);
   syncAccess.mockResolvedValue({ invited: 0, granted: 0, revoked: 0, failed: 0, payload: { grants: {} } });
+  prismaMock.infraSnapshot.findMany.mockResolvedValue([]);
   appEnv.mockReturnValue("prod");
   neonMock.neonConfigured.mockReturnValue(true);
   neonMock.getNeonInventory.mockImplementation(async (orgId: string) => inventory(orgId));
@@ -121,7 +119,8 @@ describe("runInfraSnapshot Neon", () => {
   it("stores the whole org inventory on each project's snapshot", async () => {
     listCreds.mockResolvedValue([creds("p1", ["np-a"]), creds("p2", [])]);
     await runInfraSnapshot(ctx);
-    expect(prismaMock.infraSnapshot.create.mock.calls.map((c) => c[0].data)).toEqual([
+    const stored = prismaMock.infraSnapshot.create.mock.calls.map((c) => c[0].data);
+    expect(stored.filter((s) => s.provider === "neon")).toEqual([
       { projectId: "p1", provider: "neon", payload: inventory("org-dali-1") },
       { projectId: "p2", provider: "neon", payload: inventory("org-dali-1") },
     ]);
@@ -569,17 +568,10 @@ describe("runInfraSnapshot Neon access sync", () => {
 
   beforeEach(() => {
     listCreds.mockResolvedValue([a, b, c, none]);
-    flagOn.mockResolvedValue(true);
     prismaMock.infraSnapshot.findMany.mockResolvedValue([]);
   });
 
   const synced = () => syncAccess.mock.calls.map((call) => call[0].id);
-
-  it("stays off while the infrastructure flag is off", async () => {
-    flagOn.mockResolvedValue(false);
-    await runInfraSnapshot(ctx);
-    expect(syncAccess).not.toHaveBeenCalled();
-  });
 
   it.each(["staging", "dev"])("stays off on %s, which restores prod's data and shares its key", async (env) => {
     appEnv.mockReturnValue(env);
@@ -642,23 +634,13 @@ describe("runInfraSnapshot console follow-up", () => {
   });
 
   it("sends the limit alerts and refreshes the nav count once the sweep is cached", async () => {
-    flagOn.mockResolvedValue(true);
     const result = await runInfraSnapshot(ctx);
     expect(quotaAlerts).toHaveBeenCalledWith(ctx.now);
     expect(needsCount).toHaveBeenCalledWith(ctx.now);
     expect(result.note).toContain("2 limit alerts · 5 need you");
   });
 
-  it("does neither while the infrastructure flag is off", async () => {
-    flagOn.mockResolvedValue(false);
-    const result = await runInfraSnapshot(ctx);
-    expect(quotaAlerts).not.toHaveBeenCalled();
-    expect(needsCount).not.toHaveBeenCalled();
-    expect(result.note).toContain("alerts off");
-  });
-
   it("keeps the sweep and counts the failure when the alerts fail", async () => {
-    flagOn.mockResolvedValue(true);
     quotaAlerts.mockRejectedValue(new Error("notify down"));
     const result = await runInfraSnapshot(ctx);
     expect(needsCount).toHaveBeenCalled();
@@ -668,7 +650,6 @@ describe("runInfraSnapshot console follow-up", () => {
   });
 
   it("keeps the sweep and counts the failure when the count fails", async () => {
-    flagOn.mockResolvedValue(true);
     needsCount.mockRejectedValue(new Error("db down"));
     const result = await runInfraSnapshot(ctx);
     expect(result.errors).toContain("needs-you count: db down");

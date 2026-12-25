@@ -5,20 +5,18 @@ import {
   setSlotBinding,
   setSlotColumnMapping,
   setSlotGate,
-  setSlotPublished,
   type GateAudience,
   type Slot,
 } from "./form-slots";
 import { validateMapping, type ColumnMapping } from "./slot-roles";
 import { resyncIntentSets } from "./intent-validation";
-import { termFormsEnabled } from "./term-forms-flag.server";
 import { PAST_TERM_LOCKED } from "./term-forms-copy";
 
 export type SlotRefusal = { ok: false; error: string; status: number; needsMove?: boolean };
 
 const refuse = (error: string, status = 400): SlotRefusal => ({ ok: false, error, status });
 
-export async function newerTermHasForm(cycleId: string, slot: Slot): Promise<boolean> {
+async function newerTermHasForm(cycleId: string, slot: Slot): Promise<boolean> {
   const cycle = await prisma.staffingCycle.findUnique({
     where: { id: cycleId },
     select: { term: { select: { sortKey: true } } },
@@ -56,20 +54,15 @@ export async function changeSlotOpen(
   slot: Slot,
   published: boolean,
   userId: string,
-  request?: Request,
 ): Promise<{ ok: true } | SlotRefusal> {
   const locked = await pastTermRefusal(cycleId, slot);
   if (locked) return locked;
-  if (await termFormsEnabled(request, userId)) {
-    const cycle = await prisma.staffingCycle.findUnique({ where: { id: cycleId }, select: { termId: true } });
-    if (!cycle) return refuse("No active staffing term.");
-    const { closeTermForm, reopenTermForm } = await import("./term-forms-actions.server");
-    const args = { actorId: userId, slot, termId: cycle.termId };
-    const done = published ? await reopenTermForm(args) : await closeTermForm(args);
-    return done.ok ? { ok: true } : refuse(done.error, done.status);
-  }
-  const result = await setSlotPublished(cycleId, slot, published, userId);
-  return result.ok ? { ok: true } : refuse(result.error);
+  const cycle = await prisma.staffingCycle.findUnique({ where: { id: cycleId }, select: { termId: true } });
+  if (!cycle) return refuse("No active staffing term.");
+  const { closeTermForm, reopenTermForm } = await import("./term-forms-actions.server");
+  const args = { actorId: userId, slot, termId: cycle.termId };
+  const done = published ? await reopenTermForm(args) : await closeTermForm(args);
+  return done.ok ? { ok: true } : refuse(done.error, done.status);
 }
 
 export async function changeSlotLock(

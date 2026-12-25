@@ -11,7 +11,6 @@ vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
 vi.mock("~/lib/roles", () => ({ canViewStaffing: vi.fn(), canManageStaffing: vi.fn(), isCore: vi.fn() }));
-vi.mock("~/projects/lib/term-forms-flag.server", () => ({ termFormsEnabled: vi.fn(), withQuery: vi.fn() }));
 vi.mock("~/projects/lib/term-forms.server", () => ({
   loadTermFormsOverview: vi.fn(),
   loadTermFormPage: vi.fn(),
@@ -30,7 +29,6 @@ vi.mock("~/projects/components/term-forms/TermFormsOverview", () => ({ TermForms
 
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canManageStaffing, canViewStaffing } from "~/lib/roles";
-import { termFormsEnabled } from "~/projects/lib/term-forms-flag.server";
 import { loadTermFormPage, loadTermFormsOverview } from "~/projects/lib/term-forms.server";
 import { loadTermFormsNeedsCore } from "~/projects/lib/term-forms-needs-core.server";
 import { loadSlotBoard, slotBoardAction } from "~/projects/lib/slot-board-page.server";
@@ -60,7 +58,6 @@ beforeEach(() => {
   vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canViewStaffing).mockResolvedValue(true);
   vi.mocked(canManageStaffing).mockResolvedValue(true);
-  vi.mocked(termFormsEnabled).mockResolvedValue(true);
   h.prisma.staffingCycleFormBinding.findFirst.mockResolvedValue(null);
   h.prisma.user.findMany.mockResolvedValue([]);
 });
@@ -80,11 +77,6 @@ describe("overview loader", () => {
     expect(loadTermFormsOverview).not.toHaveBeenCalled();
   });
 
-  it("sends Core back to the Core hub while the flag is off for them", async () => {
-    vi.mocked(termFormsEnabled).mockResolvedValue(false);
-    expect((await call(overviewLoader, url)).headers.get("Location")).toBe("/core");
-  });
-
   it("returns the three rows in order with Needs Core", async () => {
     vi.mocked(loadTermFormsOverview).mockResolvedValue([row("project-bids"), row("intent-to-work"), row("level-up")] as never);
     vi.mocked(loadTermFormsNeedsCore).mockResolvedValue({ count: 0, items: [] });
@@ -102,12 +94,9 @@ describe("form page loader", () => {
     await expect(load("nope")).rejects.toMatchObject({ status: 404 });
   });
 
-  it("sends non-Core members home and a viewer without the flag to the old page", async () => {
+  it("sends non-Core members home", async () => {
     vi.mocked(canViewStaffing).mockResolvedValue(false);
     expect((await load("level-up")).headers.get("Location")).toBe("/");
-    vi.mocked(canViewStaffing).mockResolvedValue(true);
-    vi.mocked(termFormsEnabled).mockResolvedValue(false);
-    expect((await load("level-up")).headers.get("Location")).toBe("/core/level-up");
   });
 
   it("adds the row's term to the address when none is given", async () => {

@@ -8,7 +8,7 @@ import { type CalendarEvent, listCalendarsForLink } from "~/calendar/lib/google-
 import { type AttendeePeople, emailKey } from "~/calendar/lib/attendee-people.server";
 import { isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { googleInstanceOriginalStart, googleSeriesBase, googleSeriesBaseUID, matchMeetingForInstance, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
-import { trackedBlockedMessages, trackedPassThroughEnabled } from "~/calendar/lib/tracked-edit.server";
+import { trackedBlockedMessages } from "~/calendar/lib/tracked-edit.server";
 import type { EventAttendeeDTO, EventLinkDTO, EventMeetingDTO, RsvpStatus } from "~/calendar/lib/types";
 
 // Google's responseStatus vocabulary → the labels the detail popover shows,
@@ -217,9 +217,8 @@ export async function meetingsForExternalEvents(
   // iCalUID) — then down to its own occurrence.
   const byEventId = new Map<string, EventMeetingDTO>();
   const trackedMeetings = meetings.filter((m) => m.googleEventOrigin === "Tracked");
-  const [trackedMessages, passThrough, terms] = await Promise.all([
+  const [trackedMessages, terms] = await Promise.all([
     trackedMeetings.length > 0 ? trackedBlockedMessages(trackedMeetings) : new Map<string, string>(),
-    trackedMeetings.length > 0 && trackedPassThroughEnabled(),
     meetings.some((m) => m.recurrenceRule) ? repeatTermOptions() : [],
     healed,
   ]);
@@ -260,7 +259,7 @@ export async function meetingsForExternalEvents(
       whiteboardPageId: m.whiteboardPage?.id ?? null,
       hasType: m.meetingType != null,
       googleEventOrigin: m.googleEventOrigin,
-      ...(m.googleEventOrigin === "Tracked" ? { trackedEdit: { message: trackedMessages.get(m.id)!, passThrough } } : {}),
+      ...(m.googleEventOrigin === "Tracked" ? { trackedEdit: { message: trackedMessages.get(m.id)! } } : {}),
       onTimesheet: m.timeEntries.some((t) => t.occurrenceStart?.getTime() === key),
       isCoreMeeting: m.isCoreMeeting,
       canMarkCoreMeeting,

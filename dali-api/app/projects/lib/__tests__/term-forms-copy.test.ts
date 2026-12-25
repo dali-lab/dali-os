@@ -15,8 +15,6 @@ import {
   rowDetail,
   rowProgress,
   seasonName,
-  slotBoardHref,
-  slotBoardPath,
   splitLocal,
   termFormHref,
   termLabel,
@@ -201,13 +199,6 @@ describe("links", () => {
     expect(termFormHref("level-up", "t1")).toBe("/core/term-forms/level-up?term=t1");
     expect(termFormHref("level-up", "t1", { action: "open" })).toBe("/core/term-forms/level-up?term=t1&action=open");
     expect(termFormHref("project-bids")).toBe("/core/term-forms/project-bids");
-  });
-
-  it("points at the old board with the flag off and Term forms with it on", () => {
-    expect(slotBoardPath("intent-to-work", false)).toBe("/core/intent-to-work");
-    expect(slotBoardPath("intent-to-work", true)).toBe("/core/term-forms/intent-to-work");
-    expect(slotBoardHref("project-bids", true, new URLSearchParams({ term: "t1" }))).toBe("/core/term-forms/project-bids?term=t1");
-    expect(slotBoardHref("project-bids", false)).toBe("/core/project-bids");
   });
 });
 

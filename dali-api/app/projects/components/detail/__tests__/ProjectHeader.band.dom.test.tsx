@@ -6,7 +6,6 @@ vi.mock("react-router", () => ({ useSubmit: () => vi.fn() }));
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/components/cover/GeneratedArt", () => ({ GeneratedArt: () => <div /> }));
 vi.mock("~/projects/components/ProjectCoverModal", () => ({ ProjectCoverModal: () => null }));
-vi.mock("~/projects/components/ProjectImageBanner", () => ({ ProjectImageBanner: () => <div /> }));
 vi.mock("~/projects/components/ProjectIconPicker", () => ({ ProjectIconPicker: () => null }));
 vi.mock("~/components/ProjectIcon", () => ({ ProjectIcon: () => null }));
 
@@ -28,9 +27,9 @@ const project = {
   maintenancePlan: null,
 } as never;
 
-const mount = (band: boolean, canEdit = false) =>
+const mount = (canEdit = false) =>
   renderDom(
-    <ProjectHeader project={project} partnerNames={[]} canEdit={canEdit} band={band} />,
+    <ProjectHeader project={project} partnerNames={[]} canEdit={canEdit} />,
   );
 
 const coverButtons = (root: HTMLElement) =>
@@ -38,7 +37,7 @@ const coverButtons = (root: HTMLElement) =>
 
 describe("ProjectHeader band", () => {
   it("runs edge to edge with square corners under the top bar", () => {
-    const header = mount(true).container.querySelector<HTMLElement>('[data-testid="project-band"]')!;
+    const header = mount().container.querySelector<HTMLElement>('[data-testid="project-band"]')!;
     for (const c of PANE_BLEED_TOP_CLASS.split(" ")) expect(header.classList.contains(c)).toBe(true);
     expect(header.className).not.toContain("rounded");
     expect(header.className).toContain("p-6");
@@ -49,25 +48,19 @@ describe("ProjectHeader band", () => {
     expect(PANE_BLEED_TOP_CLASS.split(" ").sort()).toEqual(gutter.map((c) => c.replace(/(^|:)p([xt])-/, "$1-m$2-")).sort());
   });
 
-  it("leaves the flag-off header without a band", () => {
-    const { container } = mount(false);
-    expect(container.querySelector('[data-testid="project-band"]')).toBeNull();
-    expect(container.querySelector("header")!.className).not.toContain("-mx-");
-  });
-
   it("shows the cover tile's Change cover on touch, still hover-only with a mouse", () => {
-    const tile = coverButtons(mount(true, true).container).find((b) => !b.className.includes("md:hidden"))!;
+    const tile = coverButtons(mount(true).container).find((b) => !b.className.includes("md:hidden"))!;
     expect(tile.className).toContain("opacity-0");
     expect(tile.className).toContain("group-hover:opacity-100");
     expect(tile.className).toContain("touch:opacity-100");
   });
 
   it("offers Change cover in the band on phones, where the cover tile is hidden", () => {
-    const phone = coverButtons(mount(true, true).container).find((b) => b.className.includes("md:hidden"));
+    const phone = coverButtons(mount(true).container).find((b) => b.className.includes("md:hidden"));
     expect(phone).toBeDefined();
   });
 
   it("offers no Change cover to people who cannot edit", () => {
-    expect(coverButtons(mount(true, false).container)).toHaveLength(0);
+    expect(coverButtons(mount().container)).toHaveLength(0);
   });
 });

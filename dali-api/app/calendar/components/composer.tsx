@@ -86,7 +86,7 @@ export function EventComposer({
   const meetingId = editing ? ev?.meeting?.meetingId ?? null : null;
   const canManageMeeting = Boolean(meetingId && ev?.meeting?.canInvite);
   const tracked = isTrackedMeeting(ev?.meeting);
-  const passThrough = tracked && Boolean(ev?.meeting?.trackedEdit?.passThrough);
+  const passThrough = tracked && Boolean(ev?.meeting?.trackedEdit);
   const [access, setAccess] = useState<{ editable: boolean; message: string } | null>(null);
   const trackedLocked = tracked && !(passThrough && access?.editable);
   const trackedMessage = access?.message ?? ev?.meeting?.trackedEdit?.message ?? trackedEditBlockedMessage();

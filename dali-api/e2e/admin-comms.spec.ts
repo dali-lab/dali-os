@@ -13,7 +13,7 @@ import pg from 'pg';
 
 const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://dali:dali@localhost:5432/dali';
 const STAMP = `E2E-comms-${Date.now()}`;
-const FLAG = 'core-term-forms';
+const FLAG = 'project-overview';
 
 const coreSidebarTab = (page: Page, name: string) =>
   page.getByRole('complementary').first().getByRole('button', { name, exact: true });

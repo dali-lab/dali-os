@@ -5,7 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { useProgress } from "./context";
-import { useBoardFilters, useProgressView } from "./hooks";
+import { useBoardFilters } from "./hooks";
 import { NO_STORY, filterFields, type DependencyFilter } from "./state";
 import { NO_OFFERING, offeringPickerOptions } from "./offerings";
 import { epicOptions } from "./panels/parent";
@@ -22,7 +22,6 @@ export function FilterButton() {
   const { boardKind, options, data } = useProgress();
   const { filters, count, setFilters, clear } = useBoardFilters();
   const fields = filterFields(boardKind);
-  const epicFilters = useProgressView().unified;
 
   return (
     <Popover
@@ -53,7 +52,7 @@ export function FilterButton() {
             />
           </label>
         )}
-        {fields.includes("epic") && (epicFilters || filters.epic) && (
+        {fields.includes("epic") && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
             Epic
             <Select
@@ -76,7 +75,7 @@ export function FilterButton() {
               value={filters.story ?? ANY}
               options={[
                 { value: ANY, label: "Any story" },
-                ...(epicFilters || filters.story === NO_STORY ? [{ value: NO_STORY, label: "No story" }] : []),
+                { value: NO_STORY, label: "No story" },
                 ...options.stories
                   .filter((s) => !s.archived || s.id === filters.story)
                   .map((s) => ({ value: s.id, label: s.title, edge: "story" as const })),

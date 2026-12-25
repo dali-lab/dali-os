@@ -8,15 +8,9 @@ import { resolveTermFilter } from "~/lib/terms";
 import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
 import {
   getSlotBinding,
-  isGateAudience,
-  listSelectableForms,
   type Slot,
 } from "~/projects/lib/form-slots";
 import {
-  changeSlotForm,
-  changeSlotLock,
-  changeSlotOpen,
-  newerTermHasForm,
   saveSlotMapping,
   type SlotRefusal,
 } from "~/projects/lib/slot-settings.server";
@@ -27,9 +21,6 @@ import {
 } from "~/projects/lib/slot-roles";
 import { buildSubmissionView, type ResolvedRow } from "~/projects/lib/submission-view.server";
 import { deleteBoardResponse, resolveBoardCycles, setBoardColumn } from "~/projects/lib/slot-board.server";
-import { OPEN_PARAM } from "~/projects/lib/board-filters";
-import { termFormsEnabled } from "./term-forms-flag.server";
-import { slotBoardPath } from "./term-forms-copy";
 import type { Question } from "~/types";
 import { conditionalKeys } from "~/forms/lib/form-logic";
 
@@ -53,18 +44,12 @@ export async function loadSlotBoard<Row extends ResolvedRow = ResolvedRow>(
 
   const cycles = await resolveBoardCycles(request, { create: true });
   if (!cycles) return { gate: "no-cycle" as const };
-  const { termOptions, selectedTerm, isAll, cycleIds, cycleName, singleCycleId } = cycles;
+  const { isAll, cycleIds, cycleName, singleCycleId } = cycles;
 
   const canManage = await canManageStaffing(auth.user.sub);
-  const [binding, selectableForms] = await Promise.all([
-    singleCycleId ? getSlotBinding(singleCycleId, slot) : Promise.resolve(null),
-    canManage && singleCycleId
-      ? listSelectableForms()
-      : Promise.resolve([]),
-  ]);
+  const binding = singleCycleId ? await getSlotBinding(singleCycleId, slot) : null;
 
   const noFormConnected = !isAll && !binding;
-  const pastTerm = singleCycleId ? await newerTermHasForm(singleCycleId, slot) : false;
 
   const view = await buildSubmissionView({
     cycleIds,
@@ -126,8 +111,6 @@ export async function loadSlotBoard<Row extends ResolvedRow = ResolvedRow>(
   return {
     gate: "ok" as const,
     cycle: { name: cycleName, id: singleCycleId },
-    termOptions,
-    selectedTerm,
     domainOptions,
     isAll,
     submissions,
@@ -136,9 +119,7 @@ export async function loadSlotBoard<Row extends ResolvedRow = ResolvedRow>(
     roleChoices: columnModel.roleChoices,
     canManage,
     binding,
-    selectableForms,
     noFormConnected,
-    pastTerm,
     formQuestions,
     mappingWarning,
     allTerms,
@@ -156,10 +137,7 @@ export type SlotBoardLoad<Row extends ResolvedRow = ResolvedRow> = Exclude<
 >;
 
 const SETTINGS_INTENTS = new Set([
-  "set-slot-form",
   "set-slot-mapping",
-  "set-slot-gate",
-  "set-slot-published",
   "set-slot-column",
   "delete-response",
 ]);
@@ -187,17 +165,10 @@ type IntentCtx = {
 const toResponse = (r: { ok: true } | SlotRefusal) =>
   r.ok
     ? Response.json(r)
-    : Response.json({ error: r.error, ...(r.needsMove !== undefined ? { needsMove: r.needsMove } : {}) }, { status: r.status });
+    : Response.json({ error: r.error }, { status: r.status });
 
 async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Response | null> {
   const { request, form, cycleId, slot, userId } = ctx;
-
-  if (intent === "set-slot-form") {
-    const result = await changeSlotForm(cycleId, slot, String(form.get("formId") ?? ""), userId, {
-      allowMove: form.get("allowMove") === "1",
-    });
-    return result.ok ? Response.json({ ok: true, movedFrom: result.movedFrom ?? null }) : toResponse(result);
-  }
 
   if (intent === "set-slot-mapping") {
     const mapping = parseColumnMapping(parseFormDataJson(form.get("mapping")));
@@ -213,19 +184,6 @@ async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Respo
   if (intent === "set-slot-column") return setBoardColumn(form, cycleId, slot, userId);
 
   if (intent === "delete-response") return deleteBoardResponse(form, cycleId, slot, userId, request);
-
-  if (intent === "set-slot-gate") {
-    const raw = String(form.get("gateAudience") ?? "");
-    const audience = raw === "" ? null : raw;
-    if (audience !== null && !isGateAudience(audience)) {
-      return Response.json({ error: "Invalid audience." }, { status: 400 });
-    }
-    return toResponse(await changeSlotLock(cycleId, slot, audience, userId));
-  }
-
-  if (intent === "set-slot-published") {
-    return toResponse(await changeSlotOpen(cycleId, slot, form.get("published") === "1", userId, request));
-  }
 
   return null;
 }
@@ -271,15 +229,4 @@ export async function slotBoardAction(
   const extra = await opts.extraIntent?.(intent, { form, userId });
   if (extra) return extra;
   return Response.json({ error: "Unknown intent" }, { status: 400 });
-}
-
-export async function redirectToBoardDetail(request: Request, slot: Slot, userId: string) {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
-  if (portalRedirect) return portalRedirect;
-  if (!(await canViewStaffing(auth.user.sub))) return redirect("/");
-  const query = new URL(request.url).searchParams;
-  query.set(OPEN_PARAM, userId);
-  return redirect(`${slotBoardPath(slot, await termFormsEnabled(request, auth.user.sub))}?${query}`);
 }

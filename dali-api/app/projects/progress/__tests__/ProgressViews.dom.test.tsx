@@ -7,7 +7,6 @@ import { clearCreateRequest } from "../timeline/planning";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const ON = { "epic-story-management": true };
 
 const TIMELINE: ProgressTimelineData = {
   epics: [
@@ -29,11 +28,10 @@ const OPTIONS = {
   stories: [],
 } as typeof defaultOptions;
 
-async function mount(url = "/", opts: { flags?: Record<string, boolean>; kind?: BoardKind } = {}) {
+async function mount(url = "/", opts: { kind?: BoardKind } = {}) {
   mockFetch();
   return render({
     url,
-    flags: opts.flags ?? ON,
     kind: opts.kind,
     data: boardData(opts.kind),
     timeline: TIMELINE,
@@ -112,17 +110,6 @@ describe("Tasks and Plan switches", () => {
     await click(radio("Progress area", "Plan"));
     expect(router.state.location.search).toBe("?view=timeline");
     expect(byLabel("Layout")).toBeNull();
-  });
-
-  it("keeps today's single Board, List, Timeline switch with the flag off", async () => {
-    await mount("/", { flags: {} });
-    expect(radios("Progress view")).toEqual(["Board", "List", "Timeline"]);
-    expect(byLabel("Progress area")).toBeNull();
-    expect(byLabel("Layout")).toBeNull();
-    expect(button("Filter")).not.toBeNull();
-    expect(button("Display")).not.toBeNull();
-    expect(button("New task")).not.toBeNull();
-    expect(byLabel("Sprint")).not.toBeNull();
   });
 });
 
@@ -257,7 +244,7 @@ describe("List carry label", () => {
     const data = boardData();
     data.taskFields.t1 = { ...data.taskFields.t1!, carryCount: 1 };
     mockFetch();
-    await render({ url: "/?view=list", flags: ON, data, timeline: TIMELINE, options: OPTIONS });
+    await render({ url: "/?view=list", data, timeline: TIMELINE, options: OPTIONS });
     expect(q("[data-view=list]")!.textContent).toContain("From sprint 5");
     expect(q("[data-view=list]")!.textContent).not.toContain("Moved 1");
   });

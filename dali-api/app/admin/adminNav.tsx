@@ -118,7 +118,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     icon: Server,
     alert: "infrastructure",
     sections: [
-      { key: "infrastructure", label: "Infrastructure", to: "/admin/infrastructure", icon: Server, flag: "infra-dashboard", description: "The Fly apps and Neon databases behind lab projects, and what needs a person." },
+      { key: "infrastructure", label: "Infrastructure", to: "/admin/infrastructure", icon: Server, description: "The Fly apps and Neon databases behind lab projects, and what needs a person." },
     ],
   }),
   section({

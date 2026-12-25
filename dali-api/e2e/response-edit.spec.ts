@@ -226,7 +226,7 @@ test('Core sets up the ranked choices once, from the form\'s settings', async ({
 
 test('Core reorders a member\'s project bids from the staffing board, with mouse and keyboard', async ({ page, loginAs }) => {
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
-  await page.goto(`/core/project-bids?term=${fixture.termId}`);
+  await page.goto(`/core/term-forms/project-bids?term=${fixture.termId}`);
   await page.getByRole('button', { name: 'Bruno Fixture', exact: true }).click();
   await shot(page, '2-board-drawer');
   await page.getByRole('button', { name: 'Edit', exact: true }).click();

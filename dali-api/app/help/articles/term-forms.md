@@ -2,13 +2,12 @@
 title: Term forms
 summary: For Core and Admins, how to open, close and remind members about the intent to work, level up and project bids forms, and what the Needs Core lists mean.
 audience: [core, admin]
-flag: core-term-forms
 paths: [/core/term-forms, /core/term-forms/:slot, /core/agreements, /core/settings]
 keywords: [term forms, form settings, change form, lock the app, undo opening, close date, intent to work, project bids, level up, open form, close form, reopen, remind, missing, needs core, dismiss, intent vs bids, other bid forms, engineering bids, agreements, core settings]
 questions: ["How do I open a term form for members?","How do I lock the app until members fill a term form?","How do I remind members to fill a form?"]
 ---
 
-Term forms is where Core runs the three forms members fill out each term: **Intent to work**, **Level up** and **Project bids**. Each form has its own term, so you can see which ones are open, who has responded and who is missing. These forms replace the separate Intent to Work, Project Bids and Level Up pages. Only Core can see them.
+Term forms is where Core runs the three forms members fill out each term: **Intent to work**, **Level up** and **Project bids**. Each form has its own term, so you can see which ones are open, who has responded and who is missing. Links to the old Intent to Work, Project Bids and Level Up pages open here. Only Core can see them.
 
 ## The overview
 

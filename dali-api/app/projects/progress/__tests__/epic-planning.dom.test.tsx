@@ -4,7 +4,6 @@ import { act } from "react";
 import type { ProgressTimelineData } from "../types";
 import type { BoardKind } from "../types";
 import { createRoot } from "react-dom/client";
-import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { ProgressProvider } from "../context";
 import { NewTaskButton } from "../NewTaskButton";
 import { NewTaskProvider } from "../new-task";
@@ -14,7 +13,6 @@ import type { TaskBoardOptions } from "~/projects/lib/task-board";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const ON = { "epic-story-management": true };
 const STORY_DAY = "2026-10-26T00:00:00.000Z";
 
 const TIMELINE: ProgressTimelineData = {
@@ -62,7 +60,6 @@ const OPTIONS: TaskBoardOptions = {
 async function mount(
   opts: {
     url?: string;
-    flags?: Record<string, boolean>;
     kind?: BoardKind;
     canEdit?: boolean;
     timeline?: ProgressTimelineData;
@@ -72,7 +69,6 @@ async function mount(
   const calls = mockFetch(opts.responses);
   const result = await render({
     url: opts.url ?? "/",
-    flags: opts.flags ?? ON,
     kind: opts.kind,
     canEdit: opts.canEdit,
     timeline: opts.timeline ?? TIMELINE,
@@ -116,17 +112,6 @@ async function openRowMenu(id: string) {
 const posts = (calls: { url: string; method: string; body: unknown }[]) => calls.filter((c) => c.method !== "GET");
 
 describe("New task split button", () => {
-  it("stays a single New task button with the flag off, and the timeline adds nothing", async () => {
-    const { router } = await mount({ flags: {} });
-    expect(q("[data-new-split]")).toBeNull();
-    expect(button("New taskC")).not.toBeNull();
-    await press("E");
-    expect(router.state.location.search).toBe("");
-    await router.navigate("/?view=timeline");
-    await flush();
-    expect(q("[data-new-epic]")).toBeNull();
-  });
-
   it.each(["CoreBoard", "EducationBoard"] as const)("adds nothing on the %s", async (kind) => {
     await mount({ kind });
     expect(q("[data-new-split]")).toBeNull();
@@ -139,7 +124,6 @@ describe("New task split button", () => {
     const root = createRoot(host);
     await act(async () => {
       root.render(
-        <FeatureFlagsProvider flags={ON}>
           <ProgressProvider
             value={{ data: boardData("AlumniOutreach"), tasks: [], options: defaultOptions, canEdit: true, currentUserId: "u1", currentUserName: "Ada", timeline: null }}
           >
@@ -147,7 +131,6 @@ describe("New task split button", () => {
               <NewTaskButton />
             </NewTaskProvider>
           </ProgressProvider>
-        </FeatureFlagsProvider>,
       );
     });
     expect(q("[data-new-split]")).toBeNull();
@@ -361,13 +344,6 @@ describe("Timeline empty state", () => {
     expect(document.body.textContent).not.toContain("Plan this term's epics");
     expect(button("New epic")).toBeNull();
     expect(button("Bring over unfinished epics")).toBeNull();
-    expect(carryoverGets(calls)).toEqual([]);
-  });
-
-  it("keeps today's empty state with the flag off", async () => {
-    const { calls } = await mount({ url: "/?view=timeline", timeline: empty, flags: {}, responses: { [CARRYOVER]: leftover } });
-    expect(document.body.textContent).toContain("No epics yet");
-    expect(button("New epic")).toBeNull();
     expect(carryoverGets(calls)).toEqual([]);
   });
 });

@@ -2,14 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fleet, app, machine } from "./fleet-fixture";
 import type { ProjectVault } from "../vault-scope";
 
-const { prismaMock, roles, flag, loadFleet, known, rosters, info, term } = vi.hoisted(() => ({
+const { prismaMock, roles, loadFleet, known, rosters, info, term } = vi.hoisted(() => ({
   prismaMock: {
     project: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     projectAssignment: { findMany: vi.fn() },
   },
   roles: vi.fn(),
-  flag: vi.fn(),
   loadFleet: vi.fn(),
   known: vi.fn(),
   rosters: vi.fn(),
@@ -19,7 +18,6 @@ const { prismaMock, roles, flag, loadFleet, known, rosters, info, term } = vi.ho
 
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: roles, currentTerm: term }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: flag }));
 vi.mock("../dashboard.server", () => ({ loadProjectInfra: loadFleet, listKnownOrgs: known }));
 vi.mock("../vault-read.server", () => ({ loadVaultRosters: rosters }));
 vi.mock("../project-infra.server", () => ({ getInfraProjectInfo: info }));
@@ -57,7 +55,6 @@ const trails = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   roles.mockResolvedValue({ isCore: false });
-  flag.mockResolvedValue(true);
   prismaMock.project.findUnique.mockResolvedValue({ id: "p1", name: "Trail conditions map", kind: "Standard" });
   prismaMock.user.findUnique.mockResolvedValue({ daliEmail: "Ada@Example.edu" });
   prismaMock.projectAssignment.findMany.mockResolvedValue([]);
@@ -69,12 +66,6 @@ beforeEach(() => {
 });
 
 describe("loadInfraPage access", () => {
-  it("is not found while the infrastructure flag is off for the viewer", async () => {
-    flag.mockResolvedValue(false);
-    expect(await loadInfraPage("p1", "u1", request)).toBeNull();
-    expect(loadFleet).not.toHaveBeenCalled();
-  });
-
   it("is not found for an unknown project or a board", async () => {
     prismaMock.project.findUnique.mockResolvedValue(null);
     expect(await loadInfraPage("p1", "u1", request)).toBeNull();
@@ -140,10 +131,7 @@ describe("loadInfraPage access", () => {
 });
 
 describe("loadInfraCard", () => {
-  it("is null while the flag is off and for projects with no infrastructure", async () => {
-    flag.mockResolvedValue(false);
-    expect(await loadInfraCard("p1", "u1", request)).toBeNull();
-    flag.mockResolvedValue(true);
+  it("is null for projects with no infrastructure", async () => {
     loadFleet.mockResolvedValue(null);
     expect(await loadInfraCard("p1", "u1", request)).toBeNull();
   });

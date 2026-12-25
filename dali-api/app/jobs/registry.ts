@@ -164,7 +164,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "google-meeting-sync",
     description:
-      "Reads Google-backed meetings from Google Calendar and updates their time, cancelled and moved occurrences, title and guests in DALI. Does nothing unless the google-reconcile flag is on for everyone.",
+      "Reads Google-backed meetings from Google Calendar and updates their time, cancelled and moved occurrences, title and guests in DALI.",
     intervalMinutes: 15,
     settings: [
       {

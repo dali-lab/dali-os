@@ -8,7 +8,6 @@ import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { FormBindingRow, type BindableForm } from "~/forms/components/FormBindingRow";
-import { GATE_OPTIONS } from "~/projects/components/SlotGateControl";
 import { postTermFormAction, TERM_FORMS_ACTION_URL } from "~/projects/lib/term-forms-client";
 import {
   changeFormWarning,
@@ -20,6 +19,14 @@ import {
   type TermFormSlot,
 } from "~/projects/lib/term-forms-copy";
 import type { TermFormBindingView, TermFormState } from "~/projects/lib/term-forms.server";
+
+const GATE_OPTIONS = [
+  { value: "", label: "Don't lock the app" },
+  { value: "Group", label: "Everyone active this term" },
+  { value: "Members", label: "Returning members (staffed this term)" },
+  { value: "NewMembers", label: "New members (first term staffed)" },
+  { value: "Mentors", label: "Mentors (staffed this term)" },
+];
 
 const TITLE_ID = "term-form-settings-title";
 

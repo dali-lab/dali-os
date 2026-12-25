@@ -48,10 +48,10 @@ export type DisplayControls = {
   planColumns: { key: PlanColumn; label: string }[];
 };
 
-export function displayControls(kind: BoardKind, view: ProgressView, opts: { unified?: boolean } = {}): DisplayControls | null {
+export function displayControls(kind: BoardKind, view: ProgressView): DisplayControls | null {
   const none = { groupBy: [], cardFields: [], columns: [], planColumns: [] };
   if (view === "timeline") {
-    if (!opts.unified || kind === "EducationBoard") return null;
+    if (kind === "EducationBoard") return null;
     return { ...none, toggles: ["expandStories", "showMilestones"] };
   }
   if (view === "outline") {
@@ -80,10 +80,10 @@ export type ToolbarControl = "side" | "layout" | "period" | "filter" | "display"
 
 export function toolbarControls(kind: BoardKind, view: ProgressView): ToolbarControl[] {
   const controls: ToolbarControl[] = [];
-  if (availableSides(kind, true).length > 1) controls.push("side");
-  if (layoutsFor(sideOf(view), kind, true).length > 1) controls.push("layout");
+  if (availableSides(kind).length > 1) controls.push("side");
+  if (layoutsFor(sideOf(view), kind).length > 1) controls.push("layout");
   controls.push("period", "filter");
-  if (displayControls(kind, view, { unified: true })) controls.push("display");
+  if (displayControls(kind, view)) controls.push("display");
   controls.push("new");
   return controls;
 }

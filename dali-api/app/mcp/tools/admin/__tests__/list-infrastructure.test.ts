@@ -1,11 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getUserRoles: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/infra/dashboard.server", () => ({ loadFleet: vi.fn() }));
 
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadFleet } from "~/lib/infra/dashboard.server";
 import {
   runListInfrastructure,
@@ -147,7 +145,6 @@ const FLEET_RESULT = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getUserRoles).mockResolvedValue(CORE_ROLES);
-  vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(loadFleet).mockResolvedValue(FLEET_RESULT as any);
 });
 
@@ -159,15 +156,6 @@ describe("list_infrastructure", () => {
   it("throws McpForbiddenError when caller is not Core", async () => {
     vi.mocked(getUserRoles).mockResolvedValue({ ...CORE_ROLES, isCore: false });
     await expect(runListInfrastructure(makeCtx("u-nobody"))).rejects.toMatchObject({
-      name: "McpForbiddenError",
-      status: 403,
-    });
-    expect(loadFleet).not.toHaveBeenCalled();
-  });
-
-  it("throws McpForbiddenError when infra-dashboard flag is disabled", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    await expect(runListInfrastructure(makeCtx())).rejects.toMatchObject({
       name: "McpForbiddenError",
       status: 403,
     });

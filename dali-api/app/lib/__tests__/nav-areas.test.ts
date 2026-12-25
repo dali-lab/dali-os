@@ -189,10 +189,8 @@ describe("Core area", () => {
     expect(hrefs).toEqual(
       expect.arrayContaining([
         "/core/staffing",
-        "/core/intent-to-work",
-        "/core/project-bids",
-        "/core/level-up",
-        "/core/access",
+        "/core/term-forms",
+        "/core/agreements",
         "/core/communications",
       ]),
     );
@@ -234,6 +232,7 @@ describe("Admin area", () => {
       "Messaging",
       "Insights",
       "Platform",
+      "Infrastructure",
       "Rooms",
       "Onboarding",
     ]);
@@ -246,18 +245,15 @@ describe("Admin area", () => {
   });
 
   it("carries the attention counts on Messaging, Platform and Infrastructure only", () => {
-    const admin = areasFor({ ...REGROUP, "infra-dashboard": true }).find((a) => a.key === "admin")!;
+    const admin = areasFor(REGROUP).find((a) => a.key === "admin")!;
     const alerts = Object.fromEntries(admin.subtabs.map((t) => [t.label, t.alert]));
     expect(alerts).toMatchObject({ Messaging: "messaging", Platform: "platform", Infrastructure: "infrastructure" });
     expect(admin.subtabs.filter((t) => t.alert).map((t) => t.label)).toEqual(["Messaging", "Platform", "Infrastructure"]);
   });
 
-  it("shows Infrastructure after Platform only while the infra-dashboard flag is on", () => {
-    const labels = (flags: Record<string, boolean>) =>
-      areasFor({ ...REGROUP, ...flags }).find((a) => a.key === "admin")!.subtabs.map((t) => t.label);
-    expect(labels({})).not.toContain("Infrastructure");
-    const on = labels({ "infra-dashboard": true });
-    expect(on.indexOf("Infrastructure")).toBe(on.indexOf("Platform") + 1);
+  it("shows Infrastructure right after Platform", () => {
+    const labels = areasFor(REGROUP).find((a) => a.key === "admin")!.subtabs.map((t) => t.label);
+    expect(labels.indexOf("Infrastructure")).toBe(labels.indexOf("Platform") + 1);
   });
 
   it("lights the section's sub-tab on every tab page inside it", () => {
@@ -610,44 +606,37 @@ describe("pinnedNavItems", () => {
 /* ------------------------------------------------------------------ */
 
 describe("onboarding placement", () => {
-  const ON = { "onboarding-journeys": true };
   const NEW: RoleFlags = { ...NOBODY, isNewMember: true };
-  const areaHrefs = (key: string, r: RoleFlags, flags: object) =>
+  const areaHrefs = (key: string, r: RoleFlags, flags: object = {}) =>
     visibleSubtabs(visibleAreas(r, flags).find((a) => a.key === key)!, r).map((t) => t.href);
-  const eduHrefs = (r: RoleFlags, flags: object) => areaHrefs("education", r, flags);
-
-  it("is hidden everywhere while the flag is off", () => {
-    expect(pinnedNavItems(NEW, {}).map((i) => i.href)).toEqual(["/drive", "/resources"]);
-    expect(eduHrefs(NOBODY, {})).not.toContain("/journeys");
-    expect(areaForPath("/journeys/fullstack", {}, NOBODY)).toBeUndefined();
-  });
+  const eduHrefs = (r: RoleFlags, flags: object = {}) => areaHrefs("education", r, flags);
 
   it("pins Journeys under Drive for a first-term member", () => {
-    expect(pinnedNavItems(NEW, ON).map((i) => i.label)).toEqual(["Drive", "Resources", "Journeys"]);
-    expect(eduHrefs(NEW, ON)).not.toContain("/journeys");
+    expect(pinnedNavItems(NEW).map((i) => i.label)).toEqual(["Drive", "Resources", "Journeys"]);
+    expect(eduHrefs(NEW)).not.toContain("/journeys");
   });
 
   it("lights the pin, not the Education area, on a first-term member's journey pages", () => {
-    expect(areaForPath("/journeys/fullstack/j1", ON, NEW)).toBeUndefined();
-    expect(isPinnedActive("/journeys/fullstack/j1", "/journeys", ON, NEW)).toBe(true);
+    expect(areaForPath("/journeys/fullstack/j1", {}, NEW)).toBeUndefined();
+    expect(isPinnedActive("/journeys/fullstack/j1", "/journeys", {}, NEW)).toBe(true);
   });
 
   it("puts Journeys in the Education area for everyone else", () => {
-    expect(pinnedNavItems(NOBODY, ON).map((i) => i.href)).toEqual(["/drive", "/resources"]);
-    expect(eduHrefs(NOBODY, ON)).toContain("/journeys");
-    expect(areaHrefs("projects", NOBODY, ON)).not.toContain("/journeys");
-    expect(areaForPath("/journeys/fullstack/j1", ON, NOBODY)?.key).toBe("education");
+    expect(pinnedNavItems(NOBODY).map((i) => i.href)).toEqual(["/drive", "/resources"]);
+    expect(eduHrefs(NOBODY)).toContain("/journeys");
+    expect(areaHrefs("projects", NOBODY)).not.toContain("/journeys");
+    expect(areaForPath("/journeys/fullstack/j1", {}, NOBODY)?.key).toBe("education");
   });
 
   it("works with the Community flag too", () => {
-    expect(eduHrefs(NOBODY, { ...ON, ...COMMUNITY })).toContain("/journeys");
-    expect(areaHrefs("projects", NOBODY, { ...ON, ...COMMUNITY })).not.toContain("/community");
+    expect(eduHrefs(NOBODY, COMMUNITY)).toContain("/journeys");
+    expect(areaHrefs("projects", NOBODY, COMMUNITY)).not.toContain("/community");
   });
 
   it("leaves alumni without it", () => {
     const ALUM: RoleFlags = { ...NOBODY, hasAlumniView: true };
-    expect(pinnedNavItems(ALUM, ON)).toEqual([]);
-    expect(visibleAreas(ALUM, ON).flatMap((a) => a.subtabs.map((t) => t.href))).not.toContain("/journeys");
+    expect(pinnedNavItems(ALUM)).toEqual([]);
+    expect(visibleAreas(ALUM).flatMap((a) => a.subtabs.map((t) => t.href))).not.toContain("/journeys");
   });
 });
 
@@ -822,6 +811,7 @@ describe("education taskboard tab", () => {
       "/education/taskboard",
       "/education",
       "/education/offerings",
+      "/journeys",
       "/education/teaching",
       "/education/compliance",
     ]);
@@ -838,9 +828,9 @@ describe("Expense review", () => {
   const coreHrefs = (flags: object) =>
     visibleSubtabs(visibleAreas(CORE, flags).find((a) => a.key === "core")!, CORE).map((t) => t.href);
 
-  it("sits after Partners in Core", () => {
+  it("sits after Agreements in Core", () => {
     const hrefs = coreHrefs({});
-    expect(hrefs.indexOf("/core/expenses")).toBe(hrefs.indexOf("/core/partners") + 1);
+    expect(hrefs.indexOf("/core/expenses")).toBe(hrefs.indexOf("/core/agreements") + 1);
   });
 
   it("lights up in Core, not under Paperwork", () => {

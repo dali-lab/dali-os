@@ -1,20 +1,15 @@
 import type { Prisma } from "~/generated/prisma/client";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { DAY_MS } from "~/lib/lab-weeks.shared";
 import {
-  ATTENTION_FLAG,
   taskAttention,
   type AttentionSettings,
   type TaskReason,
 } from "~/projects/lib/attention";
-import { attentionSettings } from "~/projects/lib/attention-settings.server";
-import { McpInvalidError } from "../errors";
 
 export const ATTENTION_FILTER_PROPERTY = {
   type: "boolean",
   description:
-    "true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag.",
+    "true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them).",
 };
 
 export const ATTENTION_TASK_SELECT = {
@@ -35,24 +30,12 @@ type AttentionRow = {
   assignees: { userId: string }[];
 };
 
-export async function attentionSettingsFor(userId: string): Promise<AttentionSettings | null> {
-  const roles = await getUserRoles(userId);
-  return (await isFeatureEnabled(ATTENTION_FLAG, userId, roles)) ? attentionSettings() : null;
-}
-
-export async function requireAttentionSettings(userId: string): Promise<AttentionSettings> {
-  const settings = await attentionSettingsFor(userId);
-  if (!settings) throw new McpInvalidError("The attention filter is not turned on");
-  return settings;
-}
-
 export function taskReasons(
   task: AttentionRow,
-  settings: AttentionSettings | null,
+  settings: AttentionSettings,
   now: Date,
   currentSprintStart: number | null,
-): TaskReason[] | undefined {
-  if (!settings) return undefined;
+): TaskReason[] {
   return taskAttention(
     {
       status: task.status,

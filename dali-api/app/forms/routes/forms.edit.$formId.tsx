@@ -34,7 +34,6 @@ import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { parseAnswerFilters } from "~/forms/lib/answer-filters";
 import { driveRootCrumbs } from "~/drive/lib/drive-crumbs";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
 import {
   loadTrackerCounts,
@@ -122,7 +121,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         orderBy: { name: "asc" },
         select: { id: true, name: true },
       }),
-      isFeatureSwitchedOn("core-term-forms", request).then((termForms) => formUsages(params.formId, { termForms })),
+      formUsages(params.formId),
       loadFormHiringLinks(params.formId),
       driveFolderCrumbs(form.folderPageId, auth.user.sub, request),
     ]);

@@ -4,32 +4,19 @@ import { redirectToLogin } from "~/lib/login-next";
 import { canManageStaffing, canViewStaffing } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import type { Slot } from "./form-slots";
-import { termFormsEnabled, withQuery } from "./term-forms-flag.server";
 import { loadBidderIds, loadTermIntents } from "./bid-intent.server";
 import type { IntentAnswer } from "./bid-intent";
 
 export type TermFormsAccess = { userId: string; canManage: boolean };
 
-/** Core only. Signed out goes to login, non-Core home, and a viewer the flag doesn't reach to `offPath`. */
-export async function requireTermFormsAccess(
-  request: Request,
-  offPath: string,
-): Promise<TermFormsAccess | Response> {
+/** Core only. Signed out goes to login and non-Core home. */
+export async function requireTermFormsAccess(request: Request): Promise<TermFormsAccess | Response> {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   const portal = await redirectToPortalUnlessLabMember(auth, request);
   if (portal) return portal;
   if (!(await canViewStaffing(auth.user.sub))) return redirect("/");
-  if (!(await termFormsEnabled(request, auth.user.sub))) return redirect(offPath);
   return { userId: auth.user.sub, canManage: await canManageStaffing(auth.user.sub) };
-}
-
-/** An old board address: with the flag on it moves to the Term forms page, query kept. */
-export async function redirectOldBoardIfFlagged(request: Request, slot: Slot): Promise<Response | null> {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return null;
-  if (!(await termFormsEnabled(request, auth.user.sub))) return null;
-  return redirect(withQuery(`/core/term-forms/${slot}`, request));
 }
 
 export type ReuseSource = { termCode: string; formName: string; questionCount: number; editedAt: string };

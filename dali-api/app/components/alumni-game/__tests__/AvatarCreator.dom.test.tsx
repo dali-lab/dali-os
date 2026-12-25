@@ -30,7 +30,7 @@ let onBuy: ReturnType<typeof vi.fn<(e: StoreEntry) => void>>;
 let onSave: ReturnType<typeof vi.fn<(c: AvatarConfig) => void>>;
 let onDraw: ReturnType<typeof vi.fn<() => Promise<DrawResult>>>;
 
-function render(props: { coins?: number; owned?: string[]; initial?: AvatarConfig | null; view?: "store" | "closet"; journeys?: boolean; startOnEarn?: boolean } = {}) {
+function render(props: { coins?: number; owned?: string[]; initial?: AvatarConfig | null; view?: "store" | "closet"; startOnEarn?: boolean } = {}) {
   act(() =>
     root.render(
       createElement(MemoryRouter, null, createElement(AvatarCreator, {
@@ -40,7 +40,6 @@ function render(props: { coins?: number; owned?: string[]; initial?: AvatarConfi
         coins: props.coins ?? 20,
         owned: props.owned ?? [],
         view: props.view,
-        journeys: props.journeys,
         startOnEarn: props.startOnEarn,
         onBuy,
         onDraw,
@@ -98,7 +97,7 @@ describe("AvatarCreator closet", () => {
     expect(rows[3].querySelector(".ag-earn-how")?.textContent).toBe("When someone asks you for a coffee chat, accept it.");
     expect(host.querySelector(".ag-earn-intro")?.textContent).toContain("Each one pays once a term");
     expect(rows[3].querySelector("a")).toBeNull();
-    expect(rows[7].querySelector("a")).toBeNull();
+    expect(rows[7].querySelector("a")?.getAttribute("href")).toBe("/journeys");
     expect(host.querySelector(".ag-item")).toBeNull();
   });
 
@@ -109,12 +108,6 @@ describe("AvatarCreator closet", () => {
     root = createRoot(host);
     render({ startOnEarn: true, view: "closet" });
     expect(host.querySelector(".ag-closet-tab[data-selected]")?.textContent).toBe("Colors");
-  });
-
-  it("links to journeys only when they're on for the member", () => {
-    render({ journeys: true });
-    click("Earn coins");
-    expect([...host.querySelectorAll(".ag-earn-row")][7].querySelector("a")?.getAttribute("href")).toBe("/journeys");
   });
 
   it("points to the earning list when an item costs more than the member has", () => {

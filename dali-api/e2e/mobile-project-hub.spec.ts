@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { assertNoHorizontalOverflow, setFeatureFlag } from './helpers';
+import { assertNoHorizontalOverflow } from './helpers';
 import { expectInViewport, expectTouchTarget } from './mobile.helpers';
 
 const ADMIN = 'admin@dali.dartmouth.edu';
@@ -189,25 +189,13 @@ test.describe('project hub on phones @mobile', () => {
 
 async function openBand(page: Page) {
   const band = page.getByTestId('project-band');
-  // Flag rows are cached for 15s per server process, so the band can take a reload or two to appear.
   await openHub(page);
-  await expect(async () => {
-    if (!(await band.isVisible())) await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(band).toBeVisible({ timeout: 5_000 });
-  }).toPass({ timeout: 60_000 });
+  await expect(band).toBeVisible();
   await hydrated(page.getByRole('tablist', { name: 'Project sections' }));
   return band;
 }
 
 test.describe('project band header on phones @mobile', () => {
-  test.beforeAll(async () => {
-    await setFeatureFlag('project-band-header', true);
-  });
-
-  test.afterAll(async () => {
-    await setFeatureFlag('project-band-header', false);
-  });
-
   test.beforeEach(async ({ loginAs }) => {
     await loginAs({ daliEmail: ADMIN });
   });

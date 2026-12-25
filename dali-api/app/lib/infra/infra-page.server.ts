@@ -6,7 +6,6 @@
 
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, currentTerm } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getInfraProjectInfo } from "./project-infra.server";
 import { listKnownOrgs, loadProjectInfra, type KnownOrgs, type ProjectFleet } from "./dashboard.server";
 import { loadVaultRosters } from "./vault-read.server";
@@ -24,9 +23,8 @@ type Base = {
   viewerEmail: string | null;
 };
 
-async function loadBase(projectId: string, userId: string, request: Request): Promise<Base | "off" | null> {
+async function loadBase(projectId: string, userId: string, request: Request): Promise<Base | null> {
   const roles = await getUserRoles(userId, request);
-  if (!(await isFeatureEnabled("infra-dashboard", userId, roles, request))) return "off";
   const [project, fleet, rosters, viewer] = await Promise.all([
     prisma.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, kind: true } }),
     loadProjectInfra(projectId),
@@ -46,7 +44,7 @@ async function loadBase(projectId: string, userId: string, request: Request): Pr
 
 export async function loadInfraCard(projectId: string, userId: string, request: Request): Promise<InfraCardData | null> {
   const base = await loadBase(projectId, userId, request);
-  if (!base || base === "off" || !base.fleet) return null;
+  if (!base || !base.fleet) return null;
   const view = buildInfraView(base.fleet, new Date());
   const line = base.core ? accessSummaryLine(accessSummary(teamAccess(base.fleet, base.roster))) : null;
   return {
@@ -65,7 +63,7 @@ export async function loadInfraPage(
   request: Request,
 ): Promise<InfraPageData | null> {
   const base = await loadBase(projectId, userId, request);
-  if (!base || base === "off") return null;
+  if (!base) return null;
   const { project, core } = base;
   if (!base.fleet) {
     return {

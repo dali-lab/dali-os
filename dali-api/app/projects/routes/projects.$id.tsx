@@ -158,7 +158,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   // The action's success returns vary by intent (some redirect, infra-config
   // returns { ok }), so narrow to the error-bearing shape for the page banner.
   const actionError = actionData && "error" in actionData ? actionData.error : undefined;
-  const bandHeader = useFeatureFlag("project-band-header");
   const overviewLayout = useFeatureFlag("project-overview");
   const [searchParams, setSearchParams] = useSearchParams();
   const partnerNames = project.partners.map((p) => p.org.name);
@@ -215,7 +214,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
         project={project}
         partnerNames={partnerNames}
         canEdit={canEdit}
-        band={bandHeader}
         people={headerPeople}
       />
 

@@ -6,7 +6,8 @@ import { prisma } from "~/lib/db.server";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { isoDay } from "./_board-sprints";
 import { BLOCKED_BY_SELECT, DEPENDENCIES_FILTER_PROPERTY, dependenciesWhere, isTaskBlocked } from "./_dependencies";
-import { ATTENTION_FILTER_PROPERTY, attentionWhere, requireAttentionSettings, attentionSettingsFor, taskReasons } from "./_attention";
+import { ATTENTION_FILTER_PROPERTY, attentionWhere, taskReasons } from "./_attention";
+import { attentionSettings } from "~/projects/lib/attention-settings.server";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 100 };
@@ -57,10 +58,10 @@ export async function runListMyTasks(callerId: string, input: Input) {
     input.status && input.status.length > 0 ? input.status : DEFAULT_OPEN_STATUSES;
 
   const now = new Date();
-  const settings = input.attention ? await requireAttentionSettings(callerId) : await attentionSettingsFor(callerId);
+  const settings = await attentionSettings();
   const fetched = await prisma.task.findMany({
     where: {
-      ...(input.attention && settings ? attentionWhere(settings, now, null) : {}),
+      ...(input.attention ? attentionWhere(settings, now, null) : {}),
       assignees: { some: { userId: callerId } },
       archivedAt: null,
       project: { status: { not: "Archived" } },
@@ -119,7 +120,7 @@ export async function runListMyTasks(callerId: string, input: Input) {
       domainName: t.domain?.displayName ?? null,
       assigneeUserIds: t.assignees.map((a) => a.userId),
       blocked: isTaskBlocked(t),
-      ...(settings ? { attention: taskReasons(t, settings, now, null) } : {}),
+      attention: taskReasons(t, settings, now, null),
     })),
   };
 }

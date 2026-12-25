@@ -5,7 +5,6 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => new Response(null, { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ isCore: true })) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => true) }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/log.server", () => ({ logError: vi.fn() }));
 vi.mock("~/lib/env.server", () => ({ getEnv: () => ({}) }));
@@ -36,7 +35,6 @@ vi.mock("~/lib/infra/setup/run.server", async () => {
 
 import { requireAuth, forbidden } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { logAuditEvent } from "~/lib/audit";
 import { saveFlyOrgToken, verifyFlyOrgToken } from "~/lib/infra/fly-org.server";
 import * as fly from "~/lib/infra/fly.server";
@@ -68,7 +66,6 @@ beforeEach(() => {
   process.env.GITHUB_ORG = "dali-lab";
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
-  vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(getFlyWriteTokenForOrg).mockResolvedValue("FlyV1 stored");
   vi.mocked(fly.lookupApp).mockResolvedValue({ exists: false });
   vi.mocked(neonConfigured).mockReturnValue(true);
@@ -89,13 +86,6 @@ describe("access", () => {
     expect((await get("view=options&projectId=p1")).status).toBe(403);
     expect(forbidden).toHaveBeenCalled();
     expect(runs.startSetupRun).not.toHaveBeenCalled();
-  });
-
-  it("refuses when infra-dashboard is off", async () => {
-    vi.mocked(isFeatureEnabled).mockImplementation(async (key) => key !== "infra-dashboard");
-    expect((await post({ intent: "cancel", runId: "r" })).status).toBe(403);
-    expect((await get("view=templates")).status).toBe(403);
-    expect(runs.cancelRun).not.toHaveBeenCalled();
   });
 
   it("rejects unknown intents", async () => {

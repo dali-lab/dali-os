@@ -5,7 +5,6 @@ import { notify, type NotifyResult } from "~/lib/notify.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName } from "~/lib/display";
 import { formUsages, managingUsage } from "~/forms/lib/form-usages.server";
-import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
 import { isRosterSlot, resolveFormRoster } from "~/projects/lib/term-forms.server";
 import {
   REMINDER_COOLDOWN_MS,
@@ -50,7 +49,7 @@ export async function computeFormTracker(formId: string): Promise<Tracked | null
   const usages = await formUsages(formId);
   if (managingUsage(usages)) {
     const staffing = usages.some((u) => u.kind === "staffing" && u.slot && isRosterSlot(u.slot));
-    if (!staffing || !(await isFeatureSwitchedOn("core-term-forms"))) return null;
+    if (!staffing) return null;
     const roster = await resolveFormRoster(formId);
     if (!roster || roster.userIds.length === 0) return null;
     return {

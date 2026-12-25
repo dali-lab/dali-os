@@ -2,38 +2,39 @@
 title: Running staffing
 summary: For Core and Admins, how to set up the term's forms, place members on the staffing board, review level ups, finalize projects and issue term agreements.
 audience: [core, admin]
-paths: [/core/staffing, /core/intent-to-work, /core/project-bids, /core/level-up, /core/term-forms, /core/term-forms/:slot, /projects/staffing, /projects/intent-to-work, /projects/project-bids, /projects/level-up]
+paths: [/core/staffing, /core/term-forms, /core/term-forms/:slot, /projects/staffing, /projects/intent-to-work, /projects/project-bids, /projects/level-up]
 keywords: [staffing board, planned spots, tentative staffing, team size, funding, waitlist, possible hire, finalize, finalize all, intent to work, project bids, level up, term agreements, domain eligibility, unassigned, term channel, external mentor]
 questions: ["How do I set up the term's staffing forms?","How do I place members or waitlisted hires on the staffing board?","How do I finalize staffing and issue term agreements?"]
 ---
 
-Staffing is the term-by-term process that places members on projects. Core members and Admins run it from four pages under Core: **Staffing**, **Intent to Work**, **Project Bids** and **Level Up**. Members never see these pages. They only fill out forms. See [How staffing works](/help/articles/staffing) for the member side.
+Staffing is the term-by-term process that places members on projects. Core members and Admins run it from two pages under Core: **Staffing**, the board, and **Term forms**, which holds Intent to work, Level up and Project bids. Members never see these pages. They only fill out forms. See [How staffing works](/help/articles/staffing) for the member side.
 
-Each term has its own staffing round, created the first time someone opens one of these pages for that term. Every page has a term picker, so you can look at earlier terms too.
+Each term has its own staffing round, created the first time someone opens the board or a form for that term. The board and each form's page have a term picker, so you can look at earlier terms too.
 
 ## Set up the forms
 
-Intent to Work, Project Bids and Level Up each read from a form you connect for the term.
+Intent to work, Project bids and Level up each collect with one form per term. Open them, set a close date, lock the app and send reminders from [Term forms](/core/term-forms). See [Term forms](/help/articles/term-forms) for each step.
 
-1. Open the page, for example [Intent to Work](/core/intent-to-work), and choose **Advanced settings** (it says **View settings** if you can't change them).
-2. Under the form field, pick a form and choose **Save**. If another term already uses that form, you are asked to confirm moving it.
-3. Turn on **Open for submissions**. Until you do, members can't fill the form.
-4. Use **Send to members** to open the Announcements composer with the form attached. Connecting a form does not tell anyone.
-5. Map the form's questions to columns and choose **Save columns**. The roles that matter are:
-   - Intent to Work: a **Status** question for each term you care about, with each answer mapped to Returning, Off this term, Graduating, On leave or Unsure.
-   - Project Bids: three **Project** picks, in order, plus **Submitted by** and **Hired roles**. The mapping is not complete until all three picks and both of those are placed. To let members bid only on projects that need their roles, set each pick's data source to **Projects that need my roles in a chosen term** and choose the term. Each member then sees only projects with spots planned in [Planning](/core/partners/planning) for a domain they're hired in, and a pick outside those is refused when they submit.
-   - Level Up: **Applying In** (the domain) and **Applying For** (the level), which enable the Level Up button, plus **Submitted by**.
-   - Anything else can be a view-only column.
-   - Any slot can also add automatic columns that fill themselves from the member's record: **Project history** (every project and the terms they worked on it), **Terms in lab** (the count and each term) and **Current role** (each domain and level, plus any Core title, from their latest term).
-6. Optionally use **Lock the app** to require an audience to fill the form before they can use the rest of the app. The choices are everyone active this term, returning members, new members or mentors. A member fills a locked form once.
+Opening a form for a new term copies the last term's questions and columns, so you only match columns again when the questions change. To match them:
 
-An AI assistant connected to DALI OS can do steps 2, 3 and 6 for any term. Ask it to connect a form, open or close one, or lock the app, and name the term, such as "close the 26F Project Bids form". It can also tell you which terms a form is connected to. Mapping columns stays on the page.
+1. Open the form's page, for example [Intent to work](/core/term-forms/intent-to-work).
+2. Use the **+** at the end of the table to add a column for a question.
+3. Choose the column's name, then **Feeds staffing as**, and pick its role. The roles that matter are:
+   - Intent to work: a **Status** question for each term you care about. Choose **Status answers** in the same menu to say what each answer means: Returning, Off this term, Graduating, On leave or Unsure.
+   - Project bids: three **Project** picks, in order, plus **Submitted by** and **Hired roles**.
+   - Level up: **Applying In** (the domain) and **Applying For** (the level), which enable the Level Up button, plus **Submitted by**.
 
-A banner on a page warns you if the mapping has a problem. Submissions are still recorded, but the affected columns won't feed staffing until you fix it. The Staffing board shows a warning when no Project Bids form is connected.
+The **+** also offers columns that fill themselves from the member's record: **Project history** (every project and the terms they worked on it), **Terms in lab** (the count and each term) and **Current role** (each domain and level, plus any Core title, from their latest term).
+
+To let members bid only on projects that need their roles, open the bid form's editor, set each pick's data source to **Projects that need my roles in a chosen term** and choose the term. Each member then sees only projects with spots planned in [Planning](/core/partners/planning) for a domain they're hired in, and a pick outside those is refused when they submit.
+
+An AI assistant connected to DALI OS can connect a form, open or close one, or lock the app. Ask it and name the term, such as "close the 26F Project Bids form". It can also tell you which terms a form is connected to. Matching columns stays on the page.
+
+A banner on a form's page warns you if a column no longer matches its question. Submissions are still recorded, but the affected columns won't feed staffing until you fix it. The Staffing board shows a warning when no Project Bids form is connected.
 
 ## Review submissions
 
-Each of the three pages is a table of submissions for the term. You can search by name or email, and filter by term, domain and any column. Choose a member's name to see their full submission.
+Each form's page has a table of submissions for the term. You can search by name or email, and filter by term, domain and any column. Choose a member's name to see their full submission.
 
 - Intent to Work tells you who is returning, off, graduating, on leave or unsure.
 - Project Bids shows each member's ranked picks. Bids appear on the board as the member's top choices.
@@ -41,7 +42,7 @@ Each of the three pages is a table of submissions for the term. You can search b
 
 ## Review a level up
 
-On [Level Up](/core/level-up), a row with a target domain and level has a **Level Up** button, labeled with the target such as **Level Up → P2**. Choose it, then confirm in **Confirm Level Up**. This sets the member's level in that domain. A row that is already at the target shows **Promoted** instead. A row with no mapped target shows a dash. Only Core and Admins can do this.
+On [Level Up](/core/term-forms/level-up), a row with a target domain and level has a **Level Up** button, labeled with the target such as **Level Up → P2**. Choose it, then confirm in **Confirm Level Up**. This sets the member's level in that domain. A row that is already at the target shows **Promoted** instead. A row with no mapped target shows a dash. Only Core and Admins can do this.
 
 ## Place people on the board
 
