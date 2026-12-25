@@ -11,6 +11,7 @@ import {
   type StartTermOption,
 } from "~/hiring/lib/start-terms";
 import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 
 function toYmd(iso: Date | string | null): string {
@@ -53,7 +54,9 @@ export function TermDatesCard({
   showRespondBy?: boolean;
 }) {
   const { panel, panelPad, sectionTitle, bodyText, fieldLabel } = useOsChrome();
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ error?: string }>();
+  const saving = fetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, saving);
   const [term, setTerm] = useState(termId ?? "");
   const [open, setOpen] = useState(toYmd(openDate));
   const [close, setClose] = useState(toYmd(closeDate));
@@ -88,6 +91,7 @@ export function TermDatesCard({
     JSON.stringify({ term, open, close, offerBy, waitlistBy }) !== JSON.stringify(saved) ||
     [...chosenStartTerms].sort().join() !== [...startTermIds].sort().join();
   const discard = () => {
+    clearError();
     setTerm(saved.term);
     setOpen(saved.open);
     setClose(saved.close);
@@ -209,7 +213,7 @@ export function TermDatesCard({
           </p>
         </div>
       )}
-      <SaveBar className="-mx-5 -mb-5 rounded-b-os-card" dirty={dirty} saving={fetcher.state !== "idle"} onDiscard={discard} />
+      <SaveBar className="-mx-5 -mb-5 rounded-b-os-card" dirty={dirty} saving={saving} error={saveError} onDiscard={discard} />
     </fetcher.Form>
   );
 }

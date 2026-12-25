@@ -102,6 +102,24 @@ describe("NotificationsSettingsBlock", () => {
     expect(fields["meeting.invite:inApp"]).toBe("on");
   });
 
+  it("saves the digest time from the same bar, without losing the other choices", async () => {
+    await mount();
+    await act(async () => box("Meeting invites desktop").click());
+    const changed = box("Meeting invites desktop").checked;
+    const other = [...container.querySelectorAll<HTMLElement>('[aria-label="Digest time"] [role="radio"]')].find(
+      (r) => r.getAttribute("aria-checked") === "false",
+    )!;
+    await act(async () => other.click());
+    await act(async () => {});
+    expect(saved).not.toHaveBeenCalled();
+    expect(box("Meeting invites desktop").checked).toBe(changed);
+    await act(async () => button("Save changes")!.click());
+    await act(async () => {});
+    const fields = saved.mock.calls[0]![0] as Record<string, string>;
+    expect(Number(fields.hour)).not.toBe(9);
+    expect("meeting.invite:desktop" in fields).toBe(changed);
+  });
+
   it("pictures each channel above its column header, in column order", async () => {
     await mount();
     const previews = Array.from(container.querySelectorAll("[data-channel-preview]"));

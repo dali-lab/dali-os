@@ -73,6 +73,7 @@ export function CurriculumJourneyPanel({
             <div className="max-w-sm">
               <Segmented
                 ariaLabel="Journey visibility"
+                activation="manual"
                 fullWidth
                 value={journey.publicized ? "listed" : "course"}
                 onChange={(v) =>

@@ -67,7 +67,7 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
   const save = useFetcher<ActionResult>();
   const saving = save.state !== "idle";
   const error = save.data?.error ?? null;
-  const form = useFormDirty({ saving, failed: error !== null });
+  const form = useFormDirty({ saving, error });
   const { settings } = data;
   const { dirty, discard } = form;
   const shown = useRef<ActionResult | null>(null);
@@ -132,7 +132,7 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
         className="-mx-5 -mb-5 rounded-b-os-card"
         dirty={form.dirty}
         saving={saving}
-        error={error}
+        error={form.error}
         onDiscard={form.discard}
       />
     </save.Form>

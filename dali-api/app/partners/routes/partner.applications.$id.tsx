@@ -35,7 +35,8 @@ import { sowStatus } from "~/partners/lib/partner-sow";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import { formAnswerRows, type FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
-import { Button } from "~/components/ui/Button";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { useFormDirty } from "~/hooks/useFormDirty";
 import { Pill } from "~/components/ui/Pill";
 import { Tooltip } from "~/components/ui/floating";
 import { PresenceBar } from "~/components/collab/PresenceBar";
@@ -201,8 +202,9 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
   } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
-  const submitting = navigation.state === "submitting";
-  const error = actionData && "error" in actionData ? actionData.error : null;
+  const saving = navigation.state !== "idle" && navigation.formMethod?.toLowerCase() === "post";
+  const error = actionData && "error" in actionData ? (actionData.error ?? null) : null;
+  const form = useFormDirty({ saving, error });
   const [requestingMeeting, setRequestingMeeting] = useState(false);
 
   const canRequestMeeting = meetingStage && isApplicant;
@@ -240,20 +242,24 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
         </Link>
       )}
 
-      {error && <Notice tone="danger">{error}</Notice>}
+      {error && !form.dirty && <Notice tone="danger">{error}</Notice>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           {canEditDetails && (
             <section className="rounded-os-card bg-card p-5 border border-border">
-              <Form method="post" className="os-form flex flex-col gap-4">
+              <Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
                 <div>
                   <label className="os-field-label mb-1.5 block">Title</label>
                   <TextInput name="title" defaultValue={application.title} required />
                 </div>
-                <Button type="submit" pending={submitting} className="self-start">
-                  Save changes
-                </Button>
+                <SaveBar
+                  className="-mx-5 -mb-5 rounded-b-os-card"
+                  dirty={form.dirty}
+                  saving={saving}
+                  error={form.error}
+                  onDiscard={form.discard}
+                />
               </Form>
             </section>
           )}

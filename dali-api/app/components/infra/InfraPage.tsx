@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Plus, Server, Settings } from "lucide-react";
@@ -31,7 +32,7 @@ function InfraSettings({ data }: { data: InfraPageData }) {
   const toast = useToast();
   const saving = fetcher.state !== "idle";
   const error = fetcher.data && !fetcher.data.ok ? (fetcher.data.error ?? "The settings couldn't be saved. Try again.") : null;
-  const form = useFormDirty({ saving, failed: error !== null });
+  const form = useFormDirty({ saving, error });
   const handled = useRef<unknown>(null);
 
   useEffect(() => {
@@ -67,7 +68,7 @@ function InfraSettings({ data }: { data: InfraPageData }) {
         className="-mx-5 -mb-5 rounded-b-os-card"
         dirty={form.dirty}
         saving={saving}
-        error={error}
+        error={form.error}
         onDiscard={form.discard}
       />
     </fetcher.Form>
@@ -85,9 +86,9 @@ export function InfraPage({
   now?: Date;
   today?: string;
 }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const settingsOpen = data.core && searchParams.get("tab") === "settings";
-  const openTab = (tab: "settings" | null) => setSearchParams(tab ? { tab } : {}, { replace: true, preventScrollReset: true });
+  const { tabHref, openTab } = useTabHref();
   const [dialog, setDialog] = useState<"manage" | "raise" | "token" | "setup-app" | null>(null);
   const revalidator = useRevalidator();
   const [run, setRun] = useState<SetupRunView | null>(setup?.run ?? null);
@@ -138,9 +139,9 @@ export function InfraPage({
       {core && (
         <PageTabRow
           label="Infrastructure"
-          tabs={[{ label: "Infrastructure", icon: Server, active: !settingsOpen, onClick: () => openTab(null) }]}
+          tabs={[{ label: "Infrastructure", icon: Server, active: !settingsOpen, href: tabHref(null) }]}
           controls={controls}
-          settings={{ active: settingsOpen, onClick: () => openTab("settings") }}
+          settings={{ active: settingsOpen, href: tabHref("settings") }}
         />
       )}
 

@@ -5,13 +5,14 @@ import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
+import { useSaveError } from "~/hooks/useSaveError";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useFetcher, useSearchParams } from "react-router";
 import { Check, Copy, ListChecks, MessageSquareWarning, Pencil, Plus, Settings, Trash2, Undo2 } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Drawer } from "~/components/ui/Drawer";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
 import { Combobox } from "~/components/ui/floating";
@@ -69,7 +70,7 @@ export function sortSubmissions<T extends { status: ListservStatus; submittedAt:
 }
 
 /** Runs one listserv action and toasts its outcome once. */
-function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => void) {
+function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => void, { toastErrors = true } = {}) {
   const fetcher = useFetcher<ActionData>();
   const toast = useToast();
   const handled = useRef<ActionData | null>(null);
@@ -77,9 +78,9 @@ function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => vo
     const d = fetcher.data;
     if (fetcher.state !== "idle" || !d || handled.current === d) return;
     handled.current = d;
-    if (!d.ok) toast.error(d.error);
-    else onDone?.(d);
-  }, [fetcher.state, fetcher.data, toast, onDone]);
+    if (d.ok) onDone?.(d);
+    else if (toastErrors) toast.error(d.error);
+  }, [fetcher.state, fetcher.data, toast, onDone, toastErrors]);
   const run = (fields: Record<string, string | string[]>) => {
     const body = new FormData();
     for (const [k, v] of Object.entries(fields)) {
@@ -87,7 +88,8 @@ function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => vo
     }
     fetcher.submit(body, { method: "post" });
   };
-  return { run, busy: fetcher.state !== "idle" };
+  const error = fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
+  return { run, error, busy: fetcher.state !== "idle" };
 }
 
 export function ListservPage({ data }: { data: ListservData }) {
@@ -547,9 +549,7 @@ function SubmissionComposer({
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-os-muted">Sent from {fromAddress}</p>
           <div className="flex gap-2">
-            <button type="button" className={buttonClasses("ghost")} onClick={onClose}>
-              Cancel
-            </button>
+            <ModalCancel onCancel={onClose} />
             <Button variant="primary" type="button" disabled={save.busy} onClick={submit}>
               {editing?.status === "ChangesRequested" ? "Resubmit" : editing ? "Save changes" : "Submit for review"}
             </Button>
@@ -701,9 +701,7 @@ function MarkSentModal({
           />
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" className={buttonClasses("ghost")} onClick={onClose}>
-            Cancel
-          </button>
+          <ModalCancel onCancel={onClose} />
           <Button variant="primary" type="button"
             disabled={picked.length === 0 || busy}
             onClick={() => onConfirm(picked, sentOn)}>
@@ -721,7 +719,8 @@ function ListservSettings({ data }: { data: ListservData }) {
   const savedLead = data.lead?.id ?? "";
   const [leadUserId, setLeadUserId] = useState(savedLead);
   const [fromAddress, setFromAddress] = useState(data.fromAddress);
-  const save = useListservAction(() => toast.success("Listserv settings saved"));
+  const save = useListservAction(() => toast.success("Listserv settings saved"), { toastErrors: false });
+  const [saveError, clearError] = useSaveError(save.error, save.busy);
   return (
     <section
       aria-label="Listserv settings"
@@ -748,7 +747,9 @@ function ListservSettings({ data }: { data: ListservData }) {
         className="-mx-5 -mb-5 rounded-b-os-card"
         dirty={leadUserId !== savedLead || fromAddress !== data.fromAddress}
         saving={save.busy}
+        error={saveError}
         onDiscard={() => {
+          clearError();
           setLeadUserId(savedLead);
           setFromAddress(data.fromAddress);
         }}

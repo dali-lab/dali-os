@@ -316,7 +316,7 @@ function FormError({ error }: { error: string | null }) {
 
 function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoPreviewUrl">) {
   const { fetcher, error, busy } = useSettingsFetcher("Profile saved");
-  const form = useFormDirty({ saving: busy, failed: error !== null });
+  const form = useFormDirty({ saving: busy, error });
   const { fieldLabel } = useOsChrome();
   return (
     <Section title="Profile">
@@ -343,8 +343,14 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
             <TimeZoneField defaultValue={me.timeZone} />
           </div>
         </div>
-        <FormError error={error} />
-        <SaveBar className="-mx-5 -mb-5 rounded-b-os-card" dirty={form.dirty} saving={busy} onDiscard={form.discard} />
+        <SaveBar
+          className="-mx-5 -mb-5 rounded-b-os-card"
+          what="profile"
+          dirty={form.dirty}
+          saving={busy}
+          error={form.error}
+          onDiscard={form.discard}
+        />
       </fetcher.Form>
     </Section>
   );
@@ -352,7 +358,7 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
 
 function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) {
   const { fetcher, error, busy } = useSettingsFetcher("Organization saved");
-  const form = useFormDirty({ saving: busy, failed: error !== null });
+  const form = useFormDirty({ saving: busy, error });
   return (
     <Section title={org.name}>
       <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
@@ -379,8 +385,14 @@ function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) 
           defaultChecked={org.showcaseConsent}
           label={`The lab can name ${org.name} and show its projects on the DALI website`}
         />
-        <FormError error={error} />
-        <SaveBar className="-mx-5 -mb-5 rounded-b-os-card" dirty={form.dirty} saving={busy} onDiscard={form.discard} />
+        <SaveBar
+          className="-mx-5 -mb-5 rounded-b-os-card"
+          what="organization"
+          dirty={form.dirty}
+          saving={busy}
+          error={form.error}
+          onDiscard={form.discard}
+        />
       </fetcher.Form>
     </Section>
   );

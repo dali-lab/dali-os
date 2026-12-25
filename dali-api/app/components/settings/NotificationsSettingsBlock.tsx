@@ -11,6 +11,7 @@ import {
   type EventDef,
   type EventType,
 } from "~/lib/notification-events";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Segmented } from "~/components/ui/Segmented";
@@ -160,7 +161,6 @@ export function NotificationsSettingsBlock({
     : CHANNEL_HEADERS.filter((h) => h.channel === "inApp" || h.channel === "email");
   const toast = useToast();
   const saveFetcher = useFetcher<{ ok: boolean; error: string | null }>();
-  const hourFetcher = useFetcher<{ ok: boolean; error: string | null }>();
   const areas = useMemo(
     () => visibleAreas({ isAdmin, isCore, audience }),
     [isAdmin, isCore, audience],
@@ -188,23 +188,29 @@ export function NotificationsSettingsBlock({
   const [draft, setDraft] = useState<Choices>(saved);
   useEffect(() => setDraft(saved), [saved]);
   const [open, setOpen] = useState<string[]>(() => areas.slice(0, 2).map((a) => a.area));
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const defaultHour = digestSchedule.dailyHour;
+  const savedHour = digestHourEt ?? defaultHour;
+  const [hour, setHour] = useState(savedHour);
+  useEffect(() => setHour(savedHour), [savedHour]);
+  const hourChanged = hour !== savedHour;
+  const dirty = hourChanged || JSON.stringify(draft) !== JSON.stringify(saved);
+  const saving = saveFetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(
+    saveFetcher.data && !saveFetcher.data.ok ? (saveFetcher.data.error ?? "Your choices couldn't be saved. Try again.") : null,
+    saving,
+  );
+
+  const save = () => {
+    const form = choicesToFormData(draft);
+    if (hourChanged) form.set("hour", String(hour));
+    saveFetcher.submit(form, { method: "post", action });
+  };
 
   useEffect(() => {
     if (saveFetcher.state !== "idle" || !saveFetcher.data) return;
     if (saveFetcher.data.ok) toast.success("Notification preferences saved");
-    else toast.error(saveFetcher.data.error ?? "Couldn't save.");
   }, [saveFetcher.state, saveFetcher.data, toast]);
 
-  useEffect(() => {
-    if (hourFetcher.state !== "idle" || !hourFetcher.data) return;
-    if (hourFetcher.data.ok) toast.success("Digest time updated");
-    else toast.error(hourFetcher.data.error ?? "Couldn't save.");
-  }, [hourFetcher.state, hourFetcher.data, toast]);
-
-  const defaultHour = digestSchedule.dailyHour;
-  const pendingHour = hourFetcher.formData?.get("hour");
-  const hour = pendingHour != null ? Number(pendingHour) : (digestHourEt ?? defaultHour);
 
   function update(eventType: string, patch: Partial<Choice>) {
     setDraft((d) => {
@@ -256,9 +262,7 @@ export function NotificationsSettingsBlock({
             <Segmented
               ariaLabel="Digest time"
               value={String(hour)}
-              onChange={(v) =>
-                hourFetcher.submit({ intent: "digest-hour", hour: v }, { method: "post", action })
-              }
+              onChange={(v) => setHour(Number(v))}
               options={digestHourOptions(defaultHour).map((h) => ({
                 value: String(h),
                 label: digestHourLabel(h),
@@ -402,9 +406,14 @@ export function NotificationsSettingsBlock({
 
       <SaveBar
         dirty={dirty}
-        saving={saveFetcher.state !== "idle"}
-        onDiscard={() => setDraft(saved)}
-        onSave={() => saveFetcher.submit(choicesToFormData(draft), { method: "post", action })}
+        saving={saving}
+        error={saveError}
+        onDiscard={() => {
+          clearError();
+          setDraft(saved);
+          setHour(savedHour);
+        }}
+        onSave={save}
       />
     </div>
   );

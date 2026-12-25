@@ -4,9 +4,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
-import { AlertTriangle, Eye, History, Send, X } from "lucide-react";
+import { AlertTriangle, Eye, History, Send } from "lucide-react";
 
-import { Modal, MODAL_TITLE_CLASS } from "~/components/Modal";
+import { Modal, ModalClose, MODAL_TITLE_CLASS } from "~/components/Modal";
 import { Tooltip } from "~/components/ui/floating";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
@@ -14,6 +14,8 @@ import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import {
   EMAIL_TEMPLATE_KEYS,
@@ -189,6 +191,7 @@ function TemplatePanel({
   const [body, setBody] = useState(row?.body ?? "");
   const dirty = subject !== (row?.subject ?? "") || body !== (row?.body ?? "");
   const busy = fetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, busy);
 
   const warnings = useMemo(() => lint(`${subject}\n${body}`, def.variables), [subject, body, def.variables]);
   const sampleJson = sample ? JSON.stringify(sample) : "";
@@ -227,8 +230,9 @@ function TemplatePanel({
     const d = fetcher.data;
     if (fetcher.state !== "idle" || !d || handled.current === d) return;
     handled.current = d;
-    if (d.error) toast.error(d.error);
-    else if (d.testSent) toast.success("Test sent to your DALI email");
+    if (d.error) {
+      if (onClose || !dirty) toast.error(d.error);
+    } else if (d.testSent) toast.success("Test sent to your DALI email");
     else if (d.saved) {
       toast.success("Saved. Every send uses it from now on");
       onClose?.();
@@ -281,13 +285,13 @@ function TemplatePanel({
             >
               <Send className={os.actionIcon} /> Send test
             </button>
-            <Button variant="primary" type="button" disabled={busy || !dirty} onClick={() => submit("save")}>
-              Save
-            </Button>
             {onClose && (
-              <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
-                <X className="size-icon-lg" aria-hidden />
-              </button>
+              <>
+                <Button disabled={busy || !dirty} onClick={() => submit("save")}>
+                  Save
+                </Button>
+                <ModalClose onClose={onClose} />
+              </>
             )}
           </div>
         </div>
@@ -331,6 +335,21 @@ function TemplatePanel({
           <p className="text-xs text-os-amber">
             Never filled for this email: {warnings.unfilled.map((t) => `{{${t}}}`).join(", ")}.
           </p>
+        )}
+        {!onClose && (
+          <SaveBar
+            className="-mx-5 -mb-5 rounded-b-os-card"
+            dirty={dirty}
+            saving={busy}
+            error={saveError}
+            leaveOn={["key"]}
+            onDiscard={() => {
+              clearError();
+              setSubject(row?.subject ?? "");
+              setBody(row?.body ?? "");
+            }}
+            onSave={() => submit("save")}
+          />
         )}
       </section>
 

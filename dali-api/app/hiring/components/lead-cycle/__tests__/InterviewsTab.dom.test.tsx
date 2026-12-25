@@ -118,10 +118,10 @@ describe("InterviewsTab", () => {
   it("disables resend until the invite reminder email is written", () => {
     const pending = [{ id: "p1", invitedAt: new Date().toISOString(), withdrawn: false, domainApplication: { id: "da2", domain: { name: "Web" }, application: { user: { id: "u2", firstName: "Grace", lastName: "Hopper" } } } }];
     const without = mount({ interviews: [], pendingInvites: pending });
-    expect(getButton(without.container, "Resend invite").disabled).toBe(true);
+    expect(getButton(without.container, "Resend invite").getAttribute("aria-disabled")).toBe("true");
     without.unmount();
     const bound = mount({ interviews: [], pendingInvites: pending, hiringEmails: { "notification:InterviewInviteReminder": { subject: "s", body: "b" } } });
-    expect(getButton(bound.container, "Resend invite").disabled).toBe(false);
+    expect(getButton(bound.container, "Resend invite").hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("toasts the server error when a reassignment is refused", async () => {

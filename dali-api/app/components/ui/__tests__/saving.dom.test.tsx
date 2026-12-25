@@ -67,14 +67,14 @@ describe("SaveStatus", () => {
 
 describe("SaveBar", () => {
   it("shows only when something changed", async () => {
-    await render(<SaveBar dirty={false} onDiscard={() => {}} />);
+    await render(<SaveBar error={null} dirty={false} onDiscard={() => {}} />);
     expect(host.querySelector("[data-save-bar]")).toBeNull();
   });
 
   it("discards, saves, and says why it can't", async () => {
     const onDiscard = vi.fn();
     const onSave = vi.fn();
-    await render(<SaveBar dirty onDiscard={onDiscard} onSave={onSave} />);
+    await render(<SaveBar error={null} dirty onDiscard={onDiscard} onSave={onSave} />);
     expect(host.textContent).toContain("Unsaved changes");
     act(() => button("Discard")!.click());
     act(() => button("Save changes")!.click());
@@ -86,14 +86,14 @@ describe("SaveBar", () => {
   });
 
   it("can ask for a save when nothing was edited, with nothing to discard", async () => {
-    await render(<SaveBar dirty note="Copied from the last round." onSave={() => {}} />);
+    await render(<SaveBar error={null} dirty note="Copied from the last round." onSave={() => {}} />);
     expect(host.textContent).toContain("Copied from the last round.");
     expect(button("Discard")).toBeUndefined();
     expect(button("Save changes")).toBeTruthy();
   });
 
   it("submits the form it sits in", async () => {
-    await render(<SaveBar dirty onDiscard={() => {}} />);
+    await render(<SaveBar error={null} dirty onDiscard={() => {}} />);
     expect(button("Save changes")!.type).toBe("submit");
     expect(button("Discard")!.type).toBe("button");
   });
@@ -112,13 +112,13 @@ describe("useFormDirty", () => {
       </>
     );
   }
-  function Form({ name = "Ada", saving = false, failed = false }: { name?: string; saving?: boolean; failed?: boolean }) {
-    const { dirty, discard, formRef, formKey } = useFormDirty({ saving, failed });
+  function Form({ name = "Ada", saving = false, error = null }: { name?: string; saving?: boolean; error?: string | null }) {
+    const { dirty, discard, error: shown, formRef, formKey } = useFormDirty({ saving, error });
     return (
       <form key={formKey} ref={formRef} onSubmit={(e) => e.preventDefault()}>
         <input name="name" defaultValue={name} />
         <Zone />
-        <SaveBar dirty={dirty} saving={saving} onDiscard={discard} />
+        <SaveBar dirty={dirty} saving={saving} error={shown} onDiscard={discard} />
       </form>
     );
   }
@@ -187,7 +187,7 @@ describe("useFormDirty", () => {
     await type("");
     await press("Save changes");
     await render(<Form saving />);
-    await render(<Form failed />);
+    await render(<Form error="No." />);
     expect(bar()).not.toBeNull();
   });
 

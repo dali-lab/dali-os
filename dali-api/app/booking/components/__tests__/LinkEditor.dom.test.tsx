@@ -423,3 +423,16 @@ describe("preview", () => {
     expect(document.body.querySelector("aside a")).toBeNull();
   });
 });
+
+describe("discarding", () => {
+  it("clears the error with the edit", async () => {
+    await mount(props());
+    await type("Title", "");
+    await act(async () => saveButton().click());
+    await flush();
+    expect(bodyText()).toContain("The link needs a title.");
+    await clickText(document.body, "Discard");
+    expect(input("Title").value).toBe("General meeting");
+    expect(bodyText()).not.toContain("The link needs a title.");
+  });
+});

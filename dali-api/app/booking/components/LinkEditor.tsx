@@ -1,3 +1,4 @@
+import { leaveWithoutAsking } from "~/components/leave-guard";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -272,7 +273,7 @@ export function LinkEditor(props: LinkEditorProps) {
   }
   const [failure, setFailure] = useState<FieldFailure | null>(null);
   const [saving, setSaving] = useState(false);
-  const actions = useLinkActions({ afterDelete: () => navigate(BOOKING_LINKS_PATH) });
+  const actions = useLinkActions({ afterDelete: () => leaveWithoutAsking(() => navigate(BOOKING_LINKS_PATH)) });
 
   const set = <K extends keyof LinkDraft>(key: K, value: LinkDraft[K]) => {
     setFailure(null);
@@ -300,12 +301,23 @@ export function LinkEditor(props: LinkEditorProps) {
     setCustomOpen(false);
   }
 
+  function discard() {
+    setDraft(base);
+    setFailure(null);
+    setCustomOpen(false);
+    setCustomText("");
+    setCustomError(null);
+  }
+
   const changes = link ? changedCount(draft, base) : 0;
   const upcoming = link?.upcomingCount ?? 0;
   const slug = effectiveSlug(draft);
   const slugChanged = link !== null && slug !== link.slug;
   const paused = link?.pausedAt != null;
   const errorFor = (field: string) => (failure?.field === field ? failureMessage(failure) : null);
+
+  const saveError =
+    failure && (failure.field === "form" ? "The link couldn't be saved. Try again." : failureMessage(failure));
 
   async function save() {
     const input = draftToInput(draft);
@@ -315,12 +327,12 @@ export function LinkEditor(props: LinkEditorProps) {
       const result = link ? await updateLinkRequest(link.id, input) : await createLinkRequest(input);
       if (!result.ok) {
         setFailure(result.failure ?? { field: "form", error: "invalid" });
-        if (!result.failure) toast.error("Couldn't save the link. Try again.");
+        if (!link && !result.failure) toast.error("Couldn't save the link. Try again.");
         return;
       }
       if (link) {
         toast.success("Changes saved.");
-        revalidator.revalidate();
+        await revalidator.revalidate();
       } else {
         toast.success("Link created.");
         navigate(editLinkPath(result.link.id));
@@ -629,7 +641,7 @@ export function LinkEditor(props: LinkEditorProps) {
             <Button variant="ghost" tone="danger" className="-ml-3 mb-6 self-start" onClick={() => actions.requestDelete(link)}>
               Delete link
             </Button>
-            <SaveBar className="-mx-4 mt-auto" dirty={changes > 0} saving={saving} onDiscard={() => setDraft(base)} />
+            <SaveBar className="-mx-4 mt-auto" dirty={changes > 0} saving={saving} error={saveError} onDiscard={discard} />
           </>
         ) : (
           <div className="sticky bottom-0 -mx-4 mt-auto flex min-h-[56px] items-center gap-2 border-t border-border bg-card px-4 py-2">

@@ -22,6 +22,7 @@ import { PasskeyEnrollmentPrompt } from "~/components/passkey/PasskeyEnrollmentP
 import { ErrorScreen } from "~/components/ErrorScreen";
 import { StaleBuildWatcher } from "~/components/StaleBuildWatcher";
 import { buttonClasses } from "~/components/ui/Button";
+import { LeaveGuard } from "~/components/leave-guard";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import { MeetingNoteOpenWatcher } from "~/calendar/components/MeetingNoteOpenWatcher";
@@ -134,6 +135,7 @@ export default function App() {
   return (
     <>
       <Outlet />
+      <LeaveGuard />
       <PixelTransitionHost />
     </>
   )

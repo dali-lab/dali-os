@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useBlocker, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
+import { leaveWithoutAsking, useLeaveGuard } from "~/components/leave-guard";
 import { PanelFrame, type PanelCrumb, type PanelNav } from "~/components/side-panel/PanelFrame";
 import { useSidePanelSlot } from "~/components/side-panel/slot";
 import { useDialog } from "~/components/ui/dialog";
+import { DISCARD_CHANGES } from "~/components/ui/dialog-context";
 import { SIDE_PARAM, isGlobalSidePanel, parseSidePanel } from "~/lib/side-panel";
 
 export type SidePanelContentProps = {
@@ -65,7 +67,6 @@ function ConnectedPanel({
   const dialog = useDialog();
   const dirtyRef = useRef(isDirty);
   dirtyRef.current = isDirty;
-  const bypass = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
@@ -75,24 +76,13 @@ function ConnectedPanel({
 
   const confirmDiscard = useCallback(async () => {
     if (!dirtyRef.current?.()) return true;
-    return dialog.confirm({
-      title: "Discard changes?",
-      description: "Your changes haven't been saved.",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "destructive",
-    });
+    return dialog.confirm(DISCARD_CHANGES);
   }, [dialog]);
 
   const guard = useCallback(
     (action: () => void) => async () => {
       if (!(await confirmDiscard())) return;
-      bypass.current = true;
-      try {
-        action();
-      } finally {
-        bypass.current = false;
-      }
+      leaveWithoutAsking(action);
     },
     [confirmDiscard],
   );
@@ -108,26 +98,16 @@ function ConnectedPanel({
       delete document.documentElement.dataset.sidePanelOpen;
       await leaving.current.finished.catch(() => {});
     }
-    bypass.current = true;
-    try {
-      onClose();
-    } finally {
-      bypass.current = false;
-    }
+    leaveWithoutAsking(onClose);
     const target = typeof returnFocus === "function" ? returnFocus() : (returnFocus ?? opener.current);
     if (target?.isConnected) target.focus();
   }, [confirmDiscard, type, onClose, returnFocus]);
 
-  useEffect(() => {
-    if (!isDirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!dirtyRef.current?.()) return;
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isDirty]);
+  useLeaveGuard({
+    dirty: () => !!dirtyRef.current?.(),
+    blocks: ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search,
+  });
 
   const guardedNav: PanelNav | undefined = nav && {
     position: nav.position,
@@ -147,36 +127,7 @@ function ConnectedPanel({
       onClose={() => void close()}
       footer={footer}
     >
-      {isDirty && <NavigationGuard dirtyRef={dirtyRef} bypass={bypass} confirmDiscard={confirmDiscard} />}
       {children}
     </PanelFrame>
   );
-}
-
-function NavigationGuard({
-  dirtyRef,
-  bypass,
-  confirmDiscard,
-}: {
-  dirtyRef: MutableRefObject<(() => boolean) | undefined>;
-  bypass: MutableRefObject<boolean>;
-  confirmDiscard: () => Promise<boolean>;
-}) {
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      !bypass.current &&
-      !!dirtyRef.current?.() &&
-      (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
-  );
-  const asking = useRef(false);
-  useEffect(() => {
-    if (blocker.state !== "blocked" || asking.current) return;
-    asking.current = true;
-    void confirmDiscard().then((ok) => {
-      asking.current = false;
-      if (ok) blocker.proceed();
-      else blocker.reset();
-    });
-  }, [blocker, confirmDiscard]);
-  return null;
 }

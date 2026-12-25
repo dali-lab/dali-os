@@ -18,24 +18,24 @@ export async function action({ request }: Route.ActionArgs) {
 
   const form = await request.formData();
 
-  if (form.get("intent") === "digest-hour") {
-    const { dailyHour } = await loadDigestSchedule();
-    const hour = Number(form.get("hour"));
-    if (!digestHourOptions(dailyHour).includes(hour)) {
-      return { ok: false as const, error: "Pick one of the listed times." };
-    }
-    await prisma.user.update({
-      where: { id: auth.user.sub },
-      data: { digestHourEt: digestHourToStore(hour, dailyHour) },
-    });
-    return { ok: true as const, error: null };
+  const hour = form.has("hour") ? Number(form.get("hour")) : null;
+  const { dailyHour } = hour === null ? { dailyHour: 0 } : await loadDigestSchedule();
+  if (hour !== null && !digestHourOptions(dailyHour).includes(hour)) {
+    return { ok: false as const, error: "Pick one of the listed times." };
   }
 
-  return saveNotificationSettings(auth.user.sub, form, {
+  const saved = await saveNotificationSettings(auth.user.sub, form, {
     audience: "member",
     isAdmin: await isAdmin(auth.user.sub),
     isCore: await isCore(auth.user.sub),
   });
+  if (saved.ok && hour !== null) {
+    await prisma.user.update({
+      where: { id: auth.user.sub },
+      data: { digestHourEt: digestHourToStore(hour, dailyHour) },
+    });
+  }
+  return saved;
 }
 
 export default function SettingsNotifications() {

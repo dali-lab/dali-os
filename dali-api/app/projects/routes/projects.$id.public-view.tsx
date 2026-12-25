@@ -325,7 +325,7 @@ export default function ProjectPublicView() {
   const saving = navigation.state !== "idle";
   const actionData = useActionData<typeof action>();
   const error = actionData && "error" in actionData ? actionData.error : null;
-  const cardForm = useFormDirty({ saving, failed: error !== null });
+  const cardForm = useFormDirty({ saving, error });
   const dialog = useDialog();
 
   // Seed the three default sections when nothing's been written yet — they're
@@ -532,7 +532,7 @@ export default function ProjectPublicView() {
           {canEdit && (
             <>
               <p className="pt-3 text-xs text-muted-foreground">The hero image saves as soon as it uploads.</p>
-              <SaveBar className="mt-3" dirty={cardForm.dirty} saving={saving} onDiscard={cardForm.discard} />
+              <SaveBar className="mt-3" dirty={cardForm.dirty} saving={saving} error={cardForm.error} onDiscard={cardForm.discard} />
             </>
           )}
         </Form>

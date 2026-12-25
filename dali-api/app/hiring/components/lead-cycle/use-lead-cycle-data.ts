@@ -49,6 +49,7 @@ export function useLeadCycleData({
   const [config, setConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
   const [savedConfig, setSavedConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
   const [configSaving, setConfigSaving] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
   const [availableRooms, setAvailableRooms] = useState<{ id: string; name: string }[]>([]);
   const [holdConflicts, setHoldConflicts] = useState<RoomHoldConflict[] | null>(null);
   const [reviewers, setReviewers] = useState<CycleReviewer[]>([]);
@@ -189,6 +190,7 @@ export function useLeadCycleData({
   async function saveConfig(overrideConflicts = false) {
     if (!cycleId) return;
     setConfigSaving(true);
+    setConfigError(null);
     try {
       const toZonedMidnightIso = (ymd: string): string => {
         const [y, m, d] = ymd.split("-").map(Number);
@@ -221,7 +223,13 @@ export function useLeadCycleData({
       } else if (res.status === 409) {
         const data = await res.json().catch(() => null);
         if (data?.conflicts) setHoldConflicts(data.conflicts);
+        else setConfigError(data?.error ?? "The interview settings couldn't be saved. Try again.");
+      } else {
+        const data = await res.json().catch(() => null);
+        setConfigError(data?.error ?? "The interview settings couldn't be saved. Try again.");
       }
+    } catch {
+      setConfigError("The interview settings couldn't be saved. Try again.");
     } finally {
       setConfigSaving(false);
     }
@@ -300,6 +308,8 @@ export function useLeadCycleData({
     setConfig,
     savedConfig,
     configSaving,
+    configError,
+    clearConfigError: () => setConfigError(null),
     availableRooms,
     holdConflicts,
     reviewers,

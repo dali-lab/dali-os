@@ -1,6 +1,5 @@
 import { useFormDirty } from "~/hooks/useFormDirty";
 import { SaveBar } from "~/components/ui/SaveBar";
-import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
 import { Form, useLoaderData, useNavigation } from "react-router";
@@ -116,7 +115,6 @@ export async function action({ request }: Route.ActionArgs) {
   return { ok: true as const };
 }
 
-const INLINE_ERROR_FIELDS: string[] = ["name", "phoneNumber", "classYear", "classYearLocked", "study", "timeZone"];
 
 export default function PortalSettings({ actionData }: Route.ComponentProps) {
   const chrome = useOsChrome();
@@ -126,8 +124,8 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
     navigation.state !== "idle" &&
     navigation.formMethod?.toLowerCase() === "post" &&
     navigation.formData?.get("intent") !== "notifications";
-  const error = actionData && "error" in actionData ? actionData.error : null;
-  const profileForm = useFormDirty({ saving: savingProfile, failed: error !== null });
+  const error = actionData && "error" in actionData ? (actionData.error ?? null) : null;
+  const profileForm = useFormDirty({ saving: savingProfile, error });
   const errorField = actionData && "field" in actionData ? actionData.field : null;
   const saved = actionData && "ok" in actionData ? actionData : null;
   const toast = useToast();
@@ -147,10 +145,6 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
   return (
     <div className="max-w-3xl px-6 py-10 flex flex-col gap-8">
       <PageTitle hidden>Settings</PageTitle>
-
-      {error && !(errorField && INLINE_ERROR_FIELDS.includes(errorField)) && (
-        <Notice tone="danger">{error}</Notice>
-      )}
 
       <section className="rounded-os-card bg-card p-5 border border-border">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Profile</h2>
@@ -252,6 +246,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
             className="-mx-5 -mb-5 rounded-b-os-card"
             dirty={profileForm.dirty}
             saving={savingProfile}
+            error={profileForm.error}
             onDiscard={profileForm.discard}
           />
         </Form>

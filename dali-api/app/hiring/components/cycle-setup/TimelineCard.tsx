@@ -31,6 +31,7 @@ import {
   type Timeline,
   type TimelineBlock,
 } from "~/hiring/lib/cycle-timeline";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import { AlertIcon, SetupCard } from "./SetupCard";
 import { TextInput } from "~/components/ui/TextInput";
@@ -90,6 +91,7 @@ export function TimelineCard({
   const savedKeys = new Set(timeline.map(blockKey));
   const lockedBlock = (b: TimelineBlock) => structureLocked && savedKeys.has(blockKey(b));
   const busy = fetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, busy);
   const dirty = JSON.stringify(draft) !== saved;
   const invalid =
     validateTimeline(draft) ?? (structureLocked ? openTimelineChange(timeline, draft, withBoards) : null);
@@ -284,8 +286,11 @@ export function TimelineCard({
         dirty={dirty}
         saving={busy}
         disabled={invalid !== null}
-        error={fetcher.data?.error ?? invalid}
-        onDiscard={() => setDraft(timeline)}
+        error={invalid ?? saveError}
+        onDiscard={() => {
+          clearError();
+          setDraft(timeline);
+        }}
         onSave={() => fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" })}
       />
     </SetupCard>

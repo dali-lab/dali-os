@@ -67,7 +67,7 @@ Change as many rows as you like, then click **Save changes**. A bar shows **Unsa
 Some details:
 
 - **Locked rows**: things you have to act on, like meeting invites, always show in-app. Their in-app box is switched on and cannot be turned off.
-- **Digests**: a daily or weekly email lists what you have not read, so choosing a digest keeps in-app on for that row. Use **Digests arrive at** at the top of the page to pick the time: 8 AM, noon, 6 PM or the lab default (Eastern Time). Weekly digests go out on the day shown on that page.
+- **Digests**: a daily or weekly email lists what you have not read, so choosing a digest keeps in-app on for that row. Use **Digests arrive at** at the top of the page to pick the time: 8 AM, noon, 6 PM or the lab default (Eastern Time), then select **Save changes**. Weekly digests go out on the day shown on that page.
 - **Sent separately**: a few emails, such as education application decisions, come from their own process. They are sent whatever you choose here.
 - **Core and admin rows**: some rows, such as partner updates, only appear for Core or admins.
 - If you have never changed a row, it uses the lab's default for that kind of notification.

@@ -2,10 +2,11 @@ import { SaveBar } from "~/components/ui/SaveBar";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Layers, ListChecks } from "lucide-react";
 import { INTERVIEW_STATUS_TONES } from "~/hiring/lib/labels";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "~/lib/cn";
-import { Select, type SelectOption, Tooltip } from "~/components/ui/floating";
+import { Select, type SelectOption } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
@@ -29,7 +30,7 @@ import type { LeadCycleData } from "~/hiring/lib/lead-cycle.server";
 
 type InterviewsState = Pick<
   LeadCycleDataState,
-  | "config" | "setConfig" | "savedConfig" | "configSaving" | "availableRooms" | "holdConflicts"
+  | "config" | "setConfig" | "savedConfig" | "configSaving" | "configError" | "clearConfigError" | "availableRooms" | "holdConflicts"
   | "interviewers" | "interviews" | "setInterviews" | "pendingInvites" | "coverage"
   | "loadInterviews" | "loadInterviewers" | "loadCoverage" | "saveConfig" | "keepTheirBookings"
 >;
@@ -41,9 +42,8 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
   const { config, interviewers, interviews, setInterviews, pendingInvites, coverage, loadInterviews, loadInterviewers, loadCoverage } = state;
   const [resendingInviteId, setResendingInviteId] = useState<string | null>(null);
   const [reopeningId, setReopeningId] = useState<string | null>(null);
-  const [interviewDomainFilter, setInterviewDomainFilter] = useState<string>("all");
-  const [interviewStatusFilter, setInterviewStatusFilter] = useState<string>("all");
-  const [showCancelledInterviews, setShowCancelledInterviews] = useState<boolean>(false);
+  const [cancelledParam, setCancelledParam] = useSearchParamChoice("cancelled", ["hide", "show"], "hide");
+  const showCancelledInterviews = cancelledParam === "show";
   // Filter inputs derived from current data so empty options never show.
   const domainFor = (p: PendingInviteRow) => p.domainApplication.domain.name
   const pendingStatus = (p: PendingInviteRow) => (p.withdrawn ? 'Withdrawn' : 'Awaiting schedule')
@@ -64,6 +64,8 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
     ...new Set(pendingInvites.map(pendingStatus)),
     ...visibleInterviews.map(i => i.status),
   ]))
+  const [interviewDomainFilter, setInterviewDomainFilter] = useSearchParamChoice<string>("domain", availableDomains, "all");
+  const [interviewStatusFilter, setInterviewStatusFilter] = useSearchParamChoice<string>("status", availableStatuses, "all");
   const filtersActive = interviewDomainFilter !== 'all' || interviewStatusFilter !== 'all'
   const filteredInterviews = visibleInterviews.filter(i => {
     if (interviewDomainFilter !== 'all' && i.domainApplication.domain.name !== interviewDomainFilter) return false
@@ -224,7 +226,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
             end={
               <Checkbox
                 checked={showCancelledInterviews}
-                onChange={(e) => setShowCancelledInterviews(e.target.checked)}
+                onChange={(e) => setCancelledParam(e.target.checked ? "show" : "hide")}
                 label={`Show cancelled${hiddenCancelledCount > 0 && !showCancelledInterviews ? ` (${hiddenCancelledCount})` : ''}`}
                 className="text-sm text-muted-foreground select-none"
               />
@@ -256,17 +258,14 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                         Let them rebook
                       </Button>
                     ) : (
-                      <Tooltip content={!reminderTemplateBound ? 'Write the invite reminder email on Setup to resend invites.' : null} variant="rich">
-                        <span>
-                          <Button
-                            onClick={() => resendInvite(p.domainApplication.id, u.firstName ?? undefined)}
-                            pending={resendingInviteId === p.domainApplication.id} disabled={!reminderTemplateBound}
-                            variant="secondary"
-                          >
-                            Resend invite
-                          </Button>
-                        </span>
-                      </Tooltip>
+                      <Button
+                        onClick={() => resendInvite(p.domainApplication.id, u.firstName ?? undefined)}
+                        pending={resendingInviteId === p.domainApplication.id}
+                        disabledReason={!reminderTemplateBound && 'Write the invite reminder email on Setup to resend invites.'}
+                        variant="secondary"
+                      >
+                        Resend invite
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -440,7 +439,7 @@ export function InterviewsTab({
   state: InterviewsState;
 }) {
   const os = useOsChrome();
-  const { config, setConfig, savedConfig, configSaving, availableRooms, holdConflicts, saveConfig, keepTheirBookings } = state;
+  const { config, setConfig, savedConfig, configSaving, configError, clearConfigError, availableRooms, holdConflicts, saveConfig, keepTheirBookings } = state;
   const configChanged = JSON.stringify(config) !== JSON.stringify(savedConfig);
   return (
     <>
@@ -577,8 +576,15 @@ export function InterviewsTab({
           note={configChanged ? undefined : 'Copied from the last round. Save to use these settings.'}
           saving={configSaving}
           disabled={!config.interviewStartDate || !config.interviewEndDate}
-          error={!config.interviewStartDate || !config.interviewEndDate ? 'Pick the first and last interview day to save.' : null}
-          onDiscard={configChanged ? () => setConfig(savedConfig) : undefined}
+          error={!config.interviewStartDate || !config.interviewEndDate ? 'Pick the first and last interview day to save.' : configError}
+          onDiscard={
+            configChanged
+              ? () => {
+                  clearConfigError()
+                  setConfig(savedConfig)
+                }
+              : undefined
+          }
           onSave={() => saveConfig()}
         />
         {holdConflicts && (
