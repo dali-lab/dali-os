@@ -28,6 +28,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `create_member` returns `warnings` when the person it promotes has an open hiring application, because making them a member doesn't accept it.
 - `close_out_education_offering` no longer issues certificates for workshops. It still archives them and grants instructor CE credits.
 - `enhance_meeting_notes` corrects misheard names and terms against the project's team, PI, partner contacts, epics, stories and shared documents. An action item can carry `ownerHeard`, the owner's name as the transcript had it.
 - `manage_agreement` `activate` takes an optional `note`, shown to people who were asked to sign the version it replaces. `list_agreements` returns `rescinded` on each agreement and leaves rescinded bindings out of `bindings`, and `get_my_agreement` returns `closed` (`rescinded`, `archived` or null). `sign_document` refuses a rescinded or archived agreement.
