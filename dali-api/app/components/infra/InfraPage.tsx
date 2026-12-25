@@ -1,6 +1,6 @@
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, LayoutDashboard, Settings } from "lucide-react";
+import { ExternalLink, Server, Settings } from "lucide-react";
 import { useFetcher, useRevalidator, useSearchParams } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
@@ -133,7 +133,7 @@ export function InfraPage({
       {core && (
         <PageTabRow
           label="Infrastructure"
-          tabs={[{ label: "Overview", icon: LayoutDashboard, active: !settingsOpen, onClick: () => openTab(null) }]}
+          tabs={[{ label: "Resources", icon: Server, active: !settingsOpen, onClick: () => openTab(null) }]}
           settings={{ active: settingsOpen, onClick: () => openTab("settings") }}
         />
       )}

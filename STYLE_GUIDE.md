@@ -59,9 +59,9 @@ Pick the control by what it does. First match wins.
 - Tabs in a page's row have a 16px icon; tabs in a panel or dialog have none.
   No two icons repeat. Labels are one or two words. Aim for seven at most.
 - A count is plain text after the label. Zero is left off.
-- A tab someone can't use is hidden, not greyed out.
-- A row of phases adds a mark after the label: a green tick for done, an amber
-  triangle for overdue, a dot for current. Each has text for screen readers.
+- Hide a tab someone can't use. One tab alone gets no row, unless it has a gear.
+- A row of phases adds a mark after the label, with text for screen readers:
+  green tick for done, amber triangle for overdue, dot for current.
 
 **Switch**
 

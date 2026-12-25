@@ -114,6 +114,24 @@ describe("InfraPage for Core", () => {
   });
 });
 
+describe("InfraPage tab row", () => {
+  const tabs = () => [...document.body.querySelectorAll("[role='tab']")].map((t) => t.getAttribute("aria-label") ?? t.textContent);
+
+  it("is Resources and settings for Core, and Resources leads back", async () => {
+    await mount(pageData(trailsFleet(), { core: true }));
+    expect(tabs()).toEqual(["Resources", "Settings"]);
+    await click(document.body.querySelector("[role='tab'][aria-label='Settings']")!);
+    expect(text()).not.toContain("Everything is running");
+    await click([...document.body.querySelectorAll("[role='tab']")].find((t) => t.textContent === "Resources")!);
+    expect(text()).toContain("Everything is running");
+  });
+
+  it("is left out for a member, who has no settings", async () => {
+    await mount(pageData(trailsFleet(), { core: false }));
+    expect(tabs()).toEqual([]);
+  });
+});
+
 describe("InfraPage for a member", () => {
   it("has no gear, no billing links, no team access, and a Your access line", async () => {
     await mount(pageData(trailsFleet(), { core: false, viewer: "lynn@example.edu" }));
