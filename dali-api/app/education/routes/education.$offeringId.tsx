@@ -1,61 +1,41 @@
-import { LISTS } from "~/lib/page-trails";
-import { redirect, useLoaderData } from "react-router";
-import { redirectToLogin } from "~/lib/login-next";
+import type { ShouldRevalidateFunctionArgs } from "react-router";
+import { useLoaderData } from "react-router";
 import type { Route } from "./+types/education.$offeringId";
-import { isLabMemberSession, requireAuth } from "~/lib/auth";
-import { withdrawOfferingAction } from "~/education/lib/offering-surface.server";
-import { isOfferingManager } from "~/education/lib/access.server";
-import { getOfferingDetail } from "~/education/lib/offerings.server";
-import { offeringPageData } from "~/education/lib/offering-page.server";
-import { OfferingSignUpPage } from "~/education/components/OfferingSignUpPage";
-import { prisma } from "~/lib/db.server";
-import { recordRouteVisit } from "~/lib/user-pages.server";
+import { LISTS } from "~/lib/page-trails";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { CoursePage } from "~/education/components/course/CoursePage";
+import { loadCoursePage, runCourseAction } from "~/education/lib/course-page.server";
+import { MEMBER_SURFACE, surfaceTitle } from "~/education/lib/offering-surface";
+import { COURSE_TAB_LABELS, resolveCourseTab } from "~/education/lib/studio-model";
 
 export const meta: Route.MetaFunction = ({ data }) => [
-  { title: `${data?.offering.title ?? "Offering"} · DALI OS` },
+  { title: surfaceTitle(MEMBER_SURFACE, data?.course.title ?? "Course") },
 ];
 
 export const handle = {
-  breadcrumbTrail: (data: unknown) => [
-    LISTS.offerings,
-    { label: (data as { offering?: { title?: string } }).offering?.title ?? "Offering" },
-  ],
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
+    const { view, course } = data as { view?: string; course?: { id: string; title: string } };
+    if (!course) return null;
+    if (view !== "manage") return [LISTS.offerings, { label: course.title }];
+    const tab = resolveCourseTab(params.get("tab"));
+    return [
+      LISTS.teaching,
+      { label: course.title, to: `/education/${course.id}` },
+      ...(tab === "overview" ? [] : [{ label: COURSE_TAB_LABELS[tab] }]),
+    ];
+  },
 };
 
-export async function loader({ request, params }: Route.LoaderArgs) {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return redirectToLogin(request);
+const LOADER_SEARCH_PARAMS = ["session", "as"] as const;
 
-  const offering = await getOfferingDetail(params.offeringId!);
-  if (!offering) throw new Response("Not found", { status: 404 });
-
-  const isManager = await isOfferingManager(auth.user.sub, offering.id);
-  if (!isManager && !(await isLabMemberSession(auth, request))) {
-    return redirect(`/portal/education/${offering.id}`);
-  }
-
-  const myApplication = await prisma.educationApplication.findUnique({
-    where: {
-      applicantUserId_offeringId: { applicantUserId: auth.user.sub, offeringId: offering.id },
-    },
-    select: { id: true, status: true, waitlistRank: true },
-  });
-
-  if (offering.status === "Draft" && !isManager && !myApplication) {
-    throw new Response("Not found", { status: 404 });
-  }
-
-  recordRouteVisit(auth.user.sub, `/education/${offering.id}`, offering.title, request);
-  return offeringPageData(
-    offering,
-    myApplication?.status ?? null,
-    isManager,
-    myApplication?.waitlistRank ?? null,
-  );
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, LOADER_SEARCH_PARAMS);
 }
 
-export const action = withdrawOfferingAction;
+export const loader = (args: Route.LoaderArgs) => loadCoursePage(args, MEMBER_SURFACE);
 
-export default function OfferingDetail() {
-  return <OfferingSignUpPage {...useLoaderData<typeof loader>()} base="/education" />;
+export const action = (args: Route.ActionArgs) => runCourseAction(args, MEMBER_SURFACE);
+
+export default function MemberCourse() {
+  return <CoursePage surface={MEMBER_SURFACE} data={useLoaderData<typeof loader>()} />;
 }

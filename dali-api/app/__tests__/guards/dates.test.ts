@@ -18,7 +18,6 @@ const OWN: Record<string, string> = {
   "education/components/manage/CurriculumJourneyPanel.tsx": "a month alone",
   "hiring/components/lead-cycle/InterviewCoverage.tsx": "a grid's headers",
   "partners/routes/core.partners.applications.$id.tsx": "the date as Core typed it, for an email",
-  "rooms/routes/rooms.tsx": "a grid's headers",
   "routes/stories.tsx": "a month alone",
   "signing/routes/core.agreements.$id.tsx": "a signed document's own date",
 };

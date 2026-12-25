@@ -421,6 +421,15 @@ export function shouldOfferZoneChange(
   return dismissed === null || !zonesKeepSameTime(detected, dismissed, from);
 }
 
+/** "Eastern time", for a sentence. */
+export function zoneName(timezone: string): string {
+  const generic = new Intl.DateTimeFormat("en-US", { timeZone: timezone, timeZoneName: "longGeneric" })
+    .formatToParts(new Date())
+    .find((p) => p.type === "timeZoneName")?.value;
+  if (!generic || generic.startsWith("GMT")) return timezone;
+  return generic.replace(/ Time$/, " time");
+}
+
 /**
  * Friendly, human label for a stored IANA zone, e.g. "Pacific Time · Los Angeles
  * (UTC-7)". For read-only display (the profile). Falls back to the raw zone if

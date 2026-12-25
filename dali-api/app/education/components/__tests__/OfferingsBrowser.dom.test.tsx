@@ -75,7 +75,7 @@ describe("OfferingsBrowser", () => {
       offering("c", { signUpsOpen: false }),
     ]);
     expect(actionFor("m")?.textContent).toBe("Manage");
-    expect(actionFor("m")?.getAttribute("href")).toBe("/education/manage/m");
+    expect(actionFor("m")?.getAttribute("href")).toBe("/education/m");
     expect(actionFor("s")?.textContent).toContain("Signed up");
     expect(actionFor("o")?.textContent).toBe("Sign up");
     expect(actionFor("o")?.getAttribute("href")).toBe("/education/o");
@@ -88,10 +88,10 @@ describe("OfferingsBrowser", () => {
     expect(actionFor("p")?.getAttribute("href")).toBe("/education/p");
   });
 
-  it("gives an enrolled student an Open course link to the hub", () => {
+  it("gives an enrolled student an Open course link to the course", () => {
     mount([offering("e", { signedUp: true, myStatus: "Approved" })], "/portal/education");
     expect(actionFor("e")?.textContent).toBe("Open course");
-    expect(actionFor("e")?.getAttribute("href")).toBe("/portal/education/e/hub");
+    expect(actionFor("e")?.getAttribute("href")).toBe("/portal/education/e");
   });
 
   it("says when sign-ups open for a course that isn't open yet", () => {
@@ -108,7 +108,7 @@ describe("OfferingsBrowser", () => {
       set.call(input, "zzz");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(container.textContent).toContain("No offerings match");
+    expect(container.textContent).toContain("No courses match");
     expect(container.querySelector("[data-no-results]")).not.toBeNull();
     const clear = [...container.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!;
     act(() => clear.click());
@@ -132,7 +132,7 @@ describe("OfferingsBrowser", () => {
     view.current = "list";
     mount([offering("f", { termCode: "25F" }), offering("n")]);
     const details = [...container.querySelectorAll("tbody p")].map((p) => p.textContent);
-    expect(details).toEqual(["25F · Workshop · 1 session · DALI Lab", "Workshop · 1 session · DALI Lab"]);
+    expect(details).toEqual(["25F, Workshop, 1 session, DALI Lab", "Workshop, 1 session, DALI Lab"]);
   });
 
   it("marks sign-ups open or closed on each card", () => {
@@ -161,12 +161,12 @@ describe("OfferingsBrowser", () => {
 
   it("says when a term has no offerings", () => {
     mount([]);
-    expect(container.textContent).toContain("No offerings this term");
+    expect(container.textContent).toContain("No courses this term");
   });
 
   it("says when nothing is coming up in the default view", () => {
     mount([], "/education", "upcoming");
-    expect(container.textContent).toContain("No upcoming offerings");
+    expect(container.textContent).toContain("No upcoming courses");
   });
 });
 
@@ -178,6 +178,6 @@ describe("whenLabel", () => {
     expect(whenLabel({ startsAt: "2026-09-30T20:00:00Z", endsAt: "2026-10-16T20:00:00Z", sessionCount: 6 }, "UTC")).toBe(
       "Sep 30 – Oct 16",
     );
-    expect(whenLabel({ startsAt: null, endsAt: null, sessionCount: 0 }, "UTC")).toBe("Dates TBD");
+    expect(whenLabel({ startsAt: null, endsAt: null, sessionCount: 0 }, "UTC")).toBe("Dates to be announced");
   });
 });

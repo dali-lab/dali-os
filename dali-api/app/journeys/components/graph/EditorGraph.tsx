@@ -41,6 +41,7 @@ export function EditorGraph({
   selectedId,
   selectedEdgeId,
   issueCounts,
+  changes,
   onSelectModule,
   onSelectEdge,
   onMove,
@@ -51,6 +52,8 @@ export function EditorGraph({
   selectedId: string | null;
   selectedEdgeId: string | null;
   issueCounts: Record<string, number>;
+  /** What a live journey's draft changed, by module. */
+  changes: Record<string, "Added" | "Edited">;
   onSelectModule: (id: string | null) => void;
   onSelectEdge: (id: string | null) => void;
   onMove: (id: string, position: Point) => void;
@@ -260,6 +263,7 @@ export function EditorGraph({
             dragging={dragPos?.id === m.id}
             connectState={connectStateOf(m.id)}
             issueCount={issueCounts[m.id] ?? 0}
+            change={changes[m.id]}
             measureRef={measure(m.id)}
             onBodyPointerDown={(e) => startDrag(e, m.id, m.position)}
             onHandlePointerDown={(e) => startConnect(e, m.id)}

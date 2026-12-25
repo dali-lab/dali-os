@@ -47,7 +47,7 @@ const buttons = () => Array.from(document.body.querySelectorAll("button")).map((
 
 describe("OfferingDiscussion", () => {
   it("gives instructors only an announcement composer; conversation goes on the board", () => {
-    mount({ posts: [post], currentUserId: "ins", canAnnounce: true });
+    mount({ title: "Announcements", posts: [post], currentUserId: "ins", canAnnounce: true });
     expect(buttons()).toContain("New announcement");
     expect(buttons()).not.toContain("New post");
     expect(buttons()).toContain("Reply");
@@ -55,13 +55,19 @@ describe("OfferingDiscussion", () => {
   });
 
   it("says when there are no announcements yet", () => {
-    mount({ posts: [], currentUserId: "ins", canAnnounce: true });
-    expect(document.body.textContent).toContain("No announcements yet.");
+    mount({ title: "Announcements", posts: [], currentUserId: "ins", canAnnounce: true });
+    expect(document.body.textContent).toContain("An announcement goes to every enrolled student");
   });
 
   it("renders read-only with no composer, reply or delete", () => {
-    mount({ posts: [post], currentUserId: "ins", canAnnounce: true, readOnly: true });
+    mount({ title: "Announcements", posts: [post], currentUserId: "ins", canAnnounce: true, readOnly: true });
     expect(buttons()).toEqual([]);
     expect(document.body.textContent).toContain("Bring laptops");
+  });
+
+  it("keeps old posts deletable without offering to write a new one there", () => {
+    mount({ title: "Earlier posts", posts: [post], currentUserId: "ins", canAnnounce: true, compose: false });
+    expect(buttons()).not.toContain("New announcement");
+    expect(buttons()).toContain("Delete");
   });
 });

@@ -13,7 +13,7 @@ import {
   pinnedNavItems,
   HOME_NAV_ITEM,
   owningSubtab,
-  ROOM_BOOKING_NAV_ITEM,
+  ROOMS_NAV_ITEM,
   shellPageIcon,
   visibleAreas,
   visibleSubtabs,
@@ -57,6 +57,11 @@ describe("areaForPath", () => {
 });
 
 describe("activeSubtabHref", () => {
+  it.each(["/education/certificate-templates", "/education/certificate-templates/t1", "/education/manage/new"])("lights Offerings on %s", (path) => {
+    const education = NAV_AREAS.find((a) => a.key === "education")!;
+    expect(activeSubtabHref(education, path)).toBe("/education/offerings");
+  });
+
   it("highlights the sub-tab owning the path", () => {
     expect(activeSubtabHref(projects, "/projects")).toBe("/projects");
     expect(activeSubtabHref(projects, "/core/staffing")).toBe("/core/staffing");
@@ -614,9 +619,9 @@ describe("pinnedNavItems", () => {
     expect(areaForPath("/stories", COMMUNITY)?.key).toBe("community");
   });
 
-  it("puts Room booking in the calendar header, not the pinned rail", () => {
+  it("makes Rooms a tab of Calendar, not the pinned rail", () => {
     expect(pinnedNavItems().map((i) => i.href)).not.toContain("/rooms");
-    expect(ROOM_BOOKING_NAV_ITEM.href).toBe("/rooms");
+    expect(ROOMS_NAV_ITEM.href).toBe("/calendar/rooms");
     const areas = areasFor();
     expect(areas.find((a) => a.key === "projects")!.subtabs.map((t) => t.href)).not.toContain("/rooms");
     expect(areas.find((a) => a.key === "core")!.subtabs.map((t) => t.href)).not.toContain("/core/rooms");

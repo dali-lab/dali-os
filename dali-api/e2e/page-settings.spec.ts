@@ -5,10 +5,9 @@ test.describe('settings at the right end of the page', () => {
     await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
   });
 
-  test('calendar settings are the last button and a row in the page menu', async ({ page }) => {
+  test('calendar settings are the gear after the tabs and a row in the page menu', async ({ page }) => {
     await page.goto('/calendar');
-    const gear = page.getByTestId('calendar-toolbar').getByRole('button').last();
-    await expect(gear).toHaveAccessibleName('Calendar settings');
+    await expect(page.getByRole('link', { name: 'Calendar settings' })).toBeVisible();
     await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Calendar settings' }).click();
     await expect(page.getByRole('dialog', { name: 'Calendar settings' })).toBeVisible();

@@ -14,3 +14,17 @@ it("gives the name its own row, wrapping to two lines, with the status under the
   expect(heading).not.toContain("Active");
   expect(html.indexOf("26S")).toBeLessThan(html.indexOf("Active"));
 });
+
+it("puts the menu above the card's link, and leaves room for it beside the name", () => {
+  const render = (menu?: React.ReactNode) =>
+    renderToStaticMarkup(
+      <MemoryRouter>
+        <CoverCard to="/p" cover={null} title="Standard" menu={menu} />
+      </MemoryRouter>,
+    );
+  const html = render(<button type="button">Actions</button>);
+  expect(html).toMatch(/<div class="[^"]*z-10[^"]*"><button type="button">Actions/);
+  expect(html.match(/<a .*?<\/a>/)![0]).not.toContain("Actions");
+  expect(html).toContain("pr-14");
+  expect(render()).not.toContain("pr-14");
+});

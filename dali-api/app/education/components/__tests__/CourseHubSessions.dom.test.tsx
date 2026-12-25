@@ -65,12 +65,30 @@ const hub = (): HubData =>
     isManager: false,
   }) as HubData;
 
+const course = {
+  id: "off1",
+  title: "Design",
+  type: "Miniseries",
+  status: "Published",
+  iconEmoji: null,
+  coverSrc: null,
+  capacity: 20,
+  approvedCount: 2,
+  closedOutAt: null,
+  registrationOpensAt: new Date("2026-12-01T15:00:00Z"),
+  registrationClosesAt: new Date("2027-01-10T04:59:00Z"),
+  endsAt: null,
+  sessions: [],
+  certificate: null,
+  sessionsForCertificate: null,
+} as unknown as Parameters<typeof CourseHub>[0]["course"];
+
 let container: HTMLDivElement;
 let root: Root;
 
 async function mount(data: HubData, basePath = "/education/off1", journeysOn = false, tab = "sessions") {
   const Stub = createRoutesStub([
-    { path: "/", Component: () => <CourseHub data={data} basePath={basePath} />, loader: () => null },
+    { path: "/", Component: () => <CourseHub course={course} data={data} basePath={basePath} />, loader: () => null },
   ]);
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -90,8 +108,6 @@ async function mount(data: HubData, basePath = "/education/off1", journeysOn = f
   await act(async () => {});
 }
 
-const buttons = () => Array.from(document.body.querySelectorAll<HTMLButtonElement>("button"));
-const click = (el: Element | undefined | null) => act(async () => (el as HTMLElement).click());
 const links = () => Array.from(document.body.querySelectorAll<HTMLAnchorElement>("a"));
 const sessionItem = (title: string) =>
   Array.from(document.body.querySelectorAll("li")).find((li) => li.textContent?.includes(title));
@@ -111,7 +127,7 @@ afterEach(() => {
 describe("CourseHub sessions", () => {
   it("lists each session's journey modules with a link to start or review each", async () => {
     await mount(hub());
-    const kickoff = sessionItem("1. Kickoff")!;
+    const kickoff = sessionItem("Kickoff")!;
     expect(kickoff.textContent).toContain("Plan this story");
     expect(kickoff.textContent).not.toContain("Journey:");
     const moduleLinks = Array.from(kickoff.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")]);
@@ -120,59 +136,41 @@ describe("CourseHub sessions", () => {
       ["Review module", "/journeys/design/j1/m2"],
     ]);
     expect(kickoff.querySelector('[aria-label="Finished"]')).toBeTruthy();
-    expect(sessionItem("2. Critique")!.textContent).not.toContain("Plan this story");
+    expect(sessionItem("Critique")!.textContent).not.toContain("Plan this story");
   });
 
   it("links a portal student's session modules to the portal journey", async () => {
     await mount(hub(), "/portal/education/off1", true);
-    const moduleLinks = Array.from(sessionItem("1. Kickoff")!.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+    const moduleLinks = Array.from(sessionItem("Kickoff")!.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(moduleLinks).toEqual(["/portal/education/off1/journey/m1", "/portal/education/off1/journey/m2"]);
   });
 
   it("shows the journey card on the portal overview, linked inside the portal", async () => {
     await mount(hub(), "/portal/education/off1", true, "overview");
     expect(document.body.textContent).toContain("Product design");
-    expect(links().find((a) => a.textContent === "Continue journey")?.getAttribute("href")).toBe("/portal/education/off1/journey");
+    expect(links().find((a) => a.textContent === "Continue")?.getAttribute("href")).toBe("/portal/education/off1/journey");
   });
 
   it("keeps the member journey card on member links", async () => {
     await mount(hub(), "/education/off1", false, "overview");
-    expect(links().find((a) => a.textContent === "Continue journey")?.getAttribute("href")).toBe("/journeys/design/j1");
+    expect(links().find((a) => a.textContent === "Continue")?.getAttribute("href")).toBe("/journeys/design/j1");
   });
 
-  it("leaves the journey off the portal hub while journeys are off", async () => {
+  it("leaves the journey off the portal course while journeys are off", async () => {
     await mount(hub(), "/portal/education/off1", false, "overview");
-    expect(links().some((a) => a.textContent === "Continue journey")).toBe(false);
+    expect(links().some((a) => a.textContent === "Continue")).toBe(false);
     act(() => root.unmount());
     container.remove();
 
     await mount(hub(), "/portal/education/off1");
-    expect(document.body.textContent).toContain("1. Kickoff");
+    expect(document.body.textContent).toContain("Kickoff");
     expect(document.body.textContent).not.toContain("Plan this story");
     expect(links().some((a) => a.textContent === "Start module")).toBe(false);
   });
 
-  it("shows sessions on a read-only month calendar", async () => {
+  it("shows sessions as one list with Eastern times, and no month or week view", async () => {
     await mount(hub());
-    await click(buttons().find((b) => b.textContent === "Month"));
-    expect(document.body.textContent).toContain("January 2027");
-    expect(document.body.querySelector('[aria-label^="Add a session"]')).toBeNull();
-    expect(buttons().some((b) => b.textContent?.startsWith("1. Kickoff"))).toBe(true);
-  });
-
-  it("opens a session from the calendar with its journey modules", async () => {
-    await mount(hub());
-    await click(buttons().find((b) => b.textContent === "Month"));
-    await click(buttons().find((b) => b.textContent?.startsWith("1. Kickoff")));
-    const dialog = document.body.querySelector('[role="dialog"]')!;
-    expect(dialog.textContent).toContain("Wed, Jan 13");
-    expect(Array.from(dialog.querySelectorAll("a")).map((a) => a.textContent)).toEqual(["Start module", "Review module"]);
-  });
-
-  it("moves between weeks in the week view", async () => {
-    await mount(hub());
-    await click(buttons().find((b) => b.textContent === "Week"));
-    await click(document.body.querySelector('[aria-label="Next week"]'));
-    expect(buttons().some((b) => b.textContent?.startsWith("2. Critique"))).toBe(true);
+    expect(sessionItem("Kickoff")!.textContent).toMatch(/Wed, Jan 13, 6:30.* ET/);
+    expect(document.body.textContent).not.toMatch(/Month|Week/);
   });
 });

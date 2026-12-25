@@ -16,12 +16,12 @@ import {
 
 const CALENDAR_ACTION = "/settings/calendar";
 
-/** The section's "+ Google account" control. Google's sign-in can't render in
+/** The section's "+ Add Google account" control. Google's sign-in can't render in
  *  the workspace iframe, so it opens in the top window. */
 export function AddGoogleAccountButton() {
   return (
     <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("secondary")}>
-      <Plus className="size-icon" aria-hidden /> Google account
+      <Plus className="size-icon" aria-hidden /> Add Google account
     </a>
   );
 }
@@ -51,7 +51,7 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
     <li>
       <div className="flex flex-wrap items-center gap-4 px-6 py-4">
         <ProviderMark provider={link.provider} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
             {link.displayName ?? link.externalEmail}
             {syncError ? <Pill dot="waiting">Not syncing</Pill> : <Pill dot="done">Syncing</Pill>}

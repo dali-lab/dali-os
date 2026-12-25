@@ -77,7 +77,7 @@ test.describe('shell on a phone @mobile', () => {
     for (const button of [
       menu,
       bar.getByRole('button', { name: 'Search', exact: true }),
-      bar.getByRole('button', { name: /^My Tasks/ }),
+      bar.getByRole('button', { name: /^My tasks/ }),
       bar.getByRole('button', { name: 'Feedback' }),
       bar.getByRole('button', { name: /^Account: / }),
     ]) {

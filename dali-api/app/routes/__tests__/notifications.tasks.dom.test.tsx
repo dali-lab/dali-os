@@ -12,7 +12,6 @@ vi.mock("~/lib/login-next", () => ({}));
 vi.mock("~/lib/roles", () => ({}));
 vi.mock("~/lib/tasks.server", () => ({}));
 vi.mock("~/lib/notifications.server", () => ({}));
-vi.mock("~/components/os-chrome", () => ({ useOsChrome: () => ({ pageTitle: "", iconBtn: "" }) }));
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
 vi.mock("~/components/RsvpButtons", () => ({
   RsvpButtons: () => null,
@@ -23,7 +22,8 @@ vi.mock("~/components/ui/floating", () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn() }) }));
-vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 
 import NotificationsRoute from "~/routes/notifications";
 
@@ -98,9 +98,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const tick = (title: string) =>
+  container.querySelector<HTMLButtonElement>(`[role="checkbox"][aria-label="${title} is done"]`)!;
 const tabs = () => [...container.querySelectorAll('nav a')].map((t) => t.textContent);
 
-describe("My Tasks tab counts", () => {
+describe("My tasks tab counts", () => {
   it("counts only General tasks past the first page on General, and the header sums the tabs", async () => {
     const ping = (id: string, taskId: string) => ({
       ...task(id),
@@ -117,7 +119,7 @@ describe("My Tasks tab counts", () => {
       projectTotal: 1,
     });
     expect(tabs()).toEqual(["Project work1", "General10", "History"]);
-    expect(text()).toContain("My Tasks (11)");
+    expect(text()).toContain("My tasks (11)");
   });
 
   it("leaves a read invite kept for its RSVP out of the tab and the header", async () => {
@@ -143,11 +145,11 @@ describe("My Tasks tab counts", () => {
     });
     expect(text()).toContain("Standup");
     expect(tabs()).toEqual(["Project work", "General1", "History"]);
-    expect(text()).toContain("My Tasks (1)");
+    expect(text()).toContain("My tasks (1)");
   });
 });
 
-describe("My Tasks paging", () => {
+describe("My tasks paging", () => {
   it("shows the true totals and loads the next open page", async () => {
     const fetchMock = vi.fn(async () =>
       Response.json({ items: [task("n3"), task("n4")], nextCursor: null }),
@@ -161,7 +163,7 @@ describe("My Tasks paging", () => {
       generalTaskTotal: 4,
       projectTotal: 7,
     });
-    expect(text()).toContain("My Tasks (11)");
+    expect(text()).toContain("My tasks (11)");
     expect(text()).toContain("Showing 2 of 4");
 
     await click("Load more");
@@ -216,9 +218,100 @@ describe("My Tasks paging", () => {
     });
     expect(text()).toContain("Showing 2 of 6");
     await act(async () => {
-      [...container.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Mark done")?.click();
+      tick("Work p1").click();
     });
     await click("Load more");
     expect(fetchMock).toHaveBeenCalledWith("/api/my-tasks?kind=project&cursor=1", expect.anything());
+  });
+});
+
+describe("My tasks project work", () => {
+  const DAY = 86_400_000;
+  const due = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+  const groups = () =>
+    [...container.querySelectorAll("section")].map((s) => [
+      s.querySelector("h2")?.textContent,
+      ...[...s.querySelectorAll("li a")].map((a) => a.textContent),
+    ]);
+
+  it("lists tasks by when they are due, and leaves out empty groups", async () => {
+    await mount("/notifications", {
+      ...base,
+      projectTasks: [
+        { ...work("p1"), dueAt: due(-2) },
+        { ...work("p2"), dueAt: due(3), status: "InReview" },
+        { ...work("p3"), dueAt: null },
+      ],
+      projectTotal: 3,
+    });
+    expect(groups()).toEqual([
+      ["Overdue", "Work p1"],
+      ["Next 7 days", "Work p2"],
+      ["No due date", "Work p3"],
+    ]);
+    expect(text()).toContain("In review");
+    expect(container.querySelector("li a")?.getAttribute("href")).toBe("/projects/proj?tab=board&task=p1");
+  });
+
+  it("keeps a ticked task in place as done, and Undo puts it back as it was", async () => {
+    const moves: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith("/move")) moves.push(JSON.parse(String(init?.body)).status);
+        return Response.json({ ok: true });
+      }),
+    );
+    await mount("/notifications", {
+      ...base,
+      projectTasks: [{ ...work("p1"), status: "InProgress", dueAt: due(2) }, { ...work("p2"), dueAt: due(3) }],
+      projectTotal: 2,
+    });
+    await act(async () => tick("Work p1").click());
+    expect(tick("Work p1").getAttribute("aria-checked")).toBe("true");
+    expect(groups()).toEqual([["Next 7 days", "Work p1", "Work p2"]]);
+    expect(tabs()[0]).toBe("Project work1");
+
+    const [message, options] = toast.success.mock.lastCall!;
+    expect(message).toBe("Work p1 is done");
+    await act(async () => options.actions[0].onClick());
+    expect(moves).toEqual(["Done", "InProgress"]);
+    expect(tick("Work p1").getAttribute("aria-checked")).toBe("false");
+    expect(tabs()[0]).toBe("Project work2");
+  });
+
+  it("offers no Undo to someone who can finish the task but not reopen it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, canReopen: false })));
+    await mount("/notifications", { ...base, projectTasks: [work("p1")], projectTotal: 1 });
+    await act(async () => tick("Work p1").click());
+    expect(tick("Work p1").getAttribute("aria-checked")).toBe("true");
+    expect((tick("Work p1") as HTMLButtonElement).disabled).toBe(true);
+    expect(toast.success).toHaveBeenLastCalledWith("Work p1 is done", undefined);
+  });
+
+  it("says so when a task can't be marked done, and leaves it open", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 403 })));
+    await mount("/notifications", { ...base, projectTasks: [work("p1")], projectTotal: 1 });
+    await act(async () => tick("Work p1").click());
+    expect(toast.error).toHaveBeenCalledWith("Couldn't mark Work p1 done.");
+    expect(tick("Work p1").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("shows other project news under Updates, below the tasks", async () => {
+    await mount("/notifications", {
+      ...base,
+      projectTasks: [work("p1")],
+      projectTotal: 1,
+      tasks: [{ ...task("n1"), eventType: "task.assigned", link: "/projects/proj?tab=board&task=gone" }],
+      taskTotal: 1,
+    });
+    expect(groups().map(([h]) => h)).toEqual(["No due date", "Updates"]);
+    expect(text()).toContain("Task n1");
+  });
+
+  it("says when everything is done", async () => {
+    await mount("/notifications", base);
+    expect(text()).toContain("You're all caught up");
+    expect(text()).toContain("New project tasks will show up here.");
   });
 });

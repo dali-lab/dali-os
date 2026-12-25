@@ -3,7 +3,7 @@ import { CircleDot, Eye, ListChecks, Maximize2, PenLine, Plus, Trash2 } from "lu
 import type { JourneyModule, Quiz } from "~/journeys/lib/types";
 import { createQuiz } from "~/journeys/lib/journey-edit";
 import { moduleTitle } from "~/journeys/lib/journey";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { FullscreenEditor } from "./FullscreenEditor";
 import { QuizEditorWorkspace } from "./quiz/QuizEditorWorkspace";
@@ -28,7 +28,7 @@ export function QuizTab({
     return (
       <div className="py-8 text-center">
         <ListChecks className="mx-auto size-icon-xl text-os-muted" aria-hidden />
-        <h4 className="mt-3 font-medium">No quiz in this module</h4>
+        <h3 className="mt-3 font-medium">No quiz in this module</h3>
         <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
           Add a short quiz. Learners need to pass it to finish the module.
         </p>
@@ -62,21 +62,22 @@ export function QuizTab({
   };
 
   const tryButton = (size: "sm" | "md", extra?: string) => (
-    <button
-      type="button"
+    <Button
       onClick={() => setPreviewing(true)}
-      disabled={quiz.questions.length === 0}
-      className={buttonClasses(size === "sm" ? "primary" : "secondary", size, extra)}
+      disabledReason={quiz.questions.length === 0 && "Add a question first."}
+      variant={size === "sm" ? "primary" : "secondary"}
+      size={size}
+      className={extra}
     >
       <Eye className={size === "sm" ? "size-icon-sm" : "size-icon"} aria-hidden />
       Try as a learner
-    </button>
+    </Button>
   );
 
   return (
     <div className="space-y-5">
       <div>
-        <h4 className="font-semibold">{quiz.title || "Untitled quiz"}</h4>
+        <h3 className="font-semibold">{quiz.title || "Untitled quiz"}</h3>
         {quiz.intro && <p className="mt-1 line-clamp-3 text-sm leading-6 text-muted-foreground">{quiz.intro}</p>}
         <p className="mt-2 text-xs text-os-muted">
           {mcCount} multiple choice · {saCount} short answer · pass with {quiz.passingScore}%

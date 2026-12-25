@@ -46,7 +46,7 @@ export function PagesTab({
 
       <section>
         <div className="flex items-center justify-between">
-          <h4 className="os-field-label">Pages, in reading order</h4>
+          <h3 className="os-field-label">Pages, in reading order</h3>
           <button type="button" onClick={addAndOpen} className={buttonClasses("ghost", "sm")}>
             <Plus className="size-icon-sm" aria-hidden />
             Add page

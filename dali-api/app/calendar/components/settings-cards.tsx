@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Clock, Plus, X, RotateCcw, Building2, Wifi } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { Checkbox } from "~/components/ui/Checkbox";
+import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
 import {
@@ -367,21 +369,14 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
 
   return (
     <div className="flex items-start gap-2">
-      <button
-        type="button"
-        onClick={toggleEnabled}
+      <Checkbox
+        tone="os"
+        className="mt-1.5"
+        checked={enabled}
         disabled={busy}
-        className={`mt-1.5 w-4 h-4 rounded-md border flex items-center justify-center transition-colors flex-shrink-0 ${
-          enabled ? "bg-os-accent border-os-accent-ink text-os-on-accent" : "border-border bg-os-field"
-        }`}
+        onChange={toggleEnabled}
         aria-label={`${DAY_LABELS[day.dayOfWeek]} enabled`}
-      >
-        {enabled && (
-          <svg viewBox="0 0 16 16" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3">
-            <path d="M3 8.5l3.5 3.5L13 5" />
-          </svg>
-        )}
-      </button>
+      />
       <span className="mt-1 text-sm font-medium text-foreground w-9 flex-shrink-0">
         {DAY_LABELS[day.dayOfWeek]}
       </span>
@@ -400,18 +395,17 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
                 onCommit={(min) => updateSegment(idx, { endMinute: min })}
                 aria-label={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} end`}
               />
-              <div className="flex items-center gap-0.5 ml-auto">
-                <LocButton
-                  active={seg.location === "InPerson"}
-                  onClick={() => updateSegment(idx, { location: "InPerson" })}
-                  icon={<Building2 className="size-icon-sm" />}
-                />
-                <LocButton
-                  active={seg.location === "Remote"}
-                  onClick={() => updateSegment(idx, { location: "Remote" })}
-                  icon={<Wifi className="size-icon-sm" />}
-                />
-              </div>
+              <Segmented
+                className="ml-auto"
+                iconOnly
+                ariaLabel={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} place`}
+                value={seg.location}
+                onChange={(location) => updateSegment(idx, { location })}
+                options={[
+                  { value: "InPerson", label: "In person", icon: Building2 },
+                  { value: "Remote", label: "Remote", icon: Wifi },
+                ]}
+              />
               {/* With a single segment the day checkbox already removes it
                   (un-checking clears the day), so the delete button only
                   appears when there are multiple segments to pick from. */}
@@ -436,7 +430,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
           </button>
         </div>
       ) : (
-        <span className="mt-1 text-sm text-muted-foreground italic ml-1">Unavailable</span>
+        <span className="mt-1 text-sm text-muted-foreground ml-1">Unavailable</span>
       )}
     </div>
   );
@@ -501,22 +495,4 @@ function parseTime(input: string): number | null {
   if (period === "PM" && h < 12) h += 12;
   if (period === "AM" && h === 12) h = 0;
   return h * 60 + min;
-}
-
-/* ------------------------------------------------------------------ */
-/* LocButton                                                           */
-/* ------------------------------------------------------------------ */
-
-function LocButton({ active, onClick, icon }: { active: boolean; onClick: () => void; icon: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`p-1.5 rounded-md transition-colors ${
-        active ? "bg-os-accent-ink/20 text-os-accent-ink" : "text-muted-foreground hover:bg-muted"
-      }`}
-    >
-      {icon}
-    </button>
-  );
 }

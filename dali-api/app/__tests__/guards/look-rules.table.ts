@@ -379,7 +379,6 @@ export const RULES = {
       return own && /^(div|main|section|article|form)$/.test(e.name) && (has(e.cls, "mx-auto") || (/(^|\/)routes\//.test(file) && !e.parent));
     }),
     except: {
-      "calendar/components/AgendaView.tsx": "the agenda",
       "components/InstructorChrome.tsx": "a chrome with its own frame",
       "hiring/components/RubricDetail.tsx": "a dialog-like editor column",
       "community/routes/community.gallery.$postId.tsx": "a photo beside its comments",

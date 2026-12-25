@@ -217,6 +217,8 @@ export interface StudentJourneyActivity {
   startedAt: Date | null;
   lastActiveAt: Date | null;
   done: number;
+  /** Modules in the version this student is on. */
+  total: number;
   modules: Record<string, StudentModuleActivity>;
 }
 
@@ -245,7 +247,7 @@ export async function getJourneyActivity(offeringId: string): Promise<JourneyAct
     ? await Promise.all([
         prisma.onboardingJourneyProgress.findMany({
           where: { journeyId: journey.id, userId: { in: userIds } },
-          select: { userId: true, completed: true, createdAt: true, updatedAt: true },
+          select: { userId: true, completed: true, createdAt: true, updatedAt: true, version: { select: { content: true } } },
         }),
         prisma.onboardingLabSubmission.findMany({
           where: { journeyId: journey.id, userId: { in: userIds } },
@@ -273,6 +275,7 @@ export async function getJourneyActivity(offeringId: string): Promise<JourneyAct
       const p = progressByUser.get(a.applicantUserId);
       const labs = labsByUser.get(a.applicantUserId) ?? new Map();
       const completed = new Set(p?.completed ?? []);
+      const own = p?.version ? modulesOf({ draft: null, published: p.version.content }) : modules;
       const lastLab = [...labs.values()].reduce<Date | null>(
         (max, l) => (!max || l.updatedAt > max ? l.updatedAt : max),
         null,
@@ -286,7 +289,8 @@ export async function getJourneyActivity(offeringId: string): Promise<JourneyAct
         name: `${a.applicant.firstName} ${a.applicant.lastName}`.trim(),
         startedAt: p?.createdAt ?? null,
         lastActiveAt,
-        done: modules.filter((m) => completed.has(m.id)).length,
+        done: own.filter((m) => completed.has(m.id)).length,
+        total: own.length,
         modules: Object.fromEntries(
           modules.map((m) => [
             m.id,

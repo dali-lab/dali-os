@@ -73,12 +73,27 @@ async function type(value: string) {
 const text = () => host.textContent ?? "";
 
 describe("journeys domain page search", () => {
-  it("puts the search bar directly below the domain picker", async () => {
+  it("puts the domain first in the row, then the search", async () => {
     await mount();
-    const picker = host.querySelector<HTMLElement>('[aria-label="Domain"]')!;
-    const searchBlock = search().parentElement!;
-    expect(searchBlock.previousElementSibling?.contains(picker)).toBe(true);
-    expect(searchBlock.parentElement!.className).toContain("flex-col");
+    const row = host.querySelector("header")!;
+    const picker = row.querySelector<HTMLElement>('[aria-label="Domain"]')!;
+    expect(picker.compareDocumentPosition(search()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("offers New journey as the page's one filled button to people who can create", async () => {
+    await mount();
+    expect(text()).not.toContain("New journey");
+    act(() => root.unmount());
+    host.remove();
+    await mount({ ...LOADER, canCreate: true, waitingReviews: 2 });
+    const create = [...host.querySelectorAll("button")].find((b) => b.textContent === "New journey")!;
+    expect(create.getAttribute("type")).toBe("submit");
+    expect(host.querySelector('a[href="/journeys/reviews"]')!.textContent).toBe("Reviews2");
+  });
+
+  it("marks a started journey with the shared In progress tag", async () => {
+    await mount({ ...LOADER, progress: { j1: { completed: [] } } });
+    expect(host.querySelector("article")!.textContent).toContain("In progress");
   });
 
   it("filters published journeys and drafts by title", async () => {
@@ -109,13 +124,13 @@ describe("journeys domain page search", () => {
     await type("kubernetes");
     expect(host.querySelector("[data-no-results]")).not.toBeNull();
     expect(text()).toContain("No journeys match");
-    expect(text()).not.toContain("No journeys have been published");
+    expect(text()).not.toContain("No Design journeys yet");
   });
 
   it("hides the search bar when the domain has no journeys", async () => {
     await mount({ ...LOADER, published: [], drafts: [] });
     expect(search()).toBeNull();
-    expect(text()).toContain("No journeys have been published for Design yet.");
+    expect(text()).toContain("No Design journeys yet");
   });
 
   it("cuts a long description to two lines, with the full text on hover", async () => {
@@ -126,11 +141,6 @@ describe("journeys domain page search", () => {
     expect(p.getAttribute("title")).toBe(long);
   });
 
-  it("gives the search bar the full width of the header column", async () => {
-    await mount();
-    expect(search().parentElement!.className).toContain("w-full");
-    expect(search().parentElement!.className).not.toContain("w-72");
-  });
 });
 
 describe("my journeys column", () => {
@@ -143,8 +153,8 @@ describe("my journeys column", () => {
     expect(column().textContent).toContain("Git workflow");
     expect(column().textContent).toContain("Development");
     expect(column().textContent).toContain("Untitled journey");
-    expect(column().textContent).toContain("Owner");
-    expect(column().textContent).toContain("Editor");
+    expect(column().textContent).toContain("owner");
+    expect(column().textContent).toContain("editor");
     expect(column().textContent).toContain("Draft");
   });
 

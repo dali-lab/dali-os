@@ -627,7 +627,7 @@ function GroupCard({
           </span>
           {isSystem && (
             <Tooltip
-              content="System-managed group — membership updates automatically from assignments. Cannot be edited or deleted."
+              content="DALI OS keeps this group up to date from people's assignments, so it can't be edited or deleted."
               variant="rich"
             >
               <span>
@@ -673,19 +673,11 @@ function GroupCard({
                     value={group.archived ? "unarchive-group" : "archive-group"}
                   />
                   <input type="hidden" name="groupId" value={group.id} />
-                  <Tooltip content={group.archived ? "Restore group" : "Archive group"}>
-                    <button
-                      type="submit"
-                      aria-label={group.archived ? "Restore group" : "Archive group"}
-                      className="text-muted-foreground hover:text-foreground p-1"
-                    >
-                      {group.archived ? (
-                        <ArchiveRestore className="size-icon" />
-                      ) : (
-                        <Archive className="size-icon" />
-                      )}
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    type="submit"
+                    label={group.archived ? "Restore group" : "Archive group"}
+                    icon={group.archived ? ArchiveRestore : Archive}
+                  />
                 </fetcher.Form>
                 <fetcher.Form
                   method="post"
@@ -719,16 +711,9 @@ function GroupCard({
           />
 
           {editable && !addingMember && available.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setAddingMember(true)}
-              className={cn(
-                "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-muted text-muted-foreground hover:bg-muted/80",
-                "rounded-lg",
-              )}
-            >
-              <Plus className="size-icon-sm" /> Add member
-            </button>
+            <Button size="sm" variant="secondary" onClick={() => setAddingMember(true)}>
+              <Plus className="size-icon" /> Add member
+            </Button>
           )}
 
           {editable && addingMember && (
@@ -756,13 +741,9 @@ function GroupCard({
                 }}
               />
               <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setAddingMember(false)}
-                  className="text-xs text-muted-foreground hover:text-foreground"
-                >
+                <Button size="sm" variant="ghost" onClick={() => setAddingMember(false)}>
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           )}

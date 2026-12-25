@@ -1,6 +1,6 @@
 import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
-import { ChevronRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Route } from "./+types/education.teaching";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -8,11 +8,11 @@ import { getUserRoles } from "~/lib/roles";
 import { listTeaching } from "~/education/lib/offerings.server";
 import { OFFERING_STAGES, offeringStage, teachingNextAction } from "~/education/lib/studio-model";
 import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
-import { TermBadge, TypeBadge } from "~/education/components/OfferingCard";
+import { SectionHeading } from "~/components/SectionHeading";
+import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
 import { NoTeachingState } from "~/education/components/EducationEmptyStates";
 import { buttonClasses } from "~/components/ui/Button";
 import { formatDateShort } from "~/lib/display";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
 
 export const meta: Route.MetaFunction = () => [{ title: "Teaching · DALI OS" }];
@@ -27,20 +27,21 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function Teaching() {
   const { rows, isCore } = useLoaderData<typeof loader>();
-  const tz = useUserTimeZone();
 
-  const meta = (o: (typeof rows)[number], stage: (typeof OFFERING_STAGES)[number]) => {
+  const detail = (o: (typeof rows)[number], stage: (typeof OFFERING_STAGES)[number]) => {
     switch (stage) {
       case "Draft":
-        return `${o.sessionCount} ${o.sessionCount === 1 ? "session" : "sessions"} · registration opens ${formatDateShort(o.registrationOpensAt, tz)}`;
-      case "Registration open":
-        return `${o.approvedCount} of ${o.capacity} approved · closes ${formatDateShort(o.registrationClosesAt, tz)}`;
+        return `${o.sessionCount} ${o.sessionCount === 1 ? "session" : "sessions"}, sign-up opens ${formatDateShort(o.registrationOpensAt)}`;
+      case "Open for sign-up":
+        return new Date(o.registrationOpensAt) > new Date()
+          ? `sign-up opens ${formatDateShort(o.registrationOpensAt)}`
+          : `${o.approvedCount} of ${o.capacity} seats filled, sign-up closes ${formatDateShort(o.registrationClosesAt)}`;
       case "Running":
-        return `Session ${o.pastSessionCount} of ${o.sessionCount} · ${o.approvedCount} ${o.approvedCount === 1 ? "student" : "students"}`;
+        return `${o.pastSessionCount} of ${o.sessionCount} sessions held, ${o.approvedCount} ${o.approvedCount === 1 ? "student" : "students"}`;
       case "Ended":
-        return o.endsAt ? `Ended ${formatDateShort(o.endsAt, tz)}` : "Ended";
+        return o.endsAt ? `ended ${formatDateShort(o.endsAt)}` : "";
       case "Closed out":
-        return o.closedOutAt ? `Closed out ${formatDateShort(o.closedOutAt, tz)}` : "Closed out";
+        return o.closedOutAt ? `closed out ${formatDateShort(o.closedOutAt)}` : "";
     }
   };
 
@@ -50,35 +51,26 @@ export default function Teaching() {
   })).filter((g) => g.rows.length > 0);
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <PageTitle hidden>Teaching</PageTitle>
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>Teaching</PageTitle>
+      {isCore && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Link to="/education/certificate-templates" className={buttonClasses("secondary")}>
+            Certificate templates
+          </Link>
+          <Link to="/education/manage/new" className={buttonClasses("primary")}>
+            <Plus className="size-icon" aria-hidden />
+            New offering
+          </Link>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isCore && (
-            <>
-              <Link to="/education/certificate-templates" className={buttonClasses("secondary")}>
-                Certificate templates
-              </Link>
-              <Link to="/education/manage/new" className={buttonClasses("primary")}>
-                <Plus className="size-icon" aria-hidden />
-                New offering
-              </Link>
-            </>
-          )}
-        </div>
-      </header>
+      )}
 
       {rows.length === 0 && <NoTeachingState />}
 
       {staged.map(({ stage, rows: group }) => (
-        <section key={stage} className="flex flex-col gap-2.5">
-          <h2 className="flex items-baseline gap-2 text-sm font-semibold text-foreground">
-            {stage === "Ended" ? "Ended · needs close-out" : stage}
-            <span className="text-xs font-medium text-os-muted">{group.length}</span>
-          </h2>
-          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-os-card bg-card border border-border">
+        <section key={stage} className="flex flex-col gap-3">
+          <SectionHeading title={stage} count={group.length} />
+          <ul className={ROWS_CLASS}>
             {group.map((o) => {
               const action = teachingNextAction({
                 stage,
@@ -87,33 +79,20 @@ export default function Teaching() {
                 unmarkedPastSession: o.unmarkedPastSession,
               });
               return (
-                <li
-                  key={o.id}
-                  className={cn("flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5", stage === "Closed out" && "opacity-70")}
-                >
-                  <Link to={`/education/manage/${o.id}`} className="group flex min-w-0 flex-1 items-center gap-3 text-left">
+                <li key={o.id} className={cn(ROW_CLASS, "flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3")}>
+                  <Link to={`/education/${o.id}`} className="group flex min-w-0 flex-1 basis-60 items-center gap-3">
                     <OfferingTypeTile type={o.type} iconEmoji={o.iconEmoji} />
                     <span className="min-w-0">
-                      <span className="flex items-center gap-1 truncate font-semibold text-foreground">
-                        {o.title}
-                        <ChevronRight className="size-icon-sm shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-                      </span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                        <TypeBadge type={o.type} />
-                        <TermBadge code={o.termCode} />
-                        {meta(o, stage)}
-                      </span>
+                      <span className="block truncate text-sm font-semibold text-foreground group-hover:underline">{o.title}</span>
+                      <span className="block text-xs text-muted-foreground">{[o.type, o.termCode, detail(o, stage)].filter(Boolean).join(", ")}</span>
                     </span>
                   </Link>
                   {action ? (
-                    <Link
-                      to={`/education/manage/${o.id}?tab=${action.section}`}
-                      className={buttonClasses(action.urgent ? "primary" : "secondary", "md", "self-start sm:self-auto")}
-                    >
+                    <Link to={`/education/${o.id}${action.search}`} className={buttonClasses("secondary")}>
                       {action.label}
                     </Link>
                   ) : (
-                    stage !== "Closed out" && <span className="text-xs text-os-muted">Nothing needed</span>
+                    stage !== "Closed out" && <span className="text-xs text-muted-foreground">Nothing to do</span>
                   )}
                 </li>
               );

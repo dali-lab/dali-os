@@ -342,6 +342,7 @@ describe("getJourneyActivity", () => {
         startedAt: new Date("2026-09-01"),
         lastActiveAt: new Date("2026-09-05"),
         done: 1,
+        total: 2,
         modules: {
           a: { done: true, lab: false, quiz: true, labStatus: null },
           b: { done: false, lab: true, quiz: false, labStatus: "Submitted" },
@@ -353,6 +354,7 @@ describe("getJourneyActivity", () => {
         startedAt: null,
         lastActiveAt: null,
         done: 0,
+        total: 2,
         modules: {
           a: { done: false, lab: false, quiz: false, labStatus: null },
           b: { done: false, lab: false, quiz: false, labStatus: null },

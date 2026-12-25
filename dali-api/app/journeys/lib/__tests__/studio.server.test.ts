@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
   onboardingJourney: { findUnique: vi.fn(), findMany: vi.fn() },
+  onboardingJourneyProgress: { findMany: vi.fn(async () => []) },
+  onboardingJourneyVersion: { findMany: vi.fn(async () => []) },
   onboardingLabSubmission: {
     findUnique: vi.fn(),
     findMany: vi.fn(),

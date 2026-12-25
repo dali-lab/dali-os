@@ -12,6 +12,7 @@
   "icon button by hand": {
     "components/drive/beside.tsx": 1,
     "components/portal/apply/SectionNav.tsx": 1,
+    "components/ProjectWorkList.tsx": 1,
     "components/whiteboard/WhiteboardImpl.tsx": 1,
     "forms/components/FormPreviewModal.tsx": 1
   },
@@ -51,5 +52,8 @@
   },
   "icon in its own size": {
     "hiring/components/ApplicationSteps.tsx": 1
+  },
+  "loading in words": {
+    "components/drive/DriveReceivers.tsx": 1
   }
 }

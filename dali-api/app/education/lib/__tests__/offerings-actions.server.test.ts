@@ -462,11 +462,71 @@ describe("runOfferingAction: set-status", () => {
   });
 });
 
+describe("runOfferingAction: update-offering calendar email", () => {
+  const fields = {
+    intent: "update-offering",
+    offeringId: "o1",
+    title: "T",
+    capacity: "20",
+    registrationOpensAt: "2026-09-01T09:00",
+    registrationClosesAt: "2026-09-10T09:00",
+  };
+  beforeEach(() => void offeringDb.findUnique.mockResolvedValue({ id: "o1", type: "Workshop", status: "Draft", title: "Old", sessions: [] }));
+
+  it("keeps the saved address when the form doesn't send one, and clears it when it sends a blank", async () => {
+    await runOfferingAction(fd(fields), "U");
+    expect(offeringDb.update.mock.calls[0]![0].data).not.toHaveProperty("calendarEmail");
+    await runOfferingAction(fd({ ...fields, calendarEmail: " " }), "U");
+    expect(offeringDb.update.mock.calls[1]![0].data.calendarEmail).toBeNull();
+  });
+});
+
+describe("runOfferingAction: close-sign-up", () => {
+  const hour = 3_600_000;
+  const load = (over: Record<string, unknown> = {}) =>
+    offeringDb.findUnique.mockResolvedValue({
+      id: "o1",
+      status: "Published",
+      title: "T",
+      sessions: [],
+      registrationOpensAt: new Date(Date.now() - hour),
+      registrationClosesAt: new Date(Date.now() + hour),
+      ...over,
+    });
+  const close = () => runOfferingAction(fd({ intent: "close-sign-up", offeringId: "o1" }), "U");
+
+  it("moves the closing time to now", async () => {
+    load();
+    expect(await close()).toEqual({ ok: true, id: "o1" });
+    const { data } = offeringDb.update.mock.calls[0]![0];
+    expect(Object.keys(data)).toEqual(["registrationClosesAt"]);
+    expect(Math.abs(data.registrationClosesAt.getTime() - Date.now())).toBeLessThan(5000);
+  });
+
+  it("does nothing when sign-up already closed", async () => {
+    load({ registrationClosesAt: new Date(Date.now() - 1000) });
+    expect(await close()).toEqual({ ok: true, id: "o1" });
+    expect(offeringDb.update).not.toHaveBeenCalled();
+  });
+
+  it.each([{ status: "Draft" }, { registrationOpensAt: new Date(Date.now() + hour / 2) }])("refuses when sign-up isn't open: %o", async (over) => {
+    load(over);
+    expect(await close()).toMatchObject({ status: 400 });
+    expect(offeringDb.update).not.toHaveBeenCalled();
+  });
+
+  it("is for the people who run it", async () => {
+    load();
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    expect(await close()).toMatchObject({ status: 403 });
+  });
+});
+
 describe("runOfferingAction: delete-offering", () => {
   it("only deletes Drafts", async () => {
     offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Published", title: "T", sessions: [] });
     expect(await runOfferingAction(fd({ intent: "delete-offering", offeringId: "o1" }), "U")).toEqual({
-      error: "Only Draft offerings can be deleted — archive instead",
+      error: "Only a draft can be deleted",
       status: 400,
     });
     expect(offeringDb.delete).not.toHaveBeenCalled();

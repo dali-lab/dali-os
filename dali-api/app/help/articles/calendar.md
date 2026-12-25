@@ -66,12 +66,12 @@ DALI OS does not edit events on calendars you cannot write to.
 
 ## Views and buttons
 
-- **Month**, **Week**, **Day** and **Agenda** switch the view. They sit above the small month calendar on the left.
+- **Month**, **Week**, **Day** and **Agenda** switch the view.
 - **Today**, the arrows and the small month move you through dates.
-- **Calendar** and **Timesheet** switch the grid between your events and your logged hours. In Timesheet mode on the Week or Day view, the main button reads **Log hours**.
+- The **Calendar** and **Timesheet** tabs switch the grid between your events and your logged hours. On **Timesheet**, in the Week or Day view, the main button reads **Log hours**.
 - **Add event** creates an event. Add guests and it becomes a meeting. See [Meetings](/help/articles/meetings).
 - On a phone or tablet, swipe the grid to scroll. To start an event at a time, press and hold that spot on the grid, then drag to set its length.
-- The door icon (**Room booking**) opens [Rooms](/rooms).
+- The [Rooms](/calendar/rooms) tab shows every room for one day and is where you book one.
 - The magnifying glass (**Search events**), or the **/** key, finds events by title. DALI OS meetings you were invited to are searched across all dates. Google events are searched two weeks either side of the dates you are viewing; click **Search all Google calendars** to look further. Click a result to open that day.
 - Click any event to see its details, answer an invite, propose a new time, edit it or delete it.
 - Shaded bands on the Week and Day views are your working hours.

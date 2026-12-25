@@ -35,7 +35,6 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
       data={loaderData}
       links={{
         base: preview ? previewPath(domain.slug, journey.id) : journeyPath(domain.slug, journey.id),
-        back: { to: domainPath(domain.slug), label: `${domain.name} journeys` },
         edit: editPath(domain.slug, journey.id),
       }}
     />

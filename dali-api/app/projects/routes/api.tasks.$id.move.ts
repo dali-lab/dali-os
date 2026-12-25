@@ -98,5 +98,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     throw err;
   }
 
-  return withCors(request, Response.json({ ok: true, autoAssignedUserId: result.autoAssignedUserId }));
+  return withCors(
+    request,
+    Response.json({ ok: true, autoAssignedUserId: result.autoAssignedUserId, ...(assigneeOnly && { canReopen: false }) }),
+  );
 }

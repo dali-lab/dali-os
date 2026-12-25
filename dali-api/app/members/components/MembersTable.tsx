@@ -10,6 +10,8 @@ import { MoreHorizontal } from "lucide-react";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
+import { cn } from "~/lib/cn";
+import { Pill } from "~/components/ui/Pill";
 
 export type MemberSelection = {
   ids: ReadonlySet<string>;
@@ -44,13 +46,25 @@ export type MemberRow = {
   cells: Record<string, string | string[]>;
 };
 
-function RoleTag({ children, title }: { children: React.ReactNode; title?: string }) {
+const hasRoles = (m: MemberRow) => m.coreTitles.length > 0 || m.domainRoles.length > 0;
+
+function MemberRoleTags({ member, className }: { member: MemberRow; className?: string }) {
   return (
-    <span
-      title={title}
-      className="inline-flex items-center rounded-md border border-border px-1.5 py-px text-xs leading-4 text-muted-foreground"
-    >
-      {children}
+    <span className={cn("flex flex-wrap gap-1", className)}>
+      {member.coreTitles.map((t) => (
+        <span key={`core-${t}`} title={`Core role: ${t}`} className="inline-flex max-w-full">
+          <Pill>{t}</Pill>
+        </span>
+      ))}
+      {member.domainRoles.map((r, i) => (
+        <span
+          key={`domain-${r.domainName}-${i}`}
+          title={r.level ? `Domain Lead for ${r.domainName} (Level ${r.level})` : `Domain Lead for ${r.domainName}`}
+          className="inline-flex max-w-full"
+        >
+          <Pill>{r.domainName}</Pill>
+        </span>
+      ))}
     </span>
   );
 }
@@ -74,11 +88,11 @@ export function MembersTable({
   const open = (m: MemberRow) => navigate(`/members/${m.id}`);
   return (
     <div>
-      <Table minWidth={520} fixed>
+      <Table fixed>
         <colgroup>
           {selection && <col className="w-10" />}
-          <col className="w-[46%]" />
-          <col />
+          <col className="md:w-[46%]" />
+          <col className="max-md:hidden" />
           <col className="w-12 touch:w-16" />
         </colgroup>
         <thead>
@@ -93,7 +107,7 @@ export function MembersTable({
               </th>
             )}
             <th>Member</th>
-            <th>{showClass ? "Class" : "Roles"}</th>
+            <th className="max-md:hidden">{showClass ? "Class" : "Roles"}</th>
             <th>
               <span className="sr-only">Actions</span>
             </th>
@@ -142,35 +156,24 @@ export function MembersTable({
                         </Link>
                         {isNew && <NewDot />}
                         {m.birthday && isBirthdayToday(new Date(m.birthday), new Date()) && <BirthdayBadge />}
-                        {m.isStaff && <RoleTag>Staff</RoleTag>}
+                        {m.isStaff && <Pill>Staff</Pill>}
                       </span>
                       {m.email && <span className="truncate text-xs text-muted-foreground">{m.email}</span>}
+                      {showClass
+                        ? m.classYear && <span className="text-xs text-muted-foreground md:hidden">Class of {m.classYear}</span>
+                        : hasRoles(m) && <MemberRoleTags member={m} className="mt-1 md:hidden" />}
                     </div>
                   </div>
                 </td>
-                <td>
+                <td className="max-md:hidden">
                   {showClass ? (
                     <span className="text-xs text-muted-foreground">
                       {m.classYear ? `Class of ${m.classYear}` : (m.gradProgram ?? "—")}
                     </span>
-                  ) : m.coreTitles.length === 0 && m.domainRoles.length === 0 ? (
+                  ) : !hasRoles(m) ? (
                     <span className="text-xs text-muted-foreground">—</span>
                   ) : (
-                    <span className="flex flex-wrap gap-1">
-                      {m.coreTitles.map((t) => (
-                        <RoleTag key={`core-${t}`} title={`Core role: ${t}`}>
-                          {t}
-                        </RoleTag>
-                      ))}
-                      {m.domainRoles.map((r, i) => (
-                        <RoleTag
-                          key={`domain-${r.domainName}-${i}`}
-                          title={r.level ? `Domain Lead for ${r.domainName} (Level ${r.level})` : `Domain Lead for ${r.domainName}`}
-                        >
-                          {r.domainName}
-                        </RoleTag>
-                      ))}
-                    </span>
+                    <MemberRoleTags member={m} />
                   )}
                 </td>
                 <td className="text-right" onClick={(e) => e.stopPropagation()}>

@@ -75,7 +75,11 @@ describe("CalendarSidebar", () => {
     bookingLinks: links,
   } as unknown as LoaderData;
 
-  const sidebar = (logged: boolean, myRoles: ComponentProps<typeof CalendarSidebar>["myRoles"] = []) => (
+  const sidebar = (
+    logged: boolean,
+    myRoles: ComponentProps<typeof CalendarSidebar>["myRoles"] = [],
+    drawer: { drawerOpen: boolean; onCloseDrawer: () => void } = { drawerOpen: false, onCloseDrawer: () => {} },
+  ) => (
     <CalendarSidebar
       data={data}
       focusDate={new Date("2026-12-01T12:00:00Z")}
@@ -84,7 +88,7 @@ describe("CalendarSidebar", () => {
       toggleHiddenCal={() => {}}
       layers={{ ...DEFAULT_LAYER_VISIBILITY, logged }}
       view="week"
-      onChangeView={() => {}}
+      {...drawer}
       myRoles={myRoles}
       roleColors={{}}
       roleHours={{}}
@@ -112,25 +116,27 @@ describe("CalendarSidebar", () => {
     expect(bodyText()).not.toContain("Meet with");
   });
 
-  it("opens the mobile calendars drawer from the toggle and closes it on Escape", async () => {
+  it("says which time zone the grid is in", async () => {
     await mountPage(sidebar(false));
-    expect(document.body.querySelector("[role='dialog']")).toBeNull();
-    await act(async () => {
-      document.body.querySelector<HTMLElement>("button[aria-label='Open calendars panel']")!.click();
-    });
+    expect(bodyText()).toContain("Times are in Eastern time");
+  });
+
+  it("shows the calendars in a drawer on a phone, and closes it on Escape", async () => {
+    const onCloseDrawer = vi.fn();
+    await mountPage(sidebar(false, [], { drawerOpen: true, onCloseDrawer }));
     const dialog = document.body.querySelector("[role='dialog']");
     expect(dialog?.textContent).toContain("Calendars");
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
-    expect(document.body.querySelector("[role='dialog']")).toBeNull();
+    expect(onCloseDrawer).toHaveBeenCalled();
   });
 
   it("opens a role's colors on a raised surface over the rows below", async () => {
     await mountPage(sidebar(true, [{ assignmentType: "Custom", roleRefId: "r1", label: "Barista" }] as never));
     await act(async () => {
-      document.body.querySelector<HTMLElement>("button[aria-label='Change colour for Barista']")!.click();
+      document.body.querySelector<HTMLElement>("button[aria-label='Change color for Barista']")!.click();
     });
-    expect(document.body.querySelector("button[aria-label='#7fb3e0']")!.parentElement!.classList).toContain("os-surface");
+    expect(document.body.querySelector("button[aria-label='Color 1']")!.parentElement!.classList).toContain("os-surface");
   });
 });

@@ -7,7 +7,7 @@ import { SearchEventsButton } from "~/calendar/components/SearchEventsButton";
 function mount(props: Partial<Parameters<typeof SearchEventsButton>[0]> = {}) {
   const onToggle = vi.fn();
   const view = renderDom(
-    createElement(SearchEventsButton, { open: false, onToggle, shortcutEnabled: true, className: "", ...props }),
+    createElement(SearchEventsButton, { open: false, onToggle, shortcutEnabled: true, ...props }),
   );
   const button = view.container.querySelector<HTMLButtonElement>("button[aria-label='Search events']")!;
   return { ...view, onToggle, button };
@@ -28,7 +28,7 @@ describe("SearchEventsButton", () => {
     const { button, onToggle, rerender } = mount();
     click(button);
     expect(onToggle).toHaveBeenLastCalledWith(RECT);
-    rerender(createElement(SearchEventsButton, { open: true, onToggle, shortcutEnabled: true, className: "" }));
+    rerender(createElement(SearchEventsButton, { open: true, onToggle, shortcutEnabled: true }));
     expect(button.getAttribute("aria-expanded")).toBe("true");
     click(button);
     expect(onToggle).toHaveBeenLastCalledWith(null);

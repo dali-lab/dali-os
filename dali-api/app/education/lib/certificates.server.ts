@@ -288,6 +288,7 @@ export async function reopenOffering(args: {
 export type CloseOutPreview = {
   eligible: string[];
   belowThreshold: string[];
+  issuedTo: string[];
   alreadyIssued: number;
 };
 
@@ -318,11 +319,11 @@ export async function previewCloseOut(offeringId: string): Promise<CloseOutPrevi
   const totalSessions = offering._count.sessions;
   const eligible: string[] = [];
   const belowThreshold: string[] = [];
-  let alreadyIssued = 0;
+  const issuedTo: string[] = [];
   for (const app of offering.applications) {
     const name = `${app.applicant.firstName} ${app.applicant.lastName}`.trim();
     if (app.certificate) {
-      alreadyIssued += 1;
+      issuedTo.push(name);
       continue;
     }
     if (!issuesCertificates(offering.type)) continue;
@@ -334,7 +335,7 @@ export async function previewCloseOut(offeringId: string): Promise<CloseOutPrevi
       belowThreshold.push(name);
     }
   }
-  return { eligible, belowThreshold, alreadyIssued };
+  return { eligible, belowThreshold, issuedTo, alreadyIssued: issuedTo.length };
 }
 
 /**

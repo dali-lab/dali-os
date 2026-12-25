@@ -7,14 +7,11 @@
     "community/components/GallerySimilarStrip.tsx": 1,
     "community/components/opportunities/OpportunitiesView.tsx": 3,
     "community/routes/community.gallery.tsx": 1,
-    "education/routes/education.manage.$offeringId.tsx": 1,
     "members/components/MemberProfileView.tsx": 2,
-    "members/routes/members.groups.tsx": 2
+    "members/routes/members.groups.tsx": 1
   },
   "icon button by hand": {
-    "calendar/components/CalendarSidebar.tsx": 1,
     "calendar/components/CalendarsPanel.tsx": 1,
-    "calendar/routes/calendar.tsx": 4,
     "community/components/GalleryMasonry.tsx": 1,
     "journeys/components/editor/EditorModuleList.tsx": 1,
     "journeys/components/studio/canvas/CanvasToolbar.tsx": 1
@@ -29,7 +26,7 @@
     "components/ReactionBar.tsx": 1
   },
   "main button in a list": {
-    "education/components/ApplicationsReview.tsx": 1,
+    "education/components/manage/ApplicationsTab.tsx": 1,
     "education/components/OfferingDiscussion.tsx": 1
   },
   "button in title case": {
@@ -38,72 +35,42 @@
   "control with its own height": {
     "community/components/GallerySlideshow.tsx": 4
   },
-  "switch by hand": {
-    "calendar/components/CalendarsPanel.tsx": 2
-  },
   "save bar by hand": {
-    "calendar/components/composer.tsx": 1,
-    "journeys/routes/journeys.$domain.$journeyId.edit.tsx": 1
+    "calendar/components/composer.tsx": 1
   },
   "save status in the page": {
-    "education/components/ApplicationsReview.tsx": 1,
-    "journeys/routes/journeys.$domain.$journeyId.edit.tsx": 2,
+    "education/components/manage/ApplicationsTab.tsx": 1,
     "routes/resources.$pageId.tsx": 1
   },
   "editor bar by hand": {
-    "education/components/manage/UnpublishForm.tsx": 1,
-    "education/routes/education.manage.$offeringId.tsx": 1,
-    "journeys/routes/journeys.$domain.$journeyId.edit.tsx": 1
-  },
-  "empty header row": {
-    "education/routes/education.teaching.tsx": 1
+    "education/components/manage/ManageCourse.tsx": 1
   },
   "column of its own width": {
     "routes/stories.write.$postId.tsx": 1
   },
-  "floating over the page": {
-    "education/components/OfferingHubView.tsx": 1
-  },
   "tag in a colored wash": {
-    "calendar/components/scheduling.tsx": 1,
-    "education/components/CourseHub.tsx": 3,
-    "education/components/OfferingDiscussion.tsx": 1,
-    "members/components/MemberProfileView.tsx": 3,
-    "members/components/WarmthBadges.tsx": 1
+    "calendar/components/scheduling.tsx": 1
   },
   "notice in a tinted box": {
-    "education/components/AssignmentWorkArea.tsx": 1,
-    "education/components/CourseHub.tsx": 2,
     "journeys/components/quiz/QuizView.tsx": 1,
-    "journeys/components/studio/StudioLabView.tsx": 1,
-    "members/components/ComplianceBlock.tsx": 1,
-    "rooms/routes/rooms.tsx": 1
+    "journeys/components/studio/StudioLabView.tsx": 1
   },
   "status dot by hand": {
     "booking/components/LinkEditor.tsx": 1,
     "calendar/components/scheduling.tsx": 1,
-    "education/components/OfferingsBrowser.tsx": 1,
-    "journeys/components/JourneyCards.tsx": 2,
-    "journeys/routes/journeys.$domain.$journeyId.edit.tsx": 1,
-    "journeys/routes/journeys.$domain.tsx": 1,
     "members/components/CommunityColumn.tsx": 1,
     "members/components/MemberProfileView.tsx": 1
   },
   "status as colored text": {
-    "journeys/components/reviews/ReviewDetail.tsx": 1,
     "journeys/components/studio/StudioChecklist.tsx": 1,
     "journeys/components/studio/StudioLabView.tsx": 1
   },
   "listed status without its tag": {
     "components/resources/HubCard.tsx": 1,
-    "education/components/CourseHub.tsx": 1,
-    "education/components/OfferingCard.tsx": 1,
     "education/routes/education.compliance.tsx": 1,
+    "members/components/WarmthBadges.tsx": 1,
     "members/routes/members.groups.tsx": 1,
     "rooms/routes/admin.rooms.tsx": 1
-  },
-  "stripe on a card": {
-    "education/components/ApplicationsReview.tsx": 1
   },
   "shadow on a card": {
     "education/components/CertificateTemplateEditor.tsx": 1,
@@ -115,28 +82,20 @@
     "calendar/components/CreateEventModal.tsx": 2,
     "calendar/components/RepeatField.tsx": 1,
     "calendar/components/TimesheetFields.tsx": 1,
-    "calendar/routes/calendar.meeting.$id.tsx": 1,
     "members/components/NoteShareModal.tsx": 1
   },
   "progress bar by hand": {
-    "community/components/GallerySlideshow.tsx": 1,
-    "education/components/StudentDashboard.tsx": 1,
-    "journeys/components/JourneyCards.tsx": 1,
-    "members/components/ImportWorkHistoryModal.tsx": 1
+    "community/components/GallerySlideshow.tsx": 1
   },
   "icon in its own size": {
     "journeys/components/ModulePreviewPanel.tsx": 3
-  },
-  "icon with its own line": {
-    "calendar/routes/calendar.tsx": 1
   },
   "icon drawn by hand": {
     "calendar/components/CalendarsPanel.tsx": 1,
     "calendar/components/settings-cards.tsx": 1
   },
   "loading in words": {
-    "education/components/AssignmentWorkArea.tsx": 1,
-    "journeys/components/AccessDialog.tsx": 1
+    "education/components/AssignmentWorkArea.tsx": 1
   },
   "menu called More": {
     "calendar/components/WeekGrid.tsx": 1,
@@ -145,16 +104,9 @@
   },
   "em dash in copy": {
     "calendar/components/composer.tsx": 1,
-    "calendar/components/EditMeetingModal.tsx": 1,
-    "calendar/components/scheduling.tsx": 3,
-    "education/components/OfferingCard.tsx": 1,
-    "education/components/RosterMatrix.tsx": 2,
-    "education/routes/education.manage.$offeringId.tsx": 1,
-    "education/routes/education.manage.assignments.$assignmentId.tsx": 2,
+    "calendar/components/scheduling.tsx": 1,
     "members/components/ComplianceBlock.tsx": 1,
-    "members/components/MemberProfileView.tsx": 2,
-    "members/components/NoteShareModal.tsx": 2,
-    "members/components/WarmthBadges.tsx": 1,
-    "members/routes/members.groups.tsx": 1
+    "members/components/MemberProfileView.tsx": 1,
+    "members/components/NoteShareModal.tsx": 2
   }
 }

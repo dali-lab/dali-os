@@ -1,12 +1,12 @@
 ---
 title: Tasks and the project board
-summary: Who can change tasks, how a task's panel works, linking a GitHub issue, archiving finished work, and seeing your own tasks on My Tasks.
+summary: Who can change tasks, how a task's panel works, linking a GitHub issue, archiving finished work, and seeing your own tasks on My tasks.
 paths: [/projects/:id, /notifications]
 keywords: [task, board, kanban, start date, starts, part of, search, status, checklist, subtask, comment, epic, story, user story, sprint, timeline, archive, github, issue, deadline, assignee, blocked, my tasks, backlog]
 questions: ["Who can change tasks on a project?","How do I link a GitHub issue to a task?","How do I archive finished tasks?"]
 ---
 
-Each project has a task board and a plan, both on the **Progress** tab of the project page. Tasks are the work, stories and epics group the work, and sprints are the weeks it lands in. The Tasks and Plan views with their Board, List, Timeline and Outline layouts, sprints, deadlines and filters are covered in [Project progress, sprints and the board](/help/articles/project-progress). Your own assigned tasks from every project are collected on [My Tasks](/notifications).
+Each project has a task board and a plan, both on the **Progress** tab of the project page. Tasks are the work, stories and epics group the work, and sprints are the weeks it lands in. The Tasks and Plan views with their Board, List, Timeline and Outline layouts, sprints, deadlines and filters are covered in [Project progress, sprints and the board](/help/articles/project-progress). Your own assigned tasks from every project are collected on [My tasks](/notifications).
 
 ## Who can change tasks
 
@@ -38,6 +38,6 @@ An **epic** is a large piece of work, and a **user story** sits inside an epic. 
 
 Done and Cancelled tasks leave the board when they are archived. This happens by itself once a week, by default 7 days after a task was finished or cancelled. Archived tasks are hidden, not deleted.
 
-## My Tasks
+## My tasks
 
-[My Tasks](/notifications) is in the sidebar. The **Project work** tab lists open tasks assigned to you (To do, In progress or In review) across all projects, soonest deadline first. Each card says whether it is overdue, is In progress with no updates for two weeks, is in review, or has no due date. Click one to open it on its project board, or use **Mark done** on the card. The **General** tab holds meeting RSVPs, mentions and other things that need you, and **History** shows everything you were sent, with its status. Search it, or use **Filter** to show only what is open or cleared.
+[My tasks](/notifications) is in the sidebar. The **Project work** tab lists open tasks assigned to you (To do, In progress or In review) across all projects, soonest deadline first. They are grouped into **Overdue**, **Next 7 days**, **Later** and **No due date**, each with its project, status and date. A task that has been In progress with no updates for two weeks says so. Click one to open it on its project board. Tick the round box to mark it done, and choose **Undo** in the message if you ticked it by mistake. The **General** tab holds meeting RSVPs, mentions and other things that need you, and **History** shows everything you were sent, with its status. Search it, or use **Filter** to show only what is open or cleared.

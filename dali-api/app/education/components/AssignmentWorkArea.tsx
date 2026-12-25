@@ -8,7 +8,6 @@ import { DocEditor, countWords } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { Button } from "~/components/ui/Button";
 import { formatDateTime } from "~/lib/display";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { newUploadKey } from "~/lib/upload-client";
@@ -63,7 +62,6 @@ export function AssignmentWorkArea({
   collabToken?: string | null;
   userName?: string;
 }) {
-  const tz = useUserTimeZone();
   const [text, setText] = useState(submission?.textContent ?? "");
   const [files, setFiles] = useState<{ key: string; name: string }[]>(
     submission?.files ?? [],
@@ -147,15 +145,15 @@ export function AssignmentWorkArea({
   }
 
   const gradeBlock = submission?.gradedAt != null && (
-    <section className="bg-os-accent-ink/5 border border-os-accent-ink/30 rounded-lg p-4">
-      <p className="text-xs font-semibold text-os-accent-ink">
+    <section className="rounded-os-card border border-border bg-card px-5 py-4">
+      <p className="text-sm font-semibold text-foreground">
         {submission.score != null && assignment.points != null
-          ? `Grade · ${submission.score}/${assignment.points}${submission.grade ? ` · ${submission.grade}` : ""}`
+          ? `Grade: ${submission.score}/${assignment.points}${submission.grade ? `, ${submission.grade}` : ""}`
           : submission.grade
-            ? `Grade · ${submission.grade}`
+            ? `Grade: ${submission.grade}`
             : "Graded"}
-        {` · ${formatDateTime(submission.gradedAt, tz)}`}
       </p>
+      <p className="text-xs text-muted-foreground">Graded {formatDateTime(submission.gradedAt)} ET</p>
       {needsRegrade(submission) && (
         <p className="mt-1 text-xs text-muted-foreground">{RESUBMITTED_AFTER_GRADING}</p>
       )}
@@ -199,13 +197,13 @@ export function AssignmentWorkArea({
             <h2 className="text-sm font-semibold text-foreground">Your submission doc</h2>
             {submission?.submittedAt && (
               <span className="text-xs text-muted-foreground">
-                Turned in {formatDateTime(submission.submittedAt, tz)}
+                Turned in {formatDateTime(submission.submittedAt)} ET
               </span>
             )}
           </div>
 
           {!canSubmit ? (
-            <p className="text-sm text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground">
               This is a manager preview. Only enrolled students can submit.
             </p>
           ) : (
@@ -234,7 +232,7 @@ export function AssignmentWorkArea({
                   <Skeleton className="h-40" />
                 )
               ) : (
-                <p className="text-sm text-muted-foreground italic">
+                <p className="text-sm text-muted-foreground">
                   {collabToken ? "Loading editor…" : "Sign in again to edit your submission."}
                 </p>
               )}
@@ -243,8 +241,8 @@ export function AssignmentWorkArea({
                 <p className="text-sm text-destructive mt-2">{actionData.error}</p>
               )}
               {pastDue && (
-                <p className="text-xs text-muted-foreground italic mt-2">
-                  This assignment closed on {formatDateTime(assignment.dueAt!, tz)}.
+                <p className="text-xs text-muted-foreground mt-2">
+                  This assignment closed on {formatDateTime(assignment.dueAt!)} ET.
                 </p>
               )}
               {!pastDue && (
@@ -255,7 +253,8 @@ export function AssignmentWorkArea({
                   <Button
                     type="submit"
                     className="self-start"
-                    disabled={navigation.state !== "idle" || !submission?.contentDocId}
+                    pending={navigation.state !== "idle"}
+                    disabled={!submission?.contentDocId}
                   >
                     {submission?.submittedAt ? "Re-turn in" : "Turn in"}
                   </Button>
@@ -272,22 +271,22 @@ export function AssignmentWorkArea({
             <h2 className="text-sm font-semibold text-foreground">Completion</h2>
             {submission?.submittedAt && (
               <span className="text-xs text-muted-foreground">
-                Completed {formatDateTime(submission.submittedAt, tz)}
+                Completed {formatDateTime(submission.submittedAt)} ET
               </span>
             )}
           </div>
 
           {!canSubmit ? (
-            <p className="text-sm text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground">
               This is a manager preview. Only enrolled students can mark this complete.
             </p>
           ) : submission?.submittedAt ? (
             <p className="text-sm text-foreground">
               You marked this complete on{" "}
-              <span className="font-semibold">{formatDateTime(submission.submittedAt, tz)}</span>.
+              <span className="font-semibold">{formatDateTime(submission.submittedAt)} ET</span>.
             </p>
           ) : pastDue ? (
-            <p className="text-sm text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground">
               This assignment is past due.
             </p>
           ) : (
@@ -298,7 +297,7 @@ export function AssignmentWorkArea({
               <form onSubmit={onSubmit}>
                 <Button
                   type="submit"
-                  disabled={navigation.state !== "idle"}
+                  pending={navigation.state !== "idle"}
                 >
                   Mark complete
                 </Button>
@@ -316,17 +315,17 @@ export function AssignmentWorkArea({
             </h2>
             {submission?.submittedAt && (
               <span className="text-xs text-muted-foreground">
-                Submitted {formatDateTime(submission.submittedAt, tz)}
+                Submitted {formatDateTime(submission.submittedAt)} ET
               </span>
             )}
           </div>
 
           {!canSubmit ? (
-            <p className="text-sm text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground">
               This is a manager preview. Only enrolled students can submit.
             </p>
           ) : pastDue && !submission?.submittedAt ? (
-            <p className="text-sm text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground">
               This assignment is past due.
             </p>
           ) : (
@@ -355,7 +354,8 @@ export function AssignmentWorkArea({
               <Button
                 type="submit"
                 className="self-start"
-                disabled={navigation.state !== "idle" || pastDue}
+                pending={navigation.state !== "idle"}
+                disabled={pastDue}
               >
                 {submission?.submittedAt ? "Resubmit" : "Submit"}
               </Button>
@@ -374,17 +374,17 @@ export function AssignmentWorkArea({
             </h2>
             {submission?.submittedAt && (
               <span className="text-xs text-muted-foreground">
-                Submitted {formatDateTime(submission.submittedAt, tz)}
+                Submitted {formatDateTime(submission.submittedAt)} ET
               </span>
             )}
           </div>
 
           {!canSubmit ? (
-            <p className="text-sm text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground">
               This is a manager preview. Only enrolled students can submit.
             </p>
           ) : pastDue && !submission?.submittedAt ? (
-            <p className="text-sm text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground">
               This assignment is past due.
             </p>
           ) : (
@@ -455,7 +455,8 @@ export function AssignmentWorkArea({
               <Button
                 type="submit"
                 className="self-start"
-                disabled={navigation.state !== "idle" || uploading || pastDue}
+                pending={navigation.state !== "idle"}
+                disabled={uploading || pastDue}
               >
                 {submission?.submittedAt ? "Resubmit" : "Submit"}
               </Button>

@@ -81,7 +81,7 @@ test.describe('Projects: epics, stories and tasks', () => {
     await expect(page.locator('[data-panel-body="task"]').getByText(STORY)).toBeVisible();
   });
 
-  test("assigning a task puts it on the assignee's My Tasks, and a comment reaches them", async ({
+  test("assigning a task puts it on the assignee's My tasks, and a comment reaches them", async ({
     page,
     loginAs,
   }) => {

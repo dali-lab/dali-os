@@ -65,7 +65,7 @@ export function waitingOnYou(cycles: HomeCycle[], courses: HomeCourse[]): Waitin
       kind: "assignments",
       title: `${o.openAssignments} open assignment${o.openAssignments === 1 ? "" : "s"}`,
       detail: o.title,
-      action: { label: "Open course", href: `/portal/education/${o.id}/hub` },
+      action: { label: "Open course", href: `/portal/education/${o.id}` },
     }));
   return [...interviews, ...unfinished, ...assignments];
 }

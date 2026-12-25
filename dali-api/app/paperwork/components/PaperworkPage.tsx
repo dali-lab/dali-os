@@ -157,10 +157,7 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
           return (
             <li
               key={item.id}
-              className={cn(
-                "flex items-center gap-3 rounded-os-card p-4",
-                item.done ? panel : "border border-border",
-              )}
+              className={cn(panel, "flex items-center gap-3 p-4")}
             >
               {item.done ? (
                 <Check className="size-icon-lg shrink-0 text-os-green" aria-label="Done" />

@@ -52,7 +52,9 @@ export function MiniMonth({
 
   const firstUtc = new Date(Date.UTC(shown.year, shown.month, 1));
   const gridStart = new Date(firstUtc.getTime() - firstUtc.getUTCDay() * 86_400_000);
-  const cells = Array.from({ length: 42 }, (_, i) => new Date(gridStart.getTime() + i * 86_400_000));
+  const lastDay = new Date(Date.UTC(shown.year, shown.month + 1, 0)).getUTCDate();
+  const weeks = Math.ceil((firstUtc.getUTCDay() + lastDay) / 7);
+  const cells = Array.from({ length: weeks * 7 }, (_, i) => new Date(gridStart.getTime() + i * 86_400_000));
 
   const monthLabel = new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
@@ -85,8 +87,8 @@ export function MiniMonth({
   }, [shown]);
 
   return (
-    <div className="w-full min-w-0 select-none p-2">
-      <div className="mb-1 flex items-center justify-between px-1">
+    <div className="w-full min-w-0 select-none">
+      <div className="mb-1 flex items-center justify-between">
         <span className="min-w-0 truncate text-sm font-semibold text-foreground">{monthLabel}</span>
         <div className="flex items-center gap-0.5">
           <IconButton label="Previous month" icon={ChevronLeft} onClick={() => step(-1)} />

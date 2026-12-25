@@ -108,14 +108,22 @@ describe("calendar colour swatch", () => {
       return null;
     });
     await act(async () => byLabel("Change the color of Work").click());
-    const swatch = document.body.querySelector<HTMLButtonElement>("button[aria-label='#d50000']");
-    expect(swatch).not.toBeNull();
-    await act(async () => swatch!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>("button[aria-label='Color 10']")!.click());
     await sleep(20);
     expect(seen).toContainEqual(
       expect.objectContaining({ intent: "cal-recolor", linkId: "l1", calendarId: "c1", color: "#d50000" }),
     );
-    expect(document.body.querySelector("button[aria-label='#d50000']")).toBeNull();
+    expect(document.body.querySelector("button[aria-label='Color 10']")).toBeNull();
+  });
+
+  it("shows and hides a calendar on the grid with the shared switch", async () => {
+    const toggled: string[] = [];
+    const panel = () => createElement(AccountSection, { ...accountSection().props, toggleHiddenCal: (id: string) => toggled.push(id) });
+    await mount(panel, async () => null);
+    const toggle = document.body.querySelector<HTMLInputElement>("input[role=switch][aria-label='Show Work on grid']")!;
+    expect(toggle.checked).toBe(true);
+    await act(async () => toggle.click());
+    expect(toggled).toEqual(["c1"]);
   });
 });
 

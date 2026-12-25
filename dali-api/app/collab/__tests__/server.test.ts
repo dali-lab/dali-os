@@ -290,6 +290,20 @@ describe("onDisconnect connection accounting", () => {
   });
 });
 
+describe("closing a document whose record was deleted", () => {
+  it("logs the failed save instead of rejecting, which would end the server", async () => {
+    const { config } = await boot();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    m.storeDocument.mockRejectedValueOnce(new Error("No record was found for an update."));
+    await expect(
+      config.onDisconnect({ documentName: "edusubmission:s1:feedback", document: {}, context: { user: { sub: "ada" } } }),
+    ).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalled();
+    expect(m.maybeSnapshot).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+});
+
 describe("direct-connection authors", () => {
   it.each([
     ["onStoreDocument", (c: Hooks) => c.onStoreDocument({ documentName: "doc:p1:body", document: {}, context: { authorId: "agent-owner" } })],
@@ -385,11 +399,14 @@ describe.each([
     expect(m.maybeSnapshot).toHaveBeenCalled();
   });
 
-  it("propagates a storeDocument failure and keeps pending authors for the retry", async () => {
+  it("keeps pending authors for the retry when storeDocument fails, and only onStoreDocument rejects", async () => {
     m.storeDocument.mockRejectedValueOnce(new Error("db down"));
     const { config } = await boot();
     await edit(config, "ada");
-    await expect(run(config, {})).rejects.toThrow("db down");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    if (_name === "onStoreDocument") await expect(run(config, {})).rejects.toThrow("db down");
+    else await expect(run(config, {})).resolves.toBeUndefined();
+    error.mockRestore();
     await run(config, {});
     expect(m.maybeSnapshot.mock.calls[0][2]).toEqual(["ada"]);
   });

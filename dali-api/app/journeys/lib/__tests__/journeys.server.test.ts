@@ -11,8 +11,8 @@ const db = vi.hoisted(() => ({
     updateMany: vi.fn(),
     delete: vi.fn(),
   },
-  onboardingJourneyProgress: { upsert: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
-  onboardingJourneyVersion: { findFirst: vi.fn(), create: vi.fn() },
+  onboardingJourneyProgress: { upsert: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn(), update: vi.fn(), groupBy: vi.fn(async () => [] as unknown[]) },
+  onboardingJourneyVersion: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
   onboardingJourneyRevision: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   onboardingJourneyCollaborator: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
   domainLeadAssignment: { findMany: vi.fn() },
@@ -249,7 +249,7 @@ describe("publishing", () => {
     db.onboardingJourney.updateMany.mockResolvedValue({ count: 1 });
     db.onboardingJourneyVersion.findFirst.mockResolvedValue({ number: 2 });
     const draft = createJourneyContent();
-    expect(await publishJourney(member, "j1", draft, V1)).toEqual({ ok: true, version: V2 });
+    expect(await publishJourney(member, "j1", draft, V1)).toMatchObject({ ok: true, version: V2 });
     const { where, data } = db.onboardingJourney.updateMany.mock.calls[0][0];
     expect(where).toEqual({ id: "j1", updatedAt: new Date(V1) });
     expect(data.draft).toEqual(data.published);
@@ -287,12 +287,20 @@ describe("publishing", () => {
     expect(db.onboardingJourneyVersion.create).not.toHaveBeenCalled();
   });
 
-  it("refuses to publish or save while the journey is live", async () => {
+  it("pins everyone who started to what was live before replacing it, and counts who gets offered the change", async () => {
     const live = { title: "Live", description: "", modules: [mod("a")] };
+    const next = createJourneyContent();
     db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }], { published: live }));
-    expect(await publishJourney(member, "j1", createJourneyContent(), V1)).toMatchObject({ ok: false, status: 409 });
-    expect(await saveDraft(member, "j1", createJourneyContent(), V1)).toMatchObject({ ok: false, status: 409 });
-    expect(db.onboardingJourney.updateMany).not.toHaveBeenCalled();
+    db.onboardingJourney.updateMany.mockResolvedValue({ count: 1 });
+    db.onboardingJourneyVersion.findFirst.mockResolvedValue({ id: "v2", number: 2, content: live });
+    db.onboardingJourneyVersion.findMany.mockResolvedValue([{ id: "v2", content: live }, { id: "v1", content: next }]);
+    db.onboardingJourneyProgress.groupBy.mockResolvedValue([{ versionId: "v2", _count: 7 }, { versionId: "v1", _count: 1 }]);
+    expect(await publishJourney(member, "j1", next, V1)).toMatchObject({ ok: true, offered: 7 });
+    expect(db.onboardingJourneyProgress.updateMany).toHaveBeenCalledWith({
+      where: { journeyId: "j1", versionId: null },
+      data: { versionId: "v2" },
+    });
+    expect(db.onboardingJourneyVersion.create.mock.calls[0][0].data).toMatchObject({ number: 3, content: next });
   });
 });
 
@@ -451,12 +459,10 @@ describe("revisions", () => {
     expect(db.onboardingJourneyRevision.create).toHaveBeenCalledWith({ data: expect.objectContaining({ kind: "restore", authorId: "me" }) });
   });
 
-  it("won't restore a version that isn't this journey's, or into a live journey", async () => {
+  it("won't restore a version that isn't this journey's", async () => {
     db.onboardingJourney.findUnique.mockResolvedValue(owned());
     db.onboardingJourneyRevision.findFirst.mockResolvedValue(null);
     expect(await restoreRevision(member, "j1", "other")).toMatchObject({ ok: false, status: 404 });
-    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }], { published: createJourneyContent() }));
-    expect(await restoreRevision(member, "j1", "r1")).toMatchObject({ ok: false, status: 409 });
     expect(db.onboardingJourney.update).not.toHaveBeenCalled();
   });
 

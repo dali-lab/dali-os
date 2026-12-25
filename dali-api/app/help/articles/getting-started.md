@@ -11,7 +11,7 @@ DALI OS is where the lab runs its work: projects and tasks, the calendar, docume
 
 ## Home
 
-Click the **dali.os** wordmark at the top of the sidebar to go [Home](/). Home shows a greeting, the week of the term, a search box, and a row of your open tasks (up to six). Click a task card to open it. The rest of your tasks are on [My Tasks](/notifications).
+Click the **dali.os** wordmark at the top of the sidebar to go [Home](/). Home shows a greeting, the week of the term, a search box, and a row of your open tasks (up to six). Click a task card to open it. The rest of your tasks are on [My tasks](/notifications).
 
 The search box on Home searches people, projects, documents and more as you type. See [Search and commands](/help/articles/search).
 
@@ -20,7 +20,7 @@ The search box on Home searches people, projects, documents and more as you type
 The sidebar has the same pieces on every page, top to bottom:
 
 - **Bell**: your tasks and unread notifications. The red number is how many need you. See [Notifications](/help/articles/notifications).
-- **Hide sidebar** button: collapses the sidebar. Press ⌘\ to toggle it. To bring it back, use the **Show sidebar** button or press ⌘\ again. On a phone, the menu button at the top opens the sidebar, and the bell opens [My Tasks](/notifications).
+- **Hide sidebar** button: collapses the sidebar. Press ⌘\ to toggle it. To bring it back, use the **Show sidebar** button or press ⌘\ again. On a phone, the menu button at the top opens the sidebar, and the bell opens [My tasks](/notifications).
 - **Search**: opens the command palette (⌘K).
 - **Calendar**, **Email** and **Drive**: always one click away. Alumni do not see Email or Drive.
 - **Favorites**: pages you starred. Click the star in the page bar (or press ⌘D) to add or remove the current page.

@@ -15,7 +15,7 @@ export function RoomCancellationReminders({
   if (reminders.length === 0) return null;
   return (
     <section aria-label="Rooms to cancel in EMS" className="rounded-os-card border border-border bg-card px-5 py-4">
-      <h3 className="text-sm font-medium text-foreground">Rooms to cancel in EMS</h3>
+      <h2 className="text-base font-semibold text-foreground">Rooms to cancel in EMS</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">
         These sessions were deleted, but their rooms may still be reserved.{" "}
         {isCore ? "Cancel each one in EMS, then mark it here." : "Ask Core to cancel them."}
@@ -35,11 +35,11 @@ function ReminderRow({ reminder: r, isCore, tz }: { reminder: EmsCancellationRem
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
       <div className="min-w-0">
         <p className="text-sm font-medium text-foreground">
-          {r.roomName} · {r.sessionTitle}
+          {r.roomName}, {r.sessionTitle}
         </p>
         <p className="mt-0.5 text-sm text-muted-foreground">
           {formatSessionWhen(r.datetime, r.endsAt, tz)}
-          {" · "}
+          {". "}
           {r.summaryUrl ? (
             <a href={r.summaryUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
               EMS #{r.emsReservationId}

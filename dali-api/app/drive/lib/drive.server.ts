@@ -1124,7 +1124,7 @@ export async function buildLinkedProcessMap(): Promise<Map<string, { label: stri
     if (o.applicationFormId && !map.has(o.applicationFormId)) {
       map.set(o.applicationFormId, {
         label: o.title,
-        href: `/education/manage/${o.id}`,
+        href: `/education/${o.id}`,
       });
     }
   }

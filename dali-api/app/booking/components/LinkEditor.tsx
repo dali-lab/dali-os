@@ -437,7 +437,7 @@ export function LinkEditor(props: LinkEditorProps) {
                 <span
                   className={cn(
                     "flex items-center rounded-lg border bg-os-field focus-within:border-ring",
-                    failure?.field === "slug" ? "border-destructive" : "border-border",
+                    failure?.field === "slug" ? "border-destructive" : "border-os-field-edge",
                   )}
                 >
                   <span className="shrink-0 pl-3 font-mono text-sm text-os-muted">/book/{handle}/</span>

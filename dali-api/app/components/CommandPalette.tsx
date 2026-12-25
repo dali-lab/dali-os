@@ -59,7 +59,7 @@ import { iconForCategory } from "~/lib/file-icon";
 import { ADMIN_SECTIONS } from "~/admin/adminNav";
 import { CORE_CLUSTERS } from "~/core/coreNav";
 import type { NavCluster } from "~/lib/cluster-nav";
-import { HOME_NAV_ITEM, pinnedNavItems, ROOM_BOOKING_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
+import { HOME_NAV_ITEM, pinnedNavItems, ROOMS_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
 import type { PortalNavItem } from "~/lib/portal-nav";
 import type { FeatureFlagMap } from "~/lib/feature-flags";
 import { TextInput } from "~/components/ui/TextInput";
@@ -323,13 +323,13 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     const home = HOME_NAV_ITEM;
     const nav: PaletteItem[] = [
       navItem(home.label, home.href, home.icon),
-      navItem("My Tasks", "/notifications", ListTodo),
+      navItem("My tasks", "/notifications", ListTodo),
       ...(roles.hasAlumniView
         ? []
         : [navItem("Calendar", "/calendar", Calendar), navItem("Email", "/email", Mail)]),
       // The pinned tail (Drive) sits outside every area, so it reaches the
       // palette from the same registry the sidebar rail reads.
-      ...[...pinnedNavItems(roles, flags), ROOM_BOOKING_NAV_ITEM].map((i) => navItem(i.label, i.href, i.icon)),
+      ...[...pinnedNavItems(roles, flags), ROOMS_NAV_ITEM].map((i) => navItem(i.label, i.href, i.icon)),
       ...visibleAreas(roles, flags).flatMap((area) => {
         const hub = navItem(area.label, area.hubPath, area.icon);
         if (area.key === "admin") return [hub];

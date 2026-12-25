@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { AlignLeft, CalendarDays, Clock, MapPin, Repeat, UsersRound } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal, ModalCancel, ModalClose } from "~/components/Modal";
+import { Modal, ModalFooter, ModalClose } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
 import { TimeField as TimeComboField } from "~/components/ui/TimeField";
@@ -626,7 +626,7 @@ export function CreateEventModal({
         )}
 
         {/* ── Right panel: form ──────────────────────────────────────────── */}
-        <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
+        <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 [--modal-pad:1.5rem] max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
           <div className="flex items-center justify-end">
             <ModalClose onClose={onClose} />
           </div>
@@ -732,19 +732,21 @@ export function CreateEventModal({
                       ariaLabel="Date"
                       className="min-w-[150px]"
                     />
-                    <TimeComboField
-                      value={startTime}
-                      onChange={(v) => setStartTime(v)}
-                      aria-label="Start time"
-                      className="w-[120px]"
-                    />
-                    <span className="text-xs text-muted-foreground">–</span>
-                    <TimeComboField
-                      value={endTime}
-                      onChange={(v) => setEndTime(v)}
-                      aria-label="End time"
-                      className="w-[120px]"
-                    />
+                    <span className="flex items-center gap-2">
+                      <TimeComboField
+                        value={startTime}
+                        onChange={(v) => setStartTime(v)}
+                        aria-label="Start time"
+                        className="w-[120px]"
+                      />
+                      <span className="text-xs text-muted-foreground">–</span>
+                      <TimeComboField
+                        value={endTime}
+                        onChange={(v) => setEndTime(v)}
+                        aria-label="End time"
+                        className="w-[120px]"
+                      />
+                    </span>
                   </div>
                 )}
                 {!startEndValid && (
@@ -767,7 +769,7 @@ export function CreateEventModal({
                   <p className="text-sm text-muted-foreground">{dests[0]!.label}</p>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    Connect a Google Calendar… (Settings → Calendar)
+                    Link a Google account in Calendar settings to add events.
                   </p>
                 )}
               </FieldRow>
@@ -828,15 +830,14 @@ export function CreateEventModal({
               )}
 
               {/* Submit */}
-              <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-                <ModalCancel onCancel={onClose} />
+              <ModalFooter onCancel={onClose} className="max-sm:bottom-0">
                 <Button variant="primary"
                   type="submit"
                   pending={eventFetcher.state !== "idle"} disabled={!canSubmitEvent}
                 >
                   Create event
                 </Button>
-              </div>
+              </ModalFooter>
             </eventFetcher.Form>
           ) : (
             /* ── Meeting form ────────────────────────────────────────────── */
@@ -891,19 +892,21 @@ export function CreateEventModal({
                     ariaLabel="Date"
                     className="min-w-[130px]"
                   />
-                  <TimeComboField
-                    value={startTime}
-                    onChange={(v) => setStartTime(v)}
-                    aria-label="Start time"
-                    className="w-[110px]"
-                  />
-                  <span className="text-xs text-muted-foreground">–</span>
-                  <TimeComboField
-                    value={endTime}
-                    onChange={(v) => setEndTime(v)}
-                    aria-label="End time"
-                    className="w-[110px]"
-                  />
+                  <span className="flex items-center gap-2">
+                    <TimeComboField
+                      value={startTime}
+                      onChange={(v) => setStartTime(v)}
+                      aria-label="Start time"
+                      className="w-[110px]"
+                    />
+                    <span className="text-xs text-muted-foreground">–</span>
+                    <TimeComboField
+                      value={endTime}
+                      onChange={(v) => setEndTime(v)}
+                      aria-label="End time"
+                      className="w-[110px]"
+                    />
+                  </span>
                 </div>
                 {!startEndValid && (
                   <p className="mt-1 text-xs text-destructive">End must be after start.</p>
@@ -1052,15 +1055,14 @@ export function CreateEventModal({
               )}
 
               {/* Submit */}
-              <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-                <ModalCancel onCancel={onClose} />
+              <ModalFooter onCancel={onClose} className="max-sm:bottom-0">
                 <Button pending={submitting} variant="primary"
                   type="submit"
                   disabled={!canSubmitMeeting}
                 >
                   Create meeting
                 </Button>
-              </div>
+              </ModalFooter>
             </form>
           )}
         </div>

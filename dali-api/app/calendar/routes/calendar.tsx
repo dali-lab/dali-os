@@ -1,6 +1,6 @@
 import { formatDateRange } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
-import { Link, useFetchers, useLoaderData, useLocation, useNavigation, useRevalidator, useSearchParams } from "react-router";
+import { useFetchers, useLoaderData, useLocation, useNavigation, useRevalidator, useSearchParams } from "react-router";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ComposerState } from "~/calendar/components/composer";
 import {
@@ -12,24 +12,25 @@ import {
   preloadCalendarOverlays,
 } from "~/calendar/components/lazy-overlays";
 import { whenIdle } from "~/components/NavPreloader";
-import { ChevronLeft, ChevronRight, Plus, CalendarDays, Clock3, Loader2, Settings } from "lucide-react";
+import { Eye, Loader2, PanelLeft, Plus } from "lucide-react";
 import { getZonedYMD } from "~/lib/timezone";
 import { payPeriodFor } from "~/lib/pay-period";
 import { useToast } from "~/components/ui/toast";
-import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useDialog } from "~/components/ui/dialog";
 import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
 import { submitCalendarAction } from "~/calendar/lib/calendar-actions.server";
 import { entriesInHoursScope, timesheetWeekBounds } from "~/calendar/lib/timesheet-day";
 import type { Route } from "./+types/calendar";
-import { Tooltip } from "~/components/ui/floating";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { Notice } from "~/components/ui/Notice";
 import { Segmented } from "~/components/ui/Segmented";
+import { CalendarTabs } from "~/calendar/components/CalendarTabs";
+import { DateNav } from "~/calendar/components/DateNav";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { ROOM_BOOKING_NAV_ITEM } from "~/lib/nav-areas";
-import { calendarAccess, calendarLinkErrorMessage, visibleLayers } from "~/calendar/lib/calendar-access";
-import type { TimeEntryDTO, ExternalEventDTO, LoaderData, EventBlock, TimesheetHoursScope } from "~/calendar/lib/types";
+import { calendarAccess, calendarLinkErrorMessage, calendarTab } from "~/calendar/lib/calendar-access";
+import type { CalendarView, TimeEntryDTO, ExternalEventDTO, LoaderData, EventBlock, TimesheetHoursScope } from "~/calendar/lib/types";
 import { dayHourToLocal, roleColor, timeEntryRoleKey, formatHourMinute } from "~/calendar/lib/event-block";
 import { WeekGrid, useRefreshOnFocus, workingHoursStripeLayer, type AllDayBlock } from "~/calendar/components/WeekGrid";
 import { buildExternalLayer, buildLoggedSourceIndex, buildAllDayItems, buildAllDayLayer, buildLoggedTimeLayer, workEventsOnly, linkedEventFor, calendarLabels, mergeLayers, highlightRole, computeRoleBuckets, timeEntryRange, toGridRange, DEFAULT_LAYER_VISIBILITY, type LayerVisibility } from "~/calendar/lib/layers";
@@ -52,23 +53,15 @@ import { usePersistedState, stringSetCodec } from "~/hooks/usePersistedState";
 import {
   CALENDAR_HIDDEN_CALS_KEY,
   CALENDAR_HOURS_SCOPE_KEY,
-  CALENDAR_LAYERS_KEY,
   CALENDAR_ROLE_COLORS_KEY,
   hoursScopeCodec,
   isHoursScope,
-  isLayerVisibility,
   isPlainObject,
-  layersCodec,
 } from "~/calendar/lib/saved-view-prefs";
 
-// `areaSubnav` (not `areaPills`) because calendar renders its own day/week/month
-// row unconditionally, so it reserves the flush top spacing.
 export const handle = {
   areaSubnav: true,
-  // Fill the shell pane so the grid stretches to
-  // the edges and hours scroll inside it instead of the page.
   fitViewport: true,
-  flushPane: true,
 };
 
 export const meta: Route.MetaFunction = () => [{ title: "Calendar · DALI OS" }];
@@ -86,6 +79,7 @@ export function rememberLoadedWindow(data: Pick<LoaderData, "timezone" | "fetchS
 }
 
 const RANGE_PARAMS = ["view", "anchor", "weekStart"];
+const SCREEN_PARAMS = ["tab", "settings"];
 
 export function shouldRevalidate({
   currentUrl,
@@ -106,7 +100,7 @@ export function shouldRevalidate({
   const anchorOf = (p: URLSearchParams) => p.get("anchor") ?? p.get("weekStart");
   const sameAnchor = anchorOf(cur) === anchorOf(next);
   const covered = loadedWindow !== null && loadedWindowCovers(loadedWindow, next);
-  for (const key of RANGE_PARAMS) {
+  for (const key of [...RANGE_PARAMS, ...SCREEN_PARAMS]) {
     cur.delete(key);
     next.delete(key);
   }
@@ -146,6 +140,13 @@ export default function CalendarPage() {
   );
 }
 
+const VIEW_OPTIONS = [
+  { value: "day", label: "Day" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
+  { value: "agenda", label: "Agenda" },
+] satisfies { value: CalendarView; label: string }[];
+
 /* ------------------------------------------------------------------ */
 /* Calendar.                                                           */
 /* ------------------------------------------------------------------ */
@@ -153,16 +154,16 @@ export default function CalendarPage() {
 
 // One screen, three views, toggleable colored layers. Scheduling and timesheet
 // are reachable from the Create menu (they reuse the existing Schedule/Timesheet
-// UIs); day-to-day browsing is the layered grid. Deep links from the old tabs
-// (?tab=schedule|timesheet) translate to the matching mode/layer.
+// UIs); day-to-day browsing is the layered grid.
 
 function CalendarScreen({ data }: { data: LoaderData }) {
-  const { panel } = useOsChrome();
+  const chrome = useOsChrome();
+  const { pathname } = useLocation();
   const revalidator = useRevalidator();
   const refresh = () => revalidator.revalidate();
   useRefreshOnFocus(refresh);
   useEffect(() => whenIdle(() => void preloadCalendarOverlays()), []);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const { confirm } = useDialog();
 
@@ -193,7 +194,15 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   }, []);
 
   const linkedSettingsSection = settingsSectionParam(searchParams.get("settings"));
-  const [settingsOpen, setSettingsOpen] = useState(linkedSettingsSection !== null);
+  const closeSettings = () =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("settings");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
 
   const [roleColors, setRoleColors] = usePersistedState<Record<string, string>>(
     CALENDAR_ROLE_COLORS_KEY,
@@ -211,15 +220,8 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   );
 
   const access = calendarAccess(data);
-  const [storedLayers, setLayers] = usePersistedState<LayerVisibility>(
-    CALENDAR_LAYERS_KEY,
-    DEFAULT_LAYER_VISIBILITY,
-    isLayerVisibility,
-    layersCodec,
-  );
-  const layers = visibleLayers(storedLayers, access);
-  const setLayer = (key: keyof LayerVisibility, value: boolean) =>
-    setLayers((p) => (p[key] === value ? p : { ...p, [key]: value }));
+  const openTab = calendarTab(searchParams.get("tab"), access);
+  const layers: LayerVisibility = { ...DEFAULT_LAYER_VISIBILITY, logged: openTab === "timesheet" };
 
   const [excludedRoleKeys, setExcludedRoleKeys] = useState<Set<string>>(new Set());
   const toggleRoleKey = (key: string) =>
@@ -295,6 +297,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [railOpen, setRailOpen] = useState(false);
   const [searchAnchor, setSearchAnchor] = useState<DOMRect | null>(null);
   const [composer, setComposer] = useState<ComposerState | null>(null);
   // A DALI meeting handed off from the edit popover to the full editor.
@@ -413,6 +416,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     changeView,
     navigate,
     goToday,
+    onTodayNow,
     goToDay,
   } = useCalendarView(data.timezone);
   const retimeEntry = useRetimeTimeEntry(days, data.timezone);
@@ -445,7 +449,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   // without horizontal scrolling through a compressed 7-day week grid.
   const isMobile = useIsMobile();
   useEffect(() => {
-    if (isMobile && view === "week") changeView("day");
+    if (isMobile && view === "week") changeView("day", { replace: true });
   // Only run when isMobile first becomes true (post-mount). Don't chase every
   // view change the user makes — they should be able to switch back to week.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -459,7 +463,8 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     Boolean(timesheetSel) ||
     Boolean(logHours) ||
     createModalOpen ||
-    Boolean(searchAnchor);
+    Boolean(searchAnchor) ||
+    linkedSettingsSection !== null;
   useEffect(() => {
     if (anyModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -717,107 +722,54 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     setLogHours({ startLocal: resolved.startLocal, endLocal: resolved.endLocal });
   };
 
-  const navBtn =
-    "inline-flex h-8 w-8 touch:h-[40px] touch:w-[40px] items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
-  const iconToolBtn =
-    "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm font-medium text-foreground hover:bg-muted";
-  // Calendars, classes and working hours are all "how this page is set up",
-  // so they share one pill and one dialog rather than a row of them.
-  const iconPill =
-    "inline-flex h-9 w-9 touch:h-[40px] touch:w-[40px] items-center justify-center rounded-full border border-os-accent-ink/35 bg-os-accent-ink/10 text-os-accent-ink transition-colors hover:bg-os-accent-ink/20";
-
   return (
-    <div className="flex w-full min-h-0 flex-1 flex-col gap-3">
+    <div className="flex w-full min-h-0 flex-1 flex-col gap-4">
+      <PageTitle hidden>Calendar</PageTitle>
+      <CalendarTabs open={openTab} access={access} home={pathname} settingsOpen={linkedSettingsSection !== null} />
       {data.googleHidden && (
-        <div className="shrink-0 rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+        <Notice icon={Eye} className="shrink-0">
           Google calendar events are hidden while you are impersonating this member. Meetings,
           attendance and logged time are shown as normal.
-        </div>
+        </Notice>
       )}
-      {/* The date navigator belongs to the grid. Availability has no date at
-          all, and Timesheet brings its own pay-period navigator, so neither
-          wants this row above it. */}
-      <header className="flex shrink-0 flex-wrap items-center gap-3">
-        <div className="flex items-center gap-1">
-          <button type="button" className={navBtn} onClick={() => navigate(-1)} aria-label="Previous">
-            <ChevronLeft className="size-icon" />
-          </button>
-          <button
-            type="button"
-            onClick={goToday}
-            className={buttonClasses("secondary")}
-          >
-            Today
-          </button>
-          <button type="button" className={navBtn} onClick={() => navigate(1)} aria-label="Next">
-            <ChevronRight className="size-icon" />
-          </button>
-        </div>
-        <PageTitle hidden>Calendar</PageTitle>
-        <PageBarMenuItems
-          items={[{ group: "contents", key: "settings", label: "Calendar settings", icon: Settings, onSelect: () => setSettingsOpen(true) }]}
-        />
-        <p aria-live="polite" className="text-lg font-bold text-foreground">{rangeLabel}</p>
-        {rangeLoading && (
-          <Loader2
-            role="status"
-            aria-label="Loading calendar"
-           className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none"
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <DateNav step={view === "agenda" ? "month" : view} onStep={navigate} onToday={goToday} onTodayNow={onTodayNow}>
+          <p aria-live="polite" className="ml-1 text-base font-semibold text-foreground">{rangeLabel}</p>
+          {rangeLoading && (
+            <Loader2
+              role="status"
+              aria-label="Loading calendar"
+              className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none"
+            />
+          )}
+        </DateNav>
+        <div data-testid="calendar-toolbar" className="ml-auto flex items-center gap-2 max-md:contents">
+          <IconButton
+            size="md"
+            label="Open calendars panel"
+            icon={PanelLeft}
+            className="max-md:order-3 lg:hidden"
+            onClick={() => setRailOpen(true)}
           />
-        )}
-
-        <div data-testid="calendar-toolbar" className="ml-auto flex items-center gap-2 max-md:flex-wrap">
-          <>
-
-              {/* What the grid *is*, where the view switcher used to sit. The
-                  view (month/week/day/agenda) moved to the rail, above the
-                  mini-month, since both answer "which dates am I looking at". */}
-              {access.canLogTime && (
-                <Segmented
-                  ariaLabel="Grid mode"
-                  value={layers.logged ? "timesheet" : "calendar"}
-                  onChange={(next) => setLayer("logged", next === "timesheet")}
-                  options={[
-                    { value: "calendar", label: "Calendar", icon: CalendarDays },
-                    { value: "timesheet", label: "Timesheet", icon: Clock3 },
-                  ]}
-                />
-              )}
-
-              <SearchEventsButton
-                open={Boolean(searchAnchor)}
-                onToggle={setSearchAnchor}
-                shortcutEnabled={!anyModalOpen && !settingsOpen && !editMeetingId}
-                className={iconPill}
-              />
-              {access.canBookRooms && (
-                <Tooltip content={ROOM_BOOKING_NAV_ITEM.label}>
-                  <Link
-                    to={ROOM_BOOKING_NAV_ITEM.href}
-                    className={iconPill}
-                    aria-label={ROOM_BOOKING_NAV_ITEM.label}
-                  >
-                    <ROOM_BOOKING_NAV_ITEM.icon className="size-icon" />
-                  </Link>
-                </Tooltip>
-              )}
-              <button type="button" onClick={() => startCreate()} className={buttonClasses("primary")}>
-                <Plus className="size-icon stroke-[3]" />
-                {timesheetCreateMode ? "Log hours" : "Add event"}
-              </button>
-              <Tooltip content="Calendars, classes and working hours">
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className={iconPill}
-                  aria-label="Calendar settings"
-                >
-                  <Settings className="size-icon" />
-                </button>
-              </Tooltip>
-            </>
+          <Segmented
+            value={view}
+            onChange={(v) => changeView(v)}
+            ariaLabel="Calendar view"
+            className="max-md:order-2"
+            options={VIEW_OPTIONS}
+          />
+          <SearchEventsButton
+            className="max-md:order-4"
+            open={Boolean(searchAnchor)}
+            onToggle={setSearchAnchor}
+            shortcutEnabled={!anyModalOpen && !editMeetingId}
+          />
+          <Button onClick={() => startCreate()} className="max-md:order-1 max-md:ml-auto">
+            <Plus className="size-icon" />
+            {timesheetCreateMode ? "Log hours" : "Add event"}
+          </Button>
         </div>
-      </header>
+      </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 gap-5 max-md:min-h-[22rem]">
           <CalendarSidebar
@@ -828,7 +780,8 @@ function CalendarScreen({ data }: { data: LoaderData }) {
             toggleHiddenCal={toggleHiddenCal}
             layers={layers}
             view={view}
-            onChangeView={changeView}
+            drawerOpen={railOpen}
+            onCloseDrawer={() => setRailOpen(false)}
             myRoles={data.myRoles}
             roleColors={roleColors}
             roleHours={roleHours}
@@ -842,15 +795,12 @@ function CalendarScreen({ data }: { data: LoaderData }) {
             onMeetWith={(userId) => openCreateModal(undefined, undefined, [userId])}
             onMeetWithGroup={(groupId) => openCreateModal(undefined, undefined, [], [groupId])}
           />
-          {/* No card around the grid — the hour rules and day rules are the
-              only structure it needs, the way Google's week view reads.
-              overflow-x-auto lets the min-w-[640px] WeekGrid scroll rather
-              than compress on narrow viewports. */}
           <section
             ref={gridSectionRef}
             aria-busy={rangeLoading}
             className={cn(
-              "flex min-w-0 flex-1 flex-col transition-opacity md:min-h-0 overflow-x-auto",
+              chrome.panel,
+              "flex min-w-0 flex-1 flex-col overflow-x-auto transition-opacity md:min-h-0",
               rangeLoading && "opacity-60",
             )}
           >
@@ -874,6 +824,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 <WeekGrid
                   fillAndScroll
                   clean
+                  cornerClassName="lg:hidden"
                   fitWidth={isMobile && view === "day"}
                   days={days}
                   timezone={data.timezone}
@@ -1006,13 +957,13 @@ function CalendarScreen({ data }: { data: LoaderData }) {
             }}
           />
         )}
-        {settingsOpen && (
+        {linkedSettingsSection && (
           <CalendarSettingsModal
             data={data}
             hiddenCals={hiddenCals}
             toggleHiddenCal={toggleHiddenCal}
-            initialSection={linkedSettingsSection ?? undefined}
-            onClose={() => setSettingsOpen(false)}
+            initialSection={linkedSettingsSection}
+            onClose={closeSettings}
           />
         )}
         {createModalOpen && (
