@@ -1,7 +1,6 @@
 import { LISTS } from "~/lib/page-trails";
-import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef } from "react";
-import { redirect, useLoaderData, useFetcher, Link } from "react-router";
+import { redirect, useLoaderData, useFetcher } from "react-router";
 import type { Route } from "./+types/portal.application";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -12,7 +11,6 @@ import type { Question } from "~/types";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { useDialog } from "~/components/ui/dialog";
 import { QuestionList } from "~/hiring/components/ApplicationAnswers";
 import {
@@ -21,10 +19,19 @@ import {
 } from "~/hiring/lib/continued-interest.server";
 import { withdrawApplication } from "~/hiring/lib/application-status.server";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
-import { useOsChrome } from "~/components/os-chrome";
+import { ApplicationHeader } from "~/components/portal/ApplicationHeader";
+import { DeadlineLine } from "~/hiring/components/ApplicationTracker";
+import { submittedEditAction } from "~/hiring/lib/tracker-stage";
+import { applicantDeadline, isDomainClosed } from "~/hiring/lib/domain-windows";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Notice } from "~/components/ui/Notice";
+import { formatDeadline } from "~/lib/display";
 
 export const handle = {
-  breadcrumbTrail: [LISTS.portalApplications, { label: "Your application" }],
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.portalApplications,
+    { label: (data as { cycleName?: string } | undefined)?.cycleName ?? "Your application" },
+  ],
 };
 
 export const meta: Route.MetaFunction = () => [{ title: "My application · DALI OS" }];
@@ -44,6 +51,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     include: {
       statusUpdates: { orderBy: { createdAt: "asc" } },
       applicationFormVersion: { select: { questions: true } },
+      applicationCycle: { select: { name: true } },
       domainApplications: {
         where: { selected: true },
         include: {
@@ -57,7 +65,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   // Need at least one Submitted update to render this page. Withdrawn is allowed
   // (and renders the withdrawn-state view); Draft alone redirects back to /portal.
-  const submittedUpdate = application?.statusUpdates.find((u: any) => u.newStatus === "Submitted");
+  const submittedUpdate = [...(application?.statusUpdates ?? [])].reverse().find((u) => u.newStatus === "Submitted");
   if (!application || !submittedUpdate) return redirect("/portal");
 
   const latestUpdate = application.statusUpdates[application.statusUpdates.length - 1];
@@ -65,6 +73,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   const withdrawnUpdate = isWithdrawn ? latestUpdate : null;
   const active = await getActiveCycleById(application.applicationCycleId);
   const canWithdraw = !!active && !isWithdrawn && hasUndecidedDomain(application.domainApplications);
+
+  const selectedIds = application.domainApplications.map((da) => da.domainId);
+  const openDomains = (active?.domains ?? []).filter((d) => !isDomainClosed(d, active!));
+  const deadline = active ? applicantDeadline(active.domains ?? [], active, selectedIds) : null;
+  const edit = submittedEditAction({
+    cycleStatus: active?.currentStatus ?? null,
+    applicationStatus: isWithdrawn ? "Withdrawn" : "Submitted",
+    hasOpenSelectedDomain: openDomains.some((d) => selectedIds.includes(d.domainId)),
+    addableDomainNames: [],
+  });
 
   const generalQuestions =
     (application.applicationFormVersion?.questions as unknown as Question[]) ?? [];
@@ -98,6 +116,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   return {
       cycleId: application.applicationCycleId,
+      cycleName: application.applicationCycle.name,
+      canEdit: edit !== null,
+      deadline: deadline?.toISOString() ?? null,
+      originalDeadline:
+        deadline && deadline.getTime() === active?.closeDate?.getTime()
+          ? (active.originalCloseDate?.toISOString() ?? null)
+          : null,
       submittedAt: submittedUpdate.createdAt.toISOString(),
       withdrawnAt: withdrawnUpdate?.createdAt.toISOString() ?? null,
       canWithdraw,
@@ -184,60 +209,10 @@ export async function action({ request }: Route.ActionArgs) {
   return Response.json({ ok: true });
 }
 
-export function formatApplicationDay(iso: string): string {
-  return formatInTimeZone(iso, APPLICATION_TZ, { year: "numeric", month: "long", day: "numeric" });
-}
-
-// ─── Domain section (collapsible) ────────────────────────────────────────────
-
-function DomainSection({
-  name,
-  questions,
-  answers,
-  continuedInterest,
-  referenceLabels,
-}: {
-  name: string;
-  questions: Question[];
-  answers: Record<string, string>;
-  continuedInterest: ContinuedInterestView | null;
-  referenceLabels: Record<string, string>;
-}) {
-  return (
-    <details className="group rounded-os-card border border-border overflow-hidden">
-      <summary className="flex items-center justify-between px-6 py-4 bg-card cursor-pointer list-none select-none">
-        <span className="text-base font-bold text-foreground">{name}</span>
-        <svg
-         className="size-icon-lg text-muted-foreground transition-transform group-open:rotate-180"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </summary>
-      <div className="px-6 py-5">
-        <QuestionList questions={questions} answers={answers} referenceLabels={referenceLabels} />
-        {continuedInterest && (
-          <div className="mt-5 border-t border-border pt-5">
-            <p className="text-sm font-bold text-foreground mb-4">Continued interest</p>
-            <QuestionList
-              questions={continuedInterest.questions}
-              answers={continuedInterest.answers}
-              referenceLabels={referenceLabels}
-            />
-          </div>
-        )}
-      </div>
-    </details>
-  );
-}
-
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function PortalApplication() {
-  const chrome = useOsChrome();
-  const { cycleId, submittedAt, withdrawnAt, canWithdraw, generalQuestions, generalAnswers, domains, referenceLabels } =
+  const { cycleId, cycleName, canEdit, deadline, originalDeadline, submittedAt, withdrawnAt, canWithdraw, generalQuestions, generalAnswers, domains, referenceLabels } =
     useLoaderData<typeof loader>();
 
   const isWithdrawn = withdrawnAt !== null;
@@ -253,9 +228,6 @@ export default function PortalApplication() {
     if (data.ok) toast.success("Application withdrawn.");
     else toast.error(data.error ?? "Couldn't withdraw your application. Try again.");
   }, [withdrawFetcher.state, withdrawFetcher.data, toast]);
-
-  const submittedDate = formatApplicationDay(submittedAt);
-  const withdrawnDate = withdrawnAt ? formatApplicationDay(withdrawnAt) : null;
 
   async function withdraw() {
     const ok = await dialog.confirm({
@@ -274,96 +246,87 @@ export default function PortalApplication() {
   }
 
   return (
-    <div>
-      {/* Header */}
-      <div className="bg-card px-6 py-10">
-        <div>
-          <Link
-            to={`/portal/hiring?cycle=${cycleId}`}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-os-accent-ink transition mb-4"
-          >
-            <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to portal
-          </Link>
-          <PageTitle>Your application</PageTitle>
-          <p className="text-sm text-muted-foreground mt-1">
-            Submitted {submittedDate}. This shows your most recently saved answers.
-          </p>
-        </div>
+    <div className="flex flex-col gap-6 px-4 py-10 sm:px-6">
+      <ApplicationHeader
+        cycleId={cycleId}
+        cycleName={cycleName}
+        tab="answers"
+        edit={canEdit ? { label: "Edit application", href: `/portal/apply/${cycleId}` } : null}
+      >
+        <span>Submitted {formatDeadline(submittedAt)}.</span>
+        {canEdit && deadline && (
+          <DeadlineLine lead="You can change it until" closeDate={deadline} originalCloseDate={originalDeadline} />
+        )}
+      </ApplicationHeader>
+
+      <div className="flex max-w-reading flex-col gap-6">
+        {withdrawnAt && (
+          <Notice>
+            <span className="font-semibold">You withdrew this application on {formatDeadline(withdrawnAt)}.</span> Your answers stay here for you to read. If you change your mind, contact the DALI team.
+          </Notice>
+        )}
+
+        <AnswerSection title="General" questions={generalQuestions} answers={generalAnswers} referenceLabels={referenceLabels} />
+        {domains.map((d) => (
+          <AnswerSection
+            key={d.id}
+            title={d.name}
+            questions={d.questions}
+            answers={d.answers}
+            referenceLabels={referenceLabels}
+            continuedInterest={d.continuedInterest}
+          />
+        ))}
+
+        {!isWithdrawn && canWithdraw && (
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card border border-border bg-card px-5 py-5">
+            <div className="min-w-0 flex-1 basis-[260px]">
+              <h2 className="text-base font-semibold text-foreground">No longer want to be considered?</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Withdrawing takes your application out of review. You can't undo it here.
+              </p>
+            </div>
+            <Button variant="secondary" tone="danger" onClick={() => void withdraw()} pending={submittingWithdraw}>
+              Withdraw application
+            </Button>
+          </section>
+        )}
       </div>
-
-      {/* Content */}
-      <div className="px-6 py-10">
-        <div className="space-y-8">
-          {/* Withdrawn notice OR withdraw action */}
-          {isWithdrawn ? (
-            <div
-              role="status"
-              className="rounded-os-card border border-border bg-muted/30 px-6 py-5 flex items-start gap-3"
-            >
-              <svg className="size-icon-lg text-muted-foreground mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <div>
-                <p className="text-sm font-semibold text-foreground">
-                  You withdrew this application on {withdrawnDate}.
-                </p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Your answers are preserved below for reference. If you change your mind, contact the DALI team.
-                </p>
-              </div>
-            </div>
-          ) : canWithdraw ? (
-            <div className="rounded-os-card border border-border px-6 py-5 flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-foreground">No longer want to be considered?</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Withdrawing removes your application from review. This cannot be undone from the portal.
-                </p>
-              </div>
-              <Button
-                variant="secondary"
-                className="shrink-0"
-                onClick={() => void withdraw()}
-                pending={submittingWithdraw}
-              >
-                Withdraw application
-              </Button>
-            </div>
-          ) : null}
-
-          {/* General questions */}
-          <div className="rounded-os-card bg-card px-6 py-5 border border-border">
-            <h2 className="text-base font-semibold text-foreground mb-5">
-              General questions
-            </h2>
-            <QuestionList questions={generalQuestions} answers={generalAnswers} referenceLabels={referenceLabels} />
-          </div>
-
-          {/* Domain sections */}
-          {domains.length > 0 && (
-            <div className="space-y-4">
-              <h2 className="text-base font-semibold text-foreground">
-                Domain questions
-              </h2>
-              {domains.map(d => (
-                <DomainSection
-                  key={d.id}
-                  name={d.name}
-                  questions={d.questions}
-                  answers={d.answers}
-                  continuedInterest={d.continuedInterest}
-                  referenceLabels={referenceLabels}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
     </div>
+  );
+}
+
+function AnswerSection({
+  title,
+  questions,
+  answers,
+  referenceLabels,
+  continuedInterest,
+}: {
+  title: string;
+  questions: Question[];
+  answers: Record<string, string>;
+  referenceLabels: Record<string, string>;
+  continuedInterest?: ContinuedInterestView | null;
+}) {
+  return (
+    <section>
+      <SectionHeading title={title} className="mb-2" />
+      <div className="rounded-os-card border border-border bg-card px-5 py-5">
+        <QuestionList questions={questions} answers={answers} referenceLabels={referenceLabels} />
+        {continuedInterest && (
+          <div className="mt-5 border-t border-border pt-5">
+            <SectionHeading level={3} title="Continued interest" className="mb-3" />
+            <QuestionList
+              questions={continuedInterest.questions}
+              answers={continuedInterest.answers}
+              referenceLabels={referenceLabels}
+             
+            />
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 

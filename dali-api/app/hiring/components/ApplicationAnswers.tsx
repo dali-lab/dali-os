@@ -65,10 +65,14 @@ export function QuestionList({ questions: allQuestions, answers, presigned = tru
     <div className="space-y-5">
       {questions.map(q => (
         <div key={q.key}>
-          <p className="text-xs font-semibold text-muted-foreground mb-1">
+          <p className="mb-1 text-xs text-muted-foreground">
             {q.data.label}
           </p>
-          <AnswerDisplay question={q} answer={answers[q.key] ?? ""} presigned={presigned} referenceLabels={referenceLabels} />
+          {answers[q.key]?.trim() ? (
+            <AnswerDisplay question={q} answer={answers[q.key]} presigned={presigned} referenceLabels={referenceLabels} />
+          ) : (
+            <p className="text-sm text-muted-foreground">No answer</p>
+          )}
         </div>
       ))}
     </div>

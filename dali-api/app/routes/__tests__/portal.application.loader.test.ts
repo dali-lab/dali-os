@@ -25,6 +25,7 @@ beforeEach(() => {
   (prisma as unknown as Record<string, unknown>).application = {
     findFirst: vi.fn().mockResolvedValue({
       applicationCycleId: "c1",
+      applicationCycle: { name: "Winter 2027" },
       answers: { project: "p1" },
       statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-12-01") }],
       applicationFormVersion: { questions: [refQ] },
@@ -60,6 +61,7 @@ describe("portal.application withdraw availability", () => {
     vi.mocked(getActiveCycleById).mockResolvedValue({ id: "c1" } as never);
     (prisma as any).application.findFirst.mockResolvedValue({
       applicationCycleId: "c1",
+      applicationCycle: { name: "Winter 2027" },
       answers: {},
       statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-12-01") }],
       applicationFormVersion: { questions: [] },

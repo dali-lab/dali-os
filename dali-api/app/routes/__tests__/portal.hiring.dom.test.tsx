@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const h = vi.hoisted(() => ({
+  menu: [] as { label: string; onSelect: () => void }[],
   data: {} as Record<string, unknown>,
   confirm: vi.fn(),
   submit: vi.fn(),
@@ -21,15 +22,22 @@ vi.mock("~/components/Confetti", () => ({ Confetti: () => null }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: h.confirm }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 vi.mock("~/hiring/lib/domain-withdraw.server", () => ({ withdrawDomainApplication: vi.fn() }));
-vi.mock("react-router", () => ({
-  Link: ({ to, children, ...rest }: { to: string; children: unknown }) =>
-    createElement("a", { href: to, ...rest }, children as never),
+vi.mock("~/components/shell/page-bar-slot", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/components/shell/page-bar-slot")>()),
+  PageBarMenuItems: ({ items }: { items: { label: string; onSelect: () => void }[] }) => {
+    h.menu = items;
+    return null;
+  },
+}));
+vi.mock("react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-router")>()),
   useLoaderData: () => h.data,
   useRevalidator: () => ({ revalidate: vi.fn() }),
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
   useFetcher: () => ({ state: "idle", data: undefined, formData: undefined, submit: h.submit }),
 }));
 
+import { MemoryRouter } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getActiveCycles } from "~/hiring/lib/cycles";
@@ -52,6 +60,7 @@ const base = {
   slotDurationMinutes: 30,
   hasApplication: true,
   applicationStatus: "Submitted",
+  submittedAt: "2026-11-20T21:10:00Z",
   hasOpenSelectedDomain: false,
   addableDomainNames: [],
   viewerTimeZone: "America/New_York",
@@ -59,7 +68,7 @@ const base = {
 
 function render(over: Record<string, unknown> = {}) {
   h.data = { ...base, ...over };
-  const html = renderToStaticMarkup(createElement(Portal));
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Portal)));
   return new DOMParser().parseFromString(html, "text/html");
 }
 
@@ -95,7 +104,7 @@ describe("portal.hiring loader", () => {
 });
 
 describe("portal.hiring page", () => {
-  it("links each submission view to the selected cycle", () => {
+  it("links the answers tab to the selected cycle", () => {
     const doc = render({ domainApplications: [da("Developer", "Pending"), da("Design", "Pending")] });
     expect(hrefs(doc)).toContain("/portal/application?cycle=c1");
     expect(hrefs(doc)).not.toContain("/portal/application");
@@ -117,9 +126,26 @@ describe("portal.hiring page", () => {
     expect(doc.body.textContent).not.toContain("Reopen application");
   });
 
-  it("opens the only domain card", () => {
-    const doc = render({ domainApplications: [da("Developer", "Pending")] });
-    expect(doc.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded")).toBe("true");
+  it("shows when it was sent and until when it can change, in Eastern time", () => {
+    const doc = render({
+      cycleStatus: "Open",
+      hasOpenSelectedDomain: true,
+      deadline: "2027-01-25T04:59:00Z",
+      domainApplications: [da("Developer", "Pending")],
+    });
+    expect(doc.querySelector("h1")?.textContent).toBe("Winter 2027");
+    expect(doc.querySelector("header")?.textContent).toMatch(/Submitted Fri, Nov 20(, 2026)?, 4:10 PM ET\. ?You can change it until Sun, Jan 24(, 2027)?, 11:59 PM ET\./);
+  });
+
+  it("has no answers tab before anything is sent, and shows each unfinished domain", () => {
+    const doc = render({
+      applicationStatus: "Draft",
+      submittedAt: null,
+      cycleStatus: "Open",
+      domainApplications: [{ ...da("Developer", "ApplicationOpen"), open: true }],
+    });
+    expect(hrefs(doc)).toEqual(["/portal/apply/c1"]);
+    expect(doc.body.textContent).toContain("Finish and submit");
   });
 
   it("picks the cycle from a select, showing the open one", () => {
@@ -142,19 +168,15 @@ describe("portal.hiring page", () => {
   });
 
   it("points elsewhere when the cycle's applications are closed", () => {
-    const doc = render({ hasApplication: false, applicationStatus: null, allDomainsClosed: true });
+    const doc = render({ hasApplication: false, applicationStatus: null, submittedAt: null, allDomainsClosed: true });
     expect(doc.body.textContent).toContain("Applications are closed");
     expect(hrefs(doc)).toEqual(["/portal/education?tab=browse", "/portal/applications"]);
   });
 
-  it("shows the edit banner's call to action as a shared button", () => {
-    const doc = render({
-      cycleStatus: "Open",
-      hasOpenSelectedDomain: true,
-      domainApplications: [da("Developer", "Pending")],
-    });
-    const cta = [...doc.querySelectorAll("a")].find((a) => a.textContent === "Edit application")!;
-    expect(cta.className).toContain("dali-btn");
+  it("offers an open domain to add once all of the applicant's own have closed", () => {
+    const doc = render({ cycleStatus: "Open", addableDomainNames: ["Design"], domainApplications: [da("Developer", "Pending")] });
+    expect(doc.body.textContent).toContain("Design is still open. You can add it to your application.");
+    expect([...doc.querySelectorAll("a")].find((a) => a.textContent === "Add Design")?.getAttribute("href")).toBe("/portal/apply/c1");
   });
 });
 
@@ -164,11 +186,8 @@ describe("portal.hiring per-domain withdraw", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const root = createRoot(host);
-    await act(async () => root.render(createElement(Portal)));
-    const header = [...host.querySelectorAll("button[aria-expanded]")].find((b) => b.textContent?.startsWith("Developer"))!;
-    if (header.getAttribute("aria-expanded") === "false") await act(async () => (header as HTMLButtonElement).click());
-    const button = [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
-    await act(async () => button.click());
+    await act(async () => root.render(createElement(MemoryRouter, null, createElement(Portal))));
+    await act(async () => h.menu.find((row) => row.label === label)!.onSelect());
     await act(async () => root.unmount());
     host.remove();
   }
@@ -202,8 +221,10 @@ describe("portal.hiring per-domain withdraw", () => {
   });
 
   it("offers no withdraw once a decision is out", () => {
-    const doc = render({ domainApplications: [da("Developer", "Rejected")] });
-    expect(doc.body.textContent).not.toContain("Withdraw from");
+    render({ domainApplications: [da("Developer", "Rejected"), da("Design", "Pending")] });
+    expect(h.menu.map((row) => row.label)).toEqual(["Withdraw from Design"]);
+    render({ cycleStatus: "Completed", domainApplications: [da("Design", "Pending")] });
+    expect(h.menu).toEqual([]);
   });
 });
 

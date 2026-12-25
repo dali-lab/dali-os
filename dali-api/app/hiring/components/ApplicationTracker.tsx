@@ -1,25 +1,20 @@
-import { formatDateShort } from "~/lib/display";
+import { formatDateShort, formatDeadline } from "~/lib/display";
 import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect } from "react";
+import { Check, Video } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
 import { Link } from "react-router";
 import type { DomainApplicationStatus } from "~/types";
 import { InterviewSlotPicker } from "~/hiring/components/InterviewSlotPicker";
 import { formatInterviewDate, formatInterviewTimeRangeDual } from "~/hiring/lib/interview-time";
-import { APPLICATION_TZ, formatInstantWithZoneLabel } from "~/lib/timezone";
 import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
+import { applicantStatus, applicationSteps } from "~/hiring/lib/applicant-status";
+import { ApplicationSteps } from "~/hiring/components/ApplicationSteps";
 import { useDialog } from "~/components/ui/dialog";
 import { useInterviewSlots } from "~/hiring/components/useInterviewSlots";
 import { InterviewSlotsNotice } from "~/hiring/components/InterviewSlotsNotice";
 import { useToast } from "~/components/ui/toast";
-
-// The applicant's per-domain tracker: a card per domain application with its
-// stage pill and the view for that stage (review, interview booking and
-// rescheduling, decision). Shared by the student tracker (/portal/hiring) and
-// the member portals (/fellowship, /core/apply). Data comes from
-// loadApplicationTracker in ~/hiring/lib/application-tracker.server.
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -28,11 +23,18 @@ export interface DomainAppData {
   domainName: string;
   domainId: string;
   inferredStatus: DomainApplicationStatus;
-  /** This domain's application window has closed. Undefined where the caller doesn't track it. */
+  /** The cycle and this domain still take changes. */
+  open?: boolean;
   closed?: boolean;
   /** Effective close (own override or the cycle's), ISO. */
   closeDate?: string | null;
   submittedAt?: string | null;
+  /** What still keeps an unsent domain from being sent. */
+  missing?: string | null;
+  hasInterviews?: boolean;
+  invitedAt?: string | null;
+  interviewedAt?: string | null;
+  decidedAt?: string | null;
   feedbackRequest?: { requestedAt: string; answeredAt: string | null } | null;
   interview: { id: string; startTime: string; endTime: string; status: string; rescheduleBy: string; cancelBy: string; room?: { name: string } | null; zoomJoinUrl?: string | null; videoUrl?: string | null } | null;
 }
@@ -75,22 +77,8 @@ function formatInterviewLocation(room?: { name: string } | null): string {
   return room ? `${room.name}, DALI Lab` : "Online";
 }
 
-// "Nov 13" — the per-domain close date shown next to "Not submitted". Pinned
-// to APPLICATION_TZ (not the viewer's zone) since a close date is a calendar
-// day in the lab's own timezone, same as the apply page's per-domain pills.
-function formatShortDate(iso: string): string {
-  return formatDateShort(iso);
-}
-
-export function formatDeadline(iso: string, timeZone: string): string {
-  // In the applicant's own zone (viewerTimeZone resolves to ET when unset), with
-  // time + zone abbreviation. Date-only in a hardcoded ET showed the wrong day
-  // for applicants far from ET (11:59 PM ET is the next calendar day in Tokyo).
-  return formatInstantWithZoneLabel(iso, timeZone);
-}
-
-function formatRemaining(iso: string): { label: string; tone: "urgent" | "warn" | "ok" } | null {
-  const ms = new Date(iso).getTime() - Date.now();
+function formatRemaining(iso: string, now: number): { label: string; tone: "urgent" | "warn" | "ok" } | null {
+  const ms = new Date(iso).getTime() - now;
   if (ms <= 0) return null;
   if (ms > 7 * 86_400_000) return null;
   const days = Math.floor(ms / 86_400_000);
@@ -102,238 +90,47 @@ function formatRemaining(iso: string): { label: string; tone: "urgent" | "warn" 
   return { label: `Closes in ${mins} minute${mins === 1 ? "" : "s"}`, tone: "urgent" };
 }
 
-// The countdown/extension state renders after hydration (it reads Date.now());
-// the deadline label is formatted in the applicant's timezone (viewerTimeZone).
+/** The deadline inside a sentence, with what it was moved from and how long is left. */
 export function DeadlineLine({
+  lead,
   closeDate,
   originalCloseDate,
-  timeZone,
 }: {
+  lead: string;
   closeDate: string;
   originalCloseDate?: string | null;
-  timeZone: string;
 }) {
-  const [label, setLabel] = useState<string>("");
-  const [originalLabel, setOriginalLabel] = useState<string>("");
-  const [remaining, setRemaining] = useState<{ label: string; tone: "urgent" | "warn" | "ok" } | null>(null);
-  // True whenever an extension is configured and the new close hasn't
-  // passed — covers both the pre-original-close window (so applicants don't
-  // see the deadline jump silently) and the post-original-close window.
-  // Only true on the client to avoid SSR/CSR mismatch on the strikethrough.
-  const [showExtension, setShowExtension] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    setLabel(formatDeadline(closeDate, timeZone));
-    setOriginalLabel(originalCloseDate ? formatDeadline(originalCloseDate, timeZone) : "");
-    const tick = () => {
-      setRemaining(formatRemaining(closeDate));
-      if (originalCloseDate) {
-        const orig = new Date(originalCloseDate).getTime();
-        const close = new Date(closeDate).getTime();
-        const now = Date.now();
-        setShowExtension(orig < close && now < close);
-      } else {
-        setShowExtension(false);
-      }
-    };
+    const tick = () => setNow(Date.now());
     tick();
     const id = setInterval(tick, 60_000);
     return () => clearInterval(id);
-  }, [closeDate, originalCloseDate, timeZone]);
-  if (!label) return null;
-  const toneStyles: Record<"urgent" | "warn" | "ok", string> = {
-    urgent: "text-destructive",
-    warn: "text-os-amber",
-    ok: "text-muted-foreground",
-  };
+  }, []);
+  const extended =
+    now !== null &&
+    !!originalCloseDate &&
+    new Date(originalCloseDate) < new Date(closeDate) &&
+    now < new Date(closeDate).getTime();
+  const remaining = now === null ? null : formatRemaining(closeDate, now);
   return (
-    <div className={`text-sm mt-2 flex items-center gap-2 flex-wrap ${remaining ? toneStyles[remaining.tone] : "text-muted-foreground"}`}>
+    <>
       <span>
-        Applications close on{" "}
-        {showExtension && originalLabel ? (
+        {lead}{" "}
+        {extended && (
           <>
-            <span className="line-through text-os-muted mr-1">{originalLabel}</span>
-            <span className="font-semibold">{label}</span>
+            <s className="text-os-muted">{formatDeadline(originalCloseDate!)}</s>{" "}
           </>
-        ) : (
-          label
         )}
+        <span className={extended ? "font-semibold text-foreground" : undefined}>{formatDeadline(closeDate)}</span>.
       </span>
-      {showExtension && <Pill dot="waiting">Deadline extended</Pill>}
+      {extended && <Pill dot="waiting">Deadline extended</Pill>}
       {remaining && (
-        <Pill
-          dot={
-            remaining.tone === "urgent" ? "stopped" : remaining.tone === "warn" ? "waiting" : "active"
-          }
-        >
+        <Pill dot={remaining.tone === "urgent" ? "stopped" : remaining.tone === "warn" ? "waiting" : "active"}>
           {remaining.label}
         </Pill>
       )}
-    </div>
-  );
-}
-
-// ─── Shared UI ───────────────────────────────────────────────────────────────
-
-const cardBg = "bg-card";
-
-function PulsingDot({ color }: { color: string }) {
-  return <span className={`w-2 h-2 rounded-full ${color} animate-pulse`} />;
-}
-
-export function StageIndicator({ stage }: { stage: DomainApplicationStatus }) {
-  const status = HIRING_STATUS[stage];
-  if (!status) return null;
-  return (
-    <Pill dot={status.dot}>
-      {status.label}
-    </Pill>
-  );
-}
-
-// ─── Stage Views ─────────────────────────────────────────────────────────────
-
-export function ApplicationOpenView({ cycleName, applyHref }: { cycleName: string; applyHref: string }) {
-  return (
-    <div className="max-w-reading mx-auto text-center py-16">
-      <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-        <svg className="size-icon-xl text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-      </div>
-      <h2 className="text-2xl font-bold text-foreground mb-3">Applications are open</h2>
-      <p className="text-muted-foreground mb-8 leading-relaxed">
-        The {cycleName} cycle is accepting applications.
-      </p>
-      <Link to={applyHref} className={buttonClasses("primary")}>
-        Start application
-      </Link>
-    </div>
-  );
-}
-
-export function ApplicationDraftView({ cycleName, applyHref }: { cycleName: string; applyHref: string }) {
-  return (
-    <div className="max-w-reading mx-auto text-center py-16">
-      <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-        <svg className="size-icon-xl text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-      </div>
-      <h2 className="text-2xl font-bold text-foreground mb-3">Application in progress</h2>
-      <p className="text-muted-foreground mb-8 leading-relaxed">
-        You have a draft application for {cycleName}. Submit it before the deadline to be considered.
-      </p>
-      <Link to={applyHref} className={buttonClasses("primary")}>
-        Continue application
-      </Link>
-    </div>
-  );
-}
-
-export function NotSubmittedView({
-  applyHref,
-  closed,
-  closeDate,
-}: {
-  applyHref: string;
-  closed: boolean;
-  closeDate?: string | null;
-}) {
-  const closeLabel = closeDate ? formatShortDate(closeDate) : null;
-  return (
-    <div className="max-w-reading mx-auto py-12 text-center">
-      <h2 className="text-2xl font-bold text-foreground mb-3">
-        {closed ? "Not submitted" : "Not submitted yet"}
-      </h2>
-      <p className="text-muted-foreground leading-relaxed mb-6">
-        {closed
-          ? `This domain's window closed${closeLabel ? ` ${closeLabel}` : ""}. It wasn't submitted.`
-          : `You haven't submitted for this domain yet${closeLabel ? `. It closes ${closeLabel}` : ""}.`}
-      </p>
-      {!closed && (
-        <Link to={applyHref} className={buttonClasses("primary")}>
-          Edit application
-        </Link>
-      )}
-    </div>
-  );
-}
-
-export function WithdrawnView({
-  cycleName,
-  domainName,
-  submissionHref,
-  reopenHref,
-}: {
-  cycleName: string;
-  domainName?: string;
-  submissionHref?: string;
-  reopenHref?: string;
-}) {
-  return (
-    <div className="max-w-reading mx-auto py-12">
-      <div className="text-center mb-6">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-muted flex items-center justify-center">
-          <svg className="size-icon-xl text-os-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold text-foreground mb-3">Application withdrawn</h2>
-        <p className="text-muted-foreground leading-relaxed">
-          {domainName
-            ? `You withdrew from ${domainName}.`
-            : `You withdrew your application for ${cycleName}.`}{" "}
-          If you change your mind, contact the DALI team.
-        </p>
-        {reopenHref && (
-          <div className="mt-6">
-            <Link to={reopenHref} className={buttonClasses("primary")}>
-              Reopen application
-            </Link>
-          </div>
-        )}
-        {submissionHref && (
-          <div className="mt-4">
-            <Link to={submissionHref} className="text-sm text-os-accent-ink hover:underline">
-              View your submission →
-            </Link>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function PendingView() {
-  return (
-    <div className="max-w-reading mx-auto py-12">
-      <div className="text-center mb-10">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-amber/15 flex items-center justify-center">
-          <svg className="size-icon-xl text-os-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold text-foreground mb-3">Application pending review</h2>
-        <p className="text-muted-foreground leading-relaxed">
-          Your application is being reviewed by the DALI team. We'll update you here once a decision has been made.
-        </p>
-        <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border text-sm text-muted-foreground">
-          <PulsingDot color="bg-os-amber" />
-          Pending
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function PlacedElsewhereView({ domainName }: { domainName: string }) {
-  return (
-    <div className="max-w-reading mx-auto py-12 text-center">
-      <h2 className="text-2xl font-bold text-foreground mb-3">Placed in another domain</h2>
-      <p className="text-muted-foreground leading-relaxed">
-        You were accepted to another domain this cycle, so your {domainName} application is closed.
-      </p>
-    </div>
+    </>
   );
 }
 
@@ -378,42 +175,26 @@ export function RejectedView({
   }
 
   return (
-    <div className="max-w-reading mx-auto py-12">
-      <div className="text-center mb-10">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-muted flex items-center justify-center">
-          <svg className="size-icon-xl text-os-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold text-foreground mb-3">Thank you for applying</h2>
-        <p className="text-muted-foreground leading-relaxed max-w-lg mx-auto">
-          We won't be moving your {domainName} application forward for {cycleName}.
-        </p>
-      </div>
-
-      <div className={`px-6 py-5 rounded-os-card ${cardBg}`}>
-        <h3 className="text-sm font-semibold text-foreground mb-2">
-          Want to know more?
-        </h3>
-        <p className="text-sm text-muted-foreground mb-4">
-          You can request feedback on your application for this role. A member of the DALI team will reply by email.
+    <div className="space-y-3 text-sm">
+      <p className="text-foreground">
+        Thank you for applying. We won't be moving your {domainName} application forward for {cycleName}.
+      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 basis-[280px] text-muted-foreground">
+          You can ask for feedback on this application. Someone from the DALI team replies by email.
         </p>
         {answeredAt ? (
-          <p className="flex items-center gap-2 text-sm text-os-green font-medium">
-            <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
+          <p className="flex items-center gap-2 font-medium text-foreground">
+            <Check className="size-icon-sm shrink-0 text-os-green" aria-hidden />
             Answered on {formatDay(answeredAt)}. Check your email for the reply.
           </p>
         ) : requestedAt ? (
-          <p className="flex items-center gap-2 text-sm text-os-green font-medium">
-            <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
+          <p className="flex items-center gap-2 font-medium text-foreground">
+            <Check className="size-icon-sm shrink-0 text-os-green" aria-hidden />
             Feedback requested on {formatDay(requestedAt)}
           </p>
         ) : (
-          <Button variant="secondary" onClick={requestFeedback} pending={submitting}>
+          <Button variant="secondary" size="sm" onClick={requestFeedback} pending={submitting}>
             Request feedback
           </Button>
         )}
@@ -471,18 +252,10 @@ export function InvitedToInterviewView({
   }
 
   return (
-    <div className="max-w-reading mx-auto py-12">
-      <div className="text-center mb-10">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-          <svg className="size-icon-xl text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold text-foreground mb-3">You're invited to interview</h2>
-        <p className="text-muted-foreground leading-relaxed">
-          The DALI team would like to interview you for <span className="font-medium text-foreground">{domainApp.domainName}</span>. Pick a time below.
-        </p>
-      </div>
+    <div>
+      <p className="mb-4 text-sm text-foreground">
+        Pick a time for your {domainApp.domainName} interview. All times are Eastern.
+      </p>
 
       {error && (
         <Notice tone="danger" className="mb-6">
@@ -498,7 +271,7 @@ export function InvitedToInterviewView({
         />
       ) : (
         <>
-          <div className="mb-8">
+          <div className="mb-4">
             <InterviewSlotPicker
               groups={grouped}
               variant="selectable"
@@ -518,7 +291,7 @@ export function InvitedToInterviewView({
       )}
 
       {available.mode === "in-person" && (
-        <p className="text-sm text-muted-foreground mt-6">
+        <p className="text-sm text-muted-foreground mt-4">
           Can't attend in person?{" "}
           <a href={`mailto:${APPLICATIONS_FROM_EMAIL}`} className="underline text-foreground hover:text-os-accent-ink">
             Email {APPLICATIONS_FROM_EMAIL}
@@ -527,7 +300,7 @@ export function InvitedToInterviewView({
         </p>
       )}
       {available.mode === "online" && (
-        <p className="text-sm text-muted-foreground mt-6">
+        <p className="text-sm text-muted-foreground mt-4">
           This interview is online. You'll get a meeting link once you book.
         </p>
       )}
@@ -636,9 +409,8 @@ export function InterviewScheduledView({
   if (rescheduling) {
     const grouped = groupSlotsByDate(rescheduleSlots);
     return (
-      <div className="max-w-reading mx-auto py-12">
-        <h2 className="text-lg font-bold text-foreground mb-2">Reschedule interview</h2>
-        <p className="text-sm text-muted-foreground mb-6">
+      <div>
+        <p className="text-sm text-muted-foreground mb-4">
           Currently scheduled: <strong>{slot.date}, {slot.time}</strong> ({formatInterviewLocation(interview.room)}). Choose a new time.
         </p>
 
@@ -656,7 +428,7 @@ export function InterviewScheduledView({
           />
         ) : (
           <>
-            <div className="mb-8">
+            <div className="mb-4">
               <InterviewSlotPicker
                 groups={grouped}
                 variant="selectable"
@@ -682,48 +454,36 @@ export function InterviewScheduledView({
     );
   }
 
+  const meetingLink = interview.room ? null : (interview.videoUrl ?? interview.zoomJoinUrl ?? null);
+
   return (
-    <div className="max-w-reading mx-auto py-12">
-      <div className="text-center mb-10">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-          <svg className="size-icon-xl text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold text-foreground mb-3">Interview confirmed</h2>
-        <p className="text-muted-foreground leading-relaxed">
-          You're all set for your <span className="font-medium text-foreground">{domainApp.domainName}</span> interview.
-        </p>
-      </div>
-
-      <div className={`px-6 py-6 rounded-os-card ${cardBg} mb-6`}>
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <span className="text-xs text-muted-foreground font-semibold">Date and time</span>
-            <p className="text-lg font-bold text-foreground mt-1">{slot.date}</p>
-            <p className="text-sm text-foreground">{slot.time}</p>
-          </div>
-          <Pill dot="queued">Scheduled</Pill>
-        </div>
-        <div className="pt-4 border-t border-border">
-          <span className="text-xs text-muted-foreground font-semibold">Location</span>
-          <p className="text-sm text-foreground mt-1">{formatInterviewLocation(interview.room)}</p>
-        </div>
-        {!interview.room && (interview.videoUrl || interview.zoomJoinUrl) && (
-          <div className="pt-4 border-t border-border">
-            <span className="text-xs text-muted-foreground font-semibold">Meeting link</span>
-            <a href={interview.videoUrl ?? interview.zoomJoinUrl ?? undefined} target="_blank" rel="noopener noreferrer"
-               className="flex items-center gap-1.5 text-sm text-os-accent-ink hover:underline mt-1">
-              <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-              Join meeting
-            </a>
-          </div>
+    <div className="text-sm">
+      <dl className="mb-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2">
+        <dt className="text-muted-foreground">When</dt>
+        <dd className="text-foreground">
+          <span className="font-semibold">{slot.date}</span>, {slot.time}
+        </dd>
+        <dt className="text-muted-foreground">Where</dt>
+        <dd className="text-foreground">{formatInterviewLocation(interview.room)}</dd>
+        {meetingLink && (
+          <>
+            <dt className="text-muted-foreground">Meeting link</dt>
+            <dd>
+              <a
+                href={meetingLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-os-accent-ink hover:underline"
+              >
+                <Video className="size-icon-sm" aria-hidden />
+                Join meeting
+              </a>
+            </dd>
+          </>
         )}
-      </div>
+      </dl>
 
-      <p className="text-sm text-muted-foreground mb-4">A calendar invite has been sent to your Dartmouth email.</p>
+      <p className="mb-4 text-muted-foreground">A calendar invite has been sent to your Dartmouth email.</p>
 
       {started && (
         <p className="text-sm text-muted-foreground mb-4">
@@ -738,12 +498,12 @@ export function InterviewScheduledView({
       {now !== null && !started && (
         <div className="flex flex-wrap items-center gap-3">
           {canReschedule && (
-            <Button variant="secondary" onClick={() => setRescheduling(true)}>
+            <Button variant="secondary" size="sm" onClick={() => setRescheduling(true)}>
               Reschedule
             </Button>
           )}
           {canCancel && (
-            <Button variant="ghost" tone="danger" onClick={() => void handleCancel()} pending={cancelling}>
+            <Button variant="secondary" size="sm" tone="danger" onClick={() => void handleCancel()} pending={cancelling}>
               {`Cancel and withdraw from ${domainApp.domainName}`}
             </Button>
           )}
@@ -761,77 +521,6 @@ export function InterviewScheduledView({
   );
 }
 
-export function PostInterviewPendingView() {
-  return (
-    <div className="max-w-reading mx-auto py-12 text-center">
-      <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-accent-ink/15 flex items-center justify-center">
-        <svg className="size-icon-xl text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-        </svg>
-      </div>
-      <h2 className="text-2xl font-bold text-foreground mb-3">Interview complete</h2>
-      <p className="text-muted-foreground leading-relaxed mb-4">
-        Thanks for interviewing with us. The team is reviewing all candidates and will share a final decision soon.
-      </p>
-      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border text-sm text-muted-foreground">
-        <PulsingDot color="bg-os-accent" />
-        Decision pending
-      </div>
-    </div>
-  );
-}
-
-export function AcceptedView({
-  domainName,
-  cycleName,
-  forMembers = false,
-}: {
-  domainName: string;
-  cycleName: string;
-  forMembers?: boolean;
-}) {
-  return (
-    <div className="max-w-reading mx-auto py-12 text-center">
-      <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-        <svg className="size-icon-xl text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      </div>
-      <h2 className="text-3xl font-bold text-foreground mb-3">Congratulations</h2>
-      <p className="text-muted-foreground leading-relaxed text-lg">
-        You're accepted to {domainName} for {cycleName}.
-        {!forMembers && " We'll email you about onboarding next."}
-      </p>
-    </div>
-  );
-}
-
-export function WaitlistedView({ domainName, cycleName }: { domainName: string; cycleName: string }) {
-  return (
-    <div className="max-w-reading mx-auto py-12">
-      <div className="text-center mb-10">
-        <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-amber/15 flex items-center justify-center">
-          <svg className="size-icon-xl text-os-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <h2 className="text-2xl font-bold text-foreground mb-3">You're on the waitlist</h2>
-        <p className="text-muted-foreground leading-relaxed max-w-lg mx-auto">
-          Your {domainName} application is on the waitlist for {cycleName}.
-        </p>
-      </div>
-
-      <div className={`px-6 py-5 rounded-os-card ${cardBg}`}>
-        <h3 className="text-sm font-semibold text-foreground mb-3">What this means</h3>
-        <p className="text-sm text-muted-foreground">
-          If a spot opens, we'll contact you by email. You don't need to do anything.
-        </p>
-      </div>
-    </div>
-  );
-}
-
 // ─── Per-Domain Card ────────────────────────────────────────────────────────
 
 export function DomainApplicationCard({
@@ -841,110 +530,115 @@ export function DomainApplicationCard({
   slotDurationMinutes,
   viewerTimeZone,
   onRevalidate,
-  submissionHref,
   applyHref,
-  forMembers,
-  defaultExpanded = false,
-  onWithdraw,
-  withdrawing = false,
+  forMembers = false,
 }: {
   da: DomainAppData;
   cycleId: string;
   cycleName: string;
-  submissionHref?: string;
   applyHref?: string;
   forMembers?: boolean;
-  defaultExpanded?: boolean;
-  onWithdraw?: () => void;
-  withdrawing?: boolean;
   slotDurationMinutes: number;
   viewerTimeZone: string;
   onRevalidate: () => void;
 }) {
   const stage = da.inferredStatus;
-  const notSubmitted = stage === "ApplicationOpen";
-  const needsAction = stage === "InvitedToInterview" || (notSubmitted && !da.closed);
-  const [isExpanded, setIsExpanded] = useState(defaultExpanded || needsAction);
-  const closeLabel = da.closeDate ? formatShortDate(da.closeDate) : null;
-  const resolvedApplyHref = applyHref ?? `/portal/apply/${cycleId}`;
+  const open = da.open ?? !da.closed;
+  const status = applicantStatus(stage, open);
+  const [picking, setPicking] = useState(false);
+  const steps = applicationSteps({
+    status: stage,
+    open,
+    closeDate: da.closeDate,
+    submittedAt: da.submittedAt,
+    missing: da.missing,
+    hasInterviews: da.hasInterviews ?? true,
+    invitedAt: da.invitedAt,
+    interviewAt: da.interview?.startTime ?? da.interviewedAt,
+    decidedAt: da.decidedAt,
+    emailsUpdates: !forMembers,
+  });
+
+  const action =
+    stage === "ApplicationOpen" && open ? (
+      <Link to={applyHref ?? `/portal/apply/${cycleId}`} className={buttonClasses("primary", "md", "w-full sm:w-auto")}>
+        Finish and submit
+      </Link>
+    ) : stage === "InvitedToInterview" ? (
+      <Button className="w-full sm:w-auto" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+        {picking ? "Close interview times" : "Pick an interview time"}
+      </Button>
+    ) : null;
+
+  const detail =
+    stage === "InvitedToInterview" ? (
+      picking && (
+        <InvitedToInterviewView domainApp={da} cycleId={cycleId} cycleName={cycleName} viewerTimeZone={viewerTimeZone} onBooked={onRevalidate} />
+      )
+    ) : stage === "InterviewScheduled" ? (
+      <InterviewScheduledView
+        domainApp={da}
+        cycleId={cycleId}
+        cycleName={cycleName}
+        slotDurationMinutes={slotDurationMinutes}
+        viewerTimeZone={viewerTimeZone}
+        onCancelled={onRevalidate}
+        onRescheduled={onRevalidate}
+      />
+    ) : stage === "Rejected" ? (
+      <RejectedView
+        domainName={da.domainName}
+        cycleName={cycleName}
+        domainApplicationId={da.id}
+        feedbackRequest={da.feedbackRequest}
+        viewerTimeZone={viewerTimeZone}
+      />
+    ) : (
+      <StageMessage stage={stage} open={open} da={da} cycleName={cycleName} forMembers={forMembers} />
+    );
 
   return (
-    <div className="rounded-os-card border border-border overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setIsExpanded(!isExpanded)}
-        aria-expanded={isExpanded}
-        className="w-full bg-card px-6 py-4 flex items-center justify-between cursor-pointer"
-      >
-        <h3 className="text-base font-bold text-foreground">{da.domainName}</h3>
-        <div className="flex items-center gap-3">
-          {notSubmitted ? (
-            <span className="text-xs font-medium text-muted-foreground">
-              Not submitted{closeLabel ? ` · ${da.closed ? "closed" : "closes"} ${closeLabel}` : ""}
-            </span>
-          ) : (
-            <StageIndicator stage={stage} />
-          )}
-          <svg
-            className={`size-icon-lg text-muted-foreground transition-transform duration-open ${isExpanded ? "rotate-180" : ""}`}
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
-      </button>
-      {isExpanded && (
-        <div className="px-2">
-          {stage === "ApplicationOpen" && (
-            <NotSubmittedView applyHref={resolvedApplyHref} closed={!!da.closed} closeDate={da.closeDate} />
-          )}
-          {stage === "Pending" && (
-            <>
-              <PendingView />
-              {onWithdraw && (
-                <div className="flex justify-center pb-8">
-                  <Button variant="ghost" tone="danger" onClick={onWithdraw} pending={withdrawing}>
-                    {`Withdraw from ${da.domainName}`}
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-          {stage === "Rejected" && (
-            <RejectedView
-              domainName={da.domainName}
-              cycleName={cycleName}
-              domainApplicationId={da.id}
-              feedbackRequest={da.feedbackRequest}
-              viewerTimeZone={viewerTimeZone}
-            />
-          )}
-          {stage === "InvitedToInterview" && (
-            <InvitedToInterviewView domainApp={da} cycleId={cycleId} cycleName={cycleName} viewerTimeZone={viewerTimeZone} onBooked={onRevalidate} />
-          )}
-          {stage === "InterviewScheduled" && (
-            <InterviewScheduledView
-              domainApp={da}
-              cycleId={cycleId}
-              cycleName={cycleName}
-              slotDurationMinutes={slotDurationMinutes}
-              viewerTimeZone={viewerTimeZone}
-              onCancelled={onRevalidate}
-              onRescheduled={onRevalidate}
-            />
-          )}
-          {stage === "Withdrawn" && (
-            <WithdrawnView cycleName={cycleName} domainName={da.domainName} submissionHref={submissionHref} />
-          )}
-          {stage === "PostInterviewPending" && <PostInterviewPendingView />}
-          {stage === "Accepted" && <AcceptedView domainName={da.domainName} cycleName={cycleName} forMembers={forMembers} />}
-          {stage === "Waitlisted" && <WaitlistedView domainName={da.domainName} cycleName={cycleName} />}
-          {stage === "AcceptedElsewhere" && <PlacedElsewhereView domainName={da.domainName} />}
+    <section
+      aria-label={da.domainName}
+      className="grid grid-cols-1 gap-4 rounded-os-card border border-border bg-card px-5 py-5 sm:grid-cols-[minmax(0,1fr)_auto]"
+    >
+      <div className="flex min-h-[28px] min-w-0 items-center justify-between gap-2.5 sm:justify-start">
+        <h2 className="min-w-0 truncate text-base font-semibold text-foreground">{da.domainName}</h2>
+        <Pill dot={status.dot}>{status.label}</Pill>
+      </div>
+      {steps && (
+        <div className="sm:col-span-2 sm:row-start-2">
+          <ApplicationSteps steps={steps} label={`${da.domainName} progress`} />
         </div>
       )}
-    </div>
+      {action && <div className="sm:col-start-2 sm:row-start-1">{action}</div>}
+      {detail && <div className="sm:col-span-2">{detail}</div>}
+    </section>
   );
 }
 
+function StageMessage({
+  stage,
+  open,
+  da,
+  cycleName,
+  forMembers,
+}: {
+  stage: DomainApplicationStatus;
+  open: boolean;
+  da: DomainAppData;
+  cycleName: string;
+  forMembers: boolean;
+}) {
+  const text = {
+    ApplicationOpen: open
+      ? null
+      : `${da.domainName} closed${da.closeDate ? ` ${formatDateShort(da.closeDate)}` : ""} and wasn't submitted.`,
+    PostInterviewPending: "Thanks for interviewing with us. The team is reviewing everyone and will share a decision.",
+    Accepted: `Congratulations! You're accepted to ${da.domainName} for ${cycleName}.${forMembers ? "" : " We'll email you about onboarding next."}`,
+    Waitlisted: `Your ${da.domainName} application is on the waitlist for ${cycleName}. If a spot opens, we'll contact you by email. You don't need to do anything.`,
+    AcceptedElsewhere: `You were accepted to another domain this cycle, so your ${da.domainName} application is closed.`,
+    Withdrawn: `You withdrew from ${da.domainName}. If you change your mind, contact the DALI team.`,
+  }[stage as string];
+  return text ? <p className="text-sm text-foreground">{text}</p> : null;
+}

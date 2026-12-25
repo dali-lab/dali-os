@@ -173,8 +173,7 @@ describe("QuestionList — review-mode rendering of every question type", () => 
     expect(html).toContain("2026");
     expect(html).toContain("https://github.com/carol/x");
     expect(html).toContain("Resume.pdf");
-    // The unanswered question shows the em-dash placeholder
-    expect(html).toContain("—");
+    expect(html).toContain("No answer");
     // File answer in review mode does NOT render a download link to the raw key.
     expect(html).not.toContain('href="applications/resume/abc-Resume.pdf"');
   });

@@ -17,8 +17,7 @@ import { domainRemoval } from "~/components/portal/apply/domain-removal";
 import { SectionNavMobile, SectionNavDesktop, BackToTopButton } from "~/components/portal/apply/SectionNav";
 import { getDomainColor, formatShortDate, computeRequiredProgress, buildSections, visibleGeneralParts, type DomainShape, type ContinuedProgress } from "~/hiring/lib/apply-sections";
 import type { WaitlistedApplicationOption } from "~/hiring/lib/continued-interest.server";
-import { formatDeadline } from "~/hiring/components/ApplicationTracker";
-import { APPLICATION_TZ } from "~/lib/timezone";
+import { formatDeadline } from "~/lib/display";
 import { Tooltip } from "~/components/ui/floating";
 import type { SubmissionCheckResult } from "~/lib/submission-check";
 import type { WordCountViolation } from "~/lib/word-count";
@@ -578,7 +577,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       <div className="text-sm text-muted-foreground mb-6">
         <p>
           Your deadline:{" "}
-          <span className="font-medium text-foreground">{formatDeadline(deadline, APPLICATION_TZ)}</span>
+          <span className="font-medium text-foreground">{formatDeadline(deadline)}</span>
         </p>
         {showPerDomain && (
           <ul className="mt-1 space-y-0.5">
@@ -586,7 +585,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
               .filter(d => d.closeDate)
               .map(d => (
                 <li key={d.id}>
-                  {d.name} {d.closed ? "closed" : "closes"} {formatDeadline(d.closeDate!, APPLICATION_TZ)}
+                  {d.name} {d.closed ? "closed" : "closes"} {formatDeadline(d.closeDate!)}
                 </li>
               ))}
           </ul>
