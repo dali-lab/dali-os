@@ -88,7 +88,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
   return [
     {
       title: a
-        ? `${a.title} · Partner Applications · DALI OS`
+        ? `${a.title} · Partner applications · DALI OS`
         : "Partner Application · DALI OS",
     },
   ];
@@ -905,21 +905,15 @@ export default function PartnerApplicationDetail() {
   // so each heavy section gets full width. Overview (activity feed + key
   // details) is the default, front-and-center, like every CRM record page.
   const activityFeed = (
-    <section className="rounded-os-card border border-border bg-card">
-      <header className="border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold text-foreground">Activity</h2>
-      </header>
-      <div className="p-4">
-        <ActivityTab
-          applicationId={application.id}
-          activities={activities}
-          actorNames={actorNames}
-          emailThreads={emailThreads}
-          canEdit={canEdit}
-          onChanged={refresh}
-        />
-      </div>
-    </section>
+    <ActivityTab
+      card
+      applicationId={application.id}
+      activities={activities}
+      actorNames={actorNames}
+      emailThreads={emailThreads}
+      canEdit={canEdit}
+      onChanged={refresh}
+    />
   );
 
   const propertyRail = (

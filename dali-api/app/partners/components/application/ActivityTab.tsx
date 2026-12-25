@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { Link } from "react-router";
-import { Mail } from "lucide-react";
+import { Mail, Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { relativeTime } from "~/lib/relative-time";
@@ -25,6 +25,7 @@ export function ActivityTab({
   canEdit,
   limit,
   viewAllHref,
+  card = false,
   onChanged,
 }: {
   applicationId: string;
@@ -36,9 +37,12 @@ export function ActivityTab({
   limit?: number;
   /** Shown as a "View all" link when `limit` trims the list. */
   viewAllHref?: string;
+  /** Draws the titled card the organization and contact pages use, with the note box behind Add note. */
+  card?: boolean;
   onChanged: () => void;
 }) {
   const [note, setNote] = useState("");
+  const [composing, setComposing] = useState(false);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,10 +61,31 @@ export function ActivityTab({
       return;
     }
     setNote("");
+    setComposing(false);
     onChanged();
   }
 
-  return (
+  const composer = canEdit && (
+    <div className="flex flex-col gap-2">
+      <MentionTextInput
+        multiline
+        value={note}
+        onChange={setNote}
+        rows={2}
+        maxLength={NOTE_MAX}
+        placeholder="Add an internal note, @ to mention someone…"
+        className="w-full resize-y rounded-xl border px-3 py-2.5 text-sm text-foreground focus:border-os-accent-ink focus:outline-none"
+      />
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      <div className="flex justify-end">
+        <Button pending={posting} variant={card ? "primary" : "secondary"} onClick={() => void postNote()} disabled={!note.trim() || posting}>
+          Add note
+        </Button>
+      </div>
+    </div>
+  );
+
+  const body = (
     <div className="flex flex-col gap-3">
       <PartnerActivityFeed flat activities={shown} actorNames={actorNames} canEdit={false} />
 
@@ -91,25 +116,23 @@ export function ActivityTab({
         </section>
       )}
 
-      {canEdit && (
-        <div className="flex flex-col gap-2">
-          <MentionTextInput
-            multiline
-            value={note}
-            onChange={setNote}
-            rows={2}
-            maxLength={NOTE_MAX}
-            placeholder="Add an internal note, @ to mention someone…"
-            className="w-full resize-y rounded-xl border px-3 py-2.5 text-sm text-foreground focus:border-os-accent-ink focus:outline-none"
-          />
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <div className="flex justify-end">
-            <Button pending={posting} variant="secondary" onClick={() => void postNote()} disabled={!note.trim() || posting}>
-              Add note
-            </Button>
-          </div>
-        </div>
-      )}
+      {!card && composer}
     </div>
+  );
+
+  if (!card) return body;
+  return (
+    <section className="rounded-os-card border border-border bg-card">
+      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h2 className="text-sm font-semibold text-foreground">Activity</h2>
+        {canEdit && (
+          <Button variant="ghost" onClick={() => setComposing((v) => !v)} aria-expanded={composing}>
+            <Plus className="size-icon-sm" /> Add note
+          </Button>
+        )}
+      </header>
+      {composing && composer && <div className="border-b border-border p-4">{composer}</div>}
+      <div className="p-4">{body}</div>
+    </section>
   );
 }
