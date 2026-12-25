@@ -154,8 +154,8 @@ describe("TermPicker", () => {
     expect(button.textContent).toBe("26F");
     await act(async () => button.click());
     const rows = [...document.querySelectorAll<HTMLElement>("[role='option']")];
-    expect(rows.map((r) => r.textContent)).toEqual(["26FFall 2026", "27WWinter 2027Not opened yet"]);
-    await act(async () => rows[1].click());
+    expect(rows.map((r) => r.textContent)).toEqual(["27WWinter 2027Not opened yet", "26FFall 2026"]);
+    await act(async () => rows[0].click());
     expect(params().get("cycle")).toBe("c2");
   });
 

@@ -96,7 +96,7 @@ function OptionBody<T extends string>({ option, searching }: { option: SelectOpt
           </span>
         )}
       </span>
-      {option.hint && !searching && <span className="shrink-0 text-xs text-muted-foreground">{option.hint}</span>}
+      {option.hint && !searching && <span className="mt-0.5 shrink-0 text-xs text-muted-foreground">{option.hint}</span>}
     </>
   );
 }

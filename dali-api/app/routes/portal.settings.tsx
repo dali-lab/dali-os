@@ -143,7 +143,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
     ) : null;
 
   return (
-    <div className="max-w-reading px-6 py-10 flex flex-col gap-8">
+    <div className="box-content max-w-reading px-6 py-10 flex flex-col gap-8">
       <PageTitle hidden>Settings</PageTitle>
 
         <Form method="post" key={profileForm.formKey} ref={profileForm.formRef} className="os-form flex flex-col gap-4">

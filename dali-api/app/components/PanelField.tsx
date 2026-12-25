@@ -18,7 +18,7 @@ export function PanelRow({ label, children }: { label: string; children: ReactNo
  * well with an arrow when pointed at. On a phone the whole row opens it.
  */
 export const PANEL_FIELD =
-  "group/field -mx-2 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-2 text-left text-sm font-semibold text-foreground transition-colors hover:bg-os-hover-strong focus-visible:bg-os-hover-strong aria-expanded:bg-os-hover-strong disabled:opacity-100 disabled:hover:bg-transparent touch:w-[calc(100%+1rem)] touch:min-h-[44px] touch:after:absolute touch:after:inset-0";
+  "group/field -mx-2 inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-md px-2 text-left text-sm font-semibold text-foreground transition-colors hover:bg-os-hover-strong focus-visible:bg-os-hover-strong aria-expanded:bg-os-hover-strong disabled:opacity-100 disabled:hover:bg-transparent touch:w-[calc(100%+1rem)] touch:max-w-none touch:min-h-[44px] touch:after:absolute touch:after:inset-0";
 
 /** What goes in a `PANEL_FIELD`: the value, or what to do while there is none, like "Set sprint". */
 export function PanelFieldValue({

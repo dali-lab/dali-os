@@ -50,8 +50,11 @@ describe("cycleLabel", () => {
 });
 
 describe("cycleChoices", () => {
-  it("keeps the order given, with the code, the name and a hint", () => {
-    expect(cycleChoices([{ id: "c1", name: "Fall 2026", hint: "Open" }, { id: "c2", name: "Core 2026" }])).toEqual([
+  it("lists newest first with the code, the name and a hint, then cycles with their own names", () => {
+    expect(
+      cycleChoices([{ id: "c2", name: "Core 2026" }, { id: "c1", name: "Fall 2026", hint: "Open" }, { id: "c3", name: "Winter 2027" }]),
+    ).toEqual([
+      { value: "c3", label: "27W", code: "27W", detail: "Winter 2027" },
       { value: "c1", label: "26F", code: "26F", detail: "Fall 2026", hint: "Open" },
       { value: "c2", label: "Core 2026" },
     ]);

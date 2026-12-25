@@ -61,9 +61,10 @@ export function cycleLabel(name: string): string {
   return `${m[2]}${Object.keys(SEASON_NAMES).find((k) => SEASON_NAMES[k] === m[1])}`;
 }
 
-/** The rows of a hiring cycle list, in the order given: "26F Fall 2026". */
+/** The rows of a hiring cycle list, "26F Fall 2026", newest first. Cycles with names of their own follow. */
 export function cycleChoices(cycles: CycleOption[]): TermChoice[] {
-  return cycles.map((c) => {
+  const rank = (c: CycleOption) => termRank(cycleLabel(c.name));
+  return [...cycles].sort((a, b) => rank(b) - rank(a)).map((c) => {
     const label = cycleLabel(c.name);
     return { value: c.id, label, ...(label !== c.name && { code: label, detail: c.name }), ...(c.hint && { hint: c.hint }) };
   });
