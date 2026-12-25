@@ -381,7 +381,7 @@ export const TRAILS: Record<string, string> = {
   "routes/notifications.tsx?tab=history": "My Tasks / History",
   "routes/onboarding.tsx": "Welcome",
   "routes/portal.application.tsx": "My applications / {cycleName}",
-  "routes/portal.apply.tsx": "My applications / {cycleName} application",
+  "routes/portal.apply.tsx": "My applications / {cycleName}",
   "routes/portal.education.$offeringId.apply.tsx": "Education / {title} / Apply",
   "routes/portal.education.$offeringId.assignments.$assignmentId.tsx": "Education / {offeringTitle} / Sessions / {title}",
   "routes/portal.education.$offeringId.hub.tsx": "Education / {title} / Course hub",

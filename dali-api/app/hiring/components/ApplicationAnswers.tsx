@@ -43,9 +43,9 @@ export function AnswerDisplay({ question, answer, presigned = true, referenceLab
       ? "skills"
       : undefined;
   return (
-    <p className="text-sm text-foreground whitespace-pre-wrap">
+    <div className="text-sm text-foreground whitespace-pre-wrap">
       <AnswerValue value={files?.length ? "" : shownAnswer} files={files} kind={kind} />
-    </p>
+    </div>
   );
 }
 

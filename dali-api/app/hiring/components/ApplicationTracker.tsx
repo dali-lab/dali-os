@@ -57,7 +57,7 @@ function apiSlotToTimeSlot(
   return {
     id: `slot-${index}`,
     date: formatInterviewDate(slot.startTime),
-    time: formatInterviewTimeRangeDual(slot.startTime, slot.endTime, viewerTz),
+    time: formatInterviewTimeRangeDual(slot.startTime, slot.endTime, viewerTz, " – "),
     isoStart: slot.startTime,
     isoEnd: slot.endTime,
   };
@@ -570,6 +570,7 @@ export function DomainApplicationCard({
       </Button>
     ) : null;
 
+  const message = stageMessage({ stage, open, da, cycleName, forMembers });
   const detail =
     stage === "InvitedToInterview" ? (
       picking && (
@@ -594,7 +595,7 @@ export function DomainApplicationCard({
         viewerTimeZone={viewerTimeZone}
       />
     ) : (
-      <StageMessage stage={stage} open={open} da={da} cycleName={cycleName} forMembers={forMembers} />
+      message && <p className="text-sm text-foreground">{message}</p>
     );
 
   return (
@@ -617,7 +618,7 @@ export function DomainApplicationCard({
   );
 }
 
-function StageMessage({
+function stageMessage({
   stage,
   open,
   da,
@@ -629,8 +630,8 @@ function StageMessage({
   da: DomainAppData;
   cycleName: string;
   forMembers: boolean;
-}) {
-  const text = {
+}): string | null {
+  const messages: Partial<Record<DomainApplicationStatus, string | null>> = {
     ApplicationOpen: open
       ? null
       : `${da.domainName} closed${da.closeDate ? ` ${formatDateShort(da.closeDate)}` : ""} and wasn't submitted.`,
@@ -639,6 +640,6 @@ function StageMessage({
     Waitlisted: `Your ${da.domainName} application is on the waitlist for ${cycleName}. If a spot opens, we'll contact you by email. You don't need to do anything.`,
     AcceptedElsewhere: `You were accepted to another domain this cycle, so your ${da.domainName} application is closed.`,
     Withdrawn: `You withdrew from ${da.domainName}. If you change your mind, contact the DALI team.`,
-  }[stage as string];
-  return text ? <p className="text-sm text-foreground">{text}</p> : null;
+  };
+  return messages[stage] ?? null;
 }

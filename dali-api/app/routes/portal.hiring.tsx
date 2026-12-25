@@ -25,6 +25,9 @@ import {
   DomainApplicationCard,
   type DomainAppData,
 } from "~/hiring/components/ApplicationTracker";
+import { AfterSubmit } from "~/components/portal/AfterSubmit";
+import { applyConfirmationKey } from "~/lib/outbound-keys.server";
+import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
 import { ApplicationHeader } from "~/components/portal/ApplicationHeader";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { formatDeadline } from "~/lib/display";
@@ -71,6 +74,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     hasOpenSelectedDomain: false,
     addableDomainNames: [] as string[],
     viewerTimeZone,
+    afterSubmit: null as AfterSubmitData | null,
   };
 
   // Every Students cycle the applicant can look at: the ones they applied to
@@ -115,6 +119,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const closeDate = selected.closeDate ? selected.closeDate.toISOString() : null;
   const originalCloseDate = selected.originalCloseDate ? selected.originalCloseDate.toISOString() : null;
   const tracker = await loadApplicationTracker(auth.user.sub, cycleId, cycleStatus);
+  const showAfterSubmit =
+    new URL(request.url).searchParams.get("submitted") === "1" && tracker.applicationStatus === "Submitted";
 
   return {
       cycleName,
@@ -125,7 +131,29 @@ export async function loader({ request }: Route.LoaderArgs) {
       originalCloseDate,
       ...tracker,
       viewerTimeZone,
+      afterSubmit: showAfterSubmit ? await loadAfterSubmit(auth.user.sub, cycleId) : null,
     };
+}
+
+type AfterSubmitData = { firstName: string | null; confirmationTo: string | null; interviewMinutes: number | null };
+
+async function loadAfterSubmit(userId: string, cycleId: string): Promise<AfterSubmitData> {
+  const [user, confirmation, firstRound] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { firstName: true } }),
+    prisma.outboundMessage.findUnique({
+      where: { channel_dedupKey: { channel: "email", dedupKey: applyConfirmationKey(cycleId, userId) } },
+      select: { target: true, status: true },
+    }),
+    prisma.interviewConfig.findFirst({
+      where: { applicationCycleId: cycleId, interviewRoundId: FIRST_INTERVIEW_ROUND_ID },
+      select: { slotDurationMinutes: true },
+    }),
+  ]);
+  return {
+    firstName: user?.firstName ?? null,
+    confirmationTo: confirmation?.status === "Sent" ? confirmation.target : null,
+    interviewMinutes: firstRound?.slotDurationMinutes ?? null,
+  };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -168,6 +196,7 @@ export default function Portal() {
     hasOpenSelectedDomain,
     addableDomainNames,
     viewerTimeZone,
+    afterSubmit,
   } = data;
   // The strikethrough "extended from" copy only makes sense when the
   // applicant's deadline is the cycle's own close — a domain with its own
@@ -252,6 +281,21 @@ export default function Portal() {
     allDomainsClosed,
     cycleStatus,
   });
+
+  if (afterSubmit) {
+    return (
+      <div className="px-4 py-10 sm:px-6">
+        <Confetti trigger={justSubmitted} onFire={handleConfettiFire} />
+        <AfterSubmit
+          firstName={afterSubmit.firstName}
+          confirmationTo={afterSubmit.confirmationTo}
+          interviewMinutes={afterSubmit.interviewMinutes}
+          cycleId={cycleId}
+          domainApplications={das}
+        />
+      </div>
+    );
+  }
 
   const canStillWithdraw = cycleStatus === "Open" || cycleStatus === "UnderReview";
   const withdrawable =

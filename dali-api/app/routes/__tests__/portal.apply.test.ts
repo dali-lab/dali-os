@@ -251,11 +251,12 @@ describe("POST /portal/apply (submit) word-count validation", () => {
       applicationFormVersion: { questions: generalQuestions },
     });
     mockPrisma.domainApplication.findMany.mockResolvedValue([
-      { id: DA_ID, challengeFormVersion: { questions: domainQuestions } },
+      { id: DA_ID, domainId: "domain-x", challengeFormVersion: { questions: domainQuestions } },
     ]);
 
     const res = await action({
       request: makeSubmitRequest({
+        selectedDomainIds: ["domain-x"],
         answers: { story: "fine", name: "Ada" },
         domainAnswers: [
           {

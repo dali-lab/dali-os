@@ -1,5 +1,5 @@
 import { formatDateShort } from "~/lib/display";
-import { Modal, ModalCancel } from "~/components/Modal";
+import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Pill } from "~/components/ui/Pill";
 import type { WaitlistedApplicationOption } from "~/hiring/lib/continued-interest.server";
 
@@ -20,13 +20,12 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
       labelledBy="waitlisted-modal-title"
       disableEscape={reusing}
     >
-      <h3 id="waitlisted-modal-title" className="text-base font-bold text-foreground mb-1">
-        Use a waitlisted application
-      </h3>
-      <p className="text-sm text-muted-foreground mb-4">
-        Pick one to apply with it again. It uses that domain's answers here, fills in any general
-        answers you haven't written yet, and you fill out a short continued interest form.
-      </p>
+      <ModalHeader
+        titleId="waitlisted-modal-title"
+        title="Use a waitlisted application"
+        subtitle="Pick one to apply with again. It brings that domain's answers here, fills in general answers you haven't written yet, and asks a few continued interest questions."
+        onClose={onClose}
+      />
       <ul className="flex flex-col gap-2">
         {options.map(option => {
           const inUse = !!continuedFrom[option.domainId];
@@ -53,9 +52,9 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
           );
         })}
       </ul>
-      <div className="flex justify-end pt-5">
-        <ModalCancel onCancel={onClose} disabled={reusing} />
-      </div>
+      <ModalFooter onCancel={onClose} cancelDisabled={reusing}>
+        {null}
+      </ModalFooter>
     </Modal>
   );
 }
