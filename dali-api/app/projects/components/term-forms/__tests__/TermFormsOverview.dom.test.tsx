@@ -10,6 +10,7 @@ import { TermFormsOverview, type TermFormsOverviewProps } from "../TermFormsOver
 
 let root: Root;
 let container: HTMLDivElement;
+let router: ReturnType<typeof createMemoryRouter>;
 
 const binding = (over: Record<string, unknown> = {}) => ({
   bindingId: "b",
@@ -55,6 +56,8 @@ const endOfFall = (): TermFormsOverviewProps => ({
     }),
     row("project-bids"),
   ] as never,
+  terms: [{ id: "t27s", code: "27S" }, { id: "t27w", code: "27W", isCurrent: true }],
+  termId: null,
   needsCore: {
     count: 4,
     items: [
@@ -69,7 +72,7 @@ async function mount(props: TermFormsOverviewProps) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  const router = createMemoryRouter([{ path: "/core/term-forms", element: createElement(TermFormsOverview, props) }], {
+  router = createMemoryRouter([{ path: "/core/term-forms", element: createElement(TermFormsOverview, props) }], {
     initialEntries: ["/core/term-forms"],
   });
   await act(async () => {
@@ -128,6 +131,27 @@ describe("the end of fall", () => {
     expect(bidsButton.getAttribute("href")).toBe("/core/term-forms/project-bids?term=t27w&action=open");
   });
 
+  it("starts on the latest round of each form, and puts a picked term in the address", async () => {
+    const el = await mount(endOfFall());
+    const bar = el.querySelector<HTMLElement>("[data-slot='filter-bar']")!;
+    expect(bar.textContent).toContain("3 forms");
+    const picker = bar.querySelector<HTMLElement>("button")!;
+    expect(picker.textContent).toBe("Latest forms");
+    await act(async () => picker.click());
+    await act(async () => [...document.querySelectorAll<HTMLElement>("[role='option']")].find((o) => o.textContent!.includes("27W"))!.click());
+    expect(router.state.location.search).toBe("?term=t27w");
+  });
+
+  it("with a term picked, leaves the term out of each row and offers nothing for a form that never ran", async () => {
+    const props = { ...endOfFall(), termId: "t27w" };
+    props.rows[2] = row("project-bids", { tooLate: true }) as never;
+    const rows = rowsOf(await mount(props));
+    expect(rows[0].textContent).toContain("Closed Nov 14");
+    expect(rows[0].textContent).not.toContain("For Winter 2027");
+    expect(rows[2].textContent).toContain("Never opened");
+    expect(rows[2].querySelector("a.dali-btn")).toBeNull();
+  });
+
   it("links each row to its form page with the term", async () => {
     const rows = rowsOf(await mount(endOfFall()));
     expect(hrefs(rows[0])).toContain("/core/term-forms/intent-to-work?term=t27w");
@@ -149,6 +173,8 @@ describe("the start of winter", () => {
       }),
       row("project-bids", { term: { id: "t27s", code: "27S" } }),
     ] as never,
+    terms: [{ id: "t27s", code: "27S" }],
+    termId: null,
     needsCore: { count: 0, items: [] },
     reuse: { "intent-to-work": "27W", "project-bids": "27W" },
   });

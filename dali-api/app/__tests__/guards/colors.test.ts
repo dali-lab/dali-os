@@ -123,11 +123,10 @@ describe("the accent fill's label", () => {
 });
 
 describe("the current week on Milestones", () => {
-  it.each(["light", "dark"] as Mode[])("keeps its muted text at 4.5:1 on the wash in %s", (mode) => {
+  it.each(["light", "dark"] as Mode[])("is a plain card, and keeps its muted text at 4.5:1 on it in %s", (mode) => {
     const src = readFileSync(join(APP, "core/components/milestones/MilestonesPage.tsx"), "utf8");
-    const wash = Number(/\? "bg-\[color-mix\(in_srgb,var\(--area-tint\)_(\d+)%/.exec(src)![1]) / 100;
-    const ground = over(rgb(AREA_TONES.core.tint), wash, token("os-card", mode));
-    expect(contrast(token("os-grey", mode), ground)).toBeGreaterThanOrEqual(4.5);
+    expect(src).not.toMatch(/bg-\[color-mix|--area-tint/);
+    expect(contrast(token("os-grey", mode), token("os-card", mode))).toBeGreaterThanOrEqual(4.5);
     expect(src).not.toContain('text-os-muted">No goal yet');
   });
 });

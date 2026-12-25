@@ -325,7 +325,7 @@ export default function AdminConsoleAnalytics() {
 
       <section className={cn(panel, "p-6")} aria-labelledby="traffic-title">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
+          <div className="flex flex-wrap items-start gap-x-10 gap-y-4">
             <Figure
               size="lg"
               label={<span id="traffic-title">Pageviews · {rangeLabel}</span>}

@@ -11,6 +11,8 @@ export type CopyRow = {
   termStarted: boolean;
   state: TermFormStateName;
   stillOpen: boolean;
+  /** Nothing to open: the term is over, or a later term already has this form. */
+  tooLate?: boolean;
   binding: { opensAt: string | null; closesAt: string | null; openedAt: string | null; closedAt: string | null } | null;
   counts: {
     responded: number;
@@ -50,17 +52,22 @@ export function slotBoardHref(slot: Slot, termFormsOn: boolean, query?: URLSearc
   return `${slotBoardPath(slot, termFormsOn)}${qs ? `?${qs}` : ""}`;
 }
 
-export function rowDetail(row: CopyRow, opts: { reusesFrom?: string | null } = {}): string {
-  if (!row.term) return "Next term isn't set up yet";
-  const base = `For ${termCodeLabel(row.term.code)}`;
+function stateDetail(row: CopyRow, reusesFrom: string | null | undefined): string | null {
   const b = row.binding;
-  if (row.state === "closed") return `${base} · ${b?.closedAt ? `Closed ${formatDateShort(b.closedAt)}` : "Closed"}`;
-  if (row.state === "scheduled") return `${base} · ${b?.opensAt ? `Opens ${formatDateShort(b.opensAt)}` : "Opens soon"}`;
+  if (row.state === "closed") return b?.closedAt ? `Closed ${formatDateShort(b.closedAt)}` : "Closed";
+  if (row.state === "scheduled") return b?.opensAt ? `Opens ${formatDateShort(b.opensAt)}` : "Opens soon";
   if (row.state === "open") {
-    if (row.stillOpen) return `${base} · Still open, no close date`;
-    return `${base} · ${b?.closesAt ? `Open until ${formatDateShort(b.closesAt)}` : "Open, no close date"}`;
+    if (row.stillOpen) return "Still open, no close date";
+    return b?.closesAt ? `Open until ${formatDateShort(b.closesAt)}` : "Open, no close date";
   }
-  return opts.reusesFrom ? `${base} · Reuses the ${opts.reusesFrom} form` : base;
+  if (row.tooLate) return "Never opened";
+  return reusesFrom ? `Reuses the ${reusesFrom} form` : null;
+}
+
+/** `term: false` where the page is already about one term. */
+export function rowDetail(row: CopyRow, opts: { reusesFrom?: string | null; term?: boolean } = {}): string {
+  if (!row.term) return "Next term isn't set up yet";
+  return [opts.term === false ? null : `For ${termCodeLabel(row.term.code)}`, stateDetail(row, opts.reusesFrom)].filter(Boolean).join(" · ");
 }
 
 export function rowChip(row: CopyRow): { label: string; tone: StatusMeaning } {
@@ -72,7 +79,7 @@ export function rowChip(row: CopyRow): { label: string; tone: StatusMeaning } {
 
 export function rowProgress(row: CopyRow): { text: string; pct: number | null } {
   const c = row.counts;
-  if (!row.binding || !c) return { text: "Not open yet", pct: null };
+  if (!row.binding || !c) return { text: row.tooLate ? "No responses" : "Not open yet", pct: null };
   if (c.levelUp) {
     const total = c.responded;
     return {
@@ -102,7 +109,7 @@ export function rowActions(rows: CopyRow[]): RowAction[] {
   return rows.map((row) => {
     const live = row.state === "open" || row.state === "scheduled";
     let action: RowAction;
-    if (!row.term) action = null;
+    if (!row.term || row.tooLate) action = null;
     else if (row.state === "not-open") {
       const primary = !primaryTaken && !earlierLive;
       primaryTaken = true;

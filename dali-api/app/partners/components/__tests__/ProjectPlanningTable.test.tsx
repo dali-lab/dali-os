@@ -72,9 +72,16 @@ describe("ProjectPlanningTable", () => {
     expect(html.match(/type="button"/g)).toHaveLength(2);
   });
 
-  it("greys rows left out of the totals without fading them", () => {
-    expect(render({ renewing: [row({ counted: false })] })).toContain("[&amp;_span]:text-os-muted");
-    expect(render({ renewing: [row()] })).not.toContain("[&amp;_span]:text-os-muted");
+  it("greys only the spots of a row left out of the totals, so its name stays readable", () => {
+    const html = render({ renewing: [row({ counted: false })] });
+    expect(html).toContain('tabular-nums text-os-muted">4</span>');
+    expect(html).toContain('font-semibold text-foreground">Gallery kiosk');
+    expect(render({ renewing: [row()] })).toContain('tabular-nums text-foreground">4</span>');
+  });
+
+  it("shows the state as a tag with its dot", () => {
+    expect(render({ renewing: [row({ state: "Undecided" })] })).toContain("bg-os-dot-waiting");
+    expect(render({ renewing: [row()] })).toContain("bg-os-dot-done");
   });
 
   it("names the term when there is nothing to show", () => {

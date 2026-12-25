@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { currentTerm } from "~/lib/roles";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
@@ -9,7 +10,7 @@ import { toExpenseRow, toExpenseView } from "../components/view";
 import { canFileOnCard, isCardHolderGroup, type ExpenseViewer } from "../lib/access";
 import { CARD_HOLDER_WHERE } from "../lib/cards.server";
 import { ExpenseError } from "../lib/errors";
-import { countExpenses, getExpense, latestImportBatch, listCards, listCategories, listCharges, listExpenses, type ChargeState } from "../lib/expenses.server";
+import { countExpensesByStatus, getExpense, latestImportBatch, listCards, listCategories, listCharges, listExpenses, type ChargeState } from "../lib/expenses.server";
 import { cardHolderIds } from "../lib/card-holders.server";
 import { listFilingOptions } from "../lib/filing-options.server";
 import { getChargeForFiling } from "../lib/charge-filing.server";
@@ -165,11 +166,17 @@ export async function loadExpensesPage(request: Request, surface: ExpenseSurface
   const scope = tab === "approvals" ? "approvals" : tab === "all" ? "all" : "mine";
   const filters = tab === "all" ? parseExpenseFilters(params) : {};
   const page = parsePageParam(params.get("page"));
-  const [listed, total] = await Promise.all([
+  const [listed, statusCounts] = await Promise.all([
     tab === "cards" ? [] : listExpenses(viewer, scope, tab === "all" ? { ...filters, limit: ALL_PAGE_SIZE, offset: (page - 1) * ALL_PAGE_SIZE } : filters),
-    tab === "all" ? countExpenses(viewer, scope, filters) : null,
+    tab === "all" ? countExpensesByStatus(viewer, scope, filters) : null,
   ]);
   const rows = listed.map(toExpenseRow);
+  const total =
+    statusCounts &&
+    Object.entries(statusCounts).reduce(
+      (n, [status, count]) => (filters.status && !(filters.status as string[]).includes(status) ? n : n + count),
+      0,
+    );
 
   const chargeId = params.get("charge");
   const [expense, charge] = await Promise.all([
@@ -184,7 +191,10 @@ export async function loadExpensesPage(request: Request, surface: ExpenseSurface
 
   const terms =
     tab === "all"
-      ? (await prisma.term.findMany({ select: { id: true, code: true }, orderBy: { sortKey: "desc" } }))
+      ? await Promise.all([
+          prisma.term.findMany({ select: { id: true, code: true }, orderBy: { sortKey: "desc" } }),
+          currentTerm(request),
+        ]).then(([all, current]) => all.map((t) => ({ ...t, isCurrent: t.id === current?.id })))
       : [];
 
   return {
@@ -200,6 +210,7 @@ export async function loadExpensesPage(request: Request, surface: ExpenseSurface
     allCards: tab === "all" ? allCards : [],
     categories,
     terms,
+    statusCounts,
     allPage: total === null ? null : { page, pageSize: ALL_PAGE_SIZE, total },
     cardsTab: tab === "cards" ? await loadCardsTab(viewer, params, allCards, request) : null,
   };

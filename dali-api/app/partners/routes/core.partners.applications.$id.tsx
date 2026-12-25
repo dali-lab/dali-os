@@ -11,8 +11,10 @@ import {
   useLoaderData,
   useNavigate,
   useRevalidator,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { FolderKanban, Pencil } from "lucide-react";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { PageTabRow } from "~/components/os-page";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { IconButton } from "~/components/ui/IconButton";
@@ -101,6 +103,10 @@ export const handle = {
   ...partnerRecordHandle("/core/partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);

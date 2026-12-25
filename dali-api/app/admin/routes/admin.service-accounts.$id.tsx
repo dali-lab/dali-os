@@ -129,7 +129,7 @@ export default function AdminServiceAccount() {
               }
             >
               <input type="hidden" name="intent" value={account.disabled ? "enable" : "disable"} />
-              <Button type="submit" variant="secondary" disabled={toggle.state !== "idle"}>
+              <Button type="submit" variant="secondary" pending={toggle.state !== "idle"}>
                 {account.disabled ? "Turn on" : "Turn off"}
               </Button>
             </toggle.Form>

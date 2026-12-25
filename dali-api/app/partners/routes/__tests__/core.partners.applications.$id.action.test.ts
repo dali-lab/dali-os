@@ -27,7 +27,7 @@ import {
 } from "~/partners/lib/partner-emails.server";
 import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { deletePartnerApplication } from "~/partners/lib/partner-application-delete.server";
-import { action } from "~/partners/routes/core.partners.applications.$id";
+import { action, shouldRevalidate } from "~/partners/routes/core.partners.applications.$id";
 
 const db = prisma as unknown as Record<string, any>;
 const APP_ID = "app-1";
@@ -430,4 +430,11 @@ describe("delete intent", () => {
     expect(await callAction({ intent: "delete" })).toMatchObject({ error: expect.stringContaining("permission") });
     expect(deletePartnerApplication).not.toHaveBeenCalled();
   });
+});
+
+it("switches tabs without loading the application again, and still reloads after a save", () => {
+  const url = (search: string) => new URL(`http://os.test/core/partners/applications/a1${search}`);
+  const change = { currentUrl: url(""), nextUrl: url("?tab=evaluation"), defaultShouldRevalidate: true };
+  expect(shouldRevalidate(change as never)).toBe(false);
+  expect(shouldRevalidate({ ...change, formMethod: "POST" } as never)).toBe(true);
 });

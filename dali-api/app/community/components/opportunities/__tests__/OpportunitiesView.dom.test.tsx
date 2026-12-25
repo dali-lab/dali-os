@@ -21,7 +21,7 @@ vi.mock("~/hooks/useRefreshedLoadMore", () => ({
   useRefreshedLoadMore: ({ items }: { items: unknown[] }) => ({ items, pager: {} }),
 }));
 vi.mock("~/community/lib/opportunities", () => ({ OPPORTUNITY_IDS_MAX: 50 }));
-vi.mock("~/partners/lib/referral-status", () => ({ REFERRAL_STATUS_LABEL: {} }));
+vi.mock("~/partners/lib/referral-status", () => ({ REFERRAL_STATUS_LABEL: {}, REFERRAL_STATUS_MEANING: {} }));
 vi.mock("~/community/components/opportunities/OpportunityPostCard", () => ({
   OpportunityPostCard: ({ post }: { post: { id: string } }) => <article data-post={post.id} />,
 }));

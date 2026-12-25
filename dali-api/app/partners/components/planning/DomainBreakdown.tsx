@@ -1,5 +1,6 @@
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
-import { planningStateLabel, type PlanningBreakdownRow } from "../../lib/planning-gap";
+import { PLANNING_STATE_MEANING, planningStateLabel, type PlanningBreakdownRow } from "../../lib/planning-gap";
 
 // The planning table's column tracks — shared with the breakdown rows below a
 // domain so a project's count sits in the same Spots column as its domain's.
@@ -22,12 +23,6 @@ export function DomainBreakdown({
 }) {
   const renewals = items.filter((i) => i.source === "renewing");
   const fresh = items.filter((i) => i.source === "new");
-  const rowClass = (counted: boolean) =>
-    cn(
-      PLANNING_GRID,
-      "py-1.5 text-left text-sm transition-colors hover:bg-os-hover",
-      !counted && "[&_span]:text-os-muted",
-    );
   return (
     <div className="bg-os-well py-1">
       {[renewals, fresh].map((group, gi) =>
@@ -41,7 +36,7 @@ export function DomainBreakdown({
                 key={row.key}
                 type="button"
                 onClick={() => onRowClick(row.kind, row.refId)}
-                className={cn(rowClass(row.counted), "w-full")}
+                className={cn(PLANNING_GRID, "w-full py-1.5 text-left text-sm transition-colors hover:bg-os-hover")}
               >
                 <BreakdownCells row={row} />
               </button>
@@ -60,9 +55,11 @@ function BreakdownCells({ row }: { row: PlanningBreakdownRow }) {
         {row.iconEmoji && <span aria-hidden className="mr-1.5">{row.iconEmoji}</span>}
         {row.name}
       </span>
-      <span className="tabular-nums text-foreground">{row.count}</span>
+      <span className={cn("tabular-nums", row.counted ? "text-foreground" : "text-os-muted")}>{row.count}</span>
       <span />
-      <span className="text-xs text-muted-foreground">{planningStateLabel(row)}</span>
+      <span>
+        <Pill dot={PLANNING_STATE_MEANING[row.state]}>{planningStateLabel(row)}</Pill>
+      </span>
     </>
   );
 }

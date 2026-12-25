@@ -404,7 +404,7 @@ export default function PayrollExport() {
     Instructor: { title: "No Instructor assignments for this term" },
     Technigala: {
       title: "No Technigala hires for this term",
-      body: "Add lab members with Technigala hire.",
+      body: "Add lab members with New Technigala hire.",
     },
   };
   const emptyState = emptyLabel[view];
@@ -476,10 +476,10 @@ export default function PayrollExport() {
                 </Button>
               </span>
             )}
-              <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
-              <a href={csvHref} download data-discover="false" className={buttonClasses("primary")}>
+              <a href={csvHref} download data-discover="false" className={buttonClasses("secondary")}>
                 <Download className="size-icon" aria-hidden /> Export CSV
               </a>
+              <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
             </>
           }
         />
@@ -657,8 +657,8 @@ function TechnigalaPicker({
       align="right"
       ariaLabel="Add a Technigala hire"
       trigger={
-        <button type="button" className={buttonClasses("secondary")} aria-label="Add a Technigala hire">
-          <Plus className="size-icon" aria-hidden /> Technigala hire
+        <button type="button" className={buttonClasses("primary")}>
+          <Plus className="size-icon" aria-hidden /> New Technigala hire
         </button>
       }
     >

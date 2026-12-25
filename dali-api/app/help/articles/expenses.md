@@ -76,4 +76,4 @@ An expense you filed can match its charge before it is reviewed. The charge then
 
 ## Export
 
-Everyone in Core sees **All expenses** in Expense review, with filters for status, card, category, term, date range and no receipt. Use **Export CSV** for a spreadsheet, or **Receipts PDF** for a summary page and the receipt images for each expense. Exports follow the filters you have set.
+Everyone in Core sees **All expenses** in Expense review. Pick a term, search by merchant, purpose or person, and use **Filter** for card, category, date range and no receipt. The row below counts the expenses in each status. Select one to see only those. Use **Export CSV** for a spreadsheet, or **Receipts PDF** for a summary page and the receipt images for each expense. Exports follow the filters you have set.

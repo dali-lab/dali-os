@@ -8,6 +8,7 @@ import {
   sortPartnerBoard,
   sortPartnerCards,
   SOURCE_OPTIONS,
+  countPartnerCards,
   filterPartnerCards,
   boardPrefsFromParams,
   writeBoardPrefsParams,
@@ -191,6 +192,26 @@ describe("filterPartnerCards", () => {
 
   it("applies the search query", () => {
     expect(run([card({ id: "a", title: "Campus map" }), card({ id: "b" })], {}, "campus")).toEqual(["a"]);
+  });
+});
+
+describe("countPartnerCards", () => {
+  const opts = { staleDays: 14, currentTermStartIso: "2026-09-01T00:00:00Z", now: new Date("2026-10-20T00:00:00Z") };
+  const cards = [
+    card({ id: "open", source: "Email" }),
+    card({ id: "paused", source: "Email", holdUntil: "2026-12-01T00:00:00Z" }),
+    card({ id: "old", stage: "Rejected", status: "Rejected", lastActivityAt: "2026-08-01T00:00:00Z" }),
+  ];
+  const count = (f: Partial<PartnerFilters>) => countPartnerCards(cards, { ...DEFAULT_FILTERS, ...f }, "", opts);
+
+  it("says how many show, how many are hidden, and how many of each kind there are either way", () => {
+    expect(count({})).toEqual({ shown: 2, hidden: 1, paused: 1, rejectedPastTerms: 1 });
+    expect(count({ showPaused: false })).toEqual({ shown: 1, hidden: 2, paused: 1, rejectedPastTerms: 1 });
+    expect(count({ showRejectedPastTerms: true })).toEqual({ shown: 3, hidden: 0, paused: 1, rejectedPastTerms: 1 });
+  });
+
+  it("doesn't call a card hidden when a filter already leaves it out", () => {
+    expect(count({ sources: ["Email"] })).toEqual({ shown: 2, hidden: 0, paused: 1, rejectedPastTerms: 0 });
   });
 });
 

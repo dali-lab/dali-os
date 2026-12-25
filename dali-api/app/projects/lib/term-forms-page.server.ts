@@ -1,9 +1,10 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { currentTerm } from "~/lib/roles";
 import { isSlot, listSelectableForms, type Slot } from "./form-slots";
 import { loadSlotBoard } from "./slot-board-page.server";
 import { enrichLevelUpRows } from "./level-up-board.server";
-import { loadTermFormPage, loadTermFormsOverview, isRosterSlot } from "./term-forms.server";
+import { loadTermFormPage, loadTermFormsForTerm, isRosterSlot } from "./term-forms.server";
 import { loadTermFormsNeedsCore } from "./term-forms-needs-core.server";
 import {
   loadBidIntentView,
@@ -21,14 +22,25 @@ export function slotFromParams(slot: string | undefined): Slot {
 export async function loadTermFormsOverviewPage(request: Request) {
   const access = await requireTermFormsAccess(request, "/core");
   if (access instanceof Response) return access;
-  const [rows, needsCore] = await Promise.all([loadTermFormsOverview(), loadTermFormsNeedsCore()]);
+  const [{ rows, terms, termId }, needsCore, current] = await Promise.all([
+    loadTermFormsForTerm(new URL(request.url).searchParams.get("term")),
+    loadTermFormsNeedsCore(),
+    currentTerm(request),
+  ]);
   const ordered = TERM_FORM_SLOT_ORDER.map((slot) => rows.find((r) => r.slot === slot)!);
   const reuse = Object.fromEntries(
     await Promise.all(
       ordered.filter((r) => !r.binding).map(async (r) => [r.slot, (await loadReuseSource(r.slot))?.termCode ?? null] as const),
     ),
   );
-  return { rows: ordered, needsCore, reuse, canManage: access.canManage };
+  return {
+    rows: ordered,
+    terms: terms.map((t) => ({ ...t, isCurrent: t.id === current?.id })),
+    termId,
+    needsCore,
+    reuse,
+    canManage: access.canManage,
+  };
 }
 
 export async function loadTermFormBoardPage(request: Request, slotParam: string | undefined) {

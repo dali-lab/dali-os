@@ -10,7 +10,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: { form: { findUnique: vi.fn().mockRe
 vi.mock("../form-slots", () => ({ isSlot: () => true, listSelectableForms: m.forms }));
 vi.mock("../slot-board-page.server", () => ({ loadSlotBoard: vi.fn().mockResolvedValue({ gate: "ok" }) }));
 vi.mock("../level-up-board.server", () => ({ enrichLevelUpRows: vi.fn() }));
-vi.mock("../term-forms.server", () => ({ loadTermFormPage: m.page, loadTermFormsOverview: vi.fn(), isRosterSlot: () => true }));
+vi.mock("../term-forms.server", () => ({ loadTermFormPage: m.page, loadTermFormsForTerm: vi.fn(), isRosterSlot: () => true }));
 vi.mock("../term-forms-needs-core.server", () => ({ loadTermFormsNeedsCore: vi.fn() }));
 vi.mock("../term-forms-ui.server", () => ({
   requireTermFormsAccess: m.access,

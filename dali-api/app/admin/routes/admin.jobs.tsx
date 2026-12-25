@@ -18,7 +18,7 @@ import { Pill, type Tone } from "~/admin/components/console-ui";
 import { JobsEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { Toggle } from "~/components/ui/Toggle";
-import { cn } from "~/lib/cn";
+import { Notice } from "~/components/ui/Notice";
 import { TextInput } from "~/components/ui/TextInput";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -331,14 +331,9 @@ function JobPanel({
         </div>
 
         {job.lastError && (
-          <p
-            className={cn(
-              "break-words rounded-lg px-3 py-2 font-mono text-xs",
-              job.lastStatus === "Warning" ? "bg-os-amber/15 text-os-amber" : "bg-destructive/10 text-destructive",
-            )}
-          >
-            {job.lastError}
-          </p>
+          <Notice tone={job.lastStatus === "Warning" ? "warning" : "danger"}>
+            <p className="break-words font-mono text-xs">{job.lastError}</p>
+          </Notice>
         )}
 
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">

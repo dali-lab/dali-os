@@ -14,7 +14,7 @@ import { Pill, type Tone } from "~/admin/components/console-ui";
 import { useOsChrome } from "~/components/os-chrome";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -301,22 +301,16 @@ export default function AdminActivityEditor() {
             {activity.status !== "Archived" && (
               <IconButton label="Archive" icon={Archive} type="submit" form={FORM_ID} name="intent" value="archive" />
             )}
-            <Tooltip
-              content={canDelete ? "Delete" : "Only a draft with no events can be deleted. Archive it instead."}
-            >
-              <span tabIndex={canDelete ? -1 : 0} className="inline-flex">
-                <IconButton
-                  label="Delete"
-                  icon={Trash2}
-                  tone="destructive"
-                  type="submit"
-                  form={FORM_ID}
-                  name="intent"
-                  value="delete"
-                  disabled={!canDelete}
-                />
-              </span>
-            </Tooltip>
+            <IconButton
+              label="Delete"
+              icon={Trash2}
+              tone="destructive"
+              type="submit"
+              form={FORM_ID}
+              name="intent"
+              value="delete"
+              disabledReason={!canDelete && "Only a draft with no events can be deleted. Archive it instead."}
+            />
             {activity.status !== "Published" ? (
               <button type="submit" form={FORM_ID} name="intent" value="publish" className={buttonClasses("secondary")}>
                 Publish

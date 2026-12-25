@@ -20,7 +20,7 @@ A personal key checks on every request that its owner is still a member. When so
 
 ## Create a key
 
-In DALI OS, open Settings, then **API keys & webhooks**, then **Create key**. Choose:
+In DALI OS, open Settings, then **API keys & webhooks**, then **New key**. Choose:
 
 - **Name.** Up to 80 characters. It shows in the list and in the activity log.
 - **Access.** Read, or Read and write.

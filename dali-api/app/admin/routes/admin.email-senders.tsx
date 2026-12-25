@@ -305,7 +305,7 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
         {canConnect && (
           <a
             href={`/admin/authorize-gmail?purpose=${s.purpose}`}
-            className={s.sendAsEmail ? buttonClasses("secondary") : buttonClasses("primary")}
+            className={buttonClasses("secondary")}
           >
             {s.sendAsEmail ? "Reconnect" : "Connect"}
           </a>

@@ -51,9 +51,9 @@ describe("admin empty states", () => {
   });
 
   it("separates empty and filtered outbound messages", () => {
-    const empty = renderToStaticMarkup(<OutboundEmpty filtered={false} filterLabel="failed" />);
+    const empty = renderToStaticMarkup(<OutboundEmpty filtered={false} />);
     expect(empty).toContain(art("paper-plane"));
-    expect(empty).toContain("No failed messages");
+    expect(empty).toContain("No messages yet");
     const filtered = renderToStaticMarkup(<OutboundEmpty filtered />);
     expect(filtered).toContain("data-no-results");
     expect(filtered).toContain("No messages match");

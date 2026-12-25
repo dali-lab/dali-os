@@ -18,7 +18,7 @@ export function RailGroup({ title, action, children }: { title: string; action?:
       className="flex scroll-mt-4 flex-col gap-3 py-6 first:pt-0 last:pb-0"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-base font-semibold text-foreground">{title}</h3>
+        <h2 className="text-base font-semibold text-foreground">{title}</h2>
         {action}
       </div>
       {children}

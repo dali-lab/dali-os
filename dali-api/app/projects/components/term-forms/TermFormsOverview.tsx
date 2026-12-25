@@ -1,7 +1,10 @@
 import { SectionHeading } from "~/components/SectionHeading";
 import { termSeason } from "~/lib/display";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { TermPicker } from "~/components/TermPicker";
+import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
 import { PageTitle } from "~/components/PageTitle";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Check } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
@@ -14,6 +17,9 @@ import { formsSummary, rowActions, rowChip, rowDetail, rowProgress, termFormHref
 
 export type TermFormsOverviewProps = {
   rows: TermFormRow[];
+  terms: TermOption[];
+  /** Null while each form shows its own round. */
+  termId: string | null;
   needsCore: { count: number; items: TermFormsNeedsCoreItem[] };
   reuse: Record<string, string | null>;
 };
@@ -43,7 +49,7 @@ function ActionCell({ action, row }: { action: RowAction; row: TermFormRow }) {
   );
 }
 
-export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewProps) {
+export function TermFormsOverview({ rows, terms, termId, needsCore, reuse }: TermFormsOverviewProps) {
   const actions = rowActions(rows);
   const items = needsCore.items.map((i) => ({
     key: `${i.kind}:${i.slot}:${i.term.id}`,
@@ -56,9 +62,25 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
     ? "Forms are collecting."
     : "Every response is in.";
 
+  const [, setParams] = useSearchParams();
+  const pickTerm = (value: string) =>
+    setParams(value === ALL_TERMS ? {} : { term: value }, { replace: true, preventScrollReset: true });
+
   return (
-    <div className="flex w-full flex-col gap-8">
+    <div className="flex w-full flex-col gap-6">
       <PageTitle hidden>Term forms</PageTitle>
+      <FilterBar
+        columns={[]}
+        lead={
+          <TermPicker
+            terms={terms}
+            selected={termId ?? ALL_TERMS}
+            onChange={pickTerm}
+            formatLabel={(label) => (label === "All terms" ? "Latest forms" : label)}
+          />
+        }
+        count={filterCountText(rows.length, rows.length, ["form", "forms"])}
+      />
       <NeedsCoreList count={needsCore.count} items={items} emptyNote={status} />
       <section className="flex flex-col gap-3" aria-label="Forms">
         <SectionHeading title="Forms" hint={formsSummary(rows)} />
@@ -85,7 +107,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
                 </span>
                 <Link to={termFormHref(row.slot, row.term?.id)} className="min-w-0 touch:min-h-[40px]">
                   <div className="truncate text-sm font-semibold text-foreground">{TERM_SLOT_CONFIG[row.slot].label}</div>
-                  <div className="truncate text-xs text-muted-foreground">{rowDetail(row, { reusesFrom })}</div>
+                  <div className="truncate text-xs text-muted-foreground">{rowDetail(row, { reusesFrom, term: termId === null })}</div>
                 </Link>
                 <div className="min-w-0 text-xs text-muted-foreground @max-4xl:col-span-2 @max-4xl:col-start-2">
                   <div className="truncate">{progress.text}</div>

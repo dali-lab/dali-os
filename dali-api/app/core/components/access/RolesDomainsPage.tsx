@@ -14,7 +14,7 @@ import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { IconButton } from "~/components/ui/IconButton";
 import { Segmented } from "~/components/ui/Segmented";
 import { Checkbox } from "~/components/ui/Checkbox";
-import { Combobox, Select, Tooltip } from "~/components/ui/floating";
+import { Combobox, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -254,8 +254,8 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                         <span
                           key={d.domainId}
                           className={cn(
-                            "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs",
-                            d.leadAssignmentId ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-os-well text-muted-foreground",
+                            "whitespace-nowrap rounded-full bg-os-tag px-2.5 py-0.5 text-xs",
+                            d.leadAssignmentId ? "font-medium text-foreground" : "text-muted-foreground",
                             domainId === d.domainId && "ring-1 ring-os-accent-ink/60",
                           )}
                         >
@@ -463,18 +463,16 @@ function MemberAccessPanel({
           ) : (
             <ul className="flex flex-wrap gap-2">
               {m.coreTitles.map((t) => (
-                <li key={t.id} className="flex items-center gap-1 rounded-full bg-os-accent-ink/15 py-1 pl-3 pr-1 text-sm text-os-accent-ink">
+                <li key={t.id} className="flex items-center gap-1 rounded-full bg-os-tag py-1 pl-3 pr-1 text-sm text-foreground">
                   {t.title ?? "Core"}
                   {viewerIsAdmin ? (
-                    <button
-                      type="button"
+                    <IconButton
+                      size="sm"
+                      label={`Remove ${t.title ?? "Core"}`}
+                      icon={X}
                       disabled={act.busy}
                       onClick={() => void removeTitle(t.id, t.title ?? "Core")}
-                      aria-label={`Remove ${t.title ?? "Core"}`}
-                      className="rounded-full p-1 transition-colors hover:bg-os-accent-ink/20"
-                    >
-                      <X className="size-icon-sm" />
-                    </button>
+                    />
                   ) : (
                     <span className="w-2" />
                   )}
@@ -554,18 +552,16 @@ function MemberAccessPanel({
               <p className="text-xs text-os-muted">Lead roles from other terms</p>
               <ul className="flex flex-wrap gap-2">
                 {m.otherLeads.map((l) => (
-                  <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-well py-1 pl-3 pr-1 text-sm text-muted-foreground">
+                  <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-tag py-1 pl-3 pr-1 text-sm text-muted-foreground">
                     {domainName(l.domainId)} · {l.term}
                     {viewerIsAdmin ? (
-                    <button
-                      type="button"
+                    <IconButton
+                      size="sm"
+                      label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
+                      icon={X}
                       disabled={act.busy}
                       onClick={() => void removeLead(l.id, l.domainId, "Lead role removed", l.term)}
-                      aria-label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
-                      className="rounded-full p-1 transition-colors hover:bg-muted"
-                    >
-                      <X className="size-icon-sm" />
-                    </button>
+                    />
                     ) : (
                       <span className="w-2" />
                     )}
@@ -631,17 +627,14 @@ function ManageDomainsModal({
                   {d.usage.length ? `Used by ${d.usage.join(", ")}` : "Not used by anything"} · {memberCount(d.id)} members
                 </p>
               </div>
-              <Tooltip content={d.usage.length ? "In use, so it can't be deleted" : `Delete ${d.name}`}>
-                <span>
-                  <IconButton
-                    label={`Delete ${d.name}`}
-                    icon={Trash2}
-                    tone="destructive"
-                    disabled={d.usage.length > 0 || act.busy}
-                    onClick={() => remove(d)}
-                  />
-                </span>
-              </Tooltip>
+              <IconButton
+                label={`Delete ${d.name}`}
+                icon={Trash2}
+                tone="destructive"
+                disabled={act.busy}
+                disabledReason={d.usage.length > 0 && "In use, so it can't be deleted"}
+                onClick={() => remove(d)}
+              />
             </li>
           ))}
         </ul>

@@ -7,7 +7,8 @@ import type { OpportunityFeedPost, OpportunityShow } from "~/community/lib/oppor
 import type { loadOpportunitiesPage } from "~/community/lib/opportunities-feed.server";
 import { OpportunityPostCard } from "~/community/components/opportunities/OpportunityPostCard";
 import { OpportunityComposer, type ComposerKind } from "~/community/components/opportunities/OpportunityComposer";
-import { REFERRAL_STATUS_LABEL } from "~/partners/lib/referral-status";
+import { Pill } from "~/components/ui/Pill";
+import { REFERRAL_STATUS_LABEL, REFERRAL_STATUS_MEANING } from "~/partners/lib/referral-status";
 import { cn } from "~/lib/cn";
 import { fetchCursorPage } from "~/hooks/useLoadMore";
 import { useRefreshedLoadMore } from "~/hooks/useRefreshedLoadMore";
@@ -86,7 +87,7 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
                     {REFERRAL_STATUS_LABEL.Project}
                   </Link>
                 ) : (
-                  <span className="shrink-0 text-xs text-muted-foreground">{REFERRAL_STATUS_LABEL[referral.status]}</span>
+                  <Pill dot={REFERRAL_STATUS_MEANING[referral.status]}>{REFERRAL_STATUS_LABEL[referral.status]}</Pill>
                 )}
               </li>
             ))}

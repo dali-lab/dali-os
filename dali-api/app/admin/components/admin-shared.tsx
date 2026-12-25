@@ -438,12 +438,12 @@ export function CorePicker({ member }: { member: Member }) {
   return (
     <div className="flex flex-wrap gap-1.5 items-center">
       {member.coreAssignments.length === 0 && !open && (
-        <span className="text-xs text-os-muted italic mr-1">Not Core</span>
+        <span className="mr-1 text-xs text-os-muted">Not Core</span>
       )}
       {member.coreAssignments.map((a) => (
         <span
           key={a.id}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium border border-accent-green/40 bg-accent-green/15 text-foreground"
+          className="inline-flex items-center gap-1 rounded-full bg-os-tag px-2.5 py-0.5 text-xs font-medium text-foreground"
         >
           {a.leadTitle ?? "Core"}
           <RemoveCoreTitleButton

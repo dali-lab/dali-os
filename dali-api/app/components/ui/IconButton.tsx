@@ -43,15 +43,14 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 ) {
   if (disabledReason && !pending) {
     return (
-      <Tooltip content={disabledReason} placement={tooltipSide} openOnTap>
+      <Tooltip content={disabledReason} placement={tooltipSide} variant="rich" openOnTap>
         <button
           ref={ref}
           {...rest}
           type={type}
           aria-label={label}
           aria-disabled="true"
-          data-explains
-          className={iconButtonClass(size, cn("opacity-50", className), tone)}
+          className={iconButtonClass(size, cn("cursor-default opacity-50", className), tone)}
           onClick={(e) => e.preventDefault()}
         >
           <Icon className={cn("size-icon", iconClassName)} aria-hidden />

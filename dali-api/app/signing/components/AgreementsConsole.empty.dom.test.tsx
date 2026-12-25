@@ -5,8 +5,8 @@ import { createRoutesStub } from "react-router";
 import { renderDom } from "~/test-utils/render";
 
 vi.mock("~/signing/routes/core.agreements", () => ({}));
-vi.mock("~/signing/components/IssueTermAgreementsButton", () => ({ IssueTermAgreementsButton: () => null }));
-vi.mock("~/components/TermPicker", () => ({ TermPicker: () => null }));
+vi.mock("~/signing/components/IssueTermAgreementsButton", () => ({ IssueTermAgreementsButton: (p: { label: string; variant: string }) => `${p.label}:${p.variant}` }));
+vi.mock("~/components/TermPicker", () => ({ TermPicker: () => <span>term picker</span> }));
 
 import { AgreementsConsole } from "./AgreementsConsole";
 
@@ -32,16 +32,47 @@ describe("AgreementsConsole empty states", () => {
   });
 });
 
+const agreement = {
+  id: "a1", name: "Lab agreement", audience: "Members", cadence: "PerTerm", gateScope: "App",
+  draftPending: false, needsActivation: false, bindings: [] as unknown[],
+};
+const binding = {
+  bindingId: "b1", versionNumber: 2, scopeLabel: "26W", termId: "t1", isCurrent: true, signedCount: 1, total: 4,
+  outstanding: ["Mira Chen", "Theo Abernathy", "Jo Park"], lastRemindedAt: null,
+};
+const headers = (table: Element) => [...table.querySelectorAll("th")].map((th) => th.textContent || th.getAttribute("aria-label"));
+
 describe("AgreementsConsole rows", () => {
-  it("lists each agreement as a full row, not squeezed into a button", async () => {
-    const agreement = {
-      id: "a1", name: "Lab agreement", audience: "Members", cadence: "PerTerm", gateScope: "App",
-      draftPending: false, needsActivation: false, bindings: [],
-    };
+  it("lists every agreement in a table whose name opens it", async () => {
     const el = await mount({ ...base, agreements: [agreement] });
-    const row = el.querySelector<HTMLAnchorElement>('a[href="/documents/agreement/a1"]')!;
-    expect(row.textContent).toContain("Lab agreement");
-    expect(row.className.split(" ")).toEqual(expect.arrayContaining(["os-row", "group"]));
-    expect(row.className).not.toMatch(/(^| )h-/);
+    const link = el.querySelector<HTMLAnchorElement>('a[href="/documents/agreement/a1"]')!;
+    expect(headers(link.closest("table")!)).toEqual(["Name", "For", "Asked", "Gate", "Status", "Open"]);
+    expect(link.closest("tr")!.textContent).toBe("Lab agreementReturningPer termApp gate");
+  });
+
+  it("shows how many signed, who is left, and a reminder", async () => {
+    const el = await mount({ ...base, agreements: [{ ...agreement, bindings: [binding] }] });
+    const row = el.querySelector("table tbody tr")!;
+    expect(row.textContent).toContain("26W");
+    expect(row.textContent).toContain("v2");
+    expect(row.textContent).toContain("1 of 4");
+    expect(row.textContent).toContain("3 still to sign");
+    expect(row.textContent).toContain("Theo Abernathy");
+    expect(row.querySelector("button")!.textContent).toBe("Remind");
+  });
+
+  it("names a hiring cycle by its code and shows a plain count when the audience isn't a list", async () => {
+    const hiring = { ...binding, scopeLabel: "Fall 2026", termId: null, total: null, signedCount: 5, outstanding: [] };
+    const el = await mount({ ...base, agreements: [{ ...agreement, bindings: [hiring] }] });
+    const row = el.querySelector("table tbody tr")!;
+    expect(row.textContent).toBe("Lab agreementHiring 26Fv25");
+    expect(row.querySelector("button")).toBeNull();
+  });
+
+  it("puts the term first and Issue all as the one filled button", async () => {
+    const el = await mount({ ...base, terms: [{ id: "t1", code: "26W" }] });
+    const bar = el.querySelector('[data-slot="filter-bar"]')!;
+    expect(bar.firstElementChild!.textContent).toBe("term picker");
+    expect(bar.textContent).toBe("term picker Open in DriveIssue all for 26W:primary");
   });
 });
