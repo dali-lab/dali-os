@@ -1970,8 +1970,7 @@ html.dark .guest-day {
 html.dark .guest-day:not(.guest-day--picked):hover {
   background-color: color-mix(in srgb, var(--color-os-accent) 34%, var(--color-os-bg));
 }
-.guest-day--picked,
-.guest-slot--picked {
+.guest-day--picked {
   box-shadow: inset 0 0 0 2px var(--color-os-accent-ink);
 }
 .guest-day--picked,
