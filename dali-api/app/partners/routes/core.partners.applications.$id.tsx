@@ -31,6 +31,7 @@ import { updatePartnerApplication } from "../lib/partner-application-update.serv
 import { BadRequestError, NotFoundError } from "~/lib/http-error";
 import { promotePartnerApplication } from "../lib/partner-promote.server";
 import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import { debriefPartnerMeeting, logPartnerMeeting } from "../lib/partner-meetings.server";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -667,8 +668,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     } else if (intent === "meeting-create") {
       const dateRaw = (form.get("meetingDate") as string | null)?.trim() ?? "";
       if (!dateRaw) return { error: "Meeting date is required." };
-      const scheduledAt = new Date(dateRaw);
-      if (isNaN(scheduledAt.getTime())) return { error: "Invalid meeting date." };
+      const scheduledAt = zonedDateTimeLocalToUtc(dateRaw, APPLICATION_TZ);
+      if (!scheduledAt || isNaN(scheduledAt.getTime())) return { error: "Invalid meeting date." };
       const attendeeUserIds = form
         .getAll("attendeeUserIds")
         .map((v) => String(v).trim())
@@ -694,10 +695,10 @@ export async function action({ request, params }: Route.ActionArgs) {
 
       const notifyPartner = form.get("notifyPartner") === "on";
       if (notifyPartner && app?.applicantContact?.email) {
-        const when = scheduledAt.toLocaleString("en-US", {
+        const when = `${formatInTimeZone(scheduledAt, APPLICATION_TZ, {
           dateStyle: "long",
           timeStyle: "short",
-        });
+        })} ${APPLICATION_TZ_LABEL}`;
         await sendMeetingInviteEmail(
           app.applicantContact.email,
           app.applicantContact.name,
