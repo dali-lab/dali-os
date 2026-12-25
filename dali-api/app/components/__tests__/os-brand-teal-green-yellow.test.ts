@@ -11,7 +11,7 @@ describe("status meanings use the os status tokens", () => {
     ["components/ui/Notice.tsx", "text-os-green"],
     ["members/components/MemberProfileView.tsx", '"bg-os-green"'],
     ["admin/components/PayrollUploadModal.tsx", "text-os-green"],
-    ["projects/components/FinalizeModal.tsx", 'text-os-green">{savedNote}'],
+    ["projects/components/FinalizeModal.tsx", 'size-icon-sm text-os-green" aria-hidden />\n              {savedNote}'],
   ])("%s marks success with os-green", (file, needle) => {
     expect(read(file)).toContain(needle);
   });
