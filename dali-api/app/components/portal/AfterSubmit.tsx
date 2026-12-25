@@ -68,7 +68,7 @@ export function AfterSubmit({
 
       {steps && (
         <section>
-          <SectionHeading title="What happens next" />
+          <SectionHeading title="What happens next" className="mb-2" />
           <div className="rounded-os-card border border-border bg-card px-5 py-5">
             <ApplicationSteps label="What happens next" steps={steps} />
             <p className="mt-4 text-sm text-muted-foreground">
@@ -81,7 +81,7 @@ export function AfterSubmit({
 
       {editable.length > 0 && (
         <section>
-          <SectionHeading title="You can still change it" />
+          <SectionHeading title="You can still change it" className="mb-2" />
           <ul className="divide-y divide-border rounded-os-card border border-border bg-card">
             {editable.map((da) => (
               <li key={da.id} className="flex items-center justify-between gap-4 px-5 py-3">

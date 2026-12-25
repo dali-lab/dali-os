@@ -1,10 +1,11 @@
 import { formatDateShort } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Link } from "react-router";
-import { useOsChrome } from "~/components/os-chrome";
 import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
 import { Pill } from "~/components/ui/Pill";
-import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
+import { applicantStatus } from "~/hiring/lib/applicant-status";
+import { SectionHeading } from "~/components/SectionHeading";
+import { ChevronRight } from "lucide-react";
 import type { Route } from "./+types/portal.applications";
 import { prisma } from "~/lib/db.server";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
@@ -15,7 +16,6 @@ import {
 } from "~/hiring/lib/domain-application-status";
 import { domainCloseDate, isDomainClosed } from "~/hiring/lib/domain-windows";
 import { derivedCycleStatus } from "~/hiring/lib/cycles";
-import { APPLICATION_TZ } from "~/lib/timezone";
 import { listMyApplications } from "~/education/lib/offerings.server";
 import { MyStatusChip } from "~/education/components/OfferingCard";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
@@ -86,7 +86,7 @@ async function loadHiringSummaries(userId: string) {
           { ...da, application: { statusUpdates: application.statusUpdates } } as any,
           cycleStatus,
         ),
-        closed: isDomainClosed(window, cycle),
+        open: cycleStatus === "Open" && !isDomainClosed(window, cycle),
         closeDate: domainCloseDate(window, cycle)?.toISOString() ?? null,
       };
     });
@@ -99,7 +99,15 @@ async function loadHiringSummaries(userId: string) {
           ? applicantPortalPath("Students", cycle.id)
           : `/portal/hiring?cycle=${cycle.id}`,
       cycleName: cycle.name,
-      applicationStatus,
+      note: applicationNote({
+        applicationStatus,
+        submittedAt:
+          application.statusUpdates
+            .filter((u) => u.newStatus === "Submitted")
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.createdAt.toISOString() ?? null,
+        domains,
+        closeDate: cycle.closeDate?.toISOString() ?? null,
+      }),
       domains,
     };
   });
@@ -118,36 +126,44 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { educationApps, hiring };
 }
 
-// "Nov 13" — appended to the "Not submitted" pill for a still-open or closed
-// domain, pinned to APPLICATION_TZ like the apply page's own close pills.
-function formatShortDate(iso: string): string {
-  return formatDateShort(iso);
-}
+type NoteInput = {
+  applicationStatus: string;
+  submittedAt: string | null;
+  domains: { status: string; open: boolean; closeDate: string | null }[];
+  closeDate: string | null;
+};
 
-export function hiringPillLabel(d: { status: string; closed: boolean; closeDate: string | null }): string {
-  const base = HIRING_STATUS[d.status]?.label ?? d.status;
-  if (d.status !== "ApplicationOpen" || !d.closeDate) return base;
-  return `${base} · ${d.closed ? "closed" : "closes"} ${formatShortDate(d.closeDate)}`;
+/** The line under a cycle: when it was sent, or when what is left closes. */
+export function applicationNote({ applicationStatus, submittedAt, domains, closeDate }: NoteInput): string {
+  if (applicationStatus === "Withdrawn") return "Withdrawn";
+  const left = domains.filter((d) => d.status === "ApplicationOpen");
+  const open = left.filter((d) => d.open);
+  const dates = (open.length > 0 ? open : left).map((d) => d.closeDate).filter((d): d is string => !!d).sort();
+  const date = dates[0] ?? (domains.length === 0 ? closeDate : null);
+  const past = !!date && new Date(date) < new Date();
+  const window = date ? `${past ? "Closed" : "Closes"} ${formatDateShort(date)}` : null;
+  if (applicationStatus === "Submitted" && submittedAt) {
+    const sent = `Submitted ${formatDateShort(submittedAt)}`;
+    return open.length > 0 && window ? `${sent}. ${window}` : sent;
+  }
+  return window ? `Not submitted. ${window}` : "Not submitted";
 }
-
-const SECTION_HEADING =
-  "mb-2 text-base font-semibold text-foreground";
 
 // Both sections share one row: the title link stretches over the whole row, so
 // the row is the button. Anything else clickable in it sits above with z-10.
 const LIST = "overflow-hidden rounded-os-card bg-card divide-y divide-border border border-border";
 const ROW =
-  "relative flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-os-card-hover";
+  "relative flex items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-os-card-hover max-sm:flex-col max-sm:items-start max-sm:gap-2";
 const ROW_LINK =
-  "block truncate text-sm font-medium text-foreground after:absolute after:inset-0";
+  "block text-sm font-semibold text-foreground after:absolute after:inset-0";
 
 export default function PortalApplications() {
-  const chrome = useOsChrome();
   const { educationApps, hiring } = useLoaderData<typeof loader>();
   const isEmpty = hiring.length === 0 && educationApps.length === 0;
 
   return (
-    <div className="px-4 sm:px-6 py-10 flex flex-col gap-8">
+    <div className="px-4 py-10 sm:px-6">
+      <div className="flex max-w-reading flex-col gap-8">
       <PageTitle hidden>My applications</PageTitle>
 
       {isEmpty ? (
@@ -172,28 +188,28 @@ export default function PortalApplications() {
         <>
           {hiring.length > 0 && (
             <section>
-              <h2 className={SECTION_HEADING}>DALI Lab</h2>
+              <SectionHeading title="DALI Lab" className="mb-2" />
               <ul className={LIST}>
                 {hiring.map((app) => (
                   <li key={app.id} className={ROW}>
-                    <div className="min-w-0">
+                    <div className="min-w-0 sm:flex-1">
                       <Link to={app.href} className={ROW_LINK}>
                         {app.cycleName}
                       </Link>
-                      <p className="text-xs text-muted-foreground">
-                        Application {app.applicationStatus.toLowerCase()}
-                      </p>
+                      <p className="text-sm text-muted-foreground">{app.note}</p>
                     </div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
+                    <ul className="flex flex-wrap justify-end gap-x-4 gap-y-2 max-sm:w-full max-sm:flex-col">
                       {app.domains.map((d) => {
-                        const st = HIRING_STATUS[d.status];
+                        const status = applicantStatus(d.status, d.open);
                         return (
-                          <Pill key={d.id} dot={st?.dot ?? "unset"}>
-                            {d.domainName} · {hiringPillLabel(d)}
-                          </Pill>
+                          <li key={d.id} className="flex items-center gap-2 text-sm text-foreground max-sm:justify-between">
+                            {d.domainName}
+                            <Pill dot={status.dot}>{status.label}</Pill>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
+                    <ChevronRight className="size-icon shrink-0 text-muted-foreground max-sm:hidden" aria-hidden />
                   </li>
                 ))}
               </ul>
@@ -202,7 +218,7 @@ export default function PortalApplications() {
 
           {educationApps.length > 0 && (
             <section>
-              <h2 className={SECTION_HEADING}>Courses</h2>
+              <SectionHeading title="Education" className="mb-2" />
               <ul className={LIST}>
                 {educationApps.map((a) => (
                   <li key={a.id} className={ROW}>
@@ -210,19 +226,21 @@ export default function PortalApplications() {
                       <Link to={`/portal/education/${a.offeringId}`} className={ROW_LINK}>
                         {a.offeringTitle}
                       </Link>
-                      <p className="text-xs text-muted-foreground">{a.offeringType}</p>
+                      <p className="text-sm text-muted-foreground">Applied {formatDateShort(a.submittedAt)}</p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 items-center gap-2 text-sm text-foreground max-sm:w-full max-sm:justify-between">
+                      {a.offeringType}
                       {a.certificateId && (
                         <Link
                           to={`/education/certificates/${a.certificateId}`}
-                          className="relative z-10 text-xs font-semibold text-os-accent-ink hover:underline"
+                          className="relative z-10 font-semibold text-os-accent-ink hover:underline"
                         >
-                          🎓 Certificate
+                          Certificate
                         </Link>
                       )}
                       <MyStatusChip status={a.status} />
                     </div>
+                    <ChevronRight className="size-icon shrink-0 text-muted-foreground max-sm:hidden" aria-hidden />
                   </li>
                 ))}
               </ul>
@@ -230,6 +248,7 @@ export default function PortalApplications() {
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

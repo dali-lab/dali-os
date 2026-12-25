@@ -51,14 +51,13 @@ test.describe('education catalog', () => {
 });
 
 test.describe('portal home dashboard', () => {
-  test('non-member sees the dashboard with hiring and education cards', async ({
+  test('non-member sees the dashboard with their applications and education', async ({
     page,
     loginAs,
   }) => {
     await loginAs({ netId: 'f007al1' });
     await page.goto('/portal');
-    // Asserted on text, not on a heading role: the home titles its cards with a span.
-    await expect(page.getByText('Apply to DALI').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your applications' })).toBeVisible();
     // The education card always links into the catalog. The rail's own
     // Education row is a button, so this can only match the card.
     await expect(page.locator('a[href="/portal/education?tab=browse"]')).toBeVisible();
