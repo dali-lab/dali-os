@@ -515,7 +515,7 @@ function PostBody({
       <div className="text-xs text-muted-foreground flex items-center gap-2">
         <span className="font-semibold text-foreground">{post.authorName}</span>
         {post.isInstructor && (
-          <Pill dot="active">
+          <Pill>
             Instructor
           </Pill>
         )}
@@ -734,7 +734,7 @@ function SessionTimeline({
               {s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`}
             </p>
             {s.myAttendance ? (
-              <Pill dot={ATTENDANCE_TONE[s.myAttendance] ?? "neutral"}>
+              <Pill dot={ATTENDANCE_TONE[s.myAttendance] ?? "unset"}>
                 {s.myAttendance}
               </Pill>
             ) : !isManager && s.checkInOpen ? (

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronDown, FileText, Folder, ListChecks, Lock, PlayCircle, Presentation } from "lucide-react";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { activityKey, getLabInfo, getModuleStatus, hasSlides, moduleItemCount, moduleTitle, richDocHas, slidesLabel } from "~/journeys/lib/journey";
 import type { Journey, JourneyModule } from "~/journeys/lib/types";
@@ -38,7 +38,7 @@ export function ItemRow({
         <span className={locked ? "text-os-muted" : href ? "text-foreground" : "text-muted-foreground"}>{title}</span>
         {meta && <span className="ml-2 text-xs text-os-muted">{meta}</span>}
       </span>
-      {done && <Pill dot="done">Completed</Pill>}
+      {done && <StatusTag word="Done" />}
     </>
   );
   const cls = "flex items-center gap-3 rounded-os-item px-2 py-2.5 text-sm";

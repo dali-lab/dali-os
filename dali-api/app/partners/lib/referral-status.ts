@@ -2,7 +2,7 @@ import type { StatusMeaning } from "~/lib/status-meaning";
 export type ReferralStatus = "Sent" | "DaliCalled" | "Applied" | "Project";
 
 export const REFERRAL_STATUS_LABEL: Record<ReferralStatus, string> = {
-  Sent: "Sent",
+  Sent: "New",
   DaliCalled: "DALI called",
   Applied: "Applied",
   Project: "Now a project",

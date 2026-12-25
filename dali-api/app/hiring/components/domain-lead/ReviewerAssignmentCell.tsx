@@ -120,7 +120,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
           : m?.daliEmail ?? "Reviewer";
         const status = getReviewStatus(r);
         const dot: StatusMeaning =
-          status === "submitted" ? "done" : status === "inProgress" ? "active" : "queued";
+          status === "submitted" ? "done" : status === "inProgress" ? "active" : "unset";
         const recommendation = r.overallRecommendation ? `, recommends ${r.overallRecommendation.toLowerCase()}` : "";
         const tooltip =
           status === "submitted"

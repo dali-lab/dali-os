@@ -10,7 +10,7 @@ import { EMS_APPROVAL_STATUSES, isEmsApprovalStatus, type OfferingEmsBooking } f
 const STATUS: Record<EmsApprovalStatus, { label: string; tone: StatusMeaning }> = {
   Confirmed: { label: "Room booked", tone: "done" },
   Pending: { label: "Room needs approval", tone: "waiting" },
-  Denied: { label: "Room denied", tone: "stopped" },
+  Denied: { label: "Room rejected", tone: "stopped" },
 };
 
 export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBooking; canEdit: boolean }) {

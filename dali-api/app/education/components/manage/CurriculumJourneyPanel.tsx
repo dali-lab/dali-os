@@ -46,7 +46,7 @@ export function CurriculumJourneyPanel({
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-foreground">{journey.title}</div>
               <div className="text-xs text-muted-foreground">
-                {journey.domainName} · {journey.isPublished ? "Published" : "Not published"} · {journey.moduleCount}{" "}
+                {journey.domainName} · {journey.isPublished ? "Live" : "Draft"} · {journey.moduleCount}{" "}
                 {journey.moduleCount === 1 ? "module" : "modules"}
               </div>
             </div>

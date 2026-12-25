@@ -2,7 +2,7 @@ import { CoverCard } from "~/components/ui/CoverCard";
 import { PROJECT_STATUS_TONES } from "~/projects/components/detail/StatusBadge";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { ProjectIcon } from "~/components/ProjectIcon";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import type { ShowcaseStatusValue } from "~/projects/lib/showcase-filter";
 
 type ProjectStatus = "Active" | "Paused" | "Archived";
@@ -28,8 +28,8 @@ export function OsStatusTag({ status }: { status: ProjectStatus }) {
 export function PublicPill({ status }: { status: ShowcaseStatusValue | null }) {
   if (status !== "Published") return null;
   return (
-    <span title="Published on dali.website">
-      <Pill dot="done">Published</Pill>
+    <span title="On dali.website">
+      <StatusTag word="Live" />
     </span>
   );
 }

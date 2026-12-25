@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "~/lib/cn";
-import { STATUS_DOT, type StatusMeaning } from "~/lib/status-meaning";
+import { STATUS_DOT, STATUS_WORDS, type StatusMeaning, type StatusWord } from "~/lib/status-meaning";
 
 /** The dot alone, beside a status written as plain text. */
 export function StatusMark({ meaning, className }: { meaning: StatusMeaning; className?: string }) {
@@ -25,5 +25,14 @@ export function Pill({ dot, className, children }: { dot?: StatusMeaning; classN
       {dot && <StatusMark meaning={dot} />}
       {children}
     </span>
+  );
+}
+
+/** A status from the shared word list, which knows its own dot. Children replace the text, as in "Paid Mar 3". */
+export function StatusTag({ word, className, children }: { word: StatusWord; className?: string; children?: ReactNode }) {
+  return (
+    <Pill dot={STATUS_WORDS[word]} className={className}>
+      {children ?? word}
+    </Pill>
   );
 }

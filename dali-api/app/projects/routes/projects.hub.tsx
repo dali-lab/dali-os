@@ -104,8 +104,8 @@ function filterColumns(
 const NO_SHOWCASE_LABEL = "Not written up";
 
 const SHOWCASE_LABELS: Record<ShowcaseStatusValue, string> = {
-  Published: "Published",
-  NeedsReview: "Needs review",
+  Published: "Live",
+  NeedsReview: "In review",
   InProgress: "In progress",
   NotStarted: "Not started",
   Archive: "Archived",

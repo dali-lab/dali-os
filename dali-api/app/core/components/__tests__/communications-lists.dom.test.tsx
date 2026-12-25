@@ -83,7 +83,7 @@ describe("Announcements", () => {
   it("is one list, unsent first, with a status on every row", async () => {
     const data = announcements();
     await mount(() => <AnnouncementsPage data={data} />);
-    expect(rows().map((r) => r.match(/Scheduled|Didn't send|Sent/)?.[0])).toEqual(["Scheduled", "Sent", "Didn't send"]);
+    expect(rows().map((r) => r.match(/Scheduled|Failed|Sent/)?.[0])).toEqual(["Scheduled", "Sent", "Failed"]);
     expect(text()).toContain("The form was unpublished.");
     expect(text()).toContain("3 announcements");
   });
@@ -158,7 +158,7 @@ describe("Listserv", () => {
     await mount(Listserv);
     expect(text()).toContain("1 email ready to send");
     expect(rows().map((r) => r.match(/Subject (\w+?)(?=Grace)/)?.[1])).toEqual(["ready", "old", "sent"]);
-    expect(rows().map((r) => r.match(/Ready to send|Needs review|Sent$/)?.[0])).toEqual(["Ready to send", "Needs review", "Sent"]);
+    expect(rows().map((r) => r.match(/Ready to send|In review|Sent$/)?.[0])).toEqual(["Ready to send", "In review", "Sent"]);
   });
 
   it("opens an old ?view=sent link on that filter, and ?view=queue on everything", async () => {
@@ -181,7 +181,7 @@ describe("Listserv", () => {
 
   it("filters by status into the URL", async () => {
     await mount(Listserv);
-    await pickFilter("Status", "Needs review");
+    await pickFilter("Status", "In review");
     expect(search()).toBe("?view=submitted");
     expect(rows()).toHaveLength(1);
     expect(text()).toContain("1 of 3 emails");

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ExpenseStatusValue } from "../lib/status";
 
@@ -10,25 +11,22 @@ export function statusPill({ status, paidWith, matched }: StatusInput): { label:
     case "DRAFT":
       return { label: "Draft", tone: "unset" };
     case "SUBMITTED":
-      return { label: paidWith === "STAFF_CARD" ? "Waiting on review" : "Waiting on approval", tone: "waiting" };
+      return { label: "In review", tone: "waiting" };
     case "RETURNED":
-      return { label: "Returned", tone: "stopped" };
+      return { label: "Needs changes", tone: "waiting" };
     case "PAID":
       return { label: "Paid", tone: "done" };
     case "APPROVED":
       if (paidWith === "STAFF_CARD") return { label: matched ? "Matched" : "Reviewed", tone: "done" };
-      return { label: "Approved, not paid yet", tone: "active" };
+      return { label: "Approved", tone: "done" };
   }
 }
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function formatDay(value: string | Date | null | undefined): string {
   if (!value) return "No date";
   const iso = value instanceof Date ? value.toISOString() : value;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (!m) return "No date";
-  return `${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}`;
+  if (!/^\d{4}-\d{2}-\d{2}/.test(iso)) return "No date";
+  return formatDateShort(`${iso.slice(0, 10)}T12:00:00Z`, "UTC");
 }
 
 export function dayInputValue(value: string | Date | null | undefined): string {

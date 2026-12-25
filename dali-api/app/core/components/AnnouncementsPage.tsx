@@ -59,7 +59,7 @@ export type AnnouncementsData = {
 const STATUS: Record<AnnouncementStatus, { label: string; dot: StatusMeaning }> = {
   scheduled: { label: "Scheduled", dot: "queued" },
   sent: { label: "Sent", dot: "done" },
-  failed: { label: "Didn't send", dot: "stopped" },
+  failed: { label: "Failed", dot: "stopped" },
 };
 const STATUSES = Object.keys(STATUS) as AnnouncementStatus[];
 

@@ -3,7 +3,7 @@ import { formatDateShort, formatSessionWhen } from "~/lib/display";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Layers, ListChecks } from "lucide-react";
-import { INTERVIEW_STATUS_TONES } from "~/hiring/lib/labels";
+import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS } from "~/hiring/lib/labels";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -17,7 +17,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { NoInterviewsState } from "~/hiring/components/HiringEmptyStates";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
@@ -49,11 +49,11 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
   const showCancelledInterviews = cancelledParam === "show";
   // Filter inputs derived from current data so empty options never show.
   const domainFor = (p: PendingInviteRow) => p.domainApplication.domain.name
-  const pendingStatus = (p: PendingInviteRow) => (p.withdrawn ? 'Withdrawn' : 'Awaiting schedule')
+  const pendingStatus = (p: PendingInviteRow) => (p.withdrawn ? 'Withdrawn' : 'Invited')
   const isCancelled = (status: string) =>
     status === 'CancelledByApplicant' || status === 'CancelledByAdmin'
   // Hide cancelled interviews unless the user opted in. A cancelled-only
-  // applicant still surfaces via the pending list ("Awaiting Schedule"),
+  // applicant still surfaces via the pending list ("Invited"),
   // so the dashboard keeps 1 row per applicant.
   const visibleInterviews = showCancelledInterviews
     ? interviews
@@ -222,7 +222,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                 ? [choiceFilter({ key: 'domain', label: 'Domain', icon: Layers, value: interviewDomainFilter === 'all' ? null : interviewDomainFilter, options: availableDomains.map(asOption), onChange: (v) => setInterviewDomainFilter(v ?? 'all') })]
                 : []),
               ...(showStatusFilter
-                ? [choiceFilter({ key: 'status', label: 'Status', icon: ListChecks, value: interviewStatusFilter === 'all' ? null : interviewStatusFilter, options: availableStatuses.map(asOption), onChange: (v) => setInterviewStatusFilter(v ?? 'all') })]
+                ? [choiceFilter({ key: 'status', label: 'Status', icon: ListChecks, value: interviewStatusFilter === 'all' ? null : interviewStatusFilter, options: availableStatuses.map((s) => ({ value: s, label: INTERVIEW_STATUS_LABELS[s] ?? s })), onChange: (v) => setInterviewStatusFilter(v ?? 'all') })]
                 : []),
             ]}
             count={filterCountText(totalRows, totalAll, ['applicant', 'applicants'])}
@@ -251,7 +251,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Pill dot={p.withdrawn ? 'stopped' : 'waiting'}>{pendingStatus(p)}</Pill>
+                    <StatusTag word={pendingStatus(p)} />
                     {p.withdrawn ? (
                       <Button
                         onClick={() => reopenScheduling(p.domainApplication.id, u.firstName ?? undefined)}
@@ -289,7 +289,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                       <span className="text-sm text-muted-foreground">{[domainName, when].filter(Boolean).join(' · ')}</span>
                     </div>
                     <span className="inline-flex items-center gap-2">
-                      <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>{interview.status}</Pill>
+                      <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>{INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}</Pill>
                       {editable && (
                         <button
                           type="button"

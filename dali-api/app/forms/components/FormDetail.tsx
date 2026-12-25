@@ -337,7 +337,7 @@ export function FormDetail() {
     <span>
       {`v${selectedVersion.versionNumber}`}
       {selectedVersion.id === latestVersion?.id && !managing && (
-        <span className="max-md:sr-only">{` · ${form.published ? "Published" : "Not published"}`}</span>
+        <span className="max-md:sr-only">{` · ${form.published ? "Live" : "Not published"}`}</span>
       )}
     </span>
   ) : (

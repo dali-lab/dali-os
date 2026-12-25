@@ -22,8 +22,8 @@ import { ApplicantPanel, delibsOrder } from "~/hiring/components/delibs/Applican
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { Button } from "~/components/ui/Button";
 import { BOARD_CARD_CLASS } from "~/components/board/column";
-import { Pill } from "~/components/ui/Pill";
-import { DELIBS_COLUMN_MEANING, RECOMMENDATION_TONES } from "~/hiring/lib/labels";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { DELIBS_COLUMN_MEANING, recommendationLabel } from "~/hiring/lib/labels";
 import { useOsChrome } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
 import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
@@ -346,7 +346,7 @@ export default function DelibsKanban() {
         <div className="flex items-center gap-3">
           {saving && <span className="text-sm text-muted-foreground">Saving…</span>}
           {isClosed ? (
-            <Pill>Closed</Pill>
+            <StatusTag word="Closed" />
           ) : (
             <Button onClick={confirmClose} pending={closing}>
               Close delibs
@@ -444,9 +444,7 @@ function DelibsCard({
   const fmt = (u: any) =>
     u ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : "";
   const recPill = (rec: string, key: string) => (
-    <Pill key={key} dot={RECOMMENDATION_TONES[rec] ?? "unset"}>
-      {rec}
-    </Pill>
+    <Pill key={key}>{recommendationLabel(rec)}</Pill>
   );
   // Reviewer recommendations: one per submitted review.
   const reviewerNames = Array.from(

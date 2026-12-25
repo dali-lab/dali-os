@@ -31,7 +31,7 @@ it("asks before another template replaces unsaved wording, and Discard puts it b
   typeInto(subject(), "New words");
   click(row2());
   await settle();
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Discard changes?");
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Save your changes?");
   click(getButton(document, "Keep editing"));
   await settle();
   expect(subject().value).toBe("New words");

@@ -55,7 +55,7 @@ export function grantStatus(projectStatus: string, awardStatus: string): GrantSt
 }
 
 export function grantTone(status: GrantStatus): StatusMeaning {
-  if (status === "Active") return "done";
+  if (status === "Active") return "active";
   if (status === "Closed") return "unset";
   return "waiting";
 }

@@ -168,7 +168,7 @@ export function ListservPage({ data }: { data: ListservData }) {
             value: status || null,
             options: STATUS_PARAMS.map((value) => ({
               value,
-              label: statusLabel(STATUS_BY_PARAM[value], isLead),
+              label: statusLabel(STATUS_BY_PARAM[value]),
               count: data.submissions.filter((s) => s.status === STATUS_BY_PARAM[value]).length,
             })),
             onChange: (next) => setStatus(next ?? ""),
@@ -437,7 +437,7 @@ function SubmissionDetail({
         <div className="flex flex-col gap-6 px-2 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>
+              <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status)}</Pill>
               {sent && s.sentOn ? (
                 <span className="text-sm text-muted-foreground">Sent {formatDay(s.sentOn)}</span>
               ) : (
@@ -455,7 +455,7 @@ function SubmissionDetail({
 
           {s.feedback && !sent && (
             <Notice tone="warning">
-              <p className="font-semibold">Changes requested</p>
+              <p className="font-semibold">Needs changes</p>
               <p className="mt-0.5 whitespace-pre-line">{s.feedback}</p>
             </Notice>
           )}

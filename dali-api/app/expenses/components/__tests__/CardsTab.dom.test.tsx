@@ -27,6 +27,8 @@ import { CardsTab, chargePill, type CardsTabData } from "../CardsTab";
 import type { CardOption, ChargeRow, ExpenseRow, ViewerSummary } from "../types";
 import { row } from "./fixtures";
 
+vi.setSystemTime(new Date("2026-12-10T16:00:00Z"));
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -69,7 +71,7 @@ const click = (el: HTMLElement | undefined) => act(() => el!.click());
 describe("charge pills", () => {
   it("says who a waiting charge is waiting on", () => {
     expect(chargePill({ state: "waiting", canReview: true }).label).toBe("Waiting on you");
-    expect(chargePill({ state: "waiting", canReview: false }).label).toBe("Waiting on review");
+    expect(chargePill({ state: "waiting", canReview: false }).label).toBe("In review");
     expect(chargePill({ state: "matched", canReview: false }).label).toBe("Matched");
   });
 });
@@ -88,7 +90,7 @@ describe("Cards tab charges", () => {
     click(buttonIn(container, "Ask for receipt"));
     const panel = document.body;
     expect(panel.textContent).toContain("Who had the card?");
-    expect(panel.textContent).toContain("GNOMON COPY, $36.87 on Nov 17, 2026. They get a notification with a link to file it.");
+    expect(panel.textContent).toContain("GNOMON COPY, $36.87 on Nov 17. They get a notification with a link to file it.");
     expect(panel.textContent).toContain("Not sure who, ask all 2 holders");
     expect(buttonIn(panel, "Send to Ada")).toBeUndefined();
     const radio = [...panel.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((r) => r.closest("label")?.textContent === "Ada Lovelace")!;
@@ -149,7 +151,7 @@ describe("Undo upload", () => {
   it("confirms, then removes the latest upload", async () => {
     m.confirm.mockResolvedValue(true);
     mount(data({ lastBatch: { id: "b1", count: 3, importedAt: "2026-12-01T00:00:00.000Z" } }));
-    expect(text()).toContain("Last upload on Dec 1, 2026 added 3 charges.");
+    expect(text()).toContain("Last upload on Dec 1 added 3 charges.");
     await act(async () => buttonIn(container, "Undo upload")!.click());
     expect(m.confirm).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -9,7 +9,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { ContactAvatar } from "../contact/ContactAvatar";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { memberName } from "./org-tabs";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
 import { TextInput } from "~/components/ui/TextInput";
@@ -253,7 +253,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 <div className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-sm text-foreground">{inv.email}</span>
-                    <Pill dot="waiting">Invited</Pill>
+                    <StatusTag word="Invited" />
                   </span>
                   <div className="text-xs text-muted-foreground">
                     Expires {formatDateShort(inv.expiresAt)}

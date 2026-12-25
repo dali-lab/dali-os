@@ -13,6 +13,8 @@ import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";
 import { createRoutesStub, MemoryRouter } from "react-router";
 
+vi.setSystemTime(new Date("2027-01-20T16:00:00Z"));
+
 const renderDom = (ui: React.ReactElement) => renderBare(<MemoryRouter>{ui}</MemoryRouter>);
 
 const decision = (id: string, over: Record<string, unknown> = {}) =>
@@ -289,7 +291,7 @@ describe("DecisionsTab", () => {
     expect(container.querySelector("#accept-after-cycle")).not.toBeNull();
     expect(getButton(container, "Add applicant")).toBeTruthy();
     expect(container.textContent).toContain("Added after the cycle");
-    expect(container.textContent).toContain("Accepted Jan 14, 2027 by Grace Hopper");
+    expect(container.textContent).toContain("Accepted Jan 14 by Grace Hopper");
     expect(container.querySelector('a[href="/hiring/applications/da-9"]')?.textContent).toBe("View application");
   });
 

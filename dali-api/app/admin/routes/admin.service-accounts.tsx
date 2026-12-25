@@ -7,7 +7,7 @@ import { Bot } from "lucide-react";
 import type { Route } from "./+types/admin.service-accounts";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { ServiceAccountDialog } from "~/admin/components/ServiceAccountDialog";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { requireAuth } from "~/lib/auth";
 import { cn } from "~/lib/cn";
 import { isHttpError } from "~/lib/http-error";
@@ -92,9 +92,7 @@ export default function AdminServiceAccounts() {
                         <span className="flex items-center gap-2 font-semibold text-foreground">
                           {a.name}
                           {a.disabled && (
-                            <Pill dot="stopped">
-                              Turned off
-                            </Pill>
+                            <StatusTag word="Turned off" />
                           )}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">{a.description}</span>

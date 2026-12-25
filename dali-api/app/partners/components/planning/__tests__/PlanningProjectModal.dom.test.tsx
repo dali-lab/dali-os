@@ -6,6 +6,8 @@ import { createRoutesStub } from "react-router";
 import { PlanningProjectModal, sameSpots } from "../PlanningProjectModal";
 import type { PlanningProjectInfo } from "~/partners/lib/planning-gap.server";
 
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const info: PlanningProjectInfo = {
@@ -141,7 +143,7 @@ describe("PlanningProjectModal planning notes", () => {
     await mount();
     const textarea = document.body.querySelector<HTMLTextAreaElement>("textarea[aria-label='Planning notes']")!;
     expect(textarea.value).toBe("Waiting on budget");
-    expect(document.body.textContent).toContain("Last edited by Ada Lovelace on Nov 5, 2026");
+    expect(document.body.textContent).toContain("Last edited by Ada Lovelace on Nov 5");
     expect(document.body.textContent).toContain("Only shown here on Planning, not on the project page.");
   });
 

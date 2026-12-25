@@ -96,7 +96,7 @@ export default function AdminServiceAccount() {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {account.name}
-            <Pill dot={account.disabled ? "stopped" : "done"}>
+            <Pill dot={account.disabled ? "unset" : "active"}>
               {account.disabled ? "Turned off" : "Active"}
             </Pill>
           </span>

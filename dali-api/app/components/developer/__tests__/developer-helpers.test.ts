@@ -16,7 +16,7 @@ describe("expiryNote", () => {
   });
 
   it("shows the date further out", () => {
-    expect(expiryNote("2027-03-14T12:00:00Z", "America/New_York", NOW)).toEqual({ text: "Expires Mar 14", soon: false });
+    expect(expiryNote("2027-03-14T12:00:00Z", "America/New_York", NOW)).toEqual({ text: "Expires Mar 14, 2027", soon: false });
   });
 
   it("counts whole days up", () => {

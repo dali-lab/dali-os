@@ -13,8 +13,8 @@ export const STATUS_TONES: Record<string, StatusMeaning> = {
 export const STATUS_LABELS: Record<string, string> = {
   Draft: "Draft",
   Open: "Open",
-  UnderReview: "Under review",
-  Completed: "Completed",
+  UnderReview: "In review",
+  Completed: "Done",
 };
 
 // Decision pill tones.
@@ -25,8 +25,15 @@ export const DECISION_TONES: Record<string, StatusMeaning> = {
   Rejected: "stopped",
 };
 
-// Short decision labels used on action buttons / compact pills.
-// Source: domain-lead.tsx:2049.
+/** A decision as a status. */
+export const DECISION_STATUS_LABELS: Record<string, string> = {
+  InvitedToInterview: "Invited to interview",
+  Accepted: "Accepted",
+  Waitlisted: "Waitlisted",
+  Rejected: "Rejected",
+};
+
+/** A decision as an action, on buttons. */
 export const DECISION_LABELS: Record<string, string> = {
   InvitedToInterview: "Interview",
   Accepted: "Accept",
@@ -34,8 +41,6 @@ export const DECISION_LABELS: Record<string, string> = {
   Rejected: "Reject",
 };
 
-// Interview status tones. Keys match the InterviewStatus enum used in
-// applications.$domainApplicationId.tsx:13 and interviewer.interview.$interviewId.tsx:38.
 export const INTERVIEW_STATUS_TONES: Record<string, StatusMeaning> = {
   Scheduled: "queued",
   Completed: "done",
@@ -43,9 +48,9 @@ export const INTERVIEW_STATUS_TONES: Record<string, StatusMeaning> = {
   CancelledByAdmin: "stopped",
 };
 
-// Display overrides for interview status. Scheduled/Completed render as-is.
-// Source: applications.$domainApplicationId.tsx:20.
 export const INTERVIEW_STATUS_LABELS: Record<string, string> = {
+  Scheduled: "Scheduled",
+  Completed: "Done",
   CancelledByApplicant: "Cancelled (applicant)",
   CancelledByAdmin: "Cancelled (admin)",
 };
@@ -58,20 +63,16 @@ export const STAGE_LABELS: Record<string, string> = {
   Released: "Released",
 };
 
-// Reviewer overall-recommendation pills, by how strong the call is.
-export const RECOMMENDATION_TONES: Record<string, StatusMeaning> = {
-  "Strong Hire": "done",
-  Hire: "done",
-  "Lean Hire": "waiting",
-  "Lean No Hire": "waiting",
-  "No Hire": "stopped",
-};
+/** A reviewer's opinion, shown as a plain tag without a dot. */
+export function recommendationLabel(recommendation: string): string {
+  return recommendation.charAt(0) + recommendation.slice(1).toLowerCase();
+}
 
 // A review's own progress, keyed the same way my-work keys it.
 export const REVIEW_STATUS_TONES: Record<string, StatusMeaning> = {
   submitted: "done",
   inProgress: "active",
-  notStarted: "queued",
+  notStarted: "unset",
 };
 
 // The columns of a delibs board, on the lead's board and the reviewers' copy.

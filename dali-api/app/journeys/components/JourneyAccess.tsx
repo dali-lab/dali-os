@@ -26,7 +26,7 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
   return (
     <div>
       <p className="text-sm text-os-muted">
-        {entry.domain.name} · {entry.isPublished ? "Published" : "Draft, not published yet"}
+        {entry.domain.name} · {entry.isPublished ? "Live" : "Draft"}
         {entry.creator && ` · Created by ${entry.creator}`}
       </p>
       <div className="mt-1 min-w-0">

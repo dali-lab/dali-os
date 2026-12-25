@@ -19,13 +19,13 @@ import { RAIL_CONTROL, RAIL_LINK } from "./rail";
 
 const STATE_LABEL: Record<PartnerContractStatus["state"], string> = {
   NotSent: "Not sent",
-  Sent: "Sent",
+  Sent: "Waiting for signature",
   Signed: "Signed",
 };
 
 const STATE_TONE: Record<PartnerContractStatus["state"], StatusMeaning> = {
   NotSent: "unset",
-  Sent: "active",
+  Sent: "waiting",
   Signed: "done",
 };
 

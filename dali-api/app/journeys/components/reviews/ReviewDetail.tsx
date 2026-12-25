@@ -12,9 +12,9 @@ import type { SubmissionStatus } from "~/journeys/lib/studio-types";
 import { TextArea } from "~/components/ui/TextArea";
 
 const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: StatusMeaning }>> = {
-  submitted: { label: "Waiting for review", dot: "waiting" },
+  submitted: { label: "In review", dot: "waiting" },
   approved: { label: "Approved", dot: "done" },
-  "changes-requested": { label: "Changes requested", dot: "stopped" },
+  "changes-requested": { label: "Needs changes", dot: "waiting" },
 };
 
 /** One submission: open the lab to see the work, leave feedback, decide. */
@@ -98,7 +98,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
           </div>
         ) : (
           <p className={cn("text-sm", submission.status === "approved" ? "text-os-green" : "text-destructive")}>
-            {submission.status === "approved" ? "Approved" : "Changes requested"}
+            {submission.status === "approved" ? "Approved" : "Needs changes"}
             {submission.reviewerName && <span className="text-muted-foreground"> by {submission.reviewerName}</span>}
             {submission.reviewedAt && <span className="text-os-muted"> · {relativeTime(submission.reviewedAt)}</span>}
           </p>

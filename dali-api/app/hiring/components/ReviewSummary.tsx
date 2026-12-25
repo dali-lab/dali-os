@@ -6,7 +6,7 @@
 import { formatDateShort } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
 import { Pill } from "~/components/ui/Pill";
-import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
+import { recommendationLabel } from "~/hiring/lib/labels";
 
 export interface ReviewSummaryProps {
   reviewerName?: string;
@@ -69,9 +69,7 @@ export function ReviewSummary({
           <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
             Overall Recommendation
           </h3>
-          <Pill dot={RECOMMENDATION_TONES[overallRecommendation] ?? "unset"}>
-            {overallRecommendation}
-          </Pill>
+          <Pill>{recommendationLabel(overallRecommendation)}</Pill>
         </div>
       )}
 

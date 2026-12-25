@@ -88,7 +88,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 const STATUS_TONE: Record<string, Tone> = {
-  Draft: "warn",
+  Draft: "idle",
   Published: "ok",
   Archived: "idle",
 };
@@ -193,7 +193,7 @@ export default function AdminActivities() {
                 <Link to={`/admin/onboarding/${a.id}`} className="group min-w-0">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-foreground group-hover:text-os-accent-ink">{a.name}</span>
-                    <Pill tone={STATUS_TONE[a.status] ?? "idle"}>{a.status}</Pill>
+                    <Pill tone={STATUS_TONE[a.status] ?? "idle"}>{a.status === "Published" ? "Live" : a.status}</Pill>
                   </span>
                   <span className="mt-0.5 block text-sm text-muted-foreground">
                     {activityKindLabel(a.kind)} · {a.startsAt && a.endsAt ? formatDateRange(a.startsAt, a.endsAt) : `${formatDate(a.startsAt)} to ${formatDate(a.endsAt)}`}

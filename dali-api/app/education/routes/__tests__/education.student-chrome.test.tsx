@@ -67,7 +67,7 @@ describe("portal education error boundaries", () => {
 describe("member education status pill", () => {
   it("uses the portal's human labels instead of raw statuses", () => {
     const label = (status: string) => renderToStaticMarkup(createElement(StatusPill, { status }));
-    expect(label("Submitted")).toContain("Under review");
+    expect(label("Submitted")).toContain("In review");
     expect(label("Submitted")).not.toContain("Submitted");
     expect(label("Approved")).toContain("Enrolled");
     expect(label("Rejected")).toContain("Not accepted");

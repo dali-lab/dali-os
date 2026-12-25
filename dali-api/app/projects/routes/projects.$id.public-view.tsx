@@ -71,8 +71,8 @@ const STATUSES: ProjectShowcaseStatus[] = [
 const STATUS_LABELS: Record<ProjectShowcaseStatus, string> = {
   NotStarted: "Not started",
   InProgress: "In progress",
-  NeedsReview: "Needs review",
-  Published: "Published — live on dali.website",
+  NeedsReview: "In review",
+  Published: "Live",
   Archive: "Archived",
 };
 

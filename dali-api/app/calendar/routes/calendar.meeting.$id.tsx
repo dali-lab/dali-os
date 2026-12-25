@@ -32,7 +32,7 @@ import { Radio } from "~/components/ui/Radio";
 import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { requireAuth, redirectToPortalUnlessLabMember, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -817,7 +817,7 @@ export default function CalendarMeetingPage() {
       <header className="flex flex-col gap-5">
         {d.cancelled && (
           <div className="flex flex-wrap items-center gap-2">
-            <Pill>Cancelled</Pill>
+            <StatusTag word="Cancelled" />
           </div>
         )}
         {d.liveRecordingName && !d.cancelled && (

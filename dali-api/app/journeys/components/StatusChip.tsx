@@ -2,7 +2,7 @@ import { Pill } from "~/components/ui/Pill";
 import type { ModuleStatus } from "~/journeys/lib/types";
 
 const STATUS = {
-  completed: { label: "Completed", dot: "done" },
+  completed: { label: "Done", dot: "done" },
   locked: { label: "Locked", dot: "unset" },
 } as const;
 

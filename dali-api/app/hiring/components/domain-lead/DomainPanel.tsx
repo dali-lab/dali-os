@@ -10,7 +10,7 @@ import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { useToast } from "~/components/ui/toast";
 import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId, findFinalizableDraft } from "~/hiring/lib/decision-pills";
 import { HiringFormEmbed } from "~/hiring/components/HiringFormEmbed";
-import { STATUS_LABELS, STATUS_TONES } from "~/hiring/lib/labels";
+import { STATUS_LABELS, STATUS_TONES, INTERVIEW_STATUS_LABELS } from "~/hiring/lib/labels";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
@@ -447,7 +447,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                     daId: app.domainApplications?.[0]?.id as string | undefined,
                     name: `${app.user.firstName} ${app.user.lastName}`,
                     booked: false,
-                    status: 'Not booked yet',
+                    status: 'Invited',
                     time: '—',
                     location: '—',
                     zoomJoinUrl: null,
@@ -494,7 +494,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                       : <span className="text-xs text-muted-foreground">—</span>;
                   };
                   const statusTone = (row: { booked: boolean; status: string }): StatusMeaning =>
-                    !row.booked ? "waiting" : row.status === "Completed" ? "done" : "queued";
+                    row.booked && row.status === "Completed" ? "done" : "queued";
                   // Clicking a row opens that applicant's review/detail
                   // page — same target as the Reviews table.
                   const openReview = (row: { daId: string | undefined }) => {
@@ -548,7 +548,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                   )}
                                 </td>
                                 <td>
-                                  <Pill dot={statusTone(row)}>{row.status}</Pill>
+                                  <Pill dot={statusTone(row)}>{INTERVIEW_STATUS_LABELS[row.status] ?? row.status}</Pill>
                                 </td>
                                 <td>{renderDecisionCell(row.daId)}</td>
                                 <td className="text-muted-foreground">{row.inDomain}</td>
@@ -579,7 +579,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="font-medium text-foreground min-w-0 truncate">{row.name}</div>
-                              <Pill dot={statusTone(row)}>{row.status}</Pill>
+                              <Pill dot={statusTone(row)}>{INTERVIEW_STATUS_LABELS[row.status] ?? row.status}</Pill>
                             </div>
                             {row.booked && (
                               <>

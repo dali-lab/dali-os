@@ -166,7 +166,7 @@ describe("SessionsTab EMS room tag", () => {
   it.each([
     ["Confirmed", "Room booked"],
     ["Pending", "Room needs approval"],
-    ["Denied", "Room denied"],
+    ["Denied", "Room rejected"],
   ])("shows %s as %s with a link to the reservation, only on the booked session", async (status, label) => {
     await mount(makeData(twoSessions, { emsBookings: booking(status) }));
     await showList();

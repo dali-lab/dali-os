@@ -186,7 +186,7 @@ const STATUS_VIEW: Record<string, { tone: Tone; label: string }> = {
   Sending: { tone: "warn", label: "Sending" },
   Sent: { tone: "ok", label: "Sent" },
   Dead: { tone: "bad", label: "Failed" },
-  Canceled: { tone: "idle", label: "Canceled" },
+  Canceled: { tone: "bad", label: "Cancelled" },
 };
 
 const statusView = (s: string) => STATUS_VIEW[s] ?? { tone: "idle" as const, label: s };

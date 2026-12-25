@@ -5,7 +5,7 @@ import { KanbanBoard, type KanbanColumn } from '~/components/board/KanbanBoard'
 import { BOARD_CARD_CLASS } from '~/components/board/column'
 import { cn } from '~/lib/cn'
 import { Pill } from '~/components/ui/Pill'
-import { RECOMMENDATION_TONES, REVIEW_STATUS_TONES } from '~/hiring/lib/labels'
+import { REVIEW_STATUS_TONES, recommendationLabel } from '~/hiring/lib/labels'
 import { CheckCircle } from 'lucide-react'
 import { getReviewStatus, type ReviewStatus } from '~/hiring/lib/review-status'
 import { buttonClasses } from '~/components/ui/Button'
@@ -101,9 +101,9 @@ export function ReviewsView({
 }
 
 const COLUMNS: { status: ReviewStatus; label: string; empty: string }[] = [
-  { status: 'notStarted', label: 'Pending', empty: 'No pending reviews' },
+  { status: 'notStarted', label: 'Not started', empty: 'Nothing waiting to start' },
   { status: 'inProgress', label: 'In progress', empty: 'None in progress' },
-  { status: 'submitted', label: 'Submitted', empty: 'No submitted reviews' },
+  { status: 'submitted', label: 'Done', empty: 'No finished reviews' },
 ]
 
 const ACTION_LABEL: Record<ReviewStatus, string> = {
@@ -147,9 +147,7 @@ function ReviewCard({
       </div>
       {status === 'submitted' && review.overallRecommendation && (
         <span className="self-start">
-          <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? 'unset'}>
-            {review.overallRecommendation}
-          </Pill>
+          <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
         </span>
       )}
       {appId && (

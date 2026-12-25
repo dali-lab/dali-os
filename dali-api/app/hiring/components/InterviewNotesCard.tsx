@@ -3,7 +3,7 @@ import { formatDateTime, formatSessionWhen } from "~/lib/display";
 import type React from "react";
 import { Link } from "react-router";
 import { Calendar, MapPin, Users } from "lucide-react";
-import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS, RECOMMENDATION_TONES } from "~/hiring/lib/labels";
+import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS, recommendationLabel } from "~/hiring/lib/labels";
 import { Pill } from "~/components/ui/Pill";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
@@ -202,9 +202,7 @@ export function InterviewNotesCard({
           </div>
           {interview.recommendation && (
             <div className="mt-2">
-              <Pill dot={RECOMMENDATION_TONES[interview.recommendation] ?? "unset"}>
-                {interview.recommendation}
-              </Pill>
+              <Pill>{recommendationLabel(interview.recommendation)}</Pill>
             </div>
           )}
           {interview.recommendationNotes && interview.recommendationNotes.trim().length > 0 && (

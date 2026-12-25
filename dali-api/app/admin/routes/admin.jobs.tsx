@@ -13,6 +13,7 @@ import { Loader2, Play, RotateCw } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import type { Route } from "./+types/admin.jobs";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { Pill, type Tone } from "~/admin/components/console-ui";
 import { JobsEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
@@ -124,13 +125,13 @@ function formatDuration(ms: number | null): string | null {
   return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
 }
 
-const STATE: Record<JobHealth, { tone: Tone; label: string }> = {
+const STATE: Record<JobHealth, { tone: Tone | StatusMeaning; label: string }> = {
   ok: { tone: "ok", label: "Healthy" },
   failing: { tone: "bad", label: "Failing" },
   warning: { tone: "warn", label: "Partial failures" },
-  overdue: { tone: "warn", label: "Overdue" },
-  running: { tone: "warn", label: "Running" },
-  paused: { tone: "idle", label: "Paused" },
+  overdue: { tone: "stopped", label: "Overdue" },
+  running: { tone: "active", label: "Running" },
+  paused: { tone: "waiting", label: "Paused" },
   never: { tone: "idle", label: "Not run yet" },
 };
 

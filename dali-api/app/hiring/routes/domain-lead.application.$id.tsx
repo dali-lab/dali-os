@@ -31,7 +31,7 @@ import {
   ApplicationTimeline,
   StageMoveControl,
 } from "~/hiring/components/ApplicationTimeline";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { buildApplicationTimeline } from "~/hiring/lib/application-timeline";
 import { findRound, groupByInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
@@ -49,17 +49,17 @@ import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.serve
 import { ApplicantEmailPanel } from "~/hiring/components/ApplicantEmailPanel";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import type { Question } from "~/types";
-import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
+import { recommendationLabel } from "~/hiring/lib/labels";
 
 // One status per application, in the shared pill vocabulary: the dot carries
 // the state and the chip stays quiet.
 const STATUS_BADGE: Record<string, { tone: StatusMeaning; label: string }> = {
-  ApplicationOpen: { tone: "unset", label: "Draft" },
-  Pending: { tone: "waiting", label: "Pending review" },
+  ApplicationOpen: { tone: "unset", label: "Not submitted" },
+  Pending: { tone: "waiting", label: "In review" },
   Rejected: { tone: "stopped", label: "Rejected" },
   InvitedToInterview: { tone: "queued", label: "Invited to interview" },
   InterviewScheduled: { tone: "queued", label: "Interview scheduled" },
-  PostInterviewPending: { tone: "waiting", label: "Post-interview" },
+  PostInterviewPending: { tone: "waiting", label: "Deciding" },
   Accepted: { tone: "done", label: "Accepted" },
   AcceptedElsewhere: { tone: "unset", label: "Accepted elsewhere" },
   Waitlisted: { tone: "waiting", label: "Waitlisted" },
@@ -556,14 +556,10 @@ function ReviewCard({
         <div className="flex items-center gap-2">
           <Avatar photoUrl={review.reviewerPhotoUrl} name={name} size="sm" className="shrink-0" />
           <span className="text-sm font-medium text-foreground">{name}</span>
-          <Pill dot={isSubmitted ? "done" : "active"}>
-            {isSubmitted ? "Submitted" : "In progress"}
-          </Pill>
+          <StatusTag word={isSubmitted ? "Done" : "In progress"} />
         </div>
         {review.overallRecommendation && (
-          <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "unset"}>
-            {review.overallRecommendation}
-          </Pill>
+          <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
         )}
       </div>
 

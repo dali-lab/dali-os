@@ -34,7 +34,7 @@ import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/Button";
 import { ToggleChip } from "~/components/ui/ToggleChip";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { Check } from "lucide-react";
 import { Spinner } from "~/components/ui/Spinner";
 import { useOsChrome } from "~/components/os-chrome";
@@ -670,7 +670,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
               return (
                 <Tooltip
                   key={d.id}
-                  content={`Closed ${closeLabel}.${isSelected ? " Under review." : ""}`}
+                  content={`Closed ${closeLabel}.${isSelected ? " In review." : ""}`}
                 >
                   <button type="button" disabled className={pillClasses}>
                     {label}
@@ -787,9 +787,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
               ) : isAlreadySubmitted && notSubmittedDomainNames.length > 0 ? (
                 <Pill dot="waiting">Not submitted: {notSubmittedDomainNames.join(", ")}</Pill>
               ) : isAlreadySubmitted ? (
-                <Pill dot="done">Submitted</Pill>
+                <StatusTag word="Submitted" />
               ) : (
-                <Pill dot="unset">Draft</Pill>
+                <StatusTag word="Draft" />
               )}
               {waitlistedButton}
             </div>

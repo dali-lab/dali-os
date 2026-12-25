@@ -38,7 +38,7 @@ import { loadContinuedInterestView } from '~/hiring/lib/continued-interest.serve
 import { buildCriteriaLabelMap } from '~/hiring/lib/rubric-criteria'
 import type { Route } from './+types/interviews.$interviewId'
 import type { Question } from '~/types'
-import { INTERVIEW_STATUS_TONES } from '~/hiring/lib/labels'
+import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS } from '~/hiring/lib/labels'
 import { viewerAssignment } from '~/hiring/lib/interview-status'
 import { Pill } from '~/components/ui/Pill'
 import { Select, InfoTip } from "~/components/ui/floating";
@@ -491,7 +491,7 @@ export default function InterviewDetailPage() {
           <>
             <PresenceBar />
             <Pill dot={isCompleted ? 'done' : INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>
-              {isCompleted ? 'Completed' : interview.status}
+              {isCompleted ? 'Done' : INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}
             </Pill>
           </>
         }

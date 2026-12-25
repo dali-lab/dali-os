@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { Card } from "~/components/ui/Card";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { journeyTitle } from "~/journeys/lib/journey";
 import type { MyJourney } from "~/journeys/lib/journeys.server";
 import { editPath, journeyPath } from "~/journeys/lib/paths";
@@ -25,7 +25,7 @@ export function MyJourneys({ journeys }: { journeys: MyJourney[] }) {
                 <span className="truncate text-sm font-medium text-foreground">{journeyTitle(j)}</span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="truncate">{j.domain.name}</span>
-                  <Pill dot={j.isPublished ? "done" : "unset"}>{j.isPublished ? "Published" : "Draft"}</Pill>
+                  <StatusTag word={j.isPublished ? "Live" : "Draft"} />
                   <span className="ml-auto shrink-0">{j.role === "owner" ? "Owner" : "Editor"}</span>
                 </span>
               </Link>

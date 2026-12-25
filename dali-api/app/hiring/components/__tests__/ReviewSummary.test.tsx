@@ -20,7 +20,7 @@ describe("ReviewSummary", () => {
     );
 
     expect(html).toContain("Ada Lovelace");
-    expect(html).toContain("Strong Hire");
+    expect(html).toContain("Strong hire");
     expect(html).toContain("Technical");
     // maxScore present -> "n/max"; absent -> bare value.
     expect(html).toContain("4/5");

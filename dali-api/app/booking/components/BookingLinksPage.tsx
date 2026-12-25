@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { ExternalLink, MoreHorizontal, Plus } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { Menu, MenuLinkItem } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -78,7 +78,7 @@ function LinkRow({
       </div>
       <span className="hidden w-40 shrink-0 text-sm text-muted-foreground @3xl:block">{AUDIENCE_LABEL[link.audience]}</span>
       <span className="hidden w-28 shrink-0 text-sm text-foreground @xl:block">
-        {paused ? <Pill>Paused</Pill> : upcomingLabel(link.upcomingCount)}
+        {paused ? <StatusTag word="Paused" /> : upcomingLabel(link.upcomingCount)}
       </span>
       {paused ? (
         <Button variant="secondary" onClick={() => actions.setPaused(link.id, false)}>

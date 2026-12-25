@@ -13,8 +13,8 @@ import type { CardOption, CategoryOption } from "./types";
 
 const STATUSES: { value: ExpenseStatusValue; label: string }[] = [
   { value: "DRAFT", label: "Draft" },
-  { value: "SUBMITTED", label: "Waiting on approval" },
-  { value: "RETURNED", label: "Returned" },
+  { value: "SUBMITTED", label: "In review" },
+  { value: "RETURNED", label: "Needs changes" },
   { value: "APPROVED", label: "Approved" },
   { value: "PAID", label: "Paid" },
 ];

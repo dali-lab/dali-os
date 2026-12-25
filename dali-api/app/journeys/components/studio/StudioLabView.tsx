@@ -5,7 +5,7 @@ import { DocEditor } from "~/components/doc";
 import { Tabs } from "~/components/ui/Tabs";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { evaluateCriteria, KIND_LABELS, needsMentor, readyForReview } from "~/journeys/lib/studio";
@@ -42,9 +42,9 @@ export interface StudioLabViewProps {
 }
 
 const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: StatusMeaning }>> = {
-  submitted: { label: "Waiting for review", dot: "waiting" },
+  submitted: { label: "In review", dot: "waiting" },
   approved: { label: "Approved", dot: "done" },
-  "changes-requested": { label: "Changes requested", dot: "stopped" },
+  "changes-requested": { label: "Needs changes", dot: "waiting" },
 };
 
 /** Work is read-only while a mentor reviews it and once it's approved. */
@@ -103,7 +103,7 @@ export function StudioLabView({
   let action: ReactNode;
   if (isCompleted) {
     action = (
-      <Pill dot="done">Completed</Pill>
+      <StatusTag word="Done" />
     );
   } else if (!hasMentor || status === "approved") {
     action = (
@@ -113,7 +113,7 @@ export function StudioLabView({
     );
   } else if (status === "submitted") {
     action = (
-      <Pill dot="active">Submitted</Pill>
+      <StatusTag word="In review" />
     );
   } else {
     action = (
@@ -186,7 +186,7 @@ export function StudioLabView({
             {showFeedback && (
               <div className={cn("mb-6 rounded-os-item p-4 text-sm", status === "approved" ? "bg-os-green/10" : "bg-destructive/10")}>
                 <p className={cn("font-medium", status === "approved" ? "text-os-green" : "text-destructive")}>
-                  {status === "approved" ? "Approved" : "Changes requested"}
+                  {status === "approved" ? "Approved" : "Needs changes"}
                   {reviewerName && <span className="font-normal text-muted-foreground"> · {reviewerName}</span>}
                 </p>
                 {mentorNote && <p className="mt-1.5 whitespace-pre-line leading-6 text-foreground/85">{mentorNote}</p>}

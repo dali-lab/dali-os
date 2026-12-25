@@ -79,7 +79,7 @@ export function StatusBadge({ status }: { status: OfferingCardData["status"] }) 
   return (
     <Tooltip content={STATUS_TIPS[status]} variant="rich" placement="top">
       <Pill dot={OFFERING_STATUS_TONE[status]}>
-        {status}
+        {status === "Published" ? "Live" : status}
       </Pill>
     </Tooltip>
   );
@@ -215,7 +215,7 @@ export function OfferingCard({
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {pendingCount != null && pendingCount > 0 && (
-                <Pill dot="active">
+                <Pill dot="waiting">
                   {pendingCount} to review
                 </Pill>
               )}

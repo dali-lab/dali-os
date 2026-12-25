@@ -7,6 +7,8 @@ vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_
 import { JourneyProgressTab } from "../JourneyProgressTab";
 import { StudioRail } from "../StudioChrome";
 
+vi.setSystemTime(new Date("2027-01-10T16:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
@@ -82,7 +84,7 @@ describe("JourneyProgressTab", () => {
     expect(rowText("Ada Lovelace")).toContain("Finished · Quiz passed");
     expect(rowText("Ada Lovelace")).toContain("Lab waiting for review");
     expect(rowText("Ada Lovelace")).toContain("1/2");
-    expect(rowText("Ada Lovelace")).toContain("Jan 4, 2027");
+    expect(rowText("Ada Lovelace")).toContain("Jan 4");
     expect(rowText("Alan Turing")).toContain("0/2");
     expect(rowText("Alan Turing")).toMatch(/Not started$/);
     expect(Array.from(container.querySelectorAll("thead th")).map((th) => th.textContent)).toEqual([

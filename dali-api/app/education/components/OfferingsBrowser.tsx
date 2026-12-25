@@ -119,9 +119,9 @@ function OfferingFilters({
 }
 
 export function signUpStateLabel(o: Pick<BrowseOffering, "signUpsOpen" | "opensAt">, tz: string) {
-  if (o.signUpsOpen) return "Sign-ups open";
+  if (o.signUpsOpen) return "Open for sign-up";
   if (o.opensAt) return `Opens ${formatDateShort(o.opensAt, tz)}`;
-  return "Sign-ups closed";
+  return "Closed";
 }
 
 function SignUpChip({ offering }: { offering: BrowseOffering }) {
@@ -160,7 +160,7 @@ function OfferingAction({ offering, base, block = false }: { offering: BrowseOff
       <Link to={`${base}/${offering.id}`} className={buttonClasses("secondary", "md", width)}>
         <Check className="size-icon-sm" aria-hidden />
         {offering.myStatus === "Submitted"
-          ? "Under review"
+          ? "In review"
           : offering.myStatus === "Waitlisted"
             ? "On the waitlist"
             : "Signed up"}

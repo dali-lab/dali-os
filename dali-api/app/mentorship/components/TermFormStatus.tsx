@@ -6,7 +6,7 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import { Drawer } from "~/components/ui/Drawer";
 import { ResponseAnswers } from "~/forms/components/ResponseAnswers";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
@@ -30,9 +30,7 @@ export function TermFormStatus({
   const [open, setOpen] = useState(false);
   if (!response) {
     return (
-      <Pill dot="unset">
-        Not submitted
-      </Pill>
+      <StatusTag word="Not submitted" />
     );
   }
   return (
@@ -42,9 +40,7 @@ export function TermFormStatus({
         onClick={() => setOpen(true)}
         className="rounded-full transition-opacity hover:opacity-80"
       >
-        <Pill dot="done">
-          Submitted
-        </Pill>
+        <StatusTag word="Done" />
       </button>
       <Drawer open={open} onClose={() => setOpen(false)} title={formName}>
         <p className="shrink-0 px-6 pb-4 text-xs text-muted-foreground">

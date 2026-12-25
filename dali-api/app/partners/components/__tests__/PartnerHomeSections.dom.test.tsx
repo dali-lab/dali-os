@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { ApplicationRows, ProjectCards, WaitingOnYou } from "../PartnerHomeSections";
 import type { HomeApplication, HomeProjectCard } from "~/partners/lib/partner-home.server";
+
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -91,7 +93,7 @@ describe("ProjectCards", () => {
   it("marks an ended project as wrapped up", async () => {
     await mount(
       createElement(ProjectCards, {
-        projects: [card({ ended: true, iconEmoji: null, contextLine: "Spring 2026 · ended Jun 9, 2026", nextLine: "Final build and handoff notes are in the project's Drive." })],
+        projects: [card({ ended: true, iconEmoji: null, contextLine: "Spring 2026 · ended Jun 9", nextLine: "Final build and handoff notes are in the project's Drive." })],
       }),
     );
     expect(container.textContent).toContain("Wrapped up");
@@ -108,7 +110,7 @@ describe("ProjectCards", () => {
 describe("ApplicationRows", () => {
   it("shows the byline, status phrase and stage pill", async () => {
     await mount(createElement(ApplicationRows, { applications: [application()] }));
-    expect(container.textContent).toContain("Submitted by Ada Lovelace on Oct 1, 2026 · for Winter 2027");
+    expect(container.textContent).toContain("Submitted by Ada Lovelace on Oct 1 · for Winter 2027");
     expect(container.textContent).toContain("Statement of work ready");
     expect(container.textContent).toContain("Accepted");
     expect(container.querySelector("a")?.getAttribute("href")).toBe("/partner/applications/a1");

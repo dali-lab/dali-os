@@ -96,7 +96,7 @@ export function PartnerCard({
         {card.nextStep && (
           <Field label="Next step" warn={isOverdue(card.nextStepDueAt)}>
             {card.nextStep}
-            {card.nextStepDueAt && `, ${formatDateShort(card.nextStepDueAt)}`}
+            {card.nextStepDueAt && `, ${formatDateShort(card.nextStepDueAt, "UTC")}`}
           </Field>
         )}
         {meetings.length > 0 && <Field label="Meetings">{meetings.join(", ")}</Field>}
@@ -105,7 +105,7 @@ export function PartnerCard({
             {quietDays} {plural(quietDays, "day", "days")} ago
           </Field>
         )}
-        {paused && card.holdUntil && <Field label="Paused">Until {formatDateShort(card.holdUntil)}</Field>}
+        {paused && card.holdUntil && <Field label="Paused">Until {formatDateShort(card.holdUntil, "UTC")}</Field>}
       </dl>
       )}
     </BoardCard>

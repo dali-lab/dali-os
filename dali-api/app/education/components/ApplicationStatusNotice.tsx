@@ -12,9 +12,9 @@ export function applicationNotice(
   switch (status) {
     case "Submitted":
       return {
-        label: "Under review",
-        dot: "active",
-        title: "Your application is under review",
+        label: "In review",
+        dot: "waiting",
+        title: "Your application is in review",
         body: "You'll get an update when an instructor decides.",
       };
     case "Approved":

@@ -224,7 +224,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 const STATUS_TONE: Record<string, Tone> = {
-  Draft: "warn",
+  Draft: "idle",
   Published: "ok",
   Archived: "idle",
 };
@@ -291,7 +291,7 @@ export default function AdminActivityEditor() {
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             {kindLabel}
-            <Pill tone={STATUS_TONE[activity.status] ?? "idle"}>{activity.status}</Pill>
+            <Pill tone={STATUS_TONE[activity.status] ?? "idle"}>{activity.status === "Published" ? "Live" : activity.status}</Pill>
           </span>
         }
         actions={

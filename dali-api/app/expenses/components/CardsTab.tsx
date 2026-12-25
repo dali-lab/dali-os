@@ -6,7 +6,7 @@ import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Select } from "~/components/ui/floating";
@@ -37,7 +37,7 @@ export type CardsTabData = {
 export const CHARGE_PILL: Record<ChargeRow["state"], { label: string; tone: StatusMeaning }> = {
   needs_receipt: { label: "Needs a receipt", tone: "waiting" },
   matched: { label: "Matched", tone: "done" },
-  waiting: { label: "Waiting on review", tone: "waiting" },
+  waiting: { label: "In review", tone: "waiting" },
   refund: { label: "Refund", tone: "unset" },
 };
 
@@ -181,7 +181,7 @@ export function CardsTab({
                   value: tab.chargeFilter === "all" ? null : tab.chargeFilter,
                   options: [
                     { value: "needs", label: "Needs a receipt" },
-                    { value: "waiting", label: "Waiting on review" },
+                    { value: "waiting", label: "In review" },
                     { value: "matched", label: "Matched" },
                   ],
                   onChange: (next) => patchParams({ charges: next }),
@@ -251,7 +251,7 @@ export function CardsTab({
                 <span className="min-w-0 flex-1 truncate text-foreground">{c.label}</span>
                 <span className="font-mono text-xs text-muted-foreground">{c.chartString ?? ""}</span>
                 {c.archived ? (
-                  <Pill>Archived</Pill>
+                  <StatusTag word="Archived" />
                 ) : (
                   <>
                     <Button size="sm" variant="ghost" onClick={() => setCategoryModal({ category: c })}>Edit</Button>

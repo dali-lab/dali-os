@@ -94,6 +94,6 @@ describe("InvoicesPanel status change", () => {
   it("renders the status as text when the viewer cannot edit", async () => {
     await mount(false, async () => ({ ok: true }));
     expect(container.querySelector("select")).toBeNull();
-    expect(container.textContent).toContain("Issued");
+    expect(container.textContent).toContain("Unpaid");
   });
 });

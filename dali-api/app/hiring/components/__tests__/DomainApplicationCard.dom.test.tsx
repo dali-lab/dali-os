@@ -37,9 +37,9 @@ describe("DomainApplicationCard", () => {
     ["Waitlisted", "Waitlisted"],
     ["Rejected", "Not accepted"],
     ["Withdrawn", "Withdrawn"],
-    ["InvitedToInterview", "Interview invite"],
-    ["Pending", "Under review"],
-    ["PostInterviewPending", "Decision pending"],
+    ["InvitedToInterview", "Interview"],
+    ["Pending", "In review"],
+    ["PostInterviewPending", "Deciding"],
   ])("shows the %s outcome in the header pill", (status, label) => {
     expect(render(status).header).toContain(label);
   });

@@ -80,9 +80,9 @@ describe("OfferingsBrowser", () => {
     expect(actionFor("c")?.textContent).toBe("View");
   });
 
-  it("shows a pending application as under review and links it to the offering", () => {
+  it("shows a pending application as in review and links it to the offering", () => {
     mount([offering("p", { signedUp: true, myStatus: "Submitted" })]);
-    expect(actionFor("p")?.textContent).toContain("Under review");
+    expect(actionFor("p")?.textContent).toContain("In review");
     expect(actionFor("p")?.getAttribute("href")).toBe("/education/p");
   });
 
@@ -95,7 +95,7 @@ describe("OfferingsBrowser", () => {
   it("says when sign-ups open for a course that isn't open yet", () => {
     mount([offering("l", { signUpsOpen: false, opensAt: "2027-03-03T15:00:00Z" })]);
     expect(container.textContent).toContain("Opens Mar 3, 2027");
-    expect(container.textContent).not.toContain("Sign-ups closed");
+    expect(container.textContent).not.toContain("Closed");
   });
 
   it("shows a search empty state with a way to clear filters when nothing matches", () => {
@@ -130,8 +130,8 @@ describe("OfferingsBrowser", () => {
   it("marks sign-ups open or closed on each card", () => {
     mount([offering("o"), offering("c", { signUpsOpen: false })]);
     const text = container.textContent ?? "";
-    expect(text).toContain("Sign-ups open");
-    expect(text).toContain("Sign-ups closed");
+    expect(text).toContain("Open for sign-up");
+    expect(text).toContain("Closed");
   });
 
   it("links into the portal when used there", () => {
@@ -165,10 +165,10 @@ describe("OfferingsBrowser", () => {
 describe("whenLabel", () => {
   it("shows a date and time for one session and a range for a series", () => {
     expect(whenLabel({ startsAt: "2026-11-18T22:00:00Z", endsAt: "2026-11-18T23:00:00Z", sessionCount: 1 }, "UTC")).toBe(
-      "Nov 18 · 10:00 PM",
+      "Wed, Nov 18, 10:00 PM",
     );
     expect(whenLabel({ startsAt: "2026-09-30T20:00:00Z", endsAt: "2026-10-16T20:00:00Z", sessionCount: 6 }, "UTC")).toBe(
-      "Sep 30 to Oct 16",
+      "Sep 30 – Oct 16",
     );
     expect(whenLabel({ startsAt: null, endsAt: null, sessionCount: 0 }, "UTC")).toBe("Dates TBD");
   });

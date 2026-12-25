@@ -138,7 +138,7 @@ export function InterviewsView({
                 View notes
               </Link>
               <Pill dot={interview.status === 'Completed' ? 'done' : 'queued'}>
-                {interview.status === 'Completed' ? 'Completed' : 'Needs recommendation'}
+                {interview.status === 'Completed' ? 'Done' : 'Needs recommendation'}
               </Pill>
             </>
           ) : (

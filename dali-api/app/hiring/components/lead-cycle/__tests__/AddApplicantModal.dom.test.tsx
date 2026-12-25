@@ -166,7 +166,7 @@ describe("AddApplicantModal", () => {
     expect(text()).toContain("This emails Ada their acceptance right now. It can't be undone.");
     expect(text()).toContain("They become a UI/UX Design member starting 26F.");
     expect(text()).toContain("The Accepted email goes to ada.park.30@dartmouth.edu with their sign-in details.");
-    expect(text()).toContain("The cycle stays Completed.");
+    expect(text()).toContain("The cycle's status stays Done.");
     expect(text()).not.toContain("Left blank");
 
     click(getButton(document.body, "Accept and send"));

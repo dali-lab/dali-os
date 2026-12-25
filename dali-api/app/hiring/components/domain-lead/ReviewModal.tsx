@@ -2,8 +2,8 @@ import { formatDateShort } from "~/lib/display";
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
-import { Pill } from "~/components/ui/Pill";
+import { recommendationLabel } from "~/hiring/lib/labels";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import type { DomainAppReview, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
 import { IconButton } from "~/components/ui/IconButton";
 
@@ -43,18 +43,16 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
             <div className="mt-1 flex items-center gap-2 text-xs">
               {isSubmitted ? (
                 <Pill dot="done">
-                  Submitted
+                  Done
                   {review.submittedAt && (
                     <> · {formatDateShort(review.submittedAt)}</>
                   )}
                 </Pill>
               ) : (
-                <Pill dot="active">In progress</Pill>
+                <StatusTag word="In progress" />
               )}
               {review.overallRecommendation && (
-                <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "unset"}>
-                  {review.overallRecommendation}
-                </Pill>
+                <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
               )}
             </div>
           </div>
@@ -73,9 +71,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                   <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
                     Recommendation
                   </h3>
-                  <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "unset"}>
-                    {review.overallRecommendation}
-                  </Pill>
+                  <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
                 </div>
               )}
               {scoreEntries.length > 0 && (

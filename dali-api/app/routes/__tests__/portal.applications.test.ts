@@ -9,7 +9,7 @@ import { hiringPillLabel } from "~/routes/portal.applications";
 
 describe("hiringPillLabel", () => {
   it("leaves non-ApplicationOpen statuses alone", () => {
-    expect(hiringPillLabel({ status: "Pending", closed: false, closeDate: null })).toBe("Under review");
+    expect(hiringPillLabel({ status: "Pending", closed: false, closeDate: null })).toBe("In review");
     expect(hiringPillLabel({ status: "Accepted", closed: true, closeDate: "2026-01-06T04:59:59Z" })).toBe(
       "Accepted",
     );

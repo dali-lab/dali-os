@@ -3,7 +3,7 @@ import { quoted } from "~/lib/confirm-copy";
 import type { PageMenuItem } from "~/components/shell/page-menu";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { NoVersions, NotInForce } from "./SigningEmptyStates";
 import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
@@ -350,11 +350,11 @@ export function SigningDocumentDetail() {
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium">v{v.versionNumber}</span>
                 {inForceVersionIds.has(v.id) ? (
-                  <Pill dot="done">In force</Pill>
+                  <StatusTag word="In force" />
                 ) : v.publishedAt ? (
-                  <Pill dot="queued">Published</Pill>
+                  <StatusTag word="Not in force" />
                 ) : (
-                  <Pill dot="unset">Draft</Pill>
+                  <StatusTag word="Draft" />
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1">
@@ -393,7 +393,7 @@ export function SigningDocumentDetail() {
     ? "Editing draft"
     : shownVersion
       ? `v${shownVersion.versionNumber} · ${
-          inForceVersionIds.has(shownVersion.id) ? "In force" : shownVersion.publishedAt ? "Published" : "Draft"
+          inForceVersionIds.has(shownVersion.id) ? "In force" : shownVersion.publishedAt ? "Not in force" : "Draft"
         }`
       : undefined;
 
@@ -668,13 +668,13 @@ export function BindingsPanel() {
 
   async function rescind(bindingId: string, context: string) {
     const note = await dialog.prompt({
-      title: `Rescind ${quoted(document.name, "this agreement")}?`,
+      title: `Revoke ${quoted(document.name, "this agreement")}?`,
       description: `"${document.name}" (${context}) stops accepting signatures. Everyone who was asked to sign is told it was withdrawn. Signed copies are kept. To fix a typo, you can put a corrected version in force instead.`,
       label: "Reason (optional, included in the message)",
       placeholder: "The stipend amount had a typo.",
       multiline: true,
       tone: "destructive",
-      confirmLabel: "Rescind",
+      confirmLabel: "Revoke",
       validate: noteError,
     });
     if (note !== null) submit({ intent: "rescind", bindingId, note }, { method: "post" });
@@ -710,16 +710,16 @@ export function BindingsPanel() {
                 {context} · v{b.version.versionNumber}
               </p>
               {b.rescindedAt ? (
-                <Pill dot="waiting">Rescinded</Pill>
+                <StatusTag word="Revoked" />
               ) : isMemberScope(b.scopeKey) && !document.archivedAt ? (
                 <Button variant="secondary" size="sm" onClick={() => void rescind(b.id, context)}>
-                  <Undo2 className="size-icon-sm" /> Rescind
+                  <Undo2 className="size-icon-sm" /> Revoke
                 </Button>
               ) : null}
             </div>
             {b.rescindedAt && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Rescinded {formatDateTime(b.rescindedAt, tz)}
+                Revoked {formatDateTime(b.rescindedAt, tz)}
                 {b.rescindNote ? `. Reason: ${b.rescindNote}` : ""}
               </p>
             )}

@@ -102,7 +102,7 @@ export function SubmissionList({
                   {formatDay(s.sentOn)} · {daysAgo(s.sentOn, today)}
                 </span>
               )}
-              <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>
+              <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status)}</Pill>
               <ChevronRight className="size-icon shrink-0 text-os-muted" />
             </button>
           </li>

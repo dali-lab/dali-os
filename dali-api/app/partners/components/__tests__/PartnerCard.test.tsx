@@ -1,9 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { PartnerCard } from "../PartnerCard";
 import type { PartnerCardModel } from "../../lib/partner-board";
+
+vi.setSystemTime(new Date("2027-02-01T16:00:00Z"));
 
 function card(overrides: Partial<PartnerCardModel> = {}): PartnerCardModel {
   return {
@@ -101,11 +103,10 @@ describe("PartnerCard", () => {
   });
 
   it("renders the next step with its due date, adding the year only when it differs", () => {
-    const year = new Date().getUTCFullYear();
-    const thisYear = render(card({ nextStep: "Send contract", nextStepDueAt: `${year}-03-01T00:00:00.000Z` }));
-    const nextYear = render(card({ nextStep: "Send contract", nextStepDueAt: `${year + 1}-03-01T00:00:00.000Z` }));
+    const thisYear = render(card({ nextStep: "Send contract", nextStepDueAt: "2027-03-01T00:00:00.000Z" }));
+    const nextYear = render(card({ nextStep: "Send contract", nextStepDueAt: "2028-03-01T00:00:00.000Z" }));
     expect(fields(thisYear)).toContain("Next step: Send contract, Mar 1");
-    expect(fields(nextYear)).toContain(`Next step: Send contract, Mar 1, ${year + 1}`);
+    expect(fields(nextYear)).toContain("Next step: Send contract, Mar 1, 2028");
   });
 
   it("warns on an overdue next step only", () => {

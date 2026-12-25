@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { PlanningApplicationPanel } from "../PlanningApplicationPanel";
 import type { PlanningApplicationInfo } from "~/partners/lib/planning-gap.server";
+
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -98,7 +100,7 @@ describe("PlanningApplicationPanel", () => {
     await mount({ ...info, note: { body: "Call Tuesday", updatedAt: "2026-11-05T15:00:00.000Z", updatedByName: null } }, false);
     expect(document.body.querySelector("textarea")).toBeNull();
     expect(document.body.textContent).toContain("Call Tuesday");
-    expect(document.body.textContent).toContain("Last edited on Nov 5, 2026");
+    expect(document.body.textContent).toContain("Last edited on Nov 5");
   });
 
   it("names the past project a return continues, with a link", async () => {

@@ -36,7 +36,7 @@ export function grantLine(g: GrantRow, now = new Date()): string {
 }
 
 export function summaryPill(summary: LedgerSummary): { tone: StatusMeaning; label: string } {
-  if (summary.kind === "GL") return summary.legal ? { tone: "done", label: "Valid" } : { tone: "waiting", label: "Turned off" };
+  if (summary.kind === "GL") return summary.legal ? { tone: "done", label: "Valid" } : { tone: "unset", label: "Turned off" };
   if (!summary.found || !summary.grant) return { tone: "unset", label: "Not in Dartmouth yet" };
   const status = grantStatus(summary.grant.projectStatus, summary.grant.awardStatus);
   return { tone: grantTone(status), label: status };
@@ -177,7 +177,7 @@ export function LedgerRowStatus({
   const payrollOff = s.kind === "PTAEO" && s.payrollOk === false;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <StatusPill tone={payrollOff && pill.tone === "done" ? "waiting" : pill.tone}>{pill.label}</StatusPill>
+      <StatusPill tone={payrollOff && pill.tone === "active" ? "waiting" : pill.tone}>{pill.label}</StatusPill>
       {text && <span className="text-muted-foreground">{text}</span>}
       {payrollOff && <span className="text-os-amber">Payroll not accepted</span>}
     </div>

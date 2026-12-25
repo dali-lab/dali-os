@@ -6,6 +6,7 @@ import { renderDom } from "~/test-utils/render";
 const loaderData = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 const viewerProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
 
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
 vi.mock("~/lib/db.server");
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router")>()),

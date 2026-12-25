@@ -82,7 +82,7 @@ describe("expenseFilterChanges", () => {
 describe("AllExpensesFilters", () => {
   it("shows each active filter as a pill", () => {
     const { container } = mount("status=RETURNED&termId=t1");
-    expect(container.querySelector("button[aria-label^='Status: Returned']")).not.toBeNull();
+    expect(container.querySelector("button[aria-label^='Status: Needs changes']")).not.toBeNull();
     expect(container.querySelector("button[aria-label^='Term: 26F']")).not.toBeNull();
   });
 

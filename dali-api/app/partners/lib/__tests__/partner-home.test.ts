@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applicationByline,
   applicationStatusPhrase,
@@ -12,13 +12,15 @@ import {
   termWeekLabel,
 } from "../partner-home";
 
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
+
 const base = { stage: "New", sowState: "Draft", resultingProjectId: null, nextMeetingAt: null } as const;
 
 describe("applicationStatusPhrase", () => {
   it.each([
     [{}, "Received"],
     [{ stage: "Interview" }, "Meeting being arranged"],
-    [{ stage: "Deciding" }, "Under review"],
+    [{ stage: "Deciding" }, "In review"],
     [{ stage: "Accepted" }, "Accepted"],
     [{ stage: "Rejected" }, "Not selected"],
     [{ stage: "Accepted", sowState: "Shared" }, "Statement of work ready"],
@@ -30,7 +32,7 @@ describe("applicationStatusPhrase", () => {
 
   it("names the next meeting in Eastern time", () => {
     expect(applicationStatusPhrase({ ...base, stage: "Interview", nextMeetingAt: "2026-12-10T19:30:00Z" })).toBe(
-      "Meeting Dec 10, 2:30 pm",
+      "Meeting Thu, Dec 10, 2:30 PM ET",
     );
   });
 
@@ -48,13 +50,13 @@ describe("applicationStatusPhrase", () => {
 describe("applicationByline", () => {
   it("lists submitter, date and spelled-out terms", () => {
     expect(applicationByline({ submittedBy: "Ada Lovelace", createdAt: "2026-11-03T15:00:00Z", termCodes: ["27W", "27S"] })).toBe(
-      "Submitted by Ada Lovelace on Nov 3, 2026 · for Winter 2027, Spring 2027",
+      "Submitted by Ada Lovelace on Nov 3 · for Winter 2027, Spring 2027",
     );
   });
 
   it("omits the terms when none were chosen", () => {
     expect(applicationByline({ submittedBy: "Ada", createdAt: "2026-11-03T15:00:00Z", termCodes: [] })).toBe(
-      "Submitted by Ada on Nov 3, 2026",
+      "Submitted by Ada on Nov 3",
     );
   });
 });
@@ -98,23 +100,23 @@ describe("term and milestone lines", () => {
 describe("endedLine", () => {
   it("spans the first and last term", () => {
     expect(endedLine({ termCodes: ["26S", "26F"], endedAt: "2026-11-25T15:00:00Z" })).toBe(
-      "Spring 2026 to Fall 2026 · ended Nov 25, 2026",
+      "Spring 2026 to Fall 2026 · ended Nov 25",
     );
   });
 
   it("names a single term once", () => {
-    expect(endedLine({ termCodes: ["26S"], endedAt: "2026-06-09T15:00:00Z" })).toBe("Spring 2026 · ended Jun 9, 2026");
+    expect(endedLine({ termCodes: ["26S"], endedAt: "2026-06-09T15:00:00Z" })).toBe("Spring 2026 · ended Jun 9");
   });
 
   it("still reads without terms", () => {
-    expect(endedLine({ termCodes: [], endedAt: "2026-06-09T15:00:00Z" })).toBe("Ended Jun 9, 2026");
+    expect(endedLine({ termCodes: [], endedAt: "2026-06-09T15:00:00Z" })).toBe("Ended Jun 9");
   });
 });
 
 describe("agreements and money", () => {
   it("labels the statement of work by state and hides drafts", () => {
     expect(sowAgreementLabel("Draft", false)).toBeNull();
-    expect(sowAgreementLabel("Shared", false)).toBe("Ready for review");
+    expect(sowAgreementLabel("Shared", false)).toBe("In review");
     expect(sowAgreementLabel("Accepted", false)).toBe("Approved");
     expect(sowAgreementLabel("Accepted", true)).toBe("Changed since approval");
   });

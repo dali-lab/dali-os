@@ -87,7 +87,7 @@ export function ReviewsPage() {
                         {s.status === "approved"
                           ? "Approved"
                           : s.status === "changes-requested"
-                            ? "Changes requested"
+                            ? "Needs changes"
                             : s.submittedAt
                               ? relativeTime(s.submittedAt)
                               : "Submitted"}

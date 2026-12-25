@@ -26,6 +26,8 @@ import {
   type HomeApplication,
 } from "../partner-home.server";
 
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
+
 const db = prisma as any;
 const now = new Date("2026-10-20T16:00:00Z");
 
@@ -210,7 +212,7 @@ describe("loadHomeProjects", () => {
         name: "Atlas",
         iconEmoji: null,
         ended: true,
-        contextLine: "Spring 2026 to Fall 2026 · ended Sep 1, 2026",
+        contextLine: "Spring 2026 to Fall 2026 · ended Sep 1",
         nextLine: "Final build and handoff notes are in the project's Drive.",
       },
     ]);
@@ -330,7 +332,7 @@ describe("listPartnerAgreements", () => {
       app({ id: "ch", sowState: "Accepted" }),
     ]);
     expect(rows.map((r) => [r.key, r.statusLabel, r.tone, r.href])).toEqual([
-      ["sow-s", "Ready for review", "action", "/partner/applications/s"],
+      ["sow-s", "In review", "action", "/partner/applications/s"],
       ["sow-ok", "Approved", "done", "/partner/applications/ok"],
       ["sow-ch", "Changed since approval", "action", "/partner/applications/ch"],
     ]);
@@ -368,7 +370,7 @@ describe("listPartnerAgreements", () => {
     db.signingSignature.findMany.mockResolvedValue([{ bindingId: "b1", typedName: "Ada Lovelace", signedAt: new Date("2026-10-05T15:00:00Z") }]);
     const rows = await listPartnerAgreements([app({ hasContract: true })]);
     expect(rows).toEqual([
-      expect.objectContaining({ kind: "contract", statusLabel: "Signed by Ada Lovelace on Oct 5, 2026", pdfUrl: "/api/partner-applications/a1/contract.pdf", href: null, tone: "done" }),
+      expect.objectContaining({ kind: "contract", statusLabel: "Signed by Ada Lovelace on Oct 5", pdfUrl: "/api/partner-applications/a1/contract.pdf", href: null, tone: "done" }),
     ]);
   });
 });

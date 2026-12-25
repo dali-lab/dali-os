@@ -178,7 +178,7 @@ function PublishedLockScreen({
       <div className="border border-border bg-card max-w-xl rounded-os-card p-6">
         <p className="flex items-center gap-2 text-sm font-medium text-os-green">
           <span className="h-2 w-2 rounded-full bg-os-green" aria-hidden />
-          Published
+          Live
         </p>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           This journey is live, so it can't be edited. Unpublish it to make changes. Learners who already started keep
@@ -209,7 +209,7 @@ function JourneyStatus({ state, isLive, hasChanges, justPublished, overlap }: { 
   else if (state === "conflict") content = <>{dot("bg-destructive")}Someone else changed this journey</>;
   else if (justPublished) content = <><Check className="size-icon text-os-green" aria-hidden />Published</>;
   else if (!isLive) content = <>{dot("bg-os-amber")}Draft</>;
-  else if (hasChanges) content = <>{dot("bg-os-amber")}Unpublished changes</>;
+  else if (hasChanges) content = <>{dot("bg-os-amber")}Changes not published</>;
   else content = <>{dot("bg-os-green")}Up to date with live</>;
   return (
     <p className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm text-muted-foreground" aria-live="polite">

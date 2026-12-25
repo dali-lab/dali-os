@@ -62,7 +62,7 @@ const STATUS_ICON = {
 } as const;
 
 const STATUS_LABEL: Record<ModuleStatus, string> = {
-  completed: "Completed",
+  completed: "Done",
   available: "Ready to start",
   locked: "Locked",
 };

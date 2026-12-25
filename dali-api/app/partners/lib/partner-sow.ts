@@ -25,7 +25,7 @@ export function approvedByLine(approval: SowApprovalInfo): string | null {
 export function sowStatus(state: SowState, approval: SowApprovalInfo): SowStatus | null {
   if (state === "Draft") return null;
   if (state === "Shared") {
-    return { pill: { label: "Ready for review", tone: "waiting" }, approveLabel: "Approve", approvedNote: null };
+    return { pill: { label: "In review", tone: "waiting" }, approveLabel: "Approve", approvedNote: null };
   }
   if (approval.editedSinceApproval) {
     return {

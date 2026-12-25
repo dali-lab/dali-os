@@ -5,7 +5,7 @@ import { PARTNER_STATUS_MEANING } from "~/partners/components/org/OrgStatusPill"
 import { STAGE_TONE } from "~/partners/lib/partner-home";
 import { DELIBS_COLUMN_MEANING, REVIEW_STATUS_TONES, STATUS_TONES } from "~/hiring/lib/labels";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
-import { STATUS_DOT, type StatusMeaning } from "~/lib/status-meaning";
+import { STATUS_DOT, STATUS_WORDS, type StatusMeaning } from "~/lib/status-meaning";
 import { TASK_STATUS_MEANING } from "~/projects/progress/PropertyChip";
 import { APP_CSS, contrast, over, token, type Mode } from "./lib/contrast";
 
@@ -45,6 +45,28 @@ describe("one meaning per word", () => {
     expect([STAGE_TONE.Accepted, HIRING_STATUS.Accepted.dot, DELIBS_COLUMN_MEANING.Accept]).toEqual(["done", "done", "done"]);
     expect([STAGE_TONE.Rejected, HIRING_STATUS.Rejected.dot, DELIBS_COLUMN_MEANING.Reject]).toEqual(["stopped", "stopped", "stopped"]);
     expect([STAGE_TONE.Interview, HIRING_STATUS.InterviewScheduled.dot, DELIBS_COLUMN_MEANING.Interview]).toEqual(["queued", "queued", "queued"]);
+  });
+});
+
+describe("the shared word list", () => {
+  const words: Record<string, StatusMeaning> = STATUS_WORDS;
+  const pairs = FILES.flatMap(({ f, src }) => [
+    ...[...src.matchAll(/<Pill dot="(\w+)"[^>]*>\s*([^<{]+?)\s*<\/Pill>/g)].map((m) => ({ f, word: m[2], dot: m[1] })),
+    ...[...src.matchAll(/label: "([^"]+)", (?:dot|tone): "(\w+)"/g)].map((m) => ({ f, word: m[1], dot: m[2] })),
+    ...[...src.matchAll(/(?:dot|tone): "(\w+)", label: "([^"]+)"/g)].map((m) => ({ f, word: m[2], dot: m[1] })),
+  ]);
+
+  it("a listed word always wears its own dot", () => {
+    const adminTones: Record<string, StatusMeaning> = { ok: "done", warn: "waiting", bad: "stopped", idle: "unset" };
+    expect(pairs.length).toBeGreaterThan(40);
+    const wrong = pairs.filter(({ word, dot }) => words[word] && words[word] !== (adminTones[dot] ?? dot));
+    expect(wrong).toEqual([]);
+  });
+
+  it("the old words for in review, needs changes and live stay gone", () => {
+    const old = /["'>](Under review|Pending review|Waiting for review|Waiting on (review|approval)|Ready for review|Needs review|Changes requested|Rescinded|Didn't send|Sign-ups open)["'<]/;
+    expect(offenders(old)).toEqual([]);
+    expect(offenders(/<Pill[^>]*>\s*(Published|Completed)\s*<|(dot|tone): "done", label: "(Published|Completed)"/)).toEqual([]);
   });
 });
 

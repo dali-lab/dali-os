@@ -6,8 +6,8 @@ import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
 import { ListChecks } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
-import { Pill } from "~/components/ui/Pill";
-import type { StatusMeaning } from "~/lib/status-meaning";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import type { StatusWord } from "~/lib/status-meaning";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
@@ -130,13 +130,18 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-const STATE_MEANING: Record<NotificationState, StatusMeaning> = {
-  Open: "active",
-  Submitted: "done",
-  Cleared: "unset",
-  Cancelled: "stopped",
-  Expired: "unset",
+const STATE_WORD: Record<NotificationState, StatusWord | "Cleared"> = {
+  Open: "To do",
+  Submitted: "Done",
+  Cleared: "Cleared",
+  Cancelled: "Cancelled",
+  Expired: "Expired",
 };
+
+function StateTag({ state }: { state: NotificationState }) {
+  const word = STATE_WORD[state];
+  return word === "Cleared" ? <Pill dot="unset">Cleared</Pill> : <StatusTag word={word} />;
+}
 
 // Group history rows into Today / Yesterday / <date> buckets, preserving the
 // newest-first order the server returns. The day boundary is computed in the
@@ -311,7 +316,7 @@ export function HistoryTab({
                     body={n.body}
                     meta={
                       <Meta
-                        lead={<Pill dot={STATE_MEANING[n.state]}>{n.state}</Pill>}
+                        lead={<StateTag state={n.state} />}
                         text={[
                           n.sender,
                           `sent ${formatDateTime(n.sentAt, tz)}`,

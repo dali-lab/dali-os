@@ -2,7 +2,7 @@ import type { BlogStatus } from "~/blog/lib/blog-post.server";
 import { Pill } from "~/components/ui/Pill";
 
 const STATUS = {
-  published: { dot: "done", label: "Published" },
+  published: { dot: "done", label: "Live" },
   review: { dot: "waiting", label: "In review" },
   draft: { dot: "unset", label: "Draft" },
 } as const;

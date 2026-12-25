@@ -1,5 +1,5 @@
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
-import { DECISION_TONES } from "~/hiring/lib/labels";
+import { DECISION_TONES, DECISION_STATUS_LABELS } from "~/hiring/lib/labels";
 import { useState } from "react";
 import { Eye } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -8,7 +8,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
@@ -350,8 +350,8 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
                       onChange={(termId) => setStartTerm(d, termId)}
                     />
                   )}
-                  {kind !== "invites" && <Pill dot={DECISION_TONES[d.type] ?? "unset"}>{d.type}</Pill>}
-                  {d.stage === "Draft" && <Pill>Draft</Pill>}
+                  {kind !== "invites" && <Pill dot={DECISION_TONES[d.type] ?? "unset"}>{DECISION_STATUS_LABELS[d.type] ?? d.type}</Pill>}
+                  {d.stage === "Draft" && <StatusTag word="Draft" />}
                   {rowActions(d)}
                 </div>
               </div>

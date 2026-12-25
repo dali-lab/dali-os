@@ -5,7 +5,7 @@ import { Link, useFetcher, useLoaderData } from "react-router";
 import { TermFilter } from "~/components/TermFilter";
 import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreementsButton";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
@@ -187,9 +187,9 @@ export function AgreementsConsole() {
                         </Tooltip>
                         <Pill>{CADENCE_SHORT[a.cadence] ?? a.cadence}</Pill>
                         <Pill>{SCOPE_SHORT[a.gateScope] ?? a.gateScope}</Pill>
-                        {a.draftPending && <Pill dot="waiting">Draft pending</Pill>}
+                        {a.draftPending && <StatusTag word="Changes not published" />}
                         {!a.needsActivation && a.bindings.some((b) => b.isCurrent) && (
-                          <Pill dot="done">Issued</Pill>
+                          <StatusTag word="Issued" />
                         )}
                       </div>
                     </div>
@@ -229,7 +229,7 @@ function NeedsAttentionCard({
           </Link>
           {agreement.rescinded && !agreement.draftPending ? (
             <p className="mt-0.5 text-xs text-os-amber">
-              Rescinded{termCode ? ` for ${termCode}` : ""}.{" "}
+              Revoked{termCode ? ` for ${termCode}` : ""}.{" "}
               {agreement.needsActivation
                 ? "A corrected version is ready to put in force."
                 : "Publish a corrected version, or archive it if it's no longer needed."}

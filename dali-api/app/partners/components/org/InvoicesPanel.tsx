@@ -17,7 +17,7 @@ import { TextInput } from "~/components/ui/TextInput";
 
 const STATUS_OPTIONS: { value: PartnerInvoiceStatus; label: string }[] = [
   { value: "Draft", label: "Draft" },
-  { value: "Issued", label: "Issued" },
+  { value: "Issued", label: "Unpaid" },
   { value: "Paid", label: "Paid" },
   { value: "Void", label: "Void" },
 ];
@@ -162,7 +162,7 @@ export function InvoicesPanel({
                   {canEdit ? (
                     <InvoiceStatusSelect invoiceId={inv.id} status={inv.status} />
                   ) : (
-                    <span className="pr-1">{inv.status}</span>
+                    <span className="pr-1">{STATUS_OPTIONS.find((o) => o.value === inv.status)?.label}</span>
                   )}
                 </span>
                 {inv.reference && <span className="text-xs text-muted-foreground">{inv.reference}</span>}

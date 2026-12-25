@@ -104,14 +104,14 @@ export const STATUS_DOT: Record<ListservStatus, StatusMeaning> = {
   Sent: "done",
 };
 
-export function statusLabel(status: ListservStatus, isLead: boolean): string {
+export function statusLabel(status: ListservStatus): string {
   switch (status) {
     case "Submitted":
-      return isLead ? "Needs review" : "In review";
+      return "In review";
     case "ChangesRequested":
-      return "Changes requested";
+      return "Needs changes";
     case "Approved":
-      return isLead ? "Ready to send" : "Approved";
+      return "Ready to send";
     default:
       return "Sent";
   }

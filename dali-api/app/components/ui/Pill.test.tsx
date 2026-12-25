@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { STATUS_DOT, type StatusMeaning } from "~/lib/status-meaning";
-import { Pill } from "./Pill";
+import { Pill, StatusTag } from "./Pill";
 import { Pill as AdminPill } from "~/admin/components/console-ui";
 import { HiringStatusPill } from "~/hiring/components/HiringStatusPill";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
@@ -26,12 +26,27 @@ describe("Pill", () => {
   });
 });
 
+describe("StatusTag", () => {
+  it("picks the dot from the word", () => {
+    const html = renderToStaticMarkup(<StatusTag word="In review" />);
+    expect(html).toContain('data-meaning="waiting"');
+    expect(html).toContain("In review");
+  });
+
+  it("shows other text with the word's dot", () => {
+    const html = renderToStaticMarkup(<StatusTag word="Paid">Paid Mar 3</StatusTag>);
+    expect(html).toContain('data-meaning="done"');
+    expect(html).toContain("Paid Mar 3");
+  });
+});
+
 describe("admin Pill", () => {
   it.each([
     ["ok", "done"],
     ["warn", "waiting"],
     ["bad", "stopped"],
     ["idle", "unset"],
+    ["active", "active"],
   ] as const)("maps %s to %s", (tone, meaning) => {
     expect(renderToStaticMarkup(<AdminPill tone={tone}>Label</AdminPill>)).toContain(`data-meaning="${meaning}"`);
   });

@@ -108,7 +108,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {webhook.name}
-            <Pill dot={webhook.disabled ? "stopped" : "done"}>
+            <Pill dot={webhook.disabled ? "unset" : "active"}>
               {webhook.disabled ? "Turned off" : "Active"}
             </Pill>
           </span>

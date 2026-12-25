@@ -86,13 +86,11 @@ describe("content", () => {
 });
 
 describe("statusLabel", () => {
-  it("speaks to the lead about their work and to submitters about theirs", () => {
-    expect(statusLabel("Submitted", true)).toBe("Needs review");
-    expect(statusLabel("Submitted", false)).toBe("In review");
-    expect(statusLabel("Approved", true)).toBe("Ready to send");
-    expect(statusLabel("Approved", false)).toBe("Approved");
-    expect(statusLabel("ChangesRequested", false)).toBe("Changes requested");
-    expect(statusLabel("Sent", true)).toBe("Sent");
+  it("names every status from the shared list", () => {
+    expect(statusLabel("Submitted")).toBe("In review");
+    expect(statusLabel("Approved")).toBe("Ready to send");
+    expect(statusLabel("ChangesRequested")).toBe("Needs changes");
+    expect(statusLabel("Sent")).toBe("Sent");
   });
 });
 

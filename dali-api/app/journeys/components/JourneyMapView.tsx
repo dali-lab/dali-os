@@ -22,7 +22,7 @@ import type { JourneyCreator } from "~/journeys/lib/journeys.server";
 import type { Journey, JourneyRole } from "~/journeys/lib/types";
 
 const LEGEND = [
-  { label: "Completed", dot: "bg-os-green" },
+  { label: "Done", dot: "bg-os-green" },
   { label: "Ready", dot: "bg-os-accent" },
   { label: "Locked", dot: "border border-os-muted" },
 ];

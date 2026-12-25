@@ -1,14 +1,4 @@
-/**
- * What a status means, whatever a page calls it. Every status in the app maps
- * onto one of these, and each has one dot color on boards, lists and records.
- *
- *   unset    nothing yet, or over: draft, backlog, ended, cleared
- *   queued   planned: to do, scheduled, interview
- *   active   moving: new, in progress, submitted, ready to send
- *   waiting  needs someone: in review, needs review, deciding
- *   done     finished or good: done, accepted, sent, live, open for applications
- *   stopped  ended badly, or late: rejected, cancelled, overdue
- */
+/** What a status means, whatever a page calls it. Each meaning has one dot color. */
 export type StatusMeaning = "unset" | "queued" | "active" | "waiting" | "done" | "stopped";
 
 export const STATUS_DOT: Record<StatusMeaning, string> = {
@@ -19,3 +9,70 @@ export const STATUS_DOT: Record<StatusMeaning, string> = {
   done: "bg-os-dot-done",
   stopped: "bg-os-dot-stopped",
 };
+
+/** Every status word the app shows. A page picks from here before inventing one. */
+export const STATUS_WORDS = {
+  Draft: "unset",
+  Backlog: "unset",
+  "Not started": "unset",
+  "Not submitted": "unset",
+  "Not open": "unset",
+  "Not finalized": "unset",
+  Closed: "unset",
+  Ended: "unset",
+  "Closed out": "unset",
+  Archived: "unset",
+  Withdrawn: "unset",
+  Expired: "unset",
+  Revoked: "unset",
+  "Turned off": "unset",
+  "Not in force": "unset",
+  "To do": "queued",
+  Scheduled: "queued",
+  Invited: "queued",
+  Interview: "queued",
+  "Invited to interview": "queued",
+  "Interview scheduled": "queued",
+  Prospect: "queued",
+  New: "active",
+  "In progress": "active",
+  Submitted: "active",
+  Applied: "active",
+  Active: "active",
+  Running: "active",
+  "Ready to send": "active",
+  "In review": "waiting",
+  "Needs changes": "waiting",
+  "Changes not published": "waiting",
+  Deciding: "waiting",
+  Waitlisted: "waiting",
+  Paused: "waiting",
+  Unpaid: "waiting",
+  "Waiting for signature": "waiting",
+  Late: "waiting",
+  Excused: "waiting",
+  Dormant: "waiting",
+  Done: "done",
+  Accepted: "done",
+  Approved: "done",
+  Sent: "done",
+  Live: "done",
+  Open: "done",
+  "Open for sign-up": "done",
+  Paid: "done",
+  Signed: "done",
+  Issued: "done",
+  "In force": "done",
+  Enrolled: "done",
+  Finalized: "done",
+  Present: "done",
+  Rejected: "stopped",
+  "Not accepted": "stopped",
+  Cancelled: "stopped",
+  Overdue: "stopped",
+  Failed: "stopped",
+  Void: "stopped",
+  Absent: "stopped",
+} as const satisfies Record<string, StatusMeaning>;
+
+export type StatusWord = keyof typeof STATUS_WORDS;

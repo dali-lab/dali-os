@@ -4,10 +4,10 @@ import type { StatusMeaning } from "~/lib/status-meaning";
 // /portal/applications: a short label and a dot tone.
 export const HIRING_STATUS: Record<string, { label: string; dot: StatusMeaning }> = {
   ApplicationOpen: { label: "Not submitted", dot: "unset" },
-  Pending: { label: "Under review", dot: "waiting" },
-  InvitedToInterview: { label: "Interview invite", dot: "queued" },
+  Pending: { label: "In review", dot: "waiting" },
+  InvitedToInterview: { label: "Interview", dot: "queued" },
   InterviewScheduled: { label: "Interview scheduled", dot: "queued" },
-  PostInterviewPending: { label: "Decision pending", dot: "waiting" },
+  PostInterviewPending: { label: "Deciding", dot: "waiting" },
   Accepted: { label: "Accepted", dot: "done" },
   AcceptedElsewhere: { label: "Placed elsewhere", dot: "unset" },
   Waitlisted: { label: "Waitlisted", dot: "waiting" },
@@ -71,7 +71,7 @@ export function portalCycleCard(cycle: PortalCycleCardInput): PortalCycleCard {
     return { meta: cycle.applicationStatus, action: { label: "Track", href: cycle.trackHref } };
   }
   return {
-    meta: cycle.open ? (due ?? "Open") : "Under review",
+    meta: cycle.open ? (due ?? "Open") : "In review",
     action: cycle.open ? { label: "Apply", href: cycle.applyHref } : null,
   };
 }

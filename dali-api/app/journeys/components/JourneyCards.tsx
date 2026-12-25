@@ -182,7 +182,7 @@ export function JourneyRow({
           {variant === "completed" && (
             <>
               <CheckCircle2 className="size-icon text-os-green" aria-hidden />
-              <span className="text-os-green">Completed</span>
+              <span className="text-os-green">Done</span>
             </>
           )}
           {variant === "draft" && (

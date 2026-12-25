@@ -8,15 +8,10 @@ import { DocEditor } from "~/components/doc";
 import type { PanelNav } from "~/components/side-panel/PanelFrame";
 import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
-import {
-  DECISION_TONES,
-  INTERVIEW_STATUS_TONES,
-  RECOMMENDATION_TONES,
-  STAGE_LABELS,
-} from "~/hiring/lib/labels";
+import { DECISION_TONES, INTERVIEW_STATUS_TONES, STAGE_LABELS, recommendationLabel, INTERVIEW_STATUS_LABELS, DECISION_STATUS_LABELS } from "~/hiring/lib/labels";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 
 export function delibsOrder(columns: readonly string[], columnOrder: Record<string, string[]>): string[] {
   return columns.flatMap((column) => columnOrder[column] ?? []);
@@ -110,7 +105,7 @@ function ApplicantPanelBody({
               <>
                 {" · "}
                 <Pill dot={DECISION_TONES[data.decisions[0].type] ?? "unset"}>
-                  {data.decisions[0].type} ({STAGE_LABELS[data.decisions[0].stage] ?? data.decisions[0].stage})
+                  {DECISION_STATUS_LABELS[data.decisions[0].type] ?? data.decisions[0].type} ({STAGE_LABELS[data.decisions[0].stage] ?? data.decisions[0].stage})
                 </Pill>
               </>
             )}
@@ -346,16 +341,10 @@ export function ReviewsSection({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-foreground">{name}</span>
-                    {isSubmitted ? (
-                      <Pill dot="done">Submitted</Pill>
-                    ) : (
-                      <Pill dot="active">In progress</Pill>
-                    )}
+                    <StatusTag word={isSubmitted ? "Done" : "In progress"} />
                   </div>
                   {review.overallRecommendation && (
-                    <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "unset"}>
-                      {review.overallRecommendation}
-                    </Pill>
+                    <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
                   )}
                 </div>
 
@@ -434,7 +423,7 @@ function InterviewSection({ interview }: { interview: any | null }) {
           <span className="text-sm text-muted-foreground">
             {formatDateTime(interview.startTime, tz)}
           </span>
-          <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? "unset"}>{interview.status}</Pill>
+          <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? "unset"}>{INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}</Pill>
         </div>
         {interview.recommendation && (
           <div className="text-sm">
@@ -509,7 +498,7 @@ function DecisionsSection({ decisions }: { decisions: any[] }) {
           <div key={d.id} className="text-sm">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Pill dot={DECISION_TONES[d.type] ?? "unset"}>{d.type}</Pill>
+                <Pill dot={DECISION_TONES[d.type] ?? "unset"}>{DECISION_STATUS_LABELS[d.type] ?? d.type}</Pill>
                 <span className="text-xs text-muted-foreground">
                   {STAGE_LABELS[d.stage] ?? d.stage}
                 </span>

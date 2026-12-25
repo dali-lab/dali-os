@@ -8,12 +8,12 @@ import { inferDomainApplicationStatus } from "./domain-application-status";
 export type PipelineStage = DomainApplicationStatus | "InProgress";
 
 export const PIPELINE_STAGE_LABELS: Record<PipelineStage, string> = {
-  ApplicationOpen: "Application Open",
-  InProgress: "In progress",
-  Pending: "Pending",
-  InvitedToInterview: "Invited to Interview",
-  InterviewScheduled: "Interview Scheduled",
-  PostInterviewPending: "Post-Interview",
+  ApplicationOpen: "Not submitted",
+  InProgress: "Not submitted",
+  Pending: "In review",
+  InvitedToInterview: "Invited to interview",
+  InterviewScheduled: "Interview scheduled",
+  PostInterviewPending: "Deciding",
   Withdrawn: "Withdrawn",
   Accepted: "Accepted",
   AcceptedElsewhere: "Accepted elsewhere",

@@ -108,9 +108,9 @@ describe("OfferingSignUpPage", () => {
     expect(text()).not.toContain("Withdraw");
   });
 
-  it("shows a pending application as under review with an edit link", () => {
+  it("shows a pending application as in review with an edit link", () => {
     mount({ myStatus: "Submitted", offering: { ...base, requiresReview: true } });
-    expect(text()).toContain("Under review");
+    expect(text()).toContain("In review");
     expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toContain("Edit application");
   });
 
@@ -136,7 +136,7 @@ describe("OfferingSignUpPage", () => {
     const now = "2026-12-19T10:00:00Z";
     mount({ now, offering: { ...base, registrationClosesAt: "2026-12-19T17:30:00Z" } });
     expect(container.textContent).toContain("Last day to sign up, 7 hours left");
-    expect(container.textContent).toContain("Closes Sat, Dec 19, 5:30 PM");
+    expect(container.textContent).toContain("Closes Sat, Dec 19, 12:30 PM ET");
   });
 
   it("links back to all offerings", () => {

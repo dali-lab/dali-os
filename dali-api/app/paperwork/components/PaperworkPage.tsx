@@ -40,7 +40,7 @@ const SETUP_ICONS: Record<SetupItem["id"], LucideIcon> = {
 };
 const STATUS: Record<PaperworkStatus, { label: string; tone: StatusMeaning }> = {
   todo: { label: "To do", tone: "queued" },
-  open: { label: "Open", tone: "active" },
+  open: { label: "To do", tone: "queued" },
   done: { label: "Done", tone: "done" },
 };
 

@@ -1,4 +1,4 @@
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { useState } from "react";
 import { ArrowLeft, BookOpenCheck, FolderTree, RotateCcw } from "lucide-react";
 import type { Lab } from "~/journeys/lib/types";
@@ -135,7 +135,7 @@ export function LabIDE({
             Reset
           </button>
           {isCompleted ? (
-            <Pill dot="done">Completed</Pill>
+            <StatusTag word="Done" />
           ) : (
             <Button onClick={onComplete} disabledReason={!allPassed && "Pass every check to finish."}>
               {completeLabel}

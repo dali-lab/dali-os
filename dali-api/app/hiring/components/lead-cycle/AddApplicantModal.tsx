@@ -1,3 +1,4 @@
+import { STATUS_LABELS } from "~/hiring/lib/labels";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Eye } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
@@ -18,7 +19,6 @@ import type { AcceptFormData, ApplicantLookup } from "~/hiring/lib/post-cycle-ac
 import { DecisionEmailPreviewModal } from "~/hiring/components/lead-cycle/LeadCycleModals";
 import type { DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
 
-const STATUS_LABEL: Record<string, string> = { UnderReview: "Under review", Completed: "Completed" };
 const ACCEPTED_SLOT = decisionSlot("Accepted");
 const sentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
 
@@ -181,7 +181,7 @@ export function AddApplicantModal({
             title="Add applicant"
             subtitle={
               form
-                ? `${form.cycle.name} · ${STATUS_LABEL[form.cycle.status] ?? form.cycle.status}. Nothing is sent until you confirm.`
+                ? `${form.cycle.name} · ${STATUS_LABELS[form.cycle.status] ?? form.cycle.status}. Nothing is sent until you confirm.`
                 : undefined
             }
             onClose={onClose}
@@ -333,7 +333,7 @@ export function AddApplicantModal({
                 <li>Their other open applications this cycle are closed.</li>
               )}
               {blanks.length > 0 && <li>{sentence(`Left blank: ${blanks.join(", ")}`)}</li>}
-              <li>The cycle stays {STATUS_LABEL[form?.cycle.status ?? ""] ?? form?.cycle.status}.</li>
+              <li>The cycle's status stays {STATUS_LABELS[form?.cycle.status ?? ""] ?? form?.cycle.status}.</li>
             </ul>
             <button
               type="button"

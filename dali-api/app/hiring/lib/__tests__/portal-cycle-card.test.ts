@@ -16,7 +16,7 @@ describe("portalCycleCard", () => {
       meta: "Due Fri, Oct 17",
       action: { label: "Apply", href: "/portal/apply/c1" },
     });
-    expect(portalCycleCard({ ...base, applicationStatus: null })).toEqual({ meta: "Under review", action: null });
+    expect(portalCycleCard({ ...base, applicationStatus: null })).toEqual({ meta: "In review", action: null });
   });
 
   it("sends a draft back into the form while the cycle is open", () => {
@@ -35,7 +35,7 @@ describe("portalCycleCard", () => {
 
   it("reads Submitted with a Track button only until a domain moves on", () => {
     expect(portalCycleCard({ ...base, domains: [{ name: "Design", status: "Pending" }] })).toEqual({
-      meta: "Under review",
+      meta: "In review",
       action: { label: "Track", href: "/portal/hiring?cycle=c1" },
     });
     expect(portalCycleCard(base).meta).toBe("Submitted");
@@ -43,7 +43,7 @@ describe("portalCycleCard", () => {
 
   it("asks the applicant to book once a domain invites them to interview", () => {
     expect(portalCycleCard({ ...base, domains: [{ name: "Design", status: "InvitedToInterview" }] })).toEqual({
-      meta: "Interview invite",
+      meta: "Interview",
       action: { label: "Book interview", href: "/portal/hiring?cycle=c1" },
     });
   });
@@ -77,7 +77,7 @@ describe("portalCycleCard", () => {
         ],
       }),
     ).toEqual({
-      meta: "Design: Not accepted · Developer: Under review",
+      meta: "Design: Not accepted · Developer: In review",
       action: { label: "Track", href: "/portal/hiring?cycle=c1" },
     });
   });
@@ -91,7 +91,7 @@ describe("portalCycleCard", () => {
           { name: "Developer", status: "Pending" },
         ],
       }).meta,
-    ).toBe("Under review");
+    ).toBe("In review");
   });
 
   it("treats a withdrawn application as final", () => {

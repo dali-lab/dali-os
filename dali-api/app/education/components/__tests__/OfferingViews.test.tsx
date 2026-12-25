@@ -45,9 +45,9 @@ describe("ApplyView", () => {
     expect(out).not.toContain("Check the offering page");
   });
 
-  it("names an application under review and an enrolled student's course link", () => {
+  it("names an application in review and an enrolled student's course link", () => {
     expect(html(createElement(ApplyView, { ...base, myStatus: "Submitted" as never, surface: PORTAL_SURFACE }))).toContain(
-      "Your application is under review",
+      "Your application is in review",
     );
     const approved = html(createElement(ApplyView, { ...base, myStatus: "Approved" as never, surface: PORTAL_SURFACE }));
     expect(approved).toContain('href="/portal/education/o1/hub"');

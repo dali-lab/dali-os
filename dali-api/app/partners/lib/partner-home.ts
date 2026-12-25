@@ -50,7 +50,7 @@ export function applicationStatusPhrase(a: ApplicationStatusInput): string {
     case "Interview":
       return "Meeting being arranged";
     case "Deciding":
-      return "Under review";
+      return "In review";
     case "Accepted":
       return "Accepted";
     default:
@@ -106,7 +106,7 @@ export function sowAgreementLabel(
   editedSinceApproval: boolean,
 ): string | null {
   if (sowState === "Draft") return null;
-  if (sowState === "Shared") return "Ready for review";
+  if (sowState === "Shared") return "In review";
   return editedSinceApproval ? "Changed since approval" : "Approved";
 }
 

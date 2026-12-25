@@ -12,6 +12,8 @@ import { setSowState, sowApprovalStatus } from "~/partners/lib/partner-finance.s
 import { loader, action } from "~/partners/routes/partner.applications.$id.sow";
 import { NOT_APPLICANT_ERROR } from "~/partners/lib/partner-application";
 
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
+
 const db = prisma as unknown as Record<string, any>;
 
 const sowApp = (over: Record<string, unknown> = {}) => ({
@@ -58,7 +60,7 @@ describe("sow page loader", () => {
 
   it("describes a shared statement of work with who shared it", async () => {
     const data = await call(loader);
-    expect(data.metaLine).toBe("Ready for review · Shared Nov 3, 2026 by Ada Lovelace");
+    expect(data.metaLine).toBe("In review · Shared Nov 3 by Ada Lovelace");
     expect(data.session.collabToken).toBe("tok");
     expect(data).toMatchObject({ isApplicant: true, submittedBy: "Pat Example" });
     expect(data.application).not.toHaveProperty("applicantContactId");
@@ -76,7 +78,7 @@ describe("sow page loader", () => {
       approvedByName: "Pat Example",
       editedSinceApproval: false,
     });
-    expect((await call(loader)).metaLine).toBe("Approved by Pat Example on Nov 5, 2026");
+    expect((await call(loader)).metaLine).toBe("Approved by Pat Example on Nov 5");
   });
 
   it("flags changes since approval", async () => {
@@ -86,7 +88,7 @@ describe("sow page loader", () => {
       approvedByName: "Pat Example",
       editedSinceApproval: true,
     });
-    expect((await call(loader)).metaLine).toBe("Changed since approval · Approved by Pat Example on Nov 5, 2026");
+    expect((await call(loader)).metaLine).toBe("Changed since approval · Approved by Pat Example on Nov 5");
   });
 });
 
