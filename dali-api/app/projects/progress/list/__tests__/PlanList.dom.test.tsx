@@ -337,3 +337,16 @@ describe("Plan list mode", () => {
     expect(q('[role="group"][aria-label="Sprint"]')).toBeTruthy();
   });
 });
+
+describe("outline nesting", () => {
+  it("sets stories, loose tasks and Add story in from their epic by the same amount", async () => {
+    await mountPlan({ canEdit: true });
+    const cell = (el: Element | null | undefined) => el?.closest("td")?.className ?? "";
+    const addStory = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Add story");
+    const nested = cell(document.querySelector('tr[data-row="story"] button, tr[data-row="story"] a'));
+    expect(nested).toMatch(/first:pl-14/);
+    expect(cell(document.querySelector('tr[data-row="loose"] button'))).toBe(nested);
+    expect(cell(addStory)).toBe(nested);
+    expect(cell(document.querySelector('tr[data-row="epic"] button'))).not.toContain("pl-14");
+  });
+});

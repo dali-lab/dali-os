@@ -34,6 +34,7 @@ function shownColumns(visible: Record<PlanColumn, boolean>): PlanColumn[] {
   return PLAN_COLUMNS.filter((c) => visible[c]);
 }
 const DASH = <span className="text-muted-foreground">—</span>;
+const NESTED = "pl-14 first:pl-14";
 const ROW = "border-b border-border last:border-b-0";
 const LINK =
   "block max-w-[28rem] truncate text-left text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -91,7 +92,7 @@ function AddRow({
   const colSpan = useColSpan();
   return (
     <tr className={ROW}>
-      <td colSpan={colSpan} className={cn(indent && "pl-10 first:pl-10")}>
+      <td colSpan={colSpan} className={cn(indent && NESTED)}>
         {open ? (
           <div className="flex max-w-sm">
             <NameField
@@ -406,7 +407,7 @@ function PlanEpicRows({
               data-archived={s.archived || undefined}
               className={cn(ROW)}
             >
-              <td>
+              <td className={NESTED}>
                 <TitleCell
                   title={s.title}
                   archived={s.archived}
@@ -428,7 +429,7 @@ function PlanEpicRows({
           ))}
           {epic.loose.listed > 0 && (
             <tr data-row="loose" className={ROW}>
-              <td>
+              <td className={NESTED}>
                 <button type="button" onClick={onShowLoose} className={cn(LINK, "text-muted-foreground")}>
                   Not in a story · {epic.loose.listed} {epic.loose.listed === 1 ? "task" : "tasks"}
                 </button>
