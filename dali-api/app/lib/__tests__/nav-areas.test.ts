@@ -20,7 +20,7 @@ import {
   type RoleFlags,
 } from "~/lib/nav-areas";
 import { ADMIN_SECTIONS } from "~/admin/adminNav";
-import { Bell, Calendar, HardDrive, HelpCircle, Home, Mail, Settings } from "lucide-react";
+import { Bell, Calendar, HardDrive, Library, HelpCircle, Home, Mail, Settings } from "lucide-react";
 
 const projects = NAV_AREAS.find((a) => a.key === "projects")!;
 
@@ -685,6 +685,7 @@ describe("shellPageIcon", () => {
     ["/email?folder=inbox", Mail],
     ["/drive", HardDrive],
     ["/drive/folder/abc?scope=lab", HardDrive],
+    ["/resources/abc", Library],
     ["/settings/notifications", Settings],
     ["/help", HelpCircle],
   ])("gives %s its sidebar glyph", (path, icon) => {

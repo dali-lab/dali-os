@@ -863,6 +863,7 @@ const SHELL_PAGE_ICONS: [string, LucideIcon][] = [
   ["/calendar", Calendar],
   ["/email", Mail],
   ["/drive", HardDrive],
+  ["/resources", Library],
   ["/settings", Settings],
   ["/help", HelpCircle],
   ["/docs", BookOpen],
