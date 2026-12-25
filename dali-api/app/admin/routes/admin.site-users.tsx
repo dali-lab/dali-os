@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
 import { Table } from "~/components/ui/Table";
 import { UserRound } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
@@ -172,6 +174,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 type SiteUser = ReturnType<typeof useLoaderData<typeof loader>>["users"][number];
 
 function LastSeen({ lastSeen }: { lastSeen: SiteUser["lastSeen"] }) {
+  const tz = useUserTimeZone();
   if (lastSeen.hidden) {
     return (
       <Tooltip content="This person hides their activity.">
@@ -182,7 +185,7 @@ function LastSeen({ lastSeen }: { lastSeen: SiteUser["lastSeen"] }) {
   if (!lastSeen.at) return <span className="text-os-muted">Never</span>;
   if (lastSeen.online) return <span className="text-os-green">Online</span>;
   return (
-    <Tooltip content={new Date(lastSeen.at).toLocaleString()}>
+    <Tooltip content={formatDateTime(lastSeen.at, tz)}>
       <span className="text-muted-foreground">{relativeTime(lastSeen.at)}</span>
     </Tooltip>
   );

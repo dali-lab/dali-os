@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
 import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { useLoaderData, useRevalidator, useSearchParams } from "react-router";
@@ -186,6 +188,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function FilePage() {
+  const tz = useUserTimeZone();
   const {
     fileId,
     projectId,
@@ -362,12 +365,7 @@ export default function FilePage() {
                   )}
                   <div className="text-xs text-muted-foreground">
                     {formatBytes(v.sizeBytes)} · {v.uploadedBy} ·{" "}
-                    {new Date(v.createdAt).toLocaleString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {formatDateTime(v.createdAt, tz)}
                   </div>
                 </div>
                 <IconLink

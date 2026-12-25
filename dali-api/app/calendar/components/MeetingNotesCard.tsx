@@ -1,16 +1,16 @@
+import { formatDateShort } from "~/lib/display";
 import { Link } from "react-router";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import { NoteFaces } from "~/calendar/components/NoteFaces";
 import { AddMeetingNoteButton, OpenMeetingNoteButton } from "~/calendar/components/AddMeetingNoteModal";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { cn } from "~/lib/cn";
 import type { NotesStream, StreamRow } from "~/calendar/lib/notes-stream";
 
 const startClass = buttonClasses("ghost", "sm");
 
 export function rowDate(startIso: string): string {
-  return formatInTimeZone(startIso, APPLICATION_TZ, { month: "short", day: "numeric" });
+  return formatDateShort(startIso);
 }
 
 export function rowCaption(row: StreamRow): string {

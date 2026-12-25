@@ -12,7 +12,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useDialog } from "~/components/ui/dialog";
 import { ApplicationStatusNotice } from "~/education/components/ApplicationStatusNotice";
-import { formatDateShort } from "~/lib/display";
+import { formatDateShort, formatDeadline } from "~/lib/display";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
@@ -180,14 +180,7 @@ export function OfferingSignUpPage({
   const schedule = scheduleSummary(sessions, tz);
   const location = sessions.find((s) => s.location)?.location ?? null;
   const closes = new Date(offering.registrationClosesAt);
-  const closesLabel = new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: tz,
-  }).format(closes);
+  const closesLabel = formatDeadline(closes);
   const signedUp = myStatus === "Submitted" || myStatus === "Approved" || myStatus === "Waitlisted";
   const reviewed = offering.requiresReview === true;
   const verb = reviewed ? "apply" : "sign up";

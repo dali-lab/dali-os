@@ -1,7 +1,7 @@
+import { formatDateShort } from "~/lib/display";
 import { Link } from "react-router";
 import { buttonClasses } from "~/components/ui/Button";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
 export type CancelledMeeting = {
   meetingId: string;
@@ -10,7 +10,7 @@ export type CancelledMeeting = {
   cancelledOnIso: string | null;
 };
 
-const shortDate = (iso: string) => formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
+const shortDate = (iso: string) => formatDateShort(iso);
 
 export function cancelledMeetingLine(meeting: CancelledMeeting): string {
   if (meeting.cancelledOnIso) return `${meeting.meetingTitle} was cancelled on ${shortDate(meeting.cancelledOnIso)}.`;

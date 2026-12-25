@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
@@ -12,7 +13,7 @@ export type PartnerEmailItem = {
 };
 
 const dateLabel = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  formatDateShort(iso);
 
 function replyHref(email: string, subject: string) {
   return `mailto:${email}?subject=${encodeURIComponent(`Re: ${subject}`)}`;

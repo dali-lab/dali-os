@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
@@ -33,13 +34,7 @@ function fullName(u: { firstName: string; lastName: string }) {
 }
 
 function fmt(d: string) {
-  return new Date(d).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    // weekOf is a Monday at UTC midnight; local time would show Sunday in the US.
-    timeZone: "UTC",
-  });
+  return formatDateShort(d, "UTC");
 }
 
 const EDITOR_CLASS = "min-h-[24rem]";

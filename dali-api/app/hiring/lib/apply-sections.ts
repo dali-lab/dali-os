@@ -1,6 +1,6 @@
+import { formatDateShort } from "~/lib/display";
 import { countRequired, visibleKeys, visibleQuestions } from "~/forms/lib/form-logic";
 import type { Question } from "~/types";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
 
 export const DOMAIN_COLORS = [
@@ -17,7 +17,7 @@ export function getDomainColor(index: number) {
 
 // "Nov 13" — for the domain pill's secondary close-date label and its tooltip.
 export function formatShortDate(iso: string): string {
-  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 export type DomainColor = ReturnType<typeof getDomainColor>;

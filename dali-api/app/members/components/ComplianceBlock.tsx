@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { buttonClasses } from "~/components/ui/Button";
 import { Check, FileSignature, GraduationCap, Shield, TriangleAlert, UserCheck } from "lucide-react";
 import { Link } from "react-router";
@@ -108,11 +109,7 @@ export function ComplianceBlock({
                     dateTime={a.signedAt}
                     className="shrink-0 text-xs tabular-nums text-muted-foreground"
                   >
-                    {new Date(a.signedAt).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {formatDateShort(a.signedAt)}
                   </time>
                 </>
               );
@@ -154,11 +151,7 @@ export function ComplianceBlock({
                   <span className="block truncate text-sm text-foreground">{f.slotLabel}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {f.submitted && f.submittedAt
-                      ? `Submitted ${new Date(f.submittedAt).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}`
+                      ? `Submitted ${formatDateShort(f.submittedAt)}`
                       : "Not submitted"}
                   </span>
                 </span>

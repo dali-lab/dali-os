@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Link } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
@@ -14,7 +15,7 @@ import {
 } from "~/hiring/lib/domain-application-status";
 import { domainCloseDate, isDomainClosed } from "~/hiring/lib/domain-windows";
 import { derivedCycleStatus } from "~/hiring/lib/cycles";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
+import { APPLICATION_TZ } from "~/lib/timezone";
 import { listMyApplications } from "~/education/lib/offerings.server";
 import { MyStatusChip } from "~/education/components/OfferingCard";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
@@ -120,7 +121,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 // "Nov 13" — appended to the "Not submitted" pill for a still-open or closed
 // domain, pinned to APPLICATION_TZ like the apply page's own close pills.
 function formatShortDate(iso: string): string {
-  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 export function hiringPillLabel(d: { status: string; closed: boolean; closeDate: string | null }): string {

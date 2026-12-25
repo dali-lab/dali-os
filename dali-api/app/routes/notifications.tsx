@@ -1,3 +1,4 @@
+import { formatDateTime } from "~/lib/display";
 import { useTabHref } from "~/hooks/useTabHref";
 import { tabCrumb } from "~/lib/page-trails";
 import { SkeletonRows } from "~/components/ui/Skeleton";
@@ -31,7 +32,7 @@ import {
 } from "~/lib/tasks.server";
 import { listMyNotifications } from "~/lib/notifications.server";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { formatInTimeZone, getZonedYMD, zonedDayLabel } from "~/lib/timezone";
+import { getZonedYMD, zonedDayLabel } from "~/lib/timezone";
 import { RsvpButtons } from "~/components/RsvpButtons";
 import {
   CardShell,
@@ -147,15 +148,6 @@ function dayLabel(iso: string, tz: string): string {
     month: "long",
     day: "numeric",
     year: sameYear ? undefined : "numeric",
-  });
-}
-
-function timeLabel(iso: string, tz: string): string {
-  return formatInTimeZone(iso, tz, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   });
 }
 
@@ -322,8 +314,8 @@ export function HistoryTab({
                         lead={<Pill dot={STATE_MEANING[n.state]}>{n.state}</Pill>}
                         text={[
                           n.sender,
-                          `sent ${timeLabel(n.sentAt, tz)}`,
-                          n.clearedAt && `cleared ${timeLabel(n.clearedAt, tz)}`,
+                          `sent ${formatDateTime(n.sentAt, tz)}`,
+                          n.clearedAt && `cleared ${formatDateTime(n.clearedAt, tz)}`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}

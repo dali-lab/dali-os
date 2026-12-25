@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { DEFAULT_HIDDEN_WHEN_OFF, boardPolicy } from "~/projects/lib/board-policy";
 import { buildGroups, type BoardGroup } from "~/projects/progress/board/model";
 import type { TaskStatus } from "~/projects/lib/task-board";
@@ -92,7 +93,7 @@ export function sortInitiatives<T extends Pick<OutreachInitiative, "startsAt" | 
 
 export function formatInitiativeDates(i: Pick<OutreachInitiative, "startsAt" | "endsAt">): string | null {
   const fmt = (iso: string) =>
-    new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    formatDateShort(iso, "UTC");
   if (i.startsAt && i.endsAt && i.startsAt.slice(0, 10) !== i.endsAt.slice(0, 10)) return `${fmt(i.startsAt)} to ${fmt(i.endsAt)}`;
   const one = i.startsAt ?? i.endsAt;
   return one ? fmt(one) : null;

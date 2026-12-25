@@ -1,3 +1,4 @@
+import { termSeason } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
 import { Check } from "lucide-react";
@@ -8,17 +9,7 @@ import { cn } from "~/lib/cn";
 import { NeedsCoreList, SectionLabel } from "~/components/NeedsCoreList";
 import type { TermFormRow } from "~/projects/lib/term-forms.server";
 import type { TermFormsNeedsCoreItem } from "~/projects/lib/term-forms-needs-core.server";
-import {
-  formsSummary,
-  seasonName,
-  rowActions,
-  rowChip,
-  rowDetail,
-  rowProgress,
-  termFormHref,
-  TERM_SLOT_CONFIG,
-  type RowAction,
-} from "~/projects/lib/term-forms-copy";
+import { formsSummary, rowActions, rowChip, rowDetail, rowProgress, termFormHref, TERM_SLOT_CONFIG, type RowAction } from "~/projects/lib/term-forms-copy";
 
 export type TermFormsOverviewProps = {
   rows: TermFormRow[];
@@ -74,7 +65,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
           {rows.map((row, i) => {
             const progress = rowProgress(row);
             const chip = rowChip(row);
-            const reusesFrom = reuse[row.slot] ? seasonName(reuse[row.slot]!) : null;
+            const reusesFrom = reuse[row.slot] ? termSeason(reuse[row.slot]!) : null;
             return (
               <li
                 key={row.slot}

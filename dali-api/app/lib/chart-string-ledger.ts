@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ChartStringIssue } from "~/lib/chart-string";
 
@@ -59,18 +60,11 @@ export function grantTone(status: GrantStatus): StatusMeaning {
   return "waiting";
 }
 
-const DATE_FMT = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "America/New_York",
-});
-
 export function formatAwardEnd(iso: string | null, now: Date = new Date()): string | null {
   if (!iso) return null;
   const end = new Date(iso);
   if (Number.isNaN(end.getTime())) return null;
-  return `${end.getTime() < now.getTime() ? "Ended" : "Ends"} ${DATE_FMT.format(end)}`;
+  return `${end.getTime() < now.getTime() ? "Ended" : "Ends"} ${formatDateShort(end, undefined, { now })}`;
 }
 
 export function hasEnded(iso: string | null, now: Date = new Date()): boolean {

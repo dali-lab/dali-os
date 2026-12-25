@@ -1,3 +1,4 @@
+import { formatDeadline } from "~/lib/display";
 import { useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { CalendarPlus, Video } from "lucide-react";
@@ -11,14 +12,7 @@ import type {
 const TZ = "America/New_York";
 
 const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: TZ,
-  });
+  formatDeadline(iso);
 
 const PAST_SHOWN = 3;
 

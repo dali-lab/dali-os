@@ -60,9 +60,9 @@ describe("grantStatus", () => {
 });
 
 describe("formatAwardEnd", () => {
-  it("says Ends for a future date and Ended for a past one, with the year", () => {
+  it("says Ends for a future date and Ended for a past one, with the year only when it differs", () => {
     expect(formatAwardEnd("2027-03-31T04:00:00Z", NOW)).toBe("Ends Mar 31, 2027");
-    expect(formatAwardEnd("2026-11-30T05:00:00Z", NOW)).toBe("Ended Nov 30, 2026");
+    expect(formatAwardEnd("2026-11-30T05:00:00Z", NOW)).toBe("Ended Nov 30");
   });
 
   it("returns null for no date or a bad one", () => {

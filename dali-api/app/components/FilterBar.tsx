@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ListFilter, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -106,8 +107,7 @@ export function listFilter<T extends string>({
   };
 }
 
-const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
-const dayText = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", DAY);
+const dayText = (day: string) => formatDateShort(`${day}T00:00:00Z`, "UTC");
 
 /** Between two days (YYYY-MM-DD), either of them open. */
 export function dateRangeFilter({

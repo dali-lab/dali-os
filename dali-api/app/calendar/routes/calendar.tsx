@@ -1,3 +1,4 @@
+import { formatDateRange } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { Link, useFetchers, useLoaderData, useLocation, useNavigation, useRevalidator, useSearchParams } from "react-router";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import {
 import { whenIdle } from "~/components/NavPreloader";
 import { ChevronLeft, ChevronRight, Plus, CalendarDays, Clock3, Loader2, Settings } from "lucide-react";
 import { getZonedYMD } from "~/lib/timezone";
-import { formatDayRange, formatPayPeriod, payPeriodFor } from "~/lib/pay-period";
+import { payPeriodFor } from "~/lib/pay-period";
 import { useToast } from "~/components/ui/toast";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useDialog } from "~/components/ui/dialog";
@@ -658,8 +659,8 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   const roleHours = Object.fromEntries(roleBuckets.map((b) => [b.key, b.hours]));
   const hoursRangeLabel =
     hoursScope === "week"
-      ? formatDayRange(startDayUtc, endDayUtc)
-      : formatPayPeriod(payPeriodFor(startDayUtc), data.timezone);
+      ? formatDateRange(startDayUtc, endDayUtc, "UTC")
+      : formatDateRange(payPeriodFor(startDayUtc).start, payPeriodFor(startDayUtc).end, "UTC");
 
   // In timesheet mode the grid logs hours, so the create paths land on the
   // timesheet popover instead of the event modal — an entry with no event

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder, X } from "lucide-react";
-import { termCodeLabel } from "~/lib/display";
+import { termCodeLabel, formatDateShort } from "~/lib/display";
 import { formatBytes } from "~/lib/upload-client";
 import { categorize } from "~/lib/file-type";
 import { Avatar } from "~/components/ui/Avatar";
@@ -29,7 +29,7 @@ import type {
 import { IconButton } from "~/components/ui/IconButton";
 
 const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  formatDateShort(iso);
 
 // One shared document. Indented when it sits inside a folder, so the tree
 // reads the same way the project hub's Drive does.

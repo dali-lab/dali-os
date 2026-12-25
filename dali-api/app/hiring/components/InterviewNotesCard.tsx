@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime, formatSessionWhen } from "~/lib/display";
 import type React from "react";
 import { Link } from "react-router";
 import { Calendar, MapPin, Users } from "lucide-react";
@@ -64,6 +66,7 @@ export function InterviewNotesCard({
   interview: InterviewNotesData;
   variant?: "full" | "compact";
 }): React.ReactElement {
+  const tz = useUserTimeZone();
   const start = new Date(interview.startTime);
   const end = interview.endTime != null ? new Date(interview.endTime) : null;
   const statusLabel = INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status;
@@ -80,8 +83,7 @@ export function InterviewNotesCard({
       <div className="px-6 pb-5 space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">
-            {start.toLocaleDateString(undefined, { month: "short", day: "numeric" })}{" "}
-            {start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+            {formatDateTime(start, tz)}
           </span>
           <Pill dot={statusTone}>{statusLabel}</Pill>
         </div>
@@ -139,15 +141,7 @@ export function InterviewNotesCard({
         <Pill dot={statusTone}>{statusLabel}</Pill>
         <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
           <Calendar className="size-icon-sm text-muted-foreground" aria-hidden />
-          {start.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-          {" · "}
-          {start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-          {end && (
-            <>
-              {" – "}
-              {end.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-            </>
-          )}
+          {formatSessionWhen(start, end, tz)}
         </span>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <MapPin className="size-icon-sm" aria-hidden />
@@ -193,12 +187,7 @@ export function InterviewNotesCard({
             {joint.updatedAt != null && (
               <p className="mt-1 text-xs text-os-muted">
                 Last edit{" "}
-                {new Date(joint.updatedAt).toLocaleString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
+                {formatDateTime(joint.updatedAt, tz)}
               </p>
             )}
           </>
@@ -242,12 +231,7 @@ export function InterviewNotesCard({
               {a.notesUpdatedAt != null && (
                 <p className="mt-1 text-xs text-os-muted">
                   Last edit{" "}
-                  {new Date(a.notesUpdatedAt).toLocaleString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
+                  {formatDateTime(a.notesUpdatedAt, tz)}
                 </p>
               )}
             </div>

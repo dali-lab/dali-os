@@ -1,3 +1,4 @@
+import { formatDay, formatDateTime } from "~/lib/display";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { Calendar as CalendarIcon, Clock, Repeat, Search, RefreshCw, UsersRound } from "lucide-react";
@@ -59,26 +60,8 @@ export function CalendarSearchBar({
   const settled = hasQuery && !loading && Boolean(fetcher.data);
   const nothing = settled && local.length === 0 && google.length === 0;
 
-  const now = new Date();
   const fmtWhen = (hit: CalendarSearchHit) => {
-    const d = new Date(hit.startIso);
-    const sameYear =
-      new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric" }).format(d) ===
-      new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric" }).format(now);
-    const dateStr = new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      ...(sameYear ? {} : { year: "numeric" }),
-    }).format(d);
-    if (hit.allDay) return dateStr;
-    const timeStr = new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(d);
-    return `${dateStr} · ${timeStr}`;
+    return hit.allDay ? formatDay(hit.startIso, timezone) : formatDateTime(hit.startIso, timezone);
   };
 
   const iconFor = (source: CalendarSearchHit["source"]) =>

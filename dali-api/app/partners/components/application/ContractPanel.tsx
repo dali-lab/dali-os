@@ -5,6 +5,7 @@
 // modal. See app/partners/lib/partner-contract.server.ts for the server side
 // (handleContractIntent, partnerContractStatus, listPartnerContractDocuments).
 
+import { formatDateShort } from "~/lib/display";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { FileSignature, FileCheck2, Download } from "lucide-react";
@@ -105,7 +106,7 @@ export function ContractPanel({
         </div>
         {status.state === "Signed" && status.signedAt && (
           <span className="text-xs text-muted-foreground">
-            Signed {new Date(status.signedAt).toLocaleDateString()}
+            Signed {formatDateShort(status.signedAt)}
           </span>
         )}
         {status.state === "Sent" && (
@@ -159,7 +160,7 @@ export function ContractPanel({
       {status.state === "Signed" && (
         <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
           <span>
-            Signed {status.signedAt ? new Date(status.signedAt).toLocaleDateString() : ""}
+            Signed {status.signedAt ? formatDateShort(status.signedAt) : ""}
           </span>
           {status.pdfUrl && (
             <a

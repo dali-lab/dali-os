@@ -38,17 +38,3 @@ export const ACTIVITY_LABELS: Record<string, string> = {
   "partner.project.update": "updated partnership dates",
   "partner.project.unlink": "unlinked a partner organization",
 };
-// Same shape as the home-tab notification timestamps.
-export function relativeTime(iso: string): string {
-  const now = Date.now();
-  const t = new Date(iso).getTime();
-  const diff = Math.max(0, now - t);
-  const m = Math.floor(diff / 60_000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  if (d < 7) return `${d}d ago`;
-  return new Date(iso).toLocaleDateString();
-}

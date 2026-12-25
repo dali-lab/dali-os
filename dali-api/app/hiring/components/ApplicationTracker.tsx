@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect } from "react";
 import { Pill } from "~/components/ui/Pill";
@@ -5,7 +6,7 @@ import { Link } from "react-router";
 import type { DomainApplicationStatus } from "~/types";
 import { InterviewSlotPicker } from "~/hiring/components/InterviewSlotPicker";
 import { formatInterviewDate, formatInterviewTimeRangeDual } from "~/hiring/lib/interview-time";
-import { APPLICATION_TZ, formatInTimeZone, formatInstantWithZoneLabel } from "~/lib/timezone";
+import { APPLICATION_TZ, formatInstantWithZoneLabel } from "~/lib/timezone";
 import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
@@ -78,7 +79,7 @@ function formatInterviewLocation(room?: { name: string } | null): string {
 // to APPLICATION_TZ (not the viewer's zone) since a close date is a calendar
 // day in the lab's own timezone, same as the apply page's per-domain pills.
 function formatShortDate(iso: string): string {
-  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 export function formatDeadline(iso: string, timeZone: string): string {
@@ -353,8 +354,7 @@ export function RejectedView({
   const [requestedAt, setRequestedAt] = useState<string | null>(feedbackRequest?.requestedAt ?? null);
   const [submitting, setSubmitting] = useState(false);
   const answeredAt = feedbackRequest?.answeredAt ?? null;
-  const formatDay = (iso: string) =>
-    formatInTimeZone(iso, viewerTimeZone, { month: "short", day: "numeric", year: "numeric" });
+  const formatDay = (iso: string) => formatDateShort(iso, viewerTimeZone);
 
   async function requestFeedback() {
     setSubmitting(true);

@@ -1,3 +1,4 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { useLoaderData } from "react-router";
 import { BackLink } from "~/components/ui/BackLink";
 import type { Route } from "./+types/certificates.$certificateId";
@@ -8,7 +9,6 @@ import { getCertificateWebTemplate } from "~/education/lib/certificate-templates
 import { isOfferingManager } from "~/education/lib/access.server";
 import { certificateFieldValue, isBoxField, LINE_HEIGHT, type PlacedField } from "~/education/lib/certificate-fields";
 import { fieldValues, templateFieldSizes } from "~/education/lib/certificate-pdf.server";
-import { formatDateShort } from "~/lib/display";
 import { buttonClasses } from "~/components/ui/Button";
 
 export const meta: Route.MetaFunction = ({ data }) => [
@@ -85,8 +85,8 @@ export default function CertificatePage() {
               <p className="mt-5 text-sm text-foreground">
                 {certificate.startsAt && certificate.endsAt ? (
                   <>
-                    {formatDateShort(certificate.startsAt)} –{" "}
-                    {formatDateShort(certificate.endsAt)}
+                    {formatDateShortInZone(certificate.startsAt, APPLICATION_TZ)} –{" "}
+                    {formatDateShortInZone(certificate.endsAt, APPLICATION_TZ)}
                   </>
                 ) : null}
               </p>
@@ -96,7 +96,7 @@ export default function CertificatePage() {
                 </p>
               )}
               <p className="mt-8 text-xs text-muted-foreground">
-                Issued {formatDateShort(certificate.issuedAt)}
+                Issued {formatDateShortInZone(certificate.issuedAt, APPLICATION_TZ)}
               </p>
             </div>
           </div>

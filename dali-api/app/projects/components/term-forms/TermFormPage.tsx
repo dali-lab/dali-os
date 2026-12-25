@@ -1,3 +1,4 @@
+import { termSeason, formatDateShort, termCodeLabel } from "~/lib/display";
 import { useTabHref } from "~/hooks/useTabHref";
 import { PageTitle } from "~/components/PageTitle";
 import type { ComponentProps } from "react";
@@ -16,17 +17,7 @@ import { AddResponseDialog } from "~/projects/components/AddResponseDialog";
 import { useLevelUpTable } from "~/projects/components/LevelUpActions";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { postTermFormAction } from "~/projects/lib/term-forms-client";
-import {
-  lockPillLabel,
-  pageSubtitle,
-  rowChip,
-  seasonName,
-  shortDate,
-  termLabel,
-  toast as copy,
-  TERM_SLOT_CONFIG,
-  type TermFormSlot,
-} from "~/projects/lib/term-forms-copy";
+import { lockPillLabel, pageSubtitle, rowChip, toast as copy, TERM_SLOT_CONFIG, type TermFormSlot } from "~/projects/lib/term-forms-copy";
 import type { TermFormRow } from "~/projects/lib/term-forms.server";
 import type { SlotBoardLoad } from "~/projects/lib/slot-board-page.server";
 import type { ReuseSource, MissingPerson, BidIntentView } from "~/projects/lib/term-forms-ui.server";
@@ -126,7 +117,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const chosenForm = forms.find((f) => f.id === formId);
   const openingForm = chosenForm?.name ?? reuse?.formName ?? null;
   const previous = picker.collected.find((c) => c.state === "open");
-  const stops = canOpen && previous ? `Opening it for ${seasonName(term!.code)} stops ${seasonName(previous.term.code)}'s form collecting.` : null;
+  const stops = canOpen && previous ? `Opening it for ${termSeason(term!.code)} stops ${termSeason(previous.term.code)}'s form collecting.` : null;
   const remindBlocked =
     row.state !== "open" ? "This form isn't open, so a reminder would link to nothing." : null;
 
@@ -175,18 +166,18 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
       {term && !binding && (
         <section className="rounded-os-card bg-card px-6 py-5 border border-border">
           <h2 className="text-base font-semibold text-foreground">
-            {config.label} isn't open for {termLabel(term.code)}
+            {config.label} isn't open for {termCodeLabel(term.code)}
           </h2>
           <p className="mt-1 max-w-[560px] text-sm text-muted-foreground">
             Opening it adds it to Paperwork for active members.
-            {reuse ? ` It reuses the ${seasonName(reuse.termCode)} form, so last term's questions and columns carry over.` : ""}
+            {reuse ? ` It reuses the ${termSeason(reuse.termCode)} form, so last term's questions and columns carry over.` : ""}
           </p>
           {openingForm && (
             <div className="mt-4 inline-flex items-center gap-3 rounded-os-item border border-border bg-popover px-3 py-2 text-sm">
               <span className="font-medium text-foreground">{openingForm}</span>
               {!chosenForm && reuse && (
                 <span className="text-muted-foreground">
-                  {reuse.questionCount} {reuse.questionCount === 1 ? "question" : "questions"} · edited {shortDate(reuse.editedAt)}
+                  {reuse.questionCount} {reuse.questionCount === 1 ? "question" : "questions"} · edited {formatDateShort(reuse.editedAt)}
                 </span>
               )}
               {canManage && forms.length > 0 && (
@@ -213,7 +204,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           )}
           {canOpen && (
             <div className="mt-5">
-              <Button onClick={() => setDialog("open")}>Open for {seasonName(term.code)}</Button>
+              <Button onClick={() => setDialog("open")}>Open for {termSeason(term.code)}</Button>
             </div>
           )}
         </section>
@@ -289,7 +280,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           slot={slot}
           termId={term.id}
           slotLabel={config.label}
-          title={dialog === "open" ? `Open ${config.label} for ${seasonName(term.code)}` : `Reopen ${config.label}`}
+          title={dialog === "open" ? `Open ${config.label} for ${termSeason(term.code)}` : `Reopen ${config.label}`}
           subtitle={
             dialog === "open"
               ? [openingForm, "goes to active members"].filter(Boolean).join(" · ")

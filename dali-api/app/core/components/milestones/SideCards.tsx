@@ -1,3 +1,4 @@
+import { formatDay } from "~/lib/display";
 import { Link } from "react-router";
 import { FileText } from "lucide-react";
 import { itemsFor, type MilestoneItem } from "~/core/lib/milestones";
@@ -5,7 +6,6 @@ import { cn } from "~/lib/cn";
 import type { MilestonesPageData } from "./MilestonesPage";
 import { RAISED } from "./surfaces";
 
-const NOTE_DATE = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 export function SideCards({
   page,
@@ -38,7 +38,7 @@ export function SideCards({
               <FileText aria-hidden className="mt-0.5 size-icon shrink-0 text-muted-foreground" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-sm text-foreground">{n.meetingTitle}</span>
-                <span className="text-xs text-muted-foreground">{NOTE_DATE.format(n.occurredMs)}</span>
+                <span className="text-xs text-muted-foreground">{formatDay(new Date(n.occurredMs), "UTC")}</span>
               </span>
             </Link>
           ))

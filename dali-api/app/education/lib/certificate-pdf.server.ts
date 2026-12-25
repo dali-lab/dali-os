@@ -1,5 +1,5 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import PDFDocument from "pdfkit";
-import { formatDateShort } from "~/lib/display";
 import { certificateFieldValue, isBoxField, shrinkFontSize, type BoxField, type PlacedField } from "./certificate-fields";
 import type { OfferingType } from "~/education/lib/offering-type";
 
@@ -33,10 +33,10 @@ export function fieldValues(cert: Pick<CertificateData, "studentName" | "offerin
     offeringTitle: cert.offeringTitle,
     dateRange:
       cert.startsAt && cert.endsAt
-        ? `${formatDateShort(cert.startsAt)} – ${formatDateShort(cert.endsAt)}`
+        ? `${formatDateShortInZone(cert.startsAt, APPLICATION_TZ)} – ${formatDateShortInZone(cert.endsAt, APPLICATION_TZ)}`
         : "",
     instructors: cert.instructorNames.join(", "),
-    issuedDate: formatDateShort(cert.issuedAt),
+    issuedDate: formatDateShortInZone(cert.issuedAt, APPLICATION_TZ),
   };
 }
 
@@ -149,7 +149,7 @@ function renderBuiltinPdf(cert: CertificateData): Promise<Buffer> {
     doc.font("Times-Roman").fontSize(12).fillColor("#1c2b4a");
     doc.text(
       cert.startsAt && cert.endsAt
-        ? `${formatDateShort(cert.startsAt)} – ${formatDateShort(cert.endsAt)}`
+        ? `${formatDateShortInZone(cert.startsAt, APPLICATION_TZ)} – ${formatDateShortInZone(cert.endsAt, APPLICATION_TZ)}`
         : "Date TBD",
       0,
       330,
@@ -164,7 +164,7 @@ function renderBuiltinPdf(cert: CertificateData): Promise<Buffer> {
     }
 
     doc.font("Times-Roman").fontSize(10).fillColor("#888888");
-    doc.text(`Issued ${formatDateShort(cert.issuedAt)}`, 0, height - 100, {
+    doc.text(`Issued ${formatDateShortInZone(cert.issuedAt, APPLICATION_TZ)}`, 0, height - 100, {
       align: "center",
     });
 

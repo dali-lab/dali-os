@@ -10,6 +10,8 @@ import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import type { KeyRowDTO, WebhookRowDTO } from "~/lib/developer-panel.server";
 
+vi.setSystemTime(new Date("2027-01-15T16:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;

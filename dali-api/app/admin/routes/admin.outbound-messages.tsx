@@ -27,7 +27,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { outboxSearchWhere, subjectForViewer } from "~/lib/outbound-keys.server";
-import { formatMonthDayTime, fullName } from "~/lib/display";
+import { formatDateTime, fullName } from "~/lib/display";
 import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("outbox");
@@ -253,8 +253,8 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
           <span className="block truncate text-sm text-muted-foreground">
             {recipient}
             <span className="text-os-muted">
-              {msg.subject && msg.eventType ? ` · ${msg.eventType}` : ""} · {formatMonthDayTime(msg.createdAt, timeZone)}
-              {msg.sentAt ? ` · sent ${formatMonthDayTime(msg.sentAt, timeZone)}` : ""}
+              {msg.subject && msg.eventType ? ` · ${msg.eventType}` : ""} · {formatDateTime(msg.createdAt, timeZone)}
+              {msg.sentAt ? ` · sent ${formatDateTime(msg.sentAt, timeZone)}` : ""}
             </span>
           </span>
           {msg.lastError && !open && (
@@ -291,8 +291,8 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
               <Detail term="Status" value={view.label} />
               <Detail term="Target" value={msg.target} mono />
               <Detail term="Event" value={msg.eventType ?? "—"} mono />
-              <Detail term="Created" value={formatMonthDayTime(msg.createdAt, timeZone)} />
-              <Detail term="Sent" value={formatMonthDayTime(msg.sentAt, timeZone)} />
+              <Detail term="Created" value={formatDateTime(msg.createdAt, timeZone)} />
+              <Detail term="Sent" value={formatDateTime(msg.sentAt, timeZone)} />
             </dl>
             {msg.lastError && (
               <Notice tone="danger">

@@ -6,7 +6,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Tooltip } from "~/components/ui/floating/Tooltip";
 import { formatClock } from "./transcript";
 import { summarizeEnhanceMarks } from "./enhance-plan";
-import { formatDateTime } from "./use-meeting-recording";
+import { formatDateTime } from "~/lib/display";
 import type { UseMeetingRecording } from "./use-meeting-recording";
 import type { Channel } from "./types";
 import { RecordingTranscript } from "./RecordingTranscript";

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.ai-usage";
@@ -105,11 +106,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 function formatDay(day: string | null): string {
   if (!day) return "—";
-  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDateShort(`${day}T12:00:00Z`, "UTC");
 }
 
 const COST_NOTE = `Estimate at $${AI_COST_PER_MILLION_TOKENS.input} per 1M input tokens and $${AI_COST_PER_MILLION_TOKENS.output} per 1M output tokens. Not a bill.`;

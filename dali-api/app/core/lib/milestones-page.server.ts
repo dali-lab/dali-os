@@ -1,7 +1,8 @@
+import { termCodeLabel, termCodeOf } from "~/lib/display";
 import { prisma } from "~/lib/db.server";
 import { nextTermCode } from "~/lib/terms.shared";
 import { currentTerm } from "~/lib/roles";
-import { currentTermWeek, termLabel } from "~/core/lib/milestones";
+import { currentTermWeek } from "~/core/lib/milestones";
 import {
   getTermMilestones,
   listAudienceOptions,
@@ -35,7 +36,7 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
   const termList = terms.map((t) => ({
     id: t.id,
     code: t.code,
-    label: termLabel(t),
+    label: termCodeLabel(t.code),
     startMs: utcDay(t.startDate.getTime()),
     endMs: utcDay(t.endDate.getTime()),
   }));
@@ -52,7 +53,7 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
     return {
       terms: termList,
       term: null,
-      missingLabel: fallback ? termLabel(fallback) : "That term",
+      missingLabel: fallback ? termCodeLabel(termCodeOf(fallback)) : "That term",
       prevCode: last?.code ?? null,
     };
   }
@@ -82,7 +83,7 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
     meetingNotes,
     currentWeek,
     selectedWeek: weekParam ?? currentWeek ?? 0,
-    previousTerm: previousTermRow ? { code: previousTermRow.code, label: termLabel(previousTermRow) } : null,
+    previousTerm: previousTermRow ? { code: previousTermRow.code, label: termCodeLabel(previousTermRow.code) } : null,
     previousTermItems,
     missingLabel: null,
   };

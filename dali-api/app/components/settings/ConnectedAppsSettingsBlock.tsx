@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { Form } from "react-router";
 import { Sparkles } from "lucide-react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -13,7 +14,7 @@ import { Button } from "~/components/ui/Button";
 const CONNECTED_APPS_ACTION = "/settings/connected-apps";
 
 function day(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 export function ConnectedAppsSettingsBlock({ grants }: { grants: GrantRowDTO[] }) {

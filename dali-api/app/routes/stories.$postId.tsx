@@ -1,10 +1,11 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { quoted } from "~/lib/confirm-copy";
 import { Button } from "~/components/ui/Button";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { ArrowLeft, Check, Pencil, Trash2 } from "lucide-react";
 import type { Route } from "./+types/stories.$postId";
 import { DocEditor } from "~/components/doc";
-import { fullName, formatDateShort } from "~/lib/display";
+import { fullName } from "~/lib/display";
 import { blogStatus, loadBlogPost } from "~/blog/lib/blog-post.server";
 import { BlogStatusPill } from "~/components/blog/BlogStatusPill";
 import { useOsChrome } from "~/components/os-chrome";
@@ -40,7 +41,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       contentJson: post.contentJson,
       status: blogStatus(post),
       isPublic: post.visibility === "Public",
-      date: post.publishedAt ? formatDateShort(post.publishedAt) : null,
+      date: post.publishedAt ? formatDateShortInZone(post.publishedAt, APPLICATION_TZ) : null,
       author: fullName(post.author),
     },
     canEdit,

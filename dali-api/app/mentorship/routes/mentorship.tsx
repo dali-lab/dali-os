@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import {
@@ -110,11 +111,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return formatDateShort(iso);
 }
 
 export default function MentorshipHub() {

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { ChevronRight, Pencil, Share2 } from "lucide-react";
@@ -98,7 +99,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   };
 }
 
-const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const dateLabel = (iso: string) => formatDateShort(iso);
 
 function MembersBanner({ doc, banner }: { doc: { id: string; title: string }; banner: { scope: string; canShare: boolean; workspaceType: string } }) {
   const [open, setOpen] = useState(false);

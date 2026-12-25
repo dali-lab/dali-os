@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Notice } from "~/components/ui/Notice";
 import { useCallback, useEffect, useState } from "react";
@@ -37,7 +38,7 @@ function formatAdded(value: string | Date | null | undefined): string | null {
   const d = value instanceof Date ? value : new Date(value);
   return Number.isNaN(d.getTime())
     ? null
-    : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    : formatDateShort(d);
 }
 
 export function usePasskeys() {

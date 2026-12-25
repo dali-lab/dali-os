@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateShort, formatDateTime } from "~/lib/display";
 import { SkeletonText } from "~/components/ui/Skeleton";
 import { Notice } from "~/components/ui/Notice";
 import { useEffect, useMemo } from "react";
@@ -419,6 +421,7 @@ export function ReviewsSection({
 }
 
 function InterviewSection({ interview }: { interview: any | null }) {
+  const tz = useUserTimeZone();
   if (!interview) return null;
   const assignments: any[] = Array.isArray(interview.assignments) ? interview.assignments : [];
   return (
@@ -429,8 +432,7 @@ function InterviewSection({ interview }: { interview: any | null }) {
       <div className="px-4 py-3 space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">
-            {new Date(interview.startTime).toLocaleDateString(undefined, { month: "short", day: "numeric" })}{" "}
-            {new Date(interview.startTime).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+            {formatDateTime(interview.startTime, tz)}
           </span>
           <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? "unset"}>{interview.status}</Pill>
         </div>
@@ -518,10 +520,7 @@ function DecisionsSection({ decisions }: { decisions: any[] }) {
                 )}
               </div>
               <span className="text-xs text-os-muted">
-                {new Date(d.createdAt).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                })}
+                {formatDateShort(d.createdAt)}
               </span>
             </div>
             {d.notes && (

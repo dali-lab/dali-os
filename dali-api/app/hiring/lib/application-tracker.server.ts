@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { prisma } from "~/lib/db.server";
 import {
   inferDomainApplicationStatus,
@@ -9,7 +10,6 @@ import { ensureInterviewMeetUrl } from "~/hiring/lib/interview-meet";
 import { applicantDeadline, domainCloseDate, isDomainClosed } from "./domain-windows";
 import { joinNames } from "./tracker-stage";
 import { FIRST_INTERVIEW_ROUND_ID } from "./cycle-timeline";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { interviewChangeDeadlines } from "./interview-time";
 
 // The applicant's tracker for one cycle: their application's overall status
@@ -186,5 +186,5 @@ export function describeOpenDomainsNote(
 }
 
 function formatMonD(iso: string): string {
-  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }

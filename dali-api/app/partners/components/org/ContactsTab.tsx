@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { Form, Link } from "react-router";
 import { ArrowRightLeft, Mail, Plus, Star, UserMinus, X } from "lucide-react";
@@ -255,7 +256,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                     <Pill dot="waiting">Invited</Pill>
                   </span>
                   <div className="text-xs text-muted-foreground">
-                    Expires {new Date(inv.expiresAt).toLocaleDateString()}
+                    Expires {formatDateShort(inv.expiresAt)}
                     {inv.displayRole ? ` · ${inv.displayRole}` : ""}
                   </div>
                 </div>

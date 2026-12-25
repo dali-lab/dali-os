@@ -1,3 +1,4 @@
+import { formatDateShort, formatDay, termCodeLabel, termSeason } from "~/lib/display";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import type { Slot } from "./form-slots";
 
@@ -31,27 +32,6 @@ export const TERM_SLOT_CONFIG: Record<
 
 export const isTermFormSlot = (value: string): value is TermFormSlot => value in TERM_SLOT_CONFIG;
 
-const SEASONS: Record<string, string> = { W: "Winter", S: "Spring", X: "Summer", F: "Fall" };
-
-/** "27W" reads as "Winter 2027". Anything else is shown as given. */
-export function termLabel(code: string): string {
-  const m = /^(\d{2})([WSXF])$/.exec(code);
-  return m ? `${SEASONS[m[2]]} 20${m[1]}` : code;
-}
-
-export function seasonName(code: string): string {
-  const m = /^(\d{2})([WSXF])$/.exec(code);
-  return m ? SEASONS[m[2]].toLowerCase() : code;
-}
-
-export function shortDate(iso: string, timeZone?: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });
-}
-
-export function longDate(iso: string, timeZone?: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone });
-}
-
 export function termFormHref(slot: Slot, termId?: string | null, extra?: Record<string, string>): string {
   const params = new URLSearchParams();
   if (termId) params.set("term", termId);
@@ -72,13 +52,13 @@ export function slotBoardHref(slot: Slot, termFormsOn: boolean, query?: URLSearc
 
 export function rowDetail(row: CopyRow, opts: { reusesFrom?: string | null } = {}): string {
   if (!row.term) return "Next term isn't set up yet";
-  const base = `For ${termLabel(row.term.code)}`;
+  const base = `For ${termCodeLabel(row.term.code)}`;
   const b = row.binding;
-  if (row.state === "closed") return `${base} · ${b?.closedAt ? `Closed ${shortDate(b.closedAt)}` : "Closed"}`;
-  if (row.state === "scheduled") return `${base} · ${b?.opensAt ? `Opens ${shortDate(b.opensAt)}` : "Opens soon"}`;
+  if (row.state === "closed") return `${base} · ${b?.closedAt ? `Closed ${formatDateShort(b.closedAt)}` : "Closed"}`;
+  if (row.state === "scheduled") return `${base} · ${b?.opensAt ? `Opens ${formatDateShort(b.opensAt)}` : "Opens soon"}`;
   if (row.state === "open") {
     if (row.stillOpen) return `${base} · Still open, no close date`;
-    return `${base} · ${b?.closesAt ? `Open until ${shortDate(b.closesAt)}` : "Open, no close date"}`;
+    return `${base} · ${b?.closesAt ? `Open until ${formatDateShort(b.closesAt)}` : "Open, no close date"}`;
   }
   return opts.reusesFrom ? `${base} · Reuses the ${opts.reusesFrom} form` : base;
 }
@@ -126,7 +106,7 @@ export function rowActions(rows: CopyRow[]): RowAction[] {
     else if (row.state === "not-open") {
       const primary = !primaryTaken && !earlierLive;
       primaryTaken = true;
-      action = { kind: "open", label: `Open for ${seasonName(row.term.code)}`, primary };
+      action = { kind: "open", label: `Open for ${termSeason(row.term.code)}`, primary };
     } else if (row.state === "open" && row.stillOpen) {
       action = { kind: "close", label: "Close", primary: false };
     } else if (row.state === "scheduled") {
@@ -155,10 +135,10 @@ export function pageSubtitle(
   const b = row.binding;
   if (!b || !formName) return "";
   const parts: string[] = [];
-  if (b.openedAt) parts.push(`Opened ${shortDate(b.openedAt)}`);
-  if (row.state === "closed" && b.closedAt) parts.push(`closed ${shortDate(b.closedAt)}`);
-  else if (row.state === "open") parts.push(b.closesAt ? `closes ${shortDate(b.closesAt)}` : "no close date");
-  else if (row.state === "scheduled" && b.opensAt) parts.push(`opens ${shortDate(b.opensAt)}`);
+  if (b.openedAt) parts.push(`Opened ${formatDateShort(b.openedAt)}`);
+  if (row.state === "closed" && b.closedAt) parts.push(`closed ${formatDateShort(b.closedAt)}`);
+  else if (row.state === "open") parts.push(b.closesAt ? `closes ${formatDateShort(b.closesAt)}` : "no close date");
+  else if (row.state === "scheduled" && b.opensAt) parts.push(`opens ${formatDateShort(b.opensAt)}`);
   const dates = parts.join(", ");
   const text = dates ? dates.charAt(0).toUpperCase() + dates.slice(1) : "";
   return text ? `${formName} · ${text}` : formName;
@@ -172,9 +152,9 @@ export function pickerCount(c: { responded: number; expected: number | null; lev
 export const toast = {
   open: (label: string, closesAtIso: string | null, scheduledIso: string | null) =>
     scheduledIso
-      ? `${label} opens ${longDate(scheduledIso)}.`
+      ? `${label} opens ${formatDay(scheduledIso)}.`
       : closesAtIso
-        ? `${label} is open until ${longDate(closesAtIso)}.`
+        ? `${label} is open until ${formatDay(closesAtIso)}.`
         : `${label} is open.`,
   closed: (label: string) => `${label} is closed.`,
   reminded: (n: number) => `Reminder sent to ${n} ${n === 1 ? "person" : "people"}.`,

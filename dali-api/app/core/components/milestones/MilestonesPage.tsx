@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -73,8 +74,7 @@ export type MilestonesPageData = {
   isAdmin: boolean;
 };
 
-const DATE_FMT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const fmt = (ms: number) => DATE_FMT.format(new Date(ms));
+const fmt = (ms: number) => formatDateShort(new Date(ms), "UTC");
 const weekName = (w: number) => `W${w}`;
 const weekId = (w: number) => `week:${w}`;
 

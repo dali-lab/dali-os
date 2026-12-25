@@ -3,6 +3,7 @@
 // endpoint is another branch's contract — specs/partner-crm.md §6 — this
 // just calls it), then upcoming/past meetings with debrief + outcome.
 
+import { formatDateTime } from "~/lib/display";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ExternalLink } from "lucide-react";
@@ -23,8 +24,7 @@ const OUTCOME_LABELS: Record<string, string> = {
 };
 
 function formatAt(iso: string): string {
-  const d = new Date(iso);
-  return `${d.toLocaleDateString("en-US", { dateStyle: "medium" })} · ${d.toLocaleTimeString("en-US", { timeStyle: "short" })}`;
+  return formatDateTime(iso);
 }
 
 export function MeetingsTab({

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useTabHref } from "~/hooks/useTabHref";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
@@ -1304,7 +1305,7 @@ function ResumeLine({
 }
 
 function formatUploadedAt(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatDateShort(iso, "UTC");
 }
 
 function WorkExperienceModal({

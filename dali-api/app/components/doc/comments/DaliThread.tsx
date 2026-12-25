@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useState, type FocusEvent } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { BlockNoteEditor } from "@blocknote/core";
@@ -146,7 +147,7 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
         <Avatar size="sm" name={meta.author ?? ""} photoUrl={meta.authorPhotoUrl ?? null} />
         <span className="truncate text-sm font-semibold text-foreground">{meta.author ?? "Unknown"}</span>
         <span className="shrink-0 text-xs text-muted-foreground">
-          {comment.createdAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          {relativeTime(comment.createdAt.toISOString())}
         </span>
       </div>
       <CommentBody key={JSON.stringify(comment.body)} comment={comment} threadId={thread.id} editing={editing} onDone={() => setEditing(false)} />

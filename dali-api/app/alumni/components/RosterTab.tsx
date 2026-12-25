@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Table } from "~/components/ui/Table";
 import { GraduationCap, ListChecks } from "lucide-react";
@@ -48,8 +49,7 @@ const STAGE_DOTS: Record<RosterStage, StatusMeaning> = {
 };
 
 
-const DATE: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" };
-const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", DATE);
+const fmt = (iso: string) => formatDateShort(iso);
 
 function inviteCell(r: RosterRow): string {
   if (!r.inviteSentAt) return "Not sent";

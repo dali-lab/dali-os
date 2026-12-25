@@ -9,6 +9,8 @@ import { NOTEBOOK_RAIL_COLLAPSED_KEY, useNotebookRailState } from "~/components/
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
+vi.setSystemTime(new Date("2026-10-15T16:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const notebook: NotebookView = {
@@ -338,7 +340,7 @@ describe("NotebookRail note date", () => {
   it("prefills an existing date and lets the manager change it", async () => {
     await dated();
     await menuItem("Options for Agenda", "Change date");
-    expect(byLabel("Note date")?.textContent).toContain("Oct 14, 2026");
+    expect(byLabel("Note date")?.textContent).toContain("Oct 14");
     await click(byLabel("Note date")!);
     await click(document.body.querySelector('[data-day="2026-10-20"]')!);
     await click(button("Save"));
@@ -782,7 +784,7 @@ describe("NotebookRail keep future notes here", () => {
     await pickRetro();
 
     const text = document.body.textContent!;
-    expect(text).toContain("Moved Oct 13, 2026 to Retro.");
+    expect(text).toContain("Moved Oct 13 to Retro.");
     expect(text).toContain("Keep future notes from Weekly sync here?");
     expect(button("Just this page")).toBeTruthy();
     expect(button("Keep here")).toBeTruthy();
@@ -942,8 +944,8 @@ describe("NotebookRail next notes", () => {
 
     const items = await noteItems();
     expect(items.map((i) => i.textContent?.trim())).toEqual([
-      "Note for Weekly sync · Oct 21, 2026",
-      "Note for Retro · Oct 23, 2026",
+      "Note for Weekly sync · Oct 21",
+      "Note for Retro · Oct 23",
     ]);
 
     await click(items[1]);
@@ -1080,7 +1082,7 @@ describe("NoteLocationLine", () => {
       await line(withInfo({ restricted: null, rule }));
 
       expect(container.querySelector('[data-testid="note-series-rule"]')!.textContent).toContain(
-        "New pages go to Weekly sync. Set by Ada Lovelace on Sep 20, 2026.",
+        "New pages go to Weekly sync. Set by Ada Lovelace on Sep 20.",
       );
     });
 

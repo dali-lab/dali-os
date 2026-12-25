@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, Trash2, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -19,7 +20,7 @@ function Head({ comment }: { comment: SlideComment }) {
       <Avatar photoUrl={comment.authorPhotoUrl} name={comment.author} size="xs" className="shrink-0" />
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
       <time dateTime={comment.createdAt} className="text-xs text-muted-foreground">
-        {new Date(comment.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+        {relativeTime(comment.createdAt)}
       </time>
     </div>
   );

@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -30,10 +31,6 @@ export type ThreadActions = {
   remove: (id: string) => Promise<void>;
   reply: (parentId: string, body: string) => Promise<boolean>;
 };
-
-export function formatCommentDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
 
 // "V2" chip on file comments — which iteration the feedback was written on.
 function VersionChip({
@@ -369,7 +366,7 @@ function CommentHead({
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
       <span className="text-xs text-muted-foreground">
         <VersionChip comment={comment} versionLabels={versionLabels} />
-        {formatCommentDate(comment.createdAt)}
+        {relativeTime(comment.createdAt)}
       </span>
       {inline && <span className="text-xs text-muted-foreground">· on selection</span>}
     </div>

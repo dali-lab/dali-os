@@ -21,7 +21,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { UPCOMING, termFilterOrder, type TermOption } from "~/lib/terms.shared";
 import { cn } from "~/lib/cn";
-import { formatDateShort } from "~/lib/display";
+import { formatDateShort, formatDateTime, formatDateRange } from "~/lib/display";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export type BrowseOffering = {
@@ -52,14 +52,10 @@ const CHIP =
 
 export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessionCount">, tz: string) {
   if (!o.startsAt) return "Dates TBD";
-  const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: tz });
   const start = new Date(o.startsAt);
   const end = o.endsAt ? new Date(o.endsAt) : start;
-  if (o.sessionCount <= 1 || day.format(start) === day.format(end)) {
-    const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
-    return `${day.format(start)} · ${time.format(start)}`;
-  }
-  return `${day.format(start)} to ${day.format(end)}`;
+  if (o.sessionCount <= 1 || formatDateShort(start, tz) === formatDateShort(end, tz)) return formatDateTime(start, tz);
+  return formatDateRange(start, end, tz);
 }
 
 export function offeringFilterState(types: readonly OfferingType[], termId: string): ColumnFilter[] {

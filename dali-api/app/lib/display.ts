@@ -1,4 +1,5 @@
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
+import { dateToTermCode } from "~/lib/terms.shared";
+import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, getZonedYMD } from "~/lib/timezone";
 
 /** "Jane Smith" -> "JS"; "Jane" -> "JA"; "" -> "?". */
 export function initialsFromName(name: string): string {
@@ -35,13 +36,24 @@ export const SEASON_NAMES: Record<string, string> = {
   F: "Fall",
 };
 
-/** "26S" -> "Spring 2026". Partner-facing surfaces spell term codes out; the
- * member app keeps lab vocabulary ("26S") verbatim. Unrecognized codes pass
- * through unchanged. */
+const TERM_CODE = /^(\d{2})([WSXF])$/;
+
+/** "26S" -> "Spring 2026", for sentences, emails and anyone outside the lab. Lists, pickers and tags show the code. */
 export function termCodeLabel(code: string): string {
-  const m = /^(\d{2})([WSXF])$/.exec(code);
+  const m = TERM_CODE.exec(code);
   if (!m) return code;
   return `${SEASON_NAMES[m[2]!]} 20${m[1]}`;
+}
+
+/** "26S" -> "spring", for "Open for spring". */
+export function termSeason(code: string): string {
+  const m = TERM_CODE.exec(code);
+  return m ? SEASON_NAMES[m[2]!]!.toLowerCase() : code;
+}
+
+/** { season: "S", year: 2026 } -> "26S". */
+export function termCodeOf(term: { season: string; year: number }): string {
+  return `${String(term.year % 100).padStart(2, "0")}${term.season}`;
 }
 
 // TODO: import from app-env.ts once available
@@ -76,48 +88,97 @@ export function displayEmail(user: {
   return "";
 }
 
-// Timestamp formatters take an explicit IANA `timeZone` so the server (UTC on
-// Fly) and the client render byte-identical strings — no SSR hydration mismatch.
-// Client callers pass useUserTimeZone(); server callers pass
-// resolveUserTimeZone(user). Omitting it falls back to the lab zone (ET) rather
-// than the host-local zone, which would be hydration-fragile.
-export function formatDateTime(iso: string | Date, timeZone: string = APPLICATION_TZ): string {
-  const d = new Date(iso);
-  return formatInTimeZone(d, timeZone, { month: "short", day: "numeric", year: "numeric" })
-    + " at " + formatInTimeZone(d, timeZone, { hour: "numeric", minute: "2-digit" });
+// The zone is always explicit so the server and the browser render the same
+// string. Client callers pass useUserTimeZone(); a day with no time (stored at
+// midnight UTC) passes "UTC".
+type When = string | Date;
+type DateOptions = { now?: Date };
+
+function yearPart(date: Date, timeZone: string, now: Date): Intl.DateTimeFormatOptions {
+  const a = getZonedYMD(date, timeZone);
+  const b = getZonedYMD(now, timeZone);
+  if (a.year === b.year) return {};
+  const term = (d: typeof a) => dateToTermCode(new Date(Date.UTC(d.year, d.month - 1, d.day)));
+  return term(a) === term(b) ? {} : { year: "numeric" };
 }
 
-export function formatDateShort(iso: string | Date, timeZone: string = APPLICATION_TZ): string {
-  return formatInTimeZone(iso, timeZone, { month: "short", day: "numeric", year: "numeric" });
+/** "Dec 25", with the year once it's another year and another term: "Jan 24, 2028". */
+export function formatDateShort(date: When, timeZone: string = APPLICATION_TZ, { now = new Date() }: DateOptions = {}): string {
+  const d = new Date(date);
+  return formatInTimeZone(d, timeZone, { month: "short", day: "numeric", ...yearPart(d, timeZone, now) });
 }
 
-/** "Nov 12, 2:00 PM" in the given zone; "—" for a missing instant. */
-export function formatMonthDayTime(
-  iso: string | Date | null | undefined,
+/** "Sun, Dec 27", for a day someone plans around. */
+export function formatDay(date: When, timeZone: string = APPLICATION_TZ, { now = new Date() }: DateOptions = {}): string {
+  const d = new Date(date);
+  return formatInTimeZone(d, timeZone, { weekday: "short", month: "short", day: "numeric", ...yearPart(d, timeZone, now) });
+}
+
+/** "10:58 AM". */
+export function formatTimeOnly(date: When, timeZone: string = APPLICATION_TZ): string {
+  return formatInTimeZone(date, timeZone, { hour: "numeric", minute: "2-digit" });
+}
+
+/** "Fri, Dec 25, 10:58 AM"; "—" when there is no date. */
+export function formatDateTime(
+  date: When | null | undefined,
   timeZone: string = APPLICATION_TZ,
+  options: DateOptions = {},
 ): string {
-  if (!iso) return EMPTY_DISPLAY;
-  return formatInTimeZone(iso, timeZone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  if (!date) return EMPTY_DISPLAY;
+  return `${formatDay(date, timeZone, options)}, ${formatTimeOnly(date, timeZone)}`;
 }
 
-/** "2:00 PM" in the given zone — just the clock time, no date. */
-export function formatTimeOnly(iso: string | Date, timeZone: string = APPLICATION_TZ): string {
-  return formatInTimeZone(iso, timeZone, { hour: "numeric", minute: "2-digit" });
+/** "Fri, Dec 25, 1:31 PM ET". Deadlines, and any time an applicant, student or partner reads, are always Eastern. */
+export function formatDeadline(date: When, options: DateOptions = {}): string {
+  return `${formatDateTime(date, APPLICATION_TZ, options)} ${APPLICATION_TZ_LABEL}`;
 }
 
-/**
- * A session's when, collapsed to one line: "Aug 29, 2026 at 2:00 PM" with no
- * end, or "Aug 29, 2026 · 2:00 – 3:00 PM" when an end is set on the same day.
- * A rare cross-midnight end falls back to spelling both datetimes in full.
- */
+/** "1:00 – 2:00 PM", "11:30 AM – 1:00 PM". */
+export function formatTimeRange(start: When, end: When, timeZone: string = APPLICATION_TZ): string {
+  const from = formatTimeOnly(start, timeZone);
+  const to = formatTimeOnly(end, timeZone);
+  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}`;
+}
+
+/** "Dec 21 – 27", "Sep 14 – Nov 20", "Dec 28, 2027 – Jan 8, 2028". */
+export function formatDateRange(
+  start: When,
+  end: When,
+  timeZone: string = APPLICATION_TZ,
+  { now = new Date() }: DateOptions = {},
+): string {
+  const a = getZonedYMD(new Date(start), timeZone);
+  const b = getZonedYMD(new Date(end), timeZone);
+  const from = formatDateShort(start, timeZone, { now });
+  const to = formatDateShort(end, timeZone, { now });
+  if (a.year !== b.year) return `${from} – ${to}`;
+  if (a.month === b.month && a.day === b.day) return to;
+  const fromNoYear = from.split(",")[0]!;
+  return `${fromNoYear} – ${a.month === b.month ? to.slice(to.indexOf(" ") + 1) : to}`;
+}
+
+/** "Jan 4 to Jan 8", for a full sentence. */
+export function formatDateRangeText(
+  start: When,
+  end: When,
+  timeZone: string = APPLICATION_TZ,
+  options: DateOptions = {},
+): string {
+  return `${formatDateShort(start, timeZone, options)} to ${formatDateShort(end, timeZone, options)}`;
+}
+
+/** "Fri, Dec 25, 1:00 – 2:00 PM", or the start alone when there is no end. */
 export function formatSessionWhen(
-  start: string | Date,
-  end: string | Date | null | undefined,
+  start: When,
+  end: When | null | undefined,
   timeZone: string = APPLICATION_TZ,
+  options: DateOptions = {},
 ): string {
-  if (!end) return formatDateTime(start, timeZone);
-  if (formatDateShort(start, timeZone) !== formatDateShort(end, timeZone)) {
-    return `${formatDateTime(start, timeZone)} – ${formatDateTime(end, timeZone)}`;
+  if (!end) return formatDateTime(start, timeZone, options);
+  const day = formatDay(start, timeZone, options);
+  if (day !== formatDay(end, timeZone, options)) {
+    return `${formatDateTime(start, timeZone, options)} – ${formatDateTime(end, timeZone, options)}`;
   }
-  return `${formatDateShort(start, timeZone)} · ${formatTimeOnly(start, timeZone)} – ${formatTimeOnly(end, timeZone)}`;
+  return `${day}, ${formatTimeRange(start, end, timeZone)}`;
 }

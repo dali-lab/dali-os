@@ -1,3 +1,4 @@
+import { formatDay } from "~/lib/display";
 import { useState } from "react";
 import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -15,15 +16,7 @@ import {
   reminderBlockMessage,
 } from "~/forms/lib/form-tracker";
 import { postTermFormAction } from "~/projects/lib/term-forms-client";
-import {
-  combineLocal,
-  dayBefore,
-  longDate,
-  nameList,
-  splitLocal,
-  toast as copy,
-  type TermFormSlot,
-} from "~/projects/lib/term-forms-copy";
+import { combineLocal, dayBefore, nameList, splitLocal, toast as copy, type TermFormSlot } from "~/projects/lib/term-forms-copy";
 
 const OPEN_TITLE = "term-form-open-title";
 const REMIND_TITLE = "term-form-remind-title";
@@ -105,7 +98,7 @@ export function OpenDialog(props: OpenDialogProps) {
             onChange={(e) => setRemind(e.target.checked)}
             tone="os"
             label="Remind missing members the day before"
-            description={closesAt ? `Sent ${longDate(dayBefore(closesAt))} to whoever hasn't responded` : undefined}
+            description={closesAt ? `Sent ${formatDay(dayBefore(closesAt))} to whoever hasn't responded` : undefined}
           />
         )}
         {note && <p className="text-sm text-muted-foreground">{note}</p>}

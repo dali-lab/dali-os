@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -13,7 +14,7 @@ export function fetcherError(data: unknown): string | null {
 
 export function noteMeta(note: PlanningNoteView | null): string | null {
   if (!note) return null;
-  const when = new Date(note.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const when = formatDateShort(note.updatedAt);
   return note.updatedByName ? `Last edited by ${note.updatedByName} on ${when}` : `Last edited on ${when}`;
 }
 

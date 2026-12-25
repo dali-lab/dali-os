@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import type { ReactNode } from "react";
 import { Select } from "~/components/ui/floating";
 import { DetailCard } from "~/hiring/components/DetailCard";
@@ -65,11 +66,7 @@ export function ReviewsCard({
               selected.submittedAt ? (
                 <>
                   Submitted{" "}
-                  {new Date(selected.submittedAt).toLocaleDateString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
+                  {formatDateShort(selected.submittedAt)}
                   .{footerSuffix}
                 </>
               ) : null

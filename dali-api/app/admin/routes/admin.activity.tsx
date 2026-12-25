@@ -1,3 +1,4 @@
+import { formatTimeOnly } from "~/lib/display";
 import { Bot, CalendarRange, Layers, ScrollText } from "lucide-react";
 import { FilterBar, choiceFilter, dateRangeFilter, filterCountText } from "~/components/FilterBar";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
@@ -13,13 +14,7 @@ import { isCore, isAdmin } from "~/lib/roles";
 import { cn } from "~/lib/cn";
 import { AUDIT_ACTIONS, AUDIT_AREAS, auditAreaOf } from "~/lib/audit-actions";
 import { resolveAuditTargets, type ResolvedTarget } from "~/lib/audit-targets";
-import {
-  APPLICATION_TZ,
-  APPLICATION_TZ_LABEL,
-  formatInTimeZone,
-  getZonedYMD,
-  zonedDayLabel,
-} from "~/lib/timezone";
+import { APPLICATION_TZ, APPLICATION_TZ_LABEL, getZonedYMD, zonedDayLabel } from "~/lib/timezone";
 import {
   parseAuditFilters,
   buildAuditWhere,
@@ -165,10 +160,7 @@ type EntryRow = ReturnType<typeof useLoaderData<typeof loader>>["entries"][numbe
 function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
   const [open, setOpen] = useState(false);
   const hasDetail = !!(e.metadata || e.ip);
-  const time = formatInTimeZone(e.createdAt, APPLICATION_TZ, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const time = formatTimeOnly(e.createdAt);
 
   return (
     <li>

@@ -1,9 +1,9 @@
+import { formatDateRange } from "~/lib/display";
 import { Link } from "react-router";
 import { PANE_BLEED_TOP_CLASS } from "~/components/shell/pane-gutter";
 import { cn } from "~/lib/cn";
 import type { ThisWeek } from "~/core/lib/this-week.server";
 
-const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const CHIP = "inline-flex min-h-[26px] items-center rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band";
 
 export function WeekBanner({ thisWeek }: { thisWeek: ThisWeek | null }) {
@@ -13,7 +13,7 @@ export function WeekBanner({ thisWeek }: { thisWeek: ThisWeek | null }) {
         {thisWeek && <p className="text-sm font-semibold opacity-80">{thisWeek.termCode}</p>}
         <p className="text-3xl font-bold leading-10 tracking-[-0.02em]">
           {thisWeek
-            ? `Week ${thisWeek.week} · ${day.format(thisWeek.startsOnMs)} – ${day.format(thisWeek.endsOnMs)}`
+            ? `Week ${thisWeek.week} · ${formatDateRange(new Date(thisWeek.startsOnMs), new Date(thisWeek.endsOnMs), "UTC")}`
             : "Outside the term weeks"}
         </p>
       </div>

@@ -4,7 +4,7 @@ import { Notice } from "~/components/ui/Notice";
 // the connected state and what actually happens today. Below them, the
 // shared-inbox categories for the Email tab (see ~/email/lib/categories.server).
 
-import { formatMonthDayTime } from "~/lib/display";
+import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { PowerOff } from "lucide-react";
@@ -264,7 +264,7 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
         )}
         {s.sendAsEmail && (
           <p className="mt-1 text-xs text-os-muted">
-            Connected {formatMonthDayTime(s.linkedAt, timeZone)} · last used {formatMonthDayTime(s.lastUsedAt, timeZone)}
+            Connected {formatDateTime(s.linkedAt, timeZone)} · last used {formatDateTime(s.lastUsedAt, timeZone)}
             {s.readsInbox ? " · reads inbox" : ""}
             {s.purpose === "Hiring" && s.hostsMeet ? " · hosts interview Meet links" : ""}
           </p>

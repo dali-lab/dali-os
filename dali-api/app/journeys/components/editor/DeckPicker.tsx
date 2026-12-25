@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useEffect, useRef, useState } from "react";
@@ -32,7 +33,7 @@ function useDeckSearch(open: boolean, query: string) {
 }
 
 const updated = (iso: string) =>
-  `Edited ${new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+  `Edited ${formatDateShort(iso)}`;
 
 /** Search the Drive decks you can open and pick one. */
 export function DeckPicker({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (deck: DeckOption) => void }) {

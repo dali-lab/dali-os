@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { formatMonthDayTime, formatDateShort } from "~/lib/display";
+import { formatDateTime, formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import { History, Plus, ShieldCheck, X } from "lucide-react";
@@ -164,7 +164,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
         </p>
         <p className="mt-1 text-xs text-os-muted">
           Added {formatDateShort(rule.createdAt, timeZone)}
-          {isBlock && ` · ${rule.expiresAt ? `Until ${formatMonthDayTime(rule.expiresAt, timeZone)}` : "Permanent"}`}
+          {isBlock && ` · ${rule.expiresAt ? `Until ${formatDateTime(rule.expiresAt, timeZone)}` : "Permanent"}`}
         </p>
         {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
       </div>

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import type { ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { BoardCard } from "~/components/board/BoardCard";
@@ -24,7 +25,7 @@ function Field({ label, warn, children }: { label: string; warn?: boolean; child
 }
 
 const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  formatDateShort(iso, "UTC");
 
 function DecisionButton({
   active,

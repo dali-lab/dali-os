@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -6,7 +7,7 @@ import type { PartnerEpicDetail } from "~/partners/lib/partner-project-view.serv
 import { IconButton } from "~/components/ui/IconButton";
 
 const fmtDay = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  formatDateShort(iso, "UTC");
 
 export function epicDatesLabel(epic: Pick<PartnerEpicDetail, "startsAt" | "endsAt">): string | null {
   if (!epic.startsAt || !epic.endsAt) return null;

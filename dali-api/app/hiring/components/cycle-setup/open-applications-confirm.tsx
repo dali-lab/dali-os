@@ -1,16 +1,8 @@
+import { formatDeadline } from "~/lib/display";
 import type { ConfirmOptions } from "~/components/ui/dialog";
-import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
 
 export function formatCloseDate(closeDate: Date): string {
-  return `${closeDate.toLocaleString("en-US", {
-    timeZone: APPLICATION_TZ,
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  })} ${APPLICATION_TZ_LABEL}`;
+  return formatDeadline(closeDate);
 }
 
 export function openApplicationsConfirm({

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { Pill } from "~/components/ui/Pill";
 import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
-import { formatDateShort } from "~/lib/display";
+import { formatDateShort, formatDateRange } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import type { MetaTone } from "~/components/ui/MetaList";
@@ -283,7 +283,7 @@ export function OfferingCard({
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {offering.startsAt && offering.endsAt
-              ? `${formatDateShort(offering.startsAt, tz)} – ${formatDateShort(offering.endsAt, tz)}`
+              ? formatDateRange(offering.startsAt, offering.endsAt, tz)
               : "Sessions TBD"}
             {" · "}
             {offering.sessionCount} session{offering.sessionCount === 1 ? "" : "s"}

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { Form, Link } from "react-router";
 import { Plus, Settings2, Unlink } from "lucide-react";
@@ -92,10 +93,10 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
                     </span>
                     <div className="text-xs text-muted-foreground">
                       {pp.startedAt
-                        ? `Since ${new Date(pp.startedAt).toLocaleDateString()}`
+                        ? `Since ${formatDateShort(pp.startedAt)}`
                         : "No start date"}
                       {pp.endedAt
-                        ? ` · Ended ${new Date(pp.endedAt).toLocaleDateString()}`
+                        ? ` · Ended ${formatDateShort(pp.endedAt)}`
                         : ""}
                     </div>
                   </div>

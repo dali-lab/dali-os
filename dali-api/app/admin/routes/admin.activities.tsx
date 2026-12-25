@@ -2,6 +2,7 @@
 // creates a new one (name + mechanic + term; the window defaults and is refined
 // on the detail page). Distinct from the audit log.
 
+import { formatDateShort, formatDateRange } from "~/lib/display";
 import { useEffect, useState } from "react";
 import { Form, Link, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Copy, Pencil, Plus } from "lucide-react";
@@ -93,7 +94,7 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 function formatDate(d: string | Date | null): string {
-  return d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
+  return d ? formatDateShort(d) : "—";
 }
 
 function NewActivityModal({
@@ -195,7 +196,7 @@ export default function AdminActivities() {
                     <Pill tone={STATUS_TONE[a.status] ?? "idle"}>{a.status}</Pill>
                   </span>
                   <span className="mt-0.5 block text-sm text-muted-foreground">
-                    {activityKindLabel(a.kind)} · {formatDate(a.startsAt)} to {formatDate(a.endsAt)}
+                    {activityKindLabel(a.kind)} · {a.startsAt && a.endsAt ? formatDateRange(a.startsAt, a.endsAt) : `${formatDate(a.startsAt)} to ${formatDate(a.endsAt)}`}
                   </span>
                 </Link>
                 <div className="text-sm">

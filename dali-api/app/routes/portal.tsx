@@ -1,3 +1,4 @@
+import { formatDay } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Link } from "react-router";
 import type { Route } from "./+types/portal";
@@ -111,12 +112,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       selectedDomainIdsByCycle.get(c.id),
     );
     if (!closeDate) return null;
-    const formatted = closeDate.toLocaleDateString("en-US", {
-      timeZone: "America/New_York",
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
+    const formatted = formatDay(closeDate);
     return earlierDomainsExist ? `${formatted} · some domains close earlier` : formatted;
   };
 

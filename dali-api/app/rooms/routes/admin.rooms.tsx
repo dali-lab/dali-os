@@ -4,6 +4,7 @@
 // here and typing it into the iPad, which redeems it for its own token (see
 // app/lib/room-display.server.ts).
 
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import { Archive, ArchiveRestore, Pencil, Plus, Tablet, Trash2 } from "lucide-react";
@@ -29,7 +30,6 @@ import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
-import { timeAgo } from "~/components/infra/format";
 import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = adminHandle("rooms");
@@ -478,7 +478,7 @@ function DisplayStatus({ display: d }: { display: LoaderDisplay }) {
             v{d.appVersion}
           </span>
         )}
-        <Pill dot="done">Seen {timeAgo(d.lastSeenAt)}</Pill>
+        <Pill dot="done">{d.lastSeenAt ? `Seen ${relativeTime(d.lastSeenAt)}` : "Never seen"}</Pill>
       </>
     );
   }

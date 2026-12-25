@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { buttonClasses, Button } from "~/components/ui/Button";
 import { Form, useNavigation } from "react-router";
 import { Bot, Laptop, Monitor, Smartphone } from "lucide-react";
@@ -85,7 +86,7 @@ export function SessionsSettingsBlock({
               </p>
               <p className="truncate text-sm text-muted-foreground" title={s.userAgent ?? undefined}>
                 {s.kind.type === "oauth" && s.device !== "Unknown device" && <>{s.device} · </>}
-                Signed in {new Date(s.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                Signed in {formatDateShort(s.createdAt)}
                 {s.ip && (
                   <>
                     {" · "}

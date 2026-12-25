@@ -1,3 +1,4 @@
+import { formatDateShort, formatDateTime } from "~/lib/display";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
 import { PagerLinks } from "~/components/ui/Pager";
@@ -19,28 +20,10 @@ import { RESPONSES_PAGE_SIZE } from "~/forms/lib/page-size";
 import { cn } from "~/lib/cn";
 import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatTimestamp(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 function responseSubtitle(response: ResponseRow, versionNumber: number): string {
   return [
     response.email,
-    `Submitted ${formatTimestamp(response.createdAt)}`,
+    `Submitted ${formatDateTime(response.createdAt)}`,
     `Version ${versionNumber}`,
     response.edited && "Edited",
     response.slot,
@@ -287,7 +270,7 @@ export function VersionResults({
                     className: "px-4 py-2.5 text-muted-foreground whitespace-nowrap",
                     cell: (r) => (
                       <>
-                        {formatDate(r.createdAt)}
+                        {formatDateShort(r.createdAt)}
                         {r.edited && <span className="ml-1.5 text-xs text-muted-foreground">Edited</span>}
                       </>
                     ),

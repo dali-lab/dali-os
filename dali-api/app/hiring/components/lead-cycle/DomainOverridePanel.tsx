@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useState, useEffect } from "react";
 import { Form, useFetcher } from "react-router";
 import { Select, type SelectOption, Tooltip } from "~/components/ui/floating";
@@ -11,7 +12,7 @@ import { DomainSubRow, SubRowEmpty, SubRowVersion } from "~/hiring/components/cy
 import { ChallengeLine, NotReadyIcon, type DomainChallenge } from "~/hiring/components/cycle-setup/ChallengeLine";
 import { Pill } from "~/components/ui/Pill";
 import { formatVersionLabel } from "~/lib/formatVersion";
-import { getZonedYMD, formatInTimeZone, APPLICATION_TZ } from "~/lib/timezone";
+import { getZonedYMD, APPLICATION_TZ } from "~/lib/timezone";
 import { RubricPreviewModal } from "~/hiring/components/lead-cycle/EmailStatusSection";
 import type { LeadCycleDomain, RubricVersionOption } from "~/hiring/lib/lead-cycle-types";
 import { IconButton } from "~/components/ui/IconButton";
@@ -24,7 +25,7 @@ export function toYmd(d: Date | string | null): string {
 
 export function formatMonD(d: Date | string | null): string {
   if (!d) return '';
-  return formatInTimeZone(new Date(d), APPLICATION_TZ, { month: 'short', day: 'numeric' });
+  return formatDateShort(d);
 }
 
 export function joinNames(names: string[]): string {

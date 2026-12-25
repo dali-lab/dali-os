@@ -1,3 +1,4 @@
+import { formatDay, formatTimeOnly } from "~/lib/display";
 import { CalendarDays, Copy, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
@@ -9,7 +10,6 @@ import { Pill } from "~/components/ui/Pill";
 import { Menu, MenuLinkItem } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { formatInTimeZone } from "~/lib/timezone";
 import { LinkArtIcon, LinkArtPanel } from "~/components/LinkArt";
 import { BOOKING_LINKS_PATH, editLinkPath, useLinkActions } from "~/booking/components/use-link-actions";
 import {
@@ -110,10 +110,10 @@ function LinkRow({
 }
 
 function bookingDate(row: BookingRow, timezone: string) {
-  return formatInTimeZone(row.start, timezone, { weekday: "short", month: "short", day: "numeric" });
+  return formatDay(row.start, timezone);
 }
 function bookingTime(row: BookingRow, timezone: string) {
-  return formatInTimeZone(row.start, timezone, { hour: "numeric", minute: "2-digit" });
+  return formatTimeOnly(row.start, timezone);
 }
 
 export function BookedList({

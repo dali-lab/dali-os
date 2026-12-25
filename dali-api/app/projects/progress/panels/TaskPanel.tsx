@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { quoted } from "~/lib/confirm-copy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
@@ -389,7 +390,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
 
       <PanelSection title="Activity">
         <p className="text-xs text-muted-foreground">
-          Created by {task.createdBy.name} on {new Date(task.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.
+          Created by {task.createdBy.name} on {formatDateShort(task.createdAt)}.
           {task.carryCount > 0 ? ` Carried over ${task.carryCount} ${task.carryCount === 1 ? "time" : "times"}.` : ""}
         </p>
         <CommentThread url={`/api/tasks/${id}/comments`} canPost={canEdit} />

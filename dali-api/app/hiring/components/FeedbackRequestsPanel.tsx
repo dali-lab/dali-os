@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
@@ -7,12 +8,11 @@ import { useToast } from "~/components/ui/toast";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import type { FeedbackRequestRow } from "~/hiring/lib/feedback-requests";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { formatInTimeZone } from "~/lib/timezone";
 
 export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; domainId?: string }) {
   const toast = useToast();
   const timeZone = useUserTimeZone();
-  const formatDay = (iso: string) => formatInTimeZone(iso, timeZone, { month: "short", day: "numeric", year: "numeric" });
+  const formatDay = (iso: string) => formatDateShort(iso, timeZone);
   const [rows, setRows] = useState<FeedbackRequestRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [marking, setMarking] = useState<string | null>(null);

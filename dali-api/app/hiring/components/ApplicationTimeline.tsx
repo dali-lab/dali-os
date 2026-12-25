@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
@@ -35,7 +36,7 @@ export function ApplicationTimeline({ entries }: { entries: TimelineEntry[] }) {
           <div className="flex shrink-0 items-center gap-3">
             <Pill dot={e.tone}>{e.badge}</Pill>
             <span className="text-sm text-muted-foreground tabular-nums">
-              {new Date(e.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+              {formatDateShort(e.at)}
             </span>
           </div>
         </li>

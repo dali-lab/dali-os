@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useEffect, useMemo, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useRevalidator } from "react-router";
@@ -73,7 +74,7 @@ function AlumPanelBody({ id }: { id: string }) {
     };
   }, [id, activityKey]);
 
-  const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const dateLabel = (iso: string) => formatDateShort(iso);
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="alum">

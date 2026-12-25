@@ -1,3 +1,4 @@
+import { formatDeadline } from "~/lib/display";
 import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect, useRef } from "react";
 import { cn } from "~/lib/cn";
@@ -10,7 +11,6 @@ import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
-import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
 import { TextInput } from "~/components/ui/TextInput";
 
 export function CloseDateNotice() {
@@ -87,15 +87,7 @@ export function CloseDateNotice() {
 }
 
 export function formatCloseInstant(d: Date): string {
-  return `${d.toLocaleString("en-US", {
-    timeZone: APPLICATION_TZ,
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  })} ${APPLICATION_TZ_LABEL}`;
+  return formatDeadline(d);
 }
 
 export function describeExtension(deltaMs: number): { amount: number; unit: "hours" | "days" } {

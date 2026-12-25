@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
@@ -50,13 +51,10 @@ const KIND: Record<AskSourceKind, { icon: LucideIcon; label: string }> = {
   page: { icon: AppWindow, label: "Page" },
 };
 
-const shortDate = (iso: string) =>
-  new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(iso));
-
 export function sourceMeta(source: Pick<CitedSource, "kind" | "date">): string {
   const label = KIND[source.kind]?.label ?? "Source";
   if (!source.date) return label;
-  return `${label} · ${source.kind === "task" ? "due " : ""}${shortDate(source.date)}`;
+  return `${label} · ${source.kind === "task" ? "due " : ""}${formatDateShort(source.date)}`;
 }
 
 export function resetTime(retryAt: number): string {

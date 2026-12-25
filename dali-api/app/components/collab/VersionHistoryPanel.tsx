@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
 import { SkeletonRows, SkeletonText } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/Button";
@@ -108,6 +110,7 @@ function InlineLabelEditor({
 }
 
 export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionHistoryPanelProps) {
+  const tz = useUserTimeZone();
   const dialog = useDialog();
   const toast = useToast();
   const [versions, setVersions] = useState<VersionListItem[] | null>(null);
@@ -241,7 +244,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
     return (
       <Tooltip
         key={v.id}
-        content={new Date(v.createdAt).toLocaleString()}
+        content={formatDateTime(v.createdAt, tz)}
         placement="right"
       >
         <div
@@ -381,7 +384,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                     </div>
                   )}
                   <div className="text-sm font-semibold text-foreground">
-                    {new Date(detail.createdAt).toLocaleString()}
+                    {formatDateTime(detail.createdAt, tz)}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">
                     {authorLabel(detail.authors)}

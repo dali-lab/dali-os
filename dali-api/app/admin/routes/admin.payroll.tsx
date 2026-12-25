@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { ReconcileEmpty } from "~/admin/components/AdminEmptyStates";
 import { tabCrumb } from "~/lib/page-trails";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
@@ -397,7 +398,7 @@ function FiguresPanel({ rec, periods }: { rec: ReconciliationResult; periods: Pe
           {lastImport && (
             <>
               {" · "}Last import by {lastImport.importedBy ?? "unknown"},{" "}
-              {new Date(lastImport.importedAt!).toLocaleDateString()}
+              {formatDateShort(lastImport.importedAt!)}
             </>
           )}
         </p>
@@ -572,7 +573,7 @@ function SummaryPanel({
                       {p.importedAt && (
                         <span className="text-os-muted">
                           {" · "}
-                          {new Date(p.importedAt).toLocaleDateString()}
+                          {formatDateShort(p.importedAt)}
                         </span>
                       )}
                     </td>

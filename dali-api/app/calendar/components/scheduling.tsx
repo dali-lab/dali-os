@@ -1,3 +1,4 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { StatusMark } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
@@ -22,7 +23,7 @@ import { PersonLabel } from "~/components/ui/PersonPicker";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { fullName } from "~/lib/display";
+import { fullName, formatSessionWhen } from "~/lib/display";
 import type { RsvpStatus } from "~/calendar/lib/types";
 import { isGuestEmail } from "~/calendar/lib/guest-emails";
 import {
@@ -510,12 +511,8 @@ const SUGGESTION_COLORS = [
   },
 ];
 
-function optimalSlotLabel(s: RankedSlot): string {
-  const start = new Date(s.startMs);
-  const end = new Date(s.endMs);
-  const day = start.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return `${day} · ${time(start)}–${time(end)}`;
+function optimalSlotLabel(s: RankedSlot, tz: string): string {
+  return formatSessionWhen(new Date(s.startMs), new Date(s.endMs), tz);
 }
 
 // The ranked "best times" as clickable pills, colour-matched to the grid's
@@ -533,6 +530,7 @@ export function OptimalTimePills({
   onPick: (startLocal: string, endLocal: string) => void;
   label?: string;
 }) {
+  const tz = useUserTimeZone();
   if (!suggestions || suggestions.slots.length === 0) return null;
   return (
     <div>
@@ -563,7 +561,7 @@ export function OptimalTimePills({
               >
                 {i + 1}
               </span>
-              <span>{optimalSlotLabel(s)}</span>
+              <span>{optimalSlotLabel(s, tz)}</span>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
                 {allFree && <StatusMark meaning="done" />}
                 {allFree ? "All free" : `${s.freeCount}/${suggestions.knownCount} free`}

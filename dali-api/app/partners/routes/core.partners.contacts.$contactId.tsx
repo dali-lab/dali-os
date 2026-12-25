@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
 import { useTabHref } from "~/hooks/useTabHref";
 import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
 import { Notice } from "~/components/ui/Notice";
@@ -336,6 +338,7 @@ const CONTACT_TAB_LABELS: Record<ContactTab, string> = {
 };
 
 export default function PartnerContactDetail() {
+  const tz = useUserTimeZone();
   const chrome = useOsChrome();
   const {
     contact,
@@ -501,10 +504,7 @@ export default function PartnerContactDetail() {
                         {m.applicationTitle}
                       </Link>
                       <span className="text-xs text-muted-foreground">
-                        {new Date(m.scheduledAt).toLocaleString("en-US", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
+                        {formatDateTime(m.scheduledAt, tz)}
                       </span>
                       {m.outcome && (
                         <span className="rounded-full bg-os-well px-2.5 py-0.5 text-xs text-foreground">

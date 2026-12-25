@@ -1,3 +1,4 @@
+import { formatDateRange } from "~/lib/display";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
@@ -32,7 +33,6 @@ export function sortBanners<T extends { status: BannerStatus; startsAt: string }
 }
 
 const KIND_TEXT: Record<BannerDTO["kind"], string> = { Image: "Image", Poster: "Poster", Video: "Video", Text: "Text" };
-const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
 
 export function audienceLabel(b: Pick<BannerDTO, "everyone" | "roles" | "groupIds">, groupName: (id: string) => string) {
   if (b.everyone) return "Everyone";
@@ -114,7 +114,7 @@ export function BannersList({
                 </span>
                 <span className="mt-0.5 block truncate text-sm text-muted-foreground">
                   {KIND_TEXT[b.kind]} · {audienceLabel(b, groupName)} ·{" "}
-                  {new Date(b.startsAt).toLocaleDateString("en-US", DAY)} to {new Date(b.endsAt).toLocaleDateString("en-US", DAY)}
+                  {formatDateRange(b.startsAt, b.endsAt)}
                 </span>
                 <span className="mt-0.5 block truncate text-xs text-os-muted">
                   {b.trigger === "AppOpen" ? "On opening DALI OS" : `On visiting ${pageLabel(b.triggerPath)}`} ·{" "}

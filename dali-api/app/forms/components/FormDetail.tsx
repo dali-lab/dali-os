@@ -1,3 +1,4 @@
+import { formatDateTime, formatDateShort } from "~/lib/display";
 import { quoted } from "~/lib/confirm-copy";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { SkeletonRows } from "~/components/ui/Skeleton";
@@ -50,28 +51,10 @@ import { Popover, Tooltip } from "~/components/ui/floating";
 import type { Question } from "~/types";
 import type { loader } from "~/forms/routes/forms.edit.$formId";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { formatInTimeZone } from "~/lib/timezone";
 import { cn } from "~/lib/cn";
 import { useMediaQuery } from "~/hooks/useIsMobile";
 import { useOsChrome } from "~/components/os-chrome";
 import { Z } from "~/components/ui/z";
-
-function formatDateTime(iso: string, tz: string) {
-  return (
-    formatInTimeZone(iso, tz, { month: "short", day: "numeric", year: "numeric" }) +
-    " at " +
-    formatInTimeZone(iso, tz, { hour: "numeric", minute: "2-digit" })
-  );
-}
-
-// Compact one-line form for the versions menu, e.g. "May 24, 11:49 AM".
-function formatDateShort(iso: string, tz: string) {
-  return (
-    formatInTimeZone(iso, tz, { month: "short", day: "numeric" }) +
-    ", " +
-    formatInTimeZone(iso, tz, { hour: "numeric", minute: "2-digit" })
-  );
-}
 
 type DraftPayload = { questions: Question[]; description: unknown };
 
@@ -542,11 +525,7 @@ export function FormDetail() {
             ? {
                 number: selectedVersion.versionNumber,
                 responseCount: selectedVersion.submissionCount,
-                byline: `v${selectedVersion.versionNumber} · published by ${selectedVersion.createdByName}, ${formatInTimeZone(
-                  selectedVersion.createdAt,
-                  tz,
-                  { month: "short", day: "numeric", year: "numeric" },
-                )}`,
+                byline: `v${selectedVersion.versionNumber} · published by ${selectedVersion.createdByName}, ${formatDateShort(selectedVersion.createdAt, tz)}`,
               }
             : null
         }
@@ -885,7 +864,7 @@ function FormVersionMenu({
                 <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1 min-w-0">
                     <Clock className="size-icon-sm shrink-0" />
-                    <span className="truncate">{formatDateShort(v.createdAt, tz)}</span>
+                    <span className="truncate">{formatDateTime(v.createdAt, tz)}</span>
                   </span>
                   <span className="inline-flex items-center gap-1 min-w-0">
                     <UserIcon className="size-icon-sm shrink-0" />

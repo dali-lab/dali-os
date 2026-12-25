@@ -1,3 +1,4 @@
+import { formatDay as formatDayIn } from "~/lib/display";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { z } from "zod";
 import { getZonedYMD, APPLICATION_TZ } from "~/lib/timezone";
@@ -61,13 +62,7 @@ function dayNumber(iso: string): number {
 
 /** "yyyy-MM-dd" → "Tue, Oct 20". Read as a calendar day, never shifted by timezone. */
 export function formatDay(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDayIn(`${iso}T12:00:00Z`, "UTC");
 }
 
 export function daysAgo(iso: string, today: string): string {

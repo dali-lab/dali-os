@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, Clock } from "lucide-react";
@@ -86,11 +87,8 @@ function formatDisplay(mode: DateFieldMode, v: string | undefined): string | nul
   if (!p) return null;
   const time = `${p.hh % 12 === 0 ? 12 : p.hh % 12}:${pad(p.mm)} ${p.hh >= 12 ? "PM" : "AM"}`;
   if (mode === "time") return time;
-  // UTC-pinned so the label never shifts by a timezone.
-  const label = new Intl.DateTimeFormat(undefined, {
-    year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
-  }).format(new Date(Date.UTC(p.y, p.m, p.d)));
-  return mode === "date" ? label : `${label} · ${time}`;
+  const label = formatDateShort(new Date(Date.UTC(p.y, p.m, p.d)), "UTC");
+  return mode === "date" ? label : `${label}, ${time}`;
 }
 
 // 24h ↔ 12h + meridiem. Storage stays 24h; the US-style UI shows 1-12 + AM/PM.

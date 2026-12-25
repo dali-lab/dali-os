@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Archive, ArchiveRestore, Plus, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -269,10 +270,6 @@ export type ThreadComment = {
   author: { id: string; name: string; photoUrl: string | null };
 };
 
-export function formatCommentTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
 export function CommentThread({ url, canPost }: { url: string; canPost: boolean }) {
   const [comments, setComments] = useState<ThreadComment[] | null>(null);
   const [draft, setDraft] = useState("");
@@ -322,7 +319,7 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
             <Avatar photoUrl={c.author.photoUrl} name={c.author.name} size="compact" />
             <div className="min-w-0 flex-1">
               <p className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{c.author.name}</span> · {formatCommentTime(c.createdAt)}
+                <span className="font-medium text-foreground">{c.author.name}</span> · {relativeTime(c.createdAt)}
               </p>
               <div className="text-sm text-foreground">
                 <Markdown>{c.body}</Markdown>

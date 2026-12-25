@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
 import { Pencil, RotateCcw, Rocket, History } from "lucide-react";
@@ -12,9 +13,6 @@ const KIND = {
   publish: { label: "Published", icon: Rocket },
   restore: { label: "Restored an earlier version", icon: RotateCcw },
 } as const;
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** The draft's edit history: who changed what and when, with a way back to any earlier state. */
 export function HistoryDrawer({
@@ -62,7 +60,7 @@ export function HistoryDrawer({
                   <span className="font-medium text-foreground">
                     {r.kind === "publish" && r.versionNumber ? `Published version ${r.versionNumber}` : label}
                   </span>
-                  <span className="ml-auto shrink-0 text-xs text-os-muted">{when(r.createdAt)}</span>
+                  <span className="ml-auto shrink-0 text-xs text-os-muted">{relativeTime(r.createdAt)}</span>
                 </div>
                 {r.author && (
                   <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">

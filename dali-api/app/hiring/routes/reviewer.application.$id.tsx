@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatTimeOnly } from "~/lib/display";
 import { LISTS, personLabel } from "~/lib/page-trails";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
@@ -357,6 +359,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 const RECOMMENDATIONS = ['Strong Hire', 'Hire', 'Lean Hire', 'Lean No Hire', 'No Hire'] as const
 
 export default function ReviewerApplicationReview() {
+  const tz = useUserTimeZone();
   const {
     application,
     reviewer,
@@ -544,7 +547,7 @@ export default function ReviewerApplicationReview() {
               {!isSubmitted && (
                 <SaveStatus
                   state={isSaving ? 'saving' : lastSaved ? 'saved' : 'idle'}
-                  title={lastSaved ? `Saved at ${lastSaved.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : undefined}
+                  title={lastSaved ? `Saved at ${formatTimeOnly(lastSaved, tz)}` : undefined}
                 />
               )}
             </div>

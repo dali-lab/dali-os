@@ -13,7 +13,7 @@ import { OfferingFields } from "~/education/components/OfferingFields";
 import { OfferingPhotosField } from "~/education/components/OfferingPhotos";
 import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
-import { formatDateShort } from "~/lib/display";
+import { formatDateShort, formatDateRange } from "~/lib/display";
 import { SetupChecklist, StudioFact } from "./StudioChrome";
 import { issuesCertificates } from "~/education/lib/offering-type";
 import { setupChecklist, type SetupItem, type StudioSection } from "~/education/lib/studio-model";
@@ -34,9 +34,7 @@ export function buildSetupItems(data: ManageOfferingLoaderData, tz: string) {
   const sessionDates = offering.sessions.map((s) => s.datetime);
   const sessionsSummary =
     sessionDates.length > 0
-      ? `${sessionDates.length} ${sessionDates.length === 1 ? "session" : "sessions"} · ${formatDateShort(sessionDates[0], tz)}${
-          sessionDates.length > 1 ? ` – ${formatDateShort(sessionDates[sessionDates.length - 1], tz)}` : ""
-        }`
+      ? `${sessionDates.length} ${sessionDates.length === 1 ? "session" : "sessions"} · ${formatDateRange(sessionDates[0], sessionDates[sessionDates.length - 1], tz)}`
       : "";
   const instructorNames = [
     ...offering.instructors.map((i) => i.name),

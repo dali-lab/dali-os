@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
 import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -110,6 +112,7 @@ const TONES: { value: BannerTone; label: string; swatch: string }[] = [
 ];
 
 export function BannerEditor({ data }: { data: EditorData }) {
+  const tz = useUserTimeZone();
   const os = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
@@ -172,7 +175,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
 
   const status = existing ? bannerStatus(existing) : null;
   const when = (v: string) =>
-    v ? new Date(v).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "not set";
+    v ? formatDateTime(v, tz) : "not set";
 
   return (
     <div className="flex flex-col gap-6">

@@ -1,29 +1,6 @@
+import { termSeason, termCodeLabel } from "~/lib/display";
 import { describe, expect, it } from "vitest";
-import {
-  changeFormWarning,
-  lockMissingNote,
-  lockPillLabel,
-  undoOpeningDescription,
-  combineLocal,
-  dayBefore,
-  formsSummary,
-  nameList,
-  pageSubtitle,
-  pickerCount,
-  rowActions,
-  rowChip,
-  rowDetail,
-  rowProgress,
-  seasonName,
-  slotBoardHref,
-  slotBoardPath,
-  splitLocal,
-  termFormHref,
-  termLabel,
-  toast,
-  TERM_SLOT_CONFIG,
-  type CopyRow,
-} from "../term-forms-copy";
+import { changeFormWarning, lockMissingNote, lockPillLabel, undoOpeningDescription, combineLocal, dayBefore, formsSummary, nameList, pageSubtitle, pickerCount, rowActions, rowChip, rowDetail, rowProgress, slotBoardHref, slotBoardPath, splitLocal, termFormHref, toast, TERM_SLOT_CONFIG, type CopyRow } from "../term-forms-copy";
 
 const row = (over: Partial<CopyRow> = {}): CopyRow => ({
   slot: "intent-to-work",
@@ -51,11 +28,11 @@ const counts = (over: Partial<NonNullable<CopyRow["counts"]>> = {}) => ({
 
 describe("term names", () => {
   it("spells a term code out", () => {
-    expect(termLabel("27W")).toBe("Winter 2027");
-    expect(termLabel("26F")).toBe("Fall 2026");
-    expect(termLabel("26X")).toBe("Summer 2026");
-    expect(termLabel("odd")).toBe("odd");
-    expect(seasonName("27S")).toBe("spring");
+    expect(termCodeLabel("27W")).toBe("Winter 2027");
+    expect(termCodeLabel("26F")).toBe("Fall 2026");
+    expect(termCodeLabel("26X")).toBe("Summer 2026");
+    expect(termCodeLabel("odd")).toBe("odd");
+    expect(termSeason("27S")).toBe("spring");
   });
 });
 

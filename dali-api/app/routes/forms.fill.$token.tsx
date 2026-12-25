@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/forms.fill.$token";
@@ -247,11 +248,7 @@ export default function MemberFormFill() {
             </PageTitle>
             <p className="text-sm text-muted-foreground mt-2">
               You submitted "{data.name}" on{" "}
-              {new Date(data.alreadySubmitted.at).toLocaleDateString(undefined, {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
+              {formatDateShort(data.alreadySubmitted.at)}
               .
             </p>
             {data.canEdit && (

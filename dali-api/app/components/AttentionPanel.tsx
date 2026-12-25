@@ -1,3 +1,6 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { relativeTime } from "~/lib/relative-time";
+import { formatDateTime } from "~/lib/display";
 import { taskIdFromLink } from "~/lib/task-href";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useFetcher, useRevalidator } from "react-router";
@@ -81,28 +84,6 @@ function openTarget(
   if (!onOpen) return;
   e.preventDefault();
   onOpen(link, label);
-}
-
-function formatDeadline(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function relativeTime(iso: string): string {
-  const diff = Math.max(0, Date.now() - new Date(iso).getTime());
-  const m = Math.floor(diff / 60_000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.floor(h / 24);
-  if (d < 7) return `${d}d ago`;
-  return new Date(iso).toLocaleDateString();
 }
 
 // Tasks are themselves notification rows (Task.id === Notification.id), so a
@@ -751,13 +732,14 @@ function TaskCard({
   filled: boolean;
   onCleared?: OnCleared;
 }) {
+  const tz = useUserTimeZone();
   const revalidator = useRevalidator();
   const { confirm: confirmDialog } = useDialog();
   const [confirming, setConfirming] = useState(false);
   const [dismissing, setDismissing] = useState(false);
 
   const meta = t.dueAt ? (
-    <Meta icon={CalendarClock} text={formatDeadline(t.dueAt)} />
+    <Meta icon={CalendarClock} text={formatDateTime(t.dueAt, tz)} />
   ) : (
     <Meta text={t.source === "meeting" ? "Awaiting your response" : "Action needed"} />
   );

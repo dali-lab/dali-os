@@ -1,5 +1,5 @@
 import { Notice } from "~/components/ui/Notice";
-import { formatDateShort } from "~/lib/display";
+import { formatDateRange } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { TypeBadge, MyStatusChip } from "./OfferingCard";
 import { InfoTip } from "~/components/ui/floating";
@@ -45,7 +45,7 @@ export function EducationEngagementPanel({
               <MyStatusChip status={e.status} />
               <span className="text-xs text-muted-foreground">
                 {e.startsAt && e.endsAt
-                ? `${formatDateShort(e.startsAt, tz)} – ${formatDateShort(e.endsAt, tz)}`
+                ? formatDateRange(e.startsAt, e.endsAt, tz)
                 : "Sessions TBD"}
               </span>
               {e.certificateIssuedAt && (

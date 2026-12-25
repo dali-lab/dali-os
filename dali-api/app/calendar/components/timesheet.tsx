@@ -8,7 +8,7 @@ import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { formatDateShort, formatTimeOnly } from "~/lib/display";
+import { formatSessionWhen, formatDay } from "~/lib/display";
 import type { ExternalEventDTO, TimeEntryDTO } from "~/calendar/lib/types";
 import { EventDetailBody } from "~/calendar/components/WeekGrid";
 import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
@@ -470,8 +470,8 @@ export function TimesheetEditPopover({
             title={linkedEvent.title}
             timeRange={
               linkedEvent.allDay
-                ? formatDateShort(linkedEvent.startIso, timezone)
-                : `${formatDateShort(linkedEvent.startIso, timezone)} · ${formatTimeOnly(linkedEvent.startIso, timezone)} – ${formatTimeOnly(linkedEvent.endIso, timezone)}`
+                ? formatDay(linkedEvent.startIso, timezone)
+                : formatSessionWhen(linkedEvent.startIso, linkedEvent.endIso, timezone)
             }
             sourceLabel={linkedEventCalendar}
             accentColor={linkedEvent.color}

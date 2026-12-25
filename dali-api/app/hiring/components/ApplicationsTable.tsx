@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { Table } from "~/components/ui/Table";
 import type { StatusMeaning } from "~/lib/status-meaning";
@@ -8,11 +9,7 @@ import { Pill } from "~/components/ui/Pill";
 import type { ApplicationSort, ApplicationSortKey } from "~/hiring/lib/application-filters";
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return formatDateShort(iso);
 }
 
 const STATUS_DOT: Record<string, StatusMeaning> = {

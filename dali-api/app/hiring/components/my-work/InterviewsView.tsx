@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDay, formatTimeRange } from '~/lib/display'
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router'
 import { CalendarDays } from 'lucide-react'
@@ -27,6 +29,7 @@ export function InterviewsView({
   needsCalendar: boolean
   unsignedAgreement: boolean
 }) {
+  const tz = useUserTimeZone()
   const dialog = useDialog()
   const toast = useToast()
   const { panel, bodyText, sectionTitle } = useOsChrome()
@@ -89,10 +92,6 @@ export function InterviewsView({
     [cycleId, loadScheduledInterviews, dialog, toast],
   )
 
-  const formatDay = (d: Date) =>
-    d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-  const formatTime = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-
   const { upcoming, past } = splitInterviewsByTime(scheduledInterviews, new Date())
 
   const renderCard = (assignment: any, isPast: boolean) => {
@@ -125,10 +124,10 @@ export function InterviewsView({
           </div>
           <div className={cn('shrink-0 text-right', !isPast && 'rounded-os-item bg-popover px-3 py-2 border border-border')}>
             <p className={cn('text-sm font-semibold', isPast ? 'text-muted-foreground' : 'text-foreground')}>
-              {formatDay(startDate)}
+              {formatDay(startDate, tz)}
             </p>
             <p className="text-sm tabular-nums text-muted-foreground">
-              {formatTime(startDate)} to {formatTime(endDate)}
+              {formatTimeRange(startDate, endDate, tz)}
             </p>
           </div>
         </div>

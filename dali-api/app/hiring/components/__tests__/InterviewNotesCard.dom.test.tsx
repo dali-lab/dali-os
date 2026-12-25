@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const docEditorProps: Record<string, unknown>[] = [];
-vi.mock("react-router", () => ({ Link: () => null }));
+vi.mock("react-router", () => ({ Link: () => null, useRouteLoaderData: () => undefined }));
 vi.mock("~/components/doc", () => ({
   DocEditor: (props: Record<string, unknown>) => {
     docEditorProps.push(props);

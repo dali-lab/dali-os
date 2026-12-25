@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
@@ -47,8 +48,6 @@ export const handle = {
     { label: (data as { post?: { author: { name: string } } } | undefined)?.post?.author.name ?? "Post" },
   ],
 };
-
-const TAKEN_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
@@ -145,7 +144,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
             </Link>
             <p className="text-xs text-muted-foreground" suppressHydrationWarning>
               {post.takenAt
-                ? `Taken ${TAKEN_DATE.format(new Date(post.takenAt))} · Posted ${relativeTime(post.createdAt)}`
+                ? `Taken ${formatDateShort(post.takenAt)} · Posted ${relativeTime(post.createdAt)}`
                 : relativeTime(post.createdAt)}
             </p>
           </div>

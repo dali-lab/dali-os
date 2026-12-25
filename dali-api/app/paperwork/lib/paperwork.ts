@@ -1,3 +1,5 @@
+import { termCodeLabel, termCodeOf } from "~/lib/display";
+
 export type PaperworkStatus = "todo" | "open" | "done";
 
 export type PaperworkAction = { label: string; href: string };
@@ -217,8 +219,6 @@ export function buildPaperwork(input: PaperworkInput): Paperwork {
   };
 }
 
-export const SEASON_NAMES = { W: "Winter", S: "Spring", X: "Summer", F: "Fall" } as const;
-
-export function termLabel(term: { season: keyof typeof SEASON_NAMES; year: number } | null): string | null {
-  return term ? `${SEASON_NAMES[term.season]} ${term.year}` : null;
+export function termLabel(term: { season: string; year: number } | null): string | null {
+  return term ? termCodeLabel(termCodeOf(term)) : null;
 }

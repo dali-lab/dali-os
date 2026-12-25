@@ -1,15 +1,15 @@
+import { formatSessionWhen } from "~/lib/display";
 import { Link } from "react-router";
 import { CalendarDays, Pencil, X } from "lucide-react";
 import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
 import { EventDetailBody, popoverActionBtn } from "~/calendar/components/WeekGrid";
 import { cn } from "~/lib/cn";
-import { timeLabel, type BookingAccess, type ScheduleItem } from "~/rooms/lib/timeline";
+import { type BookingAccess, type ScheduleItem } from "~/rooms/lib/timeline";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
 /** Date, times, and whether it repeats, on one line. */
 export function bookingWhen(item: ScheduleItem) {
-  const day = new Date(item.start).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
-  const when = `${day} · ${timeLabel(item.start)} to ${timeLabel(item.end)}`;
+  const when = formatSessionWhen(item.start, item.end);
   return item.recurring ? `${when} · Repeats` : when;
 }
 

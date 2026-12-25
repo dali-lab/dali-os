@@ -1,3 +1,4 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -41,7 +42,7 @@ import { walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
 import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { fullName } from "~/lib/display";
+import { fullName, formatDateTime } from "~/lib/display";
 import { AttendeeScanner } from "~/components/AttendeeScanner";
 import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
 import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
@@ -524,6 +525,7 @@ export function ProposedTimesCard({ meetingId, proposals }: { meetingId: string;
 
 /** One fetcher per proposal: answering one must not abort another's in-flight answer. */
 function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: Proposal }) {
+  const tz = useUserTimeZone();
   const fetcher = useFetcher<{ ok?: boolean; error?: string; gcalError?: string | null }>({ key: proposalKey(p.id) });
   useFetcherErrorToast(fetcher);
 
@@ -546,13 +548,7 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
       <div>
         <p className="text-base font-medium text-foreground">{p.proposerName}</p>
         <p className="text-sm text-muted-foreground">
-          {new Date(p.proposedStartIso).toLocaleString(undefined, {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-          })}
+          {formatDateTime(p.proposedStartIso, tz)}
         </p>
       </div>
       <div className="flex items-center gap-2">
@@ -715,20 +711,11 @@ function Fact({ label, children, note }: { label: string; children: ReactNode; n
 }
 
 // Format in the viewer's own timezone (browser locale). No server tz needed.
-function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 export default function CalendarMeetingPage() {
+  const tz = useUserTimeZone();
   const d = useLoaderData<typeof loader>();
   const { pageTitle, sectionTitle } = useOsChrome();
-  const when = d.selectedAtIso ? formatWhen(d.selectedAtIso) : "Time not set";
+  const when = d.selectedAtIso ? formatDateTime(d.selectedAtIso, tz) : "Time not set";
   const att = useMeetingAttendance(d.panel);
   const [scanning, setScanning] = useState(true);
   // Same gate as the Add-to-Wallet buttons and the standalone scan station;
@@ -924,19 +911,19 @@ export default function CalendarMeetingPage() {
         <Fact label="When" note={<GoogleUpdatedLine updated={d.googleSync?.updated ?? null} />}>
           {d.prevOccurrence && (
             <IconLink
-              label={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
+              label={`Previous: ${formatDateTime(d.prevOccurrence.when, tz)}`}
               icon={ChevronLeft}
               to={meetingOccurrenceHref(d.meetingId, d.prevOccurrence.start)}
-              title={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
+              title={`Previous: ${formatDateTime(d.prevOccurrence.when, tz)}`}
             />
           )}
           <span>{when}</span>
           {d.nextOccurrence && (
             <IconLink
-              label={`Next: ${formatWhen(d.nextOccurrence.when)}`}
+              label={`Next: ${formatDateTime(d.nextOccurrence.when, tz)}`}
               icon={ChevronRight}
               to={meetingOccurrenceHref(d.meetingId, d.nextOccurrence.start)}
-              title={`Next: ${formatWhen(d.nextOccurrence.when)}`}
+              title={`Next: ${formatDateTime(d.nextOccurrence.when, tz)}`}
             />
           )}
         </Fact>

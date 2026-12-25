@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatSessionWhen } from "~/lib/display";
 import { LISTS, personLabel } from "~/lib/page-trails";
 import { Button } from "~/components/ui/Button";
 import { Notice } from "~/components/ui/Notice";
@@ -298,6 +300,7 @@ const RECORD_CONSENT = {
 }
 
 export default function InterviewDetailPage() {
+  const tz = useUserTimeZone();
   const {
     interview,
     referenceLabels,
@@ -467,11 +470,7 @@ export default function InterviewDetailPage() {
       Session expired. Refresh to keep editing.
     </Notice>
   )
-  const timeRange = `${startDate.toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  })}, ${startDate.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} to ${endDate.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+  const timeRange = formatSessionWhen(startDate, endDate, tz)
   const prepNote = interview.domainApplication?.interviewPrepNote?.trim()
 
   return (

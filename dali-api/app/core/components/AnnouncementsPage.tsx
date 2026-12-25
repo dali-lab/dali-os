@@ -1,3 +1,4 @@
+import { formatDateShort, formatDateTime } from "~/lib/display";
 import { quoted } from "~/lib/confirm-copy";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageRowControls } from "~/components/os-page";
@@ -61,13 +62,6 @@ const STATUS: Record<AnnouncementStatus, { label: string; dot: StatusMeaning }> 
   failed: { label: "Didn't send", dot: "stopped" },
 };
 const STATUSES = Object.keys(STATUS) as AnnouncementStatus[];
-
-const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
-const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-
-function fmt(iso: string, opts: Intl.DateTimeFormatOptions) {
-  return new Date(iso).toLocaleString("en-US", opts);
-}
 
 export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
   const os = useOsChrome();
@@ -146,7 +140,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
                 {a.body && <p className="mt-0.5 truncate text-sm text-muted-foreground">{a.body}</p>}
                 <p className="mt-1.5 text-xs text-os-muted">
                   {a.audience} · {a.author} ·{" "}
-                  {a.status === "sent" ? `Sent ${fmt(a.sendAt, DAY)}` : `${a.status === "failed" ? "Was due to send" : "Sends"} ${fmt(a.sendAt, WHEN)}`}
+                  {a.status === "sent" ? `Sent ${formatDateShort(a.sendAt)}` : `${a.status === "failed" ? "Was due to send" : "Sends"} ${formatDateTime(a.sendAt)}`}
                   {a.ccDartmouth && " · CC Dartmouth email"}
                 </p>
                 {a.lastError && <p className="mt-1 text-xs text-destructive">{a.lastError}</p>}
@@ -156,7 +150,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
               ) : (
                 <div className="text-sm text-muted-foreground">
                   {a.recipients} {a.recipients === 1 ? "recipient" : "recipients"}
-                  {a.dueAt && <span className="text-os-muted"> · due {fmt(a.dueAt, DAY)}</span>}
+                  {a.dueAt && <span className="text-os-muted"> · due {formatDateShort(a.dueAt)}</span>}
                 </div>
               )}
               <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} title={a.title} />}</div>
@@ -183,7 +177,7 @@ function Completion({ done, total, due, title }: { done: number; total: number; 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">{due ? `Done · due ${fmt(due, DAY)}` : "Seen"}</span>
+        <span className="text-muted-foreground">{due ? `Done · due ${formatDateShort(due)}` : "Seen"}</span>
         <span className="tabular-nums text-foreground">
           {done}/{total}
         </span>

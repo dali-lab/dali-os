@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
 import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData, useNavigate } from "react-router";
 import type { ReactNode } from "react";
@@ -288,6 +290,7 @@ function CountTable({
 }
 
 export default function AdminConsoleAnalytics() {
+  const tz = useUserTimeZone();
   const {
     rangeKey,
     rangeLabel,
@@ -529,7 +532,7 @@ export default function AdminConsoleAnalytics() {
                     <td className="text-right text-foreground">{e.count}</td>
                     <td className="text-right text-muted-foreground">{e.users}</td>
                     <td className="whitespace-nowrap text-right text-muted-foreground">
-                      {new Date(e.lastSeen).toLocaleString()}
+                      {formatDateTime(e.lastSeen, tz)}
                     </td>
                   </tr>
                 ))}

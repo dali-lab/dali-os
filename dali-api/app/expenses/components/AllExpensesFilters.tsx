@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { filterCountText } from "~/components/FilterBar";
 import { useMemo } from "react";
 import { Download } from "lucide-react";
@@ -25,7 +26,7 @@ const FLAGS = [
 
 const DAY_LABEL = (v: string) => {
   const [kind, day] = [v.slice(0, v.indexOf(":")), v.slice(v.indexOf(":") + 1)];
-  const text = new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const text = formatDateShort(`${day}T00:00:00Z`, "UTC");
   return `${kind === "from" ? "From" : "To"} ${text}`;
 };
 

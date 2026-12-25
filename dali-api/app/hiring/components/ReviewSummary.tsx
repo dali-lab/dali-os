@@ -3,6 +3,7 @@
 // rationale. Shared by the applications-database detail page, the domain-lead
 // dashboard, and the interviewer page, which each wrap it in their own chrome.
 
+import { formatDateShort } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
 import { Pill } from "~/components/ui/Pill";
 import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
@@ -56,11 +57,7 @@ export function ReviewSummary({
             {submittedAt && (
               <div className="text-xs text-muted-foreground">
                 Submitted{" "}
-                {new Date(submittedAt).toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
+                {formatDateShort(submittedAt)}
               </div>
             )}
           </div>

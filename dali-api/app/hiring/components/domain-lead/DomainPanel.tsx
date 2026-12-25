@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatSessionWhen } from "~/lib/display";
 import { Table } from "~/components/ui/Table";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, type ReactNode } from "react";
@@ -28,6 +30,7 @@ import { DecisionPillBadge, PrePipelinePillBadge } from "~/hiring/components/dom
 import { DomainApplicationsTable } from "~/hiring/components/domain-lead/DomainApplicationsTable";
 
 export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry: DomainLeadEntry; title: ReactNode; allForms: { id: string; name: string }[]; emailEngagement: Record<string, EngagementSummary> }) {
+  const tz = useUserTimeZone();
   const { assignment, cycle, availableCycles, apps, linkedChallengeForms, isChallengeReady, interviews, reviewers: cycleReviewers, delibsSessions, draftDecisions, cycleReviewersForDomain, delibRounds: roundSummaries, rubricVersionOptions, currentRubricVersionId, rubricCriteria, interviewers, hasApplicationReviews, confidentialityRequired } = entry;
   const os = useOsChrome();
   const navigate = useNavigate();
@@ -424,7 +427,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                       name: `${interview.domainApplication.application.user.firstName} ${interview.domainApplication.application.user.lastName}`,
                       booked: true,
                       status: interview.status as string,
-                      time: `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} – ${end.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`,
+                      time: formatSessionWhen(start, end, tz),
                       location: interview.room?.name ?? 'Online',
                       zoomJoinUrl: interview.room ? null : interview.zoomJoinUrl,
                       videoUrl: interview.room ? null : interview.videoUrl,

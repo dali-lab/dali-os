@@ -1,3 +1,4 @@
+import { formatDay, formatDateShort } from "~/lib/display";
 import { useState, type ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Form, Link } from "react-router";
@@ -19,8 +20,6 @@ import { PartnersSection } from "~/projects/components/detail/PartnersSection";
 import { type LoaderData } from "~/projects/components/detail/types";
 import {
   buildLinkChips,
-  formatDay,
-  formatMonthDay,
   pickOverviewTeam,
   type LinkChipKind,
 } from "~/projects/lib/overview";
@@ -352,7 +351,7 @@ function PartnerCard({
             <div className="flex items-center justify-between border-t border-border py-2.5">
               <dt className="text-muted-foreground">Renewal</dt>
               <dd className="text-foreground">
-                Decision due {formatMonthDay(overview.renewalDecisionDueAt, tz)}
+                Decision due {formatDateShort(overview.renewalDecisionDueAt, tz)}
               </dd>
             </div>
           )}

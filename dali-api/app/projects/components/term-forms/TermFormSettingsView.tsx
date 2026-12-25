@@ -1,3 +1,4 @@
+import { termCodeLabel } from "~/lib/display";
 import { useState, type ReactNode } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -10,15 +11,7 @@ import { useToast } from "~/components/ui/toast";
 import { FormBindingRow, type BindableForm } from "~/forms/components/FormBindingRow";
 import { GATE_OPTIONS } from "~/projects/components/SlotGateControl";
 import { postTermFormAction, TERM_FORMS_ACTION_URL } from "~/projects/lib/term-forms-client";
-import {
-  changeFormWarning,
-  combineLocal,
-  lockMissingNote,
-  splitLocal,
-  termLabel,
-  undoOpeningDescription,
-  type TermFormSlot,
-} from "~/projects/lib/term-forms-copy";
+import { changeFormWarning, combineLocal, lockMissingNote, splitLocal, undoOpeningDescription, type TermFormSlot } from "~/projects/lib/term-forms-copy";
 import type { TermFormBindingView, TermFormState } from "~/projects/lib/term-forms.server";
 
 export type TermFormSettingsProps = {
@@ -52,7 +45,7 @@ export function TermFormSettingsView(props: TermFormSettingsProps) {
   const os = useOsChrome();
   const toast = useToast();
   const { confirm } = useDialog();
-  const termName = termLabel(term.code);
+  const termName = termCodeLabel(term.code);
   const fields = { slot, termId: term.id };
 
   const initialClose = splitLocal(binding.closesAt, "23:59");

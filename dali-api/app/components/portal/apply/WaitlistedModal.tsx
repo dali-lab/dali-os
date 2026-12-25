@@ -1,5 +1,5 @@
+import { formatDateShort } from "~/lib/display";
 import { Modal, ModalCancel } from "~/components/Modal";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { Pill } from "~/components/ui/Pill";
 import type { WaitlistedApplicationOption } from "~/hiring/lib/continued-interest.server";
 
@@ -44,11 +44,7 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {option.cycleName} · Waitlisted{" "}
-                    {formatInTimeZone(option.waitlistedAt, APPLICATION_TZ, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
+                    {formatDateShort(option.waitlistedAt)}
                   </span>
                 </span>
                 {inUse && <Pill>In use</Pill>}

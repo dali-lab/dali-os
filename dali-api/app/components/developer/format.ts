@@ -1,10 +1,10 @@
-import { formatInTimeZone } from "~/lib/timezone";
+import { formatDateShort } from "~/lib/display";
 
 const DAY_MS = 86_400_000;
 export const EXPIRING_SOON_DAYS = 7;
 
 export function shortDate(iso: string, timeZone: string): string {
-  return formatInTimeZone(iso, timeZone, { month: "short", day: "numeric" });
+  return formatDateShort(iso, timeZone);
 }
 
 export function daysUntil(iso: string, now = Date.now()): number {

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display"
 // Client-safe half of the response tracker: who counts as expected, and the
 // wording and rules around reminding them. The queries live in
 // form-tracker.server.ts.
@@ -128,7 +129,7 @@ export function dismissedNote(dismissed: number): string | null {
 }
 
 export function formatCloseDate(closesAt: Date, timeZone?: string): string {
-  return closesAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });
+  return formatDateShort(closesAt, timeZone);
 }
 
 export function defaultReminderMessage(

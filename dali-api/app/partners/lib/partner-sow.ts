@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 export type SowState = "Draft" | "Shared" | "Accepted";
 
 export type SowApprovalInfo = {
@@ -13,7 +14,7 @@ export type SowStatus = {
 };
 
 const dateLabel = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  formatDateShort(iso);
 
 export function approvedByLine(approval: SowApprovalInfo): string | null {
   if (!approval.approvedAt) return null;

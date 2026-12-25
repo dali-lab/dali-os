@@ -1,3 +1,4 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { prisma } from "~/lib/db.server";
 import { resolveStoryCover } from "~/blog/lib/story-cover.server";
 import { blogPostRoomName } from "~/collab/roomName";
@@ -13,7 +14,7 @@ import {
 import type { Prisma } from "~/generated/prisma/client";
 import { requireStoriesViewer } from "~/lib/stories.server";
 import { isAdmin } from "~/lib/roles";
-import { formatDateShort, fullName } from "~/lib/display";
+import { fullName } from "~/lib/display";
 import { blogListing } from "~/blog/lib/blog-preview";
 import { decodeCursor, keysetAfter, keysetPage } from "~/lib/pagination";
 import { notify } from "~/lib/notify.server";
@@ -87,7 +88,7 @@ export async function toListedBlogPost(r: BlogListingRow, viewerId: string) {
     status: blogStatus(r),
     mine: r.authorId === viewerId,
     pinned: r.frontPageRank !== null,
-    date: r.publishedAt ? formatDateShort(r.publishedAt) : null,
+    date: r.publishedAt ? formatDateShortInZone(r.publishedAt, APPLICATION_TZ) : null,
     author: fullName(r.author),
   };
 }

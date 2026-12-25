@@ -23,7 +23,7 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
-import { SEASON_NAMES } from "~/lib/display";
+import { formatDateShort, termCodeLabel } from "~/lib/display";
 
 export const meta: Route.MetaFunction = () => [{ title: "CE credit · DALI OS" }];
 
@@ -129,7 +129,6 @@ export default function CeCreditPage() {
   const navigation = useNavigation();
   const chrome = useOsChrome();
   const tz = useUserTimeZone();
-  const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: tz });
 
   const attended = status?.attended ?? [];
   const grant = status?.grants[0];
@@ -189,7 +188,7 @@ export default function CeCreditPage() {
         <div>
           {term && (
             <p className={chrome.heading}>
-              {SEASON_NAMES[term.season]} {term.code}
+              {termCodeLabel(term.code)}
             </p>
           )}
           <PageTitle hidden>CE credit</PageTitle>
@@ -212,8 +211,8 @@ export default function CeCreditPage() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">Your reflection</p>
                   <p className="text-xs text-muted-foreground">
-                    {reflectedOn} · submitted {fmt.format(new Date(reflection.createdAt))}
-                    {ended ? " · read only" : ` · you can edit until ${fmt.format(new Date(term.endDate))}`}
+                    {reflectedOn} · submitted {formatDateShort(reflection.createdAt, tz)}
+                    {ended ? " · read only" : ` · you can edit until ${formatDateShort(term.endDate, "UTC")}`}
                   </p>
                 </div>
                 {ended ? (

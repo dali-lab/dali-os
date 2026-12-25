@@ -1,3 +1,4 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState } from "react";
 import { Link, useLoaderData } from "react-router";
@@ -23,7 +24,7 @@ import { StoryCover } from "~/components/blog/StoryCover";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { resolveStoryCover } from "~/blog/lib/story-cover.server";
 import { resolveProjectCoverThumb } from "~/projects/lib/project-cover.server";
-import { formatDateShort, fullName } from "~/lib/display";
+import { fullName } from "~/lib/display";
 import { cn } from "~/lib/cn";
 import { galleryPostHref } from "~/community/components/GalleryMasonry";
 import { OsProjectCard } from "~/projects/components/OsProjectCard";
@@ -162,7 +163,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           ...(await resolveStoryCover(listing.coverImageUrl)),
           isPublic: s.visibility === "Public",
           author: fullName(s.author),
-          date: s.publishedAt ? formatDateShort(s.publishedAt) : null,
+          date: s.publishedAt ? formatDateShortInZone(s.publishedAt, APPLICATION_TZ) : null,
         };
       }),
     ),

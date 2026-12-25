@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { GamesEmpty } from "~/admin/components/AdminEmptyStates";
 import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData } from "react-router";
@@ -59,7 +60,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 function Bars({ title, info, rows, total }: { title: string; info?: string; rows: Count[]; total: number }) {

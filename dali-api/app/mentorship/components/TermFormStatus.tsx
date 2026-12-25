@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
 import { FormBindingRow } from "~/forms/components/FormBindingRow";
@@ -47,7 +48,7 @@ export function TermFormStatus({
       </button>
       <Drawer open={open} onClose={() => setOpen(false)} title={formName}>
         <p className="shrink-0 px-6 pb-4 text-xs text-muted-foreground">
-          {personName} · {new Date(response.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          {personName} · {formatDateShort(response.submittedAt)}
         </p>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
           <ResponseAnswers fields={response.rows} />
@@ -70,7 +71,7 @@ export type WeekFormSide = {
 const ROLE_FORM_LABEL = { mentor: "Mentor Form", mentee: "Mentee Form" } as const;
 
 function formDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 // A small submitted / not-submitted marker: the pastel green of the "Good" week

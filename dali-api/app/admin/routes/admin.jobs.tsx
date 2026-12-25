@@ -2,7 +2,7 @@ import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Table } from "~/components/ui/Table";
 import { ListChecks } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
-import { formatMonthDayTime } from "~/lib/display";
+import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
@@ -160,7 +160,7 @@ function JobHistory({ name }: { name: string }) {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Pill tone={RUN_TONE[run.status]}>{run.status}</Pill>
             <span className="text-muted-foreground">
-              {formatMonthDayTime(run.startedAt, timeZone)} · {TRIGGER_LABEL[run.trigger]} · {formatDuration(run.durationMs)}
+              {formatDateTime(run.startedAt, timeZone)} · {TRIGGER_LABEL[run.trigger]} · {formatDuration(run.durationMs)}
             </span>
           </div>
           <p className="text-foreground">
@@ -231,9 +231,9 @@ function useJobControls(job: JobView) {
 type JobControls = ReturnType<typeof useJobControls>;
 
 function nextRunLabel(job: JobView, controls: JobControls, timeZone: string): string {
-  if (job.lockedUntil) return `Running since ${formatMonthDayTime(job.lastStartedAt, timeZone)}`;
+  if (job.lockedUntil) return `Running since ${formatDateTime(job.lastStartedAt, timeZone)}`;
   if (!controls.enabled) return "Paused";
-  return formatMonthDayTime(job.nextRunAt, timeZone);
+  return formatDateTime(job.nextRunAt, timeZone);
 }
 
 function RunButton({ job, controls }: { job: JobView; controls: JobControls }) {
@@ -343,7 +343,7 @@ function JobPanel({
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
           <dt className="text-os-muted">Last run</dt>
           <dd className="text-foreground">
-            {formatMonthDayTime(job.lastRunAt, timeZone)}
+            {formatDateTime(job.lastRunAt, timeZone)}
             {duration && <span className="text-os-muted"> ({duration})</span>}
           </dd>
           {summary && (
@@ -436,7 +436,7 @@ function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
         </p>
       </td>
       <td>
-        <p className="whitespace-nowrap text-foreground">{formatMonthDayTime(job.lastRunAt, timeZone)}</p>
+        <p className="whitespace-nowrap text-foreground">{formatDateTime(job.lastRunAt, timeZone)}</p>
         {summary && <p className="max-w-[16rem] truncate text-xs text-muted-foreground">{summary}</p>}
       </td>
       <td onClick={stop}>

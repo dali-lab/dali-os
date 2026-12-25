@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { quoted } from "~/lib/confirm-copy";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { HardDrive } from "lucide-react";
@@ -230,7 +231,7 @@ export function TrashPanel({
               <span className="flex-1 min-w-0">
                 <span className="text-sm font-medium text-foreground truncate block">{insideLabel(item)}</span>
                 <span className="text-xs text-muted-foreground">
-                  Deleted {new Date(item.archivedAt).toLocaleDateString()}
+                  Deleted {formatDateShort(item.archivedAt)}
                 </span>
               </span>
               <span className="hidden w-44 shrink-0 min-w-0 md:flex">

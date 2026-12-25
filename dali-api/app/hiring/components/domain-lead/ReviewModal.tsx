@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -44,7 +45,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                 <Pill dot="done">
                   Submitted
                   {review.submittedAt && (
-                    <> · {new Date(review.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</>
+                    <> · {formatDateShort(review.submittedAt)}</>
                   )}
                 </Pill>
               ) : (

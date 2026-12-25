@@ -1,7 +1,4 @@
-// Assigned project tasks as the My Tasks surfaces show them (the "Project
-// work" tab). Client-safe: the query lives
-// in ~/lib/tasks, this file is the shape plus the card's status line.
-
+import { formatDay } from "~/lib/display";
 import { DEFAULT_ATTENTION_SETTINGS } from "~/projects/lib/attention";
 
 export const OPEN_WORK_STATUSES = ["Todo", "InProgress", "InReview"] as const;
@@ -25,14 +22,6 @@ export type ProjectWorkMeta = {
 };
 
 const DAY_MS = 86_400_000;
-
-function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 // One line per card, most pressing first: overdue beats stale beats review.
 // Thresholds match the project status bar (computeProjectStatus).

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
@@ -477,11 +478,7 @@ function WaitlistRow({
         </Link>
         <div className="truncate text-sm text-muted-foreground">
           {entry.cycle.name} · Waitlisted{" "}
-          {new Date(entry.waitlistedAt).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}
+          {formatDateShort(entry.waitlistedAt)}
         </div>
         {error && <div className="mt-1 text-sm text-destructive">{error}</div>}
       </div>

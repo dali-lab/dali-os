@@ -1,34 +1,23 @@
 import type { StatusMeaning } from "~/lib/status-meaning";
-import { termCodeLabel } from "~/lib/display";
+import { termCodeLabel, formatDateShort, formatDeadline } from "~/lib/display";
 import { labWeeks, utcDayMs } from "~/lib/lab-weeks.shared";
 import type { PartnerStage } from "./partner-application";
 
 const TZ = "America/New_York";
 
 export function formatDay(iso: string | Date): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: TZ,
-  });
+  return formatDateShort(iso, TZ);
 }
 
 // A value at exactly 00:00 UTC is a calendar day (milestone and term dates), not an instant.
 export function formatShortDay(iso: string | Date): string {
   const d = new Date(iso);
   const calendarDay = d.getTime() % 86_400_000 === 0;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: calendarDay ? "UTC" : TZ });
+  return formatDateShort(d, calendarDay ? "UTC" : TZ);
 }
 
 export function formatMeetingWhen(iso: string | Date): string {
-  const d = new Date(iso);
-  const day = d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: TZ });
-  const time = d
-    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: TZ })
-    .replace(" AM", " am")
-    .replace(" PM", " pm");
-  return `${day}, ${time}`;
+  return formatDeadline(iso);
 }
 
 export function formatCents(cents: number): string {

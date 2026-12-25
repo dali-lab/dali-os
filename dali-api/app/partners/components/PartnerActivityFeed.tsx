@@ -1,3 +1,4 @@
+import { formatDateTime } from "~/lib/display";
 import { useState, type ReactNode } from "react";
 import { Form, Link } from "react-router";
 import { cn } from "~/lib/cn";
@@ -129,10 +130,7 @@ function render(a: PartnerActivity): Rendered {
         title: "Meeting scheduled",
         detail: at ? (
           <span className="text-muted-foreground">
-            {new Date(at).toLocaleString("en-US", {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
+            {formatDateTime(at)}
           </span>
         ) : undefined,
       };

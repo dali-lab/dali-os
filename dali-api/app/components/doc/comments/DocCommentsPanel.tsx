@@ -12,6 +12,7 @@
 // W1 mounts this at the page level and passes open/onClose; DocEditorImpl
 // reads comments.panelOpen + comments.panelTargetId to drive the portal.
 
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState, useSyncExternalStore, useCallback } from "react";
 import { Trash2 } from "lucide-react";
 
@@ -73,15 +74,6 @@ interface ApiComment {
   bodyJson?: BodySegment[] | null;
   anchor: { kind?: string; from?: string; to?: string } | null;
   createdAt: string;
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 }
 
 // ── DocCommentsPanel ─────────────────────────────────────────────────────────
@@ -366,7 +358,7 @@ function CommentHead({ comment }: { comment: ApiComment }) {
         className="shrink-0"
       />
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
-      <span className="text-xs text-muted-foreground">{formatDate(comment.createdAt)}</span>
+      <span className="text-xs text-muted-foreground">{relativeTime(comment.createdAt)}</span>
     </div>
   );
 }

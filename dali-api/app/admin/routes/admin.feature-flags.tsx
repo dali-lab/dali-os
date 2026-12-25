@@ -19,7 +19,7 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin, currentTermMemberWhere } from "~/lib/roles";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
-import { fullName } from "~/lib/display";
+import { fullName, formatDateShort } from "~/lib/display";
 import { cn } from "~/lib/cn";
 import { ROLE_TARGETS, type RoleTarget } from "~/lib/feature-flags";
 import { listFlagsForAdmin, type AdminFlagView } from "~/lib/feature-flags.server";
@@ -109,7 +109,7 @@ export function matchesFlagQuery(
 
 function formatUpdated(iso: string | undefined): string {
   if (!iso) return "Default";
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDateShort(iso);
 }
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { Table } from "~/components/ui/Table";
@@ -152,11 +153,6 @@ function uniqueOfferings<T extends Offering>(list: T[]): T[] {
   return list.filter((o) => (seen.has(o.offeringId) ? false : (seen.add(o.offeringId), true)));
 }
 
-function useDayFormat() {
-  const tz = useUserTimeZone();
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: tz });
-}
-
 function EditCeModal({
   row,
   termId,
@@ -266,7 +262,7 @@ function EditCeModal({
 
 function ResponseModal({ row, onClose }: { row: CeStatusRow; onClose: () => void }) {
   const chrome = useOsChrome();
-  const fmt = useDayFormat();
+  const tz = useUserTimeZone();
   const reflection = row.reflection!;
   const session = row.attended.find((a) => a.sessionId === reflection.sessionId);
   return (
@@ -275,7 +271,7 @@ function ResponseModal({ row, onClose }: { row: CeStatusRow; onClose: () => void
         titleId="ce-response-title"
         onClose={onClose}
         title={row.name}
-        subtitle={`On ${session ? session.offeringTitle : "an admin-granted credit"}, updated ${fmt.format(new Date(reflection.updatedAt))}`}
+        subtitle={`On ${session ? session.offeringTitle : "an admin-granted credit"}, updated ${formatDateShort(reflection.updatedAt, tz)}`}
       />
       <p className={cn(chrome.bodyText, "whitespace-pre-wrap text-foreground")}>{reflection.body}</p>
     </Modal>

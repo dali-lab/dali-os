@@ -1,3 +1,4 @@
+import { formatSessionWhen } from "~/lib/display";
 import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
@@ -8,7 +9,6 @@ import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { type DecisionEmailDates } from "~/hiring/lib/decision-email-vars";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { formatInTimeZone } from "~/lib/timezone";
 import { decisionEmailVars } from "~/hiring/lib/decision-email-vars";
 import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 
@@ -161,11 +161,7 @@ export function RoomHoldConflictModal({ conflicts, timezone, saving, onKeep, onO
   onKeep: () => void;
   onOverride: () => void;
 }) {
-  const when = (item: RoomHoldConflictItem) => {
-    const start = formatInTimeZone(item.start, timezone, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-    const end = formatInTimeZone(item.end, timezone, { hour: 'numeric', minute: '2-digit' })
-    return `${start} to ${end}`
-  }
+  const when = (item: RoomHoldConflictItem) => formatSessionWhen(item.start, item.end, timezone)
   const who = (item: RoomHoldConflictItem) =>
     [item.organizer.firstName, item.organizer.lastName].filter(Boolean).join(' ') || 'Unknown'
 
