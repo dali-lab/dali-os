@@ -6,6 +6,7 @@ import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useRef } from "react";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import {
   Form,
   Link,
@@ -14,6 +15,7 @@ import {
   useLoaderData,
   useSearchParams,
   useSubmit,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { Select } from "~/components/ui/floating";
 import {
@@ -72,6 +74,10 @@ export const handle = {
   ...partnerRecordHandle("/core/partners/directory", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);

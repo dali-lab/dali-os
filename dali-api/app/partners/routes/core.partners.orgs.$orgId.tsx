@@ -16,7 +16,8 @@ import {
   type OrgTab,
 } from "../components/org/org-tabs";
 import { runPartnerOrgAction } from "../lib/org-actions.server";
-import { Link, useActionData, useLoaderData, useSearchParams, useSubmit } from "react-router";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { Link, useActionData, useLoaderData, useSearchParams, useSubmit, type ShouldRevalidateFunctionArgs } from "react-router";
 import { FolderKanban, History, Kanban, Settings, Trash2, Users, Wallet } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
@@ -58,6 +59,10 @@ export const handle = {
   ...partnerRecordHandle("/core/partners/directory", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   return loadPartnerOrgDetail(request, params.orgId);

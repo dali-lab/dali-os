@@ -75,6 +75,7 @@ import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { listActiveCoreMembers, resolveApplicationIcon } from "~/lib/core-members.server";
 import { STAGE_TONE } from "../lib/partner-home";
 import { DetailsLayout, RailGroup } from "../components/application/rail";
+import { SummarySection } from "../components/application/SummarySection";
 import { APPLICATION_TABS, RECORD_TABS, type RecordTab } from "../lib/record-tab";
 import { EvaluationTab } from "../components/application/EvaluationTab";
 import { ActivityTab } from "../components/application/ActivityTab";
@@ -855,7 +856,7 @@ export default function PartnerApplicationDetail() {
 
   const header = <Header application={application} canEdit={canEdit} />;
   const details = (
-    <DetailsSection application={application} canEdit={canEdit} />
+    <SummarySection application={application} canEdit={canEdit} />
   );
   const stageActions = useStageActions({
     application,
@@ -1095,55 +1096,6 @@ function Header({
         </span>
       </div>
     </header>
-  );
-}
-
-function DetailsSection({
-  application,
-  canEdit,
-}: {
-  application: LoaderData["application"];
-  canEdit: boolean;
-}) {
-  return (
-    <RailGroup title="Summary">
-    <Form method="post" className="flex flex-col gap-3">
-      <input type="hidden" name="intent" value="details" />
-      {/* The details intent replaces the term set wholesale, so the terms the
-          rail owns ride along unchanged or saving the summary would clear them. */}
-      {application.targetTerms.map((t) => (
-        <input key={t.termId} type="hidden" name="targetTermId" value={t.termId} />
-      ))}
-
-      {/* Core-written synopsis — partners never see or set this (their prose
-          lives in the application answers). Hidden in read mode when empty
-          so partner-submitted applications don't render a blank row. */}
-      {(canEdit || application.summary !== null) && (
-        canEdit ? (
-          <TextArea
-            name="summary"
-            rows={3}
-            defaultValue={application.summary ?? ""}
-            aria-label="Internal summary"
-            placeholder="A short synopsis for the lab. Partners don't see this."
-          />
-        ) : (
-          <p className="whitespace-pre-wrap text-sm text-foreground">{application.summary}</p>
-        )
-      )}
-
-      {canEdit && (
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            className={buttonClasses("primary")}
-          >
-            Save changes
-          </button>
-        </div>
-      )}
-    </Form>
-    </RailGroup>
   );
 }
 
