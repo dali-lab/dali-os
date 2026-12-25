@@ -1,6 +1,6 @@
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { SkeletonRows } from "~/components/ui/Skeleton";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { QuestionSourceNote } from "~/components/form-builder/QuestionSourceNote";
 import { Link, useLoaderData, useFetcher, useSearchParams } from "react-router";
 import {
@@ -346,15 +346,18 @@ export function FormDetail() {
   }
 
   const nextVersionNumber = (latestVersion?.versionNumber ?? 0) + 1;
-  const statusLabel = isEditing
-    ? `Editing v${nextVersionNumber} draft`
-    : selectedVersion
-      ? `v${selectedVersion.versionNumber}${
-          selectedVersion.id === latestVersion?.id && !managing
-            ? ` · ${form.published ? "Published" : "Not published"}`
-            : ""
-        }`
-      : "Versions";
+  const statusLabel = isEditing ? (
+    <span><span className="max-md:sr-only">Editing </span>{`v${nextVersionNumber} draft`}</span>
+  ) : selectedVersion ? (
+    <span>
+      {`v${selectedVersion.versionNumber}`}
+      {selectedVersion.id === latestVersion?.id && !managing && (
+        <span className="max-md:sr-only">{` · ${form.published ? "Published" : "Not published"}`}</span>
+      )}
+    </span>
+  ) : (
+    "Versions"
+  );
 
   const formView: FormView = settingsOpen
     ? "settings"
@@ -777,7 +780,7 @@ function FormVersionMenu({
   formId: string;
   versions: FormVersion[];
   draftQuestionCount: number | null;
-  currentLabel: string;
+  currentLabel: ReactNode;
   selectedVersionId: string | null;
   editingDraft: boolean;
   tz: string;

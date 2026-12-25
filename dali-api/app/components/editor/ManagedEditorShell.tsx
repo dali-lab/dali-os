@@ -12,6 +12,7 @@
 //
 // Styled with os tokens (os-accent, muted, card, border).
 
+import { cn } from "~/lib/cn";
 import {
   type ReactNode,
   useEffect,
@@ -155,7 +156,7 @@ export function ManagedEditorShell({
       {(status || saveState) && (
         <PageBarPortal slot="status">
           <span className="flex min-w-0 items-center gap-2 text-sm text-os-muted">
-            {status && <span className="truncate">{status}</span>}
+            {status && <span className={cn("truncate", !isDrafting && "max-md:hidden")}>{status}</span>}
             {saveState && <SaveStatus state={saveState} />}
           </span>
         </PageBarPortal>

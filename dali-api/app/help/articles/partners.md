@@ -44,6 +44,8 @@ In the side panel, set a **Next step** with a due date, or pause the application
 
 ## Decide
 
+On the application's page, **Accept** and **Reject** are at the right end of the tabs. **Request more info** and **Move to deciding** are in **More actions** (the three dots). In the panel on the board, all of them are buttons at the bottom.
+
 - **Request more info** (in Interview or Deciding) asks what you need from the partner and emails them the request. It does not change the stage.
 - **Move to deciding** moves an Interview application forward.
 - **Accept** (in Interview or Deciding) asks you to confirm, then marks it Accepted and emails the partner.

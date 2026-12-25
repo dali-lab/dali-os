@@ -4,8 +4,11 @@
 // "Reject" available from any open stage. Drag moves on the board stay
 // silent (no email) — these are the explicit, side-effecting actions.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { ArrowRight, CalendarPlus, Check, FolderPlus, MessageCircleQuestion, X } from "lucide-react";
+import type { PageMenuItem } from "~/components/shell/page-menu";
+import { PageRowButton, type PageTabControl } from "~/components/os-page";
 import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import type { ApplicationDetail } from "../../lib/partner-application-detail";
@@ -22,17 +25,44 @@ type Showing = "accept" | "reject" | "learn-more" | null;
 // directly instead of reshaping it to match the modal's type.
 export type StageActionsApplication = Pick<ApplicationDetail, "id" | "stage" | "resultingProjectId" | "continuesProject">;
 
-export function StageActions({
-  application,
-  canEdit,
-  onOpenSchedule,
-  onChanged,
-}: {
+/** Splits the stage's buttons: the decision stays in the tab row, the rest are rows in the page menu. */
+export function splitStageControls(controls: PageTabControl[]): { row: PageTabControl[]; menu: PageMenuItem[] } {
+  const inRow = (c: PageTabControl) => !!c.primary || c.tone === "danger";
+  return {
+    row: controls.filter(inRow),
+    menu: controls
+      .filter((c) => !inRow(c))
+      .map((c) => ({ group: "contents", key: c.key, label: c.label, icon: c.icon, disabled: c.pending, onSelect: c.onClick! })),
+  };
+}
+
+type StageActionsProps = {
   application: StageActionsApplication;
   canEdit: boolean;
   onOpenSchedule: () => void;
   onChanged: () => void;
-}) {
+};
+
+export function StageActions(props: StageActionsProps) {
+  const { controls, panel } = useStageActions(props);
+  if (!props.canEdit) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {controls.map((c) => (
+          <PageRowButton key={c.key} control={c} iconOnly={false} />
+        ))}
+      </div>
+      {panel}
+    </div>
+  );
+}
+
+/** The buttons for the application's stage, and the form or error the last one opened. */
+export function useStageActions({ application, canEdit, onOpenSchedule, onChanged }: StageActionsProps): {
+  controls: PageTabControl[];
+  panel: ReactNode;
+} {
   const [showing, setShowing] = useState<Showing>(null);
   const [whatWeNeed, setWhatWeNeed] = useState("");
   const [learnMoreBusy, setLearnMoreBusy] = useState(false);
@@ -43,8 +73,6 @@ export function StageActions({
   const [moveError, setMoveError] = useState<string | null>(null);
   const dialog = useDialog();
   const navigate = useNavigate();
-
-  if (!canEdit) return null;
 
   function toggle(next: Exclude<Showing, null>) {
     setShowing((cur) => (cur === next ? null : next));
@@ -137,50 +165,28 @@ export function StageActions({
   const stage = application.stage;
   const canReject = stage !== "Rejected" && !application.resultingProjectId;
 
-  return (
+  const undecided = stage === "Interview" || stage === "Deciding";
+  const controls: PageTabControl[] = [];
+  if (canReject) controls.push({ key: "reject", label: "Reject", icon: X, tone: "danger", onClick: () => toggle("reject") });
+  if (undecided)
+    controls.push({ key: "learn-more", label: "Request more info", icon: MessageCircleQuestion, onClick: () => toggle("learn-more") });
+  if (stage === "New")
+    controls.push({ key: "schedule", label: "Schedule interview", icon: CalendarPlus, primary: true, onClick: onOpenSchedule });
+  if (stage === "Interview")
+    controls.push({ key: "deciding", label: "Move to deciding", icon: ArrowRight, pending: movingToDeciding, onClick: () => void moveToDeciding() });
+  if (undecided) controls.push({ key: "accept", label: "Accept", icon: Check, primary: true, onClick: () => toggle("accept") });
+  if (stage === "Accepted" && !application.resultingProjectId)
+    controls.push({
+      key: "promote",
+      label: application.continuesProject ? "Reopen project" : "Create project",
+      icon: FolderPlus,
+      primary: true,
+      pending: promoting,
+      onClick: () => void promote(),
+    });
+
+  const panel = (showing || promoteError || moveError) && (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {canReject && (
-          <Button variant="secondary" onClick={() => toggle("reject")}>
-            Reject
-          </Button>
-        )}
-
-        {(stage === "Interview" || stage === "Deciding") && (
-          <Button variant="secondary" onClick={() => toggle("learn-more")}>
-            Request more info
-          </Button>
-        )}
-
-        {stage === "New" && (
-          <Button variant="primary" onClick={onOpenSchedule}>
-            Schedule interview
-          </Button>
-        )}
-
-        {stage === "Interview" && (
-          <Button
-            variant="secondary"
-            onClick={() => void moveToDeciding()}
-            pending={movingToDeciding}
-          >
-            Move to deciding
-          </Button>
-        )}
-
-        {(stage === "Interview" || stage === "Deciding") && (
-          <Button variant="primary" onClick={() => toggle("accept")}>
-            Accept
-          </Button>
-        )}
-
-        {stage === "Accepted" && !application.resultingProjectId && (
-          <Button variant="primary" onClick={() => void promote()} pending={promoting}>
-            {application.continuesProject ? "Reopen project" : "Create project"}
-          </Button>
-        )}
-      </div>
-
       {promoteError && <p className="text-xs text-destructive">{promoteError}</p>}
       {moveError && <p className="text-xs text-destructive">{moveError}</p>}
 
@@ -236,4 +242,5 @@ export function StageActions({
       )}
     </div>
   );
+  return canEdit ? { controls, panel } : { controls: [], panel: null };
 }

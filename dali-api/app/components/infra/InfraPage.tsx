@@ -1,9 +1,9 @@
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Server, Settings } from "lucide-react";
+import { ExternalLink, Plus, Server, Settings } from "lucide-react";
 import { useFetcher, useRevalidator, useSearchParams } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
-import { PageTabRow } from "~/components/os-page";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { SaveBar } from "~/components/ui/SaveBar";
@@ -108,23 +108,28 @@ export function InfraPage({
   const neonUrl = data.neonOrgId ? `https://console.neon.tech/app/${encodeURIComponent(data.neonOrgId)}` : null;
   const stopped = view?.status.stopped[0] ?? null;
 
-  const ext = (href: string, label: string) => (
-    <a key={label} href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "md")}>
-      {label} <ExternalLink className="size-icon-sm" aria-hidden />
-    </a>
-  );
+  const openIn = (href: string, label: string): PageRowControl => ({
+    kind: "custom",
+    key: label,
+    label,
+    icon: ExternalLink,
+    render: () => (
+      <a href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "md")}>
+        {label} <ExternalLink className="size-icon-sm" aria-hidden />
+      </a>
+    ),
+  });
+  const controls: PageRowControl[] = [];
+  if (flyUrl) controls.push(openIn(flyUrl, "Open in Fly"));
+  if (neonUrl) controls.push(openIn(neonUrl, "Open in Neon"));
+  if (setup && view && !view.hasFly && view.hasNeon && !showProgress)
+    controls.push({ key: "setup-app", label: "Set up a Fly app", icon: Plus, primary: true, onClick: () => setDialog("setup-app") });
 
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle>{data.project.name}</PageTitle>
-        <div className="flex flex-wrap items-center gap-2">
-          {setup && view && !view.hasFly && view.hasNeon && !showProgress && (
-            <Button onClick={() => setDialog("setup-app")}>Set up a Fly app</Button>
-          )}
-          {flyUrl && ext(flyUrl, "Open in Fly")}
-          {neonUrl && ext(neonUrl, "Open in Neon")}
-        </div>
+        {!core && <PageTabRow label="Infrastructure" tabs={[]} controls={controls} className="flex-1" />}
       </header>
 
       <PageBarMenuItems
@@ -134,6 +139,7 @@ export function InfraPage({
         <PageTabRow
           label="Infrastructure"
           tabs={[{ label: "Infrastructure", icon: Server, active: !settingsOpen, onClick: () => openTab(null) }]}
+          controls={controls}
           settings={{ active: settingsOpen, onClick: () => openTab("settings") }}
         />
       )}

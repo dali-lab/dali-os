@@ -27,7 +27,7 @@ doesn't.
   every Admin section. `<PageTitle hidden>` keeps the `h1` for screen readers,
   and the name must be in the trail.
 - **Title**: one project, person, organization, application, meeting, cycle,
-  course or album, on all its tabs, with its status and actions beside it. Also
+  course or album, on all its tabs, with its status beside it. Also
   a document, a full-page form or agreement, and a page with no sidebar or
   trail. Use `<PageTitle>`, or `RecordHeader` with a line and actions.
 - Home keeps its greeting. It is the only exception.
@@ -75,12 +75,12 @@ clearable filter drawn as tabs, a tab bar built in a page.
 
 ## 4. The rows above a list
 
-- **Row 1**: the tabs, with the main action at the right end. `PageTabRow` with
-  `controls`, or `PageRowControls` in a `PageRowControlsScope`. `settings` adds
-  the gear, a tab with no label at the far right. List it in ⋯ too; no dialog.
+- **Row 1**: the tabs, then every button at the right end, 8px above the line
+  (below it when narrow): grey, the one filled, the gear (`settings`, also in ⋯).
+  `PageTabRow` with `controls`, or `PageRowControls` in a `PageRowControlsScope`.
 - **Row 2**: search (280px), Filter, the applied chips, then at the right the
   count and the List or Board switch. `FilterBar` draws it.
-- With no tabs there is no row 1, and the main action ends row 2.
+- With no tabs, buttons go beside the title, or end row 2 if there is no title.
 - The count comes from `filterCountText`: "18 applications", or "4 of 18
   applications" when filtered.
 - Build filters with `choiceFilter` (one value), `listFilter` (several) or
@@ -276,14 +276,14 @@ Ask: does the person need the page behind it while they use it?
 ### The shell
 
 - `LayoutOS` draws the rail (264px), the page bar (54px) and the page. The bar
-  holds the trail, Help, Ask, the star, the menu and what you do with the page
+  holds the trail, Help (in ⋯ on phones), Ask, the star, the menu and what you do with the page
   itself: Share, Preview, Comments, Download, save status (`page-bar-slot.tsx`).
 - Every page has one ⋯ menu, "More actions", even if Copy link is all it holds;
   ⌘K repeats it. Rows go in with `PageBarMenuItems`, each in a `group`, sorted
   by `page-menu.ts`: other views, link, name and place, contents, end, facts.
   About 12 rows, one level of submenu. Any other ⋯ is "Actions for" its thing.
-- What moves work forward (Publish, Close) is a button in the page, by the title
-  or in the tab row, never in the bar. A row or card with one action shows it.
+- What moves work forward (Publish, Close) is a button in the page, placed as in
+  section 4, never in the bar. A row or card with one action shows it.
 - Dialogs portal to `<body>`, so write shell CSS as `.os-shell .x`.
 - Offset page `sticky` by `var(--os-shell-header-h)`. Full screen: `fitViewport`.
 - Below 768px the rail is a 56px bar and a drawer. Nothing floats over the page.

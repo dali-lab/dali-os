@@ -75,7 +75,7 @@ import { EvaluationTab } from "../components/application/EvaluationTab";
 import { ActivityTab } from "../components/application/ActivityTab";
 import { EmailTab } from "../components/application/EmailTab";
 import { MeetingsTab } from "../components/application/MeetingsTab";
-import { StageActions } from "../components/application/StageActions";
+import { splitStageControls, useStageActions } from "../components/application/StageActions";
 import { SowTab } from "../components/application/SowTab";
 import { ScheduleInterviewModal } from "../components/ScheduleInterviewModal";
 import { TextArea } from "~/components/ui/TextArea";
@@ -847,18 +847,13 @@ export default function PartnerApplicationDetail() {
   const details = (
     <DetailsSection application={application} canEdit={canEdit} />
   );
-  // CRM working sections (only meaningful with edit permission). StageActions
-  // is the same stage-aware footer the modal uses (specs/partner-crm.md §5) —
-  // it also covers the Accepted-stage "Create project" action, so there is no
-  // separate promote block here any more.
-  const stageActions = canEdit ? (
-    <StageActions
-      application={application}
-      canEdit={canEdit}
-      onOpenSchedule={() => setShowScheduler(true)}
-      onChanged={refresh}
-    />
-  ) : null;
+  const stageActions = useStageActions({
+    application,
+    canEdit,
+    onOpenSchedule: () => setShowScheduler(true),
+    onChanged: refresh,
+  });
+  const stageControls = splitStageControls(stageActions.controls);
   const evaluation = canEdit ? (
     <EvaluationTab
       applicationId={application.id}
@@ -963,13 +958,12 @@ export default function PartnerApplicationDetail() {
     <div className="flex flex-col gap-6">
       {topBar}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        {header}
-        {stageActions}
-      </div>
+      {header}
+      <PageBarMenuItems items={stageControls.menu} />
 
       <PageTabRow
         label="Record sections"
+        controls={stageControls.row}
         tabs={APPLICATION_TABS.map((t) => ({
           label: t.label,
           icon: t.icon,
@@ -977,6 +971,8 @@ export default function PartnerApplicationDetail() {
           onClick: () => setTab(t.key),
         }))}
       />
+
+      {stageActions.panel}
 
       {tab === "overview" && activityFeed}
       {tab === "evaluation" &&
