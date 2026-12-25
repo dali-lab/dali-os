@@ -17,15 +17,25 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 
 import { OverflowMenu } from "~/components/shell/OverflowMenu";
-import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
+import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
 import Layout from "../resources-layout";
 import Resources from "../resources.$pageId";
 
 const hub = { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum", published: true, domainId: "d1" };
 const resources = { docIds: [] as string[], page: { id: "p1", title: "Design", published: true, contentJson: [] }, canEdit: true, aiEnabled: false, collabToken: "t", currentUserId: "u1", userName: "Ada" };
 
+function Bar() {
+  const { statusRef, actionsRef } = usePageBarTargetSetters();
+  return (
+    <>
+      <div data-bar="status" ref={statusRef} />
+      <div data-bar="actions" ref={actionsRef} />
+    </>
+  );
+}
 const WithPageMenu = () => (
   <PageBarSlotProvider>
+    <Bar />
     <OverflowMenu />
     <Layout />
   </PageBarSlotProvider>
@@ -49,6 +59,7 @@ function mount(
         loader: () => ({ hub: { ...hub, ...over.hub }, canEdit: over.canEdit ?? true, domains: over.domains ?? null }),
         action: over.layoutAction,
         children: [
+          { path: "docs/:docId", Component: () => null },
           { index: true, Component: Resources, action: over.pageAction, loader: () => ({ ...resources, page: { ...resources.page, ...over.pageData }, canEdit: over.canEdit ?? true, collabToken: over.collabToken === undefined ? "t" : over.collabToken }) },
         ],
       },
@@ -60,8 +71,9 @@ function mount(
 }
 
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-const row = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-density]")!;
-const rowButtons = (c: HTMLElement) => [...row(c).querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
+const bar = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-bar="actions"]')!;
+const barStatus = (c: HTMLElement) => c.querySelector('[data-bar="status"]')!.textContent;
+const barButtons = (c: HTMLElement) => [...bar(c).querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
 
 beforeEach(() => {
   toast.success.mockReset();
@@ -80,34 +92,45 @@ describe("Resources layout", () => {
     expect((band as HTMLElement).style.backgroundColor).toBe("var(--art-plum)");
   });
 
-  it("has no tab row, only the page controls", async () => {
+  it("has no tab row, only the editor bar", async () => {
     const { container } = mount("/resources/p1");
     await settle();
     expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector('[data-slot="tabs"]')).toBeNull();
-    expect(rowButtons(container)).toEqual(["Preview"]);
+    expect(barButtons(container)).toEqual(["Preview"]);
   });
 
   it("renders Preview, and no Update or Delete button, for a published hub", async () => {
     const { container } = mount("/resources/p1");
     await settle();
-    expect(rowButtons(container)).toContain("Preview");
-    expect(rowButtons(container)).not.toContain("Delete");
-    expect(rowButtons(container)).not.toContain("Update");
-    expect(rowButtons(container)).not.toContain("Publish");
+    expect(barButtons(container)).toContain("Preview");
+    expect(barButtons(container)).not.toContain("Delete");
+    expect(barButtons(container)).not.toContain("Update");
+    expect(barButtons(container)).not.toContain("Publish");
+    expect(barStatus(container)).toContain("Live");
+  });
+
+  it("swaps Preview for Keep editing while previewing", async () => {
+    const { container } = mount("/resources/p1");
+    await settle();
+    click([...bar(container).querySelectorAll("button")].find((b) => b.textContent?.trim() === "Preview")!);
+    expect(barButtons(container)).toEqual(["Keep editing"]);
+    expect(barStatus(container)).not.toContain("Saved");
   });
 
   it("offers Publish on a draft hub", async () => {
     const { container } = mount("/resources/p1", { hub: { published: false }, pageData: { published: false } });
     await settle();
-    expect(rowButtons(container)).toContain("Publish");
+    expect(barButtons(container)).toContain("Publish");
+    expect(barStatus(container)).toContain("Draft");
+    expect(container.querySelector('[data-testid="hub-band"]')!.textContent).not.toContain("Draft");
   });
 
   it("gives a viewer who can't edit no Resources actions", async () => {
     const { container } = mount("/resources/p1", { canEdit: false, collabToken: null });
     await settle();
-    expect(rowButtons(container)).toEqual([]);
+    expect(barButtons(container)).toEqual([]);
   });
 
   it("has nothing in the page menu for a viewer who can't edit", async () => {
@@ -176,8 +199,8 @@ describe("Resources layout", () => {
     expect(document.body.querySelector('[aria-label="Domain"]')).toBeNull();
   });
 
-  it("marks a draft hub in the band", async () => {
-    const { container } = mount("/resources/p1", { hub: { published: false } });
+  it("marks a draft hub in the band while reading one of its docs", async () => {
+    const { container } = mount("/resources/p1/docs/d1", { hub: { published: false } });
     await settle();
     expect(container.querySelector('[data-testid="hub-band"]')?.textContent).toContain("Draft");
   });
@@ -198,7 +221,7 @@ describe("Resources layout", () => {
   it("says changes show to members after a draft is published", async () => {
     const { container } = mount("/resources/p1", { pageData: { published: false }, pageAction: () => ({ ok: true }) });
     await settle();
-    click([...row(container).querySelectorAll("button")].find((b) => b.textContent?.trim() === "Publish")!);
+    click([...bar(container).querySelectorAll("button")].find((b) => b.textContent?.trim() === "Publish")!);
     expect(toast.success).not.toHaveBeenCalled();
     await settle();
     expect(toast.success).toHaveBeenCalledWith("Hub published. Changes now show to members as you edit.");
@@ -207,7 +230,7 @@ describe("Resources layout", () => {
   it("shows an error when publishing fails", async () => {
     const { container } = mount("/resources/p1", { pageData: { published: false }, pageAction: () => ({ error: "x" }) });
     await settle();
-    click([...row(container).querySelectorAll("button")].find((b) => b.textContent?.trim() === "Publish")!);
+    click([...bar(container).querySelectorAll("button")].find((b) => b.textContent?.trim() === "Publish")!);
     await settle();
     expect(toast.error).toHaveBeenCalledWith("Couldn't publish. Try again.");
     expect(toast.success).not.toHaveBeenCalled();

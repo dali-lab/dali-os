@@ -115,7 +115,7 @@ describe("WebhookDetail", () => {
   it("shows the header, URL, a masked secret and the deliveries", async () => {
     await mount(createElement(WebhookDetail, { detail: detail() }));
     const text = container.textContent ?? "";
-    expect(text).toContain("Board to Slack");
+    expect(container.querySelector("h1")!.textContent).toBe("Board to SlackLive");
     expect(text).toContain("1,284 deliveries in the last 30 days, 3 failed");
     expect((container.querySelector('input[name="url"]') as HTMLInputElement).value).toBe("https://hooks.example.dev/dali/board");
     expect(text).toContain("whsec_••••");

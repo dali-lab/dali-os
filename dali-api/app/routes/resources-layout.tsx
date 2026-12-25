@@ -1,7 +1,7 @@
 import { LISTS } from "~/lib/page-trails";
 import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
-import { Outlet, useFetcher, useLoaderData } from "react-router";
+import { Outlet, useFetcher, useLoaderData, useParams } from "react-router";
 import type { Route } from "./+types/resources-layout";
 import { uploadEditorImage } from "~/components/doc";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
@@ -83,6 +83,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 export default function ResourcesLayout() {
   const { hub, canEdit, domains } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string; ok?: boolean }>();
+  const { docId } = useParams();
   const [editing, setEditing] = useState(false);
   const [staleResult, setStaleResult] = useState<unknown>(null);
   useEffect(() => {
@@ -110,7 +111,7 @@ export default function ResourcesLayout() {
           title={hub.title}
           description={hub.description}
           coverUrl={hub.coverUrl}
-          published={hub.published}
+          published={hub.published || (canEdit && !docId)}
         />
         <PageTabRow label="Hub" tabs={[]} />
         <Outlet />

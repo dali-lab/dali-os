@@ -377,7 +377,7 @@ function DayTimeline({
             {hours.slice(0, -1).map((h) => (
               <span
                 key={h}
-                className="absolute inset-x-0 px-2 pt-1 text-right text-xs text-muted-foreground"
+                className="absolute inset-x-0 whitespace-nowrap px-2 pt-1 text-right text-xs text-muted-foreground"
                 style={{ top: (h - DAY_START_HOUR) * HOUR_PX }}
               >
                 {formatHour(h)}

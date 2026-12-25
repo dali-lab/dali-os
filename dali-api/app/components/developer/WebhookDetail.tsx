@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -108,9 +108,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {webhook.name}
-            <Pill dot={webhook.disabled ? "unset" : "active"}>
-              {webhook.disabled ? "Turned off" : "Active"}
-            </Pill>
+            <StatusTag word={webhook.disabled ? "Turned off" : "Live"} />
           </span>
         }
         description={
@@ -152,7 +150,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
           Webhooks aren't set up on this server yet, so the signing secret can't be shown or changed.
         </Notice>
       )}
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <div className="flex flex-col gap-6">
           <form
             className={cn(chrome.formClass, "flex flex-col gap-3")}
