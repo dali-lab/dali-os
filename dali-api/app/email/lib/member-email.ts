@@ -9,7 +9,7 @@ import {
   primaryButton,
   renderMemberFrame,
   secondaryButton,
-  smallCaps,
+  smallLabel,
 } from "~/email/lib/member-frame";
 
 export type MemberEmailDetail = { label: string; value: string };
@@ -58,7 +58,7 @@ function quoteLabel(quote: MemberEmailQuote): string | null {
 
 function quoteHtml(quote: MemberEmailQuote): string {
   const label = quoteLabel(quote);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;"><tr><td style="border-left:3px solid ${C.teal};padding:2px 0 2px 14px;">${label ? `<div style="margin:0 0 4px;">${smallCaps(label)}</div>` : ""}<div class="mf-fg" style="font-family:${MEMBER_FONT};font-size:15px;line-height:23px;color:${C.fg};">${escapeAttr(quote.text)}</div></td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;"><tr><td style="border-left:3px solid ${C.teal};padding:2px 0 2px 14px;">${label ? `<div style="margin:0 0 4px;">${smallLabel(label)}</div>` : ""}<div class="mf-fg" style="font-family:${MEMBER_FONT};font-size:15px;line-height:23px;color:${C.fg};">${escapeAttr(quote.text)}</div></td></tr></table>`;
 }
 
 export function renderMemberEmailDocument(args: MemberEmailArgs): {

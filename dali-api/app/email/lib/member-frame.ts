@@ -23,8 +23,8 @@ const WIDTH = 600;
 
 export const DEFAULT_SETTINGS_PATH = "/settings/notifications";
 
-export function smallCaps(text: string, color: string = C.muted, tag: "div" | "span" = "div"): string {
-  return `<${tag} class="mf-muted" style="font-family:${MEMBER_FONT};font-size:11px;line-height:16px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:${color};">${escapeAttr(text)}</${tag}>`;
+export function smallLabel(text: string, color: string = C.muted, tag: "div" | "span" = "div"): string {
+  return `<${tag} class="mf-muted" style="font-family:${MEMBER_FONT};font-size:13px;line-height:18px;font-weight:700;color:${color};">${escapeAttr(text)}</${tag}>`;
 }
 
 export function primaryButton(cta: { href: string; label: string }): string {

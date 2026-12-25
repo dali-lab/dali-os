@@ -196,6 +196,7 @@ describe("renderMemberEmailDocument opt-in blocks", () => {
     });
     expect(html).toContain("border-left:3px solid #00adab");
     expect(words(html)).toContain("Bo wrote");
+    expect(html).not.toContain("text-transform:uppercase");
     expect(html).not.toContain("<b>good");
     expect(text).toContain('Bo wrote:\n"Looks <b>good</b>"');
   });
