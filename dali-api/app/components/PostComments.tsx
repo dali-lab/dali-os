@@ -138,8 +138,8 @@ export function PostComments<C extends PostComment>({
           placeholder="Add a comment, @ to mention"
           ariaLabel="Add a comment"
           dropUp
+          size="sm"
           wrapperClassName="relative min-w-0 flex-1"
-          className="w-full"
         />
         <Button type="submit" variant="secondary" disabled={busy || !draft.trim()}>
           Send
