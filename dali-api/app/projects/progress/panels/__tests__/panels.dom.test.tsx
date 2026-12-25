@@ -321,6 +321,29 @@ describe("TaskPanel autosave", () => {
     expect(router.state.location.search).toBe("?tab=progress&side=task:zz");
   });
 
+  it("reloads this board when it has not listed the task yet", async () => {
+    calls = mockFetch({ "GET /api/tasks/fresh": { projectId: "p1", projectKind: "Standard" } });
+    let loads = 0;
+    await render({
+      url: "/?side=task:fresh",
+      tasks: () => (++loads === 1 ? defaultTasks : [...defaultTasks, task({ id: "fresh", title: "Just added" })]),
+    });
+    await flush();
+    await flush();
+    expect(byLabel<HTMLTextAreaElement>("Title")!.value).toBe("Just added");
+    expect(loads).toBe(2);
+  });
+
+  it("stops after one reload when this board never lists the task", async () => {
+    calls = mockFetch({ "GET /api/tasks/fresh": { projectId: "p1", projectKind: "Standard" } });
+    let loads = 0;
+    await render({ url: "/?side=task:fresh", tasks: () => (loads++, defaultTasks) });
+    await flush();
+    await flush();
+    expect(q("[data-side-panel=task]")!.textContent).toContain("This task is not on this board.");
+    expect(loads).toBe(2);
+  });
+
   it("says so when the task cannot be reached", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) }) as Response));
     await render({ url: "/?task=zz" });

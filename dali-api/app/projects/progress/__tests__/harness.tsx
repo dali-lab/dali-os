@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { RouterProvider, createMemoryRouter } from "react-router";
+import { RouterProvider, createMemoryRouter, useLoaderData } from "react-router";
 import { vi } from "vitest";
 import { DialogProvider } from "~/components/ui/dialog";
 import { FeatureFlagsProvider } from "~/components/FeatureFlags";
@@ -123,24 +123,25 @@ export async function render(opts: {
   kind?: BoardKind;
   url?: string;
   canEdit?: boolean;
-  tasks?: TaskCardModel[];
+  /** A function is the route's loader, so a revalidation reads the tasks again. */
+  tasks?: TaskCardModel[] | (() => TaskCardModel[]);
   options?: TaskBoardOptions;
   data?: ProgressBoardData;
   timeline?: ProgressTimelineData | null;
   flags?: Partial<FeatureFlagMap>;
 }) {
-  const router = createMemoryRouter(
-    [
-      {
-        path: "/",
-        element: (
+  const loadTasks = typeof opts.tasks === "function" ? opts.tasks : null;
+  const fixedTasks = typeof opts.tasks === "function" ? [] : (opts.tasks ?? defaultTasks);
+  function Board() {
+    const loaded = useLoaderData() as TaskCardModel[] | undefined;
+    return (
           <FeatureFlagsProvider flags={opts.flags ?? {}}>
           <ToastProvider>
             <DialogProvider>
               <SidePanelSlotProvider>
               <ProgressTab
                 data={opts.data ?? boardData(opts.kind)}
-                tasks={opts.tasks ?? defaultTasks}
+                tasks={loaded ?? fixedTasks}
                 options={opts.options ?? defaultOptions}
                 canEdit={opts.canEdit ?? true}
                 currentUserId="u1"
@@ -151,9 +152,10 @@ export async function render(opts: {
             </DialogProvider>
           </ToastProvider>
           </FeatureFlagsProvider>
-        ),
-      },
-    ],
+    );
+  }
+  const router = createMemoryRouter(
+    [{ path: "/", Component: Board, ...(loadTasks ? { loader: () => loadTasks() } : {}) }],
     { initialEntries: [opts.url ?? "/"] },
   );
   container = document.createElement("div");

@@ -41,6 +41,8 @@ export function TaskPanel({ id, onClose }: TaskPanelProps) {
 
 function MissingTask({ id }: { id: string }) {
   const navigate = useNavigate();
+  const { projectId } = useProgress();
+  const { revalidate } = useRevalidator();
   const [state, setState] = useState<"loading" | "missing">("loading");
   useEffect(() => {
     let alive = true;
@@ -49,6 +51,12 @@ function MissingTask({ id }: { id: string }) {
         const res = await fetch(`/api/tasks/${id}`, { credentials: "include" });
         const j = (await res.json().catch(() => ({}))) as { projectId?: string; projectKind?: string };
         if (!alive) return;
+        if (res.ok && j.projectId === projectId) {
+          // Opening a task just after adding it cancels the reload that would have listed it.
+          await revalidate();
+          if (alive) setState("missing");
+          return;
+        }
         if (res.ok && j.projectId) {
           const base = boardBasePath(j.projectId, j.projectKind);
           const standard = j.projectKind !== "CoreBoard" && j.projectKind !== "EducationBoard";
@@ -63,7 +71,7 @@ function MissingTask({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, navigate]);
+  }, [id, navigate, projectId, revalidate]);
   return (
     <p className="text-sm text-muted-foreground">
       {state === "loading" ? "Opening the task's board." : "This task is not on this board."}
