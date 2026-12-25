@@ -23,7 +23,7 @@ Members sign from the sign request email or from [Documents to sign](/sign). See
 
 ## Issue all term agreements at once
 
-Click **Issue all** at the top of the console (or **Issue** under **Term setup** on the staffing board). DALI OS lists every agreement that re-signs each term and who would be asked. Confirm to put them all in force for the selected term and send the sign requests. Finalize project staffing for the term first, because the people asked come from the staffed roster. Running it again only asks people who have not signed.
+Click **Issue all** at the top of the console (or **Issue term agreements** in the ⋯ menu on the staffing board). DALI OS lists every agreement that re-signs each term and who would be asked. Confirm to put them all in force for the selected term and send the sign requests. Finalize project staffing for the term first, because the people asked come from the staffed roster. Running it again only asks people who have not signed.
 
 ## Create an agreement
 

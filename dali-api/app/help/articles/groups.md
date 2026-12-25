@@ -16,7 +16,7 @@ Go to [Groups](/members/groups) under **Lab** in the sidebar. Groups are listed 
 
 - The list opens on active groups. Use **Filter** and **Status** to show archived ones instead, or remove the filter to see every group.
 - Search by group name.
-- Turn on **Show empty auto groups** to include automatic groups that have nobody in them. They are hidden by default.
+- Automatic groups with nobody in them are left out.
 
 Click a group's name or the arrow to open it and see its roster. Each person links to their profile. Each group card shows its member count, and groups tied to specific terms show the term codes.
 

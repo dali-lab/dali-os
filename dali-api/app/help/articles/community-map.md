@@ -45,7 +45,7 @@ On the **People** tab:
 - **Role at DALI**: Design, Development, Product management and Core team, taken from their DALI terms.
 - **Project**: people who were on a project.
 - **Open to**: coffee chats, resume reviews, or both.
-- **Active this week**: people who signed in during the last 7 days.
+- **Active**, then **This week**: people who signed in during the last 7 days.
 
 ### The list follows the map
 

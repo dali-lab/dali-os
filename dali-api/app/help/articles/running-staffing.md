@@ -15,9 +15,9 @@ Each term has its own staffing round, created the first time someone opens one o
 
 Intent to Work, Project Bids and Level Up each read from a form you connect for the term.
 
-1. Open the page, for example [Intent to Work](/core/intent-to-work), and choose **Advanced settings** (it says **View settings** if you can't change them).
-2. Under the form field, pick a form and choose **Save**. If another term already uses that form, you are asked to confirm moving it.
-3. Turn on **Open for submissions**. Until you do, members can't fill the form.
+1. Open the page, for example [Intent to Work](/core/intent-to-work), and open the menu beside the form line at the top.
+2. Choose **Choose a form** (or **Change form**) and pick one. If another term already uses that form, you are asked to confirm moving it.
+3. Choose **Open for submissions**. Until you do, members can't fill the form.
 4. Use **Send to members** to open the Announcements composer with the form attached. Connecting a form does not tell anyone.
 5. Map the form's questions to columns and choose **Save columns**. The roles that matter are:
    - Intent to Work: a **Status** question for each term you care about, with each answer mapped to Returning, Off this term, Graduating, On leave or Unsure.
@@ -41,7 +41,7 @@ Each of the three pages is a table of submissions for the term. You can search b
 
 ## Review a level up
 
-On [Level Up](/core/level-up), a row with a target domain and level has a **Level Up** button, labeled with the target such as **Level Up → P2**. Choose it, then confirm in **Confirm Level Up**. This sets the member's level in that domain. A row that is already at the target shows **Promoted** instead. A row with no mapped target shows a dash. Only Core and Admins can do this.
+On [Level Up](/core/level-up), a row with a target domain and level has a **Level Up** button, labeled with the target such as **Level Up → P2**. Choose it, then confirm with **Level up**. This sets the member's level in that domain. A row that is already at the target shows **Promoted** instead. A row with no mapped target shows a dash. Only Core and Admins can do this.
 
 ## Place people on the board
 
@@ -87,10 +87,10 @@ To do several projects at once, choose **Finalize projects** at the top of the b
 
 ## Term Slack channel and agreements
 
-**Term setup** at the top of the board has two steps for after placement:
+The page's ⋯ menu has two steps for after placement:
 
-- **Slack channel**: enter a channel name and choose **Create**. This creates the channel on Slack and invites all Core, Admins and everyone staffed on a project this term.
-- **Agreements**: choose **Issue**. It shows what will be sent and to whom, then **Send** puts the term's recurring agreements in force and sends sign requests to the staffed roster. Finalize staffing first, because only finalized people are included. Running it again only reminds people who haven't signed.
+- **Create term Slack channel**: enter a channel name and choose **Create**. This creates the channel on Slack and invites all Core, Admins and everyone staffed on a project this term.
+- **Issue term agreements**: it shows what will be sent and to whom, then **Send** puts the term's recurring agreements in force and sends sign requests to the staffed roster. Finalize staffing first, because only finalized people are included. Running it again only reminds people who haven't signed.
 
 ## Domain eligibility
 

@@ -93,7 +93,7 @@ export function ImportTemplateDialog({
         <SkeletonRows rows={4} label="Loading templates" />
       ) : templates.length === 0 ? (
         <p className="py-4 text-sm text-muted-foreground">
-          No templates yet. Mark a document as a template from its ⋯ menu to use it here.
+          No templates yet. In a document's ⋯ menu, choose Turn into, then Template, to use it here.
         </p>
       ) : (
         <ul className="-mx-2 flex max-h-80 flex-col gap-0.5 overflow-y-auto">

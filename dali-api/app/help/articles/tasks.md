@@ -19,14 +19,14 @@ Press **C** or choose **New task** to open the new task dialog. Only the title i
 Select a card to open the task in a panel beside the page. Every field saves as you change it, including status, assignees, deadline, epic, story, **Blocked by** and the description. You can assign anyone on the project team. Someone already assigned stays on the task after they leave the team, until you remove them. The **Part of** list has a search box, and typing shows matching epics and stories. **Starts** offers **Today**, **Start of next sprint** and, when a task it waits on has a deadline, **After** that task is done, or **Other date…** for a calendar. **Sprint** lists **This sprint** and **Next sprint** first, then **No sprint**, then the other sprints. **Blocked by** lists open tasks in the same story first, then the same epic, and leaves out Done and Cancelled tasks unless they are already picked. Inside a task:
 
 - **Checklist**: type an item and press Enter. Tick items off as you go. A task holds up to 100 items.
-- **Work files**: **Upload files** to add new files to the project, or **Attach existing** to link a file that is already in the project's Drive. **Unlink** detaches a file without deleting it. See [Project files and sharing](/help/articles/project-files).
+- **Files**: **Upload** to add new files to the project, or **Attach a file** to link one that is already in the project's Drive. **Unlink** detaches a file without deleting it. See [Project files and sharing](/help/articles/project-files).
 - **Comments**: write a comment and use @ to mention someone, then click **Comment**. Mentioned and assigned people are notified.
 
 **Delete** removes the task and its checklist for good, so use **Cancelled** if you only want it off the plan.
 
 ## Link a GitHub issue
 
-If a repository is listed under the project's **Repositories** on **Project details**, a task shows a **GitHub** section. Core sets that list, and a task can only link to a repository on it. Click **Add GitHub issue**, pick the repository, then either **Create new issue** or enter an existing issue number and click **Link**. **Unlink** removes the connection.
+If a repository is listed under the project's **Repositories** on **Project details**, a task shows a **GitHub** section. Core sets that list, and a task can only link to a repository on it. Pick the repository and click **Create issue**. **Unlink** removes the connection.
 
 Linked issues stay in step with the task: closing the issue on GitHub moves the task to Done (or Cancelled if closed as not planned), and reopening it moves the task back to In progress. Assignees and comments also sync.
 
@@ -36,7 +36,7 @@ An **epic** is a large piece of work, and a **user story** sits inside an epic. 
 
 ## Archive finished tasks
 
-Done and Cancelled tasks leave the board when archived. Open **Board actions** (the three dots at the top right of the board) and choose **Archive Done & Cancelled** to do it now, or **View archived tasks** to look back. Archived tasks are hidden, not deleted. Idle Done and Cancelled tasks are also archived weekly, by default after 7 days with no activity.
+Done and Cancelled tasks leave the board when they are archived. This happens by itself once a week, by default 7 days after a task was finished or cancelled. Archived tasks are hidden, not deleted.
 
 ## My Tasks
 

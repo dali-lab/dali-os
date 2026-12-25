@@ -22,7 +22,7 @@ Use the type filter at the top to show only documents, notebooks, whiteboards or
 
 ## Attach a file to a task
 
-Open a task on the project's **Progress** tab and use **Work files**. **Upload files** adds new files to the project and attaches them. **Attach existing** links a file already in the project's Drive. **Unlink** removes the link from the task and leaves the file in the Drive. See [Tasks and the project board](/help/articles/tasks).
+Open a task on the project's **Progress** tab and use **Files**. **Upload** adds new files to the project and attaches them. **Attach a file** links a file already in the project's Drive. **Unlink** removes the link from the task and leaves the file in the Drive. See [Tasks and the project board](/help/articles/tasks).
 
 ## Versions and comments on a file
 
