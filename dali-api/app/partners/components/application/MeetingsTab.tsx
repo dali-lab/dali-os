@@ -7,6 +7,7 @@ import { formatDateTime } from "~/lib/display";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ExternalLink } from "lucide-react";
+import { SectionHeading } from "~/components/SectionHeading";
 import { Button } from "~/components/ui/Button";
 import { Select } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -58,9 +59,7 @@ export function MeetingsTab({
     <div className="flex flex-col gap-4">
       {pending.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-foreground">
-            Pending requests
-          </h3>
+          <SectionHeading title="Pending requests" level={3} />
           {pending.map((r) => (
             <PendingRequestRow key={r.id} request={r} canEdit={canEdit} onChanged={onChanged} />
           ))}
@@ -68,16 +67,17 @@ export function MeetingsTab({
       )}
 
       <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-foreground">
-            Meetings
-          </h3>
-          {canEdit && onScheduleMeeting && (
-            <button type="button" onClick={onScheduleMeeting} className="text-xs font-medium text-os-accent-ink hover:underline">
-              Schedule meeting
-            </button>
-          )}
-        </div>
+        <SectionHeading
+          title="Meetings"
+          level={3}
+          actions={
+            canEdit && onScheduleMeeting ? (
+              <Button variant="secondary" size="sm" onClick={onScheduleMeeting}>
+                Schedule meeting
+              </Button>
+            ) : undefined
+          }
+        />
 
         {shownMeetings.length === 0 ? (
           <p className="text-sm text-muted-foreground">No meetings logged yet.</p>

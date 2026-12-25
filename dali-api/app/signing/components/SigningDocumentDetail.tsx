@@ -6,6 +6,7 @@ import { Button } from "~/components/ui/Button";
 import { StatusTag } from "~/components/ui/Pill";
 import { NoVersions, NotInForce } from "./SigningEmptyStates";
 import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
+import { SectionHeading } from "~/components/SectionHeading";
 import { useOsChrome } from "~/components/os-chrome";
 import { Form, Link, useLoaderData, useActionData, useSubmit } from "react-router";
 import { Menu, Popover, Select, Tooltip } from "~/components/ui/floating";
@@ -327,7 +328,7 @@ export function SigningDocumentDetail() {
 
   const versionSidebar = (
     <>
-      <h2 className={chrome.heading}>Versions</h2>
+      <SectionHeading title="Version history" />
       {document.versions.length === 0 && (
         <p className="text-sm text-muted-foreground">No versions yet.</p>
       )}

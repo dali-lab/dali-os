@@ -30,7 +30,7 @@ describe("waitingOnYou", () => {
     expect(items.map((i) => [i.title, i.detail, i.action.href])).toEqual([
       ["Pick a time for your Engineering interview", "Winter 2027 application", "/portal/hiring?cycle=c1"],
       ["Finish your Winter 2027 application", "Design is not submitted yet. Closes Sun, Jan 24, 11:59 PM ET.", "/portal/apply/c1"],
-      ["2 open assignments", "Intro to React", "/portal/education/o1/hub"],
+      ["2 open assignments", "Intro to React", "/portal/education/o1"],
     ]);
   });
 

@@ -55,7 +55,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const userName =
     [me?.firstName, me?.lastName].filter(Boolean).join(" ") || auth.user.email;
 
-  const session = await prisma.delibsSession.findUniqueOrThrow({
+  const session = await prisma.delibsSession.findUnique({
     where: { id: params.id },
     include: {
       domain: true,
@@ -66,6 +66,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     },
   });
+  if (!session) throw new Response("Not found", { status: 404 });
 
   if (!(await canManageCycle(auth.user.sub, session.applicationCycleId, session.domainId))) return redirect("/");
 

@@ -124,7 +124,7 @@ export function ActivityTab({
   return (
     <section className="rounded-os-card border border-border bg-card">
       <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-        <h2 className="text-sm font-semibold text-foreground">Activity</h2>
+        <h2 className="text-base font-semibold text-foreground">Activity</h2>
         {canEdit && (
           <Button variant="ghost" onClick={() => setComposing((v) => !v)} aria-expanded={composing}>
             <Plus className="size-icon-sm" /> Add note

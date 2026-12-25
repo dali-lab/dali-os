@@ -333,7 +333,7 @@ export default function FilePage() {
             </div>
           )}
 
-          <SectionHeading title="Versions" className="mb-2 mt-6" />
+          <SectionHeading title="Version history" className="mb-2 mt-6" />
 
           {error && (
             <Notice tone="danger" className="mb-2">
