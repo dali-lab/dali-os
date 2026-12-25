@@ -108,7 +108,7 @@ export function RecordStartSheet({ rec, consent }: { rec: UseMeetingRecording; c
           disabled={blocked}
           className={buttonClasses("primary")}
         >
-          <Mic className="h-3.5 w-3.5" /> Start recording
+          <Mic className="size-icon-sm" /> Start recording
         </button>
       </div>
     </Modal>

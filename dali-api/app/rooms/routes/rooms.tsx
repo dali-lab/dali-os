@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 // General ▸ Rooms. Pick a day, see every DALI room's bookings and meetings side
 // by side on one day timeline, and book a free slot or open what's there. The
 // schedule is fetched client-side for the browser's local day (the same
@@ -461,7 +462,7 @@ function RoomColumn({
         />
       ))}
 
-      {items === null && <p className={cn(chrome.bodyText, "p-3")}>Loading…</p>}
+      {items === null && <div className="p-3"><SkeletonRows rows={3} label="Loading bookings" /></div>}
 
       {items?.map((item, index) => {
         const start = new Date(item.start).getTime();
@@ -513,7 +514,7 @@ function RoomColumn({
             >
               <span className="flex min-w-0 items-center gap-1">
                 <span className="min-w-0 truncate font-medium">{item.title}</span>
-                {item.recurring && <Repeat className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Repeats" />}
+                {item.recurring && <Repeat className="size-icon-sm shrink-0 text-muted-foreground" aria-label="Repeats" />}
               </span>
               {!short && (
                 <span className="block truncate text-xs text-muted-foreground">

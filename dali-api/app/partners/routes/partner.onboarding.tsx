@@ -5,7 +5,7 @@ import { prisma } from "~/lib/db.server";
 import { requirePartnerCandidate } from "~/partners/lib/partner-auth.server";
 import { findOrLinkPartnerContact } from "~/partners/lib/partner-auth.server";
 import { useOsShellRoot } from "~/lib/os-shell";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [
@@ -101,13 +101,13 @@ export default function PartnerOnboarding({ actionData }: Route.ComponentProps) 
             </div>
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={submitting}
-            className={buttonClasses("primary", "md", "mt-2 w-full")}
+            pending={submitting}
+            className="mt-2 w-full"
           >
-            {submitting ? "Saving…" : "Continue"}
-          </button>
+            Continue
+          </Button>
         </Form>
       </div>
     </div>

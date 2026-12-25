@@ -15,7 +15,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 // changes are required to the route's action handlers.
 
 import { useState, type ReactNode } from "react";
-import { Loader2, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 
@@ -116,14 +116,10 @@ export function EditableSection({
                   <Button
                     variant="primary"
                     onClick={() => void save()}
-                    disabled={busy}
+                    pending={busy}
                     aria-label="Save changes"
                   >
-                    {busy ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      "Save"
-                    )}
+                    Save
                   </Button>
                 </Tooltip>
               </>
@@ -135,7 +131,7 @@ export function EditableSection({
                   aria-label={`Edit ${title}`}
                   className={buttonClasses("secondary")}
                 >
-                  <Pencil className="w-3.5 h-3.5" />
+                  <Pencil className="size-icon-sm" />
                   Edit
                 </button>
               </Tooltip>

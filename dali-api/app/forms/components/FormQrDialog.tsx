@@ -56,7 +56,7 @@ export function FormQrDialog({
           aria-disabled={!dataUrl}
           className={buttonClasses("secondary", "md", "w-full")}
         >
-          <Download className="h-4 w-4" />
+          <Download className="size-icon" />
           Download QR code
         </a>
       </div>

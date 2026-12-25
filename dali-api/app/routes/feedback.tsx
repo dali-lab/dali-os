@@ -278,7 +278,7 @@ export default function FeedbackFeed() {
           }
           end={
             <Button onClick={composer.compose}>
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus className="size-icon" aria-hidden />
               New request
             </Button>
           }

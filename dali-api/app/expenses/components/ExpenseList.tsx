@@ -37,7 +37,7 @@ export function ExpenseList({
               )}
             >
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-os-well text-muted-foreground">
-                {r.noReceipt ? <FileText className="h-5 w-5" aria-hidden /> : <Receipt className="h-5 w-5" aria-hidden />}
+                {r.noReceipt ? <FileText className="size-icon-lg" aria-hidden /> : <Receipt className="size-icon-lg" aria-hidden />}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium text-foreground">{r.merchant ?? "Untitled expense"}</span>

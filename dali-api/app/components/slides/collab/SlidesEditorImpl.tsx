@@ -1,3 +1,4 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
 import "@blocknote/shadcn/style.css";
 import "~/components/doc/theme.css";
 import "./slide-editor.css";
@@ -97,8 +98,6 @@ function naturalSize(src: string): Promise<{ width: number; height: number } | n
     img.src = src;
   });
 }
-
-const SYNC_LABEL = { saved: "Saved", saving: "Saving", offline: "Offline, changes will sync" } as const;
 
 function usePageSaver(pageId: string) {
   const revalidator = useRevalidator();
@@ -550,24 +549,22 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
       <DeckDownloadItems pageId={pageId} />
       {editable && (
         <PageBarMenuItems>
-          <Menu.Item icon={<Upload className="h-3.5 w-3.5" />} disabled={pptx.busy} onSelect={pptx.pick}>
+          <Menu.Item icon={<Upload className="size-icon-sm" />} disabled={pptx.busy} onSelect={pptx.pick}>
             Import slides
           </Menu.Item>
-          <Menu.Item icon={<BookmarkPlus className="h-3.5 w-3.5" />} disabled={snap.slides.length === 0} onSelect={() => setSaving({ kind: "Deck", slides: snap.slides })}>
+          <Menu.Item icon={<BookmarkPlus className="size-icon-sm" />} disabled={snap.slides.length === 0} onSelect={() => setSaving({ kind: "Deck", slides: snap.slides })}>
             Save as template
           </Menu.Item>
-          <Menu.Item icon={<Search className="h-3.5 w-3.5" />} onSelect={() => find.show()}>
+          <Menu.Item icon={<Search className="size-icon-sm" />} onSelect={() => find.show()}>
             Find and replace
           </Menu.Item>
-          <Menu.Item icon={<Keyboard className="h-3.5 w-3.5" />} onSelect={() => setHelpOpen(true)}>
+          <Menu.Item icon={<Keyboard className="size-icon-sm" />} onSelect={() => setHelpOpen(true)}>
             Keyboard shortcuts
           </Menu.Item>
         </PageBarMenuItems>
       )}
       <PageBarPortal slot="status">
-        <div className="flex items-center gap-1 text-sm text-os-muted" aria-live="polite">
-          {SYNC_LABEL[syncState]}
-        </div>
+        <SaveStatus state={syncState} title={syncState === "offline" ? "Changes will sync when you reconnect." : undefined} />
       </PageBarPortal>
       <PageBarPortal slot="presence">
         <PresenceBar />
@@ -581,7 +578,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
             aria-label={commentsOpen ? "Hide comments" : "Show comments"}
             className={pageBarTextButton(commentsOpen)}
           >
-            <MessageSquare className="h-4 w-4" aria-hidden />
+            <MessageSquare className="size-icon" aria-hidden />
             <span className="hidden sm:inline">Comments</span>
           </button>
         )}

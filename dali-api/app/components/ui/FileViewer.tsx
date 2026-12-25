@@ -182,7 +182,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
             src={file.src}
             alt={file.title}
             draggable={false}
-            className={cn("max-h-full max-w-full select-none object-contain", !dragging && "transition-transform duration-100")}
+            className={cn("max-h-full max-w-full select-none object-contain", !dragging && "transition-transform")}
             style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` }}
           />
         )}

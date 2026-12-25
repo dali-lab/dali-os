@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { LayoutTemplate } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useId } from "react";
 import { Modal } from "~/components/Modal";
@@ -100,7 +101,7 @@ export function TemplatePicker({
         From template
       </h2>
       {loading && (
-        <p className="text-sm text-muted-foreground py-6 text-center">Loading templates…</p>
+        <SkeletonRows rows={4} label="Loading templates" />
       )}
       {error && (
         <p className="text-sm text-destructive py-2">{error}</p>
@@ -166,7 +167,7 @@ export function TemplateGroup({
               {t.iconEmoji ? (
                 <span className="text-base leading-none shrink-0">{t.iconEmoji}</span>
               ) : (
-                <LayoutTemplate className="w-4 h-4 text-muted-foreground shrink-0" />
+                <LayoutTemplate className="size-icon text-muted-foreground shrink-0" />
               )}
               <span className="text-sm font-medium text-foreground truncate">
                 {t.title || "Untitled template"}

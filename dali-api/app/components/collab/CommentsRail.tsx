@@ -339,7 +339,7 @@ export function CommentsRail({
                         onClick={() => remove(t.root.id)}
                         className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive touch:min-h-8 touch:px-2"
                       >
-                        <Trash2 className="h-3 w-3" /> Delete
+                        <Trash2 className="size-icon-sm" /> Delete
                       </button>
                     )}
                   </div>

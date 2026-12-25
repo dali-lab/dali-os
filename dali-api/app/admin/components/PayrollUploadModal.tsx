@@ -93,14 +93,14 @@ export function PayrollUploadModal({
           required
           label="Timesheet CSV"
           hint="Required"
-          icon={<FileSpreadsheet className="h-6 w-6 text-os-accent-ink" aria-hidden />}
+          icon={<FileSpreadsheet className="size-icon-xl text-os-accent-ink" aria-hidden />}
           className="mt-4"
         />
         <DropZone
           name="notes"
           label="Notes CSV"
           hint="Optional"
-          icon={<FileText className="h-5 w-5 text-muted-foreground" aria-hidden />}
+          icon={<FileText className="size-icon-lg text-muted-foreground" aria-hidden />}
           className="mt-3"
           compact
         />
@@ -121,9 +121,9 @@ export function PayrollUploadModal({
 
         <ModalFooter onCancel={onClose} cancelLabel={result?.ok ? "Close" : "Cancel"}>
           <Button variant="primary" type="submit"
-            disabled={submitting}
+            pending={submitting}
            >
-            {submitting ? "Uploading…" : "Upload"}
+            Upload
           </Button>
         </ModalFooter>
       </fetcher.Form>
@@ -141,7 +141,7 @@ function ImportSummary({ result }: { result: PayrollUploadResult }) {
   return (
     <div className="mt-4 rounded-os-item bg-popover px-3.5 py-3 text-xs text-foreground border border-border">
       <div className="flex items-center gap-1.5 font-semibold text-os-green">
-        <CheckCircle2 className="w-4 h-4" aria-hidden /> Import complete
+        <CheckCircle2 className="size-icon" aria-hidden /> Import complete
       </div>
       <ul className="mt-1.5 space-y-0.5 text-muted-foreground">
         <li>

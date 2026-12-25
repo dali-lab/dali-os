@@ -1,3 +1,5 @@
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { SaveBar } from "~/components/ui/SaveBar";
 import { PageTitle } from "~/components/PageTitle";
 import { useRef, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
@@ -285,7 +287,7 @@ function ChipList({
               onClick={() => setRows(rows.filter((_, j) => j !== i))}
               className="opacity-50 hover:opacity-100"
             >
-              <X className="w-3 h-3" />
+              <X className="size-icon-sm" />
             </button>
           )}
         </span>
@@ -300,7 +302,7 @@ function ChipList({
           aria-label={`Add ${label.toLowerCase()}`}
           className={buttonClasses("secondary", "sm")}
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="size-icon-sm" />
           {label}
         </button>
       )}
@@ -321,6 +323,7 @@ export default function ProjectPublicView() {
   } = data;
   const navigation = useNavigation();
   const saving = navigation.state !== "idle";
+  const cardForm = useFormDirty(s);
   const dialog = useDialog();
 
   // Seed the three default sections when nothing's been written yet — they're
@@ -355,7 +358,7 @@ export default function ProjectPublicView() {
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <PageTitle className="inline-flex items-center gap-2">
-            <Globe className="w-5 h-5 text-os-accent-ink" />
+            <Globe className="size-icon-lg text-os-accent-ink" />
             Public view
           </PageTitle>
           <p className="text-sm text-muted-foreground">
@@ -389,6 +392,8 @@ export default function ProjectPublicView() {
       <div className="flex flex-col xl:flex-row gap-6 items-start">
         <Form
           method="post"
+          key={cardForm.formKey}
+          ref={cardForm.formRef}
           className="flex flex-col w-full xl:w-[440px] xl:shrink-0 xl:sticky xl:top-6 xl:max-h-[calc(100vh-3rem)] xl:overflow-y-auto"
         >
           <input type="hidden" name="intent" value="showcase-card" />
@@ -429,7 +434,7 @@ export default function ProjectPublicView() {
               />
 
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Calendar className="w-4 h-4 shrink-0" />
+                <Calendar className="size-icon shrink-0" />
                 <TextInput
                   variant="quiet"
                   size="sm"
@@ -484,7 +489,7 @@ export default function ProjectPublicView() {
 
               {teamMembers.length > 0 && (
                 <div className="border-t border-border pt-3 flex items-center gap-2 text-sm text-muted-foreground">
-                  <Users className="w-4 h-4" />
+                  <Users className="size-icon" />
                   <span className="line-clamp-1">
                     {teamMembers.slice(0, 2).join(", ")}
                     {teamMembers.length > 2 && ` +${teamMembers.length - 2} more`}
@@ -523,18 +528,10 @@ export default function ProjectPublicView() {
           </div>
 
           {canEdit && (
-            <div className="flex items-center gap-2 pt-3">
-              <button
-                type="submit"
-                disabled={saving}
-                className={buttonClasses("primary")}
-              >
-                {saving ? "Saving…" : "Save card"}
-              </button>
-              <span className="text-xs text-muted-foreground">
-                The hero image saves on upload; everything else saves here.
-              </span>
-            </div>
+            <>
+              <p className="pt-3 text-xs text-muted-foreground">The hero image saves as soon as it uploads.</p>
+              <SaveBar className="mt-3" dirty={cardForm.dirty} saving={saving} onDiscard={cardForm.discard} />
+            </>
           )}
         </Form>
 

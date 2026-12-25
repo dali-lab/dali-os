@@ -250,7 +250,7 @@ export default function Currently() {
                   loading="lazy"
                   decoding="async"
                   style={{ aspectRatio: `${post.width} / ${post.height}` }}
-                  className="h-48 w-auto object-cover transition-transform duration-300 ease-out md:h-full"
+                  className="h-48 w-auto object-cover transition-transform duration-open md:h-full"
                 />
               </Link>
             ))}
@@ -339,7 +339,7 @@ function StatBand({ tiles }: { tiles: Tile[] }) {
             )}
             aria-hidden
           >
-            <t.icon className="h-5 w-5" />
+            <t.icon className="size-icon-lg" />
           </span>
           <span className="flex min-w-0 flex-col">
             <CountUp value={t.value} />
@@ -432,11 +432,11 @@ function SectionHeader({
       </div>
       <Link
         to={to}
-        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent-ink transition-colors duration-150 ease-out hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent-ink transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {cta}
         <ArrowRight
-          className="h-4 w-4 transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+         className="size-icon transition-transform motion-safe:group-hover:translate-x-0.5"
           aria-hidden
         />
       </Link>
@@ -464,7 +464,7 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
         <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {post.author}
           {post.date && <span className="font-normal normal-case tracking-normal">{post.date}</span>}
-          {post.isPublic && <Globe className="h-3.5 w-3.5" aria-label="Also on the DALI website" />}
+          {post.isPublic && <Globe className="size-icon-sm" aria-label="Also on the DALI website" />}
         </p>
       </div>
     </Link>

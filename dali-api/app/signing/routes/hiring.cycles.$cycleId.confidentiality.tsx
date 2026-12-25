@@ -105,7 +105,7 @@ export default function CycleConfidentialityPage() {
     return (
       <div className="max-w-3xl mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
-          <AlertTriangle className="w-6 h-6 text-os-amber" />
+          <AlertTriangle className="size-icon-xl text-os-amber" />
           <PageTitle>
             Confidentiality agreement unavailable
           </PageTitle>
@@ -129,7 +129,7 @@ export default function CycleConfidentialityPage() {
     return (
       <div className="max-w-3xl mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="w-6 h-6 text-os-green" />
+          <ShieldCheck className="size-icon-xl text-os-green" />
           <PageTitle>
             You have signed the confidentiality agreement
           </PageTitle>
@@ -156,7 +156,7 @@ export default function CycleConfidentialityPage() {
   return (
     <div className="max-w-3xl mx-auto py-10 space-y-6">
       <div className="flex items-center gap-3">
-        <ShieldCheck className="w-6 h-6 text-os-accent-ink" />
+        <ShieldCheck className="size-icon-xl text-os-accent-ink" />
         <PageTitle>
           Confidentiality agreement
         </PageTitle>

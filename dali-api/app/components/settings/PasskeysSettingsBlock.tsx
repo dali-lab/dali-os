@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Notice } from "~/components/ui/Notice";
 import { useCallback, useEffect, useState } from "react";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -180,15 +181,14 @@ export type PasskeysState = ReturnType<typeof usePasskeys>;
 
 export function AddPasskeyButton({ state }: { state: PasskeysState }) {
   return (
-    <button
-      type="button"
-      className={buttonClasses("secondary")}
+    <Button
+      variant="secondary"
       onClick={() => void state.addPasskey()}
-      disabled={state.busy}
+      pending={state.busy}
     >
-      <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
-      {state.busy ? "Waiting for device…" : "Passkey"}
-    </button>
+      <Plus className="size-icon" aria-hidden />
+      Passkey
+    </Button>
   );
 }
 
@@ -201,7 +201,7 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
         <Notice tone="danger">{error}</Notice>
       )}
       <ul className={settingsList}>
-        {passkeys === null && <SettingsEmptyRow>Loading…</SettingsEmptyRow>}
+        {passkeys === null && <li className="px-4"><SkeletonRows rows={1} label="Loading passkeys" /></li>}
         {passkeys?.length === 0 && (
           <SettingsEmptyRow>No passkeys yet.</SettingsEmptyRow>
         )}
@@ -211,7 +211,7 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
           return (
             <li key={pk.id} className="flex items-center gap-4 px-6 py-4">
               <SettingsIconTile>
-                <KeyRound className="h-4 w-4" />
+                <KeyRound className="size-icon" />
               </SettingsIconTile>
               <div className="min-w-0 flex-1">
                 {editing ? (

@@ -74,7 +74,7 @@ export function NoteRecordButton({
       {dockHidden && recorder && recorder.phase !== "recording" && (
         <Tooltip content="Show recorder">
           <button type="button" onClick={onShowDock} aria-label="Show recorder" className={PAGE_BAR_BUTTON}>
-            <Mic className="h-[18px] w-[18px]" aria-hidden />
+            <Mic className="size-icon-lg" aria-hidden />
           </button>
         </Tooltip>
       )}
@@ -108,7 +108,7 @@ export function NoteAttendanceButton({
             : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
         )}
       >
-        <UserCheck className="h-[18px] w-[18px]" aria-hidden />
+        <UserCheck className="size-icon-lg" aria-hidden />
         <span className="tabular-nums">{count.here} of {count.of}</span>
       </button>
     </Tooltip>

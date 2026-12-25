@@ -25,8 +25,8 @@ export function LoadMore({ hasMore, onLoadMore, loading, failed, shown, total, c
         </p>
       )}
       {failed && <p className="text-xs text-os-muted">Couldn't load more. Try again.</p>}
-      <Button variant="secondary" onClick={() => void onLoadMore()} disabled={loading}>
-        {loading ? "Loading…" : "Load more"}
+      <Button variant="secondary" onClick={() => void onLoadMore()} pending={loading}>
+        Load more
       </Button>
     </div>
   );
@@ -52,7 +52,7 @@ export function PagerLinks({
       {page > 1 ? (
         <Tooltip content="Previous">
           <Link to={hrefFor(page - 1)} prefetch="render" aria-label="Previous" className={pageLinkClass}>
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="size-icon" />
           </Link>
         </Tooltip>
       ) : (
@@ -61,7 +61,7 @@ export function PagerLinks({
       {hasNext ? (
         <Tooltip content="Next">
           <Link to={hrefFor(page + 1)} prefetch="render" aria-label="Next" className={pageLinkClass}>
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="size-icon" />
           </Link>
         </Tooltip>
       ) : (
@@ -88,13 +88,13 @@ export function PagerButtons({
   return (
     <nav className="flex items-center justify-between" aria-label={label}>
       <button type="button" aria-label="Previous" disabled={page <= 1} onClick={() => onPage(page - 1)} className={buttonClass}>
-        <ChevronLeft className="h-4 w-4" />
+        <ChevronLeft className="size-icon" />
       </button>
       <span className="text-xs text-os-muted">
         Page {page} of {pageCount}
       </span>
       <button type="button" aria-label="Next" disabled={page >= pageCount} onClick={() => onPage(page + 1)} className={buttonClass}>
-        <ChevronRight className="h-4 w-4" />
+        <ChevronRight className="size-icon" />
       </button>
     </nav>
   );

@@ -20,7 +20,7 @@ export function RangeSegmented({ value, customLabel }: { value: InsightsRangeKey
           aria-label={`Clear range ${customLabel}`}
         >
           {customLabel}
-          <X className="h-3 w-3 text-os-muted" />
+          <X className="size-icon-sm text-os-muted" />
         </button>
       )}
       <Segmented<InsightsRangeKey>

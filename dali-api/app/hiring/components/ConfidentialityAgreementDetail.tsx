@@ -81,7 +81,7 @@ export function ConfidentialityAgreementDetail() {
                   className="text-muted-foreground/70 hover:text-foreground"
                   aria-label="Rename agreement"
                 >
-                  <Pencil className="w-4 h-4" />
+                  <Pencil className="size-icon" />
                 </button>
               )}
             </div>
@@ -98,7 +98,7 @@ export function ConfidentialityAgreementDetail() {
             onClick={handleStartCreate}
             className={buttonClasses("primary")}
           >
-            <Plus className="w-4 h-4 mr-2" />
+            <Plus className="size-icon mr-2" />
             New Version
           </button>
         )}
@@ -133,12 +133,12 @@ export function ConfidentialityAgreementDetail() {
                 <div className="flex items-center justify-between">
                   <span className="font-medium">v{v.versionNumber}</span>
                   <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
+                    <Clock className="size-icon-sm" />
                     {formatDateTime(v.createdAt, tz)}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1 truncate">
-                  <UserIcon className="w-3 h-3 shrink-0" />
+                  <UserIcon className="size-icon-sm shrink-0" />
                   {v.createdBy ? fullName(v.createdBy) || UNKNOWN_LABEL : UNKNOWN_LABEL}
                 </p>
               </button>

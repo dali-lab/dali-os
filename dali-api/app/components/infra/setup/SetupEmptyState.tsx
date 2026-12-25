@@ -48,7 +48,7 @@ export function SetupEmptyState({
         {PARTS.map(({ icon: Icon, title, text }) => (
           <li key={title} className="flex items-start gap-3 border-b border-border px-4 py-3 last:border-b-0">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted">
-              <Icon aria-hidden className="h-4 w-4 text-muted-foreground" />
+              <Icon aria-hidden className="size-icon text-muted-foreground" />
             </span>
             <div className="flex flex-col">
               <span className="text-sm font-semibold text-foreground">{title}</span>

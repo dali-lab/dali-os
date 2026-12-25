@@ -53,7 +53,7 @@ export function PartnerDocumentView({
                   aria-label="Version history"
                   className={buttonClasses("secondary", "sm", "ml-auto")}
                 >
-                  <History className="h-3.5 w-3.5" /> History
+                  <History className="size-icon-sm" /> History
                 </button>
               </div>
               <DocEditor

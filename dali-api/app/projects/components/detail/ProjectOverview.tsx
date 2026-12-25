@@ -108,7 +108,7 @@ function About({
             const Icon = CHIP_ICONS[chip.kind];
             const body = (
               <>
-                <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                <Icon className="size-icon-sm text-muted-foreground" aria-hidden />
                 {chip.label}
               </>
             );
@@ -136,7 +136,7 @@ function About({
                 onClick={onAddLink}
                 className={`${CHIP} border-dashed text-muted-foreground transition-colors hover:text-foreground`}
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
+                <Plus className="size-icon-sm" aria-hidden />
                 Add link
               </button>
             </li>
@@ -485,7 +485,7 @@ export function ProjectOverview({
             aria-expanded={showMore}
             className="flex items-center gap-1.5 self-start text-sm font-medium text-muted-foreground transition-colors hover:text-foreground touch:min-h-[40px]"
           >
-            {showMore ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            {showMore ? <ChevronDown className="size-icon" /> : <ChevronRight className="size-icon" />}
             Project details
           </button>
           {showMore && (

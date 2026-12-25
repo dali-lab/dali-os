@@ -238,7 +238,7 @@ export function ProjectImageBanner({
               onClick={() => fileRef.current?.click()}
               className="inline-flex items-center gap-1.5 rounded-md bg-[var(--os-on-art-chip)] hover:bg-[var(--os-on-art-chip-hover)] text-[var(--os-on-art-ink)] text-xs font-medium px-2.5 py-1.5 opacity-90 transition-colors"
             >
-              <Camera className="w-4 h-4" />
+              <Camera className="size-icon" />
               {previewUrl ? "Replace image" : "Upload image"}
             </button>
             {previewUrl && (
@@ -248,7 +248,7 @@ export function ProjectImageBanner({
                 aria-label="Remove project image"
                 className="inline-flex items-center gap-1.5 rounded-md bg-[var(--os-on-art-chip)] hover:bg-[var(--os-on-art-chip-hover)] text-[var(--os-on-art-ink)] text-xs font-medium px-2.5 py-1.5 opacity-90 transition-colors"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="size-icon" />
                 Remove
               </button>
             )}

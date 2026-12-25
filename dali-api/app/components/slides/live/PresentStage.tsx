@@ -105,7 +105,7 @@ export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, is
           typeof document !== "undefined" &&
           document.fullscreenEnabled && (
             <Button variant="ghost" size="sm" onClick={fullscreen} aria-label="Full screen">
-              <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+              <Maximize2 className="size-icon-sm" aria-hidden />
               Full screen
             </Button>
           )

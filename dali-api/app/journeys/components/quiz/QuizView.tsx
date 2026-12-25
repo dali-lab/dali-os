@@ -42,11 +42,11 @@ export function QuizView({
     result.passed ? (
       <button type="button" onClick={onContinue} className={buttonClasses("primary")}>
         {continueLabel}
-        <ArrowRight className="h-4 w-4" aria-hidden />
+        <ArrowRight className="size-icon" aria-hidden />
       </button>
     ) : (
       <button type="button" onClick={handleRetry} className={buttonClasses("primary")}>
-        <RotateCcw className="h-4 w-4" aria-hidden />
+        <RotateCcw className="size-icon" aria-hidden />
         Try again
       </button>
     )
@@ -62,7 +62,7 @@ export function QuizView({
         {quiz.intro && <p className="mt-3 max-w-2xl leading-7 text-muted-foreground">{quiz.intro}</p>}
         {alreadyPassed && !result && (
           <p className="mt-5 flex items-center gap-2 text-sm text-os-green">
-            <CheckCircle2 className="h-4 w-4" aria-hidden />
+            <CheckCircle2 className="size-icon" aria-hidden />
             You've already passed this quiz. Retake it any time.
           </p>
         )}

@@ -99,7 +99,7 @@ function ReferralRow({ row }: { row: ReferralListRow }) {
     <tr>
       <td>
         <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-          <Icon className="h-3.5 w-3.5" />
+          <Icon className="size-icon-sm" />
           {REFERRAL_TIER_LABEL[row.tier]}
           <span className="text-muted-foreground">
             · ${REFERRAL_TIER_PAYOUT_USD[row.tier]}
@@ -133,7 +133,7 @@ function ReferralRow({ row }: { row: ReferralListRow }) {
             row.status === "Sent" ? "text-os-amber" : "text-foreground",
           )}
         >
-          {row.status !== "Sent" && <Check className="h-3 w-3" />}
+          {row.status !== "Sent" && <Check className="size-icon-sm" />}
           {REFERRAL_STATUS_LABEL[row.status]}
         </span>
       </td>

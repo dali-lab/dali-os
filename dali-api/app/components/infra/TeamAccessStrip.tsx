@@ -58,7 +58,7 @@ function FlyRow({ a }: { a: FlyAccess }) {
         )}
         {a.missing.length > 0 && (
           <a href={`https://fly.io/dashboard/${encodeURIComponent(a.orgSlug)}/members`} target="_blank" rel="noreferrer" className={buttonClasses("primary")}>
-            Invite in Fly <ExternalLink className="h-3 w-3" aria-hidden />
+            Invite in Fly <ExternalLink className="size-icon-sm" aria-hidden />
           </a>
         )}
       </span>
@@ -89,7 +89,7 @@ function VaultRow({ a, groupUrl, onManage, projectId }: { a: VaultAccess; groupU
             <>
               {" · "}
               <a href={groupUrl} target="_blank" rel="noreferrer" className={`${ext} text-os-accent-ink hover:underline`}>
-                Open in Vaultwarden <ExternalLink className="h-3 w-3" aria-hidden />
+                Open in Vaultwarden <ExternalLink className="size-icon-sm" aria-hidden />
               </a>
             </>
           )}

@@ -1,3 +1,4 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import { Cloud, Eye, EyeOff, Trash2, Upload } from "lucide-react";
@@ -67,12 +68,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-const SYNC_LABEL: Record<DocSyncState, string> = {
-  saving: "Saving",
-  saved: "Saved",
-  offline: "Offline",
-};
-
 export default function ResourcesPage() {
   const { page, docIds, canEdit, aiEnabled, collabToken, currentUserId, userName } =
     useLoaderData<typeof loader>();
@@ -109,7 +104,7 @@ export default function ResourcesPage() {
     ? [
         ...(preview
           ? []
-          : [{ kind: "custom" as const, key: "sync", label: SYNC_LABEL[sync], icon: Cloud, render: () => <span className="px-2 text-sm text-muted-foreground">{SYNC_LABEL[sync]}</span> }]),
+          : [{ kind: "custom" as const, key: "sync", label: "Save status", icon: Cloud, render: () => <SaveStatus state={sync} className="px-2" /> }]),
         {
           key: "preview",
           label: preview ? "Back to editing" : "Preview",

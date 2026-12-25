@@ -229,7 +229,7 @@ export function ModalHeader({
             aria-label={closeLabel}
             className="os-icon-btn"
           >
-            <X className="w-5 h-5" aria-hidden />
+            <X className="size-icon-lg" aria-hidden />
           </button>
         )}
       </div>

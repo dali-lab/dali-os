@@ -1,3 +1,4 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { useState, useEffect, useRef } from 'react'
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
@@ -30,7 +31,6 @@ import { safeParseJsonString } from '~/forms/lib/forms-data'
 import type { Route } from './+types/reviewer.application.$id'
 import { ApplicationViewer } from '~/hiring/components/ApplicationViewer'
 import { loadContinuedInterestView } from '~/hiring/lib/continued-interest.server'
-import { SaveStatusIndicator } from '~/hiring/components/SaveStatusIndicator'
 import { DocEditor } from '~/components/doc'
 import { PresenceProvider } from '~/components/collab/PresenceProvider'
 import { PresenceBar } from '~/components/collab/PresenceBar'
@@ -534,7 +534,10 @@ export default function ReviewerApplicationReview() {
             <div className="px-6 pt-5 flex items-center justify-between gap-3">
               <h2 className={sectionTitle}>Your review</h2>
               {!isSubmitted && (
-                <SaveStatusIndicator saving={isSaving} lastSaved={lastSaved} />
+                <SaveStatus
+                  state={isSaving ? 'saving' : lastSaved ? 'saved' : 'idle'}
+                  title={lastSaved ? `Saved at ${lastSaved.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : undefined}
+                />
               )}
             </div>
             <div className="px-6 pb-6 pt-4 space-y-6">
@@ -685,7 +688,7 @@ export default function ReviewerApplicationReview() {
                 ) : (
                   <div className="space-y-2">
                     <div className="flex items-center justify-center gap-2 py-3 rounded-os-item bg-os-well">
-                      <Check className="w-4 h-4 text-os-accent-ink" />
+                      <Check className="size-icon text-os-accent-ink" />
                       <span className="text-sm font-medium text-foreground">Review submitted</span>
                     </div>
                     <button
@@ -710,7 +713,7 @@ export default function ReviewerApplicationReview() {
             aria-label="Scoring guide"
             className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${showRubric ? 'bg-os-accent text-os-on-accent' : 'bg-card text-os-accent-ink hover:bg-muted'}`}
           >
-            {showRubric ? <X className="w-6 h-6" /> : <HelpCircle className="w-6 h-6" />}
+            {showRubric ? <X className="size-icon-xl" /> : <HelpCircle className="size-icon-xl" />}
           </button>
         </Tooltip>
       </div>

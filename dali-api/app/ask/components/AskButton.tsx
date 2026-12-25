@@ -19,7 +19,7 @@ export function AskButton() {
   return (
     <Tooltip content={`Ask DALI · ${ASK_SHORTCUT}`}>
       <button type="button" onClick={toggle} aria-pressed={isOpen} className={cn(pageBarTextButton(isOpen), PAGE_BAR_ICON_ON_PHONE)}>
-        <Sparkles className="h-4 w-4" aria-hidden />
+        <Sparkles className="size-icon" aria-hidden />
         <span className="max-md:sr-only">Ask</span>
       </button>
     </Tooltip>

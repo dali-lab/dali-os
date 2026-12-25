@@ -74,7 +74,7 @@ export function CalendarSettingsModal({
           Calendar settings
         </h2>
         <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
-          <X className="h-5 w-5" aria-hidden />
+          <X className="size-icon-lg" aria-hidden />
         </button>
       </div>
 
@@ -100,7 +100,7 @@ export function CalendarSettingsModal({
                     : "text-foreground/80 hover:bg-muted",
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                <Icon className="size-icon shrink-0" aria-hidden />
                 <span className="truncate">{s.label}</span>
               </button>
             );

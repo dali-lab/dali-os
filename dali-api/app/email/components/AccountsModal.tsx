@@ -134,7 +134,7 @@ export function AccountsModal({
                 to="/admin/messaging/senders#inbox-categories"
                 className="ml-auto inline-flex items-center gap-1 text-xs text-os-muted hover:text-foreground"
               >
-                <Settings2 className="h-3.5 w-3.5" />
+                <Settings2 className="size-icon-sm" />
                 Manage categories
               </Link>
             )}

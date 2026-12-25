@@ -113,7 +113,7 @@ export function Segmented<T extends string>({
       {track && thumb && (
         <span
           aria-hidden
-          className={cn("absolute bottom-[2px] left-0 top-[2px] rounded-md", THUMB, "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none")}
+          className={cn("absolute bottom-[2px] left-0 top-[2px] rounded-md", THUMB, "transition-[transform,width] duration-open motion-reduce:transition-none")}
           style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
         />
       )}
@@ -156,7 +156,7 @@ export function Segmented<T extends string>({
                 ),
             )}
           >
-            {o.icon && <o.icon className={cn("shrink-0", o.tone ? "h-3 w-3" : "h-3.5 w-3.5", !iconOnly && (o.tone ? "mr-0.5" : "mr-1.5"))} aria-hidden />}
+            {o.icon && <o.icon className={cn("shrink-0", o.tone ? "size-icon-sm" : "size-icon-sm", !iconOnly && (o.tone ? "mr-0.5" : "mr-1.5"))} aria-hidden />}
             {!iconOnly && o.label}
             {o.count != null && <span className="ml-1.5 tabular-nums opacity-60">{o.count}</span>}
           </button>

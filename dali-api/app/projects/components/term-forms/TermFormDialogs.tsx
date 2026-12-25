@@ -178,8 +178,8 @@ export function RemindDialog({ slot, termId, formName, closesAt, published, last
         <Button variant="ghost" onClick={onClose} disabled={pending}>
           Cancel
         </Button>
-        <Button onClick={() => void send()} disabled={pending || block !== null || message.trim() === ""}>
-          {pending ? "Sending…" : "Send reminder"}
+        <Button pending={pending} onClick={() => void send()} disabled={pending || block !== null || message.trim() === ""}>
+          Send reminder
         </Button>
       </div>
     </Modal>

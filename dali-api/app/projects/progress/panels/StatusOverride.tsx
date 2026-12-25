@@ -35,7 +35,7 @@ export function StatusOverride({
               className="inline-flex h-8 items-center gap-2 self-start rounded-lg border border-border bg-os-field px-2.5 text-sm text-foreground hover:bg-muted/40"
             >
               <StatusChipLabel status={effective} />
-              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              <ChevronDown className="size-icon-sm text-muted-foreground" aria-hidden />
             </button>
           }
         >

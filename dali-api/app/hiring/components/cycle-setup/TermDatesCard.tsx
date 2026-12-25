@@ -1,8 +1,8 @@
+import { SaveBar } from "~/components/ui/SaveBar";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import { InfoTip, MultiSelect, Select } from "~/components/ui/floating";
 import { DateField } from "~/components/ui/DateField";
-import { buttonClasses } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import { termFilterOrder, type TermOption } from "~/lib/terms.shared";
 import {
@@ -62,7 +62,6 @@ export function TermDatesCard({
   const [waitlistBy, setWaitlistBy] = useState(toYmd(waitlistRespondBy));
   // The open date is fixed once applications have opened.
   const openLocked = cycleStatus !== "Draft";
-  // One row height for the term dropdown, the date fields (h-9) and Save.
 
   // Eligibility follows the term picked ABOVE, not the saved one, so moving the
   // cycle's term immediately narrows what can be offered. The server re-floors
@@ -77,6 +76,25 @@ export function TermDatesCard({
     startTermCandidates,
     floorSortKey,
   );
+
+  const saved = {
+    term: termId ?? "",
+    open: toYmd(openDate),
+    close: toYmd(closeDate),
+    offerBy: toYmd(offerRespondBy),
+    waitlistBy: toYmd(waitlistRespondBy),
+  };
+  const dirty =
+    JSON.stringify({ term, open, close, offerBy, waitlistBy }) !== JSON.stringify(saved) ||
+    [...chosenStartTerms].sort().join() !== [...startTermIds].sort().join();
+  const discard = () => {
+    setTerm(saved.term);
+    setOpen(saved.open);
+    setClose(saved.close);
+    setStartTerms(startTermIds);
+    setOfferBy(saved.offerBy);
+    setWaitlistBy(saved.waitlistBy);
+  };
 
   return (
     <fetcher.Form method="post" className={cn(panel, panelPad, "flex flex-col gap-4")}>
@@ -122,9 +140,6 @@ export function TermDatesCard({
             buttonClassName="w-full"
           />
         </div>
-        <button type="submit" disabled={fetcher.state !== "idle"} className={buttonClasses("primary", "md")}>
-          {fetcher.state !== "idle" ? "Saving…" : "Save"}
-        </button>
       </div>
       <p className="text-xs text-muted-foreground">Applications stop at 11:59 PM Eastern on the close date.</p>
 
@@ -194,6 +209,7 @@ export function TermDatesCard({
           </p>
         </div>
       )}
+      <SaveBar className="-mx-5 -mb-5 rounded-b-os-card" dirty={dirty} saving={fetcher.state !== "idle"} onDiscard={discard} />
     </fetcher.Form>
   );
 }

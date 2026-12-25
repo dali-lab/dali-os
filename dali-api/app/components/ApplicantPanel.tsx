@@ -47,7 +47,7 @@ export function ApplicantPanel({
         >
           <div className="min-w-0">{heading}</div>
           <ChevronDown
-            className={cn("mt-1 h-5 w-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+            className={cn("mt-1 size-icon-lg shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
             aria-hidden
           />
         </button>

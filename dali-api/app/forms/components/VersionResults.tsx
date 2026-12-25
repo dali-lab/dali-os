@@ -88,8 +88,8 @@ function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDele
     >
       <input type="hidden" name="intent" value="delete-form-response" />
       <input type="hidden" name="submissionId" value={response.id} />
-      <Button type="submit" variant="secondary" tone="danger" disabled={fetcher.state !== "idle"}>
-        {fetcher.state !== "idle" ? "Deleting…" : "Delete response"}
+      <Button type="submit" variant="secondary" tone="danger" pending={fetcher.state !== "idle"}>
+        Delete response
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </fetcher.Form>

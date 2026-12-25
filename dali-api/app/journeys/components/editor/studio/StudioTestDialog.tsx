@@ -42,7 +42,7 @@ function TestSession({ studio, onClose }: { studio: StudioLab; onClose: () => vo
       extraAction={
         status === "submitted" ? (
           <button type="button" onClick={() => setStatus("approved")} className={buttonClasses("secondary")}>
-            <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+            <GraduationCap className="size-icon-sm" aria-hidden />
             Simulate approval
           </button>
         ) : undefined

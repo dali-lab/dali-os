@@ -58,9 +58,9 @@ export function JourneyProgressTab({ data }: { data: ManageOfferingLoaderData })
                       <Tooltip content={`${m.title}: ${cell.detail}`}>
                         <span>
                           {cell.state === "done" ? (
-                            <Check className="mx-auto h-4 w-4 text-os-green" />
+                            <Check className="mx-auto size-icon text-os-green" />
                           ) : cell.state === "in-progress" ? (
-                            <CircleDot className="mx-auto h-4 w-4 text-os-amber" />
+                            <CircleDot className="mx-auto size-icon text-os-amber" />
                           ) : (
                             <span className="text-muted-foreground/50">·</span>
                           )}

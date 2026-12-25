@@ -88,7 +88,7 @@ export function InvoicesPanel({
         <h2 className={os.sectionTitle}>Invoices</h2>
         {canEdit && !adding && (
           <button type="button" onClick={() => setAdding(true)} className={buttonClasses("secondary", "sm")}>
-            <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add invoice
           </button>
         )}

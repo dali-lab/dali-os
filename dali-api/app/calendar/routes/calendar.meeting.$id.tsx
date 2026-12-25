@@ -514,7 +514,7 @@ export function ProposedTimesCard({ meetingId, proposals }: { meetingId: string;
   return (
     <section className={cn(card, "flex flex-col gap-5 p-6")}>
       <h2 className={cn(sectionTitle, "flex items-center gap-2")}>
-        <Clock className="h-5 w-5 text-muted-foreground" /> Proposed times
+        <Clock className="size-icon-lg text-muted-foreground" /> Proposed times
       </h2>
       <ul className="flex flex-col gap-4">
         {proposals.map((p) => (
@@ -699,8 +699,8 @@ function MeetingProjectModal({
         {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
       </div>
       <ModalFooter onCancel={onClose}>
-        <Button variant="primary" type="button" disabled={!canSubmit} onClick={submit}>
-          {submitting ? "Saving…" : "Save"}
+        <Button pending={submitting} variant="primary" type="button" disabled={!canSubmit} onClick={submit}>
+          Save
         </Button>
       </ModalFooter>
     </Modal>
@@ -850,12 +850,12 @@ export default function CalendarMeetingPage() {
         <div className="flex flex-wrap items-center gap-3">
           {d.meetingUrl && (
             <a href={d.meetingUrl} target="_blank" rel="noreferrer" className={buttonClasses("primary")}>
-              <Video className="h-4 w-4" /> Join Google Meet
+              <Video className="size-icon" /> Join Google Meet
             </a>
           )}
           {d.notePageId ? (
             <Link to={`/documents/${d.notePageId}`} className={actionBtnClass}>
-              <FileText className="h-4 w-4" /> Open meeting note
+              <FileText className="size-icon" /> Open meeting note
             </Link>
           ) : d.canOpenNote ? (
             <OpenMeetingNoteButton
@@ -883,12 +883,12 @@ export default function CalendarMeetingPage() {
           )}
           {d.notePageId && d.doneRecordingId && (
             <Link to={`/documents/${d.notePageId}?transcript=${d.doneRecordingId}`} className={actionBtnClass}>
-              <FileText className="h-4 w-4" /> Transcript
+              <FileText className="size-icon" /> Transcript
             </Link>
           )}
           {d.whiteboardPageId ? (
             <Link to={`/whiteboard/${d.whiteboardPageId}`} className={actionBtnClass}>
-              <Shapes className="h-4 w-4" /> Open whiteboard
+              <Shapes className="size-icon" /> Open whiteboard
             </Link>
           ) : (
             d.canAddWhiteboard && (
@@ -903,7 +903,7 @@ export default function CalendarMeetingPage() {
           )}
           {d.canSetProject && !d.projectId && (
             <button type="button" onClick={() => setProjectOpen(true)} className={actionBtnClass}>
-              <Plus className="h-4 w-4" /> Add a project
+              <Plus className="size-icon" /> Add a project
             </button>
           )}
           {d.canInvite &&
@@ -911,13 +911,13 @@ export default function CalendarMeetingPage() {
               <Tooltip content={d.editLockedReason}>
                 <span className="inline-flex">
                   <button type="button" disabled className={actionBtnClass}>
-                    <Pencil className="h-4 w-4" /> Edit event
+                    <Pencil className="size-icon" /> Edit event
                   </button>
                 </span>
               </Tooltip>
             ) : (
               <button type="button" onClick={() => setEditing(true)} className={actionBtnClass}>
-                <Pencil className="h-4 w-4" /> Edit event
+                <Pencil className="size-icon" /> Edit event
               </button>
             ))}
         </div>
@@ -932,7 +932,7 @@ export default function CalendarMeetingPage() {
               title={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
               className="text-muted-foreground hover:text-foreground"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="size-icon" />
             </Link>
           )}
           <span>{when}</span>
@@ -943,14 +943,14 @@ export default function CalendarMeetingPage() {
               title={`Next: ${formatWhen(d.nextOccurrence.when)}`}
               className="text-muted-foreground hover:text-foreground"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="size-icon" />
             </Link>
           )}
         </Fact>
         {d.organizerName && <Fact label="Organizer">{d.organizerName}</Fact>}
         {d.location && (
           <Fact label="Location">
-            <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <MapPin className="size-icon shrink-0 text-muted-foreground" />
             <span className="truncate">{d.location}</span>
           </Fact>
         )}
@@ -1027,7 +1027,7 @@ export default function CalendarMeetingPage() {
       <section className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className={cn(sectionTitle, "flex items-center gap-2.5 text-2xl")}>
-            <Users className="h-6 w-6 text-os-accent-ink" /> Attendance
+            <Users className="size-icon-xl text-os-accent-ink" /> Attendance
           </h2>
           <div className="flex flex-wrap items-center gap-3">
             {ipadScan?.on && <Pill dot="done">Scanning on iPads</Pill>}
@@ -1038,7 +1038,7 @@ export default function CalendarMeetingPage() {
                 disabled={ipadFetcher.state === "submitting"}
                 className={cn(actionBtnClass, "disabled:opacity-50")}
               >
-                <Tablet className="h-4 w-4" />
+                <Tablet className="size-icon" />
                 {ipadScan.on
                   ? "Stop attendance tracking from iPad"
                   : ipadScan.busyWith
@@ -1053,7 +1053,7 @@ export default function CalendarMeetingPage() {
                 disabled={selfCheckInFetcher.state !== "idle"}
                 className={cn(actionBtnClass, "disabled:opacity-50")}
               >
-                <QrCode className="h-4 w-4" />
+                <QrCode className="size-icon" />
                 {selfCheckInFetcher.state !== "idle" ? "Turning off…" : "Turn off self check-in"}
               </button>
             )}
@@ -1065,7 +1065,7 @@ export default function CalendarMeetingPage() {
                   disabled={selfCheckInFetcher.state !== "idle"}
                   className={cn(actionBtnClass, "disabled:opacity-50")}
                 >
-                  <QrCode className="h-4 w-4" />
+                  <QrCode className="size-icon" />
                   {selfCheckInFetcher.state !== "idle" ? "Turning on…" : "Turn on self check-in"}
                 </button>
               </selfCheckInFetcher.Form>
@@ -1128,7 +1128,7 @@ export default function CalendarMeetingPage() {
                   <AttendeeScanner meetingId={d.meetingId} occurrenceStart={d.occurrenceStart} onMarked={att.markScanned} />
                 )}
                 <button type="button" onClick={() => setScanning((v) => !v)} className={cn(actionBtnClass, "self-start")}>
-                  <ScanLine className="h-4 w-4" />
+                  <ScanLine className="size-icon" />
                   {scanning ? "Stop scanning" : "Scan passes"}
                 </button>
               </div>

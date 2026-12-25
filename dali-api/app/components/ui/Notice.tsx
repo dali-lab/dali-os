@@ -44,12 +44,12 @@ export function Notice({
         className,
       )}
     >
-      <Icon className={cn("h-4 w-4 shrink-0", TONE[tone].ink)} aria-hidden />
+      <Icon className={cn("size-icon shrink-0", TONE[tone].ink)} aria-hidden />
       <div className="min-w-0 flex-1">{children}</div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
       {onClose && (
         <button type="button" onClick={onClose} aria-label="Dismiss" className="os-icon-btn -mr-2 shrink-0">
-          <X className="h-4 w-4" aria-hidden />
+          <X className="size-icon" aria-hidden />
         </button>
       )}
     </div>

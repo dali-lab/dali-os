@@ -18,29 +18,9 @@ import {
 } from "react";
 import { useSubmit } from "react-router";
 import { RotateCcw } from "lucide-react";
+import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
 import { useDialog } from "~/components/ui/dialog";
 import { PageBarMenuItems, PageBarPortal, PageBarTitle } from "~/components/shell/page-bar-slot";
-
-// ─── Save-state indicator ────────────────────────────────────────────────────
-
-export type SaveState = "idle" | "saving" | "saved" | "error";
-
-function SaveStateBadge({ state }: { state: SaveState }) {
-  if (state === "idle") return null;
-  const label =
-    state === "saving" ? "Saving…"
-    : state === "saved" ? "Autosaved"
-    : "Save error";
-  const cls =
-    state === "saving" ? "text-muted-foreground"
-    : state === "saved" ? "text-os-green"
-    : "text-destructive";
-  return (
-    <span className={`text-xs font-medium ${cls} transition-colors`}>
-      {label}
-    </span>
-  );
-}
 
 // ─── Rename ──────────────────────────────────────────────────────────────────
 
@@ -98,7 +78,7 @@ export function RestoreVersionButton({
       title="Restore this version into the working draft"
       className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-os-accent-ink disabled:opacity-40"
     >
-      <RotateCcw className="w-3 h-3" />
+      <RotateCcw className="size-icon-sm" />
       Restore
     </button>
   );
@@ -172,7 +152,7 @@ export function ManagedEditorShell({
         <PageBarPortal slot="status">
           <span className="flex items-center gap-2 text-sm text-os-muted">
             {status}
-            {saveState && <SaveStateBadge state={saveState} />}
+            {saveState && <SaveStatus state={saveState} />}
           </span>
         </PageBarPortal>
       )}

@@ -138,7 +138,7 @@ export function AdminSignatureButton({ editor }: { editor: DocEditorInstance | n
           variant="rich"
         >
           <Button variant="secondary" size="sm" disabled={!editor}>
-            <PenLine className="w-3 h-3" /> Supervisor signature
+            <PenLine className="size-icon-sm" /> Supervisor signature
           </Button>
         </Tooltip>
       }
@@ -205,7 +205,7 @@ function SigningInsertControls({
             <Tooltip content="Insert a field the mentee fills when they countersign, after their mentor signs.">
               <Button variant="secondary" size="sm" disabled={!editor}>
                 + Mentee field
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="size-icon-sm" />
               </Button>
             </Tooltip>
           }
@@ -228,7 +228,7 @@ function SigningInsertControls({
           <Tooltip content="Insert a {{variable}} that resolves at sign time, such as {{term}}, {{name}} or {{today}}.">
             <Button variant="secondary" size="sm" disabled={!editor}>
               + Variable
-              <ChevronDown className="w-3 h-3" />
+              <ChevronDown className="size-icon-sm" />
             </Button>
           </Tooltip>
         }
@@ -349,26 +349,26 @@ export function SigningDocumentDetail() {
                 <div className="flex items-center gap-1.5">
                   {inForceVersionIds.has(v.id) && (
                     <span className="text-xs text-os-accent-ink font-medium inline-flex items-center gap-1">
-                      <Zap className="w-3 h-3" /> In force
+                      <Zap className="size-icon-sm" /> In force
                     </span>
                   )}
                   {v.publishedAt ? (
                     <span className="text-xs text-os-green inline-flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" /> published
+                      <CheckCircle2 className="size-icon-sm" /> published
                     </span>
                   ) : (
                     <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                      <Circle className="w-3 h-3" /> draft
+                      <Circle className="size-icon-sm" /> draft
                     </span>
                   )}
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1">
-                <Clock className="w-3 h-3" />
+                <Clock className="size-icon-sm" />
                 {formatDateTime(v.createdAt, tz)}
               </p>
               <p className="text-xs text-muted-foreground inline-flex items-center gap-1 truncate">
-                <UserIcon className="w-3 h-3 shrink-0" />
+                <UserIcon className="size-icon-sm shrink-0" />
                 {v.createdBy ? fullName(v.createdBy) || UNKNOWN_LABEL : UNKNOWN_LABEL}
               </p>
             </button>
@@ -539,13 +539,13 @@ export function SigningDocumentDetail() {
     <>
       {isCreating && (
         <button type="button" onClick={() => setPreviewing((p) => !p)} className={pageBarTextButton(previewing)}>
-          <Eye className="h-4 w-4" />
+          <Eye className="size-icon" />
           {previewing ? "Back to editing" : "Preview as signer"}
         </button>
       )}
       {!isCreating && (
         <Button onClick={startCreate}>
-          {tailDraftEditable ? <PenLine className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          {tailDraftEditable ? <PenLine className="size-icon" /> : <Plus className="size-icon" />}
           {tailDraftEditable ? "Edit draft" : "New version"}
         </Button>
       )}
@@ -553,7 +553,7 @@ export function SigningDocumentDetail() {
   );
 
   const menuItems = (
-    <Menu.Item icon={<Archive className="h-3.5 w-3.5" />} onSelect={() => void archiveAgreement()}>
+    <Menu.Item icon={<Archive className="size-icon-sm" />} onSelect={() => void archiveAgreement()}>
       Archive
     </Menu.Item>
   );
@@ -664,7 +664,7 @@ export function SigningDocumentDetail() {
                     <input type="hidden" name="intent" value="publish" />
                     <input type="hidden" name="versionId" value={selectedVersion.id} />
                     <Button type="submit">
-                      <CheckCircle2 className="w-4 h-4" /> Publish
+                      <CheckCircle2 className="size-icon" /> Publish
                     </Button>
                   </Form>
                 )}
@@ -676,7 +676,7 @@ export function SigningDocumentDetail() {
                         <Tooltip content="This version is already in force. Signatories are tracked in the panel below." variant="rich">
                           <span className="cursor-default select-none">
                             <Pill dot="active">
-                              <Zap className="w-4 h-4" /> In force
+                              <Zap className="size-icon" /> In force
                             </Pill>
                           </span>
                         </Tooltip>
@@ -692,7 +692,7 @@ export function SigningDocumentDetail() {
                           <input type="hidden" name="versionId" value={selectedVersion.id} />
                           <Tooltip content="Send a sign request to everyone in the audience who hasn't signed yet. Members who already signed are skipped." variant="rich">
                             <Button type="submit" variant="secondary">
-                              <Send className="w-4 h-4" /> Re-send to unsigned
+                              <Send className="size-icon" /> Re-send to unsigned
                             </Button>
                           </Tooltip>
                         </Form>
@@ -702,7 +702,7 @@ export function SigningDocumentDetail() {
                   return (
                     <Tooltip content="Put this version in force: send sign requests to everyone in the configured audience and start tracking completion." variant="rich">
                       <Button onClick={() => void putInForce(selectedVersion.id)}>
-                        <Zap className="w-4 h-4" /> Put in force
+                        <Zap className="size-icon" /> Put in force
                       </Button>
                     </Tooltip>
                   );
@@ -720,7 +720,7 @@ export function SigningDocumentDetail() {
                     <input type="hidden" name="intent" value="delete-version" />
                     <input type="hidden" name="versionId" value={selectedVersion.id} />
                     <Button type="submit" variant="secondary">
-                      <Trash2 className="w-4 h-4" /> Delete
+                      <Trash2 className="size-icon" /> Delete
                     </Button>
                   </Form>
                 )}
@@ -769,7 +769,7 @@ function ConfigPill({
         <>
           <span className="text-muted-foreground">{label}:</span>
           <span className="text-foreground">{value}</span>
-          <ChevronDown className="w-3 h-3 opacity-60" />
+          <ChevronDown className="size-icon-sm opacity-60" />
         </>
       }
     />
@@ -834,7 +834,7 @@ export function BindingsPanel() {
                 <Pill dot="waiting">Rescinded</Pill>
               ) : isMemberScope(b.scopeKey) && !document.archivedAt ? (
                 <Button variant="secondary" size="sm" onClick={() => void rescind(b.id, context)}>
-                  <Undo2 className="w-3.5 h-3.5" /> Rescind
+                  <Undo2 className="size-icon-sm" /> Rescind
                 </Button>
               ) : null}
             </div>

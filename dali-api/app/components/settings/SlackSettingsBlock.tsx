@@ -33,7 +33,7 @@ export function SlackSettingsBlock({
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-os-card bg-card px-6 py-5 border border-border">
       <SettingsIconTile>
-        <Hash className="h-4 w-4" />
+        <Hash className="size-icon" />
       </SettingsIconTile>
       <div className="min-w-0 flex-1">
         {connectedId ? (
@@ -75,8 +75,8 @@ export function SlackSettingsBlock({
       ) : (
         <fetcher.Form method="post" action={SLACK_ACTION}>
           <input type="hidden" name="intent" value="connect" />
-          <Button type="submit" variant="primary" disabled={busy || !configured}>
-            {busy ? "Connecting…" : "Connect Slack"}
+          <Button type="submit" variant="primary" pending={busy} disabled={!configured}>
+            Connect Slack
           </Button>
         </fetcher.Form>
       )}

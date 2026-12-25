@@ -221,18 +221,18 @@ function ColumnMenu({
         </button>
       }
     >
-      <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} onSelect={() => void rename()}>
+      <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => void rename()}>
         Rename
       </Menu.Item>
       <Menu.Item
-        icon={<ArrowLeft className="h-3.5 w-3.5" />}
+        icon={<ArrowLeft className="size-icon-sm" />}
         disabled={first}
         onSelect={() => controls.edit({ op: "move", id, dir: -1 })}
       >
         Move left
       </Menu.Item>
       <Menu.Item
-        icon={<ArrowRight className="h-3.5 w-3.5" />}
+        icon={<ArrowRight className="size-icon-sm" />}
         disabled={last}
         onSelect={() => controls.edit({ op: "move", id, dir: 1 })}
       >
@@ -258,7 +258,7 @@ function ColumnMenu({
       ))}
       <Menu.Separator />
       <Menu.Item
-        icon={<EyeOff className="h-3.5 w-3.5" />}
+        icon={<EyeOff className="size-icon-sm" />}
         onSelect={() => controls.edit({ op: "hide", id })}
       >
         Hide column

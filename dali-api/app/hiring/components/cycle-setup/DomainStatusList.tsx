@@ -26,9 +26,9 @@ export function DomainStatusList({
             <li key={r.domainId} className="flex items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 text-sm border border-border">
               <span className="flex items-center gap-2 text-foreground">
                 {r.done ? (
-                  <CheckCircle2 className="h-4 w-4 text-os-green" aria-hidden />
+                  <CheckCircle2 className="size-icon text-os-green" aria-hidden />
                 ) : (
-                  <Circle className="h-4 w-4 text-muted-foreground" aria-hidden />
+                  <Circle className="size-icon text-muted-foreground" aria-hidden />
                 )}
                 {r.name}
               </span>

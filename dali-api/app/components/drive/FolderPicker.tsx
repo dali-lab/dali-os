@@ -590,7 +590,7 @@ export function FolderPicker(props: FolderPickerProps) {
           </button>
           {breadcrumb.slice(drives.length > 1 ? 0 : 1).map((seg, i, arr) => (
             <span key={i} className="flex items-center gap-1">
-              <ChevronRight className="h-3 w-3" aria-hidden />
+              <ChevronRight className="size-icon-sm" aria-hidden />
               {i === arr.length - 1 ? (
                 <span className="font-medium text-foreground">{seg}</span>
               ) : (
@@ -678,7 +678,7 @@ export function FolderPicker(props: FolderPickerProps) {
                         }}
                         className="shrink-0 rounded-lg p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:-my-2 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center"
                       >
-                        <ChevronRight className="h-4 w-4" aria-hidden />
+                        <ChevronRight className="size-icon" aria-hidden />
                       </button>
                     )}
                   </>
@@ -744,7 +744,7 @@ export function FolderPicker(props: FolderPickerProps) {
 }
 
 function RowGlyph({ kind }: { kind: FolderGlyphKind }) {
-  if (kind === "folder") return <Folder className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />;
+  if (kind === "folder") return <Folder className="size-icon shrink-0 text-muted-foreground" aria-hidden />;
   return (
     <FolderGlyph
       glyph={{ tint: PINK_FOLDER, system: true, mark: kind === "meetings" ? "calendar" : null }}

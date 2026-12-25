@@ -48,7 +48,7 @@ import {
 
 const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-sm font-semibold text-muted-foreground hover:text-foreground";
 const NO_SPRINT = "none";
-const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-muted-foreground" aria-hidden />;
+const OFFERING_ICON = <GraduationCap className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />;
 export const CREATE_MORE_KEY = "dali:new-task:create-more";
 
 function readCreateMore(): boolean {
@@ -242,11 +242,11 @@ function NewTaskForm() {
         <div className="flex items-center gap-2 px-5 pb-1 pt-4">
           <span id="new-task-crumb" className="flex items-center gap-2">
             <span className="rounded-md bg-os-well px-2 py-0.5 text-sm font-semibold text-muted-foreground">{crumb}</span>
-            <ChevronRight className="h-3 w-3 text-os-muted" aria-hidden />
+            <ChevronRight className="size-icon-sm text-os-muted" aria-hidden />
             <span className="text-sm text-muted-foreground">New task</span>
           </span>
           <button type="button" aria-label="Close" onClick={() => void requestClose()} className="ml-auto text-os-muted hover:text-foreground touch:-my-3 touch:-mr-3 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center">
-            <X className="h-4 w-4" aria-hidden />
+            <X className="size-icon" aria-hidden />
           </button>
         </div>
         <div className="flex items-baseline gap-1 px-5 pb-1 pt-2.5">
@@ -301,7 +301,7 @@ function NewTaskForm() {
               buttonClassName={PROPERTY_CHIP} bare
               trigger={
                 <>
-                  <Calendar className="h-[13px] w-[13px] shrink-0 text-muted-foreground" aria-hidden />
+                  <Calendar className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                   {sprintLabel}
                 </>
               }
@@ -320,7 +320,7 @@ function NewTaskForm() {
                 {firstAssignee ? (
                   <Avatar name={firstAssignee.name} photoUrl={memberPhotos.get(firstAssignee.id) ?? null} size="xs" className="!h-[18px] !w-[18px]" />
                 ) : (
-                  <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                  <User className="size-icon-sm text-muted-foreground" aria-hidden />
                 )}
                 {ownerLabel(form.assigneeIds, options.members, currentUserId)}
               </>
@@ -372,7 +372,7 @@ function NewTaskForm() {
           )}
           <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className={MORE_BUTTON}>
             More
-            <ChevronDown className={cn("h-3 w-3 transition-transform", more && "rotate-180")} aria-hidden />
+            <ChevronDown className={cn("size-icon-sm transition-transform", more && "rotate-180")} aria-hidden />
           </button>
         </div>
 

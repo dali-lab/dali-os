@@ -61,7 +61,7 @@ export function OpenBesideButton({ item }: { item: DriveItem }) {
         onPointerDown={(e) => e.stopPropagation()}
         className={`${ROW_ACTION_BUTTON} max-md:touch:hidden`}
       >
-        <PanelRight className="h-4 w-4" />
+        <PanelRight className="size-icon" />
       </button>
     </Tooltip>
   );
@@ -71,7 +71,7 @@ export function OpenBesideMenuItem({ item }: { item: DriveItem }) {
   const { openBeside } = useBeside(item);
   if (!openBeside) return null;
   return (
-    <Menu.Item icon={<PanelRight className="h-3.5 w-3.5" />} shortcut="⌥ click" onSelect={openBeside}>
+    <Menu.Item icon={<PanelRight className="size-icon-sm" />} shortcut="⌥ click" onSelect={openBeside}>
       Open to the side
     </Menu.Item>
   );

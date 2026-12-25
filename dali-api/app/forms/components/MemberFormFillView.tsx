@@ -133,7 +133,7 @@ export function MemberFormFillView({
     fade.current = el.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: TILE_MOTION.fade,
       delay: TILE_MOTION.fadeDelay,
-      easing: "ease-out",
+      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
       fill: "forwards",
     });
   }
@@ -215,7 +215,6 @@ export function MemberFormFillView({
       disableFiles={preview}
       submitting={state !== "idle"}
       submitLabel={editing ? "Save changes" : "Submit"}
-      submittingLabel={editing ? "Saving…" : "Submitting…"}
       onSubmit={submit}
       header={
         <>
@@ -300,7 +299,7 @@ export function FormExitButton() {
       aria-label="Back"
       className="-ml-1 mr-1 flex items-center justify-center rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted"
     >
-      <ChevronLeft className="w-[18px] h-[18px]" />
+      <ChevronLeft className="size-icon-lg" />
     </button>
   );
 }
@@ -358,7 +357,7 @@ export function MemberFormCard({
             aria-label="Edit form"
             className="absolute right-3 top-3 z-10 flex items-center justify-center rounded-md bg-card/90 p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <Pencil className="h-4 w-4" aria-hidden />
+            <Pencil className="size-icon" aria-hidden />
           </Link>
         </Tooltip>
       )}

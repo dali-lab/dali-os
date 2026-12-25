@@ -134,7 +134,7 @@ function GuestStatusIcon({ status }: { status: RsvpStatus }) {
   return (
     <Tooltip content={s.label}>
       <span className="inline-flex" role="img" aria-label={s.label}>
-        <s.icon className={cn("h-3.5 w-3.5", s.className)} />
+        <s.icon className={cn("size-icon-sm", s.className)} />
       </span>
     </Tooltip>
   );
@@ -151,7 +151,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
         aria-expanded={expanded}
         onPointerDown={(ev) => ev.stopPropagation()}
         onClick={() => setExpanded((v) => !v)}
-        className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 text-left transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none"
+        className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 text-left transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none"
       >
         <span className="flex shrink-0 -space-x-1.5">
           {attendees.slice(0, GUESTS_COLLAPSED).map((a, i) => (
@@ -167,7 +167,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
           · {accepted} going
         </span>
         <ChevronDown
-          className={cn("h-4 w-4 shrink-0 text-os-muted transition-transform", expanded && "rotate-180")}
+          className={cn("size-icon shrink-0 text-os-muted transition-transform", expanded && "rotate-180")}
           aria-hidden
         />
       </button>
@@ -341,7 +341,7 @@ export function EventRsvpControl({
           onClick={() => setProposeOpen(true)}
           className="mt-2 inline-flex items-center gap-1 text-sm text-os-accent-ink hover:underline"
         >
-          <Clock className="h-3.5 w-3.5" />
+          <Clock className="size-icon-sm" />
           Propose new time
         </button>
       )}
@@ -463,7 +463,7 @@ export function EventDetailBody({
               aria-label="Close event details"
               className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <X className="h-4 w-4" />
+              <X className="size-icon" />
             </button>
           )}
         </span>
@@ -478,7 +478,7 @@ export function EventDetailBody({
         onPointerDown={(ev) => ev.stopPropagation()}
         className={buttonClasses("primary", "md", "mt-3.5 w-full")}
       >
-        <Video className="h-4 w-4" />
+        <Video className="size-icon" />
         {videoLink.label}
       </a>
     )}
@@ -513,9 +513,9 @@ export function EventDetailBody({
             className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent-ink hover:underline break-all"
           >
             {l.kind === "notes" ? (
-              <FileText className="h-3.5 w-3.5 shrink-0" />
+              <FileText className="size-icon-sm shrink-0" />
             ) : (
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              <ExternalLink className="size-icon-sm shrink-0" />
             )}
             {l.label}
           </a>
@@ -675,7 +675,7 @@ export const popoverActionBtn =
 /** A full-width row in the detail popover's meeting section — the note,
  *  attendance and whiteboard entries all wear it. */
 export const popoverRowBtn =
-  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-sm font-medium leading-5 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none";
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-sm font-medium leading-5 text-foreground transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none";
 
 // Per-meeting controls in the event detail popover: log the meeting on your own
 // timesheet. The timesheet toggle writes
@@ -1118,7 +1118,7 @@ export function WeekGridEvent({
         ref={setAnchorEl}
         className={cn(
           "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden",
-          "transition-[box-shadow,transform,filter] duration-150 ease-out motion-reduce:transition-none",
+          "transition-[box-shadow,transform,filter] motion-reduce:transition-none",
           displayBufferBefore === 0 && "rounded-t-md",
           displayBufferAfter === 0 && "rounded-b-md",
           // The inset left bar reads as a stray grey stripe on a hollow block
@@ -1132,7 +1132,7 @@ export function WeekGridEvent({
           skin.className,
           (clickable || movable) &&
             cn(
-              "motion-safe:hover:-translate-y-px motion-safe:hover:brightness-[1.04] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]",
+              "motion-safe:hover:-translate-y-px motion-safe:hover:brightness-[1.04] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
               skin.outlined
                 ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20 hover:shadow-[0_4px_10px_-3px_color-mix(in_srgb,var(--color-os-shadow)_60%,transparent)]"
                 : skin.pastel
@@ -1251,7 +1251,7 @@ export function WeekGridEvent({
                           e.onDuplicate?.(anchor);
                         }}
                       >
-                        <Copy className="h-3.5 w-3.5 text-muted-foreground" /> Duplicate
+                        <Copy className="size-icon-sm text-muted-foreground" /> Duplicate
                       </Menu.Item>
                     )}
                     {e.onDelete && (
@@ -1259,7 +1259,7 @@ export function WeekGridEvent({
                       // scope and confirms there. One-off deletes confirm here.
                       <Menu.Item onSelect={() => void requestDelete()}>
                         <span className="flex items-center gap-2 text-destructive">
-                          <Trash2 className="h-3.5 w-3.5" /> {tracked ? STOP_TRACKING_LABEL : "Delete"}
+                          <Trash2 className="size-icon-sm" /> {tracked ? STOP_TRACKING_LABEL : "Delete"}
                           {e.recurring ? "…" : ""}
                         </span>
                       </Menu.Item>
@@ -1281,7 +1281,7 @@ export function WeekGridEvent({
                 >
                   {e.meeting.notePageId ? (
                     <Link to={`/documents/${e.meeting.notePageId}`} className={popoverRowBtn}>
-                      <NotebookPen className="h-4 w-4 shrink-0 text-muted-foreground" /> Meeting note
+                      <NotebookPen className="size-icon shrink-0 text-muted-foreground" /> Meeting note
                     </Link>
                   ) : e.meeting.canOpenNote ? (
                     <OpenMeetingNoteButton
@@ -1311,11 +1311,11 @@ export function WeekGridEvent({
                     to={meetingOccurrenceHref(e.meeting.meetingId, e.meeting.occurrenceStart)}
                     className={popoverRowBtn}
                   >
-                    <Users className="h-4 w-4 shrink-0 text-muted-foreground" /> Attendance
+                    <Users className="size-icon shrink-0 text-muted-foreground" /> Attendance
                   </Link>
                   {e.meeting.whiteboardPageId ? (
                     <Link to={`/whiteboard/${e.meeting.whiteboardPageId}`} className={popoverRowBtn}>
-                      <Shapes className="h-4 w-4 shrink-0 text-muted-foreground" /> Whiteboard
+                      <Shapes className="size-icon shrink-0 text-muted-foreground" /> Whiteboard
                     </Link>
                   ) : e.meeting.canAddWhiteboard ? (
                     <AddMeetingWhiteboardButton
@@ -1801,8 +1801,8 @@ export function WeekGrid({
             )}
             {showProviderRow && (
               <div className="flex items-center gap-0.5 mt-0.5 text-muted-foreground/50">
-                <Building2 className="w-2.5 h-2.5" />
-                <Wifi className="w-2.5 h-2.5" />
+                <Building2 className="size-icon-sm" />
+                <Wifi className="size-icon-sm" />
               </div>
             )}
           </div>

@@ -42,7 +42,7 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
         className={cn(SEGMENT, "rounded-r-none!")}
         onClick={() => navigate(presentUrl(pageId, currentSlideId))}
       >
-        <Presentation className="h-4 w-4" aria-hidden />
+        <Presentation className="size-icon" aria-hidden />
         Present
       </button>
       <Menu
@@ -50,7 +50,7 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
         ariaLabel="Present options"
         trigger={
           <button type="button" aria-label="Present options" className={cn(SEGMENT, "rounded-l-none! border-l border-os-on-accent/20 px-1.5!")}>
-            <ChevronDown className="h-4 w-4" aria-hidden />
+            <ChevronDown className="size-icon" aria-hidden />
           </button>
         }
       >

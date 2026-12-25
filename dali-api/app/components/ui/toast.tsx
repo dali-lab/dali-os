@@ -209,11 +209,11 @@ function ToastItem({
       className={cn(
         OS_SURFACE_CLASS,
         "pointer-events-auto relative flex w-full max-w-sm items-start gap-3 overflow-hidden p-3.5",
-        "transition duration-200 ease-out motion-reduce:transition-none",
+        "transition duration-open motion-reduce:transition-none",
         shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
       )}
     >
-      <Icon className={cn("mt-0.5 h-5 w-5 shrink-0", accent)} aria-hidden />
+      <Icon className={cn("mt-0.5 size-icon-lg shrink-0", accent)} aria-hidden />
       <div className="min-w-0 flex-1 text-sm text-foreground">
         {toast.message}
         {toast.actions.length > 0 && (
@@ -240,7 +240,7 @@ function ToastItem({
         aria-label="Dismiss"
         className={cn("-m-1 shrink-0 rounded-md p-1 text-muted-foreground/70 hover:bg-muted hover:text-foreground", TOUCH_HIT_AREA)}
       >
-        <X className="h-4 w-4" aria-hidden />
+        <X className="size-icon" aria-hidden />
       </button>
       {timed && (
         <div

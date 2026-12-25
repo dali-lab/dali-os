@@ -47,7 +47,7 @@ export function useLeadCycleData({
   const dialog = useDialog();
 
   const [config, setConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
-  const [configSaved, setConfigSaved] = useState(false);
+  const [savedConfig, setSavedConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
   const [configSaving, setConfigSaving] = useState(false);
   const [availableRooms, setAvailableRooms] = useState<{ id: string; name: string }[]>([]);
   const [holdConflicts, setHoldConflicts] = useState<RoomHoldConflict[] | null>(null);
@@ -77,13 +77,15 @@ export function useLeadCycleData({
       if (!r.ok) return;
       const data = await r.json();
       if (data) {
-        setConfig({
+        const loaded: InterviewConfig = {
           ...data,
           interviewStartDate: data.interviewStartDate?.slice(0, 10) ?? "",
           interviewEndDate: data.interviewEndDate?.slice(0, 10) ?? "",
           roomIds: (data.rooms ?? []).map((room: { id: string }) => room.id),
           holdRooms: !!data.holdRooms,
-        });
+        };
+        setConfig(loaded);
+        setSavedConfig(loaded);
       }
     } catch {}
   }, [cycleId, viewRoundId]);
@@ -207,8 +209,7 @@ export function useLeadCycleData({
       });
       if (res.ok) {
         setHoldConflicts(null);
-        setConfigSaved(true);
-        setTimeout(() => setConfigSaved(false), 2000);
+        setSavedConfig(config);
         if (overrideConflicts) {
           const peopleCount = new Set(
             (holdConflicts ?? []).flatMap((c) => c.items.map((i) => `${i.organizer.firstName} ${i.organizer.lastName}`)),
@@ -295,7 +296,7 @@ export function useLeadCycleData({
   return {
     config,
     setConfig,
-    configSaved,
+    savedConfig,
     configSaving,
     availableRooms,
     holdConflicts,

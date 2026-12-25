@@ -159,7 +159,7 @@ export function SetupTab({
                 />
               </div>
               <button type="submit" className={buttonClasses('primary', 'md')}>
-                <Plus className="w-4 h-4" aria-hidden /> Add
+                <Plus className="size-icon" aria-hidden /> Add
               </button>
             </Form>
           )}

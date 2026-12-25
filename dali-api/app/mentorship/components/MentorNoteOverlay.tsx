@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
 import { Modal } from "~/components/Modal";
@@ -48,10 +49,10 @@ export function MentorNoteOverlay({
         {data ? (
           <MentorNoteView data={data} variant="overlay" titleId={TITLE_ID} />
         ) : (
-          <div className="py-16 text-center text-sm text-muted-foreground" role="status">
+          <>
             <span id={TITLE_ID} className="sr-only">Mentor notes</span>
-            Loading notes…
-          </div>
+            <SkeletonText lines={6} label="Loading notes" className="p-6" />
+          </>
         )}
       </div>
     </Modal>

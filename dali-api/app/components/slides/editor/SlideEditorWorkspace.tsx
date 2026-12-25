@@ -61,7 +61,7 @@ export function SlideEditorWorkspace({
             onClick={() => insertAfter(createSlide("content"), index >= 0 ? index : slides.length - 1)}
             className={buttonClasses("ghost")}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add
           </button>
         </div>
@@ -104,10 +104,10 @@ export function SlideEditorWorkspace({
         ) : (
           <div className="grid h-full place-items-center p-6 text-center">
             <div>
-              <Presentation className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
+              <Presentation className="mx-auto size-icon-xl text-os-muted" aria-hidden />
               <p className="mt-3 text-muted-foreground">This module has no slides yet.</p>
               <button type="button" onClick={() => insertAfter(createSlide("title"), -1)} className={buttonClasses("primary", "md", "mt-5")}>
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus className="size-icon" aria-hidden />
                 Add the first slide
               </button>
             </div>

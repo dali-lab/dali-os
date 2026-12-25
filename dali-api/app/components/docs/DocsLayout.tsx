@@ -32,7 +32,7 @@ export function DocsLayout({
           className="w-full"
         >
           <span className="min-w-0 flex-1 truncate text-left">{current ?? label}</span>
-          <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />
+          <ChevronDown className="size-icon shrink-0" aria-hidden />
         </Button>
         <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title={label} width={360} side="left">
           <div

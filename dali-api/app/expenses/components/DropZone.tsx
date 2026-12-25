@@ -42,7 +42,7 @@ export function DropZone({
         over ? "border-os-accent-ink bg-os-accent-ink/10" : "border-os-container-hi bg-card",
       )}
     >
-      <FileUp className="h-8 w-8 text-muted-foreground" aria-hidden />
+      <FileUp className="size-icon-xl text-muted-foreground" aria-hidden />
       <div className="flex flex-col gap-1">
         <p className="text-lg font-semibold text-foreground"><span className="touch:hidden">Drop receipts here</span><span className="hidden touch:inline">Add receipts</span></p>
         <p className="text-sm text-muted-foreground">Photos, PDFs or screenshots. Several at once become one expense.</p>

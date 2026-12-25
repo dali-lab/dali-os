@@ -427,9 +427,9 @@ export function DateField({
           {display ?? placeholder ?? (mode === "time" ? "Pick a time" : "Pick a date")}
         </span>
         {mode === "time" ? (
-          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Clock className="size-icon shrink-0 text-muted-foreground" />
         ) : (
-          <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Calendar className="size-icon shrink-0 text-muted-foreground" />
         )}
       </button>
 
@@ -463,7 +463,7 @@ export function DateField({
                     onClick={() => stepMonth(-1)}
                     className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="size-icon" />
                   </button>
                   <span className="flex items-center gap-1">
                     <button
@@ -490,7 +490,7 @@ export function DateField({
                     onClick={() => stepMonth(1)}
                     className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
                   >
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="size-icon" />
                   </button>
                 </div>
 
@@ -563,7 +563,7 @@ export function DateField({
 
             {showTime && (
               <div className={cn("flex items-center gap-1.5", showCalendar && "mt-3 border-t border-border pt-3")}>
-                <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <Clock className="size-icon shrink-0 text-muted-foreground" />
                 <TimePart
                   value={to12(cur?.hh ?? 0)}
                   min={1}

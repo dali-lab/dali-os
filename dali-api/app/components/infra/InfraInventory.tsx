@@ -26,7 +26,7 @@ function Row({ row, stale }: { row: InfraRow; stale: boolean }) {
   const muted = stale && row.kind === "fly";
   const body = (
     <>
-      <Icon className={cn("h-4 w-4 shrink-0", muted ? "text-muted-foreground" : tone)} aria-hidden />
+      <Icon className={cn("size-icon shrink-0", muted ? "text-muted-foreground" : tone)} aria-hidden />
       <span className="flex min-w-0 flex-1 basis-1/3 gap-2" style={row.depth ? { paddingLeft: `${(row.depth - 1) * 1.25}rem` } : undefined}>
         {row.depth ? (
           <span className="w-4 shrink-0 text-sm text-os-muted" aria-hidden>
@@ -53,7 +53,7 @@ function Row({ row, stale }: { row: InfraRow; stale: boolean }) {
       <li>
         <button type="button" className={rowClass} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {body}
-          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
+          <ChevronDown className={cn("size-icon shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
         </button>
         {open && (
           <ul className="px-12 pb-3 text-xs text-muted-foreground">
@@ -71,7 +71,7 @@ function Row({ row, stale }: { row: InfraRow; stale: boolean }) {
     <li>
       <a href={row.href} target="_blank" rel="noreferrer" className={rowClass} aria-label={`${row.name}, open in ${row.kind === "fly" ? "Fly" : "Neon"}`}>
         {body}
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <ChevronRight className="size-icon shrink-0 text-muted-foreground" aria-hidden />
       </a>
     </li>
   );
@@ -98,7 +98,7 @@ function Database({ db, stale }: { db: NeonDatabaseView; stale: boolean }) {
     return (
       <li className="overflow-hidden rounded-os-card bg-card border border-border" aria-label={`${db.name}, ${db.region}`}>
         <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-os-hover" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <Moon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Moon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
           <span className="flex min-w-0 flex-1 flex-col">
             <DatabaseMeta db={db} />
             <span className="text-xs text-muted-foreground">
@@ -108,7 +108,7 @@ function Database({ db, stale }: { db: NeonDatabaseView; stale: boolean }) {
             </span>
           </span>
           {cost && <span className="hidden text-xs text-muted-foreground md:block">{cost}</span>}
-          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
+          <ChevronDown className={cn("size-icon shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
         </button>
         {open && (
           <ul className="divide-y divide-border border-t border-border">

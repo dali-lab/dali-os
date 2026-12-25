@@ -10,7 +10,7 @@ import { BulkModal } from "~/members/components/MembersBulkModals";
 import { useMemberListActions } from "~/members/components/useMemberListActions";
 
 const RAISED =
-  "bg-card shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_1px_3px_var(--color-os-shadow)] hover:-translate-y-px hover:shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_3px_8px_var(--color-os-shadow)] active:translate-y-0";
+  "bg-card shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_1px_3px_var(--color-os-shadow)] motion-safe:hover:-translate-y-px hover:shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_3px_8px_var(--color-os-shadow)] active:translate-y-0";
 
 export function GroupsBulkBar({
   groupCount,
@@ -44,16 +44,16 @@ export function GroupsBulkBar({
           {groupCount} {groupCount === 1 ? "group" : "groups"} · {memberIds.length} {memberIds.length === 1 ? "person" : "people"}
         </span>
         <Button variant="secondary" className={RAISED} disabled={empty} onClick={() => setEmailing(true)}>
-          <Mail className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Email</span>
+          <Mail className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Email</span>
         </Button>
         <Button variant="secondary" className={RAISED} disabled={empty} onClick={schedule}>
-          <CalendarPlus className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
+          <CalendarPlus className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
         </Button>
         <Button variant="secondary" className={RAISED} disabled={empty} onClick={() => void copyEmails()}>
-          <Copy className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
+          <Copy className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
         </Button>
         <Button variant="secondary" className={RAISED} disabled={empty} onClick={exportCsv}>
-          <Download className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
+          <Download className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
         </Button>
         <IconButton label="Clear selection" icon={X} tooltipSide="top" onClick={onClear} />
       </div>

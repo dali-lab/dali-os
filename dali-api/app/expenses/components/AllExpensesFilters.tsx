@@ -146,10 +146,10 @@ export function AllExpensesFilters({
       end={
         <>
           <a className={buttonClasses("secondary")} href={exportHref("csv", "all", params)}>
-            <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
+            <Download className="size-icon-sm" aria-hidden /> Export CSV
           </a>
           <a className={buttonClasses("secondary")} href={exportHref("pdf", "all", params)}>
-            <Download className="h-3.5 w-3.5" aria-hidden /> Receipts PDF
+            <Download className="size-icon-sm" aria-hidden /> Receipts PDF
           </a>
         </>
       }

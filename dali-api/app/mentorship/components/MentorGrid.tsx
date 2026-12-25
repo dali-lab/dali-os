@@ -1,4 +1,4 @@
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { Fragment, useState } from "react";
 
 import { FileText, Frown, Meh, Plus, Send, Smile, Trash2 } from "lucide-react";
@@ -222,15 +222,14 @@ function MentorGroup({
         </button>
         {nudge && nudge.count > 0 && (
           <Tooltip content={`Slack-DM ${mentorName} about their ${nudge.count} unfilled note${nudge.count === 1 ? "" : "s"}`}>
-            <button
-              type="button"
+            <Button
               onClick={nudge.onNudge}
-              disabled={nudge.busy}
-              className={buttonClasses("secondary", "sm", "ml-auto shrink-0")}
+              pending={nudge.busy}
+              variant="secondary" size="sm" className="ml-auto shrink-0"
             >
-              <Send className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-              {nudge.busy ? "Sending…" : "Nudge"}
-            </button>
+              <Send className="size-icon-sm text-muted-foreground" aria-hidden />
+              Nudge
+            </Button>
           </Tooltip>
         )}
       </div>
@@ -327,7 +326,7 @@ function MentorGroup({
                           className="text-muted-foreground hover:text-destructive disabled:opacity-50"
                           title="Remove pairing"
                         >
-                          <Trash2 className="w-4 h-4" aria-hidden />
+                          <Trash2 className="size-icon" aria-hidden />
                           <span className="sr-only">Remove {fullName(row.mentee)} pairing</span>
                         </button>
                       </div>
@@ -394,7 +393,7 @@ function FormBubble({
       >
         <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1/2", mentor && "bg-os-green")} />
         <span aria-hidden className={cn("absolute inset-y-0 right-0 w-1/2", mentee && "bg-os-green")} />
-        <FileText aria-hidden className="relative h-3 w-3 text-black/40" />
+        <FileText aria-hidden className="relative size-icon-sm text-black/40" />
       </button>
     </Tooltip>
   );
@@ -551,7 +550,7 @@ function GridCellView({
         className={`group ${base} ${style} ${hover}`}
       >
         <span className="group-hover:hidden">{num}</span>
-        <Plus className="hidden h-3 w-3 text-foreground group-hover:block" aria-hidden />
+        <Plus className="hidden size-icon-sm text-foreground group-hover:block" aria-hidden />
         <span className="sr-only">Open note for week {cell.week}</span>
       </button>
     </Tooltip>

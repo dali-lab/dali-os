@@ -312,7 +312,7 @@ export function AddApplicantModal({
       ) : (
         <>
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-destructive" aria-hidden />
+            <AlertTriangle className="mt-1 size-icon-lg shrink-0 text-destructive" aria-hidden />
             <div className="flex min-w-0 flex-col gap-1">
               <h2 id="add-applicant-title" className="text-lg font-medium text-foreground">
                 Accept {fullName} into {domain?.name}?
@@ -340,13 +340,13 @@ export function AddApplicantModal({
               onClick={() => setPreviewing(true)}
               className="flex items-center gap-1.5 self-start text-sm font-semibold text-os-accent-ink hover:underline"
             >
-              <Eye className="h-4 w-4" aria-hidden />
+              <Eye className="size-icon" aria-hidden />
               Preview the email
             </button>
           </div>
           <ModalFooter onCancel={() => setStep("edit")} cancelLabel="Back" cancelDisabled={busy}>
-            <Button variant="destructive" onClick={accept} disabled={busy}>
-              {busy ? "Accepting…" : "Accept and send"}
+            <Button variant="destructive" onClick={accept} pending={busy}>
+              Accept and send
             </Button>
           </ModalFooter>
           {previewing && (

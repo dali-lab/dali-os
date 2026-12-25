@@ -234,14 +234,14 @@ export function OfferingCard({
                         aria-label="Offering options"
                         className="inline-flex items-center justify-center h-6 w-6 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                       >
-                        <MoreHorizontal className="w-4 h-4" />
+                        <MoreHorizontal className="size-icon" />
                       </button>
                     }
                     align="right"
                   >
                     {onDuplicate && (
                       <Menu.Item
-                        icon={<Copy className="h-3.5 w-3.5" />}
+                        icon={<Copy className="size-icon-sm" />}
                         onSelect={onDuplicate}
                       >
                         Duplicate
@@ -251,9 +251,9 @@ export function OfferingCard({
                       <Menu.Item
                         icon={
                           offering.status === "Archived" ? (
-                            <ArchiveRestore className="h-3.5 w-3.5" />
+                            <ArchiveRestore className="size-icon-sm" />
                           ) : (
-                            <Archive className="h-3.5 w-3.5" />
+                            <Archive className="size-icon-sm" />
                           )
                         }
                         onSelect={onArchive}
@@ -263,7 +263,7 @@ export function OfferingCard({
                     )}
                     <Menu.LinkItem
                       to={`/drive?scope=education&folder=${offering.id}`}
-                      icon={<Folder className="h-3.5 w-3.5" />}
+                      icon={<Folder className="size-icon-sm" />}
                     >
                       Open Drive folder
                     </Menu.LinkItem>
@@ -271,7 +271,7 @@ export function OfferingCard({
                       <>
                         <Menu.Separator />
                         <Menu.Item
-                          icon={<Trash2 className="h-3.5 w-3.5" />}
+                          icon={<Trash2 className="size-icon-sm" />}
                           onSelect={onDelete}
                           destructive
                         >

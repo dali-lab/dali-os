@@ -32,9 +32,9 @@ export function StaffingPlanCount({
           aria-label={`${spoken} on ${projectName}, see the plan`}
           className={cn(STAFFING_CONTROL, "tabular-nums")}
         >
-          <Users className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <Users className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
           {label}
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <ChevronDown className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
         </button>
       }
     >

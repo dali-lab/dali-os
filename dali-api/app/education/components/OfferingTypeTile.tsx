@@ -30,7 +30,7 @@ export function OfferingTypeTile({
       {iconEmoji ? (
         <span>{iconEmoji}</span>
       ) : (
-        <Glyph className={size === "lg" ? "h-7 w-7" : "h-5 w-5"} />
+        <Glyph className={size === "lg" ? "size-icon-xl" : "size-icon-lg"} />
       )}
     </div>
   );

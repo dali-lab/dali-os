@@ -36,7 +36,7 @@ function FactCard({
   return (
     <div className="flex items-center gap-3 rounded-os-card bg-card px-4 py-3 border border-border">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-popover text-[color:var(--os-accent-ink)]">
-        <Icon className="h-4 w-4" aria-hidden />
+        <Icon className="size-icon" aria-hidden />
       </span>
       <div className="min-w-0">
         <p className="truncate font-semibold text-foreground">{title}</p>
@@ -76,7 +76,7 @@ function About({ html }: { html: string }) {
           className={buttonClasses("secondary", "md", "w-fit")}
         >
           {expanded ? "Show less" : "Read more"}
-          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden />
+          <ChevronDown className={cn("size-icon-sm transition-transform", expanded && "rotate-180")} aria-hidden />
         </button>
       )}
     </section>
@@ -124,7 +124,7 @@ function WithdrawButton({ approved }: { approved: boolean }) {
         type="button"
         variant="ghost"
         className="w-full"
-        disabled={pending}
+        pending={pending}
         onClick={async () => {
           const ok = await confirm({
             title: "Withdraw from this offering?",
@@ -137,7 +137,7 @@ function WithdrawButton({ approved }: { approved: boolean }) {
           if (ok) fetcher.submit({ intent: "withdraw" }, { method: "post" });
         }}
       >
-        {pending ? "Withdrawing…" : "Withdraw"}
+        Withdraw
       </Button>
       {error && (
         <p role="alert" className="text-xs text-destructive">
@@ -197,7 +197,7 @@ export function OfferingSignUpPage({
   const deadline = signUpsOpen && (
     <div className="flex flex-wrap items-center justify-between gap-3 bg-[color:var(--os-accent-ink)] px-5 py-2.5 text-sm font-semibold text-background">
       <span className="flex items-center gap-2">
-        <Clock className="h-4 w-4" aria-hidden />
+        <Clock className="size-icon" aria-hidden />
         {deadlineLabel(closes.getTime() - now.getTime(), verb)}
       </span>
       <span>Closes {closesLabel}</span>
@@ -325,7 +325,7 @@ export function OfferingSignUpPage({
                   to={`${base}/${offering.id}/apply`}
                   className={buttonClasses(isManager || myStatus === "Submitted" ? "secondary" : "primary", "md", "w-full")}
                 >
-                  <CalendarDays className="h-4 w-4" aria-hidden />
+                  <CalendarDays className="size-icon" aria-hidden />
                   {myStatus === "Submitted" ? (reviewed ? "Edit application" : "Edit sign-up") : signUpLabel}
                 </Link>
                 {isManager ? null : <CoinBadge reason="workshop" />}

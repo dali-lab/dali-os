@@ -83,7 +83,7 @@ export function OpenMeetingNoteButton({
       <button type="button" className={className} disabled={note.pending} onClick={note.open}>
         {label ?? (
           <>
-            <FileText className="h-3.5 w-3.5 text-muted-foreground" /> Meeting note
+            <FileText className="size-icon-sm text-muted-foreground" /> Meeting note
           </>
         )}
       </button>
@@ -120,7 +120,7 @@ export function AddMeetingNoteButton({
       <button type="button" className={className} onClick={() => setOpen(true)}>
         {label ?? (
           <>
-            <Plus className="h-3.5 w-3.5 text-muted-foreground" /> Add meeting note
+            <Plus className="size-icon-sm text-muted-foreground" /> Add meeting note
           </>
         )}
       </button>
@@ -297,7 +297,7 @@ function AddMeetingNoteModal({
             aria-label="Close"
             className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <X className="h-4 w-4" />
+            <X className="size-icon" />
           </button>
         </div>
 
@@ -338,9 +338,9 @@ function AddMeetingNoteModal({
             <Button variant="primary"
               type="button"
               onClick={submit}
-              disabled={!valid || submitting}
+              pending={submitting} disabled={!valid}
             >
-              {submitting ? "Adding…" : "Add note"}
+              Add note
             </Button>
           </div>
         )}
@@ -349,7 +349,7 @@ function AddMeetingNoteModal({
       <div
         aria-hidden={!sideOpen}
         className={cn(
-          "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
+          "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-slide motion-reduce:transition-none",
           sideOpen ? "w-[24rem] max-w-[45vw] border-l border-border opacity-100" : "w-0 opacity-0",
         )}
       >

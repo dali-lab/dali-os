@@ -30,22 +30,22 @@ export function GroupActionsMenu({
               aria-label={`Actions for ${groupName}`}
               className="p-1 text-muted-foreground hover:text-foreground"
             >
-              <MoreHorizontal className="h-4 w-4" aria-hidden />
+              <MoreHorizontal className="size-icon" aria-hidden />
             </button>
           </Tooltip>
         }
       >
         <MenuItem disabled={disabled} onSelect={() => setEmailing(true)}>
-          <Mail className="h-4 w-4" aria-hidden /> Email group
+          <Mail className="size-icon" aria-hidden /> Email group
         </MenuItem>
         <MenuItem disabled={disabled} onSelect={schedule}>
-          <CalendarPlus className="h-4 w-4" aria-hidden /> Schedule meeting
+          <CalendarPlus className="size-icon" aria-hidden /> Schedule meeting
         </MenuItem>
         <MenuItem disabled={disabled} onSelect={() => void copyEmails()}>
-          <Copy className="h-4 w-4" aria-hidden /> Copy emails
+          <Copy className="size-icon" aria-hidden /> Copy emails
         </MenuItem>
         <MenuItem disabled={disabled} onSelect={exportCsv}>
-          <Download className="h-4 w-4" aria-hidden /> Export CSV
+          <Download className="size-icon" aria-hidden /> Export CSV
         </MenuItem>
       </Menu>
       {emailing && (

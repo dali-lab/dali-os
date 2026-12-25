@@ -215,7 +215,7 @@ export function InfoTip({
           className,
         )}
       >
-        <Info className={cn("h-3.5 w-3.5", iconClassName)} aria-hidden />
+        <Info className={cn("size-icon-sm", iconClassName)} aria-hidden />
       </button>
     </Tooltip>
   );

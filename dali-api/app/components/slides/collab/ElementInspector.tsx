@@ -169,11 +169,11 @@ function MultiView({ slide, selection, freeform, editable }: { slide: RenderSlid
       <Section title="Distribute">
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("x")}>
-            <AlignHorizontalSpaceBetween className="h-3.5 w-3.5" aria-hidden />
+            <AlignHorizontalSpaceBetween className="size-icon-sm" aria-hidden />
             Across
           </Button>
           <Button variant="secondary" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("y")}>
-            <AlignVerticalSpaceBetween className="h-3.5 w-3.5" aria-hidden />
+            <AlignVerticalSpaceBetween className="size-icon-sm" aria-hidden />
             Down
           </Button>
         </div>
@@ -187,17 +187,17 @@ function MultiView({ slide, selection, freeform, editable }: { slide: RenderSlid
         <div className="flex flex-wrap gap-2">
           {allOneGroup ? (
             <Button variant="secondary" disabled={!editable} onClick={freeform.onUngroup}>
-              <Ungroup className="h-3.5 w-3.5" aria-hidden />
+              <Ungroup className="size-icon-sm" aria-hidden />
               Ungroup
             </Button>
           ) : (
             <Button variant="secondary" disabled={!editable || leaves.length < 2} onClick={freeform.onGroup}>
-              <Group className="h-3.5 w-3.5" aria-hidden />
+              <Group className="size-icon-sm" aria-hidden />
               Group
             </Button>
           )}
           <Button variant="secondary" disabled={!editable} onClick={freeform.onDuplicate}>
-            <Copy className="h-3.5 w-3.5" aria-hidden />
+            <Copy className="size-icon-sm" aria-hidden />
             Duplicate
           </Button>
         </div>
@@ -242,12 +242,12 @@ export function ElementView({ slide, themeId, selection, editable, freeform }: {
       {editable && (
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={freeform.onDuplicate}>
-            <Copy className="h-3.5 w-3.5" aria-hidden />
+            <Copy className="size-icon-sm" aria-hidden />
             Duplicate
           </Button>
           {!el.slot && (
             <Button variant="secondary" onClick={freeform.onDelete}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              <Trash2 className="size-icon-sm" aria-hidden />
               Delete
             </Button>
           )}

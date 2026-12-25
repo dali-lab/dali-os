@@ -161,7 +161,7 @@ function OfferingAction({ offering, base, block = false }: { offering: BrowseOff
   if (offering.signedUp) {
     return (
       <Link to={`${base}/${offering.id}`} className={buttonClasses("secondary", "md", width)}>
-        <Check className="h-3.5 w-3.5" aria-hidden />
+        <Check className="size-icon-sm" aria-hidden />
         {offering.myStatus === "Submitted"
           ? "Under review"
           : offering.myStatus === "Waitlisted"

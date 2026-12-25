@@ -44,7 +44,7 @@ function OpenToSwitch({
   const on = pending != null ? pending === "on" : initial;
   return (
     <div className="flex items-center gap-2.5">
-      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
       <div className="min-w-0 flex-1">
         <Toggle
           label={label}
@@ -71,11 +71,11 @@ function OpenToMenu({ openTo }: { openTo: CommunityViewData["openTo"] }) {
           className="pointer-events-auto flex items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-3 text-xs shadow"
         >
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-os-accent-ink/15 text-os-accent-ink">
-            <Coffee className="h-3.5 w-3.5" aria-hidden />
+            <Coffee className="size-icon-sm" aria-hidden />
           </span>
           <span className="font-bold text-foreground">I'm open to</span>
           <span className="text-muted-foreground max-sm:hidden">{openToSummary(openTo)}</span>
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          <ChevronDown className="size-icon-sm text-muted-foreground" aria-hidden />
         </button>
       }
       panelClassName={`${OS_PANEL_CLASS} w-72 p-3`}

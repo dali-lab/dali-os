@@ -52,12 +52,12 @@ export function BookingDetailPopover({
               <div className="mt-3.5 flex items-center gap-2">
                 {access.canEdit && (
                   <button type="button" onClick={onEdit} className={popoverActionBtn}>
-                    <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> Edit
+                    <Pencil className="size-icon-sm text-muted-foreground" aria-hidden /> Edit
                   </button>
                 )}
                 {access.calendarHref && (
                   <Link to={access.calendarHref} className={popoverActionBtn}>
-                    <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> Open in Calendar
+                    <CalendarDays className="size-icon-sm text-muted-foreground" aria-hidden /> Open in Calendar
                   </Link>
                 )}
                 {access.canCancel && (
@@ -66,7 +66,7 @@ export function BookingDetailPopover({
                     onClick={onCancel}
                     className={cn(popoverActionBtn, "ml-auto text-destructive hover:border-destructive/40")}
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden />
+                    <X className="size-icon-sm" aria-hidden />
                     {underway ? "End" : "Cancel"}
                     {item.recurring ? "…" : ""}
                   </button>

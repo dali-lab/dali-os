@@ -176,8 +176,8 @@ export function ApplyReviewModal({
         <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
           Go back and edit
         </Button>
-        <Button type="button" onClick={onConfirm} disabled={submitting}>
-          {submitting ? "Submitting..." : "Confirm submission"}
+        <Button type="button" onClick={onConfirm} pending={submitting}>
+          Confirm submission
         </Button>
       </div>
     </Modal>

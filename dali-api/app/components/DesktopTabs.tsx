@@ -212,7 +212,7 @@ function SortableTab({
           {tab.emoji}
         </span>
       ) : (
-        <Icon className={cn('pointer-events-none h-4 w-4 shrink-0', active ? 'text-foreground' : 'text-muted-foreground')} />
+        <Icon className={cn('pointer-events-none size-icon shrink-0', active ? 'text-foreground' : 'text-muted-foreground')} />
       )}
       {!tab.pinned && (
         <>
@@ -241,7 +241,7 @@ function SortableTab({
               active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
             )}
           >
-            <X className="h-3 w-3" />
+            <X className="size-icon-sm" />
           </span>
         </>
       )}
@@ -328,23 +328,23 @@ export function DesktopTabStrip({
                 items={
                   <>
                     <Menu.Item
-                      icon={tab.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                      icon={tab.pinned ? <PinOff className="size-icon-sm" /> : <Pin className="size-icon-sm" />}
                       onSelect={() => tabActions.togglePin(tab.id)}
                     >
                       {tab.pinned ? 'Unpin tab' : 'Pin tab'}
                     </Menu.Item>
                     <Menu.Item
-                      icon={<Copy className="h-3.5 w-3.5" />}
+                      icon={<Copy className="size-icon-sm" />}
                       onSelect={() => void writePageLink(buildPageLink(tab.url, window.location.origin))}
                     >
                       Copy link
                     </Menu.Item>
                     <Menu.Separator />
-                    <Menu.Item icon={<X className="h-3.5 w-3.5" />} onSelect={() => tabActions.close(tab.id)}>
+                    <Menu.Item icon={<X className="size-icon-sm" />} onSelect={() => tabActions.close(tab.id)}>
                       Close tab
                     </Menu.Item>
                     <Menu.Item
-                      icon={<XSquare className="h-3.5 w-3.5" />}
+                      icon={<XSquare className="size-icon-sm" />}
                       disabled={tabs.length < 2}
                       onSelect={() => tabActions.closeOthers(tab.id)}
                     >
@@ -368,7 +368,7 @@ export function DesktopTabStrip({
           aria-label="New tab"
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="size-icon" />
         </button>
       </Tooltip>
     </nav>

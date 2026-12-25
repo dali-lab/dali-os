@@ -181,11 +181,11 @@ export function TeamSection({
                 className="flex w-full items-center gap-2 rounded-os-item bg-muted/40 px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
               >
                 {showPrevious ? (
-                  <ChevronDown className="h-4 w-4 flex-shrink-0" />
+                  <ChevronDown className="size-icon flex-shrink-0" />
                 ) : (
-                  <ChevronRight className="h-4 w-4 flex-shrink-0" />
+                  <ChevronRight className="size-icon flex-shrink-0" />
                 )}
-                <Folder className="h-4 w-4 flex-shrink-0" />
+                <Folder className="size-icon flex-shrink-0" />
                 Previous teams
                 <span className="ml-auto text-xs font-semibold text-os-muted">
                   {previousTeams.length}

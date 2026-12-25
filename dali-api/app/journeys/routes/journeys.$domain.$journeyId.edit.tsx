@@ -1,3 +1,4 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
 import { data, Link, redirect, useFetcher, useNavigate, useRevalidator, useSearchParams } from "react-router";
@@ -183,7 +184,7 @@ function PublishedLockScreen({
             Unpublish to edit
           </button>
           <Link to={journeyPath(domain.slug, journey.id)} className={buttonClasses("secondary")}>
-            <Eye className="h-4 w-4" aria-hidden />
+            <Eye className="size-icon" aria-hidden />
             View live
           </Link>
           <AccessButton journeyId={journey.id} variant="button" size="md" />
@@ -193,14 +194,14 @@ function PublishedLockScreen({
   );
 }
 
-function SaveStatus({ state, isLive, hasChanges, justPublished, overlap }: { state: SaveState; isLive: boolean; hasChanges: boolean; justPublished: boolean; overlap?: boolean }) {
+function JourneyStatus({ state, isLive, hasChanges, justPublished, overlap }: { state: SaveState; isLive: boolean; hasChanges: boolean; justPublished: boolean; overlap?: boolean }) {
   const dot = (cls: string) => <span className={cn("h-2 w-2 rounded-full", cls)} aria-hidden />;
+  if (state === "error") return <SaveStatus state="error" />;
+  if (state === "saving" || state === "unsaved") return <SaveStatus state="saving" />;
   let content;
   if (state === "conflict" && overlap) content = <>{dot("bg-os-amber")}Not saved: overlapping changes</>;
   else if (state === "conflict") content = <>{dot("bg-destructive")}Someone else changed this journey</>;
-  else if (state === "error") content = <>{dot("bg-destructive")}Not saved</>;
-  else if (state === "saving" || state === "unsaved") content = <>{dot("bg-os-muted")}Saving</>;
-  else if (justPublished) content = <><Check className="h-4 w-4 text-os-green" aria-hidden />Published</>;
+  else if (justPublished) content = <><Check className="size-icon text-os-green" aria-hidden />Published</>;
   else if (!isLive) content = <>{dot("bg-os-amber")}Draft</>;
   else if (hasChanges) content = <>{dot("bg-os-amber")}Unpublished changes</>;
   else content = <>{dot("bg-os-green")}Up to date with live</>;
@@ -343,7 +344,7 @@ function JourneyEditor({
                 className="max-w-full text-2xl font-semibold"
               />
             </PageTitle>
-            <SaveStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} overlap={!!pending} />
+            <JourneyStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} overlap={!!pending} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -365,7 +366,7 @@ function JourneyEditor({
             </button>
           )}
           <button type="button" onClick={() => setHistoryOpen(true)} className={buttonClasses("secondary")}>
-            <History className="h-4 w-4" aria-hidden />
+            <History className="size-icon" aria-hidden />
             History
           </button>
           <button
@@ -375,12 +376,12 @@ function JourneyEditor({
             title={state === "saved" ? "See the draft as a learner, with every module open" : "Wait for your changes to save"}
             className={buttonClasses("secondary")}
           >
-            <MonitorPlay className="h-4 w-4" aria-hidden />
+            <MonitorPlay className="size-icon" aria-hidden />
             Preview
           </button>
           {isLive && (
             <Link to={journeyPath(domain.slug, draft.id)} className={buttonClasses("secondary")}>
-              <Eye className="h-4 w-4" aria-hidden />
+              <Eye className="size-icon" aria-hidden />
               View live
             </Link>
           )}
@@ -410,7 +411,7 @@ function JourneyEditor({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {layout === "list" ? (
           <button type="button" onClick={handleAddModule} className={buttonClasses("secondary")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add module
           </button>
         ) : (
@@ -442,12 +443,12 @@ function JourneyEditor({
               />
               <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2" data-graph-controls>
             <button type="button" onClick={handleAddModule} className={buttonClasses("secondary")}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+              <Plus className="size-icon-sm" aria-hidden />
               {selected ? "Add module after this" : "Add module"}
             </button>
             {selectedEdgeId && (
               <button type="button" onClick={handleRemoveSelectedEdge} className={buttonClasses("secondary", "md", undefined, false, "danger")}>
-                <Unlink2 className="h-3.5 w-3.5" aria-hidden />
+                <Unlink2 className="size-icon-sm" aria-hidden />
                 Remove dependency
               </button>
             )}

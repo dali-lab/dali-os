@@ -80,17 +80,17 @@ export function GalleryAlbumHeader({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={onSlideshow} disabled={album.count === 0}>
-          <Play className="h-4 w-4" aria-hidden />
+          <Play className="size-icon" aria-hidden />
           Slideshow
         </Button>
         {album.count === 0 ? (
           <Button variant="secondary" disabled>
-            <Download className="h-4 w-4" aria-hidden />
+            <Download className="size-icon" aria-hidden />
             Download all
           </Button>
         ) : (
           <a href={`/community/gallery/albums/${album.id}/download`} className={buttonClasses("secondary")}>
-            <Download className="h-4 w-4" aria-hidden />
+            <Download className="size-icon" aria-hidden />
             Download all
           </a>
         )}
@@ -162,7 +162,7 @@ function ChangeCoverDialog({
               <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
               {picked === p.id && (
                 <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
-                  <Check className="h-3 w-3" aria-hidden />
+                  <Check className="size-icon-sm" aria-hidden />
                 </span>
               )}
             </button>

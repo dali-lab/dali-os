@@ -452,7 +452,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                 onClick={startEpic}
                 className="flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
+                <Plus className="size-icon-sm" aria-hidden />
                 New epic
               </button>
             )}
@@ -575,9 +575,9 @@ export function PlanTimeline(props: PlanTimelineProps) {
                           row.tone === "done" ? TONE_INK.done : "text-foreground",
                         )}
                       >
-                        {placement.clippedStart && <ChevronLeft aria-hidden className="h-3 w-3 shrink-0" />}
+                        {placement.clippedStart && <ChevronLeft aria-hidden className="size-icon-sm shrink-0" />}
                         {!compact && barPx >= MIN_BAR_LABEL_PX && <span className="truncate">{text}</span>}
-                        {(placement.clippedEnd || carry) && <ChevronRight aria-hidden className="ml-auto h-3 w-3 shrink-0" />}
+                        {(placement.clippedEnd || carry) && <ChevronRight aria-hidden className="ml-auto size-icon-sm shrink-0" />}
                       </button>
                       {draggable && (
                         <>
@@ -629,7 +629,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       }}
                       className="absolute top-1/2 z-[1] flex -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border border-dashed border-os-amber bg-os-amber/[0.08] px-1.5 text-xs text-os-amber"
                     >
-                      <Clock aria-hidden className="h-3 w-3 shrink-0" />
+                      <Clock aria-hidden className="size-icon-sm shrink-0" />
                       <span className="truncate">{weeksOverLabel(overrun.weeksOver)}</span>
                     </div>
                   </HoverCard>
@@ -796,7 +796,7 @@ function LabelCell({
           onClick={onToggle}
           className="shrink-0 rounded-md p-0.5 text-muted-foreground hover:text-foreground"
         >
-          {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          {open ? <ChevronDown className="size-icon-sm" /> : <ChevronRight className="size-icon-sm" />}
         </button>
       ) : (
         <span className="w-[22px] shrink-0" />

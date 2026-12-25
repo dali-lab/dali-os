@@ -86,7 +86,7 @@ function ImageForm({ onAdd }: { onAdd: (src: string, alt: string) => void }) {
       />
       <Tooltip content="Upload an image">
         <button type="button" aria-label="Upload an image" disabled={uploading} onClick={() => fileRef.current?.click()} className={buttonClasses("ghost")}>
-          <Upload className="h-4 w-4" aria-hidden />
+          <Upload className="size-icon" aria-hidden />
         </button>
       </Tooltip>
       <button type="submit" disabled={!src.trim() || uploading} className={buttonClasses("primary")}>
@@ -137,7 +137,7 @@ export function CanvasToolbar({
                   tool === id ? "bg-os-accent text-os-on-accent" : "text-muted-foreground hover:bg-os-hover-strong hover:text-foreground",
                 )}
               >
-                <Icon className="h-[18px] w-[18px]" />
+                <Icon className="size-icon-lg" />
               </button>
             </Tooltip>
           </Fragment>

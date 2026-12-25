@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 // DriveBrowser — the unified Drive's browser, in three views over one model.
 //
 // VIEWS: Miller columns (the default, Finder-style), list and grid. Search
@@ -65,7 +66,7 @@ export function ScopeContents({
   const t = useDriveText();
   const isSharedSpace = scope.id === SHARED_SPACE_KEY;
   const spaces = useSpacesLayout();
-  if (scope.loaded === false) return <EmptyLine>Loading…</EmptyLine>;
+  if (scope.loaded === false) return <SkeletonRows rows={3} lines={1} className="px-3" />;
   if (listing.length === 0) {
     const empty = isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>
@@ -201,7 +202,7 @@ export function SortHeader({
       className={`${className} items-center gap-1 hover:text-foreground ${align === "right" ? "justify-end" : ""} ${active ? "text-foreground" : ""}`}
     >
       {label}
-      {active && (dir === "asc" ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
+      {active && (dir === "asc" ? <ChevronUp className="size-icon-sm" /> : <ChevronDown className="size-icon-sm" />)}
     </button>
   );
 }
@@ -259,7 +260,7 @@ export function ListRow({
       {(item.type === "doc" || item.type === "file") && (item as { partnerVisible?: boolean | null }).partnerVisible && (
         <Tooltip content="Shared with partner">
           <span className="flex items-center text-accent-teal shrink-0">
-            <Handshake className="w-3.5 h-3.5" />
+            <Handshake className="size-icon-sm" />
           </span>
         </Tooltip>
       )}
@@ -419,7 +420,7 @@ export function GridTile({
         (item as { partnerVisible?: boolean | null }).partnerVisible && (
           <Tooltip content="Shared with partner">
             <span className="absolute left-6 top-1.5 flex items-center text-accent-teal">
-              <Handshake className="w-3 h-3" />
+              <Handshake className="size-icon-sm" />
             </span>
           </Tooltip>
         )}

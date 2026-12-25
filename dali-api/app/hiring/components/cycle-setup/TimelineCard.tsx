@@ -1,3 +1,4 @@
+import { SaveBar } from "~/components/ui/SaveBar";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 import { GripVertical, Plus, X } from "lucide-react";
@@ -12,7 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Menu, Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import {
@@ -192,7 +193,7 @@ export function TimelineCard({
               aria-label={`Drag ${blockLabel(b)}`}
               className="cursor-grab touch-none rounded-md p-1 text-muted-foreground hover:text-foreground active:cursor-grabbing"
             >
-              <GripVertical className="h-4 w-4" aria-hidden />
+              <GripVertical className="size-icon" aria-hidden />
             </button>
           ) : (
             <span className="w-6" aria-hidden />
@@ -221,7 +222,7 @@ export function TimelineCard({
                 aria-label={`Remove ${blockLabel(b)}`}
                 className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-20 disabled:hover:bg-transparent"
               >
-                <X className="h-4 w-4" />
+                <X className="size-icon" />
               </button>
             </span>
           </Tooltip>
@@ -250,7 +251,7 @@ export function TimelineCard({
           ariaLabel="Add to timeline"
           trigger={
             <button type="button" className={cn(buttonClasses("secondary"), "w-full")}>
-              <Plus className="h-3.5 w-3.5" aria-hidden /> Add
+              <Plus className="size-icon-sm" aria-hidden /> Add
             </button>
           }
         >
@@ -267,36 +268,26 @@ export function TimelineCard({
           ))}
         </Menu>
       )}
-      {(fetcher.data?.error || (dirty && invalid)) && (
-        <p className="text-sm text-destructive">{fetcher.data?.error ?? invalid}</p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={busy || !dirty || invalid !== null}
-          onClick={() =>
-            fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" })
-          }
-          className={buttonClasses("primary")}
+      {!isDefault && !dirty && (
+        <Button
+          variant="secondary"
+          className="self-start"
+          disabled={busy || structureLocked}
+          onClick={() => fetcher.submit({ intent: "set-timeline", reset: "1" }, { method: "post" })}
         >
-          {busy ? "Saving…" : "Save"}
-        </button>
-        {dirty && (
-          <button type="button" onClick={() => setDraft(timeline)} className={buttonClasses("secondary")}>
-            Discard
-          </button>
-        )}
-        {!isDefault && !dirty && (
-          <button
-            type="button"
-            disabled={busy || structureLocked}
-            onClick={() => fetcher.submit({ intent: "set-timeline", reset: "1" }, { method: "post" })}
-            className={buttonClasses("secondary")}
-          >
-            Reset to default
-          </button>
-        )}
-      </div>
+          Reset to default
+        </Button>
+      )}
+      {!dirty && fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
+      <SaveBar
+        className="-mx-5 -mb-5 rounded-b-os-card"
+        dirty={dirty}
+        saving={busy}
+        disabled={invalid !== null}
+        error={fetcher.data?.error ?? invalid}
+        onDiscard={() => setDraft(timeline)}
+        onSave={() => fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" })}
+      />
     </SetupCard>
   );
 }

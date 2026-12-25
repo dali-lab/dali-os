@@ -5,7 +5,6 @@ import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { FormField } from "~/components/ui/FormField";
 import { Combobox } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
-import { cn } from "~/lib/cn";
 import { matchProjectToOrg } from "~/lib/infra/infra-scope";
 import { plural } from "./format";
 
@@ -129,8 +128,8 @@ export function LinkFlyOrgDialog({
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-          <Button type="submit" variant="primary" disabled={busy || !orgValid || !token.trim()}>
-            {busy ? "Checking…" : projectId ? "Link" : "Save token"}
+          <Button pending={busy} type="submit" variant="primary" disabled={busy || !orgValid || !token.trim()}>
+            {projectId ? "Link" : "Save token"}
           </Button>
         </ModalFooter>
       </form>

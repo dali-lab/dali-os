@@ -40,7 +40,7 @@ export function CodeBlock({ code, language }: { code: string; language: string |
           onClick={copy}
           className="flex items-center gap-1.5 text-sm font-semibold text-os-accent-ink hover:text-os-accent-hover"
         >
-          <Copy size={14} aria-hidden />
+          <Copy className="size-icon-sm" aria-hidden />
           Copy
         </button>
       </figcaption>

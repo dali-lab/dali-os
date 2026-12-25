@@ -50,9 +50,9 @@ export function ComplianceBlock({
         >
           <span className="mt-0.5 shrink-0">
             {ce.compliant ? (
-              <Check className="h-4 w-4 text-os-green" aria-hidden />
+              <Check className="size-icon text-os-green" aria-hidden />
             ) : (
-              <TriangleAlert className="h-4 w-4 text-os-amber" aria-hidden />
+              <TriangleAlert className="size-icon text-os-amber" aria-hidden />
             )}
           </span>
           <div className="min-w-0">
@@ -86,7 +86,7 @@ export function ComplianceBlock({
 
       <div className="flex flex-col gap-1.5">
         <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          <FileSignature className="h-3 w-3" aria-hidden />
+          <FileSignature className="size-icon-sm" aria-hidden />
           Agreements signed
         </p>
         {agreements.length === 0 ? (
@@ -141,7 +141,7 @@ export function ComplianceBlock({
       {staffingForms.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            <UserCheck className="h-3 w-3" aria-hidden />
+            <UserCheck className="size-icon-sm" aria-hidden />
             Staffing forms
           </p>
           <ul className="flex flex-col gap-1">
@@ -183,7 +183,7 @@ export function ComplianceBlock({
         // Staffed members get the CE line; everyone else gets a word on why
         // it's absent, so its absence doesn't read as "you're fine".
         <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <GraduationCap className="h-3 w-3 shrink-0" aria-hidden />
+          <GraduationCap className="size-icon-sm shrink-0" aria-hidden />
           No CE credit required — not staffed on a project this term.
         </p>
       )}
@@ -197,7 +197,7 @@ export function ComplianceBlock({
           <span
             className="w-[34px] h-[34px] rounded-lg flex items-center justify-center shrink-0 bg-os-amber/15 text-os-amber"
           >
-            <Shield className="w-[17px] h-[17px]" />
+            <Shield className="size-icon" />
           </span>
           <h3 className="text-base font-bold text-foreground flex-1">Standing</h3>
           {ce?.termCode && (

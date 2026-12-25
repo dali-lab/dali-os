@@ -23,7 +23,7 @@ function OutlineItem({ href, icon, children }: { href: string | null; icon: Reac
     <Link to={href} className={cn(itemClass, "group text-foreground/85 transition-colors hover:bg-os-hover hover:text-foreground")}>
       {icon}
       <span className="flex-1">{children}</span>
-      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+      <ArrowUpRight className="size-icon-sm shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
     </Link>
   );
 }
@@ -51,7 +51,7 @@ export function ModuleContents({
             href={at(`page=${i}`)}
             icon={
               richDocHas(page.content, "video") ? (
-                <PlayCircle className="h-4 w-4 shrink-0 text-os-muted" aria-label="Includes video" />
+                <PlayCircle className="size-icon shrink-0 text-os-muted" aria-label="Includes video" />
               ) : (
                 <span className="grid h-4 w-4 shrink-0 place-items-center text-xs tabular-nums text-os-muted">{i + 1}</span>
               )
@@ -131,7 +131,7 @@ export function ModulePreviewPanel({
           <h2 className="mt-3 text-lg font-semibold">{moduleTitle(mod)}</h2>
           {mod.summary && <p className="mt-2 text-sm leading-6 text-muted-foreground">{mod.summary}</p>}
           <p className="mt-3 flex items-center gap-1.5 text-sm text-os-muted">
-            <Clock className="h-4 w-4" aria-hidden />
+            <Clock className="size-icon" aria-hidden />
             {mod.duration}
           </p>
         </div>

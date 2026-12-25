@@ -4,7 +4,7 @@ import { Notice } from "~/components/ui/Notice";
 // bounce back to /refer which renders it.
 
 import { PageTitle } from "~/components/PageTitle";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useState } from "react";
 import { Form, Link, redirect, useLoaderData, useNavigation } from "react-router";
 import { ArrowLeft, Handshake, Rocket, Snowflake } from "lucide-react";
@@ -117,13 +117,13 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
           to="/refer"
           className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-3 w-3" /> Pick a different tier
+          <ArrowLeft className="size-icon-sm" /> Pick a different tier
         </Link>
       </div>
 
       <header className="flex items-start gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-          <Icon className="h-6 w-6" />
+          <Icon className="size-icon-xl" />
         </div>
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
@@ -220,13 +220,12 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
         )}
 
         <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-          <button
+          <Button
             type="submit"
-            disabled={submitting}
-            className={buttonClasses("primary")}
+            pending={submitting}
           >
-            {submitting ? "Submitting…" : "Submit referral"}
-          </button>
+            Submit referral
+          </Button>
         </div>
       </Form>
     </div>

@@ -89,7 +89,7 @@ export function RankedChoicesPanel({
           variant="secondary"
           onClick={() => setBlocks((bs) => [...bs, { choiceKey: "", followUpKeys: [] }])}
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           Add a choice
         </Button>
         {dirty && (

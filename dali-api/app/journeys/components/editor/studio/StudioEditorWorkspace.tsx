@@ -151,7 +151,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
                       onClick={() => setCriteria((cs) => [...cs, createCriterion(mode, studio.kind)])}
                       className={buttonClasses("secondary")}
                     >
-                      <Plus className="h-3.5 w-3.5" aria-hidden />
+                      <Plus className="size-icon-sm" aria-hidden />
                       {MODE_LABELS[mode]}
                     </button>
                   ))}

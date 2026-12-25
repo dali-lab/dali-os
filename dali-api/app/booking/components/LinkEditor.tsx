@@ -1,3 +1,4 @@
+import { SaveBar } from "~/components/ui/SaveBar";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useIsMobile } from "~/hooks/useIsMobile";
@@ -87,7 +88,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Notice({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
     <p className="flex items-start gap-2.5 rounded-lg bg-popover px-3 py-2.5 text-sm text-muted-foreground border border-border">
-      <span className="mt-0.5 shrink-0">{icon ?? <Info className="h-4 w-4" aria-hidden />}</span>
+      <span className="mt-0.5 shrink-0">{icon ?? <Info className="size-icon" aria-hidden />}</span>
       <span>{children}</span>
     </p>
   );
@@ -162,7 +163,7 @@ function WindowsEditor({
       ))}
       <div>
         <Button variant="ghost" onClick={() => onChange([...windows, NEW_WINDOW])}>
-          <Plus className="h-3.5 w-3.5" /> Add a window
+          <Plus className="size-icon-sm" /> Add a window
         </Button>
       </div>
     </div>
@@ -623,30 +624,23 @@ export function LinkEditor(props: LinkEditorProps) {
           />
         </Section>
 
-        <div className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-border bg-background px-4 py-3">
-          {link ? (
-            <>
-              <Button variant="ghost" tone="danger" onClick={() => actions.requestDelete(link)}>
-                Delete link
-              </Button>
-              <span className="ml-auto text-sm text-muted-foreground" aria-live="polite">
-                {changes > 0 ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}` : ""}
-              </span>
-              <Button type="submit" disabled={saving || changes === 0}>
-                Save changes
-              </Button>
-            </>
-          ) : (
-            <>
-              <Link to={BOOKING_LINKS_PATH} className={cn(buttonClasses("ghost"), "ml-auto")}>
-                Cancel
-              </Link>
-              <Button type="submit" disabled={saving}>
-                Create link
-              </Button>
-            </>
-          )}
-        </div>
+        {link ? (
+          <>
+            <Button variant="ghost" tone="danger" className="-ml-3 mb-6 self-start" onClick={() => actions.requestDelete(link)}>
+              Delete link
+            </Button>
+            <SaveBar className="-mx-4 mt-auto" dirty={changes > 0} saving={saving} onDiscard={() => setDraft(base)} />
+          </>
+        ) : (
+          <div className="sticky bottom-0 -mx-4 mt-auto flex min-h-[56px] items-center gap-2 border-t border-border bg-card px-4 py-2">
+            <Link to={BOOKING_LINKS_PATH} className={cn(buttonClasses("ghost"), "ml-auto")}>
+              Cancel
+            </Link>
+            <Button type="submit" pending={saving}>
+              Create link
+            </Button>
+          </div>
+        )}
       </form>
 
       <aside className={cn(chrome.card, "m-4 hidden min-h-0 overflow-y-auto p-5 lg:block")} aria-label="Preview">

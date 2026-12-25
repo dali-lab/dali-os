@@ -4,7 +4,7 @@ import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Select, Menu, Tooltip, type SelectOption } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { DateField } from "~/components/ui/DateField";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
@@ -111,7 +111,7 @@ export function ApplicationEventsCard({
       action={
         !creating && (
           <button type="button" onClick={() => setCreating(true)} className={buttonClasses("secondary")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             New event
           </button>
         )
@@ -317,18 +317,15 @@ function EventRow({
             </button>
           </Tooltip>
           <Tooltip content={announcementTemplateBound ? null : "Bind the Application event announcement template first"}>
-            <button
-              type="button"
+            <Button
               onClick={() => void sendAnnouncement()}
-              disabled={!announcementTemplateBound || announceFetcher.state !== "idle"}
-              className={buttonClasses("secondary")}
+              pending={announceFetcher.state !== "idle"} disabled={!announcementTemplateBound}
+              variant="secondary"
             >
-              {announceFetcher.state !== "idle"
-                ? "Sending…"
-                : event.announcementSentAt
+              {event.announcementSentAt
                   ? "Resend"
                   : "Send announcement"}
-            </button>
+            </Button>
           </Tooltip>
           <button type="button" onClick={toggleExpanded} aria-expanded={expanded} className={buttonClasses("secondary")}>
             Attendance
@@ -338,15 +335,15 @@ function EventRow({
             ariaLabel="Event actions"
             trigger={
               <button type="button" className={buttonClasses("secondary")} aria-label="More actions">
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
+                <MoreHorizontal className="size-icon" aria-hidden />
               </button>
             }
           >
-            <Menu.Item icon={<Pencil className="h-4 w-4" aria-hidden />} onSelect={() => setEditing(true)}>
+            <Menu.Item icon={<Pencil className="size-icon" aria-hidden />} onSelect={() => setEditing(true)}>
               Edit
             </Menu.Item>
             <Menu.Item
-              icon={<Trash2 className="h-4 w-4" aria-hidden />}
+              icon={<Trash2 className="size-icon" aria-hidden />}
               destructive
               disabled={deleteFetcher.state !== "idle"}
               onSelect={() => void handleDelete()}
@@ -525,9 +522,9 @@ function EventForm({
         <button type="button" onClick={onClose} disabled={submitting} className={buttonClasses("ghost")}>
           Cancel
         </button>
-        <button type="submit" disabled={submitting} className={buttonClasses("primary")}>
-          {submitting ? "Saving…" : mode === "create" ? "Create event" : "Save"}
-        </button>
+        <Button type="submit" pending={submitting}>
+          {mode === "create" ? "Create event" : "Save"}
+        </Button>
       </div>
     </form>
   );

@@ -117,7 +117,7 @@ export function StatsEditor({
                 }
               }}
             >
-              <GripVertical size={11} strokeWidth={1.5} aria-hidden />
+              <GripVertical className="size-icon-sm" aria-hidden />
             </button>
             <div className="dali-cmp-stat__tools">
               <button
@@ -131,7 +131,7 @@ export function StatsEditor({
                   setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }));
                 }}
               >
-                <Trash2 size={10} strokeWidth={1.5} aria-hidden />
+                <Trash2 className="size-icon-sm" aria-hidden />
               </button>
             </div>
             {sel === i && (
@@ -166,7 +166,7 @@ export function StatsEditor({
             setFocusNew(true);
           }}
         >
-          <Plus className="dali-cmp-ico" size={11} strokeWidth={1.5} aria-hidden />
+          <Plus className="dali-cmp-ico" size={11} aria-hidden />
           Add stat
         </button>
       </div>

@@ -227,7 +227,7 @@ export function FilterBar({
           aria-expanded={open}
           className={open ? "bg-os-btn-hover" : undefined}
         >
-          <ListFilter className="h-4 w-4" aria-hidden />
+          <ListFilter className="size-icon" aria-hidden />
           Filter
           {activeCount > 0 && (
             <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-bold text-foreground">
@@ -246,12 +246,12 @@ export function FilterBar({
                 onClick={() => setStageKey(col.key)}
                 className={cn(OS_MENU_ITEM_CLASS, "text-foreground hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none")}
               >
-                {col.icon && <col.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+                {col.icon && <col.icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />}
                 {col.prefix && <span className="shrink-0 text-xs text-os-muted">{col.prefix}</span>}
                 <span className="truncate">{col.label}</span>
                 <span className="ml-auto flex items-center gap-1.5">
                   {col.count > 0 && <span className="text-xs font-semibold text-foreground">{col.count}</span>}
-                  <ChevronRight className="h-3.5 w-3.5 text-os-muted" aria-hidden />
+                  <ChevronRight className="size-icon-sm text-os-muted" aria-hidden />
                 </span>
               </button>
             ))}
@@ -311,7 +311,7 @@ function FilterChip({ column }: { column: FilterBarColumn }) {
   return (
     <div className="flex h-8 items-center overflow-hidden rounded-lg border border-os-container-hi text-sm transition-colors touch:h-[42px]">
       <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-muted-foreground">
-        {column.icon && <column.icon className="h-3.5 w-3.5" aria-hidden />}
+        {column.icon && <column.icon className="size-icon-sm" aria-hidden />}
         {column.label}
       </span>
       <Popover
@@ -324,7 +324,7 @@ function FilterChip({ column }: { column: FilterBarColumn }) {
           >
             <span className="truncate">{column.summary}</span>
             <ChevronDown
-              className={cn("h-3.5 w-3.5 shrink-0 text-os-muted transition-transform", open && "rotate-180")}
+              className={cn("size-icon-sm shrink-0 text-os-muted transition-transform", open && "rotate-180")}
               aria-hidden
             />
           </button>
@@ -338,7 +338,7 @@ function FilterChip({ column }: { column: FilterBarColumn }) {
         aria-label={`Remove ${column.label} filter`}
         className="flex h-full w-7 items-center justify-center border-l border-border touch:w-[40px] text-os-muted transition-colors hover:bg-os-hover hover:text-foreground focus-visible:bg-os-hover focus-visible:outline-none"
       >
-        <X className="h-3.5 w-3.5" />
+        <X className="size-icon-sm" />
       </button>
     </div>
   );

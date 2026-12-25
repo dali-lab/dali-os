@@ -1,3 +1,4 @@
+import { Skeleton } from "~/components/ui/Skeleton";
 import { type ComponentProps, useEffect, useState } from "react";
 import { DocEditor, countWords } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
@@ -49,7 +50,7 @@ export function MaterialPageBody({
             />
           </PresenceProvider>
         ) : (
-          <div className="h-40 animate-pulse rounded-md border border-border bg-muted/30" />
+          <Skeleton className="h-40" />
         )}
       </div>
     );

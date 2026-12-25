@@ -39,9 +39,9 @@ function EmailRow({
         className="flex w-full items-center gap-2 text-left"
       >
         {open ? (
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronDown className="size-icon-sm shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronRight className="size-icon-sm shrink-0 text-muted-foreground" />
         )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{item.subject}</span>
         {!open && <span className="shrink-0 text-xs text-muted-foreground">{dateLabel(item.sentAt)}</span>}

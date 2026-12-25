@@ -121,7 +121,7 @@ export function TagPicker({
               className={cn("hover:text-foreground disabled:opacity-50", TOUCH_HIT_AREA)}
               aria-label={`Remove ${t.label}`}
             >
-              <X className="w-3 h-3" />
+              <X className="size-icon-sm" />
             </button>
           )}
         </span>
@@ -140,7 +140,7 @@ export function TagPicker({
               type="button"
               className={buttonClasses("secondary", "sm")}
             >
-              <Plus className="w-3 h-3" /> Tag
+              <Plus className="size-icon-sm" /> Tag
             </button>
           }
         >
@@ -162,7 +162,7 @@ export function TagPicker({
                   className="w-full text-left px-2 py-1 text-xs rounded-md hover:bg-muted disabled:opacity-50 flex items-center justify-between"
                 >
                   {t.label}
-                  <Check className="w-3 h-3 opacity-0" />
+                  <Check className="size-icon-sm opacity-0" />
                 </button>
               ))
             )}

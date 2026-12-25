@@ -111,7 +111,7 @@ export function ReviewsPage() {
           ) : (
             <div className="grid h-full min-h-[320px] place-items-center border border-border bg-card rounded-os-card p-5 text-center">
               <div>
-                <Inbox className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
+                <Inbox className="mx-auto size-icon-xl text-os-muted" aria-hidden />
                 <p className="mt-3 text-muted-foreground">Pick a submission to review it.</p>
               </div>
             </div>

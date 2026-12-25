@@ -130,8 +130,8 @@ export function OtherBidFormsDialog({
         <Button variant="ghost" onClick={onClose} disabled={pending}>
           Cancel
         </Button>
-        <Button onClick={() => void save()} disabled={pending}>
-          {pending ? "Saving…" : "Save"}
+        <Button onClick={() => void save()} pending={pending}>
+          Save
         </Button>
       </div>
     </Modal>

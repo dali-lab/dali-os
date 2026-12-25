@@ -405,7 +405,7 @@ function HiringLinkRow({
   return (
     <li className="flex items-center justify-between gap-3 text-sm">
       <div className="flex items-center gap-2 min-w-0">
-        <Unlink className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+        <Unlink className="size-icon-sm text-muted-foreground flex-shrink-0" />
         <span className="truncate text-foreground">{link.label}</span>
         {responseError && (
           <span className="text-xs text-destructive ml-1">{responseError}</span>

@@ -87,7 +87,7 @@ export function VaultManageDialog({
               <>
                 {" · "}
                 <a href={inVault("/groups")!} target="_blank" rel="noreferrer" className={link}>
-                  Open in Vaultwarden <ExternalLink className="h-3 w-3" aria-hidden />
+                  Open in Vaultwarden <ExternalLink className="size-icon-sm" aria-hidden />
                 </a>
               </>
             )}
@@ -211,7 +211,7 @@ export function VaultManageDialog({
                 </span>
                 {inVault(`/vault?collectionId=${encodeURIComponent(c.id)}`) && (
                   <a href={inVault(`/vault?collectionId=${encodeURIComponent(c.id)}`)!} target="_blank" rel="noreferrer" className={`${link} text-xs`}>
-                    Open in Vaultwarden <ExternalLink className="h-3 w-3" aria-hidden />
+                    Open in Vaultwarden <ExternalLink className="size-icon-sm" aria-hidden />
                   </a>
                 )}
               </li>

@@ -62,7 +62,7 @@ function RequestButton({
         disabled={disabled}
         className={buttonClasses("secondary", "sm")}
       >
-        <Icon className="h-3.5 w-3.5" />
+        <Icon className="size-icon-sm" />
         {done ? copy.sentLabel : copy.label}
       </button>
       {state.state === "cooldown" && <p className="max-w-[16rem] text-right text-xs text-muted-foreground">{cooldownCopy(kind, state.opensAt)}</p>}

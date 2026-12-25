@@ -463,14 +463,13 @@ export function FinalizeModal({
         <div className="flex items-center gap-2 min-h-[1.75rem]">
           {fieldsDirty && (
             <>
-              <button
-                type="button"
-                disabled={savingFields || running}
+              <Button
+                pending={savingFields} disabled={running}
                 onClick={saveFields}
-                className={buttonClasses("primary")}
+                
               >
-                {savingFields ? "Saving…" : "Save fields"}
-              </button>
+                Save fields
+              </Button>
               <button
                 type="button"
                 disabled={savingFields || running}
@@ -489,12 +488,10 @@ export function FinalizeModal({
         <div className="flex gap-2">
           <Button
             variant="primary"
-            disabled={running || savingFields || selected.size === 0}
+            pending={running} disabled={savingFields || selected.size === 0}
             onClick={() => void run([...selected])}
           >
-            {running
-              ? "Running…"
-              : selected.size === AUTOMATIONS.filter((a) => a.configured).length
+            {selected.size === AUTOMATIONS.filter((a) => a.configured).length
                 ? "Finalize"
                 : `Finalize (${selected.size})`}
           </Button>

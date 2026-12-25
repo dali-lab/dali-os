@@ -193,7 +193,7 @@ export function ChipsEditor({
                 setDraft((d) => ({ ...d, items: [...d.items, { label: "", href: "" }] }));
               }}
             >
-              <Plus className="dali-cmp-ico" size={9} strokeWidth={1.5} aria-hidden />
+              <Plus className="dali-cmp-ico" size={9} aria-hidden />
               Add link
             </button>
           </li>}
@@ -210,7 +210,7 @@ export function ChipsEditor({
             title="Label above"
             onClick={() => setDraft((d) => ({ ...d, fields: { ...d.fields, layout: "stacked" } }))}
           >
-            <Rows2 size={15} strokeWidth={1.5} aria-hidden />
+            <Rows2 className="size-icon" aria-hidden />
           </button>
           <button
             type="button"
@@ -220,7 +220,7 @@ export function ChipsEditor({
             title="Label inline"
             onClick={() => setDraft((d) => ({ ...d, fields: { ...d.fields, layout: "inline" } }))}
           >
-            <Columns2 size={15} strokeWidth={1.5} aria-hidden />
+            <Columns2 className="size-icon" aria-hidden />
           </button>
         </div>
       </div>

@@ -4,7 +4,7 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { Form, useNavigate } from "react-router";
 import { Trash2 } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 import {
   DomainScopesSegment,
@@ -135,15 +135,10 @@ export function DeleteProjectSection({
       )}
       {error && <p className="mt-3 text-xs text-destructive">{error}</p>}
 
-      <button
-        type="button"
-        onClick={onDelete}
-        disabled={busy}
-        className={buttonClasses("secondary", "md", "mt-3", false, "danger")}
-      >
-        <Trash2 className="h-4 w-4" aria-hidden />
-        {busy ? "Deleting…" : "Delete project"}
-      </button>
+      <Button onClick={onDelete} pending={busy} variant="secondary" tone="danger" className="mt-3">
+        <Trash2 className="size-icon" aria-hidden />
+        Delete project
+      </Button>
     </section>
   );
 }

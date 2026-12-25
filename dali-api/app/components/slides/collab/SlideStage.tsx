@@ -150,7 +150,7 @@ export function CommentableStage({
       ariaLabel="Comment"
       items={
         <MenuItem
-          icon={<MessageSquarePlus className="h-4 w-4" aria-hidden />}
+          icon={<MessageSquarePlus className="size-icon" aria-hidden />}
           onSelect={() => {
             const { x, y } = point.current;
             const elementId = elementAtPoint(slide.layoutId, x, y, slide);
@@ -451,7 +451,7 @@ export function DeletedSlideNotice({ by, onRestore }: { by: string | null; onRes
       <div role="status" className="flex items-center gap-3 rounded-os-card border border-border bg-card px-4 py-3 text-sm">
         <span>{by ? `Deleted by ${by}` : "This slide was deleted"}</span>
         <Button variant="secondary" onClick={onRestore}>
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+          <RotateCcw className="size-icon-sm" aria-hidden />
           Restore
         </Button>
       </div>

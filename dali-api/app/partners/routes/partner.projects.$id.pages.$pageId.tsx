@@ -28,12 +28,12 @@ export const handle = {
         label: d.projectName,
         to: `/partner/projects/${d.projectId}`,
         emoji: d.projectEmoji,
-        icon: <FolderKanban className="h-3.5 w-3.5" />,
+        icon: <FolderKanban className="size-icon-sm" />,
       },
       {
         label: d.page.title,
         emoji: d.page.iconEmoji,
-        icon: <FileText className="h-3.5 w-3.5" />,
+        icon: <FileText className="size-icon-sm" />,
       },
     ];
   },

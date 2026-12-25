@@ -74,8 +74,8 @@ export function StartReturnModal({
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={busy || !projectId || termIds.length === 0}>
-            {busy ? "Starting" : "Start return"}
+          <Button onClick={submit} pending={busy} disabled={!projectId || termIds.length === 0}>
+            Start return
           </Button>
         </div>
       </div>

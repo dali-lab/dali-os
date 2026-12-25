@@ -31,7 +31,7 @@ export function SortableTh<K extends string>({
         {label}
         <Icon
           className={cn(
-            "h-3 w-3",
+            "size-icon-sm",
             active ? "text-os-accent-ink" : "opacity-0 group-hover/sort:opacity-60 focus-visible:opacity-60 touch:opacity-40",
           )}
           aria-hidden

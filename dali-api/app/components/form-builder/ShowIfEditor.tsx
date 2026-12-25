@@ -135,7 +135,7 @@ export function ShowIfEditor({
       ))}
       {rule && sources.length > 0 && (
         <Button type="button" variant="ghost" onClick={addCondition}>
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="size-icon-sm" />
           Add condition
         </Button>
       )}
@@ -250,7 +250,7 @@ function ConditionRow({
                         ? 'Loading…'
                         : 'Pick answers…'}
                   </span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <ChevronDown className="size-icon-sm shrink-0 text-muted-foreground" />
                 </>
               )}
               options={

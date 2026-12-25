@@ -1,3 +1,4 @@
+import { Skeleton } from "~/components/ui/Skeleton";
 import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useId, useState } from "react";
 import {
@@ -45,7 +46,7 @@ export function CollectionTileBody({ item, categories }: { item: Record<string, 
   return (
     <>
       <span className={`dali-cmp-coll__icon dali-cmp-tone--${categoryTone(categories, item.category)}`} aria-hidden>
-        <Icon size={16} strokeWidth={1.75} />
+        <Icon size={16} />
       </span>
       <span className="dali-cmp-coll__text">
         <span className="dali-cmp-coll__name">{item.title || "Untitled resource"}</span>
@@ -137,7 +138,7 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
             className={buttonClasses("ghost")}
           >
             Open original
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            <ExternalLink className="size-icon-sm" aria-hidden />
           </a>
         }
       />
@@ -162,7 +163,7 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
       ) : (
         <div className="flex flex-col gap-4 rounded-xl border border-border bg-popover p-4 sm:flex-row">
           {preview === "loading" ? (
-            <div className="aspect-video w-full animate-pulse rounded-lg bg-os-hover sm:w-64" aria-hidden />
+            <Skeleton className="aspect-video w-full sm:w-64" />
           ) : preview && preview.image ? (
             <img src={preview.image} alt="" referrerPolicy="no-referrer" className="aspect-video w-full rounded-lg object-cover sm:w-64" />
           ) : null}
@@ -189,7 +190,7 @@ export function CollectionView({ fields, items }: ComponentData) {
     <div className={`dali-cmp-coll${open ? " dali-cmp-coll--open" : ""}`}>
       <button type="button" className="dali-cmp-coll__head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="dali-cmp-title">{fields.title}</span>
-        <ChevronDown className="dali-cmp-coll__chev" size={18} strokeWidth={1.75} aria-hidden />
+        <ChevronDown className="dali-cmp-coll__chev" size={18} aria-hidden />
       </button>
       <div className="dali-cmp-coll__body" inert={!open}>
         <div className="dali-cmp-coll__inner">

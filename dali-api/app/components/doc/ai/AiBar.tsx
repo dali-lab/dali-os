@@ -710,7 +710,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
             className="shrink-0 flex items-center justify-center w-6 h-6 rounded-md bg-foreground text-background hover:bg-foreground/90 transition-colors"
             aria-label="Submit"
           >
-            <CornerDownLeft size={12} />
+            <CornerDownLeft className="size-icon-sm" />
           </button>
         )}
       </div>
@@ -725,7 +725,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
                 onClick={handleAccept}
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors text-left"
               >
-                <Check size={14} className="text-os-green shrink-0" />
+                <Check className="size-icon-sm text-os-green shrink-0" />
                 Accept
               </button>
               <button
@@ -733,7 +733,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
                 onClick={() => void handleRevertAndClose()}
                 className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors text-left"
               >
-                <Undo2 size={14} className="text-muted-foreground shrink-0" />
+                <Undo2 className="size-icon-sm text-muted-foreground shrink-0" />
                 Revert
               </button>
             </>

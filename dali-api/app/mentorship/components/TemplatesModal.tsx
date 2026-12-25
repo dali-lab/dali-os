@@ -1,13 +1,7 @@
+import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
+import { SkeletonRows, SkeletonText } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ChevronLeft,
-  FileText,
-  Loader2,
-  Plus,
-  Star,
-  Trash2,
-  X,
-} from "lucide-react";
+import { ChevronLeft, FileText, Plus, Star, Trash2, X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { useDialog } from "~/components/ui/dialog";
 import { Tooltip } from "~/components/ui/floating";
@@ -152,7 +146,7 @@ export function TemplatesModal({
           aria-label="Close"
           className="os-icon-btn"
         >
-          <X className="w-5 h-5" aria-hidden />
+          <X className="size-icon-lg" aria-hidden />
         </button>
       </div>
 
@@ -164,15 +158,13 @@ export function TemplatesModal({
         >
           <div className="p-3 border-b border-border">
             <Button variant="primary" type="button" onClick={createTemplate} disabled={busy} className="w-full">
-              <Plus className="w-4 h-4" aria-hidden />
+              <Plus className="size-icon" aria-hidden />
               New template
             </Button>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto p-2">
             {templates === null ? (
-              <div className="flex items-center justify-center py-8 text-muted-foreground">
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
-              </div>
+              <SkeletonRows rows={4} lines={1} label="Loading templates" className="px-2" />
             ) : templates.length === 0 ? (
               <p className="px-2 py-6 text-center text-sm text-muted-foreground">
                 No templates yet. The first one you create becomes the default.
@@ -196,7 +188,7 @@ export function TemplatesModal({
                       {t.isDefault ? (
                         <Star
                           className={cn(
-                            "w-3.5 h-3.5 shrink-0 fill-current",
+                            "size-icon-sm shrink-0 fill-current",
                             "text-os-accent-ink",
                           )}
                           aria-label="Default"
@@ -234,7 +226,7 @@ export function TemplatesModal({
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-center">
               <FileText
-                className="w-8 h-8 text-muted-foreground/50"
+               className="size-icon-xl text-muted-foreground/50"
                 aria-hidden
               />
               <p className="text-sm text-muted-foreground">
@@ -248,7 +240,6 @@ export function TemplatesModal({
   );
 }
 
-type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 function TemplateDetail({
   id,
@@ -276,7 +267,7 @@ function TemplateDetail({
   const [name, setName] = useState("");
   const [content, setContent] = useState<unknown>(null);
   const [loaded, setLoaded] = useState(false);
-  const [status, setStatus] = useState<SaveStatus>("idle");
+  const [status, setStatus] = useState<SaveState>("idle");
   const timer = useRef<number | null>(null);
   const skipNextSave = useRef(true);
 
@@ -341,9 +332,7 @@ function TemplateDetail({
 
   if (!loaded) {
     return (
-      <div className="flex-1 flex items-center justify-center text-muted-foreground">
-        <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
-      </div>
+      <SkeletonText lines={6} label="Loading template" className="flex-1 p-5" />
     );
   }
 
@@ -359,7 +348,7 @@ function TemplateDetail({
             "os-icon-btn",
           )}
         >
-          <ChevronLeft className="w-5 h-5" aria-hidden />
+          <ChevronLeft className="size-icon-lg" aria-hidden />
         </button>
         <TextInput
           variant="bare"
@@ -372,15 +361,7 @@ function TemplateDetail({
           placeholder="Template name"
           className="min-w-0 flex-1 rounded-none border-b border-transparent text-base font-semibold text-foreground focus:border-os-accent-ink"
         />
-        <span className="text-xs text-muted-foreground whitespace-nowrap">
-          {status === "saving"
-            ? "Saving…"
-            : status === "saved"
-            ? "Saved"
-            : status === "error"
-            ? "Couldn't save"
-            : ""}
-        </span>
+        <SaveStatus state={status} />
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
@@ -415,7 +396,7 @@ function TemplateDetail({
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <Star
               className={cn(
-                "w-3.5 h-3.5 fill-current",
+                "size-icon-sm fill-current",
                 "text-os-accent-ink",
               )}
               aria-hidden
@@ -447,7 +428,7 @@ function TemplateDetail({
               iconBtn,
             )}
           >
-            <Trash2 className="w-4 h-4" aria-hidden />
+            <Trash2 className="size-icon" aria-hidden />
           </button>
         </Tooltip>
       </div>

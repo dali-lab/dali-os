@@ -172,7 +172,7 @@ export function ActivityTeamsEditor({
                   disabled={unassigned.length === 0}
                   className={cn(buttonClasses("secondary"), "disabled:pointer-events-none disabled:opacity-50")}
                 >
-                  <Shuffle className="h-4 w-4" /> Auto-assign ({unassigned.length})
+                  <Shuffle className="size-icon" /> Auto-assign ({unassigned.length})
                 </button>
               </span>
             </Tooltip>
@@ -186,7 +186,7 @@ export function ActivityTeamsEditor({
               }
               className={buttonClasses("secondary")}
             >
-              <UserPlus className="h-4 w-4" /> New team
+              <UserPlus className="size-icon" /> New team
             </button>
             {teams.length > 0 && (
               <button type="button" onClick={clearTeams} className={buttonClasses("secondary")}>
@@ -217,7 +217,7 @@ export function ActivityTeamsEditor({
                   className="flex flex-col gap-2.5 rounded-os-item border border-border p-3"
                 >
                   <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 shrink-0 text-os-muted" />
+                    <Users className="size-icon shrink-0 text-os-muted" />
                     <TextInput
                       size="sm"
                       value={team.name}
@@ -246,7 +246,7 @@ export function ActivityTeamsEditor({
                         aria-label={`Remove ${team.name || `team ${i + 1}`}`}
                         className={cn(iconBtn, "hover:text-destructive")}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="size-icon" />
                       </button>
                     </Tooltip>
                   </div>
@@ -263,7 +263,7 @@ export function ActivityTeamsEditor({
                           aria-label={`Remove ${nameByUserId[id] ?? "member"} from ${team.name}`}
                           className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-muted hover:text-foreground"
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X className="size-icon-sm" />
                         </button>
                       </span>
                     ))}

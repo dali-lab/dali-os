@@ -1,5 +1,5 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
-import { Loader2 } from "lucide-react";
 import { PanelFrame } from "~/components/side-panel/PanelFrame";
 import { SidePanelSlotProvider, useSidePanelSlot } from "~/components/side-panel/slot";
 import {
@@ -66,9 +66,7 @@ function SidePanelHostInner({ children }: { children: ReactNode }) {
         <Suspense
           fallback={
             <PanelFrame panel={panel} title="" onClose={close}>
-              <div className="flex justify-center py-12">
-                <Loader2 className="h-5 w-5 animate-spin text-os-accent-ink motion-reduce:animate-none" />
-              </div>
+              <SkeletonText lines={5} label="Loading panel" className="px-6 py-8" />
             </PanelFrame>
           }
         >

@@ -47,12 +47,12 @@ export function AnswerValue({ value, files, kind }: AnswerValueProps) {
               rel="noreferrer"
               className={`inline-flex items-center gap-1.5 ${LINK}`}
             >
-              <FileText className="size-4 shrink-0" aria-hidden />
+              <FileText className="size-icon shrink-0" aria-hidden />
               {file.name}
             </a>
           ) : (
             <span key={file.key} className="inline-flex items-center gap-1.5 text-foreground">
-              <FileText className="size-4 shrink-0 text-os-accent-ink" aria-hidden />
+              <FileText className="size-icon shrink-0 text-os-accent-ink" aria-hidden />
               {file.name}
             </span>
           );

@@ -223,7 +223,7 @@ describe("ClassesManagerBody", () => {
     await act(async () => byText("Update calendar")!.click());
     expect(seen).toEqual(["class-refresh"]);
     expect(container.textContent).toContain("Updating your calendar.");
-    expect(byText("Updating…")!.disabled).toBe(true);
+    expect(byText("Update calendar")!.disabled).toBe(true);
     expect(byText("Keep mine")).toBeUndefined();
     await act(async () => release());
     await sleep(20);

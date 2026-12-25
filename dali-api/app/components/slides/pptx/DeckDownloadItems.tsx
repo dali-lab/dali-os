@@ -8,7 +8,7 @@ export const pptxDownloadHref = (pageId: string) => `/slides/${pageId}/export.pp
 export function DeckDownloadItems({ pageId }: { pageId: string }) {
   return (
     <PageBarMenuItems>
-      <Menu.Item icon={<FileDown className="h-3.5 w-3.5" />} onSelect={() => window.location.assign(pptxDownloadHref(pageId))}>
+      <Menu.Item icon={<FileDown className="size-icon-sm" />} onSelect={() => window.location.assign(pptxDownloadHref(pageId))}>
         Download PowerPoint
       </Menu.Item>
     </PageBarMenuItems>

@@ -118,7 +118,7 @@ function ProgressBar({ className }: { className: string }) {
   return (
     <div aria-hidden className={cn("h-0.5 pointer-events-none", className)}>
       <div
-        className="h-full transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none"
+        className="h-full transition-[width,opacity] duration-slide motion-reduce:transition-none"
         style={{
           width: `${progress}%`,
           opacity: visible ? 1 : 0,

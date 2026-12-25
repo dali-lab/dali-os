@@ -72,7 +72,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
             Slides · {index + 1} of {total}
           </p>
           <button type="button" onClick={() => setPresenting(true)} className={buttonClasses("ghost")}>
-            <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+            <Maximize2 className="size-icon-sm" aria-hidden />
             Present
           </button>
         </div>
@@ -83,7 +83,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
 
         <div className="mt-5 flex items-center gap-4">
           <button type="button" onClick={() => go(-1)} disabled={isFirst} className={buttonClasses("ghost", "md", "shrink-0")}>
-            <ArrowLeft className="h-4 w-4" aria-hidden />
+            <ArrowLeft className="size-icon" aria-hidden />
             Previous
           </button>
           <div className="flex min-w-0 flex-1 gap-1" role="group" aria-label="Jump to slide">
@@ -108,12 +108,12 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
           {isLast ? (
             <button type="button" onClick={finalAction.onClick} className={buttonClasses("primary", "md", "shrink-0")}>
               {finalAction.label}
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="size-icon" aria-hidden />
             </button>
           ) : (
             <button type="button" onClick={() => go(1)} className={buttonClasses("secondary", "md", "shrink-0")}>
               Next
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="size-icon" aria-hidden />
             </button>
           )}
         </div>
@@ -144,7 +144,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
                 onClick={() => setPresenting(false)}
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors hover:bg-white/10 hover:text-white"
               >
-                <X className="h-4 w-4" aria-hidden />
+                <X className="size-icon" aria-hidden />
                 Exit
                 <span className="text-white/40">Esc</span>
               </button>
@@ -156,7 +156,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
                   aria-label="Previous slide"
                   className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
                 >
-                  <ChevronLeft className="h-5 w-5" />
+                  <ChevronLeft className="size-icon-lg" />
                 </button>
                 <span className="w-16 text-center tabular-nums">
                   {index + 1} / {total}
@@ -168,7 +168,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
                   aria-label="Next slide"
                   className="grid h-9 w-9 place-items-center rounded-full transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
                 >
-                  <ChevronRight className="h-5 w-5" />
+                  <ChevronRight className="size-icon-lg" />
                 </button>
               </div>
               <span className="w-24" aria-hidden />

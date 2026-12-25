@@ -81,17 +81,17 @@ export function SetupChecklist({ items, onNav }: { items: SetupItem[]; onNav: (s
                   !i.done && (i.optional ? "border-os-container-hi" : "border-os-accent-ink"),
                 )}
               >
-                {i.done && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                {i.done && <Check className="size-icon-sm" strokeWidth={3} />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  {i.key === "journey" && <Map className="h-3.5 w-3.5 text-os-accent-ink" aria-hidden />}
+                  {i.key === "journey" && <Map className="size-icon-sm text-os-accent-ink" aria-hidden />}
                   {i.label}
                   {i.optional && <span className="text-xs font-normal text-os-muted">Optional</span>}
                 </span>
                 <span className="mt-0.5 block truncate text-xs text-muted-foreground">{i.detail}</span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+              <ChevronRight className="size-icon shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
             </button>
           </li>
         ))}

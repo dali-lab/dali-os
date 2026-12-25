@@ -45,7 +45,7 @@ function CommentCount({ count }: { count: number }) {
       className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-os-accent px-1.5 text-xs font-semibold text-os-on-accent"
       aria-label={`${count} ${count === 1 ? "comment" : "comments"}`}
     >
-      <MessageSquare className="h-2.5 w-2.5" aria-hidden />
+      <MessageSquare className="size-icon-sm" aria-hidden />
       {count}
     </span>
   );
@@ -60,7 +60,7 @@ function SectionHeader({ name, count, collapsed, actions, onToggle }: { name: st
       aria-label={`${name}, ${count} ${count === 1 ? "slide" : "slides"}`}
       className="flex w-full items-center gap-1 rounded-md px-1 py-0.5 text-left text-xs font-medium text-muted-foreground hover:bg-os-hover"
     >
-      {collapsed ? <ChevronRight className="h-3 w-3 shrink-0" aria-hidden /> : <ChevronDown className="h-3 w-3 shrink-0" aria-hidden />}
+      {collapsed ? <ChevronRight className="size-icon-sm shrink-0" aria-hidden /> : <ChevronDown className="size-icon-sm shrink-0" aria-hidden />}
       <span className="min-w-0 flex-1 truncate">{name}</span>
       <span className="tabular-nums text-os-muted">{count}</span>
     </button>
@@ -151,7 +151,7 @@ function Item({
           <CommentCount count={commentCount} />
           {slide.skipped && (
             <span data-testid="slide-skipped" className="absolute bottom-1 left-1 flex items-center gap-0.5 rounded-full bg-card/90 px-1.5 text-xs font-medium text-muted-foreground" aria-label="Skipped">
-              <EyeOff className="h-2.5 w-2.5" aria-hidden />
+              <EyeOff className="size-icon-sm" aria-hidden />
               Skipped
             </span>
           )}

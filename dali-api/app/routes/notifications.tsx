@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
 import { ListChecks } from "lucide-react";
@@ -285,7 +286,7 @@ export function HistoryTab({
 
       {items.length === 0 ? (
         loading ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>
+          <SkeletonRows rows={5} label="Loading notifications" />
         ) : filtersOn ? (
           <NoResults title="No notifications match" onClear={() => {
               setQ("");

@@ -62,8 +62,8 @@ export function QuizQuestionCard({
                   )}
                 >
                   <span className="flex-1">{opt.text}</span>
-                  {showCorrect && <Check className="h-4 w-4 shrink-0 text-os-green" aria-label="Correct answer" />}
-                  {showWrong && <X className="h-4 w-4 shrink-0 text-destructive" aria-label="Your answer, incorrect" />}
+                  {showCorrect && <Check className="size-icon shrink-0 text-os-green" aria-label="Correct answer" />}
+                  {showWrong && <X className="size-icon shrink-0 text-destructive" aria-label="Your answer, incorrect" />}
                 </Radio>
               );
             })}
@@ -86,7 +86,7 @@ export function QuizQuestionCard({
         {locked && (
           <div className="mt-3 text-sm" aria-live="polite">
             <p className={cn("flex items-center gap-1.5 font-medium", graded ? "text-os-green" : "text-destructive")}>
-              {graded ? <Check className="h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />}
+              {graded ? <Check className="size-icon" aria-hidden /> : <X className="size-icon" aria-hidden />}
               {graded ? (open ? "Response recorded" : "Correct") : "Not quite"}
             </p>
             {!graded && reveal && question.type === "short-answer" && (

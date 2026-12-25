@@ -4,7 +4,7 @@ import { Eye } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
 import { Pill } from "~/components/ui/Pill";
@@ -267,7 +267,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
       <>
         <Tooltip content="Preview email">
           <button type="button" onClick={() => setPreviewDecisionId(d.id)} className="os-icon-btn" aria-label="Preview email">
-            <Eye className="h-4 w-4" />
+            <Eye className="size-icon" />
           </button>
         </Tooltip>
         <Tooltip
@@ -305,14 +305,13 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
         action={
           <>
             {drafts.length > 0 && (
-              <button
-                type="button"
+              <Button
                 onClick={() => finalizeDecisions(drafts.map((d) => d.id))}
-                disabled={finalizing}
-                className={buttonClasses("secondary")}
+                pending={finalizing}
+                variant="secondary"
               >
-                {finalizing ? "Finalizing…" : `Finalize all (${drafts.length})`}
-              </button>
+                {`Finalize all (${drafts.length})`}
+              </Button>
             )}
             {finals.length > 0 && (
               <Tooltip content={skippedNote || null}>

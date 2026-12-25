@@ -56,7 +56,7 @@ export function AddReceiptTile({
         )}
       >
         <span className="grid h-14 w-full place-items-center rounded-lg">
-          <Plus className="h-5 w-5" aria-hidden />
+          <Plus className="size-icon-lg" aria-hidden />
         </span>
         {uploading ? "Uploading" : "Add receipt"}
       </button>

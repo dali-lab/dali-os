@@ -24,7 +24,7 @@ export function NeedsCoreList({
     return (
       <div className="flex items-center gap-2.5 text-sm">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-os-green text-background">
-          <Check className="h-3 w-3" aria-hidden />
+          <Check className="size-icon-sm" aria-hidden />
         </span>
         <span className="font-semibold text-foreground">Nothing needs Core.</span>
         <span className="text-muted-foreground">{emptyNote}</span>
@@ -41,7 +41,7 @@ export function NeedsCoreList({
             className="flex items-center gap-3 rounded-os-card border border-border bg-popover px-4 py-3"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-os-well text-os-accent-ink">
-              {item.icon === "level-up" ? <ArrowUpCircle className="h-4 w-4" aria-hidden /> : <CalendarClock className="h-4 w-4" aria-hidden />}
+              {item.icon === "level-up" ? <ArrowUpCircle className="size-icon" aria-hidden /> : <CalendarClock className="size-icon" aria-hidden />}
             </span>
             <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">{item.text}</span>
             <Link to={item.href} className={buttonClasses("secondary")}>

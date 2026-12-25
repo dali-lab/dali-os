@@ -60,10 +60,10 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
       {stepLabel && <span className="text-xs font-medium text-muted-foreground">{stepLabel}</span>}
       <div className="flex items-center gap-1">
         <button type="button" aria-label={`Drag ${row.label}`} disabled={!editable} className="shrink-0 cursor-grab text-muted-foreground disabled:cursor-default" {...attributes} {...listeners}>
-          <GripVertical className="h-4 w-4" aria-hidden />
+          <GripVertical className="size-icon" aria-hidden />
         </button>
         <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm text-foreground" aria-label={`Select ${row.label}`}>
-          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
           <span className="truncate">{row.label}</span>
           {row.bullets && <span className="shrink-0 text-xs text-muted-foreground">{row.span} bullets</span>}
         </button>

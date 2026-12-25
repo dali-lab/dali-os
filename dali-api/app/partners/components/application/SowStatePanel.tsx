@@ -61,8 +61,8 @@ export function SowStatePanel({
           </Button>
         )}
         {canEdit && sowState === "Shared" && (
-          <Button variant="secondary" onClick={() => void move("Accepted")} disabled={moving}>
-            {moving ? "Saving…" : "Mark accepted"}
+          <Button variant="secondary" onClick={() => void move("Accepted")} pending={moving}>
+            Mark accepted
           </Button>
         )}
       </div>

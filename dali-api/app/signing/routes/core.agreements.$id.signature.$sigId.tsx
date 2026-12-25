@@ -92,7 +92,7 @@ export default function SignatureViewPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-os-green" />
+            <ShieldCheck className="size-icon-lg text-os-green" />
             <PageTitle>{data.documentName}</PageTitle>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -110,7 +110,7 @@ export default function SignatureViewPage() {
           href={`/core/agreements/${data.documentId}/signature/${data.signatureId}/pdf`}
           className={buttonClasses("secondary", "md", "shrink-0")}
         >
-          <Download className="w-4 h-4" /> PDF
+          <Download className="size-icon" /> PDF
         </a>
       </div>
 

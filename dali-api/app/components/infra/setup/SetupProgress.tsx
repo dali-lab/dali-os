@@ -34,7 +34,7 @@ function stepDescription(s: SetupStepState): string {
 }
 
 function StepIcon({ status }: { status: SetupStepState["status"] }) {
-  const base = "h-[18px] w-[18px] shrink-0";
+  const base = "size-icon-lg shrink-0";
   if (status === "done") return <CheckCircle2 aria-hidden className={cn(base, "text-os-green")} />;
   if (status === "running") return <Loader2 aria-hidden className={cn(base, "animate-spin text-os-accent-ink")} />;
   if (status === "failed") return <AlertTriangle aria-hidden className={cn(base, "text-os-amber")} />;

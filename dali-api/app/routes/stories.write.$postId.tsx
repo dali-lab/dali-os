@@ -1,3 +1,4 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { Button } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
@@ -124,12 +125,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       throw new Response("Bad request", { status: 400 });
   }
 }
-
-const SYNC_LABEL: Record<DocSyncState, string> = {
-  saving: "Saving",
-  saved: "Saved",
-  offline: "Offline",
-};
 
 // A long title wraps and the field grows with it, as the headline does on the
 // read page, instead of running off the end of one line.
@@ -265,10 +260,10 @@ export default function BlogWritePage() {
           to="/stories"
           className="mr-auto inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="size-icon" />
           Stories
         </Link>
-        <span className="text-sm text-muted-foreground">{SYNC_LABEL[sync]}</span>
+        <SaveStatus state={sync} />
         <BlogStatusPill status={post.status} />
         {aiEnabled && <BlogAiMenu editor={editor} />}
         <IconButton label="Post details" icon={SlidersHorizontal} onClick={() => setDetailsOpen(true)} />

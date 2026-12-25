@@ -1,3 +1,4 @@
+import { Skeleton } from "~/components/ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { useSubmit, useActionData, useNavigation } from "react-router";
@@ -230,7 +231,7 @@ export function AssignmentWorkArea({
                     />
                   </PresenceProvider>
                 ) : (
-                  <div className="h-40 animate-pulse rounded-md border border-border bg-muted/30" />
+                  <Skeleton className="h-40" />
                 )
               ) : (
                 <p className="text-sm text-muted-foreground italic">
@@ -418,11 +419,11 @@ export function AssignmentWorkArea({
                     <Button
                       type="button"
                       variant="secondary"
-                      disabled={uploading}
+                      pending={uploading}
                       onClick={() => fileRef.current?.click()}
                     >
-                      <Upload className="h-4 w-4" aria-hidden />
-                      {uploading ? "Uploading…" : files.length > 0 ? "Attach another file" : "Attach a file"}
+                      <Upload className="size-icon" aria-hidden />
+                      {files.length > 0 ? "Attach another file" : "Attach a file"}
                     </Button>
                     <span className="text-xs text-muted-foreground">Up to {uploadCap.label} per file</span>
                     <input

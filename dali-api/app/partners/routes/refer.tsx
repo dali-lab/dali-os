@@ -99,7 +99,7 @@ function TierPicker() {
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
       <header className="flex flex-col gap-2">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Megaphone className="h-4 w-4" />
+          <Megaphone className="size-icon" />
           Partner bounty
         </div>
         <PageTitle>Refer a partner</PageTitle>
@@ -122,7 +122,7 @@ function TierPicker() {
               )}
             >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-                <Icon className="h-5 w-5" />
+                <Icon className="size-icon-lg" />
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex items-center gap-2">
@@ -137,7 +137,7 @@ function TierPicker() {
                   {REFERRAL_TIER_BLURB[tier]}
                 </p>
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
+              <ArrowRight className="size-icon text-muted-foreground transition motion-safe:group-hover:translate-x-0.5" />
             </a>
           );
         })}
@@ -167,7 +167,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
     <div className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
       <header className="flex flex-col gap-2">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Sparkles className="h-4 w-4" />
+          <Sparkles className="size-icon" />
           Quick quiz first
         </div>
         <PageTitle>
@@ -228,7 +228,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
                           <span>{c.label}</span>
                           {wasWrong && c.explanation && (
                             <span className="mt-1 flex items-start gap-1 text-xs text-os-amber">
-                              <X className="mt-0.5 h-3 w-3 shrink-0" />
+                              <X className="mt-0.5 size-icon-sm shrink-0" />
                               {c.explanation}
                             </span>
                           )}
@@ -246,7 +246,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
             type="submit"
             className={buttonClasses("primary")}
           >
-            <Check className="h-4 w-4" />
+            <Check className="size-icon" />
             Submit answers
           </button>
         </div>

@@ -151,7 +151,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
 
         {post.hidden && (
           <div className="flex items-start gap-2.5 rounded-os-item bg-muted px-3 py-2.5 text-sm text-foreground">
-            <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            <EyeOff className="mt-0.5 size-icon shrink-0 text-muted-foreground" aria-hidden />
             <p className="min-w-0 flex-1">
               {post.reportCount >= GALLERY_REPORTS_TO_HIDE
                 ? `Hidden after ${post.reportCount} reports.`
@@ -181,7 +181,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
             to={galleryFeedHref({ album: post.albumId })}
             className="inline-flex items-center gap-1.5 self-start text-sm text-os-accent-ink hover:underline"
           >
-            <Layers className="h-4 w-4" aria-hidden />
+            <Layers className="size-icon" aria-hidden />
             {post.albumTitle}
           </Link>
         )}

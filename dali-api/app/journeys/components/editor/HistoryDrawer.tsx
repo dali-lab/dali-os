@@ -47,7 +47,7 @@ export function HistoryDrawer({
       {fetcher.data?.error && <p className="p-5 text-sm text-destructive">{fetcher.data.error}</p>}
       {revisions && revisions.length === 0 && (
         <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-sm text-muted-foreground">
-          <History className="h-6 w-6 text-os-muted" aria-hidden />
+          <History className="size-icon-xl text-os-muted" aria-hidden />
           Changes you and others make will show up here.
         </div>
       )}
@@ -58,7 +58,7 @@ export function HistoryDrawer({
             return (
               <li key={r.id} className="px-5 py-4">
                 <div className="flex items-center gap-2 text-sm">
-                  <Icon className="h-4 w-4 shrink-0 text-os-muted" aria-hidden />
+                  <Icon className="size-icon shrink-0 text-os-muted" aria-hidden />
                   <span className="font-medium text-foreground">
                     {r.kind === "publish" && r.versionNumber ? `Published version ${r.versionNumber}` : label}
                   </span>
@@ -82,7 +82,7 @@ export function HistoryDrawer({
                 )}
                 {canRestore && i > 0 && (
                   <button type="button" onClick={() => onRestore(r.id)} className={buttonClasses("ghost", "sm", "mt-2")}>
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                    <RotateCcw className="size-icon-sm" aria-hidden />
                     Restore this version
                   </button>
                 )}

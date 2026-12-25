@@ -177,7 +177,7 @@ export function TimelineEditor({
                         closeFan();
                       }}
                     >
-                      <Flag size={10} strokeWidth={1.75} aria-hidden />
+                      <Flag className="size-icon-sm" aria-hidden />
                     </button>
                   </div>
                 )}
@@ -210,7 +210,7 @@ export function TimelineEditor({
                     requestAnimationFrame(() => nameRefs.current[ok ? Math.min(i, draft.items.length - 2) : i]?.focus());
                   }}
                 >
-                  <Trash2 className="dali-cmp-ico" size={12} strokeWidth={1.5} aria-hidden />
+                  <Trash2 className="dali-cmp-ico" size={12} aria-hidden />
                 </button>
               </div>
               <textarea

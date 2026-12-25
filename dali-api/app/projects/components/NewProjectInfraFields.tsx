@@ -26,7 +26,7 @@ export function NewProjectInfraFields({ targets }: { targets: ProvisionTargets }
         aria-expanded={open}
         className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-foreground"
       >
-        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+        <ChevronDown className={cn("size-icon-sm text-muted-foreground transition-transform", !open && "-rotate-90")} />
         Infrastructure (optional)
       </button>
       <div className={cn("flex flex-col gap-3 border-t border-border px-3 py-3", !open && "hidden")}>

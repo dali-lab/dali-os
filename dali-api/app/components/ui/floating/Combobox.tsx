@@ -223,7 +223,7 @@ export function Combobox<T extends string = string>({
         />
         <ChevronDown
           className={cn(
-            "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
+            "size-icon-sm shrink-0 text-muted-foreground transition-transform",
             open && "rotate-180",
           )}
           aria-hidden
@@ -271,7 +271,7 @@ export function Combobox<T extends string = string>({
                     >
                       <Check
                         className={cn(
-                          "mt-0.5 h-3.5 w-3.5 shrink-0",
+                          "mt-0.5 size-icon-sm shrink-0",
                           isSelected ? "text-os-accent-ink" : "opacity-0",
                         )}
                       />

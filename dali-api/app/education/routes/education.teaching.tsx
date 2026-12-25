@@ -62,7 +62,7 @@ export default function Teaching() {
                 Certificate templates
               </Link>
               <Link to="/education/manage/new" className={buttonClasses("primary")}>
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus className="size-icon" aria-hidden />
                 New offering
               </Link>
             </>
@@ -96,7 +96,7 @@ export default function Teaching() {
                     <span className="min-w-0">
                       <span className="flex items-center gap-1 truncate font-semibold text-foreground">
                         {o.title}
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+                        <ChevronRight className="size-icon-sm shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         <TypeBadge type={o.type} />

@@ -190,14 +190,14 @@ export function CoffeeChatRequestPopup() {
                   void navigator.clipboard?.writeText(email).then(() => toast.success("Email copied."));
                 }}
               >
-                <Copy className="h-3.5 w-3.5" aria-hidden />
+                <Copy className="size-icon-sm" aria-hidden />
                 Copy
               </Button>
             </div>
           )}
           <div className="mt-6 flex items-center justify-end gap-2 max-md:flex-wrap">
             <Button variant="secondary" onClick={next}>
-              <Check className="h-3.5 w-3.5" aria-hidden />
+              <Check className="size-icon-sm" aria-hidden />
               Close
             </Button>
             {email && (

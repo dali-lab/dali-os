@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
@@ -89,9 +90,11 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
   if (!coverage || coverage.slots.length === 0) {
     return (
       <SetupCard title="Availability coverage">
-        <p className={cn(bodyText, 'py-3 text-center')}>
-          {coverage ? 'No future slots in the interview window.' : 'Loading…'}
-        </p>
+        {coverage ? (
+          <p className={cn(bodyText, 'py-3 text-center')}>No future slots in the interview window.</p>
+        ) : (
+          <SkeletonRows rows={3} lines={1} label="Loading coverage" />
+        )}
       </SetupCard>
     )
   }

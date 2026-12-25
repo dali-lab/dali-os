@@ -38,7 +38,7 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
               onClick={() => onPick(name)}
               className={cn("flex h-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-os-hover", current === name && "bg-os-hover ring-1 ring-os-accent-ink")}
             >
-              <Icon className="h-5 w-5" aria-hidden />
+              <Icon className="size-icon-lg" aria-hidden />
             </button>
           );
         })}

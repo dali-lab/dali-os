@@ -13,7 +13,7 @@ export function FolderIcon({ iconEmoji }: { iconEmoji?: string | null }) {
       {iconEmoji ? (
         <span className="text-sm">{iconEmoji}</span>
       ) : (
-        <Folder className="h-3.5 w-3.5 text-muted-foreground" />
+        <Folder className="size-icon-sm text-muted-foreground" />
       )}
     </span>
   );

@@ -40,7 +40,7 @@ export function PagesTab({
   return (
     <div className="space-y-5">
       <button type="button" onClick={() => setOpenAt(mod.pages[0]?.id ?? null)} className={buttonClasses("primary", "md", "w-full")}>
-        <Maximize2 className="h-4 w-4" aria-hidden />
+        <Maximize2 className="size-icon" aria-hidden />
         Open document editor
       </button>
 
@@ -48,7 +48,7 @@ export function PagesTab({
         <div className="flex items-center justify-between">
           <h4 className="os-field-label">Pages, in reading order</h4>
           <button type="button" onClick={addAndOpen} className={buttonClasses("ghost", "sm")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add page
           </button>
         </div>
@@ -66,7 +66,7 @@ export function PagesTab({
                     </span>
                     <span className="block text-xs text-os-muted">{richDocWordCount(p.content)} words</span>
                   </span>
-                  {richDocHas(p.content, "video") && <PlayCircle className="h-4 w-4 shrink-0 text-os-muted" aria-label="Has video" />}
+                  {richDocHas(p.content, "video") && <PlayCircle className="size-icon shrink-0 text-os-muted" aria-label="Has video" />}
                 </button>
                 <IconButton label="Delete page" icon={Trash2} tone="destructive" onClick={() => deletePage(p)} />
               </li>

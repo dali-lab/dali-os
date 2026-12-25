@@ -171,20 +171,20 @@ export function FavoritesBar({
                   items={
                     <>
                       <Menu.Item
-                        icon={<ArrowUp className="h-3.5 w-3.5" />}
+                        icon={<ArrowUp className="size-icon-sm" />}
                         disabled={i === 0}
                         onSelect={() => void commitOrder(moveById(favorites, p.id, -1))}
                       >
                         Move up
                       </Menu.Item>
                       <Menu.Item
-                        icon={<ArrowDown className="h-3.5 w-3.5" />}
+                        icon={<ArrowDown className="size-icon-sm" />}
                         disabled={i === favorites.length - 1}
                         onSelect={() => void commitOrder(moveById(favorites, p.id, 1))}
                       >
                         Move down
                       </Menu.Item>
-                      <Menu.Item icon={<StarOff className="h-3.5 w-3.5" />} onSelect={() => void remove(p)}>
+                      <Menu.Item icon={<StarOff className="size-icon-sm" />} onSelect={() => void remove(p)}>
                         Remove from favorites
                       </Menu.Item>
                     </>
@@ -203,7 +203,7 @@ export function FavoritesBar({
             aria-expanded={expanded}
             className="flex h-8 w-full items-center gap-2.5 rounded-lg pl-2.5 pr-2 text-left text-sm text-os-muted transition-colors hover:bg-os-hover"
           >
-            <MoreHorizontal className="h-[18px] w-[18px] shrink-0" aria-hidden />
+            <MoreHorizontal className="size-icon-lg shrink-0" aria-hidden />
             {expanded ? 'Show less' : 'View all'}
           </button>
         )}
@@ -222,21 +222,21 @@ export function FavoritesBar({
               items={
                 <>
                   <Menu.Item
-                    icon={<ArrowLeft className="h-3.5 w-3.5" />}
+                    icon={<ArrowLeft className="size-icon-sm" />}
                     disabled={i === 0}
                     onSelect={() => void commitOrder(moveById(favorites, p.id, -1))}
                   >
                     Move left
                   </Menu.Item>
                   <Menu.Item
-                    icon={<ArrowRight className="h-3.5 w-3.5" />}
+                    icon={<ArrowRight className="size-icon-sm" />}
                     disabled={i === favorites.length - 1}
                     onSelect={() => void commitOrder(moveById(favorites, p.id, 1))}
                   >
                     Move right
                   </Menu.Item>
                   <Menu.Item
-                    icon={<StarOff className="h-3.5 w-3.5" />}
+                    icon={<StarOff className="size-icon-sm" />}
                     onSelect={() => void remove(p)}
                   >
                     Remove from favorites

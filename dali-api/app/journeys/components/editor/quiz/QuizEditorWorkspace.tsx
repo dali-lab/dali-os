@@ -56,7 +56,7 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
               selected === SETTINGS ? "bg-card text-foreground" : "text-foreground/85 hover:bg-os-hover",
             )}
           >
-            <Settings className="h-4 w-4 shrink-0 text-os-muted" aria-hidden />
+            <Settings className="size-icon shrink-0 text-os-muted" aria-hidden />
             Quiz settings
             <span className="ml-auto text-xs tabular-nums text-os-muted">Pass {quiz.passingScore}%</span>
           </button>
@@ -81,11 +81,11 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
         </ol>
         <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border p-3">
           <button type="button" onClick={() => addQuestion("multiple-choice")} className={buttonClasses("secondary", "md")}>
-            <CircleDot className="h-3.5 w-3.5" aria-hidden />
+            <CircleDot className="size-icon-sm" aria-hidden />
             Multiple choice
           </button>
           <button type="button" onClick={() => addQuestion("short-answer")} className={buttonClasses("secondary", "md")}>
-            <PenLine className="h-3.5 w-3.5" aria-hidden />
+            <PenLine className="size-icon-sm" aria-hidden />
             Short answer
           </button>
         </div>

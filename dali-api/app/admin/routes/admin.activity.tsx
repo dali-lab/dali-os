@@ -198,7 +198,7 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
               onClick={() => setOpen((v) => !v)}
               className={cn(iconBtn, "shrink-0")}
             >
-              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              {open ? <ChevronUp className="size-icon" /> : <ChevronDown className="size-icon" />}
             </button>
           </Tooltip>
         ) : (

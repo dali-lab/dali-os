@@ -167,7 +167,7 @@ const DOOR_ICONS: Record<Door, { icon: LucideIcon; className: string }> = {
   partner: { icon: Briefcase, className: "bg-[var(--os-role-sand-fill)] text-[var(--os-role-sand-ink)]" },
 };
 
-const LINK = "font-semibold text-os-accent-ink transition-colors duration-150 hover:text-os-accent-hover";
+const LINK = "font-semibold text-os-accent-ink transition-colors hover:text-os-accent-hover";
 
 function DoorPicker({ next }: { next: string | null }) {
   return (
@@ -180,17 +180,17 @@ function DoorPicker({ next }: { next: string | null }) {
               key={door}
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
               style={{ animationDelay: `${60 * i}ms` }}
-              className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:animate-auth-rise"
+              className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-os-container-hi hover:bg-os-card-hover motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:animate-auth-rise"
             >
               <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", className)}>
-                <Icon className="h-[18px] w-[18px]" aria-hidden />
+                <Icon className="size-icon-lg" aria-hidden />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm font-semibold text-foreground">{DOOR_LABELS[door]}</span>
                 <span className="truncate text-xs text-muted-foreground">{DOOR_DESCRIPTIONS[door]}</span>
               </span>
               <ChevronRight
-                className="h-4 w-4 shrink-0 text-os-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
+               className="size-icon shrink-0 text-os-muted transition-transform duration-open motion-safe:group-hover:translate-x-0.5 group-hover:text-foreground"
                 aria-hidden
               />
             </Link>
@@ -248,7 +248,7 @@ function DoorSignup({ door, next, actionData }: {
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
               className={cn("group inline-flex items-center gap-1.5 text-sm", LINK)}
             >
-              <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" aria-hidden />
+              <ArrowLeft className="size-icon transition-transform motion-safe:group-hover:-translate-x-0.5" aria-hidden />
               Use a different email
             </Link>
           </div>

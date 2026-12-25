@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 // DriveBrowser — the unified Drive's browser, in three views over one model.
 //
 // VIEWS: Miller columns (the default, Finder-style), list and grid. Search
@@ -59,7 +60,6 @@ import { focusPane, isPlainDocument, FileDropContext, DROP_OVERLAY, type FileDro
 import { itemIcon } from "./item-icons";
 import { RenameContext, type RenameState } from "./inline-rename";
 import { useContentSearch } from "./use-content-search";
-import { canDo } from "~/drive/lib/item-can";
 import { canRenameInPlace } from "~/components/drive/item-menu";
 import type { RowHandlers, RowActions } from "./row-types";
 import { TextInput } from "~/components/ui/TextInput";
@@ -742,7 +742,7 @@ export function DriveBrowser({
           }}
           className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="size-icon" />
         </button>
       </Tooltip>
       <Tooltip content="Forward">
@@ -757,7 +757,7 @@ export function DriveBrowser({
           }}
           className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="size-icon" />
         </button>
       </Tooltip>
     </div>
@@ -776,7 +776,7 @@ export function DriveBrowser({
   const searchField = (
     <div
       className={cn(
-        "relative shrink-0 transition-[width] duration-200 ease-out",
+        "relative shrink-0 transition-[width] duration-slide",
         // Collapsed, it is a circle the size of the header's other controls, so
         // the row reads as one set.
         searchExpanded ? "w-52" : "w-8",
@@ -784,7 +784,7 @@ export function DriveBrowser({
     >
       <Search
         className={cn(
-          "pointer-events-none absolute top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground transition-all duration-200",
+          "pointer-events-none absolute top-1/2 -translate-y-1/2 size-icon text-muted-foreground transition-all duration-open",
           searchExpanded ? "left-2.5" : "left-1/2 -translate-x-1/2",
         )}
       />
@@ -807,7 +807,7 @@ export function DriveBrowser({
         }}
         onChange={(e) => onSearchChange(e.target.value)}
         className={cn(
-          "h-8 rounded-full bg-card py-0 pl-8 text-sm transition-all duration-200",
+          "h-8 rounded-full bg-card py-0 pl-8 text-sm transition-all duration-open",
           searchExpanded ? "pr-8 cursor-text" : "pr-0 cursor-pointer",
         )}
       />
@@ -821,7 +821,7 @@ export function DriveBrowser({
           }}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="size-icon-sm" />
         </button>
       )}
     </div>
@@ -1005,7 +1005,7 @@ export function DriveBrowser({
               {uploadOver && !fileOverFolder && (
                 <div className={DROP_OVERLAY}>
                   <span className="flex items-center gap-2 text-sm font-medium text-os-accent-ink">
-                    <Upload className="w-4 h-4" /> Drop files to upload
+                    <Upload className="size-icon" /> Drop files to upload
                   </span>
                 </div>
               )}
@@ -1055,7 +1055,7 @@ export function DriveBrowser({
                       isEmpty={items.length === 0}
                       emptyMessage={
                         scopes.find((sc) => sc.id === sId)?.loaded === false
-                          ? "Loading…"
+                          ? <SkeletonRows rows={4} lines={1} />
                           : sId === SHARED_SPACE_KEY
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
@@ -1127,7 +1127,7 @@ export function DriveBrowser({
                 {uploadOver && !fileOverFolder && (
                   <div className={DROP_OVERLAY}>
                     <span className="flex items-center gap-2 text-sm font-medium text-os-accent-ink">
-                      <Upload className="w-4 h-4" /> Drop files to upload
+                      <Upload className="size-icon" /> Drop files to upload
                     </span>
                   </div>
                 )}

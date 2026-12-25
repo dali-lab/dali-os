@@ -46,7 +46,7 @@ export function PageDocumentWorkspace({
         <div className="flex h-12 shrink-0 items-center justify-between pl-5 pr-3">
           <h3 className="text-xs font-medium text-muted-foreground">Pages, in reading order</h3>
           <button type="button" onClick={addPage} className={buttonClasses("ghost", "sm")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add
           </button>
         </div>
@@ -81,20 +81,20 @@ export function PageDocumentWorkspace({
             <IconButton label="Add page" icon={Plus} onClick={addPage} />
             <Menu align="right" ariaLabel="Page actions" trigger={<IconButton label="Page actions" icon={MoreHorizontal} />}>
               <MenuItem
-                icon={<ArrowUp className="h-3.5 w-3.5" />}
+                icon={<ArrowUp className="size-icon-sm" />}
                 disabled={pageIndex === 0}
                 onSelect={() => onChangePages((ps) => moveItem(ps, pageIndex, -1))}
               >
                 Move page up
               </MenuItem>
               <MenuItem
-                icon={<ArrowDown className="h-3.5 w-3.5" />}
+                icon={<ArrowDown className="size-icon-sm" />}
                 disabled={pageIndex === pages.length - 1}
                 onSelect={() => onChangePages((ps) => moveItem(ps, pageIndex, 1))}
               >
                 Move page down
               </MenuItem>
-              <MenuItem icon={<Trash2 className="h-3.5 w-3.5" />} destructive onSelect={() => deletePage(page)}>
+              <MenuItem icon={<Trash2 className="size-icon-sm" />} destructive onSelect={() => deletePage(page)}>
                 Delete page
               </MenuItem>
             </Menu>
@@ -122,10 +122,10 @@ export function PageDocumentWorkspace({
         ) : (
           <div className="grid h-full place-items-center p-6 text-center">
             <div>
-              <FileText className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
+              <FileText className="mx-auto size-icon-xl text-os-muted" aria-hidden />
               <p className="mt-3 text-muted-foreground">This module has no pages yet.</p>
               <button type="button" onClick={addPage} className={buttonClasses("primary", "md", "mt-5")}>
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus className="size-icon" aria-hidden />
                 Add the first page
               </button>
             </div>

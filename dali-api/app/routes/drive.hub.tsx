@@ -173,14 +173,14 @@ const TYPE_FILTERS: {
   requiresCap?: "canManageAgreements";
 }[] = [
   { value: "all", label: "All", icon: null },
-  { value: "doc", label: "Documents", icon: <FileText className="w-3.5 h-3.5" /> },
-  { value: "notebook", label: "Notebooks", icon: <NotebookPen className="w-3.5 h-3.5" /> },
-  { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="w-3.5 h-3.5" /> },
-  { value: "slides", label: "Slide decks", icon: <Presentation className="w-3.5 h-3.5" /> },
-  { value: "file", label: "Files", icon: <Paperclip className="w-3.5 h-3.5" /> },
-  { value: "form", label: "Forms", icon: <ClipboardList className="w-3.5 h-3.5" /> },
-  { value: "agreement", label: "Agreements", icon: <FileSignature className="w-3.5 h-3.5" />, requiresCap: "canManageAgreements" },
-  { value: "rubric", label: "Rubrics", icon: <ClipboardList className="w-3.5 h-3.5" />, requiresCap: "canManageAgreements" },
+  { value: "doc", label: "Documents", icon: <FileText className="size-icon-sm" /> },
+  { value: "notebook", label: "Notebooks", icon: <NotebookPen className="size-icon-sm" /> },
+  { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="size-icon-sm" /> },
+  { value: "slides", label: "Slide decks", icon: <Presentation className="size-icon-sm" /> },
+  { value: "file", label: "Files", icon: <Paperclip className="size-icon-sm" /> },
+  { value: "form", label: "Forms", icon: <ClipboardList className="size-icon-sm" /> },
+  { value: "agreement", label: "Agreements", icon: <FileSignature className="size-icon-sm" />, requiresCap: "canManageAgreements" },
+  { value: "rubric", label: "Rubrics", icon: <ClipboardList className="size-icon-sm" />, requiresCap: "canManageAgreements" },
 ];
 
 // ── Template picker ────────────────────────────────────────────────────────────
@@ -629,8 +629,8 @@ export default function DriveHub() {
         }
         className={cn(DRIVE_TOOLBAR_BTN, "cursor-not-allowed opacity-40")}
       >
-        <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} /> New
-        <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+        <Plus className="size-icon-lg" /> New
+        <ChevronDown className="size-icon-sm opacity-80" />
       </button>
     );
 
@@ -648,18 +648,18 @@ export default function DriveHub() {
           aria-label="More Drive actions"
           className={DRIVE_TOOLBAR_ICON_BTN}
         >
-          <MoreHorizontal className="h-[18px] w-[18px]" strokeWidth={1.5} />
+          <MoreHorizontal className="size-icon-lg" />
         </button>
       }
     >
       <Menu.Item
-        icon={<LayoutTemplate className="w-3.5 h-3.5" />}
+        icon={<LayoutTemplate className="size-icon-sm" />}
         onSelect={() => navigate("/drive/templates")}
       >
         <span data-testid="drive-templates-link">Templates</span>
       </Menu.Item>
       <Menu.Item
-        icon={<Trash2 className="w-3.5 h-3.5" />}
+        icon={<Trash2 className="size-icon-sm" />}
         onSelect={() => setTrashOpen(true)}
       >
         <span data-testid="drive-trash-button">Trash</span>

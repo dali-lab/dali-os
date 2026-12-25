@@ -142,7 +142,7 @@ function AlumPanelBody({ id }: { id: string }) {
             </span>
             {canEdit && (
               <Button variant="secondary" size="sm" onClick={() => setComposing(true)}>
-                <Mail className="h-3.5 w-3.5" aria-hidden />
+                <Mail className="size-icon-sm" aria-hidden />
                 Send follow-up
               </Button>
             )}

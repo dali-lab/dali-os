@@ -21,7 +21,7 @@ function Dot({ tag, onApply }: { tag: DriveItemTag; onApply?: (tagId: string) =>
       }}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
-      className={cn(className, "cursor-pointer hover:scale-125 transition-transform")}
+      className={cn(className, "cursor-pointer motion-safe:hover:scale-125 transition-transform")}
       style={style}
     />
   );

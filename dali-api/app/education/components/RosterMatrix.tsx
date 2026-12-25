@@ -215,7 +215,7 @@ export function RosterMatrix({
                           {Icon && style ? (
                             <Tooltip content={style.label}>
                               <span>
-                                <Icon className={`mx-auto h-4 w-4 ${style.className}`} />
+                                <Icon className={`mx-auto size-icon ${style.className}`} />
                                 <span className="sr-only">{style.label}</span>
                               </span>
                             </Tooltip>
@@ -382,7 +382,7 @@ function PerformanceTable({
                   <td className="text-center">
                     {eligible ? (
                       <span className="inline-flex items-center gap-1 text-os-green text-xs font-semibold">
-                        <Check className="h-3.5 w-3.5" aria-hidden />
+                        <Check className="size-icon-sm" aria-hidden />
                         Eligible
                       </span>
                     ) : (

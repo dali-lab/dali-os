@@ -238,7 +238,7 @@ export function AttachFormField({
             rel="noreferrer"
             className="inline-flex items-center gap-1 font-medium text-os-accent-ink hover:underline"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="size-icon-sm" />
             Open form
           </a>
         )}
@@ -404,8 +404,8 @@ export function Composer({
           <button type="button" className={buttonClasses("ghost")} onClick={close}>
             Cancel
           </button>
-          <Button variant="primary" type="button" onClick={send} disabled={sending}>
-            {sending ? "Sending…" : sendLater ? "Schedule" : "Send now"}
+          <Button variant="primary" type="button" onClick={send} pending={sending}>
+            {sendLater ? "Schedule" : "Send now"}
           </Button>
         </div>
       }

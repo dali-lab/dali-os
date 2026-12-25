@@ -19,7 +19,7 @@ import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
 import { ApplicantPanel, delibsOrder } from "~/hiring/components/delibs/ApplicantPanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { BOARD_CARD_CLASS } from "~/components/board/column";
 import { Pill } from "~/components/ui/Pill";
 import { DELIBS_COLUMN_MEANING, RECOMMENDATION_TONES } from "~/hiring/lib/labels";
@@ -340,9 +340,9 @@ export default function DelibsKanban() {
           {isClosed ? (
             <Pill>Closed</Pill>
           ) : (
-            <button type="button" onClick={confirmClose} disabled={closing} className={buttonClasses("primary")}>
-              {closing ? "Closing…" : "Close delibs"}
-            </button>
+            <Button onClick={confirmClose} pending={closing}>
+              Close delibs
+            </Button>
           )}
         </div>
       </div>
@@ -492,7 +492,7 @@ function DelibsCard({
     >
       <div className="flex items-start gap-2">
         {!isClosed && (
-          <GripVertical className="w-4 h-4 text-muted-foreground/50 mt-0.5 flex-shrink-0" />
+          <GripVertical className="size-icon text-muted-foreground/50 mt-0.5 flex-shrink-0" />
         )}
         <div className="flex-1 min-w-0">
           <h4 className="font-bold text-foreground text-sm truncate">

@@ -69,7 +69,7 @@ export function ReceiptPreview({ receipts, addSlot }: { receipts: ReceiptView[];
                   <img src={r.url} alt="" className="h-14 w-full rounded-lg object-cover" />
                 ) : (
                   <span className="grid h-14 w-full place-items-center rounded-lg bg-os-well">
-                    <FileText className="h-5 w-5" aria-hidden />
+                    <FileText className="size-icon-lg" aria-hidden />
                   </span>
                 )}
                 {RECEIPT_KIND_LABEL[r.kind]}

@@ -36,7 +36,7 @@ export function BoardCard({
       }}
       className={cn(
         BOARD_CARD_CLASS,
-        "relative flex text-base transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-ring",
+        "relative flex text-base transition-[background-color,box-shadow,transform,opacity] focus-within:ring-2 focus-within:ring-ring",
         isDragging
           ? "opacity-40"
           : "hover:bg-os-card-hover motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_2px_8px_var(--color-os-shadow)]",

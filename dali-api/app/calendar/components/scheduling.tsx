@@ -1,7 +1,8 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { StatusMark } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { ChevronLeft, ChevronRight, Mail, RefreshCw, Search, UsersRound, X } from "lucide-react";
 import {
   autoUpdate,
@@ -33,11 +34,7 @@ import {
 } from "~/calendar/components/WeekGrid";
 import { findOptimalSlots, type RankedSlot } from "~/calendar/lib/optimal-times";
 import { slotStatus } from "~/calendar/lib/slot-availability";
-import {
-  type GroupOption, type UserOption, type GroupAvailResponse, type ProjectOption,
-  type CalendarLinkDTO, type WhDay, type EventBlock, type LoaderData,
-} from "~/calendar/lib/types";
-import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
+import { type GroupOption, type UserOption, type GroupAvailResponse, type WhDay, type EventBlock } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 
 export function userLabel(u: UserOption) {
@@ -98,7 +95,7 @@ export function WeekToolbar({
                 onClick={() => weekNav.onShift(-1)}
                 className={iconBtn}
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="size-icon" />
               </button>
               <button type="button" onClick={weekNav.onToday} className={todayClass}>
                 Today
@@ -109,7 +106,7 @@ export function WeekToolbar({
                 onClick={() => weekNav.onShift(1)}
                 className={iconBtn}
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="size-icon" />
               </button>
             </>
           ) : (
@@ -121,7 +118,7 @@ export function WeekToolbar({
                 preventScrollReset
                 className={iconBtn}
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="size-icon" />
               </Link>
               <Link to="?" relative="path" preventScrollReset className={todayClass}>
                 Today
@@ -133,7 +130,7 @@ export function WeekToolbar({
                 preventScrollReset
                 className={iconBtn}
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="size-icon" />
               </Link>
             </>
           )}
@@ -146,7 +143,7 @@ export function WeekToolbar({
                 aria-label="Refresh availability"
                 className={cn(iconBtn, "disabled:opacity-50")}
               >
-                <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+                <RefreshCw className={`size-icon ${refreshing ? "animate-spin" : ""}`} />
               </button>
             </Tooltip>
           )}
@@ -324,13 +321,13 @@ export function ParticipantPicker({
           fieldRadius,
         )}
       >
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <Search className="size-icon shrink-0 text-muted-foreground" />
         {selectedGroupIds.map((gid) => {
           const g = groupsById.get(gid);
           if (!g) return null;
           return (
             <span key={`g:${gid}`} className={cn(chip, "bg-os-accent-ink/15 text-os-accent-ink")}>
-              <UsersRound className="h-3 w-3" />
+              <UsersRound className="size-icon-sm" />
               {g.name}
               <button
                 type="button"
@@ -338,7 +335,7 @@ export function ParticipantPicker({
                 aria-label={`Remove ${g.name}`}
                 className="opacity-60 hover:opacity-100"
               >
-                <X className="h-3 w-3" />
+                <X className="size-icon-sm" />
               </button>
             </span>
           );
@@ -365,20 +362,20 @@ export function ParticipantPicker({
                 aria-label={`Remove ${userLabel(u)}`}
                 className="opacity-60 hover:opacity-100"
               >
-                <X className="h-3 w-3" />
+                <X className="size-icon-sm" />
               </button>
             </span>
           );
         })}
         {fixedGuestEmails.map((email) => (
           <span key={`fe:${email}`} className={chip} title="Invited by this record — not removable here">
-            <Mail className="h-3 w-3 text-muted-foreground" />
+            <Mail className="size-icon-sm text-muted-foreground" />
             {email}
           </span>
         ))}
         {guestEmails.map((email) => (
           <span key={`e:${email}`} className={chip}>
-            <Mail className="h-3 w-3 text-muted-foreground" />
+            <Mail className="size-icon-sm text-muted-foreground" />
             {email}
             <button
               type="button"
@@ -386,7 +383,7 @@ export function ParticipantPicker({
               aria-label={`Remove ${email}`}
               className="opacity-60 hover:opacity-100"
             >
-              <X className="h-3 w-3" />
+              <X className="size-icon-sm" />
             </button>
           </span>
         ))}
@@ -483,7 +480,7 @@ export function ParticipantPicker({
                       {it.kind === "group" ? (
                         <>
                           <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                            <UsersRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <UsersRound className="size-icon-sm shrink-0 text-muted-foreground" />
                             {it.g.name}
                           </span>
                           <span className="shrink-0 text-[11px] text-muted-foreground">
@@ -494,7 +491,7 @@ export function ParticipantPicker({
                         <PersonLabel name={userLabel(it.u)} secondary={it.u.daliEmail} />
                       ) : (
                         <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                          <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <Mail className="size-icon-sm shrink-0 text-muted-foreground" />
                           Invite {it.email}
                         </span>
                       )}
@@ -1251,7 +1248,7 @@ export function ScheduleWeekGrid({
       {!hasQuery ? null : (
         <>
           {!hideAvailability && loading && (
-            <div className="px-4 py-1 text-xs text-muted-foreground">Loading availability…</div>
+            <SkeletonRows rows={2} lines={1} label="Loading availability" className="px-4" />
           )}
           {!hideAvailability && error && (
             <div className="px-4 py-2 text-xs text-destructive">{error}</div>

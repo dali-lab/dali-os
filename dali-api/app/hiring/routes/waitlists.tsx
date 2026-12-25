@@ -267,8 +267,8 @@ function RemoveAllModal({
         <Button variant="ghost" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
-        <Button onClick={removeAll} disabled={busy}>
-          {busy ? "Removing…" : emailed > 0 ? "Remove all and send" : "Remove all"}
+        <Button onClick={removeAll} pending={busy}>
+          {emailed > 0 ? "Remove all and send" : "Remove all"}
         </Button>
       </div>
     </Modal>
@@ -461,7 +461,7 @@ function WaitlistRow({
           aria-label={`Reorder ${fullName(entry)}`}
           className="-ml-2 cursor-grab touch-none select-none rounded-os-item p-1 text-os-muted hover:text-foreground active:cursor-grabbing dnd-touch-handle"
         >
-          <GripVertical className="h-5 w-5" aria-hidden />
+          <GripVertical className="size-icon-lg" aria-hidden />
         </button>
       )}
 
@@ -488,7 +488,7 @@ function WaitlistRow({
       <div className="flex shrink-0 items-center gap-2">
         <Tooltip content="Runs the full release: member promotion, account setup, and the acceptance email, even if the cycle is closed.">
           <Button onClick={onAccept} disabled={busy}>
-            <Check className="h-4 w-4" aria-hidden />
+            <Check className="size-icon" aria-hidden />
             Accept
           </Button>
         </Tooltip>

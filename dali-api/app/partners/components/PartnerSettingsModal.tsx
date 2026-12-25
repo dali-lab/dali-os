@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 // Partners settings, opened from the gear on the Applications board. Reads and
 // writes through the /core/partners/settings route with fetchers so the board
 // stays put underneath; the board revalidates on its own after each save.
@@ -68,12 +69,12 @@ export function PartnerSettingsModal({
           Partner settings
         </h2>
         <button type="button" onClick={onClose} className="os-icon-btn" aria-label="Close">
-          <X className="h-5 w-5" aria-hidden />
+          <X className="size-icon-lg" aria-hidden />
         </button>
       </div>
 
       {!d ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <SkeletonRows rows={3} label="Loading settings" />
       ) : (
         <div className="flex flex-col divide-y divide-border">
           {board && <BoardDisplaySection board={board} />}
@@ -199,8 +200,8 @@ function FollowUpSection({ data, onSaved }: { data: SettingsData; onSaved: () =>
         </span>
       </div>
       {save.data?.error && <p className="text-sm text-destructive">{save.data.error}</p>}
-      <Button type="submit" variant="primary" disabled={save.state !== "idle"} className="self-end">
-        {save.state !== "idle" ? "Saving…" : "Save"}
+      <Button type="submit" variant="primary" pending={save.state !== "idle"} className="self-end">
+        Save
       </Button>
     </save.Form>
   );
@@ -240,8 +241,8 @@ function MaintenancePricesSection({
         ))}
       </div>
       {save.data?.error && <p className="text-sm text-destructive">{save.data.error}</p>}
-      <Button type="submit" variant="primary" disabled={save.state !== "idle"} className="self-end">
-        {save.state !== "idle" ? "Saving…" : "Save prices"}
+      <Button type="submit" variant="primary" pending={save.state !== "idle"} className="self-end">
+        Save prices
       </Button>
     </save.Form>
   );

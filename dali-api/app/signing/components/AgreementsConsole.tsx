@@ -125,7 +125,7 @@ export function AgreementsConsole() {
               />
             )}
             <Link to="/drive?type=agreement" className={cn(buttonClasses("secondary"), "h-9")}>
-              <FileSignature className="w-4 h-4" /> Open in Drive
+              <FileSignature className="size-icon" /> Open in Drive
             </Link>
           </div>
         </div>
@@ -193,7 +193,7 @@ export function AgreementsConsole() {
                         )}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-os-accent-ink transition-colors shrink-0" />
+                    <ChevronRight className="size-icon text-muted-foreground/40 group-hover:text-os-accent-ink transition-colors shrink-0" />
                   </Link>
                 </li>
               ))}
@@ -266,13 +266,13 @@ function NeedsAttentionCard({
                   variant="rich"
                 >
                   <Button type="submit" disabled={activating}>
-                    <Zap className="w-3.5 h-3.5" /> {activating ? "Activating…" : "Put in force"}
+                    <Zap className="size-icon-sm" /> {activating ? "Activating…" : "Put in force"}
                   </Button>
                 </Tooltip>
               </fetcher.Form>
             ) : (
               <Link to={driveHref(agreement.id)} className={buttonClasses("secondary")}>
-                <PenLine className="w-3.5 h-3.5" /> Open in Drive
+                <PenLine className="size-icon-sm" /> Open in Drive
               </Link>
             )}
           </div>
@@ -331,7 +331,7 @@ function BindingRow({
       {binding.outstanding.length > 0 && (
         <details className="mt-2 group">
           <summary className="cursor-pointer text-xs font-medium text-os-amber marker:content-none inline-flex items-center gap-1">
-            <ChevronRight className="w-3 h-3 transition-transform group-open:rotate-90" />
+            <ChevronRight className="size-icon-sm transition-transform group-open:rotate-90" />
             {binding.outstanding.length} outstanding
           </summary>
           <ul className="mt-1.5 pl-4 space-y-0.5">
@@ -372,16 +372,16 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
           variant="rich"
         >
           <span>
-            <Button type="submit" variant="secondary" disabled={sending || throttled || justSent}>
-              {justSent ? <CheckCircle2 className="w-3.5 h-3.5 text-os-green" /> : <Send className="w-3.5 h-3.5" />}
-              {sending ? "Sending…" : justSent ? "Sent" : "Remind"}
+            <Button type="submit" variant="secondary" pending={sending} disabled={throttled || justSent}>
+              {justSent ? <CheckCircle2 className="size-icon-sm text-os-green" /> : <Send className="size-icon-sm" />}
+              {justSent ? "Sent" : "Remind"}
             </Button>
           </span>
         </Tooltip>
       </fetcher.Form>
       {throttled && binding.lastRemindedAt && !justSent && (
         <p className="mt-1 text-xs text-muted-foreground inline-flex items-center gap-1">
-          <Clock className="w-3 h-3" /> {timeAgo(binding.lastRemindedAt)}
+          <Clock className="size-icon-sm" /> {timeAgo(binding.lastRemindedAt)}
         </p>
       )}
       {fetcher.data?.error && <p className="mt-1 text-xs text-destructive">{fetcher.data.error}</p>}

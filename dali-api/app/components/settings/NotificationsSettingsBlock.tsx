@@ -1,6 +1,5 @@
+import { SaveBar } from "~/components/ui/SaveBar";
 import { useEffect, useMemo, useState } from "react";
-import { Z } from "~/components/ui/z";
-import { Button, buttonClasses } from "~/components/ui/Button";
 import { Link, useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import {
@@ -17,7 +16,6 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { Segmented } from "~/components/ui/Segmented";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
 import { ChannelPreview, type Channel } from "~/components/settings/ChannelPreview";
 import {
   WEEKDAY_NAMES,
@@ -308,7 +306,7 @@ export function NotificationsSettingsBlock({
                   </span>
                   <ChevronDown
                     className={cn(
-                      "h-4 w-4 text-os-muted transition-transform duration-200 ease-out",
+                      "size-icon text-os-muted transition-transform duration-open",
                       expanded && "rotate-180",
                     )}
                     aria-hidden
@@ -402,31 +400,12 @@ export function NotificationsSettingsBlock({
         </div>
       </div>
 
-      {dirty && (
-        <div className={cn("pointer-events-none sticky bottom-6 flex justify-center", Z.sticky)}>
-          <div
-            role="status"
-            className="pointer-events-auto flex items-center gap-4 rounded-full border border-border bg-popover py-2 pl-5 pr-2 shadow-[0_16px_40px_var(--color-os-shadow)]"
-          >
-            <span className="text-sm text-foreground">Unsaved changes</span>
-            <button type="button" className={buttonClasses("secondary")} onClick={() => setDraft(saved)}>
-              Discard
-            </button>
-            <Button
-              variant="primary"
-              disabled={saveFetcher.state !== "idle"}
-              onClick={() =>
-                saveFetcher.submit(choicesToFormData(draft), {
-                  method: "post",
-                  action,
-                })
-              }
-            >
-              {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
-            </Button>
-          </div>
-        </div>
-      )}
+      <SaveBar
+        dirty={dirty}
+        saving={saveFetcher.state !== "idle"}
+        onDiscard={() => setDraft(saved)}
+        onSave={() => saveFetcher.submit(choicesToFormData(draft), { method: "post", action })}
+      />
     </div>
   );
 }

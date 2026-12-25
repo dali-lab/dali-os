@@ -129,7 +129,7 @@ function ComponentForm({
               className={buttonClasses("secondary", "sm", "self-start")}
               onClick={() => setItems([...draft.items, {}])}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="size-icon" />
               Add {def.itemLabel?.toLowerCase()}
             </button>
           </div>
@@ -264,7 +264,7 @@ export function ComponentBlock({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setEditing(true)}
         >
-          <Plus size={14} strokeWidth={1.5} aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           Add to {def.title.toLowerCase()}
         </button>
       ) : (

@@ -179,7 +179,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 function warningIcon() {
   return (
     <AlertTriangle
-      className="w-5 h-5 text-destructive shrink-0 mt-0.5"
+     className="size-icon-lg text-destructive shrink-0 mt-0.5"
       aria-hidden
     />
   );

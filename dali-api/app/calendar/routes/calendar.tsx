@@ -736,7 +736,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
       <header className="flex shrink-0 flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
           <button type="button" className={navBtn} onClick={() => navigate(-1)} aria-label="Previous">
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="size-icon" />
           </button>
           <button
             type="button"
@@ -746,7 +746,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
             Today
           </button>
           <button type="button" className={navBtn} onClick={() => navigate(1)} aria-label="Next">
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="size-icon" />
           </button>
         </div>
         <PageTitle hidden>Calendar</PageTitle>
@@ -755,7 +755,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
           <Loader2
             role="status"
             aria-label="Loading calendar"
-            className="h-4 w-4 animate-spin text-muted-foreground motion-reduce:animate-none"
+           className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none"
           />
         )}
 
@@ -790,7 +790,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                     className={iconPill}
                     aria-label={ROOM_BOOKING_NAV_ITEM.label}
                   >
-                    <ROOM_BOOKING_NAV_ITEM.icon className="h-4 w-4" />
+                    <ROOM_BOOKING_NAV_ITEM.icon className="size-icon" />
                   </Link>
                 </Tooltip>
               )}
@@ -801,12 +801,12 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                   className={iconPill}
                   aria-label="Calendar settings"
                 >
-                  <Settings className="h-4 w-4" />
+                  <Settings className="size-icon" />
                 </button>
               </Tooltip>
 
               <button type="button" onClick={() => startCreate()} className={buttonClasses("primary")}>
-                <Plus className="h-4 w-4 stroke-[3]" />
+                <Plus className="size-icon stroke-[3]" />
                 {timesheetCreateMode ? "Log hours" : "Add event"}
               </button>
             </>

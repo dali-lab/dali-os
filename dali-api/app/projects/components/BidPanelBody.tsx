@@ -152,7 +152,7 @@ export function BidPanelBody({
               value=""
               ariaLabel="Place on another project"
               placeholder="Place on another project"
-              icon={<Plus className="h-3.5 w-3.5" aria-hidden />}
+              icon={<Plus className="size-icon-sm" aria-hidden />}
               emptyLabel="No projects match"
               options={otherProjects.map((p) => ({
                 value: p.id,
@@ -246,9 +246,9 @@ function ProjectAnswersCard({
         )}
         {canOpen &&
           (open ? (
-            <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <ChevronUp className="size-icon text-muted-foreground" aria-hidden />
           ) : (
-            <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <ChevronDown className="size-icon text-muted-foreground" aria-hidden />
           ))}
       </button>
       {open && canOpen && (

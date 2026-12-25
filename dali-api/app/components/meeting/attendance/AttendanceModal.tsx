@@ -342,7 +342,7 @@ export function AttendanceModal({
                           </span>
                         )}
                       </span>
-                      {here && !note && <Check className="h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />}
+                      {here && !note && <Check className="size-icon shrink-0 text-os-accent-ink" aria-hidden />}
                     </button>
                   </AttendanceHoverCard>
                   <StatusMenu

@@ -20,7 +20,7 @@ export function HelpButton() {
         aria-pressed={isOpen}
         className={cn(pageBarTextButton(isOpen), PAGE_BAR_ICON_ON_PHONE)}
       >
-        <CircleHelp className="h-4 w-4" aria-hidden />
+        <CircleHelp className="size-icon" aria-hidden />
         <span className="max-md:sr-only">Help</span>
       </button>
     </Tooltip>

@@ -23,7 +23,7 @@ export function CompletionDialog({
 }) {
   return (
     <Modal open={open} onClose={onClose} labelledBy="completion-title">
-      <CheckCircle2 className="h-10 w-10 text-os-green" aria-hidden />
+      <CheckCircle2 className="size-icon-xl text-os-green" aria-hidden />
       <h2 id="completion-title" className="mt-4 text-2xl font-semibold">
         Module complete
       </h2>
@@ -45,7 +45,7 @@ export function CompletionDialog({
                     {moduleTitle(m)}
                     <span className="block text-xs text-os-muted">{m.duration}</span>
                   </span>
-                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+                  <ArrowRight className="size-icon shrink-0" aria-hidden />
                 </Link>
               </li>
             ))}

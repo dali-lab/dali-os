@@ -331,7 +331,7 @@ export default function AdminConsoleGroups() {
           count={filterCountText(visibleGroups.length, listedGroups.length, ["group", "groups"])}
           end={
             <Button onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus className="size-icon" aria-hidden />
               New group
             </Button>
           }
@@ -621,9 +621,9 @@ function GroupCard({
           className="text-muted-foreground hover:text-foreground flex-shrink-0"
         >
           {expanded ? (
-            <ChevronDown className="w-4 h-4 text-os-accent-ink" />
+            <ChevronDown className="size-icon text-os-accent-ink" />
           ) : (
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="size-icon" />
           )}
         </button>
         <button
@@ -674,7 +674,7 @@ function GroupCard({
                   aria-label="Open in People directory"
                   className="text-muted-foreground hover:text-foreground p-1"
                 >
-                  <ExternalLink className="w-4 h-4" />
+                  <ExternalLink className="size-icon" />
                 </Link>
               </Tooltip>
             )}
@@ -697,9 +697,9 @@ function GroupCard({
                       className="text-muted-foreground hover:text-foreground p-1"
                     >
                       {group.archived ? (
-                        <ArchiveRestore className="w-4 h-4" />
+                        <ArchiveRestore className="size-icon" />
                       ) : (
-                        <Archive className="w-4 h-4" />
+                        <Archive className="size-icon" />
                       )}
                     </button>
                   </Tooltip>
@@ -721,7 +721,7 @@ function GroupCard({
                     aria-label="Delete group"
                     className="text-muted-foreground hover:text-destructive p-1"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="size-icon" />
                   </button>
                 </fetcher.Form>
               </>
@@ -750,7 +750,7 @@ function GroupCard({
                 "rounded-lg",
               )}
             >
-              <Plus className="w-3 h-3" /> Add member
+              <Plus className="size-icon-sm" /> Add member
             </button>
           )}
 

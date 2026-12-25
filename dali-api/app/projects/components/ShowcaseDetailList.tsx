@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { Form, useNavigation } from "react-router";
@@ -70,7 +70,7 @@ export function ShowcaseDetailList({
               onClick={() => setRows(rows.filter((_, j) => j !== i))}
               className="mt-1 shrink-0 opacity-50 hover:opacity-100"
             >
-              <X className="w-4 h-4" />
+              <X className="size-icon" />
             </button>
           )}
         </div>
@@ -92,16 +92,15 @@ export function ShowcaseDetailList({
             }}
             className={buttonClasses("secondary", "sm")}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="size-icon-sm" />
             Add section
           </button>
-          <button
+          <Button
             type="submit"
-            disabled={saving}
-            className={buttonClasses("primary")}
+            pending={saving}
           >
-            {saving ? "Saving…" : "Save sections"}
-          </button>
+            Save sections
+          </Button>
         </div>
       )}
     </Form>

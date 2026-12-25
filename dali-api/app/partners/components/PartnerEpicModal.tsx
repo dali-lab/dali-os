@@ -36,7 +36,7 @@ export function PartnerEpicModal({ epic, onClose }: { epic: PartnerEpicDetail | 
               aria-label="Close"
               className="rounded-md p-1 text-muted-foreground/70 hover:bg-muted hover:text-foreground"
             >
-              <X className="h-5 w-5" aria-hidden />
+              <X className="size-icon-lg" aria-hidden />
             </button>
           </div>
           <dl className="flex flex-col gap-3 text-sm">

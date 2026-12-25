@@ -136,7 +136,7 @@ export function LocationLink({
     <span data-testid="drive-location" className="flex min-w-0 max-w-full items-center gap-x-0.5 overflow-hidden whitespace-nowrap">
       {crumbs.map((c, i) => (
         <Fragment key={c.key}>
-          {i > 0 && <ChevronRight aria-hidden="true" className="h-3 w-3 shrink-0 opacity-60" />}
+          {i > 0 && <ChevronRight aria-hidden="true" className="size-icon-sm shrink-0 opacity-60" />}
           {c.node}
         </Fragment>
       ))}

@@ -159,7 +159,7 @@ export function AttendanceChecklist({
             className="inline-flex items-center gap-1.5 rounded-md font-semibold text-foreground"
           >
             <ChevronDown
-              className={cn("w-4 h-4 text-muted-foreground transition-transform", !expanded && "-rotate-90")}
+              className={cn("size-icon text-muted-foreground transition-transform", !expanded && "-rotate-90")}
               aria-hidden
             />
             Attendance
@@ -176,7 +176,7 @@ export function AttendanceChecklist({
               aria-pressed={scanning}
               className={buttonClasses(scanning ? "secondary" : "primary", plain ? "md" : "sm")}
             >
-              <ScanLine className="w-4 h-4" aria-hidden />
+              <ScanLine className="size-icon" aria-hidden />
               {scanning ? "Stop scanning" : "Scan passes"}
             </button>
           )}

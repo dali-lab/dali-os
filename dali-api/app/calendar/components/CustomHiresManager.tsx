@@ -99,7 +99,7 @@ export function CustomHiresManager({
             : "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}
       >
-        <Plus className="h-3.5 w-3.5" />
+        <Plus className="size-icon-sm" />
         Add role
       </button>
 
@@ -135,7 +135,7 @@ export function CustomHiresManager({
                     }}
                     className="text-muted-foreground hover:text-destructive disabled:opacity-60"
                   >
-                    <X className="h-3 w-3" />
+                    <X className="size-icon-sm" />
                   </button>
                 </li>
               ))}
@@ -164,7 +164,7 @@ export function CustomHiresManager({
               disabled={!label.trim()}
               className="shrink-0"
             >
-              <Plus className="h-3.5 w-3.5" /> Add
+              <Plus className="size-icon-sm" /> Add
             </Button>
           </form>
         </AnchoredCard>

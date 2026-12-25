@@ -134,7 +134,7 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
                     aria-hidden
                     className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}
                   >
-                    <Icon className={`h-5 w-5 ${m.ink}`} strokeWidth={2} />
+                    <Icon className={`size-icon-lg ${m.ink}`} />
                   </span>
                 </Tooltip>
                 <span className="text-center text-xs font-medium leading-tight text-foreground">

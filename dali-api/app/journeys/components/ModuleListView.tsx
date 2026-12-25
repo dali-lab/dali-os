@@ -32,7 +32,7 @@ export function ItemRow({
 }) {
   const body = (
     <>
-      <span className="shrink-0 text-os-muted">{locked ? <Lock className="h-4 w-4" aria-hidden /> : icon}</span>
+      <span className="shrink-0 text-os-muted">{locked ? <Lock className="size-icon" aria-hidden /> : icon}</span>
       <span className="min-w-0 flex-1 truncate">
         <span className={cn("font-semibold", locked ? "text-os-muted" : "text-foreground")}>{kind}:</span>{" "}
         <span className={locked ? "text-os-muted" : href ? "text-foreground" : "text-muted-foreground"}>{title}</span>
@@ -75,7 +75,7 @@ function ModuleSections({
   const at = (query: string) => (locked ? null : `${basePath}/${mod.id}?${query}`);
   const hasContent = mod.pages.length > 0 || hasSlides(mod);
   const hasAssignments = Boolean(lab || mod.quiz);
-  const icon = "h-4 w-4";
+  const icon = "size-icon";
   return (
     <div className="space-y-5">
       {hasContent && (
@@ -170,8 +170,8 @@ export function ModuleListView({
               aria-expanded={open}
               className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-os-hover"
             >
-              <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
-              <span className="grid w-6 shrink-0 place-items-center text-center text-sm font-semibold tabular-nums text-muted-foreground">{status === "locked" ? <Lock className="h-4 w-4" aria-hidden /> : i + 1}</span>
+              <ChevronDown className={cn("size-icon shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
+              <span className="grid w-6 shrink-0 place-items-center text-center text-sm font-semibold tabular-nums text-muted-foreground">{status === "locked" ? <Lock className="size-icon" aria-hidden /> : i + 1}</span>
               <span className="h-6 w-px shrink-0 bg-muted" aria-hidden />
               <span className={cn("min-w-0 flex-1 truncate text-sm font-semibold", status === "locked" && "text-muted-foreground")}>{moduleTitle(mod)}</span>
               <span className="shrink-0 text-xs text-muted-foreground">

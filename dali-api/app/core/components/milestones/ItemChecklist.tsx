@@ -60,7 +60,7 @@ export function ItemChecklist({
                   <span className="sr-only">{item.title}</span>
                 </CheckToggle>
               ) : (
-                <Circle aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <Circle aria-hidden className="size-icon-sm shrink-0 text-muted-foreground" />
               )}
               <InlineEdit
                 variant="quiet"
@@ -82,7 +82,7 @@ export function ItemChecklist({
           ))}
         </ul>
         <div className="flex items-center gap-1">
-          <Circle aria-hidden className={cn("shrink-0 text-muted-foreground/50", onToggle ? "h-4 w-4" : "h-3.5 w-3.5")} />
+          <Circle aria-hidden className={cn("shrink-0 text-muted-foreground/50", onToggle ? "size-icon" : "size-icon-sm")} />
           <TextInput
             variant="quiet"
             size="sm"

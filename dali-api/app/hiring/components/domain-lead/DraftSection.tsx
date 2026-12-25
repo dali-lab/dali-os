@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { HiringFormEmbed } from "~/hiring/components/HiringFormEmbed";
 import { formatVersionLabel } from "~/lib/formatVersion";
 import { Select, Tooltip } from "~/components/ui/floating";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "~/hiring/components/cycle-setup/DomainSubRow";
@@ -92,15 +92,14 @@ export function DraftSection({ cycle, domainId, linkedChallengeForms, allForms, 
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!picking && (
-          <button
-            type="button"
-            disabled={creatingChallenge}
+          <Button
+            pending={creatingChallenge}
             onClick={() => setPicking(true)}
-            className={buttonClasses("secondary")}
+            variant="secondary"
           >
-            <Plus className="h-4 w-4" aria-hidden />
-            {creatingChallenge ? "Adding…" : "Add challenge form"}
-          </button>
+            <Plus className="size-icon" aria-hidden />
+            Add challenge form
+          </Button>
         )}
         {hasLinked && (
           <Form method="post" preventScrollReset>

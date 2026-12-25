@@ -24,7 +24,7 @@ const TAG_TONE: Record<NeedsTag, StatusMeaning> = { Access: "active", Limit: "wa
 
 const external = (href: string, label: string) => (
   <a href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
-    {label} <ExternalLink className="h-3 w-3" aria-hidden />
+    {label} <ExternalLink className="size-icon-sm" aria-hidden />
   </a>
 );
 

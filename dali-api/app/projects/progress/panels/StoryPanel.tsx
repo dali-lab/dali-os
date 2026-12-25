@@ -257,7 +257,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
         </ul>
         {canEdit && !archivedParent && (
           <Button variant="secondary" className="self-start" onClick={() => newTask.open({ storyId: id })}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add task
           </Button>
         )}

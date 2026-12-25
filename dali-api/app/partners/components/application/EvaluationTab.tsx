@@ -114,8 +114,8 @@ export function EvaluationTab({
 
         {canEdit && (
           <div className="flex justify-end">
-            <Button variant="primary" onClick={() => void save()} disabled={saving}>
-              {saving ? "Saving…" : "Save evaluation"}
+            <Button variant="primary" onClick={() => void save()} pending={saving}>
+              Save evaluation
             </Button>
           </div>
         )}

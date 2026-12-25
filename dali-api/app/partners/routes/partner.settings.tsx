@@ -1,3 +1,5 @@
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { SaveBar } from "~/components/ui/SaveBar";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
@@ -43,7 +45,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }]
 
 export const handle = {
   breadcrumbTrail: () => [
-    { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
+    { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
     { label: "Settings" },
   ],
 };
@@ -314,10 +316,11 @@ function FormError({ error }: { error: string | null }) {
 
 function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoPreviewUrl">) {
   const { fetcher, error, busy } = useSettingsFetcher("Profile saved");
+  const form = useFormDirty(me);
   const { fieldLabel } = useOsChrome();
   return (
     <Section title="Profile">
-      <fetcher.Form method="post" className="os-form flex flex-col gap-4">
+      <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
         <input type="hidden" name="intent" value="profile" />
         <PhotoUploadField
           userId={me.userId}
@@ -341,9 +344,7 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
           </div>
         </div>
         <FormError error={error} />
-        <Button type="submit" disabled={busy} className="self-start">
-          Save profile
-        </Button>
+        <SaveBar className="-mx-5 -mb-5 rounded-b-os-card" dirty={form.dirty} saving={busy} onDiscard={form.discard} />
       </fetcher.Form>
     </Section>
   );
@@ -351,9 +352,10 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
 
 function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) {
   const { fetcher, error, busy } = useSettingsFetcher("Organization saved");
+  const form = useFormDirty(org);
   return (
     <Section title={org.name}>
-      <fetcher.Form method="post" className="os-form flex flex-col gap-4">
+      <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
         <input type="hidden" name="intent" value="org" />
         <input type="hidden" name="orgId" value={org.id} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -378,9 +380,7 @@ function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) 
           label={`The lab can name ${org.name} and show its projects on the DALI website`}
         />
         <FormError error={error} />
-        <Button type="submit" disabled={busy} className="self-start">
-          Save organization
-        </Button>
+        <SaveBar className="-mx-5 -mb-5 rounded-b-os-card" dirty={form.dirty} saving={busy} onDiscard={form.discard} />
       </fetcher.Form>
     </Section>
   );

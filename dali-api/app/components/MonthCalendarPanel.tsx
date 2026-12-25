@@ -94,7 +94,7 @@ export function MonthCalendarPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <h2 className="inline-flex items-center gap-2 font-semibold text-foreground">
-            <CalendarDays className="w-4 h-4 text-os-accent-ink" />
+            <CalendarDays className="size-icon text-os-accent-ink" />
             {monthLabel}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">{sourceLabel}</p>
@@ -115,7 +115,7 @@ export function MonthCalendarPanel({
             aria-label="Previous month"
             className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="size-icon" />
           </Link>
           <Link
             to={monthHref(monthOffset + 1)}
@@ -123,7 +123,7 @@ export function MonthCalendarPanel({
             aria-label="Next month"
             className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="size-icon" />
           </Link>
         </div>
       </div>

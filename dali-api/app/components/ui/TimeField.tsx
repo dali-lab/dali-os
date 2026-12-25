@@ -273,7 +273,7 @@ export function TimeField({
           }}
           className="text-muted-foreground"
         >
-          <Clock className="h-4 w-4" />
+          <Clock className="size-icon" />
         </button>
       </div>
 

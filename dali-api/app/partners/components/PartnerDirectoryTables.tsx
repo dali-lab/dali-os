@@ -103,7 +103,7 @@ export function DirectoryTable({
                   </td>
                   <td className="w-10 text-right text-muted-foreground">
                     <ChevronRight
-                      className="ml-auto h-4 w-4 opacity-60 group-hover:opacity-100"
+                      className="ml-auto size-icon opacity-60 group-hover:opacity-100"
                       aria-hidden
                     />
                   </td>

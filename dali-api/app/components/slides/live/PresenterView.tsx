@@ -155,12 +155,12 @@ export function PresenterView({
           </div>
           <div className="flex items-center gap-2">
             <Button variant="secondary" disabled={index <= 0 && here.step <= 0} onClick={() => move("prev")}>
-              <ChevronLeft className="h-4 w-4" aria-hidden />
+              <ChevronLeft className="size-icon" aria-hidden />
               Back
             </Button>
             <Button variant="primary" disabled={!nextId} onClick={() => move("next")}>
               {stepNext ? "Next step" : "Next slide"}
-              <ChevronRight className="h-4 w-4" aria-hidden />
+              <ChevronRight className="size-icon" aria-hidden />
             </Button>
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1" data-testid="filmstrip">

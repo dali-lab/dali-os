@@ -82,7 +82,7 @@ describe("ApplyReviewModal", () => {
     expect(props.onClose).toHaveBeenCalledTimes(1);
     view.unmount();
     renderDom(createElement(ApplyReviewModal, reviewProps({ submitting: true })));
-    expect(getButton(document.body, "Submitting...").disabled).toBe(true);
+    expect(getButton(document.body, "Confirm submission").disabled).toBe(true);
     expect(getButton(document.body, "Go back and edit").disabled).toBe(true);
   });
 

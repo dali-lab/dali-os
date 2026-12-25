@@ -13,10 +13,10 @@ const COLS =
 const WIDE = "hidden md:block";
 
 const ICON: Record<ProjectRowIcon, { label: string; node: React.ReactNode }> = {
-  ok: { label: "Running", node: <CheckCircle2 className="h-5 w-5 text-os-green" aria-hidden /> },
-  watch: { label: "Needs a look", node: <AlertTriangle className="h-5 w-5 text-os-amber" aria-hidden /> },
-  down: { label: "Down", node: <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden /> },
-  asleep: { label: "Asleep", node: <Moon className="h-5 w-5 text-os-muted" aria-hidden /> },
+  ok: { label: "Running", node: <CheckCircle2 className="size-icon-lg text-os-green" aria-hidden /> },
+  watch: { label: "Needs a look", node: <AlertTriangle className="size-icon-lg text-os-amber" aria-hidden /> },
+  down: { label: "Down", node: <AlertTriangle className="size-icon-lg text-destructive" aria-hidden /> },
+  asleep: { label: "Asleep", node: <Moon className="size-icon-lg text-os-muted" aria-hidden /> },
 };
 
 function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | undefined; manage: ManageContext }) {
@@ -36,7 +36,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
         >
           <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             {row.name}
-            <ChevronDown className={cn("h-3.5 w-3.5 text-os-muted transition-transform", !open && "-rotate-90")} aria-hidden />
+            <ChevronDown className={cn("size-icon-sm text-os-muted transition-transform", !open && "-rotate-90")} aria-hidden />
           </span>
           {(row.isProtected || row.note) && (
             <span className="text-sm">
@@ -55,7 +55,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
           <Sparkline points={row.spark} />
         </span>
         <Link to={`/projects/${row.projectId}/infrastructure`} aria-label={`Open ${row.name}`} className="text-os-muted hover:text-foreground">
-          <ChevronRight className="h-4 w-4" aria-hidden />
+          <ChevronRight className="size-icon" aria-hidden />
         </Link>
       </div>
       {open && fleet && (
@@ -116,7 +116,7 @@ export function ProjectsTable({
                 className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
               >
                 {showEmpty ? "Hide" : "Show"}
-                <ChevronDown className={cn("h-4 w-4 transition-transform", showEmpty && "rotate-180")} aria-hidden />
+                <ChevronDown className={cn("size-icon transition-transform", showEmpty && "rotate-180")} aria-hidden />
               </button>
             </div>
             {showEmpty && (

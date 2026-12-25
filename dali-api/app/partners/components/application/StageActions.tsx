@@ -162,9 +162,9 @@ export function StageActions({
           <Button
             variant="secondary"
             onClick={() => void moveToDeciding()}
-            disabled={movingToDeciding}
+            pending={movingToDeciding}
           >
-            {movingToDeciding ? "Moving…" : "Move to deciding"}
+            Move to deciding
           </Button>
         )}
 
@@ -175,14 +175,8 @@ export function StageActions({
         )}
 
         {stage === "Accepted" && !application.resultingProjectId && (
-          <Button variant="primary" onClick={() => void promote()} disabled={promoting}>
-            {application.continuesProject
-              ? promoting
-                ? "Reopening…"
-                : "Reopen project"
-              : promoting
-                ? "Creating…"
-                : "Create project"}
+          <Button variant="primary" onClick={() => void promote()} pending={promoting}>
+            {application.continuesProject ? "Reopen project" : "Create project"}
           </Button>
         )}
       </div>
@@ -227,8 +221,8 @@ export function StageActions({
           </label>
           {learnMoreError && <p className="text-xs text-destructive">{learnMoreError}</p>}
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => void sendLearnMore()} disabled={learnMoreBusy}>
-              {learnMoreBusy ? "Sending…" : "Send request"}
+            <Button variant="secondary" onClick={() => void sendLearnMore()} pending={learnMoreBusy}>
+              Send request
             </Button>
             <button
               type="button"

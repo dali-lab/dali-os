@@ -134,13 +134,13 @@ export default function ReferralDetail() {
           to="/core/partners/referrals"
           className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-3 w-3" /> All referrals
+          <ArrowLeft className="size-icon-sm" /> All referrals
         </Link>
       </div>
 
       <header className="flex items-start gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
-          <Icon className="h-6 w-6" />
+          <Icon className="size-icon-xl" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +178,7 @@ export default function ReferralDetail() {
             >
               {reached ? (
                 <>
-                  <Check className="h-3 w-3" /> Reached out — undo
+                  <Check className="size-icon-sm" /> Reached out — undo
                 </>
               ) : (
                 "Mark as reached out"
@@ -239,7 +239,7 @@ export default function ReferralDetail() {
         <FieldRow
           label="Partner email"
           value={referral.partnerEmail}
-          icon={<Mail className="h-3.5 w-3.5" />}
+          icon={<Mail className="size-icon-sm" />}
           mono
         />
         <FieldRow label="Organization" value={referral.partnerOrgName} />
@@ -252,7 +252,7 @@ export default function ReferralDetail() {
 
       <section className="rounded-os-card bg-card px-5 py-4 border border-border">
         <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
-          <UserCircle2 className="h-4 w-4" />
+          <UserCircle2 className="size-icon" />
           Referred by
         </div>
         <div className="text-sm text-foreground">

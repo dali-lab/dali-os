@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Table } from "~/components/ui/Table";
 import { ListChecks } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
@@ -27,7 +28,7 @@ import { filterCounts, formatInterval, matchesJobFilter, matchesJobQuery, sortJo
 import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("jobs");
 
@@ -147,7 +148,7 @@ function JobHistory({ name }: { name: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name]);
   const runs = fetcher.data?.runs;
-  if (!runs) return <p className="text-xs text-os-muted">Loading history…</p>;
+  if (!runs) return <SkeletonRows rows={3} lines={1} label="Loading history" />;
   if (runs.length === 0) {
     return <p className="text-sm text-muted-foreground">No runs recorded yet. Runs that do nothing are not kept.</p>;
   }
@@ -236,15 +237,15 @@ function nextRunLabel(job: JobView, controls: JobControls, timeZone: string): st
 
 function RunButton({ job, controls }: { job: JobView; controls: JobControls }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant={controls.failing ? "primary" : "secondary"}
+      pending={controls.running}
       disabled={controls.busy || Boolean(job.lockedUntil)}
       onClick={controls.runNow}
-      className={cn(controls.failing ? buttonClasses("primary") : buttonClasses("secondary"), "disabled:opacity-50")}
     >
-      {controls.running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-      {controls.running ? "Running…" : controls.failing ? "Retry now" : "Run now"}
-    </button>
+      <Play className="size-icon" aria-hidden />
+      {controls.failing ? "Retry now" : "Run now"}
+    </Button>
   );
 }
 
@@ -304,8 +305,8 @@ function JobPanel({
       footer={
         <div className="flex items-center justify-end gap-3">
           {dirty && (
-            <Button variant="primary" type="button" disabled={controls.busy} onClick={save}>
-              {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
+            <Button pending={saveFetcher.state !== "idle"} variant="primary" type="button" disabled={controls.busy} onClick={save}>
+              Save
             </Button>
           )}
           <RunButton job={job} controls={controls} />

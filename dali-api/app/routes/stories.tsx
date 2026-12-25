@@ -77,7 +77,7 @@ export default function StoriesLayout() {
               onClick={() => setEditing((on) => !on)}
               aria-pressed={editing}
             >
-              {editing ? <Check className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+              {editing ? <Check className="size-icon" /> : <Pencil className="size-icon" />}
               {editing ? "Done" : "Edit"}
             </Button>
           )}
@@ -88,7 +88,7 @@ export default function StoriesLayout() {
             }
             disabled={fetcher.state !== "idle"}
           >
-            <PenLine className="h-4 w-4" />
+            <PenLine className="size-icon" />
             Write
           </Button>
       </div>

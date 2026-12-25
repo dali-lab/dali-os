@@ -49,7 +49,7 @@ export function StudioLabSummary({
     <div className="space-y-5">
       <div>
         <p className="flex items-center gap-1.5 text-xs text-os-muted">
-          <Icon className="h-3.5 w-3.5" aria-hidden />
+          <Icon className="size-icon-sm" aria-hidden />
           {KIND_LABELS[studio.kind]} lab · {detail}
         </p>
         <h4 className="mt-1 font-semibold">{studio.title || "Untitled lab"}</h4>
@@ -58,11 +58,11 @@ export function StudioLabSummary({
 
       <div className="grid gap-2">
         <button type="button" onClick={() => setEditing(true)} className={buttonClasses("primary", "md", "w-full")}>
-          <Maximize2 className="h-4 w-4" aria-hidden />
+          <Maximize2 className="size-icon" aria-hidden />
           Open lab editor
         </button>
         <button type="button" onClick={() => setTesting(true)} className={buttonClasses("secondary", "md", "w-full")}>
-          <Play className="h-4 w-4" aria-hidden />
+          <Play className="size-icon" aria-hidden />
           Try as a learner
         </button>
       </div>
@@ -91,7 +91,7 @@ export function StudioLabSummary({
 
       <section className="border-t border-border pt-5">
         <button type="button" onClick={remove} className={buttonClasses("ghost", "md")}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          <Trash2 className="size-icon-sm" aria-hidden />
           Remove lab
         </button>
       </section>
@@ -103,7 +103,7 @@ export function StudioLabSummary({
         onClose={() => setEditing(false)}
         actions={
           <button type="button" onClick={() => setTesting(true)} className={buttonClasses("primary")}>
-            <Play className="h-3.5 w-3.5" aria-hidden />
+            <Play className="size-icon-sm" aria-hidden />
             Try as a learner
           </button>
         }

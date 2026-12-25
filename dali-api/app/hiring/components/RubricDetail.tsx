@@ -241,11 +241,11 @@ export function RubricDetail() {
                   <span className="font-medium">Version {version.versionNumber}</span>
                 </div>
                 <div className="flex items-center text-xs text-muted-foreground mt-1 gap-1">
-                  <Clock className="w-3 h-3" />
+                  <Clock className="size-icon-sm" />
                   {formatDateTime(version.createdAt, tz)}
                 </div>
                 <div className="flex items-center text-xs text-muted-foreground mt-1 gap-1">
-                  <UserIcon className="w-3 h-3" />
+                  <UserIcon className="size-icon-sm" />
                   {version.createdBy.firstName} {version.createdBy.lastName}
                 </div>
               </button>
@@ -274,7 +274,7 @@ export function RubricDetail() {
             onClick={handleStartCreate}
             className={buttonClasses("primary")}
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="size-icon" />
             New Version
           </button>
         ) : null
@@ -298,7 +298,7 @@ export function RubricDetail() {
                       aria-label="Undo"
                       className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <Undo2 className="w-4 h-4" />
+                      <Undo2 className="size-icon" />
                     </button>
                   </Tooltip>
                   <Tooltip content="Redo (⌘⇧Z)">
@@ -309,7 +309,7 @@ export function RubricDetail() {
                       aria-label="Redo"
                       className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                      <Redo2 className="w-4 h-4" />
+                      <Redo2 className="size-icon" />
                     </button>
                   </Tooltip>
                 </div>
@@ -401,7 +401,7 @@ export function RubricDetail() {
                                   onClick={() => void handleRemoveCriterion(c.key)}
                                   className="p-1.5 text-destructive hover:bg-destructive/10 rounded-md"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="size-icon" />
                                 </button>
                               </Tooltip>
                               <button
@@ -423,7 +423,7 @@ export function RubricDetail() {
                               aria-label={`Reorder ${c.label}`}
                               className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
                             >
-                              <GripVertical className="w-5 h-5" />
+                              <GripVertical className="size-icon-lg" />
                             </div>
                             <div className="flex-1">
                               <div className="flex justify-between items-start">
@@ -443,7 +443,7 @@ export function RubricDetail() {
                                 onClick={() => startEditing(c)}
                                 className="p-1.5 text-muted-foreground/70 hover:text-foreground rounded-md hover:bg-muted"
                               >
-                                <Pencil className="w-4 h-4" />
+                                <Pencil className="size-icon" />
                               </button>
                               <button
                                 type="button"
@@ -451,7 +451,7 @@ export function RubricDetail() {
                                 onClick={() => void handleRemoveCriterion(c.key)}
                                 className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="size-icon" />
                               </button>
                             </div>
                           </div>
@@ -525,11 +525,11 @@ export function RubricDetail() {
               </h2>
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
-                  <Clock className="w-4 h-4" />
+                  <Clock className="size-icon" />
                   {formatDateTime(selectedVersion.createdAt, tz)}
                 </span>
                 <span className="flex items-center gap-1">
-                  <UserIcon className="w-4 h-4" />
+                  <UserIcon className="size-icon" />
                   {selectedVersion.createdBy.firstName} {selectedVersion.createdBy.lastName}
                 </span>
               </div>

@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -78,7 +79,7 @@ function RankCard({
           {...attributes}
           {...listeners}
         >
-          <GripVertical className="h-4 w-4" aria-hidden />
+          <GripVertical className="size-icon" aria-hidden />
         </button>
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-os-accent-ink/15 text-sm font-semibold text-os-accent-ink">
           {rank + 1}
@@ -89,7 +90,7 @@ function RankCard({
           aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-medium text-foreground"
         >
-          {open ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+          {open ? <ChevronDown className="size-icon shrink-0 text-muted-foreground" aria-hidden /> : <ChevronRight className="size-icon shrink-0 text-muted-foreground" aria-hidden />}
           <span className="truncate">{label}</span>
         </button>
         <IconButton label={`Move ${label} up`} icon={ArrowUp} disabled={rank === 0} onClick={() => onMove(rank - 1)} className="h-9 w-9" />
@@ -210,7 +211,7 @@ export function ResponseEditFields({ editor }: { editor: ResponseEditorState }) 
   const { data, answers, order, open, sensors, setAnswer, move, toggle } = editor;
   const byKey = useMemo(() => new Map((data?.form.questions ?? []).map((q) => [q.key, q])), [data]);
   if (editor.loadError) return <p className="text-sm text-destructive">{editor.loadError}</p>;
-  if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!data) return <SkeletonText lines={6} label="Loading response" />;
 
   const blocks = data.blocks;
   const inBlocks = blocks ? blockKeys(blocks) : new Set<string>();
@@ -285,8 +286,8 @@ export function ResponseEditFooter({ editor, onCancel }: { editor: ResponseEdito
       <Button variant="ghost" onClick={onCancel}>
         Cancel
       </Button>
-      <Button variant="primary" disabled={!dirty || saving} onClick={() => void editor.save()}>
-        {saving ? "Saving…" : "Save"}
+      <Button variant="primary" pending={saving} disabled={!dirty} onClick={() => void editor.save()}>
+        Save
       </Button>
     </div>
   );

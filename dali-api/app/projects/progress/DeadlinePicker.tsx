@@ -107,7 +107,7 @@ export function DeadlinePicker({
             buttonClassName,
           )}
         >
-          {!chip && <Calendar className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
+          {!chip && <Calendar className="size-icon-sm text-muted-foreground" aria-hidden />}
           {triggerLabel ?? formatDueLabel(value)}
         </button>
       }
@@ -245,7 +245,7 @@ export function DeadlineMonth({
           onClick={() => step(-1)}
           className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="size-icon" />
         </button>
         <span className="text-sm font-medium text-foreground">
           {MONTHS[month]} {year}
@@ -256,7 +256,7 @@ export function DeadlineMonth({
           onClick={() => step(1)}
           className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="size-icon" />
         </button>
       </div>
       <MonthGrid

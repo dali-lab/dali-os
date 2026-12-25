@@ -25,7 +25,7 @@ export function albumOptionsFor(hits: AlbumHit[], query: string, selected: Album
 export function newAlbumOption(query: string, hits: AlbumHit[]): SelectOption | null {
   const title = parseAlbumTitle(query);
   if (!title || hits.some((h) => h.title.toLowerCase() === title.toLowerCase())) return null;
-  return { value: `new:${title}`, label: `New album "${title}"`, icon: <Plus className="h-3.5 w-3.5" aria-hidden /> };
+  return { value: `new:${title}`, label: `New album "${title}"`, icon: <Plus className="size-icon-sm" aria-hidden /> };
 }
 
 export function AlbumCombobox({

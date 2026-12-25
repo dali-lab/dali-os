@@ -19,7 +19,7 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 export const handle = {
-  breadcrumbTrail: () => [{ label: "Home", icon: <Home className="h-3.5 w-3.5" /> }],
+  breadcrumbTrail: () => [{ label: "Home", icon: <Home className="size-icon-sm" /> }],
 };
 
 // The DALI Lab's public partners page, linked from the portal home so a
@@ -87,7 +87,7 @@ function LearnMoreLink({ muted }: { muted?: boolean }) {
       }`}
     >
       Learn more about partnering with DALI
-      <ArrowUpRight className="w-3.5 h-3.5" />
+      <ArrowUpRight className="size-icon-sm" />
     </a>
   );
 }

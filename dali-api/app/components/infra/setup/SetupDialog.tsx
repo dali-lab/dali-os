@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
@@ -5,7 +6,6 @@ import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { FormField } from "~/components/ui/FormField";
 import { Combobox, Select } from "~/components/ui/floating";
-import { cn } from "~/lib/cn";
 import {
   BADGE_LABELS,
   DEFAULT_SIZE,
@@ -214,7 +214,7 @@ export function SetupDialog({
     <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} disableEscape={busy}>
       <ModalHeader titleId={TITLE_ID} title={partsOnly ? "Set up a Fly app" : "Set up infrastructure"} subtitle={`For ${projectName}`} onClose={onClose} />
       {!form ? (
-        <p className="py-6 text-sm text-muted-foreground">Loading…</p>
+        <SkeletonText lines={5} label="Loading setup" className="py-6" />
       ) : (
         <form onSubmit={submit} className="os-form flex flex-col">
           {!partsOnly && (
@@ -356,8 +356,8 @@ export function SetupDialog({
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-            <Button type="submit" variant="primary" disabled={!ready || busy}>
-              {busy ? "Setting up…" : "Set up"}
+            <Button type="submit" variant="primary" pending={busy} disabled={!ready}>
+              Set up
             </Button>
           </ModalFooter>
         </form>

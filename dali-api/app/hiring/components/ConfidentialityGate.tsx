@@ -32,7 +32,7 @@ export function ConfidentialityGate({
           (className ?? "")
         }
       >
-        <ShieldOff className="w-6 h-6 text-os-amber mx-auto mb-2" />
+        <ShieldOff className="size-icon-xl text-os-amber mx-auto mb-2" />
         <p className="text-sm text-os-amber font-medium">
           {cycleName
             ? `${cycleName} data is hidden until the hiring lead binds a confidentiality agreement.`
@@ -49,7 +49,7 @@ export function ConfidentialityGate({
         (className ?? "")
       }
     >
-      <ShieldAlert className="w-6 h-6 text-os-accent-ink mx-auto mb-2" />
+      <ShieldAlert className="size-icon-xl text-os-accent-ink mx-auto mb-2" />
       <p className="text-sm text-foreground/80 font-medium">
         {cycleName
           ? `Sign the ${cycleName} confidentiality agreement to see its applications.`

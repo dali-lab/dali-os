@@ -21,7 +21,7 @@ export function ProgressBar({
       className={cn("h-1.5 overflow-hidden rounded-full bg-muted", className)}
     >
       <div
-        className={cn("h-full rounded-full transition-[width] duration-300", FILL[tone])}
+        className={cn("h-full rounded-full transition-[width] duration-slide", FILL[tone])}
         style={{ width: `${clamped}%` }}
       />
     </div>

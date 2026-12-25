@@ -86,7 +86,7 @@ function DomainPopover({
       trigger={
         <button type="button" aria-label={label} className={STAFFING_CONTROL}>
           {children}
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <ChevronDown className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
         </button>
       }
     >
@@ -178,7 +178,7 @@ function DomainLevelPanel({ domains, allDomains, placement, onChangeLevel, onAdd
               onClick={() => setAdding(true)}
               className={cn(OS_MENU_ITEM_CLASS, "text-foreground hover:bg-muted")}
             >
-              <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <Plus className="size-icon shrink-0 text-muted-foreground" aria-hidden />
               Add a domain
             </button>
           )}

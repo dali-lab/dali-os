@@ -1,3 +1,4 @@
+import { SaveBar } from "~/components/ui/SaveBar";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Layers, ListChecks } from "lucide-react";
 import { INTERVIEW_STATUS_TONES } from "~/hiring/lib/labels";
@@ -11,7 +12,7 @@ import { DateField } from "~/components/ui/DateField";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
@@ -28,7 +29,7 @@ import type { LeadCycleData } from "~/hiring/lib/lead-cycle.server";
 
 type InterviewsState = Pick<
   LeadCycleDataState,
-  | "config" | "setConfig" | "configSaved" | "configSaving" | "availableRooms" | "holdConflicts"
+  | "config" | "setConfig" | "savedConfig" | "configSaving" | "availableRooms" | "holdConflicts"
   | "interviewers" | "interviews" | "setInterviews" | "pendingInvites" | "coverage"
   | "loadInterviews" | "loadInterviewers" | "loadCoverage" | "saveConfig" | "keepTheirBookings"
 >;
@@ -247,25 +248,23 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                   <div className="flex flex-wrap items-center gap-2">
                     <Pill dot={p.withdrawn ? 'stopped' : 'waiting'}>{pendingStatus(p)}</Pill>
                     {p.withdrawn ? (
-                      <button
-                        type="button"
+                      <Button
                         onClick={() => reopenScheduling(p.domainApplication.id, u.firstName ?? undefined)}
-                        disabled={reopeningId === p.domainApplication.id}
-                        className={buttonClasses('secondary')}
+                        pending={reopeningId === p.domainApplication.id}
+                        variant="secondary"
                       >
-                        {reopeningId === p.domainApplication.id ? 'Saving…' : 'Let them rebook'}
-                      </button>
+                        Let them rebook
+                      </Button>
                     ) : (
                       <Tooltip content={!reminderTemplateBound ? 'Write the invite reminder email on Setup to resend invites.' : null} variant="rich">
                         <span>
-                          <button
-                            type="button"
+                          <Button
                             onClick={() => resendInvite(p.domainApplication.id, u.firstName ?? undefined)}
-                            disabled={!reminderTemplateBound || resendingInviteId === p.domainApplication.id}
-                            className={buttonClasses('secondary')}
+                            pending={resendingInviteId === p.domainApplication.id} disabled={!reminderTemplateBound}
+                            variant="secondary"
                           >
-                            {resendingInviteId === p.domainApplication.id ? 'Sending…' : 'Resend invite'}
-                          </button>
+                            Resend invite
+                          </Button>
                         </span>
                       </Tooltip>
                     )}
@@ -441,7 +440,7 @@ export function InterviewsTab({
   state: InterviewsState;
 }) {
   const os = useOsChrome();
-  const { config, setConfig, configSaved, configSaving, availableRooms, holdConflicts, saveConfig, keepTheirBookings } = state;
+  const { config, setConfig, savedConfig, configSaving, availableRooms, holdConflicts, saveConfig, keepTheirBookings } = state;
   return (
     <>
       <NavSection id="interview-config" title="Interview schedule">
@@ -571,16 +570,15 @@ export function InterviewsTab({
             onChange={(e) => setConfig(c => ({ ...c, holdRooms: e.target.checked }))}
           />
         </div>
-        <div>
-          <button
-            type="button"
-            onClick={() => saveConfig()}
-            disabled={configSaving || !config.interviewStartDate || !config.interviewEndDate}
-            className={buttonClasses('primary')}
-          >
-            {configSaving ? 'Saving…' : configSaved ? 'Saved' : 'Save'}
-          </button>
-        </div>
+        <SaveBar
+          className="-mx-5 -mb-5 rounded-b-os-card"
+          dirty={JSON.stringify(config) !== JSON.stringify(savedConfig)}
+          saving={configSaving}
+          disabled={!config.interviewStartDate || !config.interviewEndDate}
+          error={!config.interviewStartDate || !config.interviewEndDate ? 'Pick the first and last interview day to save.' : null}
+          onDiscard={() => setConfig(savedConfig)}
+          onSave={() => saveConfig()}
+        />
         {holdConflicts && (
           <RoomHoldConflictModal
             conflicts={holdConflicts}

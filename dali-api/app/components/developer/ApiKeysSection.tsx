@@ -39,7 +39,7 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
   return (
     <li className="flex items-start gap-4 px-6 py-4">
       <SettingsIconTile accent>
-        <KeyRound className="h-4 w-4" />
+        <KeyRound className="size-icon" />
       </SettingsIconTile>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-baseline gap-x-2.5">

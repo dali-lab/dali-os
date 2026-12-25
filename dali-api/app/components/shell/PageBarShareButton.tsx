@@ -6,7 +6,7 @@ export function PageBarShareButton({ onClick }: { onClick: () => void }) {
   return (
     <Tooltip content="Share">
       <button type="button" onClick={onClick} aria-label="Share" className={PAGE_BAR_BUTTON}>
-        <Users className="h-[18px] w-[18px]" />
+        <Users className="size-icon-lg" />
       </button>
     </Tooltip>
   );

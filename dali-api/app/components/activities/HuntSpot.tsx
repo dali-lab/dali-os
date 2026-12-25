@@ -142,7 +142,7 @@ export function HuntSpot({
                 earned
                   ? "h-7 gap-1.5 bg-os-accent-ink/10 px-2.5 text-xs font-medium text-os-accent-ink hover:bg-os-accent-ink/20"
                   : cn(
-                      "h-5 w-5 hover:scale-110",
+                      "h-5 w-5 motion-safe:hover:scale-110",
                       tone === "onBand"
                         ? "text-os-on-band/40 hover:text-os-on-band"
                         : "text-muted-foreground/30 hover:text-os-accent-ink",
@@ -150,7 +150,7 @@ export function HuntSpot({
                 className,
               )}
             >
-              <Sparkles className={earned ? "h-3.5 w-3.5" : "h-3 w-3"} aria-hidden />
+              <Sparkles className={earned ? "size-icon-sm" : "size-icon-sm"} aria-hidden />
               {earned && "Code unlocked"}
             </button>
           }
@@ -193,7 +193,7 @@ function CodeCard({
       </p>
       <div className="flex gap-2">
         <button type="button" onClick={copy} className={buttonClasses("secondary")}>
-          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? <Check className="size-icon-sm" /> : <Copy className="size-icon-sm" />}
           {copied ? "Copied" : "Copy"}
         </button>
         <button

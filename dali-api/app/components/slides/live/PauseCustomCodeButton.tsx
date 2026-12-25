@@ -6,7 +6,7 @@ export function PauseCustomCodeButton() {
   const [paused, setPaused] = useCustomCodePaused();
   return (
     <Button variant="ghost" size="sm" aria-pressed={paused} onClick={() => setPaused(!paused)}>
-      <Code2 className="h-3.5 w-3.5" aria-hidden />
+      <Code2 className="size-icon-sm" aria-hidden />
       {paused ? "Resume custom code" : "Pause custom code"}
     </Button>
   );

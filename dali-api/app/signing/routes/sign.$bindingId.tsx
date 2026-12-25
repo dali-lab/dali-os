@@ -305,7 +305,7 @@ export default function SignBindingPage() {
       <div className="max-w-3xl mx-auto py-10 space-y-6">
         <div className="space-y-1">
           <div className="flex items-center gap-3">
-            <ShieldCheck className="w-6 h-6 text-os-green" />
+            <ShieldCheck className="size-icon-xl text-os-green" />
             <PageTitle>
               You have {data.signerRole === "mentee" ? "countersigned" : "signed"} {data.name}
             </PageTitle>
@@ -332,7 +332,7 @@ export default function SignBindingPage() {
             href={`/sign/${data.bindingId}/pdf`}
             className={buttonClasses("secondary")}
           >
-            <Download className="w-4 h-4" /> Download PDF
+            <Download className="size-icon" /> Download PDF
           </a>
         </div>
       </div>

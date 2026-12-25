@@ -288,9 +288,9 @@ export function ExpenseCard({
             {expense.checks.map((c) => (
               <li key={c.code} className="flex items-start gap-2 text-sm text-foreground">
                 {c.level === "ok" ? (
-                  <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-hidden />
+                  <CheckIcon className="mt-0.5 size-icon shrink-0 text-os-green" aria-hidden />
                 ) : (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-os-amber" aria-hidden />
+                  <AlertTriangle className="mt-0.5 size-icon shrink-0 text-os-amber" aria-hidden />
                 )}
                 {c.message}
               </li>

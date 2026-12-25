@@ -36,7 +36,7 @@ export function FormPreviewModal({
     >
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-os-accent text-os-on-accent px-5 py-3 rounded-t-xl">
         <div id={headingId} className="flex items-center gap-2 text-sm font-medium">
-          <Eye className="w-4 h-4 flex-shrink-0" />
+          <Eye className="size-icon flex-shrink-0" />
           Preview of what respondents will see once published
         </div>
         <button
@@ -45,7 +45,7 @@ export function FormPreviewModal({
           aria-label="Close preview"
           className="text-background/80 hover:text-background rounded-md p-1 hover:bg-background/10 flex-shrink-0"
         >
-          <X className="w-4 h-4" />
+          <X className="size-icon" />
         </button>
       </div>
 

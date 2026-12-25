@@ -46,7 +46,7 @@ export function SessionModules({
             aria-label={`Unlink ${m.title} from this session`}
             className="text-muted-foreground transition-colors hover:text-destructive"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="size-icon-sm" />
           </button>
         </span>
       ))}

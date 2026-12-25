@@ -24,7 +24,6 @@ export function FormFillBody({
   uploadUrl,
   header,
   submitLabel = "Submit",
-  submittingLabel = "Submitting…",
   submitting = false,
   serverError = null,
   draft,
@@ -36,7 +35,6 @@ export function FormFillBody({
   uploadUrl?: string;
   header?: React.ReactNode;
   submitLabel?: string;
-  submittingLabel?: string;
   submitting?: boolean;
   serverError?: string | null;
   draft?: FillDraft;
@@ -145,8 +143,8 @@ export function FormFillBody({
           onInvalid={(q) => setError(`"${q.data.label}" is required.`)}
           onAdvance={() => setError(null)}
           submitSlot={
-            <Button type="submit" variant="primary" disabled={pending} className="self-start">
-              {pending ? submittingLabel : submitLabel}
+            <Button type="submit" variant="primary" pending={pending} className="self-start">
+              {submitLabel}
             </Button>
           }
         />

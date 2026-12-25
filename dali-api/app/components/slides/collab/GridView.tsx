@@ -74,7 +74,7 @@ function Cell({
       )}
       <span className="flex items-center gap-1 text-xs tabular-nums text-os-muted">
         {index + 1}
-        {slide.skipped && <EyeOff className="h-3 w-3" aria-label="Skipped" />}
+        {slide.skipped && <EyeOff className="size-icon-sm" aria-label="Skipped" />}
       </span>
     </li>
   );

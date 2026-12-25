@@ -1,3 +1,4 @@
+import { LoaderCircle } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
 import { useState, type ChangeEvent } from "react";
 import {
@@ -78,7 +79,7 @@ export function SubmissionList({
                   <span className="truncate">{s.submitter.name}</span>
                   {images > 0 && (
                     <span className="flex shrink-0 items-center gap-1 text-xs text-os-muted" aria-label={`${images} images`}>
-                      <ImageIcon className="h-3.5 w-3.5" /> {images}
+                      <ImageIcon className="size-icon-sm" /> {images}
                     </span>
                   )}
                   {s.attachments.length > 0 && (
@@ -86,7 +87,7 @@ export function SubmissionList({
                       className="flex shrink-0 items-center gap-1 text-xs text-os-muted"
                       aria-label={`${s.attachments.length} attachments`}
                     >
-                      <Paperclip className="h-3.5 w-3.5" /> {s.attachments.length}
+                      <Paperclip className="size-icon-sm" /> {s.attachments.length}
                     </span>
                   )}
                 </span>
@@ -102,7 +103,7 @@ export function SubmissionList({
                 </span>
               )}
               <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>
-              <ChevronRight className="h-4 w-4 shrink-0 text-os-muted" />
+              <ChevronRight className="size-icon shrink-0 text-os-muted" />
             </button>
           </li>
         );
@@ -145,10 +146,10 @@ export function EmailBody({
                 rel="noreferrer"
                 className="flex items-center gap-3 rounded-lg bg-card px-3 py-2 transition-colors hover:bg-os-card-hover"
               >
-                <File className="h-4 w-4 shrink-0 text-os-accent-ink" />
+                <File className="size-icon shrink-0 text-os-accent-ink" />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{a.name}</span>
                 <span className="text-xs tabular-nums text-os-muted">{formatBytes(a.size)}</span>
-                <Download className="h-4 w-4 text-muted-foreground" />
+                <Download className="size-icon text-muted-foreground" />
               </a>
             </li>
           ))}
@@ -259,8 +260,8 @@ export function EmailBodyEditor({
             <p className="text-sm font-semibold text-foreground">Add an image</p>
             <IconButton label="Close image picker" icon={X} onClick={() => setPicking(false)} />
           </div>
-          <label className={cn(buttonClasses("secondary"), "cursor-pointer self-start", uploading && "pointer-events-none opacity-50")}>
-            <Upload className={os.actionIcon} /> {uploading ? "Uploading…" : "Upload from computer"}
+          <label className={cn(buttonClasses("secondary"), "cursor-pointer self-start", uploading && "pointer-events-none")}>
+            {uploading ? <LoaderCircle className="dali-btn-spinner" aria-hidden /> : <Upload className={os.actionIcon} />} Upload from computer
             <input type="file" accept="image/*" className="sr-only" onChange={onUpload} />
           </label>
           <div className="flex gap-2">
@@ -353,7 +354,7 @@ export function AttachmentsField({
         <ul className="flex flex-col gap-1.5">
           {attachments.map((a) => (
             <li key={a.key} className="flex items-center gap-3 rounded-lg bg-popover px-3 py-2 border border-border">
-              <File className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <File className="size-icon shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-sm text-foreground">{a.name}</span>
               <span className="text-xs tabular-nums text-os-muted">{formatBytes(a.size)}</span>
               <IconButton
@@ -365,8 +366,8 @@ export function AttachmentsField({
           ))}
         </ul>
       )}
-      <label className={cn(buttonClasses("secondary"), "cursor-pointer self-start", uploading > 0 && "pointer-events-none opacity-50")}>
-        <Paperclip className={os.actionIcon} /> {uploading > 0 ? "Uploading…" : "Attach files"}
+      <label className={cn(buttonClasses("secondary"), "cursor-pointer self-start", uploading > 0 && "pointer-events-none")}>
+        {uploading > 0 ? <LoaderCircle className="dali-btn-spinner" aria-hidden /> : <Paperclip className={os.actionIcon} />} Attach files
         <input type="file" multiple className="sr-only" onChange={onFiles} />
       </label>
     </div>

@@ -213,7 +213,7 @@ export function CourseHub({
           {data.myCertificateId && (
             <section className="flex items-center justify-between gap-4 rounded-os-card bg-os-accent-ink/10 px-5 py-4">
               <p className="flex items-center gap-2 text-sm text-foreground">
-                <GraduationCap className="h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />
+                <GraduationCap className="size-icon shrink-0 text-os-accent-ink" aria-hidden />
                 You completed this course. Your certificate is ready.
               </p>
               <a
@@ -300,7 +300,7 @@ function ResourceChip({ r, basePath }: { r: TimelineResource; basePath: string }
   const className = "inline-flex items-center gap-1 text-os-accent-ink hover:underline";
   const inner = (
     <>
-      <Icon className="h-3 w-3" aria-hidden />
+      <Icon className="size-icon-sm" aria-hidden />
       {r.title}
       {r.kind === "shared" && (
         <span className="rounded-full bg-os-accent-ink/15 px-1.5 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
@@ -331,7 +331,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
   const inner = (
     <>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/10 text-os-accent-ink">
-        <Icon className="h-4 w-4" aria-hidden />
+        <Icon className="size-icon" aria-hidden />
       </span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-[color:var(--area,var(--color-os-accent))]">
         {r.title}
@@ -342,7 +342,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
         </span>
       )}
       <ChevronRight
-        className="h-4 w-4 shrink-0 text-muted-foreground/60 group-hover:text-[color:var(--area,var(--color-os-accent))]"
+       className="size-icon shrink-0 text-muted-foreground/60 group-hover:text-[color:var(--area,var(--color-os-accent))]"
         aria-hidden
       />
     </>
@@ -448,8 +448,8 @@ function NewPostForm() {
       />
       <FormError error={error} />
       <div className="mt-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Posting…" : "Post"}
+        <Button type="submit" pending={pending}>
+          Post
         </Button>
       </div>
     </fetcher.Form>
@@ -535,7 +535,7 @@ function PostBody({
             }}
             className="text-xs text-muted-foreground hover:text-destructive underline disabled:opacity-60"
           >
-            {pending ? "Deleting…" : "Delete"}
+            Delete
           </button>
         )}
       </div>
@@ -624,8 +624,8 @@ function SessionCheckInButton({
   }
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button type="button" onClick={checkIn} disabled={submitting}>
-        {submitting ? "Checking in…" : "Check in"}
+      <Button type="button" onClick={checkIn} pending={submitting}>
+        Check in
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </div>
@@ -761,7 +761,7 @@ function SessionTimeline({
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
                 >
-                  <PlayCircle className="h-3 w-3" aria-hidden />
+                  <PlayCircle className="size-icon-sm" aria-hidden />
                   Recording
                 </a>
               )}
@@ -771,7 +771,7 @@ function SessionTimeline({
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
               {mods.map((m) => (
                 <span key={m.id} className="inline-flex items-center gap-2">
-                  {m.done && <Check className="h-3 w-3 text-os-green" aria-label="Finished" />}
+                  {m.done && <Check className="size-icon-sm text-os-green" aria-label="Finished" />}
                   <span className="text-foreground">{m.title}</span>
                   <Link to={m.href} className={buttonClasses("secondary")}>
                     {m.done ? "Review module" : "Start module"}
@@ -918,7 +918,7 @@ function SessionDot({
   if (present) {
     return (
       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
-        <Check className="h-3 w-3" aria-hidden />
+        <Check className="size-icon-sm" aria-hidden />
       </span>
     );
   }

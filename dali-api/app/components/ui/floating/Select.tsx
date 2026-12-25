@@ -296,7 +296,7 @@ export function Select<T extends string = string>({
             <span className={`min-w-0 truncate ${current ? "" : "text-muted-foreground"}`}>
               {current?.label ?? placeholder ?? ""}
             </span>
-            <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "rotate-180" : ""}`} />
+            <ChevronDown className={`size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open  ${open ? "rotate-180" : ""}`} />
           </>
         )}
       </button>
@@ -345,7 +345,7 @@ export function Select<T extends string = string>({
                         ref={(node) => {
                           listRef.current[i] = node;
                         }}
-                        className={`flex w-full items-start gap-2 text-left text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 rounded-lg px-3 py-2 ${
+                        className={`flex w-full items-start gap-2 text-left text-sm transition-[background-color,transform]  motion-safe:active:scale-[0.98] disabled:opacity-50 rounded-lg px-3 py-2 ${
                           isActive ? "bg-os-container" : "hover:bg-os-container"
                         }`}
                         {...getItemProps({
@@ -355,7 +355,7 @@ export function Select<T extends string = string>({
                         })}
                       >
                         <Check
-                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                          className={`mt-0.5 size-icon-sm shrink-0 ${
                             isSelected ? "text-os-accent-ink" : "opacity-0"
                           }`}
                         />
@@ -462,7 +462,7 @@ function SearchableList<T extends string>({
                   listRef.current[i] = node;
                 }}
                 className={cn(
-                  "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50",
+                  "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,transform] motion-safe:active:scale-[0.98] disabled:opacity-50",
                   i === activeIndex ? "bg-os-container" : "hover:bg-os-container",
                   !searching && o.indent === 1 && "pl-7",
                 )}
@@ -470,7 +470,7 @@ function SearchableList<T extends string>({
                   if (!o.disabled) onChoose(o.value);
                 }}
               >
-                <Check className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", o.value === selected ? "text-os-accent-ink" : "opacity-0")} />
+                <Check className={cn("mt-0.5 size-icon-sm shrink-0", o.value === selected ? "text-os-accent-ink" : "opacity-0")} />
                 <OptionBody option={o} searching={searching} />
               </button>
             </li>

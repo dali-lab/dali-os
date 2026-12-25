@@ -91,7 +91,7 @@ export function DomainRosterCard({
           {cycleId && <input type="hidden" name="cycleId" value={cycleId} />}
           {interviewRoundId && <input type="hidden" name="interviewRoundId" value={interviewRoundId} />}
           <button type="submit" className={buttonClasses("secondary")}>
-            <Users className="h-3.5 w-3.5" aria-hidden /> Add all mentors
+            <Users className="size-icon-sm" aria-hidden /> Add all mentors
           </button>
         </Form>
         )}
@@ -111,7 +111,7 @@ export function DomainRosterCard({
                   aria-label={`Remove ${p.name}`}
                   className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="size-icon" />
                 </button>
               </Tooltip>
             </span>

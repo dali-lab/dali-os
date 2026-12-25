@@ -354,7 +354,7 @@ export function CertificateTemplateEditor({
 
           {selected.length > 0 && (
             <Button type="button" variant="secondary" onClick={removeSelected}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              <Trash2 className="size-icon-sm" aria-hidden />
               {selected.length > 1 ? "Remove fields" : "Remove field"}
             </Button>
           )}

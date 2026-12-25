@@ -218,7 +218,7 @@ function FlagRow({
         >
           <ChevronDown
             className={cn(
-              "mt-0.5 h-4 w-4 shrink-0 text-os-muted transition-transform",
+              "mt-0.5 size-icon shrink-0 text-os-muted transition-transform",
               !open && "-rotate-90",
             )}
             aria-hidden
@@ -337,7 +337,7 @@ function FlagRow({
                         aria-label={`Remove ${name}`}
                         className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-muted hover:text-foreground"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="size-icon-sm" />
                       </button>
                     </Tooltip>
                   </span>
@@ -356,10 +356,10 @@ function FlagRow({
           </div>
 
           <div className="flex items-center gap-3">
-            <Button variant="primary" type="button"
+            <Button pending={save.fetcher.state !== "idle"} variant="primary" type="button"
               disabled={busy || !dirty}
               onClick={saveDraft}>
-              {save.fetcher.state !== "idle" ? "Saving…" : "Save"}
+              Save
             </Button>
             {error && <span className="text-xs text-destructive">{error}</span>}
             {justSaved && <span className="text-xs text-os-green">Saved</span>}

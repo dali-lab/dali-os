@@ -30,7 +30,7 @@ import {
   loadInboxCategories,
 } from "~/email/lib/categories.server";
 import { EMAIL_PURPOSES, EMAIL_PURPOSE_KEYS } from "~/lib/email-identities";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("senders");
 
@@ -207,9 +207,9 @@ function DailyUsage({
             className="w-24"
           />
         </label>
-        <button type="submit" disabled={busy} className={cn(buttonClasses("secondary"), "px-2.5 py-1 text-xs disabled:opacity-50")}>
-          {busy ? "Saving…" : "Save"}
-        </button>
+        <Button type="submit" variant="secondary" size="sm" pending={busy}>
+          Save
+        </Button>
         {fetcher.data?.error && <span className="text-xs text-destructive">{fetcher.data.error}</span>}
         {fetcher.data?.ok && !busy && <span className="text-xs text-os-green">Saved</span>}
       </fetcher.Form>
@@ -319,7 +319,7 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
               aria-label={`Disable ${s.label} sender`}
               className={cn(iconBtn, "ml-1 disabled:opacity-50")}
             >
-              <PowerOff className="h-4 w-4" />
+              <PowerOff className="size-icon" />
             </button>
           </Tooltip>
         )}

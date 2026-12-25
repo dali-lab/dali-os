@@ -35,7 +35,7 @@ function WebhookRow({ hook, detailBase }: { hook: WebhookRowDTO; detailBase: str
   return (
     <li className="flex items-start gap-4 px-6 py-4">
       <SettingsIconTile accent>
-        <Webhook className="h-4 w-4" />
+        <Webhook className="size-icon" />
       </SettingsIconTile>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2.5">

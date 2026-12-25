@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Folder } from "lucide-react";
 import { FolderPicker, type Destination } from "~/components/drive/FolderPicker";
@@ -110,7 +111,7 @@ export function DriveReceivers({
       {failed ? (
         <p className="mt-3 text-xs text-destructive">Couldn&rsquo;t load the folder settings.</p>
       ) : slots === null ? (
-        <p className="mt-3 text-xs text-muted-foreground">Loading…</p>
+        <SkeletonRows rows={3} lines={1} className="mt-3" />
       ) : (
         <ul className="mt-3 space-y-3">
           {visible.map((slot) => (
@@ -118,7 +119,7 @@ export function DriveReceivers({
               <span className="text-xs font-medium text-foreground">{slot.label}</span>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <Folder className="size-icon-sm shrink-0" aria-hidden />
                   <span className="truncate">
                     {slot.folder
                       ? pathText(slot.folder.path)

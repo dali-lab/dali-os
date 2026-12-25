@@ -17,7 +17,7 @@ test('applicant edits settings via the account menu', async ({ page, loginAs }) 
   const saved = page.waitForResponse(
     r => r.request().method() === 'POST' && r.url().includes('/portal/settings'),
   );
-  await page.getByRole('button', { name: 'Save profile' }).click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
   expect((await saved).ok()).toBe(true);
 
   await page.reload();

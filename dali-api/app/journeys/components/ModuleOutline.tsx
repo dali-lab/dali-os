@@ -62,7 +62,7 @@ export function ModuleOutline({
           aria-current={view === "slides" ? "page" : undefined}
           className={cn(rowClass(view === "slides"), "mt-1")}
         >
-          <Presentation className="mt-0.5 h-4 w-4 shrink-0 text-os-muted" aria-hidden />
+          <Presentation className="mt-0.5 size-icon shrink-0 text-os-muted" aria-hidden />
           <span>
             Slides
             <span className="mt-0.5 block text-xs text-os-muted">{slidesLabel(mod)}</span>
@@ -77,12 +77,12 @@ export function ModuleOutline({
             {activities.map(({ id, icon: Icon, title, meta, done }) => (
               <li key={id}>
                 <button type="button" onClick={() => onOpen(id)} aria-current={view === id ? "page" : undefined} className={rowClass(view === id)}>
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />
+                  <Icon className="mt-0.5 size-icon shrink-0 text-os-accent-ink" aria-hidden />
                   <span className="min-w-0 flex-1">
                     {title}
                     <span className="mt-0.5 block text-xs text-os-muted">{meta}</span>
                   </span>
-                  {done && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-label="Done" />}
+                  {done && <CheckCircle2 className="mt-0.5 size-icon shrink-0 text-os-green" aria-label="Done" />}
                 </button>
               </li>
             ))}

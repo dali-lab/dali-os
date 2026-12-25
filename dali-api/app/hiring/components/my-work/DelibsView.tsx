@@ -51,11 +51,11 @@ export function DelibsView({
     <>
       <Section
         title="Delibs view"
-        icon={<ListOrdered className="w-4 h-4 text-os-accent-ink" />}
+        icon={<ListOrdered className="size-icon text-os-accent-ink" />}
         badge={
           (delibsSessions?.length ?? 0) > 0 ? (
             <Pill dot="active">
-              <EyeOff className="w-3 h-3" aria-hidden />
+              <EyeOff className="size-icon-sm" aria-hidden />
               Live · Read-only
             </Pill>
           ) : null

@@ -1,5 +1,6 @@
+import { SkeletonRows, SkeletonText } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { X, Tag, Pencil, Check, X as XIcon } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { useDialog } from "~/components/ui/dialog";
@@ -92,7 +93,7 @@ function InlineLabelEditor({
         className="text-os-green rounded-md p-0.5 hover:bg-muted"
         aria-label="Save name"
       >
-        <Check className="w-3 h-3" aria-hidden />
+        <Check className="size-icon-sm" aria-hidden />
       </button>
       <button
         type="button"
@@ -100,7 +101,7 @@ function InlineLabelEditor({
         className="text-muted-foreground hover:text-foreground rounded-md p-0.5 hover:bg-muted"
         aria-label="Cancel"
       >
-        <XIcon className="w-3 h-3" aria-hidden />
+        <XIcon className="size-icon-sm" aria-hidden />
       </button>
     </div>
   );
@@ -255,7 +256,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             <div className="flex-1 min-w-0">
               {v.label && (
                 <div className="text-xs font-semibold text-os-accent-ink flex items-center gap-1 mb-0.5 truncate">
-                  <Tag className="w-3 h-3 shrink-0" aria-hidden />
+                  <Tag className="size-icon-sm shrink-0" aria-hidden />
                   {v.label}
                 </div>
               )}
@@ -280,7 +281,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                 } ${isSelected ? "opacity-100" : ""}`}
                 aria-label={v.label ? "Rename version" : "Name this version"}
               >
-                <Pencil className="w-3 h-3" aria-hidden />
+                <Pencil className="size-icon-sm" aria-hidden />
               </button>
             </Tooltip>
               </>
@@ -326,12 +327,12 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
               className="text-muted-foreground/70 hover:text-foreground rounded-lg p-2.5 hover:bg-muted"
               aria-label="Close"
             >
-              <X className="w-5 h-5" aria-hidden />
+              <X className="size-icon-lg" aria-hidden />
             </button>
           </div>
           <div className="flex-1 overflow-y-auto">
             {versions === null && !error && (
-              <div className="p-4 text-sm text-muted-foreground">Loading...</div>
+              <SkeletonRows rows={5} label="Loading versions" className="px-4" />
             )}
             {versions !== null && versions.length === 0 && (
               <div className="p-4 text-sm text-muted-foreground">
@@ -368,16 +369,14 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
               Select a version to preview.
             </div>
           ) : detail === null ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground/70">
-              Loading...
-            </div>
+            <SkeletonText lines={6} label="Loading version" className="flex-1 p-6" />
           ) : (
             <>
               <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-4 shrink-0">
                 <div className="min-w-0">
                   {detail.label && (
                     <div className="text-xs font-semibold text-os-accent-ink flex items-center gap-1 mb-0.5">
-                      <Tag className="w-3 h-3 shrink-0" aria-hidden />
+                      <Tag className="size-icon-sm shrink-0" aria-hidden />
                       {detail.label}
                     </div>
                   )}
@@ -394,14 +393,13 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                   variant="rich"
                 >
                   <span>
-                    <button
-                      type="button"
+                    <Button
                       onClick={handleRestore}
-                      disabled={restoring}
-                      className={buttonClasses("primary", "sm")}
+                      pending={restoring}
+                      size="sm"
                     >
-                      {restoring ? "Restoring..." : "Restore this version"}
-                    </button>
+                      Restore this version
+                    </Button>
                   </span>
                 </Tooltip>
                 )}

@@ -335,7 +335,7 @@ function AnnotatableField({
                 {readOnly ? 'Annotation' : popover.annotationId ? 'Edit annotation' : 'Add annotation'}
               </span>
               <button type="button" aria-label="Close" onClick={() => setPopover(null)} className="text-muted-foreground/70 hover:text-muted-foreground">
-                <X className="w-3.5 h-3.5" />
+                <X className="size-icon-sm" />
               </button>
             </div>
             {readOnly ? (

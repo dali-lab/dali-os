@@ -56,7 +56,7 @@ export function InfraStatusBanners({
       <Banner
         key="fly"
         tone="amber"
-        icon={<AlertTriangle className="h-6 w-6 shrink-0 text-os-amber" aria-hidden />}
+        icon={<AlertTriangle className="size-icon-xl shrink-0 text-os-amber" aria-hidden />}
         title={`Fly apps were last checked ${shortDate(view.flyStaleSince)}`}
         detail={`The ${flyOrg ?? "Fly"} org token stopped working ${shortDate(view.flyStaleSince)}`}
         action={core ? <Button onClick={onPasteToken}>Paste a new token</Button> : undefined}
@@ -68,7 +68,7 @@ export function InfraStatusBanners({
       <Banner
         key="problem"
         tone="red"
-        icon={<OctagonAlert className="h-6 w-6 shrink-0 text-destructive" aria-hidden />}
+        icon={<OctagonAlert className="size-icon-xl shrink-0 text-destructive" aria-hidden />}
         title={line.headline}
         detail={line.detail}
         action={level === "stopped" && core ? <Button onClick={onRaiseLimit}>Raise limit</Button> : undefined}
@@ -81,7 +81,7 @@ export function InfraStatusBanners({
         tone="neutral"
         icon={
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-os-green/15 text-os-green">
-            <Check className="h-5 w-5" aria-hidden />
+            <Check className="size-icon-lg" aria-hidden />
           </span>
         }
         title={line.headline}

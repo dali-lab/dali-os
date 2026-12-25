@@ -99,7 +99,7 @@ export function ContractPanel({
           <Pill dot={STATE_TONE[status.state]}>{STATE_LABEL[status.state]}</Pill>
           {status.state === "Signed" && status.pdfUrl && (
             <a href={status.pdfUrl} className={`inline-flex items-center gap-1 ${RAIL_LINK}`}>
-              <Download className="h-3.5 w-3.5" aria-hidden /> PDF
+              <Download className="size-icon-sm" aria-hidden /> PDF
             </a>
           )}
         </div>
@@ -129,10 +129,10 @@ export function ContractPanel({
                 variant="secondary"
                 size="sm"
                 onClick={() => void send()}
-                disabled={sending}
+                pending={sending}
                 className="self-start"
               >
-                {sending ? "Sending…" : "Send"}
+                Send
               </Button>
             </div>
           )
@@ -147,9 +147,9 @@ export function ContractPanel({
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
           {status.state === "Signed" ? (
-            <FileCheck2 className="h-4 w-4 text-os-green" />
+            <FileCheck2 className="size-icon text-os-green" />
           ) : (
-            <FileSignature className="h-4 w-4 text-muted-foreground" />
+            <FileSignature className="size-icon text-muted-foreground" />
           )}
           Contract
         </h2>
@@ -166,7 +166,7 @@ export function ContractPanel({
               href={status.pdfUrl}
               className={`inline-flex items-center gap-1 ${RAIL_LINK}`}
             >
-              <Download className="h-3.5 w-3.5" /> Download PDF
+              <Download className="size-icon-sm" /> Download PDF
             </a>
           )}
         </div>
@@ -198,10 +198,10 @@ export function ContractPanel({
               <Button
                 variant="primary"
                 onClick={() => void send()}
-                disabled={sending}
+                pending={sending}
                 className="self-start"
               >
-                {sending ? "Sending…" : "Send contract"}
+                Send contract
               </Button>
             </>
           )}

@@ -29,7 +29,7 @@ export function AddMeetingWhiteboardButton({
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        <Shapes className="h-3.5 w-3.5 text-muted-foreground" /> Add whiteboard
+        <Shapes className="size-icon-sm text-muted-foreground" /> Add whiteboard
       </button>
       {open && (
         <AddMeetingWhiteboardModal
@@ -107,7 +107,7 @@ function AddMeetingWhiteboardModal({
             aria-label="Close"
             className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <X className="h-4 w-4" />
+            <X className="size-icon" />
           </button>
         </div>
 
@@ -131,9 +131,9 @@ function AddMeetingWhiteboardModal({
           <Button variant="primary"
             type="button"
             onClick={submit}
-            disabled={submitting}
+            pending={submitting}
           >
-            {submitting ? "Creating…" : "Create whiteboard"}
+            Create whiteboard
           </Button>
         </div>
     </Modal>

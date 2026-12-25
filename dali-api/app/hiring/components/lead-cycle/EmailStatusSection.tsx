@@ -26,7 +26,7 @@ export function RubricPreviewModal({ rv, onClose }: {
             {rv.rubric?.name ?? 'Rubric'} — v{rv.versionNumber}
           </h2>
           <button type="button" aria-label="Close" onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="w-4 h-4" />
+            <X className="size-icon" />
           </button>
         </div>
         {criteria.length === 0 ? (

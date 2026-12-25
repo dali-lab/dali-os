@@ -63,7 +63,7 @@ export function FormatBar({
     >
       {element?.locked ? (
         <Button variant="ghost" size="sm" onClick={handlers.unlock}>
-          <LockOpen className="h-3.5 w-3.5" aria-hidden />
+          <LockOpen className="size-icon-sm" aria-hidden />
           Unlock
         </Button>
       ) : cropping && element ? (
@@ -72,7 +72,7 @@ export function FormatBar({
             Reset crop
           </Button>
           <Button variant="ghost" size="sm" onClick={handlers.doneCrop}>
-            <Check className="h-3.5 w-3.5" aria-hidden />
+            <Check className="size-icon-sm" aria-hidden />
             Done
           </Button>
         </>

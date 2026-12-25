@@ -153,7 +153,7 @@ function LoginBetterAuth({ next, actionData }: {
   next: string | null;
   actionData: Awaited<ReturnType<typeof action>> | undefined;
 }) {
-  const link = "font-semibold text-os-accent-ink transition-colors duration-150 hover:text-os-accent-hover";
+  const link = "font-semibold text-os-accent-ink transition-colors hover:text-os-accent-hover";
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting";
   const submittingProvider = submitting ? navigation.formData?.get("provider") : null;
@@ -263,7 +263,7 @@ function LoginBetterAuth({ next, actionData }: {
         </Form>
         <div className="flex items-center justify-between text-sm">
           <a href="/login" className={cn("group inline-flex items-center gap-1.5", link)}>
-            <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" aria-hidden />
+            <ArrowLeft className="size-icon transition-transform motion-safe:group-hover:-translate-x-0.5" aria-hidden />
             Use a different email
           </a>
           <Form method="post">

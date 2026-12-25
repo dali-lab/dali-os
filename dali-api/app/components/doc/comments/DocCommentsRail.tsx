@@ -271,7 +271,7 @@ export function DocCommentsRail({
       <div className="dali-doc-rail__header flex items-center justify-between px-1 pb-2">
         <div className="flex items-center gap-1.5">
           <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-os-accent-ink/15">
-            <MessageSquare className="w-3 h-3 text-os-accent-ink" />
+            <MessageSquare className="size-icon-sm text-os-accent-ink" />
           </span>
           <span className="text-xs font-semibold text-foreground">Comments</span>
           {displayCount > 0 && (

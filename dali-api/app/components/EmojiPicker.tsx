@@ -230,7 +230,7 @@ function AddEmojiForm({
           {previewUrl ? (
             <img src={previewUrl} alt="" className="h-10 w-10 object-contain" />
           ) : (
-            <ImagePlus className="h-5 w-5" aria-hidden />
+            <ImagePlus className="size-icon-lg" aria-hidden />
           )}
         </button>
         <p className="text-xs text-muted-foreground">PNG, JPG, WebP or GIF. GIFs can be up to 256 KB.</p>
@@ -248,8 +248,8 @@ function AddEmojiForm({
         <Button variant="ghost" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button type="submit" disabled={saving || !file || !CUSTOM_EMOJI_NAME.test(name)}>
-          {saving ? "Adding" : "Add"}
+        <Button pending={saving} type="submit" disabled={saving || !file || !CUSTOM_EMOJI_NAME.test(name)}>
+          Add
         </Button>
       </div>
     </form>

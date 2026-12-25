@@ -56,7 +56,7 @@ export function RoomBookingsDialog({
         actions={
           isCore && needsRoom > 0 ? (
             <a href={EMS_ROOM_REQUEST_URL} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
-              <CalendarCheck className="h-4 w-4" aria-hidden />
+              <CalendarCheck className="size-icon" aria-hidden />
               Book rooms in EMS
             </a>
           ) : null

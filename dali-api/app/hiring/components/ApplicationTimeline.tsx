@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Select, type SelectOption } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
@@ -105,14 +105,12 @@ export function FinalizeDraftButton({
   }
 
   return (
-    <button
-      type="button"
+    <Button
       onClick={finalize}
-      disabled={busy}
-      className={buttonClasses("primary")}
+      pending={busy}
     >
-      {busy ? "Finalizing…" : "Finalize"}
-    </button>
+      Finalize
+    </Button>
   );
 }
 
@@ -172,14 +170,13 @@ export function StageMoveControl({ domainApplicationId }: { domainApplicationId:
           buttonClassName="w-full"
         />
       </div>
-      <button
-        type="button"
+      <Button
         onClick={move}
-        disabled={!type || busy}
-        className={buttonClasses("secondary")}
+        pending={busy} disabled={!type}
+        variant="secondary"
       >
-        {busy ? "Moving…" : "Move"}
-      </button>
+        Move
+      </Button>
     </div>
   );
 }

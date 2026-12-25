@@ -60,7 +60,7 @@ export default function ProjectShowcase() {
           <PageTitle>{showcase.name}</PageTitle>
           {canSwitchViews && (
             <Link to={`/projects/${showcase.id}`} className={buttonClasses("secondary", "md", "shrink-0")}>
-              <Building2 className="h-4 w-4" />
+              <Building2 className="size-icon" />
               Internal view
             </Link>
           )}
@@ -81,7 +81,7 @@ export default function ProjectShowcase() {
                 className={buttonClasses("secondary")}
               >
                 {l.label}
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                <ExternalLink className="size-icon-sm" aria-hidden />
               </a>
             ))}
           </div>

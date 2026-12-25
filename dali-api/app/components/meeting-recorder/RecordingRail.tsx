@@ -115,7 +115,7 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
             tabIndex={-1}
             className="flex items-center gap-2 text-sm font-bold text-foreground outline-none"
           >
-            <Mic className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <Mic className="size-icon text-muted-foreground" aria-hidden />
             {title}
             {state === "recording" && (
               <span className="flex items-center gap-1.5 text-xs font-medium text-destructive">
@@ -191,7 +191,7 @@ function ProcessingProgress({ rec }: { rec: UseMeetingRecording }) {
       <p className="text-xs tabular-nums text-muted-foreground">{d.detail}</p>
       <div className="h-1 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
         <div
-          className="h-full rounded-full bg-[var(--area)] transition-[width] duration-500 ease-out"
+          className="h-full rounded-full bg-[var(--area)] transition-[width] duration-slide"
           style={{ width: `${Math.round(d.fraction * 100)}%` }}
         />
       </div>
@@ -255,7 +255,7 @@ function RailSteps({ state }: { state: RailState }) {
                 now ? "font-semibold text-foreground" : done ? "text-muted-foreground" : "text-os-muted",
               )}
             >
-              {done && <Check strokeWidth={2.5} className="h-3 w-3 text-[var(--area)]" aria-hidden />}
+              {done && <Check strokeWidth={2.5} className="size-icon-sm text-[var(--area)]" aria-hidden />}
               {s}
             </span>
           </li>
@@ -420,7 +420,7 @@ function FollowerLiveActions({ rec }: { rec: UseMeetingRecording }) {
     <div className="flex flex-wrap items-center gap-1.5">
       {rec.canStopOthers && (
         <button type="button" onClick={() => void rec.stop()} className={buttonClasses("secondary")}>
-          <Square className="h-3 w-3 fill-current" /> Stop
+          <Square className="size-icon-sm fill-current" /> Stop
         </button>
       )}
       {rec.canDiscard && (
@@ -448,7 +448,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
           <div className="flex flex-wrap items-center gap-1.5">
             <IconButton label="Cancel" icon={Trash2} tone="destructive" onClick={rec.cancelStart} />
             <a href="/download" className={buttonClasses("secondary")}>
-              <Download className="h-3.5 w-3.5" /> Get the app
+              <Download className="size-icon-sm" /> Get the app
             </a>
             <button type="button" onClick={rec.switchToBrowserAfterUnreachable} className={buttonClasses("primary")}>
               Record in this browser instead
@@ -470,14 +470,14 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
         return (
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => void rec.stop()} className={cn(buttonClasses("secondary"), "h-9 shrink-0")}>
-              <Pause className="h-3.5 w-3.5" aria-hidden /> Pause
+              <Pause className="size-icon-sm" aria-hidden /> Pause
             </button>
             <button
               type="button"
               onClick={() => void rec.stopAndTranscribe()}
-              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-destructive transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)] motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-destructive transition-[background-color,transform] hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)] motion-safe:active:scale-[0.98] motion-reduce:transition-none"
             >
-              <Square className="h-3 w-3 fill-current" aria-hidden /> Stop
+              <Square className="size-icon-sm fill-current" aria-hidden /> Stop
             </button>
           </div>
         );
@@ -513,7 +513,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
       return (
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => void rec.resume()} className={buttonClasses("secondary")}>
-            <Play className="h-3.5 w-3.5" aria-hidden /> Resume
+            <Play className="size-icon-sm" aria-hidden /> Resume
           </button>
           <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
           <button type="button" onClick={() => void rec.finishAndTranscribe()} className={buttonClasses("primary")}>
@@ -721,7 +721,7 @@ export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
               const meta = CHANNEL_META[ch];
               return (
                 <li key={ch} className="flex items-center gap-2.5">
-                  <meta.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <meta.icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                   <span className="w-[76px] shrink-0 text-xs text-muted-foreground">{meta.label}</span>
                   <LevelTrace level={rec.levels[ch] ?? 0} />
                   {rec.stalled[ch] && <span className="shrink-0 text-xs text-destructive">Upload stalled</span>}

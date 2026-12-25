@@ -497,7 +497,7 @@ export default function MentorshipBrowse() {
                   disabled={!data.filters.termId}
                   className={buttonClasses("secondary")}
                 >
-                  <Link2 className="w-4 h-4 text-muted-foreground" aria-hidden />
+                  <Link2 className="size-icon text-muted-foreground" aria-hidden />
                   Link forms
                 </button>
               </span>
@@ -509,7 +509,7 @@ export default function MentorshipBrowse() {
               onClick={() => setNudgeOpen(true)}
               className={buttonClasses("secondary")}
             >
-              <Send className={cn("w-4 h-4", "text-muted-foreground")} aria-hidden />
+              <Send className={cn("size-icon", "text-muted-foreground")} aria-hidden />
               Message unfilled
             </button>
           )}
@@ -520,7 +520,7 @@ export default function MentorshipBrowse() {
               className={buttonClasses("secondary")}
             >
               <LayoutTemplate
-                className={cn("w-4 h-4", "text-muted-foreground")}
+                className={cn("size-icon", "text-muted-foreground")}
                 aria-hidden
               />
               Templates

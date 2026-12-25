@@ -481,7 +481,7 @@ export default function PayrollExport() {
             )}
               <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
               <a href={csvHref} download data-discover="false" className={buttonClasses("primary")}>
-                <Download className="h-4 w-4" aria-hidden /> Export CSV
+                <Download className="size-icon" aria-hidden /> Export CSV
               </a>
             </>
           }
@@ -630,7 +630,7 @@ export default function PayrollExport() {
                               className={cn(iconBtn, "hover:text-destructive")}
                               aria-label={`Remove ${r.name} from Technigala`}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="size-icon" />
                             </button>
                           </Tooltip>
                         )}
@@ -664,7 +664,7 @@ function TechnigalaPicker({
       ariaLabel="Add a Technigala hire"
       trigger={
         <button type="button" className={buttonClasses("secondary")} aria-label="Add a Technigala hire">
-          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden /> Technigala hire
+          <Plus className="size-icon" aria-hidden /> Technigala hire
         </button>
       }
     >

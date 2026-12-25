@@ -70,12 +70,12 @@ describe("OfferingPhotosField", () => {
     expect(submittedKeys()).toEqual([A.key, B.key]);
     expect((submit.mock.calls[0][0] as FormData).get("intent")).toBe("set-photos");
     expect(imgSrcs()).toEqual([A.src]);
-    expect(container.querySelector('[aria-label="Loading photo"]')).not.toBeNull();
+    expect(container.querySelector(".os-skeleton")).not.toBeNull();
     expect(createObjectURL).not.toHaveBeenCalled();
 
     render([A, B]);
     expect(imgSrcs()).toEqual([A.src, B.src]);
-    expect(container.querySelector('[aria-label="Loading photo"]')).toBeNull();
+    expect(container.querySelector(".os-skeleton")).toBeNull();
     URL.createObjectURL = original;
   });
 

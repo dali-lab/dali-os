@@ -44,7 +44,7 @@ export function ToggleChip({
             ),
       )}
     >
-      {on && shape === "pill" && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
+      {on && shape === "pill" && <Check className="size-icon-sm" strokeWidth={3} aria-hidden />}
       {children}
     </button>
   );

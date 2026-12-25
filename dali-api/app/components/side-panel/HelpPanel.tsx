@@ -1,6 +1,6 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { Loader2 } from "lucide-react";
 import { DocsArticle } from "~/components/docs/DocsArticle";
 import { PanelFrame } from "~/components/side-panel/PanelFrame";
 import { useSidePanel } from "~/components/side-panel/use-side-panel";
@@ -60,9 +60,7 @@ export default function HelpPanel({ panel, onClose }: { panel: SidePanel; onClos
       }
     >
       {!current ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-5 w-5 animate-spin text-os-accent-ink motion-reduce:animate-none" />
-        </div>
+        <SkeletonText lines={5} label="Loading article" className="px-6 py-8" />
       ) : article ? (
         <div className="px-3 pt-4">
           <DocsArticle compact title={article.title} description={article.summary} body={article.body} slugs={NO_SLUGS} numberedSteps />

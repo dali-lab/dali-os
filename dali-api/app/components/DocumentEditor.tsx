@@ -1,3 +1,4 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
 import { buttonClasses } from "~/components/ui/Button";
 import {
   useCallback,
@@ -11,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { useNavigate, useRevalidator } from "react-router";
-import { BookOpen, Check, CloudOff, Copy, Download, FileDown, FolderInput, FolderSearch, History, LayoutTemplate, Link, Loader2, List, MessageSquare, MoreHorizontal, Printer, Search, Upload, Users } from "lucide-react";
+import { BookOpen, Copy, Download, FileDown, FolderInput, FolderSearch, History, LayoutTemplate, Link, List, MessageSquare, MoreHorizontal, Printer, Search, Upload, Users } from "lucide-react";
 import { DocEditor, appendBlocks, stripBlockIds, type DocSyncState, type TocHeading } from "~/components/doc";
 import type { DocEditorInstance } from "~/components/doc/schema/build";
 import { DocCommentsPanel, useDocThreadCount } from "~/components/doc/comments";
@@ -92,7 +93,7 @@ export function pickHistoryEditor(active: Element | null): HistoryEditor | undef
   );
 }
 
-const SYNC_LABELS = { saving: "Saving…", saved: "Saved", offline: "Offline" } as const;
+const SYNC_LABELS = { saving: "Saving", saved: "Saved", offline: "Offline" } as const;
 
 export function DocumentEditor({
   pageId,
@@ -747,7 +748,7 @@ export function DocumentEditor({
         {label}
       </button>
     );
-  const smallIcon = "h-3.5 w-3.5";
+  const smallIcon = "size-icon-sm";
 
   const overflowRows = (
     <>
@@ -861,12 +862,6 @@ export function DocumentEditor({
     </>
   );
 
-  const SYNC_ICONS = {
-    saving: <Loader2 className={cn(actionIcon, "animate-spin")} />,
-    saved: <Check className={actionIcon} />,
-    offline: <CloudOff className={actionIcon} />,
-  } as const;
-
   const statusNodes = (
     <>
       {editedLabel && (
@@ -875,41 +870,23 @@ export function DocumentEditor({
       {savingTitle && <Spinner label="Saving" size="sm" />}
       {syncState && docked && (
         <Tooltip content={SYNC_LABELS[syncState]}>
-          <span
-            data-testid="doc-sync-status"
-            tabIndex={0}
-            className={cn("shrink-0 inline-flex items-center", syncState === "offline" && "mr-1.5 text-os-amber")}
-          >
-            {SYNC_ICONS[syncState]}
-            <span className="sr-only">{SYNC_LABELS[syncState]}</span>
+          <span data-testid="doc-sync-status" tabIndex={0} className="inline-flex shrink-0">
+            <SaveStatus state={syncState} compact />
           </span>
         </Tooltip>
       )}
       {syncState && !docked && (
-        <span
-          data-testid="doc-sync-status"
-          className="shrink-0 inline-grid"
-          title={
-            syncState === "offline"
-              ? "You're offline — changes are saved on this device and will sync when you reconnect."
-              : syncState === "saving"
-                ? "Syncing your changes…"
-                : "All changes saved"
-          }
-        >
-          {(["saving", "saved", "offline"] as const).map((state) => (
-            <span
-              key={state}
-              aria-hidden={state !== syncState}
-              className={cn(
-                "[grid-area:1/1] inline-flex items-center gap-1",
-                state !== syncState && "invisible",
-                state === "offline" && "text-os-amber",
-              )}
-            >
-              {SYNC_ICONS[state]} <span className={state === "saved" ? "sr-only" : "hidden sm:inline"}>{SYNC_LABELS[state]}</span>
-            </span>
-          ))}
+        <span data-testid="doc-sync-status" className="inline-flex shrink-0">
+          <SaveStatus
+            state={syncState}
+            title={
+              syncState === "offline"
+                ? "Changes are saved on this device and will sync when you reconnect."
+                : syncState === "saving"
+                  ? undefined
+                  : "All changes saved"
+            }
+          />
         </span>
       )}
 
@@ -991,7 +968,7 @@ export function DocumentEditor({
         {DOWNLOAD_FORMATS.map((f) => (
           <Menu.Item
             key={f.format}
-            icon={<FileDown className="h-3.5 w-3.5" />}
+            icon={<FileDown className="size-icon-sm" />}
             onSelect={() => window.location.assign(`/documents/${pageId}/export?format=${f.format}`)}
           >
             {f.label}
@@ -1108,7 +1085,7 @@ export function DocumentEditor({
                 The hover-reveal row is always reserved (h-6) so the title does
                 not shift when hovering; items appear with opacity transition. */}
             {canEdit && (
-              <div className={cn("flex items-center gap-1 h-6 opacity-0 transition-opacity duration-150 group-hover/header:opacity-100 touch:opacity-100", flat ? "mb-4" : "mb-2")}>
+              <div className={cn("flex items-center gap-1 h-6 opacity-0 transition-opacity group-hover/header:opacity-100 touch:opacity-100", flat ? "mb-4" : "mb-2")}>
                 {!iconEmoji && (
                   <PageIconPicker
                     iconEmoji={null}
@@ -1193,7 +1170,7 @@ export function DocumentEditor({
                   aria-expanded={backlinksOpen}
                   aria-label={`${backlinks.length} backlink${backlinks.length === 1 ? "" : "s"}`}
                 >
-                  <Link className="h-3 w-3 shrink-0" />
+                  <Link className="size-icon-sm shrink-0" />
                   {backlinks.length} backlink{backlinks.length === 1 ? "" : "s"}
                 </button>
                 {backlinksOpen && (

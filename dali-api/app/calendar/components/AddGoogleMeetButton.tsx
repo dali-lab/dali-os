@@ -23,7 +23,7 @@ export function AddGoogleMeetButton({
         <input type="hidden" name="iCalUID" value={target.iCalUID ?? ""} />
         <input type="hidden" name="destination" value={`${target.linkId}:${target.calendarId}`} />
         <button type="submit" disabled={busy} className={className}>
-          <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Video className="size-icon shrink-0 text-muted-foreground" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="leading-5">{busy ? "Adding…" : "Add Google Meet"}</span>
             {target.recurringEventId && (

@@ -107,7 +107,7 @@ export function OverviewTab({
       {canEditFinance && (
         <EditableSection
           title="Payroll chart strings"
-          icon={<Info className="w-4 h-4" />}
+          icon={<Info className="size-icon" />}
           canEdit={false}
         >
           {() => (

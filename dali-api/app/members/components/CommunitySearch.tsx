@@ -36,7 +36,7 @@ export type CommunitySearchProps = {
 function PlaceChip({ name, onClear }: { name: string; onClear: () => void }) {
   return (
     <span className="inline-flex h-6 min-w-0 max-w-[60%] shrink-0 items-center gap-1 rounded-md bg-os-accent-ink/15 pl-1.5 pr-1 text-xs font-semibold text-os-accent-ink">
-      <MapPin className="h-3 w-3 shrink-0" aria-hidden />
+      <MapPin className="size-icon-sm shrink-0" aria-hidden />
       <span className="truncate">{name}</span>
       <button
         type="button"
@@ -44,7 +44,7 @@ function PlaceChip({ name, onClear }: { name: string; onClear: () => void }) {
         aria-label={`Clear ${name}`}
         className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md hover:bg-os-accent-ink/20"
       >
-        <X className="h-3 w-3" aria-hidden />
+        <X className="size-icon-sm" aria-hidden />
       </button>
     </span>
   );
@@ -194,7 +194,7 @@ export function CommunitySearch(p: CommunitySearchProps) {
                       </>
                     ) : (
                       <>
-                        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                        <MapPin className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-foreground">
                             {item.kind === "area" ? `${item.name} area` : item.label}

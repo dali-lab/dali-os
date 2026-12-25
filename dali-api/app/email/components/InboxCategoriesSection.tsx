@@ -156,7 +156,7 @@ function CategoryModal({
                   onClick={() => setInboxes((xs) => [...xs, a])}
                   className={buttonClasses("secondary", "sm")}
                 >
-                  <Plus className="h-3 w-3" />
+                  <Plus className="size-icon-sm" />
                   {a}
                 </button>
               ))}
@@ -232,7 +232,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
         <h2 className={sectionTitle}>Categories</h2>
         {canEdit && (
           <Button className="ml-auto" onClick={() => setEditing("new")}>
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="size-icon-sm" />
             New category
           </Button>
         )}
@@ -277,7 +277,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
                         onClick={() => setEditing(c)}
                         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                       >
-                        <Plus className="h-3 w-3" />
+                        <Plus className="size-icon-sm" />
                         Add inboxes
                       </button>
                     ) : (
@@ -293,7 +293,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
                   )}
                 </div>
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <UsersRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <UsersRound className="size-icon-sm shrink-0" aria-hidden />
                   {audience.length === 0 ? "Nobody can subscribe yet" : audience.join(", ")}
                 </p>
               </div>

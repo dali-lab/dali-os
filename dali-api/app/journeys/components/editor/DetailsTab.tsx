@@ -86,7 +86,7 @@ export function DetailsTab({
 
       <section className="border-t border-border pt-5">
         <button type="button" onClick={handleDelete} className={buttonClasses("ghost", "md")}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          <Trash2 className="size-icon-sm" aria-hidden />
           Delete module
         </button>
       </section>

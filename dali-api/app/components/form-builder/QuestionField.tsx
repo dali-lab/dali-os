@@ -84,14 +84,14 @@ export function UrlCheckIndicator({ state }: { state: UrlCheckState }) {
     if (state.result.status === "valid") {
       return (
         <span className="text-xs text-os-green flex items-center gap-1 mt-1">
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+          <svg className="size-icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
           {state.result.message}
         </span>
       );
     }
     return (
       <span className="text-xs text-os-amber flex items-center gap-1 mt-1">
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        <svg className="size-icon-sm" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
         {state.result.message}
       </span>
     );
@@ -425,7 +425,7 @@ function ReferenceProjectCard({
             className="inline-flex items-center gap-1 text-xs font-medium text-os-accent-ink hover:text-os-accent-ink/80"
           >
             <ChevronDown
-              className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`}
+              className={`size-icon-sm transition-transform ${expanded ? "rotate-180" : ""}`}
             />
             {expanded ? "Hide details" : "View details"}
           </button>
@@ -462,7 +462,7 @@ function ReferenceProjectCard({
                   }}
                   className={buttonClasses("secondary", "sm", "self-start mt-0.5")}
                 >
-                  <ExternalLink className="w-3 h-3" />
+                  <ExternalLink className="size-icon-sm" />
                   Statement of Work
                 </button>
               )}
@@ -637,7 +637,7 @@ function FileUploadField({
     <div className={`flex flex-col gap-2 ${disabled ? "opacity-60" : ""}`}>
       {keys.map((key) => (
         <div key={key} className="flex items-center gap-3 px-4 py-3 rounded-lg border border-border bg-card">
-          <Paperclip className="w-4 h-4 text-os-accent-ink shrink-0" aria-hidden />
+          <Paperclip className="size-icon text-os-accent-ink shrink-0" aria-hidden />
           <span className="text-sm text-foreground truncate flex-1">{fileAnswerName(key)}</span>
           <button
             type="button"
@@ -662,7 +662,7 @@ function FileUploadField({
           onClick={() => { if (!disabled) fileRef.current?.click(); }}
           className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-border bg-card text-sm text-muted-foreground transition w-full ${disabled ? "cursor-not-allowed" : "hover:border-os-accent-ink hover:text-os-accent-ink"}`}
         >
-          <Upload className="w-5 h-5" aria-hidden />
+          <Upload className="size-icon-lg" aria-hidden />
           {fileButtonLabel(keys.length, maxFiles, exact)}
         </button>
       ) : null}

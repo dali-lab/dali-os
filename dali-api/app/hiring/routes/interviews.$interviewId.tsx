@@ -543,7 +543,7 @@ export default function InterviewDetailPage() {
         <div className="flex flex-col gap-5 px-6 pb-6">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
-              <MapPin className="h-4 w-4" aria-hidden />
+              <MapPin className="size-icon" aria-hidden />
               {interview.room?.name ?? 'Online'}
             </span>
             {!interview.room && (interview.videoUrl ?? interview.zoomJoinUrl) && (
@@ -553,12 +553,12 @@ export default function InterviewDetailPage() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-os-accent-ink hover:text-os-accent-hover"
               >
-                <Video className="h-4 w-4" aria-hidden />
+                <Video className="size-icon" aria-hidden />
                 Join Google Meet
               </a>
             )}
             <span className="inline-flex items-center gap-1.5">
-              <Users className="h-4 w-4" aria-hidden />
+              <Users className="size-icon" aria-hidden />
               {coInterviewers.length > 0
                 ? `With ${coInterviewers
                     .map((c: { name: string; roleLabel: string }) => `${c.name} (${c.roleLabel})`)
@@ -644,7 +644,7 @@ export default function InterviewDetailPage() {
             {isCompleted ? (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-2 rounded-os-item bg-popover px-4 py-2 border border-border">
-                  <Check className="h-4 w-4 text-os-accent-ink" aria-hidden />
+                  <Check className="size-icon text-os-accent-ink" aria-hidden />
                   <span className="text-sm font-medium text-foreground">
                     {interview.recommendation ?? recommendation}
                   </span>

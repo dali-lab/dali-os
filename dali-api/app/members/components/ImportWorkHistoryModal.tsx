@@ -89,7 +89,7 @@ function ReadingState({ file }: { file: { name: string; size: number } }) {
         aria-valuemax={100}
         className="h-1.5 w-56 overflow-hidden rounded-full bg-muted"
       >
-        <div className="h-full bg-os-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
+        <div className="h-full bg-os-accent transition-[width] duration-slide" style={{ width: `${percent}%` }} />
       </div>
       {elapsed > READING_LONG_WAIT_MS ? (
         <p className="text-sm text-muted-foreground">Longer resumes take a little more time.</p>
@@ -287,7 +287,7 @@ export function ImportWorkHistoryModal({
               dragging ? "border-os-accent-ink bg-muted" : "border-os-container-hi",
             )}
           >
-            <FileText className="h-6 w-6 text-muted-foreground" aria-hidden />
+            <FileText className="size-icon-xl text-muted-foreground" aria-hidden />
             <p className="text-sm text-foreground">
               Jobs can be read from a resume or a LinkedIn profile saved as a PDF. The file is also added to your
               profile as your resume, where it can be replaced or removed at any time.

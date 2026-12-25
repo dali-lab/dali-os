@@ -303,17 +303,17 @@ function FormView({
             Step {pager.index + 1 + domainPageOffset} of {pager.pages.length + domainPageOffset}
           </span>
         )}
-        <Button
+        <Button pending={busy && fetcher.formData?.get("intent") === "save-draft"}
           type="button"
           variant="secondary"
           onClick={() => submitForm("save-draft")}
           disabled={busy}
         >
-          {busy && fetcher.formData?.get("intent") === "save-draft" ? "Saving…" : "Save draft"}
+          Save draft
         </Button>
         {pager.isLast ? (
-          <Button type="button" variant="primary" onClick={() => submitForm("submit")} disabled={busy}>
-            {busy && fetcher.formData?.get("intent") === "submit" ? "Submitting…" : "Submit"}
+          <Button pending={busy && fetcher.formData?.get("intent") === "submit"} type="button" variant="primary" onClick={() => submitForm("submit")} disabled={busy}>
+            Submit
           </Button>
         ) : (
           <Button

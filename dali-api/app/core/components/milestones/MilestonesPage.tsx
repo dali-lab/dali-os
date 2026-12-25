@@ -148,11 +148,11 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
       <div className="flex items-center gap-1">
         {page.prevCode ? (
           <Link to={to(page.prevCode)} aria-label="Previous term" className="rounded-md p-1.5 text-muted-foreground hover:bg-os-hover">
-            <ChevronLeft className="h-4 w-4" aria-hidden />
+            <ChevronLeft className="size-icon" aria-hidden />
           </Link>
         ) : (
           <span className="p-1.5 text-os-muted">
-            <ChevronLeft className="h-4 w-4" aria-hidden />
+            <ChevronLeft className="size-icon" aria-hidden />
           </span>
         )}
         <span className="min-w-24 text-center text-lg font-semibold text-foreground">
@@ -160,11 +160,11 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
         </span>
         {term && page.nextCode ? (
           <Link to={to(page.nextCode)} aria-label="Next term" className="rounded-md p-1.5 text-muted-foreground hover:bg-os-hover">
-            <ChevronRight className="h-4 w-4" aria-hidden />
+            <ChevronRight className="size-icon" aria-hidden />
           </Link>
         ) : (
           <span className="p-1.5 text-os-muted">
-            <ChevronRight className="h-4 w-4" aria-hidden />
+            <ChevronRight className="size-icon" aria-hidden />
           </span>
         )}
       </div>
@@ -338,7 +338,7 @@ function WeekStrip({
     cards.current.get(next)?.focus({ preventScroll: true });
   };
 
-  const fade = "pointer-events-none absolute inset-y-0 z-10 flex items-center px-1 transition-opacity duration-200";
+  const fade = "pointer-events-none absolute inset-y-0 z-10 flex items-center px-1 transition-opacity duration-open";
   return (
     <div className="relative">
       <div
@@ -423,8 +423,8 @@ function WeekCard({
         "group flex min-h-32 w-48 shrink-0 snap-start flex-col gap-1.5 rounded-os-card border p-2.5 text-left",
         "border",
         RAISED_SHADOW,
-        "transition-[background-color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
-        "motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97] hover:shadow-[inset_0_1px_0_color-mix(in_srgb,white_55%,transparent),0_2px_4px_var(--color-os-shadow),0_14px_28px_-12px_var(--color-os-shadow)]",
+        "transition-[background-color,border-color,box-shadow,transform] duration-open",
+        "motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98] hover:shadow-[inset_0_1px_0_color-mix(in_srgb,white_55%,transparent),0_2px_4px_var(--color-os-shadow),0_14px_28px_-12px_var(--color-os-shadow)]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isCurrent
           ? "border-os-accent-ink"
@@ -555,7 +555,7 @@ function Section({
           onClick={() => setDraft(true)}
           className="flex w-fit items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground hover:bg-os-hover hover:text-foreground"
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           {isPlan ? "Add to plan" : "Add a milestone"}
         </button>
       )}
@@ -635,7 +635,7 @@ function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choice
           {...attributes}
           {...listeners}
         >
-          <GripVertical className="h-4 w-4" aria-hidden />
+          <GripVertical className="size-icon" aria-hidden />
         </button>
         <InlineEdit
           variant="quiet"

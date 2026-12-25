@@ -58,7 +58,7 @@ export function DriveBulkBar({
           data-testid="drive-bulk-download"
           onClick={onBulkDownload}
         >
-          <Download className="h-3.5 w-3.5" /> <span className="max-md:sr-only">{downloading ? "Preparing…" : "Download"}</span>
+          <Download className="size-icon-sm" /> <span className="max-md:sr-only">{downloading ? "Preparing…" : "Download"}</span>
         </Button>
       )}
       {onBulkMove && (
@@ -67,7 +67,7 @@ export function DriveBulkBar({
           data-testid="drive-bulk-move"
           onClick={() => onBulkMove(selectedItems)}
         >
-          <FolderInput className="h-3.5 w-3.5" /> <span className="max-md:sr-only">Move</span>
+          <FolderInput className="size-icon-sm" /> <span className="max-md:sr-only">Move</span>
         </Button>
       )}
       {onBulkDelete && (
@@ -76,7 +76,7 @@ export function DriveBulkBar({
           data-testid="drive-bulk-delete"
           onClick={() => onBulkDelete(selectedItems)}
         >
-          <Trash2 className="h-3.5 w-3.5" /> <span className="max-md:sr-only">Delete</span>
+          <Trash2 className="size-icon-sm" /> <span className="max-md:sr-only">Delete</span>
         </Button>
       )}
       <IconButton

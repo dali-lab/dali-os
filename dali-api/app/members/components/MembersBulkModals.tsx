@@ -103,8 +103,8 @@ function Shell({
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy || submitDisabled}>
-            {busy ? "Working…" : submitLabel}
+          <Button type="submit" pending={busy} disabled={submitDisabled}>
+            {submitLabel}
           </Button>
         </div>
       </form>

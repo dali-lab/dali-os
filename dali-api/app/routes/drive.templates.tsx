@@ -37,9 +37,9 @@ export function EmptyTemplates() {
 
 // Display metadata per kind. Order here is the section order in the gallery.
 const KIND_META: { kind: TemplateKind; label: string; icon: React.ReactNode; blurb: string }[] = [
-  { kind: "private", label: "Your templates", icon: <Lock className="w-4 h-4" />, blurb: "Only you can see these. New documents go to your space." },
-  { kind: "page", label: "Documents", icon: <FileText className="w-4 h-4" />, blurb: "Start a new document pre-filled with this layout." },
-  { kind: "project", label: "Projects", icon: <FolderKanban className="w-4 h-4" />, blurb: "Start a new project with these epics, sprints, and tasks." },
+  { kind: "private", label: "Your templates", icon: <Lock className="size-icon" />, blurb: "Only you can see these. New documents go to your space." },
+  { kind: "page", label: "Documents", icon: <FileText className="size-icon" />, blurb: "Start a new document pre-filled with this layout." },
+  { kind: "project", label: "Projects", icon: <FolderKanban className="size-icon" />, blurb: "Start a new project with these epics, sprints, and tasks." },
 ];
 
 export default function DriveTemplates() {
@@ -131,7 +131,7 @@ function TemplateCard({
       {item.iconEmoji ? (
         <span className="text-base leading-none shrink-0">{item.iconEmoji}</span>
       ) : (
-        <LayoutTemplate className="w-4 h-4 text-muted-foreground shrink-0" />
+        <LayoutTemplate className="size-icon text-muted-foreground shrink-0" />
       )}
       <span className="min-w-0">
         <span className="block text-sm font-medium text-foreground truncate">

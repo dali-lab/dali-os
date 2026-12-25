@@ -58,15 +58,15 @@ export function SelfCheckInCard({
             <Notice tone="danger">{blocked}</Notice>
           ) : present ? (
             <div className="flex flex-col items-center gap-2 text-os-green">
-              <CheckCircle2 className="w-12 h-12" aria-hidden />
+              <CheckCircle2 className="size-icon-xl" aria-hidden />
               <p className="text-base font-semibold text-foreground">You're checked in.</p>
             </div>
           ) : !open ? (
             <p className="text-sm text-muted-foreground bg-muted rounded-lg px-3 py-2">{closedText}</p>
           ) : (
             <>
-              <Button type="button" onClick={checkIn} disabled={submitting} className="w-full">
-                {submitting ? "Checking in…" : "Check in"}
+              <Button type="button" onClick={checkIn} pending={submitting} className="w-full">
+                Check in
               </Button>
               {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
             </>

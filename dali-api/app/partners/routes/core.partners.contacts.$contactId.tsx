@@ -380,7 +380,7 @@ export default function PartnerContactDetail() {
             </div>
             {canEdit && tab !== "details" && (
               <button type="button" onClick={() => setTab("details")} className={buttonClasses("secondary")}>
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil className="size-icon-sm" />
                 Edit
               </button>
             )}
@@ -392,7 +392,7 @@ export default function PartnerContactDetail() {
                 to={`/core/partners/orgs/${m.org.id}`}
                 className="inline-flex items-center gap-1.5 rounded-full bg-os-well px-3 py-[5px] text-sm font-semibold text-foreground transition-colors hover:bg-muted"
               >
-                <Building2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                <Building2 className="size-icon-sm text-muted-foreground" aria-hidden />
                 {m.org.name}
               </Link>
             ))}
@@ -401,13 +401,13 @@ export default function PartnerContactDetail() {
                 href={`mailto:${contact.email}`}
                 className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
-                <MailIcon className="h-3.5 w-3.5" aria-hidden />
+                <MailIcon className="size-icon-sm" aria-hidden />
                 {contact.email}
               </a>
             )}
             {contact.phone && (
               <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                <Phone className="h-3.5 w-3.5" aria-hidden />
+                <Phone className="size-icon-sm" aria-hidden />
                 {contact.phone}
               </span>
             )}
@@ -418,13 +418,13 @@ export default function PartnerContactDetail() {
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
-                <Linkedin className="h-3.5 w-3.5" aria-hidden />
+                <Linkedin className="size-icon-sm" aria-hidden />
                 LinkedIn
               </a>
             )}
             {contact.preferredChannel && (
               <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                <MessageSquare className="h-3.5 w-3.5" aria-hidden />
+                <MessageSquare className="size-icon-sm" aria-hidden />
                 Prefers {PARTNER_CHANNEL_LABELS[contact.preferredChannel]}
               </span>
             )}

@@ -144,13 +144,13 @@ export function NoteShareModal({
             label={
               <>
                 <Icon
-                  className={`w-4 h-4 mt-0.5 shrink-0 ${isPublic === value ? "text-os-accent-ink" : "text-muted-foreground"}`}
+                  className={`size-icon mt-0.5 shrink-0 ${isPublic === value ? "text-os-accent-ink" : "text-muted-foreground"}`}
                 />
                 <span className="flex flex-col min-w-0">
                   <span className="text-sm font-medium text-foreground">{label}</span>
                   <span className="text-xs text-muted-foreground">{hint}</span>
                 </span>
-                {isPublic === value && <Check className="w-4 h-4 text-os-accent-ink shrink-0" />}
+                {isPublic === value && <Check className="size-icon text-os-accent-ink shrink-0" />}
               </>
             }
           />
@@ -171,7 +171,7 @@ export function NoteShareModal({
                 key={s.id}
                 className="flex items-center gap-2 text-sm px-2 py-1 rounded-md bg-muted/30"
               >
-                <Users className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <Users className="size-icon-sm text-muted-foreground shrink-0" />
                 <span className="flex-1 min-w-0 truncate text-foreground">{s.label}</span>
                 <span className="text-xs text-muted-foreground">
                   {s.principalType === "Group" ? "Group" : "Member"}
@@ -188,7 +188,7 @@ export function NoteShareModal({
                   }
                   className="text-muted-foreground hover:text-destructive transition-colors"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="size-icon-sm" />
                 </button>
               </li>
             ))}
@@ -313,7 +313,7 @@ export function NoteShareModal({
           }}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-destructive transition-colors"
         >
-          <Trash2 className="w-4 h-4" />
+          <Trash2 className="size-icon" />
           Delete page
         </button>
         <button type="button" onClick={onClose} className={buttonClasses("primary")}>

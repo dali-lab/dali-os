@@ -155,12 +155,12 @@ export function BoardSettings({
               {published && !pastTerm && (
                 <Menu.LinkItem
                   to={`/core/communications/announcements?formId=${encodeURIComponent(binding.formId)}&audience=all`}
-                  icon={<Send className="h-3.5 w-3.5" />}
+                  icon={<Send className="size-icon-sm" />}
                 >
                   Send to members
                 </Menu.LinkItem>
               )}
-              <Menu.LinkItem to={`/forms/edit/${binding.formId}`} icon={<ExternalLink className="h-3.5 w-3.5" />}>
+              <Menu.LinkItem to={`/forms/edit/${binding.formId}`} icon={<ExternalLink className="size-icon-sm" />}>
                 Open form
               </Menu.LinkItem>
             </>

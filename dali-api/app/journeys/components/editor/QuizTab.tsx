@@ -27,7 +27,7 @@ export function QuizTab({
   if (!quiz) {
     return (
       <div className="py-8 text-center">
-        <ListChecks className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
+        <ListChecks className="mx-auto size-icon-xl text-os-muted" aria-hidden />
         <h4 className="mt-3 font-medium">No quiz in this module</h4>
         <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
           Add a short quiz. Learners need to pass it to finish the module.
@@ -40,7 +40,7 @@ export function QuizTab({
           }}
           className={buttonClasses("primary", "md", "mt-5")}
         >
-          <Plus className="h-4 w-4" aria-hidden />
+          <Plus className="size-icon" aria-hidden />
           Add quiz
         </button>
       </div>
@@ -68,7 +68,7 @@ export function QuizTab({
       disabled={quiz.questions.length === 0}
       className={buttonClasses(size === "sm" ? "primary" : "secondary", size, extra)}
     >
-      <Eye className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden />
+      <Eye className={size === "sm" ? "size-icon-sm" : "size-icon"} aria-hidden />
       Try as a learner
     </button>
   );
@@ -85,7 +85,7 @@ export function QuizTab({
 
       <div className="grid gap-2">
         <button type="button" onClick={() => setEditing(true)} className={buttonClasses("primary", "md", "w-full")}>
-          <Maximize2 className="h-4 w-4" aria-hidden />
+          <Maximize2 className="size-icon" aria-hidden />
           Open quiz editor
         </button>
         {tryButton("md", "w-full")}
@@ -104,7 +104,7 @@ export function QuizTab({
                     {q.prompt.trim() || "Untitled question"}
                   </span>
                   <Icon
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-os-muted"
+                    className="mt-0.5 size-icon-sm shrink-0 text-os-muted"
                     aria-label={q.type === "multiple-choice" ? "Multiple choice" : "Short answer"}
                   />
                 </li>
@@ -119,7 +119,7 @@ export function QuizTab({
 
       <section className="border-t border-border pt-5">
         <button type="button" onClick={() => void removeQuiz()} className={buttonClasses("ghost", "md")}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          <Trash2 className="size-icon-sm" aria-hidden />
           Remove quiz
         </button>
       </section>

@@ -1,3 +1,4 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -130,7 +131,7 @@ export function MentorNoteView({
                   data.canEdit ? "" : "cursor-default opacity-70",
                 )}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden />
+                <Icon className="size-icon-sm" aria-hidden />
                 {VIBE_META[v].label}
               </button>
             );
@@ -150,15 +151,7 @@ export function MentorNoteView({
           })}
         </div>
         <span className={cn(bodyText, "ml-auto")}>
-          {!data.canEdit
-            ? "Read only"
-            : status === "saving"
-            ? "Saving…"
-            : status === "saved"
-            ? "Saved"
-            : status === "error"
-            ? "Save failed, try again"
-            : null}
+          {data.canEdit ? <SaveStatus state={status} /> : "Read only"}
         </span>
       </div>
 

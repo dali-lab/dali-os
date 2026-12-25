@@ -246,7 +246,7 @@ export function EnhanceBlockActions({
             onClick={() => rec.keepBlock(active.id)}
             className={buttonClasses("ghost", "sm")}
           >
-            <Check className="h-3 w-3 text-os-accent-ink" aria-hidden /> Keep
+            <Check className="size-icon-sm text-os-accent-ink" aria-hidden /> Keep
           </button>
           <button
             type="button"
@@ -255,7 +255,7 @@ export function EnhanceBlockActions({
             onClick={() => rec.revertBlock(active.id)}
             className={buttonClasses("ghost", "sm")}
           >
-            <Undo2 className="h-3 w-3" aria-hidden /> Revert
+            <Undo2 className="size-icon-sm" aria-hidden /> Revert
           </button>
         </div>
       )}

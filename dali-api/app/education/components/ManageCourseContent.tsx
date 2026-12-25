@@ -272,32 +272,32 @@ export function ManageMaterials({
             ariaLabel="New material"
             trigger={
               <Button type="button" variant="primary" className="shrink-0">
-                <Plus className="w-4 h-4" /> New
-                <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+                <Plus className="size-icon" /> New
+                <ChevronDown className="size-icon-sm opacity-80" />
               </Button>
             }
           >
             <Menu.Item
-              icon={<FileText className="w-3.5 h-3.5" />}
+              icon={<FileText className="size-icon-sm" />}
               onSelect={() => setAddPageOpen(true)}
             >
               New material
             </Menu.Item>
             <Menu.Item
-              icon={<Folder className="w-3.5 h-3.5" />}
+              icon={<Folder className="size-icon-sm" />}
               onSelect={() => setAddFolderOpen(true)}
             >
               New folder
             </Menu.Item>
             <Menu.Item
-              icon={<Users className="w-3.5 h-3.5" />}
+              icon={<Users className="size-icon-sm" />}
               onSelect={() => setAddDocOpen(true)}
             >
               Add shared doc
             </Menu.Item>
             <Menu.Separator />
             <Menu.Item
-              icon={<Upload className="w-3.5 h-3.5" />}
+              icon={<Upload className="size-icon-sm" />}
               disabled={uploading}
               onSelect={() => fileInputRef.current?.click()}
             >
@@ -338,7 +338,7 @@ export function ManageMaterials({
                 // A folder is a container, so it gets no link — only the
                 // materials inside it open.
                 <div className="flex items-center gap-2">
-                  <Folder className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <Folder className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                   <span className="text-sm font-medium text-foreground">{p.title}</span>
                   <span className="text-sm text-muted-foreground">
                     {p.children.length} {p.children.length === 1 ? "item" : "items"}
@@ -634,17 +634,17 @@ function RowMenu({
           aria-label="Item actions"
           className="os-icon-btn shrink-0"
         >
-          <MoreHorizontal className="h-4 w-4" />
+          <MoreHorizontal className="size-icon" />
         </button>
       }
     >
       {onRename && (
-        <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} onSelect={onRename}>
+        <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={onRename}>
           Rename
         </Menu.Item>
       )}
       {moveTo && (
-        <Menu.Sub label="Move to" icon={<FolderInput className="h-3.5 w-3.5" />}>
+        <Menu.Sub label="Move to" icon={<FolderInput className="size-icon-sm" />}>
           {moveTo.options.map((o) => (
             <Menu.Item key={o.id ?? "top"} onSelect={() => moveTo.onMove(o.id)}>
               {o.label}
@@ -653,7 +653,7 @@ function RowMenu({
         </Menu.Sub>
       )}
       {onDelete && (
-        <Menu.Item destructive icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={onDelete}>
+        <Menu.Item destructive icon={<Trash2 className="size-icon-sm" />} onSelect={onDelete}>
           Delete
         </Menu.Item>
       )}
@@ -677,7 +677,7 @@ function FileRow({
 }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
-      <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <Paperclip className="size-icon shrink-0 text-muted-foreground" aria-hidden />
       <a
         href={href}
         target="_blank"
@@ -729,7 +729,7 @@ function DocRow({
         className="group flex min-w-0 items-center gap-2 text-left"
       >
         <Icon
-          className={`h-4 w-4 shrink-0 ${shared ? "text-[var(--area)]" : "text-muted-foreground"}`}
+          className={`size-icon shrink-0 ${shared ? "text-[var(--area)]" : "text-muted-foreground"}`}
           aria-hidden
         />
         <span

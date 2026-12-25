@@ -128,7 +128,7 @@ export function CoverStudio({
             onClick={() => fileRef.current?.click()}
             className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground hover:bg-os-hover disabled:opacity-60"
           >
-            <ImagePlus className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <ImagePlus className="size-icon text-muted-foreground" aria-hidden />
             {uploading ? "Uploading" : "Upload an image"}
           </button>
         )}

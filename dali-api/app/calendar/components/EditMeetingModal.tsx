@@ -114,7 +114,7 @@ function FieldRow({
 }) {
   return (
     <div className="flex gap-4">
-      <Icon className="mt-2.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+      <Icon className="mt-2.5 size-icon-lg shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -525,7 +525,7 @@ export function EditMeetingModal({
           <div>
             <label className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" /> When
+                <Clock className="size-icon-sm" /> When
               </span>
             </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -567,7 +567,7 @@ export function EditMeetingModal({
           <div>
             <label htmlFor="edit-mtg-location" className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3 w-3" /> Location
+                <MapPin className="size-icon-sm" /> Location
               </span>
             </label>
             <RoomLocationField
@@ -588,7 +588,7 @@ export function EditMeetingModal({
           <div>
             <label htmlFor="edit-mtg-description" className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <AlignLeft className="h-3 w-3" /> Description
+                <AlignLeft className="size-icon-sm" /> Description
               </span>
             </label>
             <TextArea
@@ -623,12 +623,12 @@ export function EditMeetingModal({
 
       {ctx && !loadError && !ctx.meeting.editLockedReason && (
         <ModalFooter onCancel={onClose} cancelLabel="Cancel">
-          <Button variant="primary"
+          <Button pending={saving} variant="primary"
             type="button"
             onClick={save}
             disabled={!canSave}
           >
-            {saving ? "Saving…" : "Save changes"}
+            Save changes
           </Button>
         </ModalFooter>
       )}

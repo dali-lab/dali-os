@@ -1,3 +1,4 @@
+import { Spinner } from "~/components/ui/Spinner";
 import { lazy, Suspense, useEffect, useState } from "react";
 
 export interface WhiteboardEditorProps {
@@ -31,8 +32,8 @@ const WhiteboardImpl = lazy(() => import("./WhiteboardImpl"));
 
 function WhiteboardFallback() {
   return (
-    <div className="flex h-full min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground">
-      Loading whiteboard…
+    <div className="flex h-full min-h-0 flex-1 items-center justify-center">
+      <Spinner label="Loading whiteboard" />
     </div>
   );
 }

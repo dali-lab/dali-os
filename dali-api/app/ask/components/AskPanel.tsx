@@ -150,7 +150,7 @@ function StarterRow({ question, onAsk }: { question: string; onAsk: (question: s
       onClick={() => onAsk(question)}
       className="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-left text-sm leading-[18px] text-foreground transition-colors hover:bg-os-card-hover"
     >
-      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-os-accent-ink" aria-hidden />
+      <ArrowRight className="size-icon-sm shrink-0 text-os-accent-ink" aria-hidden />
       <span className="flex-1">{question}</span>
     </button>
   );
@@ -161,7 +161,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
     return (
       <div className="flex flex-1 flex-col gap-3.5 pt-4 md:px-4">
         <p className="flex items-center gap-1.5 self-start rounded-full bg-os-well px-2.5 py-1 text-xs font-semibold leading-4 text-muted-foreground">
-          <FileText className="h-3 w-3" aria-hidden />
+          <FileText className="size-icon-sm" aria-hidden />
           Reading: {starters.reading}
         </p>
         <h2 className="pt-2 text-lg font-semibold leading-[22px] text-foreground">Questions about {starters.topic}</h2>
@@ -178,7 +178,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
               onClick={() => onAsk(starters.also as string)}
               className="flex items-center gap-2.5 rounded-os-item px-0.5 py-2 text-left text-sm leading-[18px] text-muted-foreground transition-colors hover:text-foreground"
             >
-              <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <MessageCircle className="size-icon-sm shrink-0" aria-hidden />
               {starters.also}
             </button>
           </>
@@ -217,9 +217,9 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
               )}
             >
               {step.done ? (
-                <Check className="h-3.5 w-3.5 text-os-green" aria-hidden />
+                <Check className="size-icon-sm text-os-green" aria-hidden />
               ) : (
-                <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+                <Loader2 className="size-icon-sm animate-spin motion-reduce:animate-none" aria-hidden />
               )}
               {step.label}
             </li>
@@ -237,7 +237,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
       {turn.status === "stopped" && <p className="text-sm text-os-muted">Stopped.</p>}
       {turn.status === "limited" && turn.retryAt && (
         <div className="flex gap-3 rounded-os-card bg-card px-4 py-3.5 border border-border" role="status">
-          <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-os-amber" aria-hidden />
+          <Clock className="mt-0.5 size-icon-lg shrink-0 text-os-amber" aria-hidden />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-bold text-foreground">You've used today's questions</p>
             <p className="text-sm text-muted-foreground">
@@ -252,7 +252,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
           role="alert"
         >
           <p className="flex items-center gap-2.5 text-sm font-bold text-foreground">
-            <AlertCircle className="h-[18px] w-[18px] text-destructive" aria-hidden />
+            <AlertCircle className="size-icon-lg text-destructive" aria-hidden />
             {turn.error}
           </p>
           <div className="pl-7">
@@ -283,7 +283,7 @@ function Sources({ sources }: { sources: CitedSource[] }) {
                 <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-popover text-xs font-bold text-os-accent-ink">
                   {source.n}
                 </span>
-                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{source.title}</span>
                 <span className="shrink-0 text-sm text-os-muted">{sourceMeta(source)}</span>
               </Link>
@@ -345,7 +345,7 @@ function Composer({
               onClick={onStop}
               className={buttonClasses("secondary", "md", "shrink-0")}
             >
-              <Square className="h-2.5 w-2.5 fill-current" aria-hidden />
+              <Square className="size-icon-sm fill-current" aria-hidden />
               Stop
             </button>
           ) : (
@@ -356,7 +356,7 @@ function Composer({
               aria-label="Ask"
               className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-os-item bg-os-accent text-os-on-accent transition-colors hover:bg-os-accent-hover disabled:bg-os-well disabled:text-os-container-hi"
             >
-              <ArrowUp className="h-4 w-4" aria-hidden />
+              <ArrowUp className="size-icon" aria-hidden />
             </button>
           )
         }

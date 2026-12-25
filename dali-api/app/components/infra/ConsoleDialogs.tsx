@@ -185,10 +185,13 @@ function BulkDeleteDialog({
       ) : (
         <p className="text-sm text-muted-foreground">Only an admin can delete these.</p>
       )}
+      {progress && (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">{`Deleted ${progress.done} of ${progress.of}`}</p>
+      )}
       <ModalFooter onCancel={onClose} cancelDisabled={busy}>
         {isAdmin && (
-          <Button variant="destructive" disabled={busy || !confirmed} onClick={remove}>
-            {progress ? `Deleting ${progress.done} of ${progress.of}` : `Delete ${picked.length}`}
+          <Button variant="destructive" pending={busy} disabled={!confirmed} onClick={remove}>
+            Delete {picked.length}
           </Button>
         )}
       </ModalFooter>

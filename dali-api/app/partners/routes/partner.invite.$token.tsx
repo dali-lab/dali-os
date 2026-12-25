@@ -9,8 +9,7 @@ import {
 } from "~/partners/lib/invites.server";
 import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { useOsShellRoot } from "~/lib/os-shell";
-import { buttonClasses } from "~/components/ui/Button";
-
+import { Button, buttonClasses } from "~/components/ui/Button";
 export const meta: Route.MetaFunction = () =>
   linkPreviewTags({
     title: "You're invited to DALI OS",
@@ -77,13 +76,13 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
               the DALI Lab partner portal as {invite.email}.
             </p>
             <Form method="post">
-              <button
+              <Button
                 type="submit"
-                disabled={submitting}
-                className={buttonClasses("primary", "md", "w-full")}
+                pending={submitting}
+                className="w-full"
               >
-                {submitting ? "Joining…" : "Accept invitation"}
-              </button>
+                Accept invitation
+              </Button>
             </Form>
           </>
         ) : (

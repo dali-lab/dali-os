@@ -77,7 +77,7 @@ export default function BlogPostPage() {
           to="/stories"
           className="mr-auto inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="size-icon" />
           Stories
         </Link>
         {post.status !== "published" && <BlogStatusPill status={post.status} />}
@@ -85,7 +85,7 @@ export default function BlogPostPage() {
           <div className="flex items-center gap-1">
             <Tooltip content="Edit">
               <Link to={writePath} aria-label="Edit" className={chrome.iconBtn}>
-                <Pencil className="h-4 w-4" />
+                <Pencil className="size-icon" />
               </Link>
             </Tooltip>
             <IconButton label="Delete" icon={Trash2} tone="destructive" onClick={remove} />
@@ -102,7 +102,7 @@ export default function BlogPostPage() {
               )
             }
           >
-            <Check className="h-4 w-4" />
+            <Check className="size-icon" />
             Approve
           </Button>
         )}

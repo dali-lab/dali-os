@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ChevronRight } from "lucide-react";
@@ -112,7 +113,7 @@ export function ProjectMentorshipTab({
           object that earns a card. */}
       <section className="flex flex-col gap-3">
         {pairsFetcher.state !== "idle" && pairs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <SkeletonRows rows={3} label="Loading pairs" />
         ) : pairs.length === 0 ? (
           <EmptyState
             art="pairs"
@@ -153,7 +154,7 @@ export function ProjectMentorshipTab({
                         <span className="inline-flex items-center gap-1 text-muted-foreground group-hover:text-foreground">
                           Mentor:{" "}
                           {menteePairs.map((p) => fullName(p.mentor)).join(", ")}
-                          <ChevronRight className="h-4 w-4" aria-hidden />
+                          <ChevronRight className="size-icon" aria-hidden />
                         </span>
                       </Link>
                     </li>

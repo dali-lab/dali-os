@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useEffect, useRef, useState } from "react";
 import { Presentation } from "lucide-react";
@@ -56,7 +57,7 @@ export function DeckPicker({ open, onClose, onPick }: { open: boolean; onClose: 
         />
         <div className="mt-3 max-h-80 overflow-y-auto" aria-busy={decks === null}>
           {decks === null ? (
-            <p className="px-2 py-6 text-center text-sm text-muted-foreground">Loading decks…</p>
+            <SkeletonRows rows={4} label="Loading decks" className="px-2" />
           ) : decks.length === 0 ? (
             query.trim() ? (
               <NoResults title="No decks match" onClear={() => setQuery("")}>
@@ -76,7 +77,7 @@ export function DeckPicker({ open, onClose, onPick }: { open: boolean; onClose: 
                     onClick={() => onPick(deck)}
                     className="flex w-full items-center gap-3 rounded-os-item px-3 py-2.5 text-left transition-colors hover:bg-os-hover"
                   >
-                    <Presentation className="h-4 w-4 shrink-0 text-os-muted" aria-hidden />
+                    <Presentation className="size-icon shrink-0 text-os-muted" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-foreground">{deck.title || "Untitled deck"}</span>
                       <span className="block text-xs text-muted-foreground">{updated(deck.updatedAt)}</span>

@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, Ref } from "react";
+import { LoaderCircle } from "lucide-react";
 import { cn } from "~/lib/cn";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
@@ -34,6 +35,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   solid?: boolean;
   /** A red label on a grey or ghost button, for an action that removes or rejects. */
   tone?: ButtonTone;
+  /** The action is running: a spinner takes the icon's place, and the words and width stay. */
+  pending?: boolean;
   /** React 19 forwards `ref` as a plain prop; typed here so callers can pass one. */
   ref?: Ref<HTMLButtonElement>;
 }
@@ -45,13 +48,21 @@ export function Button({
   tone,
   className,
   type = "button",
+  pending = false,
+  disabled,
+  children,
   ...props
 }: ButtonProps) {
   return (
     <button
       type={type}
       className={buttonClasses(variant, size, className, solid, tone)}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       {...props}
-    />
+    >
+      {pending && <LoaderCircle className="dali-btn-spinner" aria-hidden />}
+      {children}
+    </button>
   );
 }

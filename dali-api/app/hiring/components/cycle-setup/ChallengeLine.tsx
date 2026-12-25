@@ -37,7 +37,7 @@ export function ChallengeFormPicker({ pickable, onAdd, onCancel }: {
         </div>
       )}
       <button type="button" onClick={() => onAdd()} className={small}>
-        <Plus className="h-3.5 w-3.5" aria-hidden /> New form
+        <Plus className="size-icon-sm" aria-hidden /> New form
       </button>
       <button type="button" onClick={onCancel} className={small}>
         Cancel
@@ -121,7 +121,7 @@ export function ChallengeLine({
                     onClick={() => void removeForm(f.id, formatVersionName(f))}
                     className="rounded-os-item p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="size-icon-sm" />
                   </button>
                 </Tooltip>
               )}
@@ -133,7 +133,7 @@ export function ChallengeLine({
         editable &&
         !picking && (
           <button type="button" disabled={busy} onClick={() => setPicking(true)} className={small}>
-            <Plus className="h-3.5 w-3.5" aria-hidden /> {busy ? "Adding…" : "Add challenge"}
+            <Plus className="size-icon-sm" aria-hidden /> Add challenge
           </button>
         )
       }

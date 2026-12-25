@@ -4,7 +4,7 @@ import { cn } from "~/lib/cn";
 // app/components/shell/Rail.tsx): 32px rounded-lg rows, quiet wash hovers,
 // a press scale and the accent focus ring — not the big add pill.
 const BASE =
-  "flex h-8 shrink-0 items-center rounded-lg outline-none transition-[background-color,color,transform] duration-150 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-ring";
+  "flex h-8 shrink-0 items-center rounded-lg outline-none transition-[background-color,color,transform] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Labeled toolbar button (New). */
 export const DRIVE_TOOLBAR_BTN = cn(

@@ -298,7 +298,7 @@ export default function PayrollReconcile() {
             <InfoTip content="Headline totals are DALI only. Hours on job IDs outside DALI show under External and don't count toward them." />
             {hasData && (
               <a href={csvHref(tab)} download data-discover="false" className={buttonClasses("secondary")}>
-                <Download className="h-4 w-4" aria-hidden /> Export CSV
+                <Download className="size-icon" aria-hidden /> Export CSV
               </a>
             )}
           </>
@@ -324,7 +324,7 @@ export default function PayrollReconcile() {
             onClick={() => setUploadOpen(true)}
             className={buttonClasses("secondary", "md", "mt-5")}
           >
-            <Upload className="h-4 w-4" strokeWidth={2.5} /> Upload CSV
+            <Upload className="size-icon" /> Upload CSV
           </button>
         </div>
       ) : (
@@ -425,7 +425,7 @@ function ChartStringWarning({
       action={
         <UiTooltip content="Dismiss">
           <button type="button" onClick={onDismiss} aria-label="Dismiss chart string warning" className={iconBtn}>
-            <X className="h-4 w-4" />
+            <X className="size-icon" />
           </button>
         </UiTooltip>
       }
@@ -502,8 +502,8 @@ function ChartStringEntry({
         aria-label={`Chart string for ${projectName}`}
         className="w-60"
       />
-      <Button variant="primary" type="submit" disabled={saving}>
-        {saving ? "Saving…" : "Save"}
+      <Button variant="primary" type="submit" pending={saving}>
+        Save
       </Button>
       <button type="button" onClick={() => setEditing(false)} className={buttonClasses("ghost")}>
         Cancel
@@ -717,7 +717,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
                         aria-label={`View notes for ${j.name}`}
                         className={cn(iconBtn, "inline-flex items-center gap-1", count > 0 ? "text-os-accent-ink" : "text-os-muted")}
                       >
-                        <StickyNote className="h-4 w-4" />
+                        <StickyNote className="size-icon" />
                         {count > 0 && <span className="text-xs font-bold tabular-nums">{count}</span>}
                       </button>
                     </UiTooltip>
@@ -922,7 +922,7 @@ function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
                         aria-expanded={isOpen}
                         className={iconBtn}
                       >
-                        <ChevronRight className={cn("h-4 w-4 transition-transform", isOpen && "rotate-90")} />
+                        <ChevronRight className={cn("size-icon transition-transform", isOpen && "rotate-90")} />
                       </button>
                     </td>
                     <td className="font-semibold font-mono">{cs.chartString}</td>
@@ -1044,7 +1044,7 @@ function DiscrepanciesPanel({ rec }: { rec: ReconciliationResult }) {
         count={d.rateMismatches.length}
         footer={
           <>
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <Info className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
             Shown only for the active term. There is no wage history, so comparing past terms against today's lookup
             rates would show false mismatches.
           </>
@@ -1153,7 +1153,7 @@ function ExternalPanel({ rec }: { rec: ReconciliationResult }) {
           aria-expanded={open}
           className="flex w-full items-center gap-3 px-6 py-4 text-left"
         >
-          <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-90")} />
+          <ChevronRight className={cn("size-icon text-muted-foreground transition-transform", open && "rotate-90")} />
           <span className="flex-1 text-sm font-semibold text-foreground">
             External, not DALI: {people} people · {ext.totalHours.toLocaleString()} hrs · {formatUsd(ext.totalPay)}{" "}
             <span className="font-normal text-os-muted">(excluded from DALI totals)</span>

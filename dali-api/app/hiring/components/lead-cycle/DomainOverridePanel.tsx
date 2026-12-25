@@ -129,7 +129,7 @@ export function DomainOverridePanel({
         aria-label="Preview"
         className={buttonClasses('secondary', "md")}
       >
-        <Eye className="w-3.5 h-3.5" />
+        <Eye className="size-icon-sm" />
       </button>
     </Tooltip>
   );
@@ -228,7 +228,7 @@ export function DomainOverridePanel({
                   className={os.iconBtn}
                   aria-label={`Remove ${domainName}`}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="size-icon" />
                 </button>
               </Tooltip>
             </Form>

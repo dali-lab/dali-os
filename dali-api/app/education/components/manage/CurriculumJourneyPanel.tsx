@@ -41,7 +41,7 @@ export function CurriculumJourneyPanel({
         <div className="mt-4 overflow-hidden rounded-os-card bg-card border border-border">
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/15 text-os-accent-ink">
-              <Map className="h-5 w-5" aria-hidden />
+              <Map className="size-icon-lg" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-foreground">{journey.title}</div>
@@ -51,7 +51,7 @@ export function CurriculumJourneyPanel({
               </div>
             </div>
             <Link to={`/journeys/${journey.domainSlug}/${journey.id}`} className={buttonClasses("secondary")}>
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              <ExternalLink className="size-icon-sm" aria-hidden />
               Open in Journeys
             </Link>
             <Form
@@ -169,7 +169,7 @@ function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
           {pageRows.map((j) => (
             <li key={j.id} className="flex items-center gap-3 rounded-os-item border border-border px-3 py-3 sm:px-4">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/15 text-os-accent-ink">
-                <Map className="h-4 w-4" aria-hidden />
+                <Map className="size-icon" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold text-foreground">{j.title}</div>

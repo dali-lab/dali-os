@@ -66,7 +66,7 @@ function Waiting({ items }: { items: WaitingItem[] }) {
           const Icon = WAITING_ICONS[item.kind];
           return (
             <li key={item.id} className={cn(panel, "flex items-center gap-4 p-4")}>
-              <Icon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+              <Icon className="size-icon-lg shrink-0 text-muted-foreground" aria-hidden />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-semibold text-foreground">{item.title}</span>
                 <span className="text-sm text-muted-foreground">{item.detail}</span>
@@ -100,7 +100,7 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
             const status = STATUS[row.status];
             return (
               <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:flex-nowrap">
-                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1 basis-[calc(100%-2rem)] truncate text-sm font-semibold text-foreground sm:basis-auto">{row.title}</span>
                 <span className="hidden w-44 shrink-0 text-sm text-muted-foreground sm:block">{row.detail}</span>
                 <span className="ml-8 shrink-0 sm:ml-0 sm:w-24">
@@ -136,7 +136,7 @@ function Anytime({ tiles }: { tiles: AnytimeTile[] }) {
           return (
             <li key={tile.id}>
               <Link to={tile.href} className={cn(panel, "flex h-full flex-col gap-2 p-4 transition-colors hover:bg-os-card-hover")}>
-                <Icon className="h-5 w-5 text-foreground" aria-hidden />
+                <Icon className="size-icon-lg text-foreground" aria-hidden />
                 <span className="text-sm font-semibold text-foreground">{tile.title}</span>
                 <span className="text-sm text-muted-foreground">{tile.detail}</span>
               </Link>
@@ -165,9 +165,9 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
               )}
             >
               {item.done ? (
-                <Check className="h-5 w-5 shrink-0 text-os-green" aria-label="Done" />
+                <Check className="size-icon-lg shrink-0 text-os-green" aria-label="Done" />
               ) : (
-                <Icon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+                <Icon className="size-icon-lg shrink-0 text-muted-foreground" aria-hidden />
               )}
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className={cn("text-sm font-semibold", item.done ? "text-muted-foreground" : "text-foreground")}>{item.title}</span>

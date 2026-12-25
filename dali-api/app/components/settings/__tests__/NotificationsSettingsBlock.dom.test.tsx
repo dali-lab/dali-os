@@ -61,15 +61,15 @@ afterEach(() => {
 describe("NotificationsSettingsBlock", () => {
   it("shows the unsaved bar only after a change, and Discard restores the saved state", async () => {
     await mount();
-    expect(button("Save")).toBeUndefined();
+    expect(button("Save changes")).toBeUndefined();
     const desktop = box("Meeting invites desktop");
     const before = desktop.checked;
     await act(async () => desktop.click());
     expect(box("Meeting invites desktop").checked).toBe(!before);
-    expect(button("Save")).toBeDefined();
+    expect(button("Save changes")).toBeDefined();
     await act(async () => button("Discard")!.click());
     expect(box("Meeting invites desktop").checked).toBe(before);
-    expect(button("Save")).toBeUndefined();
+    expect(button("Save changes")).toBeUndefined();
   });
 
   it("locks in-app on for required events", async () => {
@@ -94,7 +94,7 @@ describe("NotificationsSettingsBlock", () => {
   it("saves every visible row through the action", async () => {
     await mount();
     await act(async () => box("Meeting invites desktop").click());
-    await act(async () => button("Save")!.click());
+    await act(async () => button("Save changes")!.click());
     await act(async () => {});
     expect(saved).toHaveBeenCalledTimes(1);
     const fields = saved.mock.calls[0]![0] as Record<string, string>;
@@ -142,7 +142,7 @@ describe("NotificationsSettingsBlock outside the lab", () => {
     const section = container.querySelector("section > button[aria-expanded]") as HTMLButtonElement;
     if (section.getAttribute("aria-expanded") === "false") await act(async () => section.click());
     await act(async () => box("New assignments in-app").click());
-    await act(async () => button("Save")!.click());
+    await act(async () => button("Save changes")!.click());
     await act(async () => {});
     const fields = saved.mock.calls[0]![0] as Record<string, string>;
     expect(fields["education.assignment:email"]).toBe("Instant");

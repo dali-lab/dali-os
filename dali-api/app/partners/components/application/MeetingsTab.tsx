@@ -229,8 +229,8 @@ function LogMeetingForm({
       />
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={saving}>
-          {saving ? "Logging…" : "Log meeting"}
+        <Button type="submit" variant="primary" pending={saving}>
+          Log meeting
         </Button>
       </div>
     </form>
@@ -282,11 +282,11 @@ function PendingRequestRow({
       </div>
       {canEdit && (
         <div className="flex shrink-0 gap-2">
-          <Button variant="primary" size="sm" onClick={() => void respond("accept")} disabled={busy !== null}>
-            {busy === "accept" ? "Accepting…" : "Accept"}
+          <Button pending={busy === "accept"} variant="primary" size="sm" onClick={() => void respond("accept")} disabled={busy !== null}>
+            Accept
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => void respond("decline")} disabled={busy !== null}>
-            {busy === "decline" ? "Declining…" : "Decline"}
+          <Button pending={busy === "decline"} variant="secondary" size="sm" onClick={() => void respond("decline")} disabled={busy !== null}>
+            Decline
           </Button>
         </div>
       )}
@@ -340,7 +340,7 @@ function MeetingRow({
               rel="noreferrer noopener"
               className="inline-flex items-center gap-1 text-xs text-os-accent-ink hover:underline"
             >
-              Join <ExternalLink className="h-3 w-3" aria-hidden />
+              Join <ExternalLink className="size-icon-sm" aria-hidden />
             </a>
           )}
           {meeting.notes && <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{meeting.notes}</p>}
@@ -385,8 +385,8 @@ function MeetingRow({
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex gap-2">
-            <Button variant="primary" onClick={() => void saveDebrief()} disabled={saving}>
-              {saving ? "Saving…" : "Save debrief"}
+            <Button variant="primary" onClick={() => void saveDebrief()} pending={saving}>
+              Save debrief
             </Button>
             <button type="button" onClick={() => setDebriefOpen(false)} className="text-xs text-muted-foreground hover:underline">
               Cancel

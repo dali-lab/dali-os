@@ -7,11 +7,11 @@ export function DeckPdfMenuItems({ pageId, canExportNotes }: { pageId: string; c
   const go = (notes: boolean) => window.location.assign(deckPdfUrl(pageId, notes));
   return (
     <PageBarMenuItems>
-      <Menu.Item icon={<FileDown className="h-3.5 w-3.5" />} onSelect={() => go(false)}>
+      <Menu.Item icon={<FileDown className="size-icon-sm" />} onSelect={() => go(false)}>
         Download PDF
       </Menu.Item>
       {canExportNotes && (
-        <Menu.Item icon={<FileDown className="h-3.5 w-3.5" />} onSelect={() => go(true)}>
+        <Menu.Item icon={<FileDown className="size-icon-sm" />} onSelect={() => go(true)}>
           Download PDF with notes
         </Menu.Item>
       )}

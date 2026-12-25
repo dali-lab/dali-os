@@ -83,7 +83,7 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
                   </span>
                   <span className="hidden shrink-0 text-xs text-muted-foreground md:block">{pastMembersLabel(s)}</span>
                   <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                    <Lock className="h-3 w-3" />
+                    <Lock className="size-icon-sm" />
                     Read-only
                   </span>
                 </button>

@@ -40,7 +40,7 @@ export function SearchEventsButton({
         aria-keyshortcuts="/"
         className={className}
       >
-        <Search className="h-4 w-4" />
+        <Search className="size-icon" />
       </button>
     </Tooltip>
   );

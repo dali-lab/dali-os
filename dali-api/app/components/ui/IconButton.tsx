@@ -49,7 +49,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
           )}
           {...rest}
         >
-          <Icon className={cn("h-4 w-4", iconClassName)} aria-hidden />
+          <Icon className={cn("size-icon", iconClassName)} aria-hidden />
         </button>
       </Tooltip>
     );

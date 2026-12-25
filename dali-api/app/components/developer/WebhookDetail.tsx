@@ -125,14 +125,14 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
               ariaLabel="More actions"
               trigger={
                 <Button variant="secondary" aria-label="More actions">
-                  <MoreHorizontal className="h-4 w-4" aria-hidden />
+                  <MoreHorizontal className="size-icon" aria-hidden />
                 </Button>
               }
             >
-              <MenuItem icon={<Pencil className="h-4 w-4" />} onSelect={rename}>
+              <MenuItem icon={<Pencil className="size-icon" />} onSelect={rename}>
                 Rename
               </MenuItem>
-              <MenuItem icon={<Trash2 className="h-4 w-4" />} destructive onSelect={remove}>
+              <MenuItem icon={<Trash2 className="size-icon" />} destructive onSelect={remove}>
                 Delete webhook
               </MenuItem>
             </Menu>

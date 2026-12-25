@@ -617,7 +617,7 @@ export function StaffingBoard({
           </dl>
           {ahead && (
             <p className="flex items-start gap-2 text-sm text-os-amber">
-              <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden />
+              <AlertCircle className="mt-0.5 size-icon flex-shrink-0" aria-hidden />
               {`${ahead.firstName} ${ahead.lastName}`.trim()} is #{ahead.rank} on the {entry.domainName} waitlist and
               stays on it.
             </p>

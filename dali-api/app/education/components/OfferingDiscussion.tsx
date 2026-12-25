@@ -46,7 +46,7 @@ function DeletePost({ id, canDelete }: { id: string; canDelete: boolean }) {
         type="submit"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-destructive"
       >
-        <Trash2 className="h-3 w-3" aria-hidden />
+        <Trash2 className="size-icon-sm" aria-hidden />
         Delete
       </button>
     </Form>
@@ -102,7 +102,7 @@ export function OfferingDiscussion({
               <span className="text-sm font-medium text-foreground">{name(p.author)}</span>
               {announcement && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-os-accent-ink/20 px-2.5 py-0.5 text-xs font-semibold text-os-accent-ink">
-                  <Megaphone className="h-3 w-3" />
+                  <Megaphone className="size-icon-sm" />
                   Announcement
                 </span>
               )}
@@ -185,7 +185,7 @@ export function OfferingDiscussion({
                   onClick={() => setReplyTo(p.id)}
                   className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
                 >
-                  <Reply className="h-3.5 w-3.5" />
+                  <Reply className="size-icon-sm" />
                   Reply
                 </button>
               </div>
@@ -205,7 +205,7 @@ export function OfferingDiscussion({
       >
         <label className="flex flex-col gap-2">
           <span className="os-field-label inline-flex items-center gap-1.5">
-            <Megaphone className="h-3.5 w-3.5" />
+            <Megaphone className="size-icon-sm" />
             Announcement
           </span>
           <TextArea name="body" required rows={4} placeholder="Reminder: bring your laptops tomorrow…" />

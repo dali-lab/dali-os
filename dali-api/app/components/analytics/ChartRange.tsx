@@ -42,7 +42,7 @@ export function ChartRangeControls({ range }: { range: ChartRange }) {
           aria-label={`Clear range ${rangeLabel(zoom.from, zoom.to)}`}
         >
           {rangeLabel(zoom.from, zoom.to)}
-          <X className="h-3 w-3 text-os-muted" />
+          <X className="size-icon-sm text-os-muted" />
         </button>
       )}
       <Segmented<RangeKey>

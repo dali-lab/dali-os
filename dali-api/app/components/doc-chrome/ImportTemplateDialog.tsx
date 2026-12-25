@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -89,9 +90,7 @@ export function ImportTemplateDialog({
         onClose={onClose}
       />
       {templates === null ? (
-        <div className="flex justify-center py-6 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading templates" />
-        </div>
+        <SkeletonRows rows={4} label="Loading templates" />
       ) : templates.length === 0 ? (
         <p className="py-4 text-sm text-muted-foreground">
           No templates yet. Mark a document as a template from its ⋯ menu to use it here.
@@ -107,11 +106,11 @@ export function ImportTemplateDialog({
                 className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-foreground hover:bg-muted disabled:opacity-60"
               >
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center text-base">
-                  {t.iconEmoji ?? <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />}
+                  {t.iconEmoji ?? <FileText className="size-icon text-muted-foreground" aria-hidden />}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{t.title || "Untitled"}</span>
                 {applyingId === t.id && (
-                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
+                  <Loader2 className="size-icon shrink-0 animate-spin text-muted-foreground" aria-hidden />
                 )}
               </button>
             </li>

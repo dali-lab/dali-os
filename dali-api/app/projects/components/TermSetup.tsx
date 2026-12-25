@@ -65,7 +65,7 @@ export function TermSetup({ termId, termCode }: { termId: string; termCode: stri
       trigger={
         <Button variant="secondary">
           Term setup
-          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+          <ChevronDown className="size-icon-sm" aria-hidden />
         </Button>
       }
     >
@@ -87,12 +87,12 @@ export function TermSetup({ termId, termCode }: { termId: string; termCode: stri
               aria-label="Term channel name"
               className="min-w-0 flex-1"
             />
-            <Button
+            <Button pending={running}
               variant="secondary"
               disabled={running || !channel.trim()}
               onClick={() => void createChannel()}
             >
-              {running ? "Creating…" : "Create"}
+              Create
             </Button>
           </div>
           {result && (

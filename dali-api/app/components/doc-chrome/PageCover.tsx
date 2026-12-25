@@ -50,7 +50,7 @@ export function PageCover({
           disabled={uploading}
           className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-muted-foreground/70 hover:bg-muted hover:text-foreground disabled:opacity-50"
         >
-          <ImagePlus className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Add cover"}
+          <ImagePlus className="size-icon-sm" /> {uploading ? "Uploading…" : "Add cover"}
         </button>
         <input
           ref={inputRef}
@@ -74,14 +74,14 @@ export function PageCover({
             disabled={uploading}
             className="inline-flex items-center gap-1 rounded-md bg-[var(--os-on-art-chip)] px-2 py-1 text-xs text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)] disabled:opacity-50 touch:min-h-10 touch:px-3"
           >
-            <ImagePlus className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Change"}
+            <ImagePlus className="size-icon-sm" /> {uploading ? "Uploading…" : "Change"}
           </button>
           <button
             type="button"
             onClick={() => onChange(null)}
             className="inline-flex items-center gap-1 rounded-md bg-[var(--os-on-art-chip)] px-2 py-1 text-xs text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)] touch:min-h-10 touch:px-3"
           >
-            <Trash2 className="h-3.5 w-3.5" /> Remove
+            <Trash2 className="size-icon-sm" /> Remove
           </button>
           <input
             ref={inputRef}

@@ -16,7 +16,7 @@ export function dockHasContent(rec: UseMeetingRecording | null): rec is UseMeeti
 }
 
 const PILL =
-  "flex h-9 items-center justify-center rounded-full transition-[background-color,color,transform] duration-100 ease-out motion-safe:active:scale-[0.96] motion-reduce:transition-none";
+  "flex h-9 items-center justify-center rounded-full transition-[background-color,color,transform] motion-safe:active:scale-[0.98] motion-reduce:transition-none";
 
 function PillButton({
   label,
@@ -62,7 +62,7 @@ function LevelBars({ level, active }: { level: number; active: boolean }) {
           key={i}
           data-level={v.toFixed(2)}
           className={cn(
-            "h-4 w-[3px] origin-center rounded-full transition-[transform,background-color] duration-150 ease-out",
+            "h-4 w-[3px] origin-center rounded-full transition-[transform,background-color]",
             active ? "bg-destructive" : "bg-os-container-hi",
           )}
           style={{ transform: `scaleY(${active ? Math.max(0.2, v) : 0.2})` }}
@@ -99,7 +99,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
           className={cn(PILL, "gap-2 px-3.5 text-sm font-semibold text-foreground hover:bg-os-hover")}
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-white">
-            <Mic className="h-[11px] w-[11px]" strokeWidth={2.5} aria-hidden />
+            <Mic className="size-icon-sm" aria-hidden />
           </span>
           Start recording
         </button>
@@ -123,12 +123,12 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
       )}
       {state === "recording" && rec.drives && (
         <PillButton label="Pause recording" onClick={() => void rec.stop()}>
-          <Pause className="h-[15px] w-[15px]" aria-hidden />
+          <Pause className="size-icon" aria-hidden />
         </PillButton>
       )}
       {state === "recording" && (rec.drives || rec.canStopOthers) && (
         <PillButton label="Stop recording" onClick={() => void rec.stopAndTranscribe()}>
-          <Square className="h-[13px] w-[13px]" fill="currentColor" aria-hidden />
+          <Square className="size-icon-sm" fill="currentColor" aria-hidden />
         </PillButton>
       )}
 
@@ -144,10 +144,10 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
       {state === "review" && rec.canEdit && rec.drives && (
         <>
           <PillButton label="Resume recording" onClick={() => void rec.resume()}>
-            <Play className="h-[15px] w-[15px]" aria-hidden />
+            <Play className="size-icon" aria-hidden />
           </PillButton>
           <PillButton label="Stop recording" onClick={() => void rec.finishAndTranscribe()}>
-            <Square className="h-[13px] w-[13px]" fill="currentColor" aria-hidden />
+            <Square className="size-icon-sm" fill="currentColor" aria-hidden />
           </PillButton>
         </>
       )}
@@ -158,7 +158,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
           onClick={() => rec.setOpen(!rec.open)}
           pressed={rec.open}
         >
-          <ScrollText className="h-[15px] w-[15px]" aria-hidden />
+          <ScrollText className="size-icon" aria-hidden />
         </PillButton>
       )}
 
@@ -166,7 +166,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
       <span
         inert={!canEnhance}
         className={cn(
-          "grid transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none",
+          "grid transition-[grid-template-columns,opacity] duration-slide motion-reduce:transition-none",
           canEnhance ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0",
         )}
       >
@@ -180,7 +180,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
               "gap-1.5 whitespace-nowrap bg-os-accent px-3.5 text-sm font-semibold text-os-on-accent hover:bg-os-accent-hover disabled:opacity-60",
             )}
           >
-            {rec.enhanceBusy ? <Spinner label="Enhancing" className="text-current" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
+            {rec.enhanceBusy ? <Spinner label="Enhancing" className="text-current" /> : <Sparkles className="size-icon-sm" aria-hidden />}
             {rec.enhancedAt ? "Enhance again" : "Enhance notes"}
           </button>
         </span>
@@ -190,7 +190,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
 
       <span className="mx-0.5 h-5 w-px bg-muted" aria-hidden />
       <PillButton label="Hide recorder" onClick={onDismiss}>
-        <X className="h-[15px] w-[15px]" aria-hidden />
+        <X className="size-icon" aria-hidden />
       </PillButton>
     </div>
   );

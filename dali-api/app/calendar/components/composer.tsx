@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Segmented } from "~/components/ui/Segmented";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
@@ -387,7 +388,7 @@ export function EventComposer({
           className="sticky top-0 z-[1] flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-border bg-os-well px-4 py-2.5"
         >
           <div className="flex items-center gap-1.5">
-            <GripVertical className="h-4 w-4 text-os-muted" />
+            <GripVertical className="size-icon text-os-muted" />
             <h2 className="text-sm font-semibold text-foreground">{editing ? "Edit event" : "New event"}</h2>
           </div>
           <button
@@ -396,7 +397,7 @@ export function EventComposer({
             aria-label="Close"
             className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <X className="h-4 w-4" />
+            <X className="size-icon" />
           </button>
         </div>
 
@@ -492,7 +493,7 @@ export function EventComposer({
 
             {/* When — all-day toggle + start/end */}
             <div className="flex items-start gap-3">
-              <Clock className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <Clock className="mt-2 size-icon shrink-0 text-muted-foreground" />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <label className="flex items-center gap-2 text-sm text-foreground">
                   <Checkbox checked={allDay} onChange={() => setAllDay((v) => !v)} /> All day
@@ -532,7 +533,7 @@ export function EventComposer({
 
             {/* Calendar destination */}
             <div className="flex items-center gap-3">
-              <CalendarIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <CalendarIcon className="size-icon shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 {editing ? (
                   <span className={"block py-1.5 text-sm text-muted-foreground"}>
@@ -557,7 +558,7 @@ export function EventComposer({
                 and re-syncs the Google event via the meeting update path. */}
             {canManageMeeting && (
               <div className="flex items-start gap-3">
-                <UsersRound className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
+                <UsersRound className="mt-2 size-icon shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   {guestCtx ? (
                     <ParticipantPicker
@@ -575,7 +576,7 @@ export function EventComposer({
                       onChangeGuestEmails={guestCtx.meeting.googleSynced ? setGuestEmails : undefined}
                     />
                   ) : (
-                    <span className="text-sm text-muted-foreground">Loading guests…</span>
+                    <SkeletonRows rows={2} lines={1} label="Loading guests" />
                   )}
                 </div>
               </div>
@@ -583,7 +584,7 @@ export function EventComposer({
 
             {/* Location */}
             <div className="flex items-center gap-3">
-              <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <MapPin className="size-icon shrink-0 text-muted-foreground" />
               <TextInput
                 name="location"
                 value={location}
@@ -596,7 +597,7 @@ export function EventComposer({
             {/* Google Meet, for an event saved without one */}
             {canAddMeet && (
               <div className="flex items-center gap-3">
-                <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <Video className="size-icon shrink-0 text-muted-foreground" />
                 {addMeet && <input type="hidden" name="addMeet" value="1" />}
                 <Checkbox
                   checked={addMeet}
@@ -609,7 +610,7 @@ export function EventComposer({
 
             {/* Description */}
             <div className="flex items-start gap-3">
-              <AlignLeft className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <AlignLeft className="mt-2 size-icon shrink-0 text-muted-foreground" />
               <TextArea
                 name="description"
                 value={description}
@@ -623,7 +624,7 @@ export function EventComposer({
             {/* Repeat */}
             {isRecurring && !trackedLocked ? (
               <div className="flex items-start gap-3">
-                <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <Repeat className="mt-0.5 size-icon shrink-0 text-muted-foreground" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
                   <span className="text-muted-foreground">Repeating event. Apply to</span>
                   <Segmented
@@ -641,7 +642,7 @@ export function EventComposer({
               </div>
             ) : !editing ? (
               <div className="flex items-center gap-3">
-                <Repeat className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <Repeat className="size-icon shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <RepeatField
                     value={repeat}

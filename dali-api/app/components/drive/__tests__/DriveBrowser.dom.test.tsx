@@ -633,13 +633,13 @@ describe("DriveBrowser: drives that are still loading", () => {
 
   it.each(["columns", "list"] as const)("says a drive is loading in the %s view, never that it is empty", async (view) => {
     await mount({ view, scopeId: "projects", scopes: [lab, unloaded("projects")] });
-    expect(container.textContent).toContain("Loading…");
+    expect(container.querySelector(".os-skeleton")).not.toBeNull();
     expect(container.textContent).not.toContain("This folder is empty");
   });
 
   it("shows the drive as empty once it has loaded with nothing in it", async () => {
     await mount({ view: "list", scopeId: "projects", scopes: [lab, { ...unloaded("projects"), loaded: undefined }] });
-    expect(container.textContent).not.toContain("Loading…");
+    expect(container.querySelector(".os-skeleton")).toBeNull();
     expect(container.textContent).toContain("This folder is empty");
   });
 

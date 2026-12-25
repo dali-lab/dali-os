@@ -747,9 +747,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div>
-            <Button onClick={handleCreateDraft} disabled={selectedDomainIds.length === 0 || creating}>
+            <Button onClick={handleCreateDraft} pending={creating} disabled={selectedDomainIds.length === 0}>
               {creating && <Spinner label="Starting your application" size="sm" className="text-current" />}
-              {creating ? "Starting..." : "Start application"}
+              Start application
             </Button>
           </div>
         </div>
@@ -891,11 +891,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         )}
 
         <div className="flex items-center gap-3 pt-2">
-          <Button onClick={() => openReviewIfValid()} disabled={submitting || checkingUrls}>
+          <Button onClick={() => openReviewIfValid()} pending={submitting} disabled={checkingUrls}>
             {checkingUrls && <Spinner label="Checking links" size="sm" className="text-current" />}
-            {submitting
-              ? "Submitting..."
-              : checkingUrls
+            {checkingUrls
                 ? "Checking links..."
                 : isAlreadySubmitted
                   ? notSubmittedDomainNames.length > 0
@@ -918,7 +916,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
               </>
             ) : autosave.status === "saved" ? (
               <>
-                <Check className="w-3.5 h-3.5 text-os-green" aria-hidden />
+                <Check className="size-icon-sm text-os-green" aria-hidden />
                 Draft saved
               </>
             ) : (

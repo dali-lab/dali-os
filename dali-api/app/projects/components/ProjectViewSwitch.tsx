@@ -53,7 +53,7 @@ export function ProjectViewSwitch({
         {others.map((key) => {
           const { label, icon: Icon, href } = VIEWS[key];
           return (
-            <Menu.LinkItem key={key} to={href(projectId)} icon={<Icon className="h-3.5 w-3.5" />}>
+            <Menu.LinkItem key={key} to={href(projectId)} icon={<Icon className="size-icon-sm" />}>
               {label}
             </Menu.LinkItem>
           );
@@ -67,7 +67,7 @@ export function ProjectViewSwitch({
         const { label, icon: Icon, href } = VIEWS[key];
         return (
           <Link key={key} to={href(projectId)} className={buttonClasses("secondary")}>
-            <Icon className="w-4 h-4" />
+            <Icon className="size-icon" />
             {label}
           </Link>
         );

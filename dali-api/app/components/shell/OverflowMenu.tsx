@@ -21,7 +21,7 @@ export function OverflowMenu({ shellItems }: { shellItems?: ReactNode }) {
       trigger={
         <Tooltip content="More">
           <button type="button" aria-label="More actions" className={OVERFLOW_BUTTON}>
-            <MoreHorizontal className="h-[18px] w-[18px]" />
+            <MoreHorizontal className="size-icon-lg" />
           </button>
         </Tooltip>
       }

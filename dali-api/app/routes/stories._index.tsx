@@ -59,14 +59,14 @@ function Byline({ post, showPin }: { post: Post; showPin: boolean }) {
     <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
       {showPin && post.pinned && (
         <Tooltip content="Pinned">
-          <Pin className="h-3.5 w-3.5 fill-current" aria-label="Pinned" />
+          <Pin className="size-icon-sm fill-current" aria-label="Pinned" />
         </Tooltip>
       )}
       {post.author}
       {post.date && <span className="font-normal normal-case tracking-normal">{post.date}</span>}
       {post.isPublic && (
         <Tooltip content="Also on the DALI website">
-          <Globe className="h-3.5 w-3.5" aria-label="Public" />
+          <Globe className="size-icon-sm" aria-label="Public" />
         </Tooltip>
       )}
     </p>

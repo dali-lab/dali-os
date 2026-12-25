@@ -60,7 +60,7 @@ export function DesktopBanner() {
           )}
           {state !== "trying" && (
             <a href="/download" className={buttonClasses("secondary", "sm")}>
-              <Download className="h-3.5 w-3.5" aria-hidden />
+              <Download className="size-icon-sm" aria-hidden />
               Download
             </a>
           )}

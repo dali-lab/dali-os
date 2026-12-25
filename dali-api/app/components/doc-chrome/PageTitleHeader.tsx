@@ -33,7 +33,7 @@ export function PageTitleHeader({
   return (
     <div className={cn("group/header", className)}>
       {canEdit && !icon && (
-        <div className="mb-1 flex h-6 items-center opacity-0 transition-opacity duration-150 group-hover/header:opacity-100 group-focus-within/header:opacity-100 touch:opacity-100">
+        <div className="mb-1 flex h-6 items-center opacity-0 transition-opacity group-hover/header:opacity-100 group-focus-within/header:opacity-100 touch:opacity-100">
           <PageIconPicker size="md" iconEmoji={null} canEdit onChange={changeIcon} />
         </div>
       )}

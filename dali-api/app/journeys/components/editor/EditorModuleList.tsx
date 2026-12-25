@@ -55,7 +55,7 @@ import { applyDrop, dndId, moduleListCollision, moduleOf, parseDndId } from "./m
 import type { ModuleSlot } from "~/journeys/lib/journey-edit";
 
 type Panel = "slides" | "lab" | "quiz";
-const ICON = "h-4 w-4";
+const ICON = "size-icon";
 
 type DragBits = Pick<ReturnType<typeof useDraggable>, "attributes" | "listeners" | "setActivatorNodeRef">;
 
@@ -72,7 +72,7 @@ function DragHandle({ drag, label, className }: { drag: DragBits; label: string;
         className,
       )}
     >
-      <GripVertical className="h-3.5 w-3.5" aria-hidden />
+      <GripVertical className="size-icon-sm" aria-hidden />
     </button>
   );
 }
@@ -156,7 +156,7 @@ function DropZone({ id, label, children }: { id: string; label: string; children
 function AddRow({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={buttonClasses("ghost", "sm", "mt-1")}>
-      <Plus className="h-3.5 w-3.5" aria-hidden />
+      <Plus className="size-icon-sm" aria-hidden />
       {label}
     </button>
   );
@@ -243,7 +243,7 @@ function ModuleCard({
           aria-label={`${open ? "Collapse" : "Expand"} ${moduleTitle(mod)}`}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item text-muted-foreground transition-colors hover:bg-os-hover"
         >
-          <ChevronDown className={cn("h-4 w-4 transition-transform", !open && "-rotate-90")} aria-hidden />
+          <ChevronDown className={cn("size-icon transition-transform", !open && "-rotate-90")} aria-hidden />
         </button>
         <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
         <span className="h-6 w-px shrink-0 bg-muted" aria-hidden />
@@ -260,7 +260,7 @@ function ModuleCard({
         </span>
         {issues.length > 0 && (
           <span title={issues.map((i) => i.message).join("\n")} className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-os-amber">
-            <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+            <AlertTriangle className="size-icon-sm" aria-hidden />
             {issues.length}
           </span>
         )}
@@ -304,7 +304,7 @@ function ModuleCard({
                       onClick={() => onChange((d) => removeDependency(d, mod.id, p.id))}
                       className="grid h-4 w-4 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
                     >
-                      <X className="h-3 w-3" aria-hidden />
+                      <X className="size-icon-sm" aria-hidden />
                     </button>
                   </span>
                 ))}
@@ -429,7 +429,7 @@ function ModuleCard({
 
           <div className="flex justify-end px-2">
             <button type="button" onClick={deleteModule} className={buttonClasses("ghost", "md")}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              <Trash2 className="size-icon-sm" aria-hidden />
               Delete module
             </button>
           </div>
@@ -532,7 +532,7 @@ export function EditorModuleList({
       <DragOverlay dropAnimation={null}>
         {activeId != null && (
           <div className="flex items-center gap-2 border border-border bg-card rounded-os-item px-3 py-2 text-sm font-semibold text-foreground shadow-lg">
-            <GripVertical className="h-3.5 w-3.5 text-os-muted" aria-hidden />
+            <GripVertical className="size-icon-sm text-os-muted" aria-hidden />
             {name(activeId)}
           </div>
         )}

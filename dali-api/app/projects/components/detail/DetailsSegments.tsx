@@ -50,7 +50,7 @@ export function DescriptionSegment({
   return (
     <EditableSection
       title="Description"
-      icon={<FileText className="w-4 h-4" />}
+      icon={<FileText className="size-icon" />}
       canEdit={canEdit}
       onSave={() => { if (formRef.current) submit(formRef.current); }}
     >
@@ -557,7 +557,7 @@ function DetailsReadOs({
             className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
           >
             #{project.slackChannelName}
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="size-icon-sm" />
           </a>
         ) : project.slackChannelName ? (
           `#${project.slackChannelName}`
@@ -615,7 +615,7 @@ function DetailsReadOs({
             className="inline-flex items-center gap-1 text-os-accent-ink hover:underline break-all"
           >
             {project.deploymentUrl.replace(/^https?:\/\//, "")}
-            <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
+            <ExternalLink className="size-icon-sm flex-shrink-0" />
           </a>
         ) : (
           dash
@@ -633,9 +633,9 @@ function DetailsReadOs({
           className="flex w-full items-center gap-1.5 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           {showMore ? (
-            <ChevronDown className="h-4 w-4" />
+            <ChevronDown className="size-icon" />
           ) : (
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="size-icon" />
           )}
           Additional details
         </button>
@@ -817,7 +817,7 @@ export function DetailsSegment({
   return (
     <EditableSection
       title="Project details"
-      icon={<Info className="w-4 h-4" />}
+      icon={<Info className="size-icon" />}
       canEdit={canEdit}
       onSave={() => { if (formRef.current) submit(formRef.current); }}
     >
@@ -897,9 +897,9 @@ export function DomainScopesSegment({
                     className="flex items-center gap-1.5 text-left text-sm font-semibold text-foreground"
                   >
                     {open ? (
-                      <ChevronDown className="w-3.5 h-3.5 flex-shrink-0 text-muted-foreground" />
+                      <ChevronDown className="size-icon-sm flex-shrink-0 text-muted-foreground" />
                     ) : (
-                      <ChevronRight className="w-3.5 h-3.5 flex-shrink-0 text-muted-foreground" />
+                      <ChevronRight className="size-icon-sm flex-shrink-0 text-muted-foreground" />
                     )}
                     {t.code}
                   </button>

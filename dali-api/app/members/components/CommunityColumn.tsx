@@ -191,7 +191,7 @@ export function PersonRow({ person, viewer }: { person: CommunityPerson; viewer:
             </span>
           )}
           {person.openToCoffeeChats && (
-            <Coffee className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Open to coffee chats" />
+            <Coffee className="size-icon-sm shrink-0 text-muted-foreground" aria-label="Open to coffee chats" />
           )}
           <ActivityMarker activity={person.activity} />
         </span>
@@ -285,7 +285,7 @@ function HostRow({ onHost }: { onHost: () => void }) {
       className="flex items-center gap-3 rounded-os-card border border-dashed border-border px-3 py-3 text-left transition-colors hover:bg-muted"
     >
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-os-item bg-accent-yellow/30 text-os-accent-ink">
-        <Plus className="h-5 w-5" aria-hidden />
+        <Plus className="size-icon-lg" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-foreground">Host an event</span>

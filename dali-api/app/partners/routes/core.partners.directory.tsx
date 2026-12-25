@@ -363,7 +363,7 @@ export default function PartnersDirectory() {
             data-discover="false"
             className={buttonClasses("secondary")}
           >
-            <Download className="h-4 w-4" aria-hidden /> Export CSV
+            <Download className="size-icon" aria-hidden /> Export CSV
           </a>
         }
       />

@@ -40,7 +40,7 @@ function PartnerContactMenu({
       ariaLabel={`Actions for ${name}`}
       trigger={
         <button type="button" aria-label={`Actions for ${name}`} className="os-icon-btn shrink-0">
-          <MoreHorizontal className="h-4 w-4" aria-hidden />
+          <MoreHorizontal className="size-icon" aria-hidden />
         </button>
       }
     >
@@ -117,9 +117,9 @@ function PartnersContactsOs({
             className="flex w-full items-center gap-1.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground touch:min-h-[40px]"
           >
             {showOrgs ? (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="size-icon-sm" />
             ) : (
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="size-icon-sm" />
             )}
             Organizations ({partners.length})
           </button>
@@ -161,7 +161,7 @@ function PartnersContactsOs({
                           aria-label="End partnership"
                           className="inline-flex items-center justify-center p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 flex-shrink-0"
                         >
-                          <CalendarX className="w-3.5 h-3.5" />
+                          <CalendarX className="size-icon-sm" />
                         </button>
                       </Tooltip>
                     </Form>
@@ -184,7 +184,7 @@ function PartnersContactsOs({
                         aria-label="Unlink organization"
                         className="inline-flex items-center justify-center p-1.5 rounded-md text-destructive hover:bg-destructive/10 flex-shrink-0"
                       >
-                        <Unlink className="w-3.5 h-3.5" />
+                        <Unlink className="size-icon-sm" />
                       </button>
                     </Tooltip>
                   </Form>

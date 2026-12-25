@@ -192,7 +192,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
                   onClick={() => setRailOpen(false)}
                   className="rounded-md p-0.5 text-muted-foreground hover:bg-muted touch:p-[12px]"
                 >
-                  <ChevronsLeft className="h-4 w-4" aria-hidden />
+                  <ChevronsLeft className="size-icon" aria-hidden />
                 </button>
               </Tooltip>
           ),
@@ -210,7 +210,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
                 onClick={() => setRailOpen(true)}
                 className="rounded-md p-0.5 text-muted-foreground hover:bg-muted"
               >
-                <ChevronsRight className="h-4 w-4" aria-hidden />
+                <ChevronsRight className="size-icon" aria-hidden />
               </button>
             </Tooltip>
           ),

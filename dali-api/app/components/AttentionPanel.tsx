@@ -663,7 +663,7 @@ export function Meta({
         warn ? "text-os-amber" : "text-muted-foreground",
       )}
     >
-      {Icon && <Icon strokeWidth={1.5} className="h-[15px] w-[15px] shrink-0" aria-hidden />}
+      {Icon && <Icon className="size-icon shrink-0" aria-hidden />}
       {lead}
       <Truncated text={text} />
     </div>
@@ -672,7 +672,7 @@ export function Meta({
 
 export const ctaClass = (primary: boolean) =>
   buttonClasses(primary ? "primary" : "secondary", "sm");
-export const ctaIcon = "h-[15px] w-[15px] [stroke-width:1.5]";
+export const ctaIcon = "size-icon";
 
 export function CtaLink({
   href,
@@ -729,7 +729,7 @@ function CornerLink({
         }}
         className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
       >
-        <ExternalLink strokeWidth={1.5} className="h-4 w-4" aria-hidden />
+        <ExternalLink className="size-icon" aria-hidden />
       </a>
     </Tooltip>
   );

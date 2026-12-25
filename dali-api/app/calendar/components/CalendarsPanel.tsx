@@ -89,7 +89,7 @@ export function CalendarsPanel({
             /* `target="_top"` — Google's auth page sends X-Frame-Options: DENY,
                so it can't render inside the workspace iframe. */
             <a href="/oauth/calendar/google/start" target="_top" rel="noopener" className={action}>
-              <Plus className="h-3.5 w-3.5" /> Add account
+              <Plus className="size-icon-sm" /> Add account
             </a>
           }
         />
@@ -194,7 +194,7 @@ export function AccountSection({
               aria-label={`Disconnect ${link.externalEmail}`}
               className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="size-icon-sm" />
             </button>
           </Tooltip>
         </removeFetcher.Form>
@@ -300,7 +300,7 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
             className="block h-3 w-3 rounded-[3px] ring-1 ring-inset ring-black/10"
             style={{ backgroundColor: color }}
           />
-          <ChevronDown className="h-3 w-3 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+          <ChevronDown className="size-icon-sm text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
         </button>
       }
     >
@@ -440,7 +440,7 @@ function SubCalendarPanelRow({
               isMain ? "text-os-accent-ink" : "text-muted-foreground/40 hover:text-muted-foreground",
             )}
           >
-            <Star className={cn("h-4 w-4", isMain && "fill-current")} />
+            <Star className={cn("size-icon", isMain && "fill-current")} />
           </button>
         ) : (
           <span className="text-xs text-muted-foreground/50">—</span>
@@ -528,7 +528,7 @@ function SubCalendarPanelRow({
                 }}
                 className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
               >
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil className="size-icon-sm" />
               </button>
             </Tooltip>
             {!cal.primary && (
@@ -550,7 +550,7 @@ function SubCalendarPanelRow({
                     aria-label={`Delete ${summary}`}
                     className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="size-icon-sm" />
                   </button>
                 </Tooltip>
               </deleteFetcher.Form>

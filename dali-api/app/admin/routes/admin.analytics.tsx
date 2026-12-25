@@ -495,7 +495,7 @@ export default function AdminConsoleAnalytics() {
       <section className="flex flex-col gap-3" aria-labelledby="errors-title">
         <div className="flex items-baseline justify-between gap-4">
           <h2 id="errors-title" className={cn(sectionTitle, "inline-flex items-center gap-2")}>
-            <AlertTriangle className="h-4 w-4 text-os-amber" />
+            <AlertTriangle className="size-icon text-os-amber" />
             Client errors
           </h2>
           <span className="text-sm tabular-nums text-os-muted">

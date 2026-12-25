@@ -75,7 +75,7 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
               onClick={() => fileRef.current?.click()}
               className={buttonClasses("secondary", "md", "shrink-0")}
             >
-              <Upload className="h-4 w-4" aria-hidden />
+              <Upload className="size-icon" aria-hidden />
               {uploading ? "Uploading" : "Upload"}
             </button>
             <input

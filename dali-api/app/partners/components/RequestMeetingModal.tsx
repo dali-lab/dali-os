@@ -143,8 +143,8 @@ export function RequestMeetingModal({
       </div>
 
       <ModalFooter onCancel={onClose}>
-        <Button type="button" variant="primary" onClick={submit} disabled={!canSubmit}>
-          {submitting ? "Sending…" : "Send request"}
+        <Button pending={submitting} type="button" variant="primary" onClick={submit} disabled={!canSubmit}>
+          Send request
         </Button>
       </ModalFooter>
     </Modal>

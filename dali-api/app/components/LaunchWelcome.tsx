@@ -102,7 +102,7 @@ function findByLabel(label: string) {
 function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
   return [
     {
-      icon: <ListTodo className="w-4 h-4" />,
+      icon: <ListTodo className="size-icon" />,
       eyebrow: "My Tasks",
       cta: (
         <>
@@ -119,7 +119,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       findTarget: () => findByLabel("My Tasks"),
     },
     {
-      icon: <CalendarDays className="w-4 h-4" />,
+      icon: <CalendarDays className="size-icon" />,
       eyebrow: "Calendar",
       cta: (
         <>
@@ -150,7 +150,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
           },
     },
     {
-      icon: <FolderKanban className="w-4 h-4" />,
+      icon: <FolderKanban className="size-icon" />,
       eyebrow: "Projects",
       cta: (
         <>
@@ -168,7 +168,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       findTarget: () => findByLabel("Projects"),
     },
     {
-      icon: <UsersRound className="w-4 h-4" />,
+      icon: <UsersRound className="size-icon" />,
       eyebrow: "People",
       cta: (
         <>
@@ -187,7 +187,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       findTarget: () => findByLabel("People"),
     },
     {
-      icon: <GraduationCap className="w-4 h-4" />,
+      icon: <GraduationCap className="size-icon" />,
       eyebrow: "Education",
       cta: (
         <>
@@ -204,7 +204,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       findTarget: () => findByLabel("Education"),
     },
     {
-      icon: <UserCircle2 className="w-4 h-4" />,
+      icon: <UserCircle2 className="size-icon" />,
       eyebrow: "Profile",
       cta: (
         <>
@@ -226,7 +226,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
     // Info-only closer (no findTarget/matches → advances on Next): teach the
     // command palette, which is otherwise easy to miss.
     {
-      icon: <Search className="w-4 h-4" />,
+      icon: <Search className="size-icon" />,
       eyebrow: "Search",
       cta: (
         <>
@@ -557,7 +557,7 @@ export function LaunchWelcome({
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button onClick={startTour}>
               Show me around
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="size-icon" />
             </Button>
           </div>
         </div>
@@ -586,7 +586,7 @@ export function LaunchWelcome({
           }
         }
         .launch-tour-pulse {
-          animation: launch-tour-pulse 1.6s ease-in-out infinite;
+          animation: launch-tour-pulse 1.6s  infinite;
         }
       `}</style>
 
@@ -603,9 +603,9 @@ export function LaunchWelcome({
           <div className="flex items-start justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
               {isFinal ? (
-                <PartyPopper className="w-4 h-4" />
+                <PartyPopper className="size-icon" />
               ) : arrived ? (
-                <Check className="w-4 h-4" />
+                <Check className="size-icon" />
               ) : (
                 current!.icon
               )}
@@ -621,7 +621,7 @@ export function LaunchWelcome({
               className="text-muted-foreground hover:text-foreground -mt-1 -mr-1 p-1"
               aria-label="Dismiss tour"
             >
-              <XIcon className="w-4 h-4" />
+              <XIcon className="size-icon" />
             </button>
           </div>
 
@@ -667,7 +667,7 @@ export function LaunchWelcome({
                 )}
                 <Button ref={nextButtonRef} onClick={advance}>
                   Next
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="size-icon" />
                 </Button>
               </>
             ) : (

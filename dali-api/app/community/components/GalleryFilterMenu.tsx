@@ -1,6 +1,7 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect } from "react";
 import { useFetcher, useNavigate } from "react-router";
-import { CalendarDays, Loader2, UserRound } from "lucide-react";
+import { CalendarDays, UserRound } from "lucide-react";
 import type { FilterBarColumn } from "~/components/FilterBar";
 import { Avatar } from "~/components/ui/Avatar";
 import { MultiSelectList } from "~/components/ui/floating";
@@ -69,9 +70,7 @@ export function GalleryPicker({
 
   if (!fetcher.data) {
     return (
-      <div className="flex justify-center py-6 text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" aria-label="Loading filters" />
-      </div>
+      <SkeletonRows rows={4} lines={1} label="Loading filters" className="px-3" />
     );
   }
   const counted = (count: number) => <span className="ml-auto pl-2 text-xs tabular-nums text-os-muted">{count}</span>;

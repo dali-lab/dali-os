@@ -280,7 +280,7 @@ export function AddMemberFlow({
                 }}
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mb-2"
               >
-                <ChevronLeft className="w-3.5 h-3.5" aria-hidden />
+                <ChevronLeft className="size-icon-sm" aria-hidden />
                 <span className="text-sm text-foreground font-medium">{selected.name}</span>
                 <BoardBadge onBoard={selected.onBoard} />
               </button>
@@ -319,10 +319,10 @@ export function AddMemberFlow({
                         in Unassigned, ready to staff onto a project.
                       </p>
                       <Button variant="primary" type="button"
-                        disabled={busy}
+                        pending={busy}
                         onClick={addToBoard}
                         className="self-start">
-                        {busy ? "Adding…" : "Add to board"}
+                        Add to board
                       </Button>
                     </section>
                   )}
@@ -352,7 +352,7 @@ export function AddMemberFlow({
                       aria-label="Back"
                       className="text-muted-foreground hover:text-foreground rounded-md p-0.5 hover:bg-muted"
                     >
-                      <X className="w-3.5 h-3.5" aria-hidden />
+                      <X className="size-icon-sm" aria-hidden />
                     </button>
                   </div>
                   <label className="flex flex-col gap-1 text-xs">
@@ -376,10 +376,10 @@ export function AddMemberFlow({
                     />
                   </label>
                   <Button variant="primary" type="button"
-                    disabled={!mentorProjectId || !mentorDomainId || busy}
+                    pending={busy} disabled={!mentorProjectId || !mentorDomainId}
                     onClick={addExternalMentor}
                     className="self-end">
-                    {busy ? "Adding…" : "Add mentor"}
+                    Add mentor
                   </Button>
                 </section>
               )}

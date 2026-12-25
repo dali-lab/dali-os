@@ -71,7 +71,7 @@ export default function CoffeeChat() {
       <article className="flex flex-col gap-4 rounded-os-card bg-card p-5 border border-border">
         <div className="flex items-start gap-3">
           <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg bg-os-accent-ink/15 text-os-accent-ink">
-            <Icon className="h-[17px] w-[17px]" />
+            <Icon className="size-icon" />
           </span>
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-foreground">{title}</h2>

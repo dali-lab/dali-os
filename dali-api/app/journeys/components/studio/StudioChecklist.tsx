@@ -10,7 +10,7 @@ const GROUPS: { mode: CheckMode; title: string; hint: string }[] = [
 ];
 
 function StateMark({ mode, state }: { mode: CheckMode; state: CriterionResult["state"] }) {
-  if (state === "pending") return <Clock className="mt-0.5 h-4 w-4 shrink-0 text-os-amber" aria-label="Waiting for review" />;
+  if (state === "pending") return <Clock className="mt-0.5 size-icon shrink-0 text-os-amber" aria-label="Waiting for review" />;
   return (
     <span
       className={cn(
@@ -20,8 +20,8 @@ function StateMark({ mode, state }: { mode: CheckMode; state: CriterionResult["s
       )}
       aria-label={state === "pass" ? "Done" : "Not yet"}
     >
-      {state === "pass" && <Check className="h-3 w-3" strokeWidth={3} />}
-      {state === "fail" && mode === "mentor" && <X className="h-3 w-3" strokeWidth={3} />}
+      {state === "pass" && <Check className="size-icon-sm" strokeWidth={3} />}
+      {state === "fail" && mode === "mentor" && <X className="size-icon-sm" strokeWidth={3} />}
     </span>
   );
 }

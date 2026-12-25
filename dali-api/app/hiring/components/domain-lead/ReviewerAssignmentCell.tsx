@@ -155,7 +155,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
                 className="ml-0.5 text-muted-foreground hover:text-destructive transition-colors"
                 aria-label={status === "submitted" ? "Remove reviewer (deletes submitted review)" : "Remove reviewer"}
               >
-                <Trash2 className="w-3 h-3" />
+                <Trash2 className="size-icon-sm" />
               </button>
             )}
             </Pill>
@@ -204,7 +204,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
           className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-os-accent-ink hover:text-os-accent-ink"
           title="Add reviewer"
         >
-          <Plus className="w-3 h-3" /> Add
+          <Plus className="size-icon-sm" /> Add
         </button>
       ) : null}
       {openReview && (

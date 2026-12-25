@@ -123,7 +123,7 @@ export function EmailTemplatesAdmin({
                   {r?.edited ? (
                     <span className="shrink-0 text-xs text-os-muted">Edited</span>
                   ) : emailTemplateDef(key).whenMissing !== "default" ? (
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-os-amber" aria-label="Not written yet" />
+                    <AlertTriangle className="size-icon-sm shrink-0 text-os-amber" aria-label="Not written yet" />
                   ) : null}
                 </button>
               );
@@ -286,7 +286,7 @@ function TemplatePanel({
             </Button>
             {onClose && (
               <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
-                <X className="h-5 w-5" aria-hidden />
+                <X className="size-icon-lg" aria-hidden />
               </button>
             )}
           </div>
@@ -294,7 +294,7 @@ function TemplatePanel({
 
         {(unwritten || !row?.edited) && (
           <p className={cn("flex items-center gap-2 text-sm", unwritten ? "text-os-amber" : "text-os-muted")}>
-            {unwritten && <AlertTriangle className="h-4 w-4 shrink-0" />}
+            {unwritten && <AlertTriangle className="size-icon shrink-0" />}
             {uneditedLabel(def.whenMissing)}
           </p>
         )}
@@ -365,7 +365,7 @@ function TemplatePanel({
 
       <section className="flex flex-col gap-3" aria-label="Version history">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-          <History className="h-4 w-4" /> Version history
+          <History className="size-icon" /> Version history
         </h2>
         <ol className={os.panel}>
           {versions.map((v, i) => {
@@ -396,7 +396,7 @@ function TemplatePanel({
                         className={cn("os-icon-btn", shown && "bg-muted text-foreground")}
                         onClick={() => view(shown ? null : v.id)}
                       >
-                        <Eye className="h-4 w-4" aria-hidden />
+                        <Eye className="size-icon" aria-hidden />
                       </button>
                     </Tooltip>
                     {restoreForm(v, "Restore")}

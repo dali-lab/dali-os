@@ -78,7 +78,7 @@ export function ActivityTab({
           <ul className="divide-y divide-border">
             {emailThreads.slice(0, limit ?? emailThreads.length).map((t) => (
               <li key={t.indexId} className="flex items-start gap-3 px-4 py-2.5">
-                <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                <Mail className="mt-0.5 size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-foreground">{t.subject || "(no subject)"}</p>
                   <p className="text-xs text-muted-foreground">
@@ -104,8 +104,8 @@ export function ActivityTab({
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end">
-            <Button variant="primary" onClick={() => void postNote()} disabled={!note.trim() || posting}>
-              {posting ? "Posting…" : "Add note"}
+            <Button pending={posting} variant="primary" onClick={() => void postNote()} disabled={!note.trim() || posting}>
+              Add note
             </Button>
           </div>
         </div>

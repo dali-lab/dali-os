@@ -106,13 +106,13 @@ function GalleryTile({
               loading={firstRow ? "eager" : "lazy"}
               fetchPriority={firstRow ? "high" : "auto"}
               decoding="async"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02]"
+              className="h-full w-full object-cover transition-transform duration-open motion-safe:group-hover/tile:scale-[1.02]"
             />
           </Link>
         </GalleryImageMenu>
         {post.hidden && (
           <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-popover/90 px-2 py-0.5 text-xs font-semibold text-foreground">
-            <EyeOff className="h-3.5 w-3.5" aria-hidden />
+            <EyeOff className="size-icon-sm" aria-hidden />
             Hidden
           </span>
         )}
@@ -135,7 +135,7 @@ function GalleryTile({
                 aria-label="Comment"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
               >
-                <MessageCircle className="h-4 w-4" aria-hidden />
+                <MessageCircle className="size-icon" aria-hidden />
               </Link>
             </Tooltip>
           </div>
@@ -155,7 +155,7 @@ function GalleryTile({
           to={galleryFeedHref({ album: post.albumId })}
           className="inline-flex min-w-0 items-center gap-1 px-0.5 text-xs text-os-accent-ink hover:underline"
         >
-          <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <Layers className="size-icon-sm shrink-0" aria-hidden />
           <span className="truncate">{post.albumTitle}</span>
         </Link>
       )}
@@ -186,7 +186,7 @@ function GalleryTile({
           )}
           {post.commentCount > 0 && (
             <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
-              <MessageCircle className="h-3.5 w-3.5" aria-hidden />
+              <MessageCircle className="size-icon-sm" aria-hidden />
               {post.commentCount}
             </span>
           )}

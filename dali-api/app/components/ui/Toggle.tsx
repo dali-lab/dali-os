@@ -49,7 +49,7 @@ export function Toggle({ label, description, className, labelClassName, disabled
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4"
+          className="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-open peer-checked:translate-x-4"
         />
       </span>
       {(label || description) && (

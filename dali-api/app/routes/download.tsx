@@ -109,7 +109,7 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
                 href={isLinux ? appImageUrl : isWindows ? windowsUrl : dmgUrl}
                 className={buttonClasses("primary", "md")}
               >
-                <Download className="h-5 w-5" />
+                <Download className="size-icon-lg" />
                 {isLinux ? "Download for Linux" : isWindows ? "Download for Windows" : "Download for macOS"}
               </a>
               {version ? (

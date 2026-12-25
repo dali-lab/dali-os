@@ -10,7 +10,7 @@ export function PreviewBanner({ editHref }: { editHref: string }) {
       className="shrink-0"
       action={
         <Link to={editHref} className={buttonClasses("secondary", "sm")}>
-          <Pencil className="h-3.5 w-3.5" aria-hidden />
+          <Pencil className="size-icon-sm" aria-hidden />
           Back to editor
         </Link>
       }

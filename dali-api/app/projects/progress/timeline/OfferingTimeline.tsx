@@ -104,8 +104,8 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
                       row.muted && "opacity-50",
                     )}
                   >
-                    {placement.clippedStart && <ChevronLeft aria-hidden className="h-3 w-3 shrink-0" />}
-                    {placement.clippedEnd && <ChevronRight aria-hidden className="ml-auto h-3 w-3 shrink-0" />}
+                    {placement.clippedStart && <ChevronLeft aria-hidden className="size-icon-sm shrink-0" />}
+                    {placement.clippedEnd && <ChevronRight aria-hidden className="ml-auto size-icon-sm shrink-0" />}
                   </button>
                 </HoverCard>
               )}

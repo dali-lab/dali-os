@@ -102,7 +102,7 @@ function PhaseMark({ mark }: { mark: TabMark }) {
   return (
     <span data-mark={mark} className="inline-flex shrink-0 items-center">
       {Icon ? (
-        <Icon className={cn("h-3.5 w-3.5", className)} aria-hidden />
+        <Icon className={cn("size-icon-sm", className)} aria-hidden />
       ) : (
         <span className={cn("h-1.5 w-1.5 rounded-full", className)} aria-hidden />
       )}
@@ -116,7 +116,7 @@ function TabContent({ item }: { item: TabItem | PanelTabItem }) {
   return (
     <>
       {Icon && (
-        <Icon className={cn("h-4 w-4 shrink-0", item.active ? "text-[var(--os-accent-ink)]" : "text-muted-foreground")} aria-hidden />
+        <Icon className={cn("size-icon shrink-0", item.active ? "text-[var(--os-accent-ink)]" : "text-muted-foreground")} aria-hidden />
       )}
       {/* The hidden bold copy holds the width, so opening a tab doesn't shift its neighbours. */}
       <span

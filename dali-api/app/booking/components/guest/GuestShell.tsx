@@ -20,7 +20,7 @@ export function HostAvatar({ name, photoUrl }: { name: string; photoUrl: string 
 
 function WhereIcon({ kind }: { kind: PublicLinkView["locationKind"] }) {
   const Icon = kind === "Meet" ? Video : kind === "Phone" ? Phone : MapPin;
-  return <Icon className="h-[18px] w-[18px] shrink-0 text-accent-teal-light" aria-hidden="true" />;
+  return <Icon className="size-icon-lg shrink-0 text-accent-teal-light" aria-hidden="true" />;
 }
 
 export function HostPanel({
@@ -62,7 +62,7 @@ export function HostPanel({
         </div>
         {timeCard ? (
           <div className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3.5">
-            <CalendarDays className="h-[18px] w-[18px] shrink-0 text-accent-yellow" aria-hidden="true" />
+            <CalendarDays className="size-icon-lg shrink-0 text-accent-yellow" aria-hidden="true" />
             <div className="flex flex-col">
               <span className="font-os text-sm font-bold leading-[18px]">{timeCard.primary}</span>
               <span className="font-os text-[13px] leading-[18px] text-white/70">{timeCard.secondary}</span>

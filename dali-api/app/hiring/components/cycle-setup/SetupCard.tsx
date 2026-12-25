@@ -40,7 +40,7 @@ export function SetupCard({
 export function AlertIcon({ label }: { label: string }) {
   return (
     <Tooltip content={label}>
-      <CircleAlert className="h-4 w-4 shrink-0 text-os-amber" aria-label={label} role="img" />
+      <CircleAlert className="size-icon shrink-0 text-os-amber" aria-label={label} role="img" />
     </Tooltip>
   );
 }

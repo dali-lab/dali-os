@@ -112,7 +112,7 @@ export function IssueTermAgreementsButton({
       disabled={busy}
       className={className}
     >
-      <FileSignature className="w-4 h-4" /> {busy ? "Issuing…" : label}
+      <FileSignature className="size-icon" /> {busy ? "Issuing…" : label}
     </Button>
   );
 }

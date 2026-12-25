@@ -364,15 +364,14 @@ describe("FormDetail", () => {
       expect(submitted).toHaveLength(0);
     });
 
-    it("shows Couldn't save with Retry on failure and resends on Retry", async () => {
+    it("says it didn't save and resends on Try again", async () => {
       actionResult = { error: "Nope" };
       await mount(withDraft());
       await addQuestion();
       await wait(1200);
-      await until(() => text().includes("Couldn't save"));
-      expect(text()).toContain("Couldn't save · Retry");
+      await until(() => text().includes("Not saved."));
       actionResult = { ok: true };
-      await click(button("Couldn't save · Retry"));
+      await click(button("Try again"));
       await until(() => text().includes("Saved"));
       expect(submitted.filter((s) => s.intent === "save-draft")).toHaveLength(2);
       expect(text()).toContain("Saved");

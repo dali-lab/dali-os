@@ -50,8 +50,8 @@ export function NewMemberChannelRow({
             options={terms.map((t) => ({ value: t.id, label: t.code }))}
             buttonClassName="w-24"
           />
-          <Button variant="secondary" disabled={busy} onClick={() => void run()}>
-            {busy ? "Inviting…" : "Create + invite"}
+          <Button variant="secondary" pending={busy} onClick={() => void run()}>
+            Create + invite
           </Button>
         </div>
       </div>

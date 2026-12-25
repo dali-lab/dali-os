@@ -9,7 +9,7 @@
  * Core-only. The rows never reach a non-Core payload at all (the loader sends
  * an empty list), so there is nothing here to hide client-side. */
 
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import { Info, Plus, History, AlertTriangle } from "lucide-react";
@@ -237,7 +237,7 @@ export function ChartStringPanel({
             onClick={() => setShowHistory((v) => !v)}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
-            <History className="h-3.5 w-3.5" />
+            <History className="size-icon-sm" />
             {showHistory ? "Hide" : "Show"} {superseded.length} superseded
           </button>
           {showHistory && (
@@ -263,7 +263,7 @@ export function ChartStringPanel({
 
       {error && (
         <p className="flex items-start gap-1.5 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <AlertTriangle className="mt-0.5 size-icon-sm shrink-0" />
           {error}
         </p>
       )}
@@ -271,7 +271,7 @@ export function ChartStringPanel({
         <div className="flex flex-col gap-1">
           {warnings.map((w) => (
             <p key={w} className="flex items-start gap-1.5 text-xs text-os-amber">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <AlertTriangle className="mt-0.5 size-icon-sm shrink-0" />
               {w}
             </p>
           ))}
@@ -284,7 +284,7 @@ export function ChartStringPanel({
           onClick={() => openForm()}
           className="flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="size-icon-sm" />
           Add a chart string
         </button>
       ) : (
@@ -382,13 +382,12 @@ export function ChartStringPanel({
           <TextInput name="note" placeholder="Note (optional)" />
 
           <div className="flex gap-2">
-            <button
+            <Button
               type="submit"
-              disabled={busy}
-              className={buttonClasses("primary")}
+              pending={busy}
             >
-              {busy ? "Saving…" : "Save"}
-            </button>
+              Save
+            </Button>
             <button
               type="button"
               onClick={() => setAdding(false)}

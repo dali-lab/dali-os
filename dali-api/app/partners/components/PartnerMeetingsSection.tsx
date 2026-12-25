@@ -45,7 +45,7 @@ function MeetingRow({ meeting, next }: { meeting: PartnerMeetingSummary; next?: 
           rel="noreferrer"
           className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-os-accent-ink hover:underline"
         >
-          <Video className="h-3.5 w-3.5" /> Join call
+          <Video className="size-icon-sm" /> Join call
         </a>
       )}
     </li>
@@ -80,7 +80,7 @@ export function PartnerMeetingsSection({
         <h2 className={chrome.sectionTitle}>Meetings</h2>
         {onRequest && (
           <Button variant="secondary" onClick={onRequest}>
-            <CalendarPlus className="h-3.5 w-3.5" /> Request a meeting
+            <CalendarPlus className="size-icon-sm" /> Request a meeting
           </Button>
         )}
       </div>

@@ -149,7 +149,7 @@ export function AttendancePanel({
         )}
         {locked && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="h-3.5 w-3.5" aria-hidden /> {lockedLine(data.changeWindowEndsAt)}
+            <Lock className="size-icon-sm" aria-hidden /> {lockedLine(data.changeWindowEndsAt)}
           </p>
         )}
       </div>

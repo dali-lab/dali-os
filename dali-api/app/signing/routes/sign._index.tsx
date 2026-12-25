@@ -38,7 +38,7 @@ export default function SignInboxPage() {
               >
                 <span className="flex items-center gap-3 min-w-0">
                   <span className="p-2 bg-os-accent-ink/10 text-os-accent-ink rounded-lg shrink-0">
-                    <FileSignature className="w-5 h-5" />
+                    <FileSignature className="size-icon-lg" />
                   </span>
                   <span className="truncate text-sm font-semibold text-foreground">{o.documentName}</span>
                 </span>

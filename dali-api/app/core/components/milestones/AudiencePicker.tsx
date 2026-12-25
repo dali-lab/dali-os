@@ -22,7 +22,7 @@ export const MAX_STACKED = 3;
 function Glyph({ icon: Icon }: { icon: LucideIcon }) {
   return (
     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-well text-muted-foreground">
-      <Icon className="h-3 w-3" aria-hidden />
+      <Icon className="size-icon-sm" aria-hidden />
     </span>
   );
 }
@@ -127,7 +127,7 @@ export function AudienceTrigger({
       </span>
       <ChevronDown
         className={cn(
-          "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+          "size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open",
           open && "rotate-180",
         )}
         aria-hidden

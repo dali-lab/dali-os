@@ -97,8 +97,8 @@ export function SavedTextField({
             <Button variant="ghost" disabled={busy} onClick={() => setDraft(value ?? "")}>
               Cancel
             </Button>
-            <Button disabled={busy} onClick={save}>
-              {busy ? "Saving" : saveLabel}
+            <Button pending={busy} onClick={save}>
+              {saveLabel}
             </Button>
           </>
         )}

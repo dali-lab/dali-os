@@ -19,7 +19,7 @@ import { emailList, membersCsv } from "~/members/lib/bulk-export";
 import { BULK_SCHEDULE_MAX_INVITEES } from "~/members/lib/bulk-limits";
 
 const RAISED =
-  "bg-card shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_1px_3px_var(--color-os-shadow)] hover:-translate-y-px hover:shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_3px_8px_var(--color-os-shadow)] active:translate-y-0";
+  "bg-card shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_1px_3px_var(--color-os-shadow)] motion-safe:hover:-translate-y-px hover:shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_3px_8px_var(--color-os-shadow)] active:translate-y-0";
 
 export function MembersBulkBar({
   selected,
@@ -85,19 +85,19 @@ export function MembersBulkBar({
           {selected.length} selected
         </span>
         <Button variant="secondary" className={RAISED} onClick={() => setModal("group")}>
-          <UsersRound className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Add to group</span>
+          <UsersRound className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Add to group</span>
         </Button>
         <Button variant="secondary" className={RAISED} onClick={() => setModal("message")}>
-          <Mail className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Email</span>
+          <Mail className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Email</span>
         </Button>
         <Button variant="secondary" className={RAISED} onClick={schedule}>
-          <CalendarPlus className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
+          <CalendarPlus className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
         </Button>
         <Button variant="secondary" className={RAISED} onClick={() => void copyEmails()}>
-          <Copy className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
+          <Copy className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
         </Button>
         <Button variant="secondary" className={RAISED} onClick={exportCsv}>
-          <Download className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
+          <Download className="size-icon-sm" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
         </Button>
         {canEdit && (
           <Menu
@@ -105,7 +105,7 @@ export function MembersBulkBar({
             ariaLabel="Roles and status"
             trigger={
               <Button variant="secondary" className={RAISED} type="button">
-                <MoreHorizontal className="h-3.5 w-3.5" aria-hidden /> <span>Roles</span>
+                <MoreHorizontal className="size-icon-sm" aria-hidden /> <span>Roles</span>
               </Button>
             }
           >

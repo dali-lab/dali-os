@@ -27,7 +27,7 @@ export function OpenInNewTab({ href, externalHref, iconClassName }: Props) {
   return (
     <Tooltip content="Open in a new tab">
       <a href={href} target="_blank" rel="noreferrer" aria-label="Open in a new tab" className="os-icon-btn" onClick={onClick}>
-        <ExternalLink className={cn("h-4 w-4", iconClassName)} aria-hidden />
+        <ExternalLink className={cn("size-icon", iconClassName)} aria-hidden />
       </a>
     </Tooltip>
   );

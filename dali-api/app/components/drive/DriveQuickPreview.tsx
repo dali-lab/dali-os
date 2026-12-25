@@ -66,7 +66,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
                 href={item.href}
                 className={buttonClasses("secondary")}
               >
-                <FolderOpen className="h-3.5 w-3.5" /> Open
+                <FolderOpen className="size-icon-sm" /> Open
               </a>
             )}
             <button
@@ -75,7 +75,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
               onClick={onClose}
               className="rounded-md p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
             >
-              <X className="h-4 w-4" />
+              <X className="size-icon" />
             </button>
           </div>
         </div>
@@ -97,7 +97,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
                   href={item.href}
                   className={buttonClasses("primary")}
                 >
-                  <FolderOpen className="h-3.5 w-3.5" /> Open
+                  <FolderOpen className="size-icon-sm" /> Open
                 </a>
               )}
             </div>

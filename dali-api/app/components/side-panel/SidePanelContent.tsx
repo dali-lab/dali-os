@@ -21,13 +21,13 @@ export type SidePanelContentProps = {
   footer?: ReactNode;
 };
 
-export const SLIDE_OUT_MS = 180;
+export const SLIDE_OUT_MS = 220;
 
 function slideOut(aside: Element | null): Animation | null {
   if (!aside?.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
   return aside.animate([{ transform: "none" }, { transform: "translateX(100%)" }], {
     duration: SLIDE_OUT_MS,
-    easing: "ease-in",
+    easing: "cubic-bezier(0.23, 1, 0.32, 1)",
     fill: "forwards",
   });
 }

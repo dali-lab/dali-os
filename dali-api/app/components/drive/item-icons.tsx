@@ -44,7 +44,7 @@ export function homeItemIcon(item: HomeItem): ReactNode {
 }
 
 export function glyphIcon(glyph: ItemGlyph, item: DriveItem, size: IconSize): ReactNode {
-  const cls = size === "xl" ? "w-10 h-10" : size === "lg" ? "w-8 h-8" : "w-4 h-4";
+  const cls = size === "xl" ? "size-icon-xl" : size === "lg" ? "size-icon-xl" : "size-icon";
   const markCls = size === "xl" ? "w-3.5 h-3.5" : size === "lg" ? "w-3 h-3" : "w-2.5 h-2.5";
   const emojiCls = `${cls} flex items-center justify-center leading-none shrink-0 ${
     size === "xl" ? "text-3xl" : size === "lg" ? "text-2xl" : "text-sm"

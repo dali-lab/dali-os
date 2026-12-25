@@ -21,7 +21,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { openApplicationsConfirm } from "~/hiring/components/cycle-setup/open-applications-confirm";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
 import { Pill } from "~/components/ui/Pill";
@@ -188,15 +188,13 @@ export default function HiringLeadCycleDetails() {
       variant="rich"
     >
       <span>
-        <button
-          type="button"
+        <Button
           onClick={runNextStatus}
-          disabled={statusUpdating || !draftChecklistMet}
-          className={buttonClasses('primary')}
+          pending={statusUpdating} disabled={!draftChecklistMet}
         >
-          {statusUpdating ? 'Updating…' : nextStatusLabel}
-          <ArrowRight className="w-4 h-4" aria-hidden />
-        </button>
+          {nextStatusLabel}
+          <ArrowRight className="size-icon" aria-hidden />
+        </Button>
       </span>
     </Tooltip>
   )
@@ -231,7 +229,7 @@ export default function HiringLeadCycleDetails() {
           aria-atomic="true"
           className="bg-destructive/10 border border-destructive/40 rounded-xl p-4 flex items-start gap-3"
         >
-          <AlertTriangle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
+          <AlertTriangle className="size-icon-lg text-destructive flex-shrink-0 mt-0.5" />
           <div className="flex-1">
             <p className="text-sm font-bold text-destructive">Couldn't advance cycle status</p>
             <p className="text-sm text-destructive mt-0.5">{statusError}</p>

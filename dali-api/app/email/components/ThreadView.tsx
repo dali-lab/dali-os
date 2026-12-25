@@ -114,7 +114,7 @@ export function ThreadView({
                   <ChevronDown
                     aria-hidden
                     className={cn(
-                      "h-4 w-4 shrink-0 text-os-muted transition-transform duration-200 group-hover:text-foreground",
+                      "size-icon shrink-0 text-os-muted transition-transform duration-open group-hover:text-foreground",
                       open && "rotate-180",
                     )}
                   />
@@ -135,7 +135,7 @@ export function ThreadView({
                       {m.attachments.map((att, index) => {
                         const chip = (
                           <>
-                            <Paperclip className="h-3 w-3 shrink-0" />
+                            <Paperclip className="size-icon-sm shrink-0" />
                             <span className="truncate">{att.filename}</span>
                             {att.size > 0 && <span className="shrink-0 text-os-muted">{formatBytes(att.size)}</span>}
                           </>
@@ -183,7 +183,7 @@ export function ThreadView({
       ) : (
         <div>
           <Button variant="secondary" onClick={() => setReplying(true)}>
-            <Reply className="h-3.5 w-3.5" />
+            <Reply className="size-icon-sm" />
             Reply
           </Button>
         </div>
@@ -194,7 +194,7 @@ export function ThreadView({
 
       <section className="flex flex-col gap-2 rounded-os-card bg-card p-4 border border-border" aria-label="Private comments">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold text-os-muted">
-          <Lock className="h-3.5 w-3.5" />
+          <Lock className="size-icon-sm" />
           Private comments. Only people with this inbox see them.
         </h3>
         {comments.map((c) => (

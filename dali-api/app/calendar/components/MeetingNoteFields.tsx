@@ -127,7 +127,7 @@ function FilingOptions({
           {pairChip && (
             <li>
               <button type="button" onClick={() => onPair(pairChip.menteeId)} className={chipClass}>
-                <Plus className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+                <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                 <span className="truncate">{pairChip.label}</span>
                 <span className="text-muted-foreground">{pairChip.reason}</span>
               </button>
@@ -136,7 +136,7 @@ function FilingOptions({
           {chips.map((c) => (
             <li key={c.groupId}>
               <button type="button" onClick={() => onChip(c.space)} className={chipClass}>
-                <Plus className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+                <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                 <span className="truncate">{c.label}</span>
                 <span className="text-muted-foreground">{c.reason}</span>
               </button>
@@ -148,7 +148,7 @@ function FilingOptions({
       {/* One entry point: the picker pane, whose list leads with New notebook. */}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={onSearch}>
-          <Search className="h-3.5 w-3.5" aria-hidden />
+          <Search className="size-icon-sm" aria-hidden />
           Pick a notebook
         </Button>
       </div>

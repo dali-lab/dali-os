@@ -245,7 +245,7 @@ export function AddPairForm({
           reset();
         }}
        >
-        <Plus className="w-4 h-4" aria-hidden />
+        <Plus className="size-icon" aria-hidden />
         Add pair
       </Button>
     </div>

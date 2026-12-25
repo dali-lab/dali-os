@@ -54,7 +54,7 @@ export function HiringFormEmbed({
           className="group flex flex-1 items-center gap-3 min-w-0 text-left"
         >
           <div className="p-1.5 rounded-md bg-os-accent-ink/15 text-os-accent-ink shrink-0">
-            <FileText className="w-4 h-4" />
+            <FileText className="size-icon" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-foreground truncate">{name}</div>
@@ -63,7 +63,7 @@ export function HiringFormEmbed({
             </div>
           </div>
           <ChevronDown
-            className={`w-4 h-4 text-muted-foreground/70 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+            className={`size-icon text-muted-foreground/70 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
           />
         </button>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -73,7 +73,7 @@ export function HiringFormEmbed({
             className="inline-flex items-center gap-1 text-xs font-medium text-os-accent-ink hover:text-os-accent-hover hover:underline"
           >
             Open form
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <ArrowUpRight className="size-icon-sm" />
           </Link>
           {remove && (
             <Form
@@ -97,7 +97,7 @@ export function HiringFormEmbed({
                 aria-label={`Remove ${name}`}
                 className="text-muted-foreground hover:text-destructive transition p-1"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="size-icon" />
               </button>
             </Form>
           )}

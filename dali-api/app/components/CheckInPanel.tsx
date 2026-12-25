@@ -95,10 +95,11 @@ export function CheckInPanel({
             <Button
               variant="primary"
               onClick={checkIn}
-              disabled={present || submitting}
+              pending={submitting}
+              disabled={present}
               className="shrink-0"
             >
-              {present ? "Checked in" : submitting ? "Checking in…" : "Check in"}
+              {present ? "Checked in" : "Check in"}
             </Button>
           )}
         </section>
@@ -136,12 +137,12 @@ export function CheckInPanel({
                 onClick={() => setQrOpen(true)}
                 className={buttonClasses("secondary")}
               >
-                <Maximize2 className="w-3.5 h-3.5" aria-hidden />
+                <Maximize2 className="size-icon-sm" aria-hidden />
                 Fullscreen
               </button>
               {resolvedQrPdfHref && (
                 <a href={resolvedQrPdfHref} className={buttonClasses("secondary")}>
-                  <Download className="w-3.5 h-3.5" aria-hidden />
+                  <Download className="size-icon-sm" aria-hidden />
                   Download PDF
                 </a>
               )}
@@ -267,7 +268,7 @@ function QrFullscreenOverlay({
         <div className="flex items-center gap-2 flex-shrink-0">
           {qrPdfHref && (
             <a href={qrPdfHref} className={buttonClasses("secondary")}>
-              <Download className="w-3.5 h-3.5" aria-hidden />
+              <Download className="size-icon-sm" aria-hidden />
               PDF
             </a>
           )}
@@ -278,9 +279,9 @@ function QrFullscreenOverlay({
             aria-label={isNativeFullscreen ? "Exit display fullscreen" : "Enter display fullscreen"}
           >
             {isNativeFullscreen ? (
-              <Minimize2 className="w-3.5 h-3.5" aria-hidden />
+              <Minimize2 className="size-icon-sm" aria-hidden />
             ) : (
-              <Maximize2 className="w-3.5 h-3.5" aria-hidden />
+              <Maximize2 className="size-icon-sm" aria-hidden />
             )}
             {isNativeFullscreen ? "Exit" : "Fullscreen"}
           </button>
@@ -290,7 +291,7 @@ function QrFullscreenOverlay({
             aria-label="Close"
             className="text-muted-foreground hover:text-foreground rounded-md p-1.5 hover:bg-muted"
           >
-            <X className="w-5 h-5" aria-hidden />
+            <X className="size-icon-lg" aria-hidden />
           </button>
         </div>
       </div>

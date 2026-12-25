@@ -137,7 +137,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
           {role && !preview && links.edit && (
             <div className="flex shrink-0 items-center gap-2">
               <Link to={links.edit} className={buttonClasses("secondary")}>
-                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                <Pencil className="size-icon-sm" aria-hidden />
                 Edit journey
               </Link>
               <AccessButton journeyId={journey.id} variant="button" />
@@ -158,7 +158,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
                   disabled={reset.state !== "idle"}
                   className="inline-flex items-center gap-1 text-xs text-os-muted transition-colors hover:text-foreground"
                 >
-                  <RotateCcw className="h-3 w-3" aria-hidden />
+                  <RotateCcw className="size-icon-sm" aria-hidden />
                   Reset
                 </button>
               )}
@@ -168,11 +168,11 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
           {next ? (
             <Link to={`${basePath}/${next.id}`} className={buttonClasses("primary", "md", "max-w-xs")}>
               <span className="truncate">Continue: {next.title}</span>
-              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+              <ArrowRight className="size-icon shrink-0" aria-hidden />
             </Link>
           ) : (
             <span className="inline-flex items-center gap-2 text-sm font-medium text-os-green">
-              <PartyPopper className="h-4 w-4" aria-hidden />
+              <PartyPopper className="size-icon" aria-hidden />
               Journey complete
             </span>
           )}

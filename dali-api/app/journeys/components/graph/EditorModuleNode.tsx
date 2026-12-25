@@ -46,7 +46,7 @@ export function EditorModuleNode({
       onKeyDown={onKeyDown}
       style={{ left: position.x, top: position.y, width: NODE_WIDTH }}
       className={cn(
-        "absolute rounded-os-item border bg-card p-4 transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
+        "absolute rounded-os-item border bg-card p-4 transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
         dragging ? "z-10 cursor-grabbing shadow-lg" : "cursor-grab",
         selected ? "border-os-accent-ink" : "border-border hover:border-os-container-hi",
         connectState === "valid" && "border-os-accent-ink ring-2 ring-os-accent-ink/40",
@@ -62,7 +62,7 @@ export function EditorModuleNode({
       <ModuleMeta module={mod} showDuration={false} detailedLab />
       {issueCount > 0 && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-os-amber">
-          <AlertTriangle className="h-3 w-3" aria-hidden />
+          <AlertTriangle className="size-icon-sm" aria-hidden />
           {issueCount} {issueCount === 1 ? "issue" : "issues"}
         </p>
       )}
@@ -72,7 +72,7 @@ export function EditorModuleNode({
         onPointerDown={onHandlePointerDown}
         className="absolute -right-2 top-1/2 grid h-5 w-5 -translate-y-1/2 cursor-crosshair place-items-center"
       >
-        <span className="h-3 w-3 rounded-full border-2 border-os-well bg-os-accent transition-transform hover:scale-125" />
+        <span className="h-3 w-3 rounded-full border-2 border-os-well bg-os-accent transition-transform motion-safe:hover:scale-125" />
       </span>
     </div>
   );

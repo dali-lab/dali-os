@@ -79,8 +79,8 @@ function DeleteResponse({ row, onDeleted }: { row: BoardRow; onDeleted: () => vo
     >
       <input type="hidden" name="intent" value="delete-response" />
       <input type="hidden" name="submissionId" value={row.submissionId} />
-      <Button type="submit" variant="secondary" tone="danger" disabled={fetcher.state !== "idle"}>
-        {fetcher.state !== "idle" ? "Deleting…" : "Delete response"}
+      <Button type="submit" variant="secondary" tone="danger" pending={fetcher.state !== "idle"}>
+        Delete response
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </fetcher.Form>

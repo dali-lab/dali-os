@@ -64,7 +64,7 @@ function CalendarRow({
         )}
         style={{ borderColor: color, backgroundColor: checked ? color : undefined }}
       >
-        {checked && <Check className="h-3 w-3 stroke-[3]" />}
+        {checked && <Check className="size-icon-sm stroke-[3]" />}
       </span>
       <span className={cn("min-w-0 flex-1 truncate text-sm", checked ? "text-foreground" : "text-muted-foreground")}>
         {label}
@@ -175,7 +175,7 @@ export function MeetWith({
                 className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/60"
               >
                 <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <UsersRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <UsersRound className="size-icon-sm shrink-0 text-muted-foreground" />
                   <span className="truncate">{g.name}</span>
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">
@@ -228,7 +228,7 @@ function BookingLinkRow({ link }: { link: SidebarBookingLink }) {
         <span className="shrink-0 text-xs text-muted-foreground">Paused</span>
       ) : copied ? (
         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-os-green" role="status">
-          <Check className="h-3.5 w-3.5" aria-hidden /> Copied
+          <Check className="size-icon-sm" aria-hidden /> Copied
         </span>
       ) : (
         <IconButton label={`Copy link for ${link.title}`} icon={Link2} onClick={copy} className="shrink-0" />
@@ -325,7 +325,7 @@ function RoleRow({
             title="Remove this job"
             className="text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="size-icon-sm" />
           </button>
         )}
       </span>
@@ -600,7 +600,7 @@ export function CalendarSidebar(props: CalendarSidebarProps) {
         aria-label="Open calendars panel"
         className="lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
       >
-        <CalendarDays className="h-4 w-4" />
+        <CalendarDays className="size-icon" />
       </button>
 
       {/* Desktop rail — hidden below lg, same as before. */}

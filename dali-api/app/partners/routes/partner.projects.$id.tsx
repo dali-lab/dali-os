@@ -23,7 +23,7 @@ export const handle = {
       {
         label: project?.name ?? "Project",
         emoji: project?.iconEmoji ?? null,
-        icon: <FolderKanban className="h-3.5 w-3.5" />,
+        icon: <FolderKanban className="size-icon-sm" />,
       },
     ];
   },

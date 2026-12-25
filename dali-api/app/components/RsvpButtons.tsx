@@ -69,7 +69,7 @@ export function RsvpButtons({
     }
   }
 
-  const iconCls = size === "sm" ? "w-3 h-3" : "w-4 h-4";
+  const iconCls = size === "sm" ? "size-icon-sm" : "size-icon";
   const options: { answer: Answer; label: string; Icon: typeof Check }[] = [
     { answer: "accepted", label: "Going", Icon: Check },
     { answer: "tentative", label: "Maybe", Icon: HelpCircle },

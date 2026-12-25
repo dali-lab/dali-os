@@ -170,7 +170,7 @@ export default function MentorshipHub() {
           <div className="flex items-center gap-2 text-sm">
             {data.phase === "break" ? (
               <>
-                <CalendarClock className="w-4 h-4 text-muted-foreground shrink-0" />
+                <CalendarClock className="size-icon text-muted-foreground shrink-0" />
                 <span>
                   {data.breakLabel ? (
                     <>
@@ -191,7 +191,7 @@ export default function MentorshipHub() {
               </>
             ) : behind ? (
               <>
-                <AlertCircle className="w-4 h-4 text-os-accent-ink shrink-0" />
+                <AlertCircle className="size-icon text-os-accent-ink shrink-0" />
                 <span>
                   <strong>{data.behindCount}</strong> mentor
                   {data.behindCount === 1 ? " is" : "s are"} behind on notes.
@@ -204,7 +204,7 @@ export default function MentorshipHub() {
                 className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground active:text-foreground"
               >
                 Weekly notes from every mentor in the lab
-                <ArrowRight className="w-4 h-4" aria-hidden />
+                <ArrowRight className="size-icon" aria-hidden />
               </Link>
             ) : null}
           </div>
@@ -216,7 +216,7 @@ export default function MentorshipHub() {
                 behind ? "text-os-accent-ink" : "text-muted-foreground",
               )}
             >
-              <ArrowRight className="w-4 h-4" aria-hidden />
+              <ArrowRight className="size-icon" aria-hidden />
               <span className="sr-only">View</span>
             </Link>
           )}

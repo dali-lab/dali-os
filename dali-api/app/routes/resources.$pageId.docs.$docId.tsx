@@ -111,7 +111,7 @@ function MembersBanner({ doc, banner }: { doc: { id: string; title: string }; ba
       {banner.canShare && (
         <>
           <Button onClick={() => setOpen(true)}>
-            <Share2 className="h-3.5 w-3.5" aria-hidden /> Share
+            <Share2 className="size-icon-sm" aria-hidden /> Share
           </Button>
           <ShareDialog
             page={{ id: doc.id, title: doc.title, workspaceType: banner.workspaceType as never }}
@@ -150,8 +150,8 @@ function TrashState({ docId }: { docId: string }) {
       art="default"
       title="This doc is in the trash"
       actions={
-        <Button onClick={() => void restore()} disabled={busy}>
-          {busy ? "Restoring…" : "Restore"}
+        <Button onClick={() => void restore()} pending={busy}>
+          Restore
         </Button>
       }
     >
@@ -228,7 +228,7 @@ export default function ResourcesHubDoc() {
                 >
                   <PageIcon iconEmoji={m.iconEmoji} />
                   <span className="min-w-0 flex-1 truncate">{m.title}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-os-muted" aria-hidden />
+                  <ChevronRight className="size-icon shrink-0 text-os-muted" aria-hidden />
                 </Link>
               </li>
             ))}

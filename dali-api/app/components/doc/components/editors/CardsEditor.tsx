@@ -151,7 +151,7 @@ export function CardsEditor({
                 onMouseDown={() => setDragReady(i)}
                 onMouseUp={() => setDragReady(null)}
               >
-                <GripVertical size={13} strokeWidth={1.5} aria-hidden />
+                <GripVertical className="size-icon-sm" aria-hidden />
               </button>
               {sel === i && (
                 <button
@@ -166,7 +166,7 @@ export function CardsEditor({
                     setLinkOpen((o) => !o);
                   }}
                 >
-                  <Link2 size={13} strokeWidth={1.5} aria-hidden />
+                  <Link2 className="size-icon-sm" aria-hidden />
                 </button>
               )}
               {sel === i && (
@@ -182,7 +182,7 @@ export function CardsEditor({
                     setPaletteOpen((o) => !o);
                   }}
                 >
-                  <Palette size={13} strokeWidth={1.5} aria-hidden />
+                  <Palette className="size-icon-sm" aria-hidden />
                 </button>
               )}
               <button
@@ -210,7 +210,7 @@ export function CardsEditor({
                   });
                 }}
               >
-                <Trash2 size={13} strokeWidth={1.5} aria-hidden />
+                <Trash2 className="size-icon-sm" aria-hidden />
               </button>
             </div>
             {sel === i && paletteOpen && (
@@ -265,7 +265,7 @@ export function CardsEditor({
             setFocusTitle(true);
           }}
         >
-          <Plus className="dali-cmp-ico" size={9} strokeWidth={1.5} aria-hidden />
+          <Plus className="dali-cmp-ico" size={9} aria-hidden />
           Add card
         </button>
       </div>

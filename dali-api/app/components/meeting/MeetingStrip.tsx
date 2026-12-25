@@ -125,7 +125,7 @@ export function MeetingStrip({
                 BTN,
               )}
             >
-              <Square aria-hidden className="h-3 w-3 fill-current" />
+              <Square aria-hidden className="size-icon-sm fill-current" />
               <span>Stop recording</span>
               <span data-testid="meeting-strip-timer" className="tabular-nums">
                 {formatClock(recorder.elapsedSeconds)}
@@ -134,7 +134,7 @@ export function MeetingStrip({
           ))}
         {recorder?.phase === "processing" && (
           <button type="button" onClick={recorder.onOpen} disabled={!recorder.onOpen} className={secondary}>
-            <Loader2 aria-hidden className="h-4 w-4 animate-spin text-muted-foreground motion-reduce:animate-none" />
+            <Loader2 aria-hidden className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none" />
             <span>Transcribing</span>
           </button>
         )}

@@ -84,7 +84,7 @@ function ThreadCard({
           <div className="mt-1 pl-7"><RichCommentBody bodyJson={r.bodyJson} body={r.body} /></div>
           {canDelete(r) && (
             <button type="button" onClick={() => onDelete(r.id)} className="mt-1 flex items-center gap-0.5 pl-7 text-xs text-muted-foreground hover:text-destructive">
-              <Trash2 className="h-3 w-3" aria-hidden /> Delete reply
+              <Trash2 className="size-icon-sm" aria-hidden /> Delete reply
             </button>
           )}
         </div>
@@ -112,7 +112,7 @@ function ThreadCard({
           )}
           {canDelete(thread.root) && (
             <button type="button" onClick={() => onDelete(thread.root.id)} className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive">
-              <Trash2 className="h-3 w-3" aria-hidden /> Delete
+              <Trash2 className="size-icon-sm" aria-hidden /> Delete
             </button>
           )}
         </div>
@@ -222,7 +222,7 @@ export function SlideCommentsPanel({
               <span>{group.deleted ? "Deleted slide" : group.number ? `Slide ${group.number}` : "Deck"}</span>
               {group.deleted && canRestore && group.slideId && deletedIds.includes(group.slideId) && (
                 <button type="button" onClick={() => onRestoreSlide(group.slideId!)} className="flex items-center gap-1 hover:text-foreground">
-                  <RotateCcw className="h-3 w-3" aria-hidden /> Restore
+                  <RotateCcw className="size-icon-sm" aria-hidden /> Restore
                 </button>
               )}
             </div>

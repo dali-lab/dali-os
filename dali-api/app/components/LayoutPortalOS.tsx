@@ -170,9 +170,9 @@ export function LayoutPortalOS({
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {collapsed ? (
-                <PanelLeftOpen className="h-[18px] w-[18px]" />
+                <PanelLeftOpen className="size-icon-lg" />
               ) : (
-                <PanelLeftClose className="h-[18px] w-[18px]" />
+                <PanelLeftClose className="size-icon-lg" />
               )}
             </button>
           </Tooltip>
@@ -189,7 +189,7 @@ export function LayoutPortalOS({
               collapsed ? 'justify-center p-2.5' : 'gap-3 p-3',
             )}
           >
-            <Search className="h-[18px] w-[18px] flex-shrink-0 opacity-80" />
+            <Search className="size-icon-lg flex-shrink-0 opacity-80" />
             {!collapsed && (
               <>
                 <span>Search</span>
@@ -217,7 +217,7 @@ export function LayoutPortalOS({
                       {item.emoji}
                     </span>
                   ) : (
-                    <Icon className="h-5 w-5 flex-shrink-0 opacity-85" />
+                    <Icon className="size-icon-lg flex-shrink-0 opacity-85" />
                   )}
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </button>
@@ -242,12 +242,12 @@ export function LayoutPortalOS({
               {...tabClickProps({ url: settingsHref, label: 'Settings' })}
               className={osMenuItemClass}
             >
-              <Settings className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+              <Settings className="size-icon flex-shrink-0 text-muted-foreground" />
               Settings
             </button>
             <form method="post" action="/logout" className="contents">
               <button type="submit" role="menuitem" className={osMenuItemClass}>
-                <LogOut className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+                <LogOut className="size-icon flex-shrink-0 text-muted-foreground" />
                 Log out
               </button>
             </form>
@@ -298,7 +298,7 @@ export function LayoutPortalOS({
           aria-label={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}
           className="os-topbar-btn pl-3"
         >
-          <Bell className="h-5 w-5" />
+          <Bell className="size-icon-lg" />
           <span
             className={cn(
               'flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold',
@@ -345,7 +345,7 @@ export function LayoutPortalOS({
     >
       <aside
         className={cn(
-          `os-nav-edge-r fixed inset-y-0 left-0 ${Z.shell} hidden flex-col bg-os-nav transition-[width] duration-200 md:flex`,
+          `os-nav-edge-r fixed inset-y-0 left-0 ${Z.shell} hidden flex-col bg-os-nav transition-[width] duration-slide md:flex`,
           sidebarWidth,
         )}
       >
@@ -363,7 +363,7 @@ export function LayoutPortalOS({
             aria-controls="os-portal-mobile-nav"
             onClick={() => setMobileNavOpen((v) => !v)}
           >
-            {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileNavOpen ? <X className="size-icon-lg" /> : <Menu className="size-icon-lg" />}
           </button>
           <button
             type="button"
@@ -381,7 +381,7 @@ export function LayoutPortalOS({
             aria-label="Search"
             title="Search (⌘K)"
           >
-            <Search className="h-5 w-5" />
+            <Search className="size-icon-lg" />
           </button>
           <button
             type="button"
@@ -391,7 +391,7 @@ export function LayoutPortalOS({
             aria-label={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}
             className="relative inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
           >
-            <Bell className="h-5 w-5" />
+            <Bell className="size-icon-lg" />
             {taskCount > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-bold text-os-on-accent">
                 {taskCount > 9 ? '9+' : taskCount}
@@ -424,7 +424,7 @@ export function LayoutPortalOS({
 
       <main
         className={cn(
-          'flex min-w-0 flex-1 flex-col transition-[padding] duration-200',
+          'flex min-w-0 flex-1 flex-col transition-[padding] duration-slide',
           fitViewport && 'min-h-0',
           mainPad,
         )}

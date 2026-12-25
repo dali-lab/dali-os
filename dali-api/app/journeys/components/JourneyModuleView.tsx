@@ -191,7 +191,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
 
       {status === "locked" ? (
         <div className="max-w-md">
-          <Lock className="h-8 w-8 text-os-muted" aria-hidden />
+          <Lock className="size-icon-xl text-os-muted" aria-hidden />
           <h2 className="mt-4 text-2xl font-semibold">This module is locked</h2>
           <p className="mt-2 text-muted-foreground">It builds on earlier modules. Finish these first:</p>
           <ul className="mt-5 divide-y divide-border">
@@ -199,7 +199,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
               <li key={p.id}>
                 <Link to={`${basePath}/${p.id}`} className="flex items-center gap-3 py-3 text-sm transition-colors hover:text-os-accent-ink">
                   {completed.has(p.id) ? (
-                    <CheckCircle2 className="h-4 w-4 text-os-green" aria-label="Completed" />
+                    <CheckCircle2 className="size-icon text-os-green" aria-label="Completed" />
                   ) : (
                     <span className="h-4 w-4 rounded-full border-2 border-os-accent-ink" aria-label="Not completed" />
                   )}

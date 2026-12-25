@@ -26,7 +26,7 @@ import { prisma } from "~/lib/db.server";
 function DeckCrumbIcon({ iconEmoji }: { iconEmoji?: string | null }) {
   return (
     <span className="flex w-4 flex-shrink-0 items-center justify-center leading-none" aria-hidden>
-      {iconEmoji ? <span className="text-sm">{iconEmoji}</span> : <Presentation className="h-3.5 w-3.5 text-muted-foreground" />}
+      {iconEmoji ? <span className="text-sm">{iconEmoji}</span> : <Presentation className="size-icon-sm text-muted-foreground" />}
     </span>
   );
 }

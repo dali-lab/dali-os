@@ -21,7 +21,7 @@ export function NoEditAccess({
 }) {
   return (
     <div className="max-w-md">
-      <Lock className="h-8 w-8 text-os-muted" aria-hidden />
+      <Lock className="size-icon-xl text-os-muted" aria-hidden />
       <PageTitle className="mt-4">You can't edit this journey</PageTitle>
       <p className="mt-2 leading-7 text-muted-foreground">
         Only its owners and the people they add can edit <span className="text-foreground">{journeyName}</span>.

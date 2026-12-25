@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { ChevronDown, ExternalLink, Eye, FilePlus2, FileUp, FolderOpen, Link2, Maximize2, Plus, Presentation, Trash2, Unlink } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
+import { ExternalLink, Eye, FilePlus2, FileUp, FolderOpen, Link2, Maximize2, Plus, Presentation, Trash2, Unlink } from "lucide-react";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Menu } from "~/components/ui/floating";
 import { useSlideImport } from "~/components/slides/useSlideImport";
 import type { SlideImage } from "~/components/slides/types";
@@ -121,7 +121,7 @@ export function SlidesTab({
     return (
       <div className="space-y-5">
         <div className="flex items-start gap-3 rounded-os-card bg-os-hover p-4">
-          <Presentation className="mt-0.5 h-5 w-5 shrink-0 text-os-muted" aria-hidden />
+          <Presentation className="mt-0.5 size-icon-lg shrink-0 text-os-muted" aria-hidden />
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{deck.title || "Untitled deck"}</p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -131,17 +131,17 @@ export function SlidesTab({
         </div>
         <div className="grid gap-2">
           <a href={deckHref(deck.pageId)} target="_blank" rel="noreferrer" className={buttonClasses("primary", "md", "w-full")}>
-            <ExternalLink className="h-4 w-4" aria-hidden />
+            <ExternalLink className="size-icon" aria-hidden />
             Open in Drive
           </a>
           <button type="button" onClick={() => setPicking(true)} className={buttonClasses("secondary", "md", "w-full")}>
-            <FolderOpen className="h-4 w-4" aria-hidden />
+            <FolderOpen className="size-icon" aria-hidden />
             Change deck
           </button>
         </div>
         <section className="border-t border-border pt-5">
           <button type="button" onClick={() => void unlinkDeck()} className={buttonClasses("ghost", "md")}>
-            <Unlink className="h-3.5 w-3.5" aria-hidden />
+            <Unlink className="size-icon-sm" aria-hidden />
             Unlink deck
           </button>
         </section>
@@ -155,30 +155,29 @@ export function SlidesTab({
       <Menu
         ariaLabel="Add slides"
         trigger={
-          <button
-            type="button"
-            disabled={importer.busy || creating}
-            className={buttonClasses(primary ? "primary" : "secondary", "md", primary ? "mt-5" : "w-full")}
+          <Button
+            variant={primary ? "primary" : "secondary"}
+            pending={importer.busy || creating}
+            className={primary ? "mt-5" : "w-full"}
           >
-            <Plus className="h-4 w-4" aria-hidden />
-            {importer.busy ? "Adding slides…" : creating ? "Creating deck…" : "Add slides"}
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-          </button>
+            <Plus className="size-icon" aria-hidden />
+            Add slides
+          </Button>
         }
       >
-        <Menu.Item icon={<Plus className="h-3.5 w-3.5" />} onSelect={startFromScratch}>
+        <Menu.Item icon={<Plus className="size-icon-sm" />} onSelect={startFromScratch}>
           {slides.length === 0 ? "Start from scratch" : "Blank slide"}
         </Menu.Item>
-        <Menu.Item icon={<FileUp className="h-3.5 w-3.5" />} onSelect={importer.pickFiles}>
+        <Menu.Item icon={<FileUp className="size-icon-sm" />} onSelect={importer.pickFiles}>
           Upload a PDF or images
         </Menu.Item>
-        <Menu.Item icon={<Link2 className="h-3.5 w-3.5" />} onSelect={() => void importer.importLink()}>
+        <Menu.Item icon={<Link2 className="size-icon-sm" />} onSelect={() => void importer.importLink()}>
           From a Google Slides or image link
         </Menu.Item>
-        <Menu.Item icon={<FolderOpen className="h-3.5 w-3.5" />} onSelect={() => void pickDeck()}>
+        <Menu.Item icon={<FolderOpen className="size-icon-sm" />} onSelect={() => void pickDeck()}>
           {slides.length === 0 ? "Use a Drive deck" : "Use a Drive deck instead"}
         </Menu.Item>
-        <Menu.Item icon={<FilePlus2 className="h-3.5 w-3.5" />} onSelect={() => void newDeck()}>
+        <Menu.Item icon={<FilePlus2 className="size-icon-sm" />} onSelect={() => void newDeck()}>
           New deck in Drive
         </Menu.Item>
       </Menu>
@@ -204,7 +203,7 @@ export function SlidesTab({
       onClose={() => setOpenAt(undefined)}
       actions={
         <button type="button" onClick={() => setPreviewIndex(0)} disabled={slides.length === 0} className={buttonClasses("primary")}>
-          <Eye className="h-3.5 w-3.5" aria-hidden />
+          <Eye className="size-icon-sm" aria-hidden />
           Preview
         </button>
       }
@@ -233,7 +232,7 @@ export function SlidesTab({
   if (slides.length === 0) {
     return (
       <div className="py-8 text-center">
-        <Presentation className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
+        <Presentation className="mx-auto size-icon-xl text-os-muted" aria-hidden />
         <h4 className="mt-3 font-medium">No slides in this module</h4>
         <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
           Add a short deck learners can click through or present. Build it here, use a deck from Drive, upload a PDF or images, or bring in a Google Slides deck.
@@ -249,11 +248,11 @@ export function SlidesTab({
     <div className="space-y-5">
       <div className="grid gap-2">
         <button type="button" onClick={() => setOpenAt(slides[0]?.id ?? null)} className={buttonClasses("primary", "md", "w-full")}>
-          <Maximize2 className="h-4 w-4" aria-hidden />
+          <Maximize2 className="size-icon" aria-hidden />
           Open slide editor
         </button>
         <button type="button" onClick={() => setPreviewIndex(0)} className={buttonClasses("secondary", "md", "w-full")}>
-          <Eye className="h-4 w-4" aria-hidden />
+          <Eye className="size-icon" aria-hidden />
           Preview as a learner
         </button>
         {addMenu(false)}
@@ -282,7 +281,7 @@ export function SlidesTab({
 
       <section className="border-t border-border pt-5">
         <button type="button" onClick={() => void removeAll()} className={buttonClasses("ghost", "md")}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          <Trash2 className="size-icon-sm" aria-hidden />
           Remove slides
         </button>
       </section>

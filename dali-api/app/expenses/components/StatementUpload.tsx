@@ -95,7 +95,7 @@ export function StatementUpload({
           }}
         />
         <Button variant="secondary" onClick={() => picker.current?.click()}>
-          <Upload className="h-4 w-4" aria-hidden /> Upload statement
+          <Upload className="size-icon" aria-hidden /> Upload statement
         </Button>
         <span className="text-sm text-muted-foreground">{csv ? fileName : "Export the card's transactions as a CSV, then upload it here."}</span>
       </div>

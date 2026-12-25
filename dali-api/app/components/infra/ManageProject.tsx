@@ -46,12 +46,12 @@ export function ManageProject({ project: p, data }: { project: ProjectFleet; dat
       <div className="flex flex-wrap gap-4 text-sm">
         {p.flyOrgSlug && (
           <a href={`https://fly.io/dashboard/${p.flyOrgSlug}/billing`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent-ink hover:text-os-accent-hover">
-            Fly billing <ExternalLink className="h-3.5 w-3.5" />
+            Fly billing <ExternalLink className="size-icon-sm" />
           </a>
         )}
         {p.neonOrgId && (
           <a href={consoleUrl.neonOrg(p.neonOrgId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent-ink hover:text-os-accent-hover">
-            Neon billing <ExternalLink className="h-3.5 w-3.5" />
+            Neon billing <ExternalLink className="size-icon-sm" />
           </a>
         )}
         <NeonCostLine plan={p.neonPlan} cost={p.neonCost} />
@@ -161,7 +161,7 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
                 {plural(app.machines.length, "machine")} · {volumeSummary(app.volumes)}
                 {data.isAdmin && canWrite && !isProtected && (
                   <IconAction label="Destroy app" danger disabled={infra.busy} onClick={() => destroy(app, "app")}>
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="size-icon" />
                   </IconAction>
                 )}
               </span>
@@ -199,22 +199,22 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
                           <div className="inline-flex justify-end gap-0.5">
                             {m.state === "started" ? (
                               <IconAction label="Stop" disabled={infra.busy} onClick={() => machine(app, m, "stop")}>
-                                <Square className="h-4 w-4" />
+                                <Square className="size-icon" />
                               </IconAction>
                             ) : (
                               <IconAction label="Start" disabled={infra.busy} onClick={() => machine(app, m, "start")}>
-                                <Play className="h-4 w-4" />
+                                <Play className="size-icon" />
                               </IconAction>
                             )}
                             <IconAction label="Restart" disabled={infra.busy} onClick={() => machine(app, m, "restart")}>
-                              <RotateCw className="h-4 w-4" />
+                              <RotateCw className="size-icon" />
                             </IconAction>
                             <IconAction label="Resize" disabled={infra.busy} onClick={() => scale(app, m)}>
-                              <Gauge className="h-4 w-4" />
+                              <Gauge className="size-icon" />
                             </IconAction>
                             {data.isAdmin && !isProtected && (
                               <IconAction label="Destroy machine" danger disabled={infra.busy} onClick={() => destroy(app, "machine", m)}>
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 className="size-icon" />
                               </IconAction>
                             )}
                           </div>
@@ -258,7 +258,7 @@ function NeonSection({ project: p, data, infra }: { project: ProjectFleet; data:
         <h3 className="text-xs font-semibold text-os-muted">Neon</h3>
         {data.isAdmin && (
           <button type="button" disabled={infra.busy} onClick={createProject} className={cn(buttonClasses("secondary"), "disabled:opacity-50")}>
-            <Plus className="h-4 w-4" /> New project
+            <Plus className="size-icon" /> New project
           </button>
         )}
       </div>
@@ -340,12 +340,12 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
               disabled={infra.busy}
               onClick={() => setShowQuota((v) => !v)}
             >
-              <SlidersHorizontal className="h-4 w-4" />
+              <SlidersHorizontal className="size-icon" />
             </IconAction>
           )}
           {canManage && (
             <IconAction label="Delete project" danger disabled={infra.busy} onClick={deleteProject}>
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="size-icon" />
             </IconAction>
           )}
         </span>
@@ -405,7 +405,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
                       aria-label={`Delete branch ${b.name}`}
                       className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="size-icon-sm" />
                     </button>
                   </Tooltip>
                 )}
@@ -467,20 +467,20 @@ function EndpointRow({ project: p, np, e, infra, endpointAction }: { project: Pr
         <div className="inline-flex justify-end gap-0.5">
           {dirty && (
             <IconAction label="Save autoscale" active disabled={infra.busy} onClick={saveAutoscale}>
-              <Save className="h-4 w-4" />
+              <Save className="size-icon" />
             </IconAction>
           )}
           {e.currentState === "idle" ? (
             <IconAction label="Start" disabled={infra.busy} onClick={() => endpointAction(e, "start")}>
-              <Play className="h-4 w-4" />
+              <Play className="size-icon" />
             </IconAction>
           ) : (
             <IconAction label="Suspend" disabled={infra.busy} onClick={() => endpointAction(e, "suspend")}>
-              <Square className="h-4 w-4" />
+              <Square className="size-icon" />
             </IconAction>
           )}
           <IconAction label="Restart" disabled={infra.busy} onClick={() => endpointAction(e, "restart")}>
-            <RotateCw className="h-4 w-4" />
+            <RotateCw className="size-icon" />
           </IconAction>
         </div>
       </td>

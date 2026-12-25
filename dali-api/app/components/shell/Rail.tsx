@@ -52,8 +52,8 @@ export type RailProps = {
 }
 
 const ICON_BUTTON =
-  'group relative flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform] duration-75 ease-out hover:bg-os-hover hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-ring'
-const ICON_MOTION = 'transition-transform duration-75 ease-out'
+  'group relative flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform] hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring'
+const ICON_MOTION = 'transition-transform'
 
 function QuickItem({
   label,
@@ -78,13 +78,13 @@ function QuickItem({
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group relative flex shrink-0 items-center rounded-lg outline-none transition-[background-color,color,transform] duration-75 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-ring',
+        'group relative flex shrink-0 items-center rounded-lg outline-none transition-[background-color,color,transform] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
         'h-8 px-[9px]',
         active ? 'bg-os-hover-strong text-sm font-medium text-foreground' : 'text-muted-foreground hover:bg-os-hover hover:text-foreground',
       )}
     >
-      <span className={cn('relative flex shrink-0', ICON_MOTION, 'group-hover:scale-110')}>
-        <Icon strokeWidth={1.5} className="h-[18px] w-[18px]" aria-hidden />
+      <span className={cn('relative flex shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-110')}>
+        <Icon className="size-icon-lg" aria-hidden />
         {dot && (
           <span className="absolute -right-0.5 -top-0.5 h-[7px] w-[7px] rounded-full bg-os-accent ring-2 ring-os-nav" aria-hidden />
         )}
@@ -95,7 +95,7 @@ function QuickItem({
       <span
         aria-hidden
         className={cn(
-          'grid transition-[grid-template-columns,margin,opacity] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+          'grid transition-[grid-template-columns,margin,opacity] duration-slide motion-reduce:transition-none',
           showLabel ? 'ml-2 grid-cols-[1fr] opacity-100' : 'ml-0 grid-cols-[0fr] opacity-0',
         )}
       >
@@ -191,12 +191,12 @@ export function Rail({
       className={cn(
         // The wordmark wears the active section's color (--area), so entering
         // Education turns it yellow, Core coral, and so on.
-        'group flex h-9 shrink-0 items-center rounded-lg font-os-logo text-lg font-semibold text-[var(--area,var(--color-os-accent))] transition-colors duration-75 hover:text-[color-mix(in_srgb,var(--area,var(--color-os-accent))_80%,white)] focus:outline-none',
+        'group flex h-9 shrink-0 items-center rounded-lg font-os-logo text-lg font-semibold text-[var(--area,var(--color-os-accent))] transition-colors hover:text-[color-mix(in_srgb,var(--area,var(--color-os-accent))_80%,white)] focus:outline-none',
         'pl-1.5 pr-2',
       )}
     >
       dali
-      <span className={cn('inline-block', ICON_MOTION, 'group-hover:-translate-y-1')}>.</span>
+      <span className={cn('inline-block', ICON_MOTION, 'motion-safe:group-hover:-translate-y-1')}>.</span>
       os
     </button>
   )
@@ -211,7 +211,7 @@ export function Rail({
         aria-label={bellLabel}
         className={cn(ICON_BUTTON, 'h-[30px] w-[30px]')}
       >
-        <Bell strokeWidth={1.5} className={cn('h-[18px] w-[18px]', ICON_MOTION, 'group-hover:scale-110')} />
+        <Bell className={cn('size-icon-lg', ICON_MOTION, 'motion-safe:group-hover:scale-110')} />
         {taskCount > 0 && (
           <span className="absolute right-px top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-destructive px-[3px] text-[10px] font-bold leading-none text-background">
             {badgeLabel(taskCount)}
@@ -229,7 +229,7 @@ export function Rail({
         aria-label="Hide sidebar"
         className={cn(ICON_BUTTON, 'h-7 w-7')}
       >
-        <PanelLeft strokeWidth={1.5} className="h-[18px] w-[18px]" />
+        <PanelLeft className="size-icon-lg" />
       </button>
     </Tooltip>
   ) : null
@@ -252,9 +252,9 @@ export function Rail({
           type="button"
           onClick={onOpenSearch}
           aria-label="Search"
-          className="group flex h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border border-border bg-card pl-[13px] pr-1.5 text-sm text-muted-foreground outline-none transition-[background-color,border-color,color,transform] duration-75 ease-out hover:border-os-container-hi hover:bg-os-card-hover hover:text-foreground active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring"
+          className="group flex h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border border-border bg-card pl-[13px] pr-1.5 text-sm text-muted-foreground outline-none transition-[background-color,border-color,color,transform] hover:border-os-container-hi hover:bg-os-card-hover hover:text-foreground motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Search className={cn('h-4 w-4 shrink-0', ICON_MOTION, 'group-hover:scale-110')} aria-hidden />
+          <Search className={cn('size-icon shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-110')} aria-hidden />
           <span className="whitespace-nowrap">Search</span>
           <kbd className="ml-auto rounded-md bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-muted-foreground touch:hidden">
             ⌘K
@@ -326,18 +326,18 @@ export function Rail({
                     type="button"
                     aria-label={`Section: ${activeArea.label}. Switch section`}
                     className={cn(
-                      'group flex h-9 shrink-0 items-center rounded-lg border text-left text-sm font-semibold text-foreground outline-none transition-[background-color,border-color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring',
+                      'group flex h-9 shrink-0 items-center rounded-lg border text-left text-sm font-semibold text-foreground outline-none transition-[background-color,border-color,transform] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
                       'w-full gap-2.5 pl-[9px] pr-2',
                       'bg-[color-mix(in_srgb,var(--area)_var(--os-area-wash-mix,9%),var(--color-os-card))] hover:bg-[color-mix(in_srgb,var(--area)_var(--os-area-wash-mix-hover,15%),var(--color-os-card))]',
                       'border-[var(--area)]',
                     )}
                   >
-                    <span className={cn('flex shrink-0', ICON_MOTION, 'group-hover:scale-105')}>
+                    <span className={cn('flex shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-105')}>
                       <AreaTile areaKey={activeArea.key} size={22} icon={activeArea.icon} />
                     </span>
                     <span className="truncate">{activeArea.label}</span>
                     <ChevronsUpDown
-                      className="ml-auto h-3.5 w-3.5 shrink-0 text-os-muted transition-colors duration-75 group-hover:text-foreground"
+                      className="ml-auto size-icon-sm shrink-0 text-os-muted transition-colors group-hover:text-foreground"
                       aria-hidden
                     />
                   </button>
@@ -380,7 +380,7 @@ export function Rail({
                         'absolute rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)]',
                         'left-0 right-1.5',
                         animated &&
-                          'transition-[top,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+                          'transition-[top,height] duration-slide motion-reduce:transition-none',
                       )}
                     />
                   )}
@@ -394,7 +394,7 @@ export function Rail({
                         aria-current={active ? 'page' : undefined}
                         style={staggered ? { animationDelay: `${i * 30}ms` } : undefined}
                         className={cn(
-                          'group relative flex shrink-0 items-center rounded-lg text-left text-sm outline-none transition-[color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring',
+                          'group relative flex shrink-0 items-center rounded-lg text-left text-sm outline-none transition-[color,transform] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
                           'h-8 w-full gap-2.5 pl-[13px] pr-2',
                           staggered && 'motion-safe:animate-rail-stagger',
                           active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
@@ -402,16 +402,15 @@ export function Rail({
                       >
                         {!active && (
                           <span
-                            className="absolute inset-0 rounded-lg bg-os-hover opacity-0 transition-opacity duration-75 group-hover:opacity-100"
+                            className="absolute inset-0 rounded-lg bg-os-hover opacity-0 transition-opacity group-hover:opacity-100"
                             aria-hidden
                           />
                         )}
                         <t.icon
-                          strokeWidth={1.5}
                           className={cn(
-                            'relative h-[18px] w-[18px] shrink-0 transition-[transform,color] duration-75 ease-out',
+                            'relative size-icon-lg shrink-0 transition-[transform,color]',
                             active ? 'text-[var(--area)]' : 'group-hover:text-[var(--area)]',
-                            !active && 'group-hover:translate-x-0.5',
+                            !active && 'motion-safe:group-hover:translate-x-0.5',
                           )}
                           aria-hidden
                         />
@@ -456,17 +455,17 @@ export function Rail({
             type="button"
             aria-label={`Account: ${userName}`}
             className={cn(
-              'group flex shrink-0 items-center rounded-lg text-left outline-none transition-[background-color,transform] duration-75 ease-out hover:bg-os-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring',
+              'group flex shrink-0 items-center rounded-lg text-left outline-none transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
               'h-9 w-full gap-2.5 pl-[10px] pr-2',
               open && 'bg-os-hover',
             )}
           >
-            <span className={cn('relative flex shrink-0', ICON_MOTION, 'group-hover:scale-105')}>
+            <span className={cn('relative flex shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-105')}>
               <AccountAvatar photoUrl={photoUrl} initials={initials} />
             </span>
             <span className="truncate text-sm font-semibold text-foreground">{userName}</span>
             <ChevronsUpDown
-              className="ml-auto h-3.5 w-3.5 shrink-0 text-os-muted transition-colors duration-75 group-hover:text-foreground"
+              className="ml-auto size-icon-sm shrink-0 text-os-muted transition-colors group-hover:text-foreground"
               aria-hidden
             />
           </button>

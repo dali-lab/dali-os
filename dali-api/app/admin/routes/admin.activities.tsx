@@ -145,8 +145,8 @@ function NewActivityModal({
           <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
             Cancel
           </button>
-          <Button variant="primary" type="submit" disabled={submitting}>
-            {submitting ? "Creating…" : "Create"}
+          <Button variant="primary" type="submit" pending={submitting}>
+            Create
           </Button>
         </div>
       </Form>
@@ -213,13 +213,13 @@ export default function AdminActivities() {
                     <input type="hidden" name="id" value={a.id} />
                     <Tooltip content="Clone">
                       <button type="submit" aria-label={`Clone ${a.name}`} className={iconBtn}>
-                        <Copy className="h-4 w-4" />
+                        <Copy className="size-icon" />
                       </button>
                     </Tooltip>
                   </Form>
                   <Tooltip content="Edit">
                     <Link to={`/admin/onboarding/${a.id}`} aria-label={`Edit ${a.name}`} className={iconBtn}>
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="size-icon" />
                     </Link>
                   </Tooltip>
                 </div>

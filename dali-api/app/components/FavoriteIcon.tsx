@@ -34,7 +34,7 @@ export function FavoriteIcon({
   size?: "sm" | "lg" | "rail";
 }) {
   const lg = size === "lg";
-  const glyph = `${lg ? "h-6 w-6" : size === "rail" ? "h-[18px] w-[18px]" : "h-4 w-4"} ${glyphClassName}`;
+  const glyph = `${lg ? "size-icon-xl" : size === "rail" ? "size-icon-lg" : "size-icon"} ${glyphClassName}`;
   const slot = `flex flex-shrink-0 items-center justify-center leading-none ${
     lg ? "h-7 w-7" : "h-5 w-5"
   }`;

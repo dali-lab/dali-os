@@ -110,7 +110,7 @@ export function InfraPage({
 
   const ext = (href: string, label: string) => (
     <a key={label} href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "md")}>
-      {label} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+      {label} <ExternalLink className="size-icon-sm" aria-hidden />
     </a>
   );
 
@@ -126,7 +126,7 @@ export function InfraPage({
           {neonUrl && ext(neonUrl, "Open in Neon")}
           {core && (
             <button type="button" aria-label="Infrastructure settings" className={chrome.iconBtn} onClick={() => setDialog("config")}>
-              <Settings className="h-4 w-4" />
+              <Settings className="size-icon" />
             </button>
           )}
         </div>

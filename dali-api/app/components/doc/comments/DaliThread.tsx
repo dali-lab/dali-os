@@ -129,12 +129,12 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
               trigger={<IconButton label="More actions" icon={MoreHorizontal} iconClassName="size-4" />}
             >
               {canEdit && (
-                <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} onSelect={() => setEditing(true)}>
+                <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => setEditing(true)}>
                   Edit
                 </Menu.Item>
               )}
               {canDelete && (
-                <Menu.Item destructive icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={() => void remove()}>
+                <Menu.Item destructive icon={<Trash2 className="size-icon-sm" />} onSelect={() => void remove()}>
                   Delete
                 </Menu.Item>
               )}

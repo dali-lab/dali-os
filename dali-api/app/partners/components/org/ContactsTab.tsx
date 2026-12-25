@@ -34,11 +34,11 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
         {!org.isIndividual && canEdit && (
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => setAddingContact((v) => !v)} className={buttonClasses("secondary", "sm")}>
-              <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+              <Plus className="size-icon-sm" aria-hidden />
               Add existing contact
             </button>
             <button type="button" onClick={() => setInviting((v) => !v)} className={buttonClasses("secondary", "sm")}>
-              <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+              <Plus className="size-icon-sm" aria-hidden />
               Invite member
             </button>
           </div>
@@ -248,7 +248,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 key={inv.id}
                 className="flex items-center gap-3 border-b border-border py-3 last:border-0"
               >
-                <Mail className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
+                <Mail className="size-icon flex-shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-sm text-foreground">{inv.email}</span>

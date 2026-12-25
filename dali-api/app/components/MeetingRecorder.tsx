@@ -110,7 +110,7 @@ function LivePopoverBody({ rec }: { rec: UseMeetingRecording }) {
           onClick={() => void rec.stop()}
           className={buttonClasses("secondary")}
         >
-          <Square className="h-3 w-3 fill-current" /> Stop
+          <Square className="size-icon-sm fill-current" /> Stop
         </button>
       )}
     </div>

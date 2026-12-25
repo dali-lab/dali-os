@@ -40,7 +40,7 @@ export function LabTab({
   if (!lab) {
     return (
       <div className="py-4">
-        <FlaskConical className="h-7 w-7 text-os-muted" aria-hidden />
+        <FlaskConical className="size-icon-xl text-os-muted" aria-hidden />
         <h4 className="mt-3 font-medium">Add a hands-on lab</h4>
         <p className="mt-1 text-sm text-muted-foreground">Pick the kind of work learners do. Each lab can use automatic checks, self-checks or mentor review.</p>
         <ul className="mt-5 space-y-2">
@@ -59,7 +59,7 @@ export function LabTab({
                 }}
                 className="flex w-full items-start gap-3 rounded-os-item border border-border p-4 text-left transition-colors hover:border-os-container-hi hover:bg-os-hover"
               >
-                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-os-accent-ink" aria-hidden />
+                <Icon className="mt-0.5 size-icon-lg shrink-0 text-os-accent-ink" aria-hidden />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-foreground">{title}</span>
                   <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{description}</span>
@@ -90,7 +90,7 @@ export function LabTab({
     <div className="space-y-5">
       <div>
         <p className="flex items-center gap-1.5 text-xs text-os-muted">
-          <Code className="h-3.5 w-3.5" aria-hidden />
+          <Code className="size-icon-sm" aria-hidden />
           Code lab
         </p>
         <h4 className="mt-1 font-semibold">{lab.title || "Untitled lab"}</h4>
@@ -103,18 +103,18 @@ export function LabTab({
 
       <div className="grid gap-2">
         <button type="button" onClick={() => setEditing(true)} className={buttonClasses("primary", "md", "w-full")}>
-          <Maximize2 className="h-4 w-4" aria-hidden />
+          <Maximize2 className="size-icon" aria-hidden />
           Open lab editor
         </button>
         <button type="button" onClick={() => setTesting(true)} className={buttonClasses("secondary", "md", "w-full")}>
-          <Play className="h-4 w-4" aria-hidden />
+          <Play className="size-icon" aria-hidden />
           Try as a learner
         </button>
       </div>
 
       <section>
         <h4 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <FolderTree className="h-3.5 w-3.5" aria-hidden />
+          <FolderTree className="size-icon-sm" aria-hidden />
           Starter files
         </h4>
         <ul className="mt-2 space-y-1 font-mono text-xs text-foreground/85">
@@ -129,7 +129,7 @@ export function LabTab({
 
       <section className="border-t border-border pt-5">
         <button type="button" onClick={() => void removeLab()} className={buttonClasses("ghost", "md")}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          <Trash2 className="size-icon-sm" aria-hidden />
           Remove lab
         </button>
       </section>
@@ -141,7 +141,7 @@ export function LabTab({
         onClose={() => setEditing(false)}
         actions={
           <button type="button" onClick={() => setTesting(true)} className={buttonClasses("primary")}>
-            <Play className="h-3.5 w-3.5" aria-hidden />
+            <Play className="size-icon-sm" aria-hidden />
             Try as a learner
           </button>
         }

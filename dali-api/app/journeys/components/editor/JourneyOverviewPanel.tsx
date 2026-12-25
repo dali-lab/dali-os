@@ -68,13 +68,13 @@ export function JourneyOverviewPanel({
         <section className="mt-6 border-t border-border pt-5">
           {issues.length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-os-green">
-              <CheckCircle2 className="h-4 w-4" aria-hidden />
+              <CheckCircle2 className="size-icon" aria-hidden />
               No issues. Ready to publish.
             </p>
           ) : (
             <>
               <h3 className="flex items-center gap-2 text-sm font-medium text-os-amber">
-                <AlertTriangle className="h-4 w-4" aria-hidden />
+                <AlertTriangle className="size-icon" aria-hidden />
                 {issues.length} {issues.length === 1 ? "issue" : "issues"} to fix before publishing
               </h3>
               <ul className="-mx-3 mt-2 space-y-0.5">
@@ -111,7 +111,7 @@ export function JourneyOverviewPanel({
           {isOwner ? (
             <>
               <button type="button" onClick={onDelete} className={buttonClasses("ghost", "md")}>
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                <Trash2 className="size-icon-sm" aria-hidden />
                 Delete journey
               </button>
               {isPublished && (

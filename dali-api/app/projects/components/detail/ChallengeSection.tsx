@@ -15,9 +15,9 @@ function ChallengeDomain({ domainName, scope }: { domainName: string; scope: str
         className="flex w-full items-center gap-1.5 text-left text-base font-semibold text-foreground transition-colors hover:text-os-accent-ink"
       >
         {open ? (
-          <ChevronDown className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+          <ChevronDown className="size-icon flex-shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+          <ChevronRight className="size-icon flex-shrink-0 text-muted-foreground" />
         )}
         {domainName}
       </button>

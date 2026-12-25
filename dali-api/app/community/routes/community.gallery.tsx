@@ -260,7 +260,7 @@ export default function CommunityGallery() {
             <div ref={sentinel} aria-hidden />
             {loading && (
               <div className="flex justify-center py-6 text-muted-foreground">
-                <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading more" />
+                <Loader2 className="size-icon-lg animate-spin" aria-label="Loading more" />
               </div>
             )}
             {!more.nextCursor && !filtered && view === "feed" && (
@@ -434,7 +434,7 @@ function NewPostsPill({ newestAt, enabled }: { newestAt: string | null; enabled:
           }}
           className="pointer-events-auto animate-gallery-pill shadow-[0_16px_40px_var(--color-os-shadow)]"
         >
-          <ArrowUp className="h-4 w-4" aria-hidden />
+          <ArrowUp className="size-icon" aria-hidden />
           {count === 1 ? "1 new post" : `${count} new posts`}
         </Button>
       )}

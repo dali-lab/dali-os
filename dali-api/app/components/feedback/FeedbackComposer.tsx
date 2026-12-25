@@ -208,8 +208,8 @@ export function useFeedbackComposer({
               <Button variant="ghost" onClick={reset} disabled={posting}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={posting || !body.trim()}>
-                {posting ? "Posting" : "Post"}
+              <Button pending={posting} type="submit" disabled={posting || !body.trim()}>
+                Post
               </Button>
             </div>
           </div>

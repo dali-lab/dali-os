@@ -52,11 +52,11 @@ import { useToast } from "~/components/ui/toast";
 type ProjectDriveTypeFilter = Extract<DriveTypeFilter, "all" | "doc" | "notebook" | "whiteboard" | "slides" | "file">;
 const PROJECT_TYPE_FILTERS: { value: ProjectDriveTypeFilter; label: string; icon?: ReactNode }[] = [
   { value: "all", label: "All types" },
-  { value: "doc", label: "Documents", icon: <FileText className="w-3.5 h-3.5" /> },
-  { value: "notebook", label: "Notebooks", icon: <NotebookPen className="w-3.5 h-3.5" /> },
-  { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="w-3.5 h-3.5" /> },
-  { value: "slides", label: "Slide decks", icon: <Presentation className="w-3.5 h-3.5" /> },
-  { value: "file", label: "Files", icon: <Paperclip className="w-3.5 h-3.5" /> },
+  { value: "doc", label: "Documents", icon: <FileText className="size-icon-sm" /> },
+  { value: "notebook", label: "Notebooks", icon: <NotebookPen className="size-icon-sm" /> },
+  { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="size-icon-sm" /> },
+  { value: "slides", label: "Slide decks", icon: <Presentation className="size-icon-sm" /> },
+  { value: "file", label: "Files", icon: <Paperclip className="size-icon-sm" /> },
 ];
 // Ids of a folder plus everything under it — a folder can't be moved into its
 // own subtree, so these are disabled in the move picker.
@@ -431,8 +431,8 @@ export function ProjectDriveTab({
       title="You don't have edit access to this project"
       className={cn(DRIVE_TOOLBAR_BTN, "cursor-not-allowed opacity-40")}
     >
-      <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} /> New
-      <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+      <Plus className="size-icon-lg" /> New
+      <ChevronDown className="size-icon-sm opacity-80" />
     </button>
   ) : (
     <Menu
@@ -444,19 +444,19 @@ export function ProjectDriveTab({
           data-testid={`drive-new-menu-${scopeId}`}
           className={DRIVE_TOOLBAR_BTN}
         >
-          <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} /> New
-          <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+          <Plus className="size-icon-lg" /> New
+          <ChevronDown className="size-icon-sm opacity-80" />
         </button>
       }
     >
-      <Menu.Item icon={<FileText className="w-3.5 h-3.5" />} onSelect={() => void createDoc()}>
+      <Menu.Item icon={<FileText className="size-icon-sm" />} onSelect={() => void createDoc()}>
         <span data-testid={`drive-new-doc-${scopeId}`}>New document</span>
       </Menu.Item>
-      <Menu.Item icon={<FolderPlus className="w-3.5 h-3.5" />} onSelect={() => void createFolder()}>
+      <Menu.Item icon={<FolderPlus className="size-icon-sm" />} onSelect={() => void createFolder()}>
         <span data-testid={`drive-new-folder-${scopeId}`}>New folder</span>
       </Menu.Item>
       <Menu.Separator />
-      <Menu.Item icon={<Upload className="w-3.5 h-3.5" />} disabled={uploading} onSelect={() => inputRef.current?.click()}>
+      <Menu.Item icon={<Upload className="size-icon-sm" />} disabled={uploading} onSelect={() => inputRef.current?.click()}>
         <span data-testid={`drive-new-upload-${scopeId}`}>{uploading ? "Uploading…" : "Upload files"}</span>
       </Menu.Item>
     </Menu>

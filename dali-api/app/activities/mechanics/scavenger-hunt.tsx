@@ -11,7 +11,7 @@ import { useFetcher } from "react-router";
 import { CheckCircle2, Circle, ExternalLink, Lightbulb, Lock, Plus, Sparkles, Trash2, Trophy, Users } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 import { DEFAULT_HINT_POLICY } from "~/lib/activities";
 import type {
@@ -121,13 +121,13 @@ function Surface({
             disabled={!active}
             className="flex-1"
           />
-          <button
+          <Button pending={busy}
             type="submit"
             disabled={busy || !code.trim() || !active}
-            className={buttonClasses("primary")}
+            
           >
-            {busy ? "Checking…" : "Submit"}
-          </button>
+            Submit
+          </Button>
         </fetcher.Form>
         {fetcher.data?.message &&
           (fetcher.data.ok ? (
@@ -141,7 +141,7 @@ function Surface({
       <section className="rounded-xl border border-border bg-card p-5">
         {p.team && (
           <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-muted-foreground">
-            <Users className="h-3.5 w-3.5 shrink-0 text-accent-coral" />
+            <Users className="size-icon-sm shrink-0 text-accent-coral" />
             <span>
               You're hunting with{" "}
               <span className="font-medium text-foreground">{p.team.name}</span>
@@ -167,7 +167,7 @@ function Surface({
           </h2>
           {p.complete ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-accent-coral/10 px-2.5 py-1 text-xs font-medium text-accent-coral">
-              <CheckCircle2 className="h-3.5 w-3.5" /> All found!
+              <CheckCircle2 className="size-icon-sm" /> All found!
             </span>
           ) : (
             <span className="text-sm text-muted-foreground">
@@ -197,7 +197,7 @@ function Surface({
             rel="noreferrer"
             className="mt-3 inline-flex items-center gap-1.5 text-sm text-accent-coral hover:underline"
           >
-            <ExternalLink className="h-3.5 w-3.5" /> Open the instructions
+            <ExternalLink className="size-icon-sm" /> Open the instructions
           </a>
         )}
       </section>
@@ -206,7 +206,7 @@ function Surface({
       {board && board.rows.length > 0 && (
         <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Trophy className="h-4 w-4 text-accent-coral" />{" "}
+            <Trophy className="size-icon text-accent-coral" />{" "}
             {board.mode === "team" ? "Team leaderboard" : "Leaderboard"}
           </h2>
           <ol className="flex flex-col divide-y divide-border">
@@ -339,9 +339,9 @@ function ClueRow({
       <div className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 items-start gap-2">
           {clue.found ? (
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-coral" />
+            <CheckCircle2 className="mt-0.5 size-icon-sm shrink-0 text-accent-coral" />
           ) : (
-            <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <Circle className="mt-0.5 size-icon-sm shrink-0 text-muted-foreground" />
           )}
           <span
             className={cn(
@@ -367,7 +367,7 @@ function ClueRow({
             onClick={() => onUse(unlocked)}
             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent-ink/10 px-2 py-0.5 text-xs font-medium text-os-accent-ink hover:bg-os-accent-ink/20"
           >
-            <Sparkles className="h-3 w-3" aria-hidden /> Code unlocked
+            <Sparkles className="size-icon-sm" aria-hidden /> Code unlocked
           </button>
         ) : text ? (
           <button
@@ -379,7 +379,7 @@ function ClueRow({
           </button>
         ) : clue.unlocksAt != null ? (
           <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-            <Lock className="h-3 w-3" /> Unlocks {formatUnlock(clue.unlocksAt)}
+            <Lock className="size-icon-sm" /> Unlocks {formatUnlock(clue.unlocksAt)}
           </span>
         ) : clue.cost != null ? (
           <fetcher.Form method="post" action={submitAction} className="shrink-0">
@@ -396,7 +396,7 @@ function ClueRow({
       </div>
       {!clue.found && open && text && (
         <p className="mt-1 ml-5 flex items-start gap-1.5 text-muted-foreground">
-          <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-coral" />
+          <Lightbulb className="mt-0.5 size-icon-sm shrink-0 text-accent-coral" />
           {text}
         </p>
       )}
@@ -472,7 +472,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
       {/* Hint policy — configurable per activity */}
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-popover p-4">
         <div className="flex items-center gap-2">
-          <Lightbulb className="h-4 w-4 text-accent-coral" />
+          <Lightbulb className="size-icon text-accent-coral" />
           <h3 className="text-sm font-semibold text-foreground">Hints</h3>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -526,7 +526,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
             Codes ({cfg.codes.length})
           </h3>
           <button type="button" onClick={addCode} className={buttonClasses("secondary")}>
-            <Plus className="h-3.5 w-3.5" /> Add code
+            <Plus className="size-icon-sm" /> Add code
           </button>
         </div>
         {cfg.codes.length === 0 ? (
@@ -572,7 +572,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
                     aria-label="Remove code"
                     className={buttonClasses("ghost")}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="size-icon-sm" />
                   </button>
                 </div>
                 <Field label="Shows on">

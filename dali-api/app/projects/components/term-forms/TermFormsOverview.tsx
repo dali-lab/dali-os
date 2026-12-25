@@ -89,7 +89,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
                     row.state === "closed" ? "border-os-green bg-os-green/15 text-os-green" : "border-os-accent-ink text-os-accent-ink",
                   )}
                 >
-                  {row.state === "closed" ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}
+                  {row.state === "closed" ? <Check className="size-icon-sm" aria-hidden /> : i + 1}
                 </span>
                 <Link to={termFormHref(row.slot, row.term?.id)} className="min-w-0">
                   <div className="truncate text-sm font-semibold text-foreground">{TERM_SLOT_CONFIG[row.slot].label}</div>

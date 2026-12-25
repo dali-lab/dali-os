@@ -41,7 +41,7 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
             <button type="button" aria-label={`EMS status: ${label}`} className="inline-flex items-center">
               <Pill dot={tone}>
                 {label}
-                <ChevronDown className="h-3 w-3" aria-hidden />
+                <ChevronDown className="size-icon-sm" aria-hidden />
               </Pill>
             </button>
           }

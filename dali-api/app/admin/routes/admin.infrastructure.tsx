@@ -101,7 +101,7 @@ export default function AdminInfrastructure() {
             disabled={busy}
             onClick={() => run({ intent: "refresh" }, "The check finished", { endpoint: "/api/infra/registry" })}
           >
-            <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden />
+            <RefreshCw className={busy ? "size-icon animate-spin" : "size-icon"} aria-hidden />
             Check now
           </Button>
         }

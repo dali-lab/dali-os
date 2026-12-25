@@ -63,7 +63,7 @@ export function GalleryPostButton({
 }) {
   return (
     <Button onClick={onClick} className={className}>
-      <Plus className="h-4 w-4" aria-hidden />
+      <Plus className="size-icon" aria-hidden />
       {label}
     </Button>
   );

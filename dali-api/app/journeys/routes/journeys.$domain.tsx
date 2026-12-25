@@ -151,7 +151,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
           </div>
           {waitingReviews !== null && (
             <Link to={`${JOURNEYS_HOME}/reviews`} className={buttonClasses("secondary")}>
-              <Inbox className="h-3.5 w-3.5" aria-hidden />
+              <Inbox className="size-icon-sm" aria-hidden />
               Reviews
               {waitingReviews > 0 && (
                 <span className="grid h-5 min-w-5 place-items-center rounded-full bg-os-accent px-1.5 text-xs font-bold text-os-on-accent">
@@ -233,7 +233,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
               className="flex w-full items-center gap-4 rounded-os-card border border-dashed border-border px-5 py-4 text-left transition-colors hover:border-os-container-hi hover:bg-os-hover disabled:opacity-60"
             >
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-foreground">
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus className="size-icon" aria-hidden />
               </span>
               <span className="min-w-0">
                 <span className="block font-medium text-foreground">New {domain.name} journey</span>

@@ -60,7 +60,7 @@ function DomainRow({
           className="flex min-w-0 items-center gap-2 text-left font-semibold text-foreground"
         >
           <ChevronRight
-            className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")}
+            className={cn("size-icon-sm shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")}
             aria-hidden
           />
           <span className="truncate">{row.name}</span>
@@ -187,7 +187,7 @@ export function PlanningTable({
                 className="flex w-full items-center gap-2 px-5 py-3 text-left text-sm text-muted-foreground hover:bg-os-card-hover"
               >
                 <ChevronRight
-                  className={cn("h-3.5 w-3.5 shrink-0 transition-transform", emptyOpen && "rotate-90")}
+                  className={cn("size-icon-sm shrink-0 transition-transform", emptyOpen && "rotate-90")}
                   aria-hidden
                 />
                 <span className="font-medium text-foreground">No spots or people</span>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
 import { RotateCcw, Wallet } from "lucide-react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -44,7 +44,7 @@ export function WalletSettingsBlock({
       <div className="flex flex-col gap-5 rounded-os-card bg-card p-5 sm:flex-row sm:items-center sm:justify-between border border-border">
         <div className="flex items-center gap-4">
           <SettingsIconTile accent>
-            <Wallet className="h-5 w-5" />
+            <Wallet className="size-icon-lg" />
           </SettingsIconTile>
           <div>
             <p className="font-semibold text-foreground">DALI membership pass</p>
@@ -63,14 +63,13 @@ export function WalletSettingsBlock({
               </a>
             )}
             {wallet.google && (
-              <button
-                type="button"
-                className={buttonClasses("secondary")}
+              <Button
+                variant="secondary"
                 onClick={() => void addToGoogle()}
-                disabled={googleBusy}
+                pending={googleBusy}
               >
-                {googleBusy ? "Opening…" : "Add to Google Wallet"}
-              </button>
+                Add to Google Wallet
+              </Button>
             )}
           </div>
         )}
@@ -92,7 +91,7 @@ export function WalletSettingsBlock({
         >
           <input type="hidden" name="intent" value="revoke-wallet-pass" />
           <button type="submit" disabled={revoking} className={settingsDangerBtn}>
-            <RotateCcw className="h-4 w-4" aria-hidden /> {revoking ? "Resetting…" : "Reset pass"}
+            <RotateCcw className="size-icon" aria-hidden /> {revoking ? "Resetting…" : "Reset pass"}
           </button>
         </revokeFetcher.Form>
       </div>

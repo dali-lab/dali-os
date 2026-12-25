@@ -89,7 +89,7 @@ export function BannerContent({
             }
           >
             {banner.ctaLabel}
-            <ArrowUpRight className="h-4 w-4" />
+            <ArrowUpRight className="size-icon" />
           </a>
         </div>
       )}
@@ -101,7 +101,7 @@ export function BannerContent({
       <img src={banner.mediaUrl} alt={banner.headline || banner.name} className={cn("h-full w-full object-cover", aspect)} />
     ) : (
       <div className={cn("flex h-full w-full flex-col items-center justify-center gap-2 bg-os-well text-sm text-os-muted", aspect)}>
-        <ImageIcon className="h-6 w-6" />
+        <ImageIcon className="size-icon-xl" />
         Add an image
       </div>
     );
@@ -224,7 +224,7 @@ export function BannerOverlay({
         aria-label="Close banner"
         className="absolute right-4 top-4 z-[1] flex h-9 w-9 items-center justify-center rounded-full bg-[var(--os-on-art-chip)] text-[var(--os-on-art-ink)] transition-colors hover:bg-[var(--os-on-art-chip-hover)]"
       >
-        <X className="h-4 w-4" />
+        <X className="size-icon" />
       </button>
       {preview && (
         <span className="absolute left-4 top-4 z-[1] rounded-full bg-[var(--os-on-art-chip)] px-3 py-1 text-xs font-semibold text-[var(--os-on-art-ink)]">

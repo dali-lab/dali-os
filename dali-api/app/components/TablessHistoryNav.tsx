@@ -160,7 +160,7 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
         className={navBtn(true)}
       >
         <RotateCw
-          className={`h-4 w-4 ${revalidator.state === "loading" ? "motion-safe:animate-spin" : ""}`}
+          className={`size-icon ${revalidator.state === "loading" ? "motion-safe:animate-spin" : ""}`}
         />
       </button>
       <button
@@ -184,7 +184,7 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
         aria-label="Back"
         className={navBtn(canBack)}
       >
-        <ChevronLeft className="h-5 w-5" />
+        <ChevronLeft className="size-icon-lg" />
       </button>
       <button
         type="button"
@@ -207,7 +207,7 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
         aria-label="Forward"
         className={navBtn(canFwd)}
       >
-        <ChevronRight className="h-5 w-5" />
+        <ChevronRight className="size-icon-lg" />
       </button>
 
       {historyMenu && entries.length > 0 && (

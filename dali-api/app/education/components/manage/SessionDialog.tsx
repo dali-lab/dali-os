@@ -116,7 +116,7 @@ export function SessionDialog({
         {isNew && (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-start gap-2">
-              <Repeat className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <Repeat className="mt-2 size-icon shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
                 <RepeatField
                   value={repeat}

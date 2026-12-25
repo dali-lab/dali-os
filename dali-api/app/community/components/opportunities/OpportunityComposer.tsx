@@ -225,8 +225,8 @@ export function OpportunityComposer({
           <Button variant="ghost" onClick={onClose} disabled={posting}>
             Cancel
           </Button>
-          <Button type="submit" disabled={posting || !ready}>
-            {posting ? "Posting" : "Post"}
+          <Button type="submit" pending={posting} disabled={!ready}>
+            Post
           </Button>
         </div>
       </form>

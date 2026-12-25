@@ -155,7 +155,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             trigger={
               <>
                 <StatusChipLabel status={status} />
-                {canEdit && <ChevronDown className="h-3 w-3 text-muted-foreground" aria-hidden />}
+                {canEdit && <ChevronDown className="size-icon-sm text-muted-foreground" aria-hidden />}
               </>
             }
             onChange={(next) => {
@@ -399,7 +399,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               if (ok && (await save(`/api/tasks/${id}`, "DELETE"))) onClose();
             }}
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            <Trash2 className="size-icon-sm" aria-hidden />
             Delete task
           </Button>
         </div>

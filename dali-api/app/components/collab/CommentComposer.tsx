@@ -158,7 +158,7 @@ export function CommentComposer({
           aria-label="Mention someone"
           className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
         >
-          <AtSign className="h-[18px] w-[18px]" aria-hidden />
+          <AtSign className="size-icon-lg" aria-hidden />
         </button>
         <button
           type="submit"
@@ -166,7 +166,7 @@ export function CommentComposer({
           aria-label={submitLabel}
           className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background transition-colors disabled:bg-muted disabled:text-muted-foreground"
         >
-          <ArrowUp className="h-4 w-4" aria-hidden />
+          <ArrowUp className="size-icon" aria-hidden />
         </button>
       </div>
     </form>

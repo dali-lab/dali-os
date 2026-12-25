@@ -130,7 +130,7 @@ export function StudioLabView({
         title={ready ? undefined : "Finish the automatic checks and self-checks first"}
         className={buttonClasses("primary")}
       >
-        <Send className="h-3.5 w-3.5" aria-hidden />
+        <Send className="size-icon-sm" aria-hidden />
         {status === "changes-requested" ? "Resubmit for review" : "Submit for review"}
       </button>
     );
@@ -144,7 +144,7 @@ export function StudioLabView({
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-3">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" onClick={onExit} className={buttonClasses("ghost")}>
-            <ArrowLeft className="h-4 w-4" aria-hidden />
+            <ArrowLeft className="size-icon" aria-hidden />
             {exitLabel}
           </button>
           <span className="h-5 w-px bg-muted" aria-hidden />
@@ -166,7 +166,7 @@ export function StudioLabView({
           {extraAction}
           {!locked && !isCompleted && (
             <button type="button" onClick={handleReset} disabled={busy} className={buttonClasses("ghost")}>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              <RotateCcw className="size-icon-sm" aria-hidden />
               Reset
             </button>
           )}
@@ -212,7 +212,7 @@ export function StudioLabView({
                   ))}
                 </div>
                 <button type="button" onClick={() => setPanel("checks")} className={buttonClasses("secondary", "md", "mt-6")}>
-                  <ListChecks className="h-3.5 w-3.5" aria-hidden />
+                  <ListChecks className="size-icon-sm" aria-hidden />
                   See what's checked
                 </button>
               </div>

@@ -23,7 +23,7 @@ export function ConnectedAppsSettingsBlock({ grants }: { grants: GrantRowDTO[] }
       {grants.map((g) => (
         <li key={g.id} className="flex items-start gap-4 px-6 py-4">
           <SettingsIconTile accent>
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="size-icon" />
           </SettingsIconTile>
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-foreground">{g.clientName}</p>

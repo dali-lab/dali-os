@@ -43,7 +43,7 @@ export function TermPicker({ slot, selected, picker }: { slot: TermFormSlot; sel
         <button type="button" className={triggerClass}>
           {selected ? `For ${termLabel(selected.code)}` : "Pick a term"}
           <ChevronDown
-            className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "rotate-180" : ""}`}
+            className={`size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open  ${open ? "rotate-180" : ""}`}
             aria-hidden
           />
         </button>

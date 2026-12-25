@@ -61,13 +61,13 @@ export function Breadcrumb({
             currentScope ? "text-muted-foreground hover:text-foreground" : "font-medium text-foreground"
           }`}
         >
-          <HardDrive className="w-4 h-4 text-os-accent-ink" />
+          <HardDrive className="size-icon text-os-accent-ink" />
           Drive
         </button>
       )}
       {parentCrumb && (
         <>
-          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          <ChevronRight className="size-icon-sm text-muted-foreground shrink-0" />
           <button
             type="button"
             data-testid="drive-crumb-parent"
@@ -99,7 +99,7 @@ export function Breadcrumb({
       )}
       {collapse && (
         <>
-          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          <ChevronRight className="size-icon-sm text-muted-foreground shrink-0" />
           <Menu
             align="left"
             ariaLabel="Hidden path segments"
@@ -110,7 +110,7 @@ export function Breadcrumb({
                 className="rounded-md px-1 py-0.5 text-muted-foreground hover:bg-muted/50"
                 onClick={(e) => e.stopPropagation()}
               >
-                <MoreHorizontal className="w-4 h-4" />
+                <MoreHorizontal className="size-icon" />
               </button>
             }
           >
@@ -166,7 +166,7 @@ export function Crumb({
   });
   return (
     <>
-      {!first && <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
+      {!first && <ChevronRight className="size-icon-sm text-muted-foreground shrink-0" />}
       <button
         type="button"
         ref={drop.setNodeRef}

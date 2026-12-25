@@ -24,7 +24,7 @@ export default function ReferDone() {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-5 px-6 py-16 text-center">
       <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-foreground">
-        <Check className="h-7 w-7" />
+        <Check className="size-icon-xl" />
       </div>
       <PageTitle>Referral in</PageTitle>
       <p className="max-w-md text-sm text-muted-foreground">

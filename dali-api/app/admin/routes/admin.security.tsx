@@ -155,7 +155,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
 
   return (
     <li className="flex items-start gap-4 border-t border-border px-6 py-4 first:border-t-0">
-      {!isBlock && <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-hidden />}
+      {!isBlock && <ShieldCheck className="mt-0.5 size-icon shrink-0 text-os-green" aria-hidden />}
       <div className="min-w-0 flex-1">
         <p className="break-all font-mono text-sm text-foreground">{rule.cidr}</p>
         <p className="mt-0.5 text-sm text-muted-foreground">
@@ -175,7 +175,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
             aria-label={`Activity from ${address}`}
             className={iconBtn}
           >
-            <History className="h-4 w-4" />
+            <History className="size-icon" />
           </Link>
         </Tooltip>
         {canEdit && (
@@ -187,7 +187,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
               aria-label={removeLabel}
               className={cn(iconBtn, "disabled:opacity-50")}
             >
-              <X className="h-4 w-4" />
+              <X className="size-icon" />
             </button>
           </Tooltip>
         )}
@@ -280,7 +280,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
           <div className="flex gap-2">
             {cidrInput}
             <button type="submit" disabled={busy} className={cn(buttonClasses("secondary"), "disabled:opacity-50")}>
-              <Plus className="h-4 w-4" /> Trust
+              <Plus className="size-icon" /> Trust
             </button>
           </div>
         </>

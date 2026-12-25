@@ -59,13 +59,13 @@ export function TopBarAccountMenu({
       {items.map((item) => (
         <Menu.Item
           key={item.url}
-          icon={<item.icon className="h-4 w-4" />}
+          icon={<item.icon className="size-icon" />}
           onSelect={() => onOpen({ url: item.url, label: item.label })}
         >
           {item.label}
         </Menu.Item>
       ))}
-      <Menu.Item icon={<LogOut className="h-4 w-4" />} onSelect={submitLogout}>
+      <Menu.Item icon={<LogOut className="size-icon" />} onSelect={submitLogout}>
         Log out
       </Menu.Item>
     </Menu>

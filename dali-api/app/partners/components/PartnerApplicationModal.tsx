@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 // Partner application record modal — follows TaskModal's conventions (record
 // mode with a pencil to edit, useDialog guarded close) but wide, with the
 // detail pages' tab row over the content and the editable properties in a
@@ -284,7 +285,7 @@ export function PartnerApplicationModal({
                   <ProjectIcon iconEmoji={detail.application.iconEmoji} size="lg" />
                 )}
                 <h2 id="partner-application-modal-title" className="os-modal-title min-w-0 flex-1 break-words">
-                  {detail?.application.title ?? "Loading…"}
+                  {detail?.application.title ?? "Application"}
                 </h2>
               </div>
             )}
@@ -306,7 +307,7 @@ export function PartnerApplicationModal({
                 {projectId && (
                   <Tooltip content="Open project">
                     <Link to={`/projects/${projectId}`} className="os-icon-btn" aria-label="Open project">
-                      <FolderKanban className="h-4 w-4" aria-hidden />
+                      <FolderKanban className="size-icon" aria-hidden />
                     </Link>
                   </Tooltip>
                 )}
@@ -316,7 +317,7 @@ export function PartnerApplicationModal({
                     className="os-icon-btn"
                     aria-label="Open full page"
                   >
-                    <Maximize2 className="h-4 w-4" aria-hidden />
+                    <Maximize2 className="size-icon" aria-hidden />
                   </Link>
                 </Tooltip>
               </>
@@ -331,7 +332,7 @@ export function PartnerApplicationModal({
                 className="os-icon-btn"
                 aria-label="Edit title"
               >
-                <Pencil className="h-4 w-4" aria-hidden />
+                <Pencil className="size-icon" aria-hidden />
               </button>
             )}
             {!isCreate && !editingTitle && canEdit && detail && !detail.application.resultingProjectId && (
@@ -345,7 +346,7 @@ export function PartnerApplicationModal({
               />
             )}
             <button type="button" onClick={() => void guardedClose()} className="os-icon-btn" aria-label="Close">
-              <X className="h-5 w-5" aria-hidden />
+              <X className="size-icon-lg" aria-hidden />
             </button>
           </div>
         </div>
@@ -432,7 +433,7 @@ export function PartnerApplicationModal({
           ) : loadError ? (
             <p className="text-sm text-destructive">{loadError}</p>
           ) : !detail ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <SkeletonText lines={6} label="Loading application" />
           ) : (
             <>
             <PageTabRow
@@ -551,12 +552,12 @@ export function PartnerApplicationModal({
                 <button type="button" onClick={() => void guardedClose()} className={buttonClasses("ghost")}>
                   Cancel
                 </button>
-                <Button
+                <Button pending={creating}
                   variant="primary"
                   onClick={() => void submitCreate()}
                   disabled={!newTitle.trim() || !contactEmail.trim() || creating}
                 >
-                  {creating ? "Creating…" : "Create"}
+                  Create
                 </Button>
               </div>
             ) : (

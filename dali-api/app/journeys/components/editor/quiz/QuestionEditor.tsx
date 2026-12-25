@@ -96,7 +96,7 @@ export function QuestionEditor({
             onClick={() => onChange({ ...question, options: [...question.options, { id: createId("opt"), text: "" }] })}
             className={buttonClasses("ghost", "md", "mt-3")}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add option
           </button>
         </section>
@@ -136,7 +136,7 @@ export function QuestionEditor({
             onClick={() => onChange({ ...question, acceptedAnswers: [...question.acceptedAnswers, ""] })}
             className={buttonClasses("ghost", "md", "mt-3")}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add accepted answer
           </button>
         </section>

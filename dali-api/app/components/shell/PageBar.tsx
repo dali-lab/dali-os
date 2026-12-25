@@ -21,7 +21,7 @@ import { RecordingPill } from '~/components/meeting-recorder/RecordingPill'
 import { useIsMobile } from '~/hooks/useIsMobile'
 
 export const PAGE_BAR_BUTTON =
-  'flex h-os-pagebar-btn w-os-pagebar-btn shrink-0 items-center justify-center rounded-lg text-muted-foreground touch:min-h-[40px] touch:min-w-[40px] transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.94] disabled:opacity-40'
+  'flex h-os-pagebar-btn w-os-pagebar-btn shrink-0 items-center justify-center rounded-lg text-muted-foreground touch:min-h-[40px] touch:min-w-[40px] transition-[background-color,color,transform] hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.98] disabled:opacity-40'
 
 export type PageStar = {
   favorited: boolean
@@ -142,7 +142,7 @@ export function PageBar({
               aria-pressed={star.favorited}
               className={cn(PAGE_BAR_BUTTON, 'max-md:hidden', star.favorited && 'text-os-accent-ink')}
             >
-              <Star className={cn('h-[18px] w-[18px]', star.favorited && 'fill-current')} />
+              <Star className={cn('size-icon-lg', star.favorited && 'fill-current')} />
             </button>
           </Tooltip>
         </div>
@@ -151,19 +151,19 @@ export function PageBar({
             <>
               {narrow && star.canToggle && (
                 <Menu.Item
-                  icon={<Star className={cn('h-3.5 w-3.5', star.favorited && 'fill-current')} />}
+                  icon={<Star className={cn('size-icon-sm', star.favorited && 'fill-current')} />}
                   onSelect={() => void star.toggle()}
                 >
                   {star.favorited ? 'Remove from favorites' : 'Add to favorites'}
                 </Menu.Item>
               )}
               {browserDesktop && (
-                <Menu.Item icon={<AppWindow className="h-3.5 w-3.5" />} onSelect={openInApp}>
+                <Menu.Item icon={<AppWindow className="size-icon-sm" />} onSelect={openInApp}>
                   Open in desktop app
                 </Menu.Item>
               )}
               <Menu.Item
-                icon={<LinkIcon className="h-3.5 w-3.5" />}
+                icon={<LinkIcon className="size-icon-sm" />}
                 shortcut={COPY_LINK_SHORTCUT}
                 onSelect={onCopyLink}
               >

@@ -147,7 +147,7 @@ export function GalleryEditor({
             >
               {it.image ? <img className="dali-cmp-piece__art" src={it.image} alt="" /> : <span className="dali-cmp-piece__art" />}
               <span className="dali-cmp-piece__edithint" aria-hidden>
-                <ImagePlus size={16} strokeWidth={1.5} />
+                <ImagePlus className="size-icon" />
               </span>
             </button>
             <button
@@ -165,7 +165,7 @@ export function GalleryEditor({
                 }
               }}
             >
-              <GripVertical size={14} strokeWidth={1.5} aria-hidden />
+              <GripVertical className="size-icon-sm" aria-hidden />
             </button>
             <input
               ref={(el) => {
@@ -196,9 +196,9 @@ export function GalleryEditor({
                 />
                 {tab === "upload" ? (
                   <div className="flex items-center gap-2">
-                    <Button variant="secondary" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                      <ImagePlus size={14} strokeWidth={1.5} aria-hidden />
-                      {uploading ? "Uploading" : it.image ? "Replace image" : "Upload image"}
+                    <Button variant="secondary" pending={uploading} onClick={() => fileRef.current?.click()}>
+                      <ImagePlus className="size-icon-sm" aria-hidden />
+                      {it.image ? "Replace image" : "Upload image"}
                     </Button>
                     {it.image && (
                       <Button variant="ghost" size="sm" onClick={() => setItem(i, { image: "" })}>
@@ -254,7 +254,7 @@ export function GalleryEditor({
           }}
         >
           <span className="dali-cmp-piece__art">
-            <Plus size={14} strokeWidth={1.5} aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add piece
           </span>
         </button>

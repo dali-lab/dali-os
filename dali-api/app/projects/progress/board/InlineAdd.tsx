@@ -21,7 +21,7 @@ export function InlineAdd({
         onClick={() => setOpen(true)}
         className="flex w-full items-center gap-1.5 rounded-os-item px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted/40 hover:text-foreground touch:min-h-[40px] touch:text-sm"
       >
-        <Plus className="h-3.5 w-3.5" aria-hidden />
+        <Plus className="size-icon-sm" aria-hidden />
         Add task
       </button>
     );

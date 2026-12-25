@@ -110,7 +110,7 @@ export function ScopeRow({ scope, focused, dragging, onOpen }: ScopeEntryProps) 
           {scope.scopeAudience}
         </span>
       ) : null}
-      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+      <ChevronRight className="size-icon-sm text-muted-foreground shrink-0" />
     </div>
   );
 }

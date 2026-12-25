@@ -66,14 +66,14 @@ function OptionRow<T extends string>({
         disabled={option.disabled}
         ref={rowRef}
         className={cn(
-          "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50",
+          "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,transform] motion-safe:active:scale-[0.98] disabled:opacity-50",
           active ? "bg-os-container" : "hover:bg-os-container",
         )}
         {...itemProps}
       >
         <Check
           className={cn(
-            "mt-0.5 h-3.5 w-3.5 shrink-0",
+            "mt-0.5 size-icon-sm shrink-0",
             selected ? "text-os-accent-ink" : "opacity-0",
           )}
         />
@@ -101,7 +101,7 @@ function ClearRow({ label, onClear }: { label: string; onClear: () => void }) {
         onClick={onClear}
         className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-os-container hover:text-foreground"
       >
-        <X className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <X className="size-icon-sm shrink-0" aria-hidden />
         {label}
       </button>
     </div>
@@ -365,7 +365,7 @@ export function MultiSelect<T extends string = string>({
                   : placeholder
                 : `${chosen.length} selected`}
             </span>
-            <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "rotate-180" : ""}`} />
+            <ChevronDown className={`size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open  ${open ? "rotate-180" : ""}`} />
           </>
         )}
       </button>
@@ -384,7 +384,7 @@ export function MultiSelect<T extends string = string>({
                   aria-label={`Remove ${o.label}`}
                   className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-os-grey transition-colors hover:bg-os-container hover:text-foreground", TOUCH_HIT_AREA)}
                 >
-                  <X className="h-3 w-3" aria-hidden />
+                  <X className="size-icon-sm" aria-hidden />
                 </button>
               </span>
             </li>

@@ -47,7 +47,7 @@ export function AddFieldRow<K extends string>({
           onClick={() => onAdd(f.key)}
           className={buttonClasses("secondary", "sm")}
         >
-          <Plus className="h-3 w-3 text-muted-foreground" aria-hidden />
+          <Plus className="size-icon-sm text-muted-foreground" aria-hidden />
           {f.label}
         </button>
       ))}
@@ -234,7 +234,7 @@ export function ChecklistField({
       </ul>
       {!disabled && (
         <div className="flex items-center gap-2">
-          <Plus className="h-3.5 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Plus className="size-icon shrink-0 text-muted-foreground" aria-hidden />
           <TextInput
             variant="bare"
             aria-label="Add checklist item"
@@ -439,7 +439,7 @@ export function ArchivedBanner({
 }) {
   return (
     <div role="status" className="flex items-start gap-3 rounded-lg border border-border bg-popover px-3 py-2.5">
-      <Archive className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+      <Archive className="mt-0.5 size-icon shrink-0 text-muted-foreground" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-foreground">This {kind} is archived</p>
         <p className="text-xs text-muted-foreground">{archivedNote(archivedAt, archivedBy)}</p>
@@ -456,7 +456,7 @@ export function ArchivedBanner({
 export function ArchiveMenuItem({ archived, onSet }: { archived: boolean; onSet: (archived: boolean) => void }) {
   return (
     <PageBarMenuItems>
-      <MenuItem icon={<Archive className="h-3.5 w-3.5" />} onSelect={() => onSet(!archived)}>
+      <MenuItem icon={<Archive className="size-icon-sm" />} onSelect={() => onSet(!archived)}>
         {archived ? "Restore" : "Archive"}
       </MenuItem>
     </PageBarMenuItems>

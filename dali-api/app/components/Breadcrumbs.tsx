@@ -195,7 +195,7 @@ export function CrumbSwitcher({
           {label}
           <ChevronDown
             className={cn(
-              'h-3.5 w-3.5 text-muted-foreground transition-transform',
+              'size-icon-sm text-muted-foreground transition-transform',
               open && 'rotate-180',
             )}
             aria-hidden
@@ -210,7 +210,7 @@ export function CrumbSwitcher({
           icon={
             <Check
               className={cn(
-                'h-3.5 w-3.5 shrink-0 text-os-accent-ink',
+                'size-icon-sm shrink-0 text-os-accent-ink',
                 s.current ? 'opacity-100' : 'opacity-0',
               )}
               aria-hidden
@@ -246,7 +246,7 @@ export function CrumbOverflow({ crumbs }: { crumbs: Crumb[] }) {
           aria-label="Show hidden path segments"
           className="inline-flex items-center rounded-md px-1 py-0.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <MoreHorizontal className="h-4 w-4" aria-hidden />
+          <MoreHorizontal className="size-icon" aria-hidden />
         </button>
       }
     >

@@ -1,3 +1,4 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
 import { useEffect, useRef, useState } from "react";
 import { Form, useFetcher } from "react-router";
 import { ChevronUp, ChevronDown } from "lucide-react";
@@ -131,9 +132,9 @@ function ReorderButton({
         className="os-icon-btn disabled:cursor-not-allowed disabled:opacity-30"
       >
         {direction === "up" ? (
-          <ChevronUp className="h-4 w-4" />
+          <ChevronUp className="size-icon" />
         ) : (
-          <ChevronDown className="h-4 w-4" />
+          <ChevronDown className="size-icon" />
         )}
       </button>
     </Form>
@@ -334,9 +335,7 @@ function NotesFields({ application: a }: { application: ReviewApplication }) {
     <div className="os-form flex flex-col gap-4 border-t border-border pt-5">
       <div className="flex items-center justify-between gap-2">
         <span className="os-field-label">Notes</span>
-        <span className="text-sm text-muted-foreground" aria-live="polite">
-          {saving ? "Saving…" : dirty.current ? "Saved" : ""}
-        </span>
+        <SaveStatus state={saving ? "saving" : dirty.current ? "saved" : "idle"} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 items-start">
         <label className="block">

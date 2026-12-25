@@ -81,7 +81,7 @@ async function saveMentionInApp(page: Page, on: boolean) {
       { timeout: 8000 },
     );
     saved.catch(() => {});
-    await page.getByRole('button', { name: 'Save', exact: true }).click({ timeout: 1500 });
+    await page.getByRole('button', { name: 'Save changes' }).click({ timeout: 1500 });
     expect((await saved).ok()).toBe(true);
   }).toPass();
 }

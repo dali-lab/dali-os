@@ -363,27 +363,27 @@ export function AttendeeScanner({
           title={expanded ? "Exit full screen" : "Full screen"}
           className={overlayBtnClass}
         >
-          {expanded ? <Minimize2 className="h-5 w-5" aria-hidden /> : <Maximize2 className="h-5 w-5" aria-hidden />}
+          {expanded ? <Minimize2 className="size-icon-lg" aria-hidden /> : <Maximize2 className="size-icon-lg" aria-hidden />}
         </button>
       </div>
 
       {status === "starting" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/90">
-          <Camera className="w-8 h-8 animate-pulse" aria-hidden />
+          <Camera className="size-icon-xl animate-pulse" aria-hidden />
           <p className="text-sm">Starting camera…</p>
         </div>
       )}
 
       {status === "error" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-white">
-          <XCircle className="w-8 h-8 text-destructive" aria-hidden />
+          <XCircle className="size-icon-xl text-destructive" aria-hidden />
           <p className="text-sm">{cameraError}</p>
           <button
             type="button"
             onClick={() => setAttempt((n) => n + 1)}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/40 px-4 py-2 text-sm font-medium hover:bg-white/10"
           >
-            <RefreshCw className="w-4 h-4" aria-hidden /> Try again
+            <RefreshCw className="size-icon" aria-hidden /> Try again
           </button>
         </div>
       )}
@@ -406,7 +406,7 @@ export function AttendeeScanner({
                   className="w-20 h-20 rounded-full object-cover ring-2 ring-white"
                 />
               ) : (
-                <CheckCircle2 className="w-16 h-16" aria-hidden />
+                <CheckCircle2 className="size-icon-xl" aria-hidden />
               )}
               <p className="text-lg font-bold">
                 {result.member.firstName} {result.member.lastName}
@@ -415,7 +415,7 @@ export function AttendeeScanner({
             </>
           ) : (
             <>
-              <XCircle className="w-14 h-14" aria-hidden />
+              <XCircle className="size-icon-xl" aria-hidden />
               <p className="text-base font-medium">{result.message}</p>
             </>
           )}

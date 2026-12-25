@@ -112,8 +112,8 @@ export function SprintSettingsPopover({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={!canSave} onClick={save}>
-            {saving ? "Saving" : "Save"}
+          <Button pending={saving} disabled={!canSave} onClick={save}>
+            Save
           </Button>
         </div>
       )}

@@ -45,11 +45,11 @@ export function AlbumCover({
               alt=""
               loading={firstRow ? "eager" : "lazy"}
               decoding="async"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02]"
+              className="h-full w-full object-cover transition-transform duration-open motion-safe:group-hover/tile:scale-[1.02]"
             />
           )}
           <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--os-on-art-chip)] px-2.5 py-1 text-xs font-semibold text-[var(--os-on-art-ink)]">
-            <Layers className="h-3.5 w-3.5" aria-hidden />
+            <Layers className="size-icon-sm" aria-hidden />
             {photoCount(count)}
           </span>
         </span>

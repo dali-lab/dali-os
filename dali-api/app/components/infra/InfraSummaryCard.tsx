@@ -42,7 +42,7 @@ export function InfraSummaryCard({
         </Link>
       </div>
       <p className="flex items-center gap-2 text-sm">
-        <Icon className={`h-4 w-4 ${tone}`} aria-hidden />
+        <Icon className={`size-icon ${tone}`} aria-hidden />
         <span className="font-semibold text-foreground">{card.headline}</span>
         {card.watch > 0 && card.level !== "stopped" && <span className="text-os-amber">· {card.watch} to watch</span>}
       </p>

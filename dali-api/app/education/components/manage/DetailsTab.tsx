@@ -137,7 +137,7 @@ export function OverviewTab({
                       <input type="hidden" name="intent" value="remove-external-instructor" />
                       <input type="hidden" name="userId" value={x.userId} />
                       <button type="submit" aria-label={`Remove ${x.name}`} className="os-icon-btn hover:text-destructive">
-                        <X className="h-4 w-4" />
+                        <X className="size-icon" />
                       </button>
                     </Form>
                   </li>

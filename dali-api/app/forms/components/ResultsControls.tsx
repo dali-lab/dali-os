@@ -111,7 +111,7 @@ export function CsvLink({
       }
     >
       <a href={href} download className={buttonClasses("secondary", "md")}>
-        <Download className="h-4 w-4" aria-hidden />
+        <Download className="size-icon" aria-hidden />
         {matching === undefined ? "Export" : `Export ${matching}`}
       </a>
     </Tooltip>

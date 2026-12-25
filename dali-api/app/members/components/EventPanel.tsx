@@ -65,7 +65,7 @@ export function EventPanel({
             <h2 className="text-base font-semibold text-foreground">{event.title}</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">{eventWhenFull(event, tz)}</p>
             <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-              {event.online ? <Video className="h-3.5 w-3.5 shrink-0" /> : <MapPin className="h-3.5 w-3.5 shrink-0" />}
+              {event.online ? <Video className="size-icon-sm shrink-0" /> : <MapPin className="size-icon-sm shrink-0" />}
               <span className="truncate">{event.address ? `${event.location}, ${event.address}` : event.location}</span>
             </p>
           </div>
@@ -92,7 +92,7 @@ export function EventPanel({
             rel="noreferrer"
             className="mt-3 inline-flex items-center gap-1 text-xs text-os-accent-ink hover:underline"
           >
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            <ExternalLink className="size-icon-sm" aria-hidden />
             Join link
           </a>
         )}
@@ -121,7 +121,7 @@ export function EventPanel({
         {going ? (
           <>
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-os-green">
-              <Check className="h-4 w-4" aria-hidden />
+              <Check className="size-icon" aria-hidden />
               You're going
             </span>
             <a href={`/community/events/${event.id}/calendar.ics`} className={buttonClasses("secondary")}>

@@ -80,33 +80,33 @@ export function SpacesColumn({
           aria-hidden
           data-testid="drive-space-pill"
           style={pill}
-          className="absolute left-0 right-3 rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)] transition-[top,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+          className="absolute left-0 right-3 rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)] transition-[top,height] duration-slide motion-reduce:transition-none"
         />
       )}
       <Row testid="drive-space-home" active={isActive(active, "home")} onClick={onHome}>
-        <Home className="h-4 w-4 shrink-0" />
+        <Home className="size-icon shrink-0" />
         Home
       </Row>
       <Row testid="drive-space-mine" active={isActive(active, "mine")} onClick={() => onSpace({ kind: "mine" })}>
-        <HardDrive className="h-4 w-4 shrink-0" />
+        <HardDrive className="size-icon shrink-0" />
         My Drive
       </Row>
       <Row testid="drive-space-lab" active={isActive(active, "lab")} onClick={() => onSpace({ kind: "lab" })}>
-        <Users className="h-4 w-4 shrink-0" />
+        <Users className="size-icon shrink-0" />
         Lab
       </Row>
       {data.showCore && (
         <Row testid="drive-space-core" active={isActive(active, "core")} onClick={() => onSpace({ kind: "core" })}>
-          <Shield className="h-4 w-4 shrink-0" />
+          <Shield className="size-icon shrink-0" />
           Core
-          <Lock data-testid="drive-space-core-tag" aria-label="Core only" className="ml-auto h-3.5 w-3.5 shrink-0 text-os-muted" />
+          <Lock data-testid="drive-space-core-tag" aria-label="Core only" className="ml-auto size-icon-sm shrink-0 text-os-muted" />
         </Row>
       )}
 
       <Label>Projects</Label>
       {spaceRows("project", data.projects)}
       <Row testid="drive-space-all-projects" active={isActive(active, "all-projects")} onClick={() => onSpace({ kind: "all-projects" })}>
-        <Users className="h-4 w-4 shrink-0" />
+        <Users className="size-icon shrink-0" />
         All projects
         <Count n={data.allProjectsCount} />
       </Row>
@@ -117,7 +117,7 @@ export function SpacesColumn({
           {spaceRows("course", data.courses)}
           {data.allCoursesCount > 0 && (
             <Row testid="drive-space-all-courses" active={isActive(active, "all-courses")} onClick={() => onSpace({ kind: "all-courses" })}>
-              <GraduationCap className="h-4 w-4 shrink-0" />
+              <GraduationCap className="size-icon shrink-0" />
               All courses
               <Count n={data.allCoursesCount} />
             </Row>
@@ -127,12 +127,12 @@ export function SpacesColumn({
 
       <div className="mt-3 flex flex-col gap-0.5 border-t border-border pt-3">
         <Row testid="drive-space-past" active={isActive(active, "past")} onClick={onPast}>
-          <Lock className="h-4 w-4 shrink-0" />
+          <Lock className="size-icon shrink-0" />
           Past
           <Count n={data.pastCount} />
         </Row>
         <Row testid="drive-space-trash" active={false} onClick={onTrash}>
-          <Trash2 className="h-4 w-4 shrink-0" />
+          <Trash2 className="size-icon shrink-0" />
           Trash
         </Row>
       </div>

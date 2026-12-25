@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { Notice } from "~/components/ui/Notice";
 import { useEffect, useMemo } from "react";
 import { useFetcher } from "react-router";
@@ -97,7 +98,7 @@ function ApplicantPanelBody({
 }) {
   return (
     <div className="flex flex-col gap-4 p-4" data-applicant-body={domainApplicationId}>
-      {isLoading && <p className="text-sm text-muted-foreground">Loading applicant context…</p>}
+      {isLoading && <SkeletonText lines={5} label="Loading applicant" />}
       {error && <p className="text-sm text-destructive">Failed to load applicant context: {error}</p>}
       {data && (
         <>

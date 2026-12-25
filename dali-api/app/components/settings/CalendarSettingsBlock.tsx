@@ -22,7 +22,7 @@ const CALENDAR_ACTION = "/settings/calendar";
 export function AddGoogleAccountButton() {
   return (
     <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("secondary")}>
-      <Plus className="h-4 w-4" strokeWidth={3} aria-hidden /> Google account
+      <Plus className="size-icon" aria-hidden /> Google account
     </a>
   );
 }
@@ -73,7 +73,7 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
             >
               {calendars.length} {calendars.length === 1 ? "calendar" : "calendars"}
               <ChevronDown
-                className={cn("h-4 w-4 transition-transform duration-200 ease-out", open && "rotate-180")}
+                className={cn("size-icon transition-transform duration-open", open && "rotate-180")}
                 aria-hidden
               />
             </button>

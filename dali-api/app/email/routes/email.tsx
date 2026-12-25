@@ -278,7 +278,7 @@ export default function EmailPage() {
         <div className="ml-auto flex items-center gap-2">
           <IconButton label="Inboxes" icon={Settings2} onClick={() => setAccountsOpen(true)} />
           <Button onClick={() => setComposing("new")} disabled={connected.length === 0}>
-            <PenSquare className="h-3.5 w-3.5" />
+            <PenSquare className="size-icon-sm" />
             Compose
           </Button>
         </div>
@@ -293,7 +293,7 @@ export default function EmailPage() {
 
       {inboxes.length === 0 ? (
         <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-3 rounded-os-card bg-card p-8 text-center border border-border">
-          <Inbox className="h-8 w-8 text-os-muted" />
+          <Inbox className="size-icon-xl text-os-muted" />
           <p className="text-lg font-medium text-foreground">One inbox for all your mail</p>
           <p className="text-sm text-os-muted">
             Your project inboxes show up here while you&apos;re staffed, along with any shared inboxes you join.
@@ -327,7 +327,7 @@ export default function EmailPage() {
             {!railCollapsed && (
               <>
                 <Link to={withParams({ inbox: null, view: null, t: null })} className={railItem(!data.inbox && data.view === "inbox")}>
-                  <Inbox className="h-4 w-4" />
+                  <Inbox className="size-icon" />
                   All inboxes
                   <UnreadBadge count={totalUnread} className="ml-auto" />
                 </Link>
@@ -354,12 +354,12 @@ export default function EmailPage() {
                         to={withParams({ folder: f.key === "inbox" ? null : f.key, view: null, t: null })}
                         className={railItem(data.view === "inbox" && data.folder === f.key)}
                       >
-                        <Icon className="h-4 w-4" />
+                        <Icon className="size-icon" />
                         {f.label}
                       </Link>
                       {f.key === "sent" && (
                         <Link to={withParams({ view: "drafts", t: null })} className={railItem(data.view === "drafts")}>
-                          <FileText className="h-4 w-4" />
+                          <FileText className="size-icon" />
                           Drafts
                           {data.drafts.length > 0 && <span className="ml-auto text-xs">{data.drafts.length}</span>}
                         </Link>
@@ -423,7 +423,7 @@ export default function EmailPage() {
               {searching ? (
                 <Sparkles
                   aria-label="Searching"
-                  className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-pulse text-os-accent-ink"
+                  className="absolute right-3 top-1/2 size-icon-sm -translate-y-1/2 animate-pulse text-os-accent-ink"
                 />
               ) : (
                 (data.query || search) && (
@@ -539,7 +539,7 @@ export default function EmailPage() {
                 className="mb-2 md:hidden"
                 onClick={() => (composing ? setComposing(null) : navigate(withParams({ t: null })))}
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="size-icon-sm" />
                 Back
               </Button>
             )}

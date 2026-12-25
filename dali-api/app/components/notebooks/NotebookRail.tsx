@@ -148,24 +148,24 @@ function NotebookControls({
                 type="button"
                 className="flex w-full items-center gap-2 rounded-os-item px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                <Plus className="h-4 w-4" aria-hidden /> Add
+                <Plus className="size-icon" aria-hidden /> Add
               </button>
             ) : iconOnly ? (
               <Tooltip content="Add">
                 <button type="button" className="os-icon-btn">
-                  <Plus className="h-4 w-4" aria-hidden />
+                  <Plus className="size-icon" aria-hidden />
                   <span className="sr-only">Add</span>
                 </button>
               </Tooltip>
             ) : (
               <button type="button" className={buttonClasses("secondary", "sm")}>
-                <Plus className="h-3.5 w-3.5" aria-hidden /> Add
+                <Plus className="size-icon-sm" aria-hidden /> Add
               </button>
             )
           }
         >
           <Menu.Item
-            icon={<FilePlus className="h-3.5 w-3.5" />}
+            icon={<FilePlus className="size-icon-sm" />}
             onSelect={() =>
               void run(notebookRequest(notebook.id, { intent: "new-note" }), (data) => navigate(`/documents/${data?.id}`))
             }
@@ -175,7 +175,7 @@ function NotebookControls({
           {notebook.nextNotes.map((target) => (
             <Menu.Item
               key={`${target.meetingId}:${target.occurrenceStart}`}
-              icon={<FilePlus className="h-3.5 w-3.5" />}
+              icon={<FilePlus className="size-icon-sm" />}
               disabled={nextNote.pending}
               onSelect={() => nextNote.openOccurrence(target)}
             >
@@ -184,7 +184,7 @@ function NotebookControls({
                 : `Note for ${target.meetingTitle} · ${formatDateShort(target.occurrenceStart)}`}
             </Menu.Item>
           ))}
-          <Menu.Item icon={<FileText className="h-3.5 w-3.5" />} onSelect={() => setPanel("add-document")}>
+          <Menu.Item icon={<FileText className="size-icon-sm" />} onSelect={() => setPanel("add-document")}>
             Existing document…
           </Menu.Item>
         </Menu>
@@ -199,7 +199,7 @@ function NotebookControls({
                 aria-label="Notebook options"
                 className={iconOnly ? "os-icon-btn" : buttonClasses("ghost", "sm")}
               >
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
+                <MoreHorizontal className="size-icon" aria-hidden />
               </button>
             }
           >
@@ -552,7 +552,7 @@ function TabMenu({
               current ? "text-os-accent-ink" : "text-muted-foreground hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
-            {lone ? <MoreHorizontal className="h-4 w-4" aria-hidden /> : <EllipsisVertical className="h-4 w-4" aria-hidden />}
+            {lone ? <MoreHorizontal className="size-icon" aria-hidden /> : <EllipsisVertical className="size-icon" aria-hidden />}
           </button>
         }
       >
@@ -720,7 +720,7 @@ export function NotebookRail({
               data-testid="notebook-rail-mark"
               className={cn(
                 "pointer-events-none absolute rounded-os-item bg-os-accent-ink/25 motion-reduce:transition-none",
-                markReady && "transition-[top,left,width,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
+                markReady && "transition-[top,left,width,height] duration-slide",
               )}
               style={{ top: mark.top, left: mark.left, width: mark.width, height: mark.height }}
             />
@@ -745,7 +745,7 @@ export function NotebookRail({
                 <li
                   data-current={current ? "true" : undefined}
                   className={cn(
-                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-[background-color,transform] duration-100 motion-safe:active:scale-[0.985]",
+                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-[background-color,transform] motion-safe:active:scale-[0.98]",
                     !current && "hover:bg-muted",
                   )}
                 >
@@ -789,9 +789,9 @@ export function NotebookRailToggle({ count, rail }: { count: number; rail: Noteb
         type="button"
         aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
         onClick={rail.expand}
-        className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-2 text-foreground transition-[background-color,transform] hover:bg-os-container-hi motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <List className="h-4 w-4" aria-hidden />
+        <List className="size-icon" aria-hidden />
         <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">
           {count}
         </span>

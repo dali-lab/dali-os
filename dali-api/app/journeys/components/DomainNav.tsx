@@ -18,7 +18,7 @@ export function DomainNav({ domains, active }: { domains: DomainLink[]; active: 
       bare
         buttonClassName={cn(
         pageTitle,
-        "-ml-2 mt-0.5 rounded-os-item px-2 py-1 transition-colors hover:bg-os-hover [&>svg]:h-5 [&>svg]:w-5",
+        "-ml-2 mt-0.5 rounded-os-item px-2 py-1 transition-colors hover:bg-os-hover [&>svg]:size-icon-lg",
       )}
     />
   );

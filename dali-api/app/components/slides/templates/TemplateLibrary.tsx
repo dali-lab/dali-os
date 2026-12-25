@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Trash2 } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
@@ -27,7 +28,7 @@ export function TemplateLibrary({
 }) {
   const dialog = useDialog();
   const rows = kind ? templates.filter((t) => t.kind === kind) : templates;
-  if (!loaded) return <p className="p-2 text-sm text-muted-foreground">Loading…</p>;
+  if (!loaded) return <SkeletonRows rows={3} label="Loading templates" className="px-2" />;
   if (rows.length === 0) {
     return (
       <p className="p-2 text-sm text-muted-foreground">

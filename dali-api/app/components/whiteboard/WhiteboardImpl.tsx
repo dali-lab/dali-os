@@ -164,7 +164,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
             aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
             className={pageBarTextButton(isFullscreen)}
           >
-            {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            {isFullscreen ? <Minimize2 className="size-icon" /> : <Maximize2 className="size-icon" />}
             <span className="hidden sm:inline">Full screen</span>
           </button>
         </Tooltip>
@@ -214,7 +214,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
               aria-label="Exit full screen"
               className={TOP_BTN_CLASS}
             >
-              <Minimize2 className="h-4 w-4" />
+              <Minimize2 className="size-icon" />
             </button>
           ) : null
         }
@@ -232,7 +232,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
         <MainMenu>
           {canEdit && (
             <MainMenu.Item
-              icon={<Frame className="h-4 w-4" />}
+              icon={<Frame className="size-icon" />}
               shortcut="F"
               onSelect={() => api?.setActiveTool({ type: "frame" })}
             >
@@ -240,14 +240,14 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
             </MainMenu.Item>
           )}
           <MainMenu.Item
-            icon={<Wand2 className="h-4 w-4" />}
+            icon={<Wand2 className="size-icon" />}
             shortcut="K"
             onSelect={() => api?.setActiveTool({ type: "laser" })}
           >
             Laser pointer
           </MainMenu.Item>
           <MainMenu.Item
-            icon={<FolderSearch className="h-4 w-4" />}
+            icon={<FolderSearch className="size-icon" />}
             onSelect={() => window.location.assign(revealInDriveHref(pageId))}
           >
             Reveal in Drive
@@ -257,7 +257,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
           <MainMenu.DefaultItems.ChangeCanvasBackground />
           {canEdit && (
             <MainMenu.Item
-              icon={<Trash2 className="h-4 w-4" />}
+              icon={<Trash2 className="size-icon" />}
               onSelect={() => void handleClearCanvas()}
             >
               Clear canvas
@@ -281,7 +281,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
               title="Insert a diagram from Mermaid"
               className={buttonClasses("secondary", "md", "ml-2")}
             >
-              <Workflow className="h-4 w-4" /> Insert diagram
+              <Workflow className="size-icon" /> Insert diagram
             </button>
           </Footer>
         )}

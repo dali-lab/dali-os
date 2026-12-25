@@ -58,7 +58,7 @@ function pinElement(cluster: MapPlace[], selected: boolean, dim: boolean): HTMLE
   const people = (faded ? cluster : cluster.filter((p) => !p.faded)).flatMap((p) => p.people);
   const root = document.createElement("div");
   root.dataset.faded = String(faded);
-  root.style.cssText = `opacity:${faded ? 0.35 : dim ? 0.5 : 1};display:flex;align-items:center;gap:6px;width:max-content;cursor:pointer;transition:transform 150ms ease-out;transform-origin:${AVATAR / 2}px 50%`;
+  root.style.cssText = `opacity:${faded ? 0.35 : dim ? 0.5 : 1};display:flex;align-items:center;gap:6px;width:max-content;cursor:pointer;transition:transform var(--dur-press) var(--ease-os);transform-origin:${AVATAR / 2}px 50%`;
 
   const faces = document.createElement("div");
   faces.style.cssText = "display:flex";

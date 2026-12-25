@@ -1,4 +1,4 @@
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { Select } from "~/components/ui/floating";
@@ -84,15 +84,14 @@ export function SessionMaterials({
         aria-hidden
         tabIndex={-1}
       />
-      <button
-        type="button"
-        disabled={uploading}
+      <Button
+        pending={uploading}
         onClick={() => fileInputRef.current?.click()}
-        className={buttonClasses("secondary")}
+        variant="secondary"
       >
-        <Upload className="h-3.5 w-3.5" aria-hidden />
-        {uploading ? "Uploading…" : "Upload"}
-      </button>
+        <Upload className="size-icon-sm" aria-hidden />
+        Upload
+      </Button>
     </>
   );
 
@@ -113,7 +112,7 @@ export function SessionMaterials({
             aria-label={`Remove ${m.title} from this session`}
             className="text-muted-foreground transition-colors hover:text-destructive"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="size-icon-sm" />
           </button>
         </span>
       ))}

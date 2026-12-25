@@ -128,7 +128,7 @@ export function TransitionSection({
               : `Plays when you arrive at this slide. About ${DEFAULT_TRANSITION_MS[kind] / 1000} seconds by default.`}
           </p>
           <Button variant="secondary" onClick={onPreview}>
-            <Play className="h-3.5 w-3.5" aria-hidden />
+            <Play className="size-icon-sm" aria-hidden />
             Preview
           </Button>
         </>

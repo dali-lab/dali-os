@@ -26,7 +26,7 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
         <h2 className={os.sectionTitle}>Funded projects</h2>
         {canEdit && linkableProjects.length > 0 && (
           <button type="button" onClick={() => setLinking((v) => !v)} className={buttonClasses("secondary", "sm")}>
-            <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Link project
           </button>
         )}

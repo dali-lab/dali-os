@@ -152,7 +152,7 @@ function PresenceChip({
   const idleClass = peer.idle ? "opacity-50" : "opacity-100";
   const interactiveClass =
     linkable || peer.isMe
-      ? "cursor-pointer hover:z-10 hover:scale-110"
+      ? "cursor-pointer hover:z-10 motion-safe:hover:scale-110"
       : "cursor-default";
 
   // The hover card is driven by explicit pointer state on the chip and the

@@ -125,14 +125,14 @@ export function TermFormSettingsModal(props: TermFormSettingsProps) {
             <div className="grid grid-cols-[1fr_auto_auto] gap-2">
               <DateField mode="date" value={closeDate} onChange={setCloseDate} ariaLabel="Close date" placeholder="Pick a date" />
               <TimeField value={closeTime} onChange={setCloseTime} ariaLabel="Close time" />
-              <Button
+              <Button pending={pending === "dates"}
                 variant="secondary"
                 disabled={!closeChanged || pending !== null}
                 onClick={() =>
                   void post("dates", { intent: "set-close-date", closesAt: closesAt ?? "" }, closesAt ? "Close date saved." : "Close date cleared.")
                 }
               >
-                {pending === "dates" ? "Saving…" : "Save"}
+                Save
               </Button>
             </div>
           </Section>

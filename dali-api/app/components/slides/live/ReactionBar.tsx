@@ -21,7 +21,7 @@ export function ReactionBar({ onReact }: { onReact: (emoji: string) => Promise<b
             setCooling(true);
             void onReact(emoji);
           }}
-          className={cn("rounded-full px-1.5 py-0.5 text-lg transition-transform hover:scale-110", cooling && "opacity-50")}
+          className={cn("rounded-full px-1.5 py-0.5 text-lg transition-transform motion-safe:hover:scale-110", cooling && "opacity-50")}
         >
           {emoji}
         </button>

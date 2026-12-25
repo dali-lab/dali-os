@@ -128,7 +128,7 @@ export function RemoveDomainLeadButton({
         aria-label={`Remove ${name} as a ${domainName} lead`}
         className="hover:text-[var(--os-role-violet-ink)] ml-0.5 p-2 -m-1.5 inline-flex items-center justify-center"
       >
-        <X className="w-3 h-3" />
+        <X className="size-icon-sm" />
       </button>
     </fetcher.Form>
   );
@@ -172,7 +172,7 @@ export function DomainLeadPicker({
               className={buttonClasses("secondary", "sm")}
             >
               + Domain
-              <ChevronDown className="w-3 h-3" />
+              <ChevronDown className="size-icon-sm" />
             </button>
           }
         >
@@ -238,7 +238,7 @@ export function AdminToggle({ member, disabled }: { member: Member; disabled?: b
               : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
           } disabled:opacity-60 disabled:cursor-not-allowed`}
         >
-          {isAdminMember ? <Check className="w-3 h-3" /> : <Shield className="w-3 h-3" />}
+          {isAdminMember ? <Check className="size-icon-sm" /> : <Shield className="size-icon-sm" />}
           {isAdminMember ? "Admin" : "Set Admin"}
         </button>
       </span>
@@ -292,7 +292,7 @@ export function StaffToggle({ member, disabled }: { member: Member; disabled?: b
               : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
           } disabled:opacity-60 disabled:cursor-not-allowed`}
         >
-          {isStaffMember ? <Check className="w-3 h-3" /> : <Briefcase className="w-3 h-3" />}
+          {isStaffMember ? <Check className="size-icon-sm" /> : <Briefcase className="size-icon-sm" />}
           {isStaffMember ? "Staff" : "Set Staff"}
         </button>
       </span>
@@ -392,7 +392,7 @@ function RemoveCoreTitleButton({
         aria-label={`Remove the "${title}" Core title from ${name}`}
         className="hover:text-os-green ml-0.5 p-2 -m-1.5 inline-flex items-center justify-center"
       >
-        <X className="w-3 h-3" />
+        <X className="size-icon-sm" />
       </button>
     </fetcher.Form>
   );
@@ -486,7 +486,7 @@ export function CorePicker({ member }: { member: Member }) {
             className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs bg-os-green text-background hover:bg-os-green disabled:opacity-60"
             aria-label="Add Core title"
           >
-            <Check className="w-3 h-3" />
+            <Check className="size-icon-sm" />
           </button>
         </span>
       ) : (
@@ -495,7 +495,7 @@ export function CorePicker({ member }: { member: Member }) {
           onClick={() => setOpen(true)}
           className={buttonClasses("secondary", "sm")}
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="size-icon-sm" />
           Title
         </button>
       )}

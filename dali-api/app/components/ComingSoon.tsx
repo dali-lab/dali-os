@@ -9,7 +9,7 @@ export function ComingSoon({ title, description }: ComingSoonProps) {
   return (
     <div className="flex flex-col items-center justify-center py-24 text-center">
       <div className="w-12 h-12 rounded-full bg-os-accent-ink/10 text-os-accent-ink flex items-center justify-center mb-4">
-        <Sparkles className="w-5 h-5" />
+        <Sparkles className="size-icon-lg" />
       </div>
       <h1 className="text-2xl font-bold text-foreground mb-2">{title}</h1>
       {description && (

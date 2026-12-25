@@ -34,7 +34,7 @@ export function PageListItem({
         <span className={cn("truncate", page.title.trim() ? (active ? "text-foreground" : "text-foreground/85") : "text-os-muted")}>
           {title}
         </span>
-        {richDocHas(page.content, "video") && <PlayCircle className="h-3.5 w-3.5 shrink-0 text-os-muted" aria-label="Has video" />}
+        {richDocHas(page.content, "video") && <PlayCircle className="size-icon-sm shrink-0 text-os-muted" aria-label="Has video" />}
       </button>
       <span
         className={cn(

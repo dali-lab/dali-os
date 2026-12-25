@@ -69,9 +69,9 @@ export function SharedInboxPanel<T extends SharedInboxThread>({
             {rowIcon ? (
               rowIcon(t)
             ) : dominant === "inbound" ? (
-              <ArrowDownLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <ArrowDownLeft className="size-icon shrink-0 text-muted-foreground" />
             ) : (
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <ArrowUpRight className="size-icon shrink-0 text-muted-foreground" />
             )}
             <span className="text-sm font-medium text-foreground truncate">{t.subject || emptyLabel}</span>
             <span className="ml-auto shrink-0 text-xs text-muted-foreground">

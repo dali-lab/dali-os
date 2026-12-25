@@ -1,3 +1,5 @@
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { SaveBar } from "~/components/ui/SaveBar";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
@@ -15,7 +17,6 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isValidTimezone } from "~/lib/timezone";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { PhotoUploadField } from "~/components/PhotoUploadField";
 import { AppearanceSettingsBlock } from "~/components/settings/AppearanceSettingsBlock";
@@ -121,6 +122,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
   const chrome = useOsChrome();
   const { me, userId, photoPreviewUrl, notifications } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
+  const profileForm = useFormDirty(me);
   const savingProfile =
     navigation.state !== "idle" &&
     navigation.formMethod?.toLowerCase() === "post" &&
@@ -152,7 +154,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
 
       <section className="rounded-os-card bg-card p-5 border border-border">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Profile</h2>
-        <Form method="post" className="os-form flex flex-col gap-4">
+        <Form method="post" key={profileForm.formKey} ref={profileForm.formRef} className="os-form flex flex-col gap-4">
           <PhotoUploadField
             userId={userId}
             name={`${me.firstName ?? ""} ${me.lastName ?? ""}`.trim()}
@@ -246,9 +248,12 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
             <TimeZoneField defaultValue={me.timeZone} />
             {fieldError("timeZone")}
           </div>
-          <Button type="submit" variant="primary" className="self-start" disabled={savingProfile}>
-            {savingProfile ? "Saving…" : "Save profile"}
-          </Button>
+          <SaveBar
+            className="-mx-5 -mb-5 rounded-b-os-card"
+            dirty={profileForm.dirty}
+            saving={savingProfile}
+            onDiscard={profileForm.discard}
+          />
         </Form>
       </section>
 

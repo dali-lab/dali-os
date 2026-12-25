@@ -18,7 +18,7 @@ export type InsertItem =
   | { type: "html" }
   | { type: "shape"; shape: ShapeKind };
 
-const ICON = "h-3.5 w-3.5";
+const ICON = "size-icon-sm";
 
 const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
   rect: <Square className={ICON} aria-hidden />,

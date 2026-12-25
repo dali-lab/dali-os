@@ -272,7 +272,7 @@ export function PartnerActivityFeed({
           return (
             <li key={a.id} className={cn("flex gap-3", flat ? "py-3" : "px-4 py-3")}>
               <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted/50 text-muted-foreground">
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="size-icon-sm" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-foreground">{title}</p>
@@ -307,7 +307,7 @@ export function PartnerActivityFeed({
               onClick={() => setComposing((v) => !v)}
               className={buttonClasses("ghost")}
             >
-              <Plus className="w-3.5 h-3.5" /> Add note
+              <Plus className="size-icon-sm" /> Add note
             </button>
             {headerActions}
           </div>

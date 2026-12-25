@@ -155,7 +155,7 @@ export function FilePreview({
         href={downloadUrl}
         className="mt-3 inline-flex items-center gap-1 text-os-accent-ink hover:underline"
       >
-        <Download className="w-3.5 h-3.5" />
+        <Download className="size-icon-sm" />
         Download to view
       </a>
     </div>
@@ -190,7 +190,7 @@ export function FileAttachment({
           />
         </a>
       ) : (
-        <FileText className="w-4 h-4 shrink-0 text-muted-foreground" />
+        <FileText className="size-icon shrink-0 text-muted-foreground" />
       )}
       <a
         href={url}
@@ -207,7 +207,7 @@ export function FileAttachment({
         className="shrink-0 text-muted-foreground hover:text-foreground"
         title="Open"
       >
-        <ExternalLink className="w-3.5 h-3.5" />
+        <ExternalLink className="size-icon-sm" />
       </a>
       {trailing}
     </div>

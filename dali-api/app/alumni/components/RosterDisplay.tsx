@@ -16,7 +16,7 @@ export function RosterDisplay({
       ariaLabel="Display"
       trigger={
         <Button variant="ghost">
-          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+          <SlidersHorizontal className="size-icon-sm" aria-hidden />
           Display
         </Button>
       }

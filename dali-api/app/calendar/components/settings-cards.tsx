@@ -37,7 +37,7 @@ export function SectionHeader({
 }) {
   return (
     <div className="mb-3 flex items-start gap-2.5">
-      <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+      <Icon className="mt-0.5 size-icon-lg shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
@@ -94,14 +94,12 @@ export function GeneralCalendarPrompt({ links, calendarName }: { links: Calendar
       ) : (
         <Button
           variant="primary"
-          disabled={busy}
+          pending={busy}
           onClick={() => (accounts.length === 1 ? subscribe(accounts[0].id) : setPicking(true))}
           className="self-start"
         >
-          <Plus className="w-3.5 h-3.5" />
-          {busy
-            ? "Adding…"
-            : accounts.length === 1
+          <Plus className="size-icon-sm" />
+          {accounts.length === 1
               ? `Add to ${accounts[0].externalEmail}`
               : "Add DALI calendar"}
         </Button>
@@ -213,7 +211,7 @@ export function WorkingHoursCard({
             in the gutter and a sentence-case semibold title, rather than the
             eyebrow + accent-icon pair the older settings cards use. */}
         <div className="flex min-w-0 items-start gap-2.5">
-          <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+          <Clock className="mt-0.5 size-icon-lg shrink-0 text-muted-foreground" />
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-foreground">Working hours</h2>
             {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
@@ -238,7 +236,7 @@ export function WorkingHoursCard({
                     disabled={toggleBusy}
                     className={iconBtn}
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw className="size-icon-sm" />
                   </button>
                 </Tooltip>
               </resetFetcher.Form>
@@ -398,12 +396,12 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
                 <LocButton
                   active={seg.location === "InPerson"}
                   onClick={() => updateSegment(idx, { location: "InPerson" })}
-                  icon={<Building2 className="w-3.5 h-3.5" />}
+                  icon={<Building2 className="size-icon-sm" />}
                 />
                 <LocButton
                   active={seg.location === "Remote"}
                   onClick={() => updateSegment(idx, { location: "Remote" })}
-                  icon={<Wifi className="w-3.5 h-3.5" />}
+                  icon={<Wifi className="size-icon-sm" />}
                 />
               </div>
               {/* With a single segment the day checkbox already removes it
@@ -417,7 +415,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
                     aria-label={`Remove ${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1}`}
                     className="p-1 mr-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="size-icon-sm" />
                   </button>
                 </Tooltip>
               )}
@@ -428,7 +426,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
             onClick={addSegment}
             className={buttonClasses("secondary", "sm", "self-start")}
           >
-            <Plus className="w-3 h-3" /> Add segment
+            <Plus className="size-icon-sm" /> Add segment
           </button>
         </div>
       ) : (
@@ -470,7 +468,7 @@ function TimeField({
         }}
         className="pr-6"
       />
-      <Clock className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
+      <Clock className="absolute right-1.5 top-1/2 -translate-y-1/2 size-icon-sm text-muted-foreground pointer-events-none" />
     </div>
   );
 }

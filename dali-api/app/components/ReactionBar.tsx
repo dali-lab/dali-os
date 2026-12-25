@@ -160,7 +160,7 @@ export function ReactionPicker({
                 )
           }
         >
-          <SmilePlus className={chip ? "size-3.5" : "size-4"} aria-hidden />
+          <SmilePlus className={chip ? "size-icon-sm" : "size-icon"} aria-hidden />
         </button>
       }
     >

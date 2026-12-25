@@ -83,7 +83,7 @@ function DriveFileRow({
           : "cursor-not-allowed opacity-60"
       }`}
     >
-      <Eye className="h-4 w-4 flex-shrink-0 text-os-accent-ink" />
+      <Eye className="size-icon flex-shrink-0 text-os-accent-ink" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium text-foreground">
           {file.title}
@@ -125,11 +125,11 @@ function DriveFolderRow({
         className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm transition hover:bg-muted/20"
       >
         {open ? (
-          <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+          <ChevronDown className="size-icon-sm flex-shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+          <ChevronRight className="size-icon-sm flex-shrink-0 text-muted-foreground" />
         )}
-        <Folder className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+        <Folder className="size-icon flex-shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">
           {folder.title}
         </span>
@@ -315,12 +315,12 @@ export function PartnerProjectHubView({
                 rel="noreferrer"
                 className={buttonClasses("secondary")}
               >
-                <ExternalLink className="h-4 w-4" /> Open latest build
+                <ExternalLink className="size-icon" /> Open latest build
               </a>
             )}
             {requestMeetingScope && (
               <Button onClick={() => setRequestingMeeting(true)}>
-                <CalendarPlus className="h-4 w-4" /> Request a meeting
+                <CalendarPlus className="size-icon" /> Request a meeting
               </Button>
             )}
           </div>
@@ -362,7 +362,7 @@ export function PartnerProjectHubView({
           them was shared; everything else sits at the root. */}
       <section id="drive" className="scroll-mt-24">
         <h2 className={cn(chrome.sectionTitle, "mb-3 flex items-center gap-2")}>
-          <Folder className="h-4 w-4" /> Drive
+          <Folder className="size-icon" /> Drive
         </h2>
         {isDriveEmpty ? (
           <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
@@ -545,7 +545,7 @@ function SharedFilePreviewModal({
               href={saveUrl}
               className="inline-flex items-center gap-1 text-sm font-medium text-os-accent-ink hover:underline"
             >
-              <Download className="w-4 h-4" />
+              <Download className="size-icon" />
               Download
             </a>
           )}
@@ -555,7 +555,7 @@ function SharedFilePreviewModal({
             aria-label="Close"
             className="text-muted-foreground/70 hover:text-foreground rounded-md p-1 hover:bg-muted"
           >
-            <X className="w-5 h-5" aria-hidden />
+            <X className="size-icon-lg" aria-hidden />
           </button>
         </div>
       </div>
@@ -584,7 +584,7 @@ function SharedFilePreviewModal({
                 href={saveUrl}
                 className="mt-3 inline-flex items-center gap-1 text-os-accent-ink hover:underline"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="size-icon-sm" />
                 Download to view
               </a>
             )}

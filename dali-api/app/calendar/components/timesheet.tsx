@@ -212,7 +212,7 @@ export function TimesheetDragPopover({
           aria-label="Close"
           className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted"
         >
-          <X className="w-4 h-4" />
+          <X className="size-icon" />
         </button>
       </div>
 
@@ -386,7 +386,7 @@ export function TimesheetEditPopover({
             aria-label="Close"
             className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted"
           >
-            <X className="w-4 h-4" />
+            <X className="size-icon" />
           </button>
         </div>
 

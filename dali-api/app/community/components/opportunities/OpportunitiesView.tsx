@@ -124,7 +124,7 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
             </button>
             <Link to="/refer" className={cn(chip, "inline-flex items-center gap-1")}>
               Refer a partner
-              <ExternalLink className="h-3 w-3" aria-hidden />
+              <ExternalLink className="size-icon-sm" aria-hidden />
             </Link>
           </div>
           <FilterBar
@@ -144,7 +144,7 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
             count={filterCountText(data.counts[data.show], data.counts.all, ["post", "posts"])}
             end={
               <Button onClick={() => setComposing(defaultKind)}>
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus className="size-icon" aria-hidden />
                 Share
               </Button>
             }

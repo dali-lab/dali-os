@@ -67,12 +67,12 @@ export function InfraUsage({
           <span className="flex gap-4">
             {flyOrg && (
               <a href={`https://fly.io/dashboard/${encodeURIComponent(flyOrg)}/billing`} target="_blank" rel="noreferrer" className={link}>
-                Fly billing <ExternalLink className="h-3 w-3" aria-hidden />
+                Fly billing <ExternalLink className="size-icon-sm" aria-hidden />
               </a>
             )}
             {neonOrgId && (
               <a href={`https://console.neon.tech/app/${encodeURIComponent(neonOrgId)}`} target="_blank" rel="noreferrer" className={link}>
-                Neon billing <ExternalLink className="h-3 w-3" aria-hidden />
+                Neon billing <ExternalLink className="size-icon-sm" aria-hidden />
               </a>
             )}
           </span>

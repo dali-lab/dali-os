@@ -51,7 +51,7 @@ function AvatarStack({ audience }: { audience: Audience }) {
 export function LabAudienceGlyph({ labelled = true }: { labelled?: boolean }) {
   return (
     <>
-      <Users className="h-3 w-3" />
+      <Users className="size-icon-sm" />
       {labelled && <span className="text-xs font-medium">Lab</span>}
     </>
   );
@@ -61,11 +61,11 @@ function Glyph({ audience }: { audience: Audience }) {
   if (audience.people && audience.people.length > 0) return <AvatarStack audience={audience} />;
   switch (audience.kind) {
     case "private":
-      return <Lock className="h-3 w-3" />;
+      return <Lock className="size-icon-sm" />;
     case "people":
       return (
         <>
-          <Users className="h-3 w-3" />
+          <Users className="size-icon-sm" />
           {audience.count !== undefined && <span className="text-xs font-medium">{audience.count}</span>}
         </>
       );
@@ -74,14 +74,14 @@ function Glyph({ audience }: { audience: Audience }) {
     case "project":
       return (
         <>
-          <Users className="h-3 w-3" />
+          <Users className="size-icon-sm" />
           <span className="text-xs font-medium">Team</span>
         </>
       );
     case "lab":
       return <LabAudienceGlyph />;
     default:
-      return <Globe className="h-3 w-3" />;
+      return <Globe className="size-icon-sm" />;
   }
 }
 

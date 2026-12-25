@@ -249,7 +249,7 @@ export default function AdminOverview() {
                           item.severity === "red" ? "bg-destructive/15 text-destructive" : "bg-os-amber/15 text-os-amber",
                         )}
                       >
-                        <Icon className="h-[18px] w-[18px]" />
+                        <Icon className="size-icon-lg" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-foreground">{item.title}</p>
@@ -275,7 +275,7 @@ export default function AdminOverview() {
                 to="/admin/messaging/senders"
                 className="inline-flex items-center gap-1 text-sm text-os-accent-ink transition-colors hover:text-os-accent-hover"
               >
-                Configure <ArrowRight className="h-3.5 w-3.5" />
+                Configure <ArrowRight className="size-icon-sm" />
               </Link>
             </div>
             <ul className={cn(panel, "divide-y divide-border")}>
@@ -301,7 +301,7 @@ export default function AdminOverview() {
               to="/admin/insights/audit-log"
               className="inline-flex items-center gap-1 text-sm text-os-accent-ink transition-colors hover:text-os-accent-hover"
             >
-              Audit log <ArrowRight className="h-3.5 w-3.5" />
+              Audit log <ArrowRight className="size-icon-sm" />
             </Link>
           </div>
           {recent.length === 0 ? (

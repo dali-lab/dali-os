@@ -90,7 +90,7 @@ export function GalleryPostMenu({
       trigger={<IconButton label="More" icon={MoreHorizontal} className="h-8 w-8 rounded-full" />}
     >
       {similar && (
-        <Menu.LinkItem to={`${href}#similar`} icon={<LayoutGrid className="h-4 w-4" aria-hidden />}>
+        <Menu.LinkItem to={`${href}#similar`} icon={<LayoutGrid className="size-icon" aria-hidden />}>
           More like this
         </Menu.LinkItem>
       )}

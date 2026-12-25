@@ -95,7 +95,7 @@ function LinkRow({
         trigger={<IconButton label={`Actions for ${link.title}`} icon={MoreHorizontal} />}
       >
         <MenuLinkItem icon={<Pencil />} to={editLinkPath(link.id)}>Edit</MenuLinkItem>
-        <Menu.Item onSelect={() => window.open(link.url, "_blank", "noopener")} icon={<ExternalLink className="h-4 w-4" />}>
+        <Menu.Item onSelect={() => window.open(link.url, "_blank", "noopener")} icon={<ExternalLink className="size-icon" />}>
           Open booking page
         </Menu.Item>
         <MenuLinkItem icon={<CalendarDays />} to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`}>See bookings</MenuLinkItem>

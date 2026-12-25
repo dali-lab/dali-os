@@ -76,7 +76,7 @@ export function TimeZonePrompt({
       <div className="flex flex-col gap-3 rounded-os-card border border-border bg-card p-4">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 text-muted-foreground">
-            <Clock className="w-4 h-4" />
+            <Clock className="size-icon" />
           </span>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground">

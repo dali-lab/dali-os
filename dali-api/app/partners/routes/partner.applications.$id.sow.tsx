@@ -25,14 +25,14 @@ export const handle = {
     const app = (data as { application?: { id: string; title: string; iconEmoji: string | null } } | undefined)
       ?.application;
     return [
-      { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
+      { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
       {
         label: app?.title ?? "Application",
         to: app ? `/partner/applications/${app.id}` : undefined,
         emoji: app?.iconEmoji ?? null,
-        icon: <ScrollText className="h-3.5 w-3.5" />,
+        icon: <ScrollText className="size-icon-sm" />,
       },
-      { label: "Statement of work", icon: <FileText className="h-3.5 w-3.5" /> },
+      { label: "Statement of work", icon: <FileText className="size-icon-sm" /> },
     ];
   },
 };

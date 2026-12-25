@@ -138,7 +138,7 @@ export function InterviewNotesCard({
       <div className="flex flex-wrap items-center gap-3">
         <Pill dot={statusTone}>{statusLabel}</Pill>
         <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
-          <Calendar className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />
+          <Calendar className="size-icon-sm text-muted-foreground" aria-hidden />
           {start.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
           {" · "}
           {start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
@@ -150,7 +150,7 @@ export function InterviewNotesCard({
           )}
         </span>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <MapPin className="w-3.5 h-3.5" aria-hidden />
+          <MapPin className="size-icon-sm" aria-hidden />
           {interview.room?.name ?? "Online"}
           {!interview.room && (interview.videoUrl ?? interview.zoomJoinUrl) && (
             <a
@@ -164,7 +164,7 @@ export function InterviewNotesCard({
           )}
         </span>
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Users className="w-3.5 h-3.5" aria-hidden />
+          <Users className="size-icon-sm" aria-hidden />
           {interviewers.length === 0
             ? "No interviewers assigned"
             : interviewers.map((a) => `${a.name} (${interviewerMetaLabel(a)})`).join(", ")}

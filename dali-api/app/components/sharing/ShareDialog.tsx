@@ -450,7 +450,7 @@ export function ShareDialog({
             data-testid="share-file-inherited"
             className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm"
           >
-            <Folder className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+            <Folder className="size-icon-sm mt-0.5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-foreground">
                 People with access to {ctx.fileInherited.kind === "folder" ? "folder " : ""}
@@ -467,7 +467,7 @@ export function ShareDialog({
             data-testid="share-inherited"
             className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm"
           >
-            <Folder className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+            <Folder className="size-icon-sm mt-0.5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-foreground">
                 Inherited from folder {inherited.title || "Untitled"}
@@ -479,7 +479,7 @@ export function ShareDialog({
         <ul className="flex flex-col gap-1.5">
           {ctx?.owner && (
             <li className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-lg border border-border bg-muted">
-              <User className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <User className="size-icon-sm text-muted-foreground shrink-0" />
               <span className="flex-1 min-w-0 truncate text-foreground">
                 {ctx.owner.name}
                 {ctx.owner.isYou && <span className="text-muted-foreground"> (you)</span>}
@@ -494,9 +494,9 @@ export function ShareDialog({
               className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-lg border border-border"
             >
               {row.origin === "folder" ? (
-                <Folder className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <Folder className="size-icon-sm text-muted-foreground shrink-0" />
               ) : (
-                <Users className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <Users className="size-icon-sm text-muted-foreground shrink-0" />
               )}
               <span className="flex-1 min-w-0">
                 <span className="block truncate text-foreground">{row.label}</span>
@@ -521,9 +521,9 @@ export function ShareDialog({
                     get different marks — one icon for both made a 500-person
                     group read like a single colleague. */}
                 {s.principalType === "Group" ? (
-                  <Users className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <Users className="size-icon-sm text-muted-foreground shrink-0" />
                 ) : (
-                  <User className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <User className="size-icon-sm text-muted-foreground shrink-0" />
                 )}
                 <span className="flex-1 min-w-0">
                   <span className="block truncate text-foreground">{s.label}</span>
@@ -575,7 +575,7 @@ export function ShareDialog({
                     }
                     className={cn("text-muted-foreground hover:text-destructive transition-colors", TOUCH_HIT_AREA)}
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="size-icon-sm" />
                   </button>
                 )}
               </li>
@@ -600,7 +600,7 @@ export function ShareDialog({
           <InfoTip content={isFile ? "Controls who can open this file by default. People who already have access through the folder or project keep it." : isForm ? "Controls who can fill out this form. People you add above can fill it, or edit it and see responses." : isLab ? "Controls who can open this document by default. 'Everyone in the lab' makes it accessible to any lab member. 'Only people you add' restricts it to explicit shares above." : "Controls who can open this document via the link. 'Anyone in the lab' means any lab member with the link; 'Anyone with the link' is public read-only."} />
         </h3>
         <div className="flex items-start gap-3 rounded-lg border border-border px-3 py-3">
-          <Link2 className="w-4 h-4 mt-1 shrink-0 text-muted-foreground" />
+          <Link2 className="size-icon mt-1 shrink-0 text-muted-foreground" />
           <div className="flex-1 min-w-0 flex flex-col gap-1">
             <Select
               value={ctx?.linkAccess ?? "Restricted"}

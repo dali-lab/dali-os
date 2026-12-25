@@ -102,7 +102,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
               onClick={() => setDomainsOpen((o) => !o)}
               className="flex items-center gap-1.5"
             >
-              <ChevronRight className={cn("h-4 w-4 text-os-muted transition-transform", domainsOpen && "rotate-90")} aria-hidden />
+              <ChevronRight className={cn("size-icon text-os-muted transition-transform", domainsOpen && "rotate-90")} aria-hidden />
               Domains <span className="font-normal text-os-muted">· pick one to see who's in it</span>
             </button>
           </h2>
@@ -262,7 +262,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                   )}
                 </td>
                 <td className="text-right">
-                  <ChevronRight className="ml-auto h-4 w-4 text-os-muted" aria-hidden />
+                  <ChevronRight className="ml-auto size-icon text-os-muted" aria-hidden />
                 </td>
               </tr>
             ))}
@@ -433,7 +433,7 @@ function MemberAccessDrawer({
                       aria-label={`Remove ${t.title ?? "Core"}`}
                       className="rounded-full p-1 transition-colors hover:bg-os-accent-ink/20"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="size-icon-sm" />
                     </button>
                   ) : (
                     <span className="w-2" />
@@ -524,7 +524,7 @@ function MemberAccessDrawer({
                       aria-label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
                       className="rounded-full p-1 transition-colors hover:bg-muted"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="size-icon-sm" />
                     </button>
                     ) : (
                       <span className="w-2" />

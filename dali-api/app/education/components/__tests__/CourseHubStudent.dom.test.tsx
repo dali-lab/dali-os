@@ -215,7 +215,7 @@ describe("CourseHub for a student", () => {
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => button("Post")!.click());
-    expect(button("Posting…")?.disabled).toBe(true);
+    expect(button("Post")?.disabled).toBe(true);
     await act(async () => release());
     await act(async () => {});
     expect(action).toHaveBeenCalledTimes(1);

@@ -143,7 +143,7 @@ function ItemChips({ index, order }: { index: number; order: number }) {
           aria-label={`Add task: ${item.text}`}
           className={cn(CHIP_BASE, "inline-flex items-center gap-1 border-os-accent-ink/40 bg-os-accent-ink/10 text-os-accent-ink hover:bg-os-accent-ink/20 disabled:opacity-50")}
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           Add
         </button>
       </PopIn>

@@ -11,7 +11,7 @@ export function ConfirmBurst() {
       <div className="absolute left-[66px] top-2.5 h-2 w-2 rounded-full bg-accent-teal-light" />
       <div className="absolute left-0 top-11 h-11 w-11 bg-accent-teal" />
       <div className="absolute left-11 top-11 flex h-11 w-11 items-center justify-center rounded-tr-[22px] bg-guest-pick text-guest-on-pick">
-        <Check className="h-4 w-4" strokeWidth={3} />
+        <Check className="size-icon" strokeWidth={3} />
       </div>
       <div className="absolute left-[88px] top-11 h-11 w-11 rounded-b-[22px] bg-accent-yellow" />
       <div className="absolute left-[88px] top-0 h-11 w-11 rounded-full bg-accent-coral-light" />
@@ -77,7 +77,7 @@ export function ConfirmedStep({
         </div>
         {note ? (
           <div className="flex max-w-[520px] items-start gap-3 rounded-xl bg-os-card px-[18px] py-4">
-            <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-teal" aria-hidden="true" />
+            <FileText className="mt-0.5 size-icon-sm shrink-0 text-accent-teal" aria-hidden="true" />
             <p className="font-os text-sm leading-[22px] text-os-grey">
               Your note for {hostFirstName}: &quot;{note}&quot;
             </p>

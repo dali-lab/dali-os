@@ -150,9 +150,9 @@ export function InterviewsView({
               <Button
                 variant="secondary"
                 onClick={() => handleDeclineInterview(interview.id)}
-                disabled={decliningId === interview.id}
+                pending={decliningId === interview.id}
               >
-                {decliningId === interview.id ? 'Marking…' : 'Mark unavailable'}
+                Mark unavailable
               </Button>
             </>
           )}
@@ -175,7 +175,7 @@ export function InterviewsView({
             Interviews are booked based on your DALI OS calendar availability. Please confirm your calendar is up to date.
           </p>
           <Link to="/settings/calendar" className={buttonClasses('primary')}>
-            <CalendarDays className="w-4 h-4" aria-hidden />
+            <CalendarDays className="size-icon" aria-hidden />
             Calendar settings
           </Link>
         </div>

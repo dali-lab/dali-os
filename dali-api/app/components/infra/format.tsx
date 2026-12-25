@@ -28,7 +28,7 @@ export function ExternalIconLink({ href, label, className }: { href: string; lab
         aria-label={label}
         className={className ?? "inline-flex items-center text-muted-foreground hover:text-os-accent-ink"}
       >
-        <ExternalLink className="h-3.5 w-3.5" />
+        <ExternalLink className="size-icon-sm" />
       </a>
     </Tooltip>
   );

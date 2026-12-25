@@ -182,7 +182,7 @@ export function MembersTable({
                         aria-label={`Actions for ${name}`}
                         className="rounded-lg p-1 text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground touch:p-2.5"
                       >
-                        <MoreHorizontal className="h-4 w-4" aria-hidden />
+                        <MoreHorizontal className="size-icon" aria-hidden />
                       </button>
                     }
                   >

@@ -36,7 +36,7 @@ export function WaitingOnYou({ items }: { items: WaitingItem[] }) {
           return (
             <li key={item.key} className="flex items-center gap-4 rounded-os-card bg-card p-4 border border-border">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/15 text-os-accent-ink">
-                <Icon className="h-5 w-5" aria-hidden />
+                <Icon className="size-icon-lg" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
@@ -70,7 +70,7 @@ export function ProjectCards({ projects }: { projects: HomeProjectCard[] }) {
                 {p.iconEmoji ? (
                   <span aria-hidden>{p.iconEmoji}</span>
                 ) : (
-                  <FolderKanban className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <FolderKanban className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                 )}
                 <span className="truncate">{p.name}</span>
               </span>

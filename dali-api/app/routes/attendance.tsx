@@ -241,7 +241,7 @@ function EventSection({
   return (
     <section className="flex flex-col gap-2" aria-label={title}>
       <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
-        <CalendarClock className="w-3.5 h-3.5" aria-hidden /> {title}
+        <CalendarClock className="size-icon-sm" aria-hidden /> {title}
         <span className="tabular-nums text-muted-foreground/70">· {events.length}</span>
       </h2>
       <ul className="flex flex-col gap-3">
@@ -370,7 +370,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
           className="min-w-0 flex-1 text-left px-4 py-3.5 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <span className="mt-1 text-muted-foreground flex-shrink-0" aria-hidden>
-            {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            {open ? <ChevronDown className="size-icon" /> : <ChevronRight className="size-icon" />}
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="font-semibold text-foreground truncate">{event.title}</h3>
@@ -410,7 +410,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
               aria-label="Open meeting"
               title="Open meeting"
             >
-              <ClipboardCheck className="w-4 h-4" />
+              <ClipboardCheck className="size-icon" />
             </Link>
           )}
           {event.canEdit && (
@@ -423,17 +423,17 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
                   disabled={cancelFetcher.state !== "idle"}
                   className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
-                  <MoreHorizontal className="w-4 h-4" />
+                  <MoreHorizontal className="size-icon" />
                 </button>
               }
             >
-              <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} onSelect={() => setEditing(true)}>
+              <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => setEditing(true)}>
                 Edit event
               </Menu.Item>
               <Menu.Separator />
               {(!event.tracked || event.savesToGoogle) && (
                 <Menu.Item
-                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  icon={<Trash2 className="size-icon-sm" />}
                   onSelect={() => void cancelEvent()}
                   destructive
                 >
@@ -442,7 +442,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
               )}
               {event.tracked && (
                 <Menu.Item
-                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  icon={<Trash2 className="size-icon-sm" />}
                   onSelect={() => void cancelEvent({ stopTracking: true })}
                   destructive
                 >
@@ -464,7 +464,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
             <>
               {event.changesClosed && event.canManage && event.changesClosedAt && (
                 <p className="flex items-center gap-1.5 px-4 pt-3 text-xs text-muted-foreground">
-                  <Lock className="h-3.5 w-3.5" aria-hidden />
+                  <Lock className="size-icon-sm" aria-hidden />
                   {lockedLine(event.changesClosedAt)}
                 </p>
               )}

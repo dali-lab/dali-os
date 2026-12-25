@@ -520,7 +520,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       </h2>
 
       <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5 text-sm text-foreground">
-        <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
+        <Search className="size-icon text-muted-foreground shrink-0" aria-hidden />
         <TextInput
           ref={inputRef}
           variant="bare"
@@ -544,7 +544,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
               aria-live="polite"
             >
               <Loader2
-                className="h-5 w-5 animate-spin motion-reduce:animate-none text-os-accent-ink"
+               className="size-icon-lg animate-spin motion-reduce:animate-none text-os-accent-ink"
                 aria-hidden
               />
               Searching…
@@ -592,7 +592,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                       </span>
                     ) : (
                       <Icon
-                        className={`w-4 h-4 shrink-0 ${active ? "text-os-accent-ink" : "text-muted-foreground"}`}
+                        className={`size-icon shrink-0 ${active ? "text-os-accent-ink" : "text-muted-foreground"}`}
                         aria-hidden
                       />
                     )}
@@ -608,7 +608,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                       {shortAge(item.changedAt)}
                     </span>
                     <CornerDownLeft
-                      className={`w-3.5 h-3.5 shrink-0 text-muted-foreground ${active ? "" : "invisible"}`}
+                      className={`size-icon-sm shrink-0 text-muted-foreground ${active ? "" : "invisible"}`}
                       aria-hidden
                     />
                     </span>
@@ -629,7 +629,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                 aria-live="polite"
               >
                 <Loader2
-                  className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                 className="size-icon animate-spin motion-reduce:animate-none"
                   aria-hidden
                 />
                 Searching…

@@ -587,7 +587,7 @@ function ReviewCard({
           className="mt-2 text-xs text-os-accent-ink hover:text-os-accent-hover flex items-center gap-1"
         >
           {expanded ? "Hide" : "Show"} feedback
-          <ChevronDown className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`} />
+          <ChevronDown className={`size-icon-sm transition-transform ${expanded ? "rotate-180" : ""}`} />
         </button>
       )}
       {expanded && (

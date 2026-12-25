@@ -62,7 +62,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
             className="text-muted-foreground/70 hover:text-foreground rounded-md p-1 hover:bg-muted"
             aria-label="Close"
           >
-            <X className="w-5 h-5" aria-hidden />
+            <X className="size-icon-lg" aria-hidden />
           </button>
         </div>
 

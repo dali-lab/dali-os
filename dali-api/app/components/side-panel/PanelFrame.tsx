@@ -248,13 +248,13 @@ function PanelFrameInner({
           }
         >
           <button type="button" aria-label="Close panel" onClick={onClose} className={HEADER_BUTTON}>
-            <ChevronsRight className="h-[18px] w-[18px]" aria-hidden />
+            <ChevronsRight className="size-icon-lg" aria-hidden />
           </button>
         </Tooltip>
         {fullPage && panel.type !== "help" && (
           <Tooltip content="Open full page">
             <Link to={fullPage} aria-label="Open full page" className={HEADER_BUTTON}>
-              <Maximize2 className="h-4 w-4" aria-hidden />
+              <Maximize2 className="size-icon" aria-hidden />
             </Link>
           </Tooltip>
         )}
@@ -271,7 +271,7 @@ function PanelFrameInner({
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 font-semibold">
                 {crumbs.map((c, i) => (
                   <span key={c.id} className="flex min-w-0 items-center gap-1.5">
-                    {i > 0 && <ChevronRight className="h-3 w-3 shrink-0" aria-hidden />}
+                    {i > 0 && <ChevronRight className="size-icon-sm shrink-0" aria-hidden />}
                     {c.onSelect ? (
                       <button type="button" onClick={c.onSelect} className="truncate hover:underline" style={{ color: c.color }}>
                         {c.label}
@@ -312,7 +312,7 @@ function PanelFrameInner({
                 onClick={nav.prev}
                 className={cn(HEADER_BUTTON, "disabled:opacity-40")}
               >
-                <ChevronUp className="h-4 w-4" aria-hidden />
+                <ChevronUp className="size-icon" aria-hidden />
               </button>
             </Tooltip>
             <Tooltip
@@ -330,14 +330,14 @@ function PanelFrameInner({
                 onClick={nav.next}
                 className={cn(HEADER_BUTTON, "disabled:opacity-40")}
               >
-                <ChevronDown className="h-4 w-4" aria-hidden />
+                <ChevronDown className="size-icon" aria-hidden />
               </button>
             </Tooltip>
           </>
         )}
         <Tooltip content="Copy link">
           <button type="button" aria-label="Copy link" onClick={() => void copyLink()} className={HEADER_BUTTON}>
-            <Link2 className="h-4 w-4" aria-hidden />
+            <Link2 className="size-icon" aria-hidden />
           </button>
         </Tooltip>
         <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
@@ -347,7 +347,7 @@ function PanelFrameInner({
             onClick={() => setKeptSidePanel(null)}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
           >
-            <SquareArrowOutUpRight className="h-3.5 w-3.5" aria-hidden />
+            <SquareArrowOutUpRight className="size-icon-sm" aria-hidden />
             Open in Help
           </Link>
         )}

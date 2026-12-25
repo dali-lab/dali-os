@@ -118,7 +118,7 @@ export function DetailsStep({
     <>
       <div className="flex flex-col gap-1.5">
         <button type="button" onClick={onBack} className="flex w-fit items-center gap-1 font-os text-[13px] font-bold text-guest-link">
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <ChevronLeft className="size-icon-sm" aria-hidden="true" />
           Back to times
         </button>
         <GuestHeading title="Your details" sub={`${host} sees your name, email and note with the booking.`} />

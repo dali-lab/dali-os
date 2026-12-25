@@ -153,7 +153,7 @@ export default function PartnerOrgDetail() {
             </div>
             {canEdit && tab !== "settings" && (
               <button type="button" onClick={() => setTab("settings")} className={buttonClasses("secondary")}>
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil className="size-icon-sm" />
                 Edit
               </button>
             )}

@@ -117,7 +117,7 @@ function ExpandedMemberCard({
               aria-label={`Remove ${fullName} from group`}
               className="text-muted-foreground hover:text-destructive p-0.5"
             >
-              <X className="w-3 h-3" />
+              <X className="size-icon-sm" />
             </button>
           </Tooltip>
         </fetcher.Form>

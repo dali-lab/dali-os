@@ -533,7 +533,7 @@ function DomainsField({
               onClick={() => setAdding(true)}
               className="inline-flex items-center gap-1 self-start text-sm font-medium text-os-accent-ink hover:underline"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden /> Add domain
+              <Plus className="size-icon-sm" aria-hidden /> Add domain
             </button>
           )
         )}

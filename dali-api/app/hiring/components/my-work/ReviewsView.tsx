@@ -141,7 +141,7 @@ function ReviewCard({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <ApplicantEngagementChip summary={engagement} />
-          {status === 'submitted' && <CheckCircle className="h-4 w-4 text-muted-foreground" aria-hidden />}
+          {status === 'submitted' && <CheckCircle className="size-icon text-muted-foreground" aria-hidden />}
         </div>
       </div>
       {status === 'submitted' && review.overallRecommendation && (

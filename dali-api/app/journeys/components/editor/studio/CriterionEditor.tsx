@@ -186,9 +186,9 @@ export function CriterionEditor({
           <RuleFields rule={criterion.rule} hotspotCount={hotspotCount} onChange={(rule) => onChange({ ...criterion, rule })} />
           <p className={cn("flex items-start gap-1.5 text-xs leading-5", passesOnStarter ? "text-os-amber" : "text-os-muted")}>
             {passesOnStarter ? (
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <AlertTriangle className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
             ) : (
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <Check className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
             )}
             {passesOnStarter ? "Already passes on the starter content, so learners get it for free." : describeRule(criterion.rule)}
           </p>

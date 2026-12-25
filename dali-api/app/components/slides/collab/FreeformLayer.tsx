@@ -384,7 +384,7 @@ export function FreeformLayer({
           className="pointer-events-none absolute flex items-center justify-center rounded-full bg-card text-muted-foreground shadow-sm ring-1 ring-border"
           style={{ left: pct(lockedHover.x + lockedHover.w, stage.w), top: pct(lockedHover.y, stage.h), width: 22, height: 22, transform: "translate(-120%, 20%)" }}
         >
-          <Lock className="h-3 w-3" aria-hidden />
+          <Lock className="size-icon-sm" aria-hidden />
         </span>
       )}
       {frameRect && (

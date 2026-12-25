@@ -164,7 +164,7 @@ export function InitiativeDialog({
             </div>
           ))}
           <Button variant="ghost" className="self-start" onClick={() => setRoles((cur) => [...cur, { title: "", slots: "" }])}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add role
           </Button>
         </fieldset>

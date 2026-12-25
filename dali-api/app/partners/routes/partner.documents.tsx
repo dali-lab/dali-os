@@ -13,8 +13,8 @@ export const meta: Route.MetaFunction = () => [{ title: "Documents · DALI OS" }
 
 export const handle = {
   breadcrumbTrail: () => [
-    { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
-    { label: "Documents", icon: <FileText className="h-3.5 w-3.5" /> },
+    { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
+    { label: "Documents", icon: <FileText className="size-icon-sm" /> },
   ],
 };
 

@@ -51,11 +51,11 @@ export const handle = {
   breadcrumbTrail: (data: unknown) => {
     const app = (data as { application?: { iconEmoji: string | null; title: string } } | undefined)?.application;
     return [
-      { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
+      { label: "Home", to: "/partner", icon: <Home className="size-icon-sm" /> },
       {
         label: app?.title ?? "Application",
         emoji: app?.iconEmoji ?? null,
-        icon: <ScrollText className="h-3.5 w-3.5" />,
+        icon: <ScrollText className="size-icon-sm" />,
       },
     ];
   },
@@ -251,8 +251,8 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                   <label className="os-field-label mb-1.5 block">Title</label>
                   <TextInput name="title" defaultValue={application.title} required />
                 </div>
-                <Button type="submit" disabled={submitting} className="self-start">
-                  {submitting ? "Saving…" : "Save changes"}
+                <Button type="submit" pending={submitting} className="self-start">
+                  Save changes
                 </Button>
               </Form>
             </section>
@@ -280,7 +280,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                           aria-label="Open as full page"
                           className="inline-flex rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
                         >
-                          <Maximize2 className="h-4 w-4" aria-hidden />
+                          <Maximize2 className="size-icon" aria-hidden />
                         </Link>
                       </Tooltip>
                     </div>
@@ -340,18 +340,18 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                   to={`/partner/applications/${application.id}/sign-contract`}
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent-ink hover:underline"
                 >
-                  <FileSignature className="h-4 w-4" /> Review and sign
+                  <FileSignature className="size-icon" /> Review and sign
                 </Link>
               )}
               {contractStatus.state === "Signed" && (
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <span className="inline-flex items-center gap-1.5 text-os-green">
-                    <ShieldCheck className="h-4 w-4" />
+                    <ShieldCheck className="size-icon" />
                     Signed{contractStatus.signedAt ? ` ${shortDate(contractStatus.signedAt)}` : ""}
                   </span>
                   {contractStatus.pdfUrl && (
                     <a href={contractStatus.pdfUrl} className="inline-flex items-center gap-1 text-os-accent-ink hover:underline">
-                      <Download className="h-3.5 w-3.5" /> PDF
+                      <Download className="size-icon-sm" /> PDF
                     </a>
                   )}
                 </div>

@@ -195,7 +195,7 @@ export function ApplicationOpenView({ cycleName, applyHref }: { cycleName: strin
   return (
     <div className="max-w-2xl mx-auto text-center py-16">
       <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-        <svg className="w-8 h-8 text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-icon-xl text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
       </div>
@@ -214,7 +214,7 @@ export function ApplicationDraftView({ cycleName, applyHref }: { cycleName: stri
   return (
     <div className="max-w-2xl mx-auto text-center py-16">
       <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-        <svg className="w-8 h-8 text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-icon-xl text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
       </div>
@@ -273,7 +273,7 @@ export function WithdrawnView({
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-6">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-muted flex items-center justify-center">
-          <svg className="w-8 h-8 text-muted-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-icon-xl text-muted-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </div>
@@ -308,7 +308,7 @@ export function PendingView() {
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-10">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-amber/15 flex items-center justify-center">
-          <svg className="w-8 h-8 text-os-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-icon-xl text-os-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
@@ -381,7 +381,7 @@ export function RejectedView({
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-10">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-muted flex items-center justify-center">
-          <svg className="w-8 h-8 text-muted-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-icon-xl text-muted-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
           </svg>
         </div>
@@ -400,14 +400,14 @@ export function RejectedView({
         </p>
         {answeredAt ? (
           <p className="flex items-center gap-2 text-sm text-os-green font-medium">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
             Answered on {formatDay(answeredAt)}. Check your email for the reply.
           </p>
         ) : requestedAt ? (
           <p className="flex items-center gap-2 text-sm text-os-green font-medium">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
             Feedback requested on {formatDay(requestedAt)}
@@ -474,7 +474,7 @@ export function InvitedToInterviewView({
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-10">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-          <svg className="w-8 h-8 text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-icon-xl text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
         </div>
@@ -510,9 +510,9 @@ export function InvitedToInterviewView({
           <Button
             variant="primary"
             onClick={handleConfirm}
-            disabled={!selectedSlot || booking}
+            pending={booking} disabled={!selectedSlot}
           >
-            {booking ? "Booking…" : "Confirm time"}
+            Confirm time
           </Button>
         </>
       )}
@@ -668,10 +668,10 @@ export function InterviewScheduledView({
             <Button
               variant="primary"
               onClick={handleConfirmReschedule}
-              disabled={!selectedRescheduleSlotId || confirmingReschedule}
+              pending={confirmingReschedule} disabled={!selectedRescheduleSlotId}
               className="mr-3"
             >
-              {confirmingReschedule ? "Rescheduling…" : "Confirm new time"}
+              Confirm new time
             </Button>
           </>
         )}
@@ -686,7 +686,7 @@ export function InterviewScheduledView({
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-10">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-          <svg className="w-8 h-8 text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-icon-xl text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
@@ -714,7 +714,7 @@ export function InterviewScheduledView({
             <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Meeting link</span>
             <a href={interview.videoUrl ?? interview.zoomJoinUrl ?? undefined} target="_blank" rel="noopener noreferrer"
                className="flex items-center gap-1.5 text-sm text-os-accent-ink hover:underline mt-1">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
               </svg>
               Join meeting
@@ -743,8 +743,8 @@ export function InterviewScheduledView({
             </Button>
           )}
           {canCancel && (
-            <Button variant="ghost" tone="danger" onClick={() => void handleCancel()} disabled={cancelling}>
-              {cancelling ? "Cancelling…" : `Cancel and withdraw from ${domainApp.domainName}`}
+            <Button variant="ghost" tone="danger" onClick={() => void handleCancel()} pending={cancelling}>
+              {`Cancel and withdraw from ${domainApp.domainName}`}
             </Button>
           )}
           {!canReschedule && !started && (
@@ -765,7 +765,7 @@ export function PostInterviewPendingView() {
   return (
     <div className="max-w-2xl mx-auto py-12 text-center">
       <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-accent-ink/15 flex items-center justify-center">
-        <svg className="w-8 h-8 text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-icon-xl text-os-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
         </svg>
@@ -794,7 +794,7 @@ export function AcceptedView({
   return (
     <div className="max-w-2xl mx-auto py-12 text-center">
       <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-        <svg className="w-10 h-10 text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-icon-xl text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       </div>
@@ -812,7 +812,7 @@ export function WaitlistedView({ domainName, cycleName }: { domainName: string; 
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-10">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-os-amber/15 flex items-center justify-center">
-          <svg className="w-8 h-8 text-os-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-icon-xl text-os-amber" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
@@ -886,7 +886,7 @@ export function DomainApplicationCard({
             <StageIndicator stage={stage} />
           )}
           <svg
-            className={`w-5 h-5 text-muted-foreground transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+            className={`size-icon-lg text-muted-foreground transition-transform duration-open ${isExpanded ? "rotate-180" : ""}`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -905,8 +905,8 @@ export function DomainApplicationCard({
               <PendingView />
               {onWithdraw && (
                 <div className="flex justify-center pb-8">
-                  <Button variant="ghost" tone="danger" onClick={onWithdraw} disabled={withdrawing}>
-                    {withdrawing ? "Withdrawing…" : `Withdraw from ${da.domainName}`}
+                  <Button variant="ghost" tone="danger" onClick={onWithdraw} pending={withdrawing}>
+                    {`Withdraw from ${da.domainName}`}
                   </Button>
                 </div>
               )}

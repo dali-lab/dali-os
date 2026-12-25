@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { Pencil, Plus } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { HIRING_NOTE_MAX } from "~/hiring/lib/hiring-note";
 import { cn } from "~/lib/cn";
@@ -47,9 +47,9 @@ export function HiringNote({ note, canEdit }: { note: string | null; canEdit: bo
           >
             Cancel
           </button>
-          <button type="submit" disabled={saving} className={buttonClasses("primary")}>
-            {saving ? "Saving…" : "Save"}
-          </button>
+          <Button type="submit" pending={saving}>
+            Save
+          </Button>
         </div>
       </fetcher.Form>
     );
@@ -62,7 +62,7 @@ export function HiringNote({ note, canEdit }: { note: string | null; canEdit: bo
         onClick={() => setEditing(true)}
         className={cn(bodyText, "inline-flex items-center gap-1.5 hover:text-foreground")}
       >
-        <Plus className="h-3.5 w-3.5" aria-hidden />
+        <Plus className="size-icon-sm" aria-hidden />
         Add note
       </button>
     );

@@ -178,7 +178,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <Link to="/core/communications/banners" className={os.iconBtn} aria-label="Back to banners">
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronLeft className="size-icon-lg" />
           </Link>
           <PageTitle className="truncate">{draft.name || (existing ? "Untitled banner" : "New banner")}</PageTitle>
           {status && <Pill dot={STATUS_DOT[status]}>{STATUS_LABEL[status]}</Pill>}
@@ -217,7 +217,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                       on ? "border-os-accent-ink" : "border-border hover:border-os-container-hi",
                     )}
                   >
-                    <f.icon className={cn("h-5 w-5", on ? "text-os-accent-ink" : "text-muted-foreground")} />
+                    <f.icon className={cn("size-icon-lg", on ? "text-os-accent-ink" : "text-muted-foreground")} />
                     <span className="text-sm font-semibold text-foreground">{f.label}</span>
                     <span className="text-xs leading-snug text-os-muted">{f.help}</span>
                   </button>
@@ -565,7 +565,7 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
         style={{ width: cardWidth, transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }}
       >
         <span className="absolute right-4 top-4 z-[1] flex h-9 w-9 items-center justify-center rounded-full bg-[var(--os-on-art-chip)] text-[var(--os-on-art-ink)]">
-          <X className="h-4 w-4" />
+          <X className="size-icon" />
         </span>
         <BannerContent banner={banner} inert />
         <BannerFooter banner={banner} />

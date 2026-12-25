@@ -203,7 +203,7 @@ function DomainSection({
       <summary className="flex items-center justify-between px-6 py-4 bg-card cursor-pointer list-none select-none">
         <span className="text-base font-bold text-foreground">{name}</span>
         <svg
-          className="w-5 h-5 text-muted-foreground transition-transform group-open:rotate-180"
+         className="size-icon-lg text-muted-foreground transition-transform group-open:rotate-180"
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -277,7 +277,7 @@ export default function PortalApplication() {
             to={`/portal/hiring?cycle=${cycleId}`}
             className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-os-accent-ink transition mb-4"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             Back to portal
@@ -298,7 +298,7 @@ export default function PortalApplication() {
               role="status"
               className="rounded-os-card border border-border bg-muted/30 px-6 py-5 flex items-start gap-3"
             >
-              <svg className="w-5 h-5 text-muted-foreground mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="size-icon-lg text-muted-foreground mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <div>
@@ -322,9 +322,9 @@ export default function PortalApplication() {
                 variant="secondary"
                 className="shrink-0"
                 onClick={() => void withdraw()}
-                disabled={submittingWithdraw}
+                pending={submittingWithdraw}
               >
-                {submittingWithdraw ? "Withdrawing…" : "Withdraw application"}
+                Withdraw application
               </Button>
             </div>
           ) : null}

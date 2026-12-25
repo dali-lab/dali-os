@@ -1,3 +1,5 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useState, useEffect, useRef } from "react";
 import { QuestionSourceNote } from "~/components/form-builder/QuestionSourceNote";
 import { Link, useLoaderData, useFetcher, useSearchParams } from "react-router";
@@ -38,7 +40,7 @@ import { VersionResults } from "~/forms/components/VersionResults";
 import { VersionSummary } from "~/forms/components/VersionSummary";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
-import { useDraftAutosave, type AutosaveStatus } from "~/forms/lib/use-draft-autosave";
+import { useDraftAutosave } from "~/forms/lib/use-draft-autosave";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Menu, Popover, Tooltip } from "~/components/ui/floating";
 import type { Question } from "~/types";
@@ -339,10 +341,8 @@ export function FormDetail() {
   }
 
   const nextVersionNumber = (latestVersion?.versionNumber ?? 0) + 1;
-  const autosaveSuffix =
-    autosave.status === "saving" ? " · Saving…" : autosave.status === "saved" ? " · Saved" : "";
   const statusLabel = isEditing
-    ? `Editing v${nextVersionNumber} draft${autosaveSuffix}`
+    ? `Editing v${nextVersionNumber} draft`
     : selectedVersion
       ? `v${selectedVersion.versionNumber}${
           selectedVersion.id === latestVersion?.id && !managing
@@ -394,19 +394,19 @@ export function FormDetail() {
           : "Save your changes as a new version and make it live at the share link."
       }
     >
-      <Button variant="primary" disabled={busySaving} onClick={() => void publishEdits()}>
-        {publishingEdits ? (managing ? "Saving…" : "Publishing…") : managing ? "Save version" : "Publish"}
+      <Button variant="primary" pending={busySaving} onClick={() => void publishEdits()}>
+        {managing ? "Save version" : "Publish"}
       </Button>
     </Tooltip>
   ) : managing ? null : !form.published && form.versions.length > 0 ? (
     <Tooltip content={publishToggle.error ?? "Make the latest version live at the share link."} placement="bottom">
-      <Button variant="primary" disabled={publishToggle.busy} onClick={() => void publishToggle.toggle()}>
-        {publishToggle.busy ? "Saving…" : "Publish"}
+      <Button variant="primary" pending={publishToggle.busy} onClick={() => void publishToggle.toggle()}>
+        Publish
       </Button>
     </Tooltip>
   ) : form.published && selectedVersion ? (
     <Button variant="primary" onClick={() => startEditing()}>
-      {hasDraft ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+      {hasDraft ? <Pencil className="size-icon" /> : <Plus className="size-icon" />}
       {hasDraft ? "Continue editing draft" : "New version"}
     </Button>
   ) : null;
@@ -442,7 +442,7 @@ export function FormDetail() {
             deleteFetcher={deleteFetcher}
             confirmSubmit={confirmSubmit}
           />
-          {isEditing && autosave.status === "error" && <DraftStatus status={autosave.status} onRetry={autosave.retry} />}
+          {isEditing && <SaveStatus state={autosave.status} onRetry={autosave.retry} />}
         </div>
       </PageBarPortal>
       <PageBarPortal slot="actions">
@@ -452,21 +452,21 @@ export function FormDetail() {
           disabled={previewResolving || (!isEditing && !selectedVersion)}
           className={cn(pageBarTextButton(), "disabled:opacity-40")}
         >
-          {previewResolving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
+          {previewResolving ? <Loader2 className="size-icon animate-spin" /> : <Eye className="size-icon" />}
           Preview
         </button>
         {!managing && (
           <>
             {fillUrl ? (
               <button type="button" onClick={() => void copyFillLink()} className={pageBarTextButton()}>
-                <Copy className="h-4 w-4" />
+                <Copy className="size-icon" />
                 Copy form link
               </button>
             ) : (
               <Tooltip content="Publish to get a link">
                 <span>
                   <button type="button" disabled className={cn(pageBarTextButton(), "opacity-40")}>
-                    <Copy className="h-4 w-4" />
+                    <Copy className="size-icon" />
                     Copy form link
                   </button>
                 </span>
@@ -479,12 +479,12 @@ export function FormDetail() {
           <Tooltip content="This feature decides who can fill the form and when, so publishing and sharing happen there.">
             {managing.href ? (
               <Link to={managing.href} className={pageBarTextButton()}>
-                <Lock className="h-4 w-4" />
+                <Lock className="size-icon" />
                 Managed by {managing.label}
               </Link>
             ) : (
               <span className={pageBarTextButton()}>
-                <Lock className="h-4 w-4" />
+                <Lock className="size-icon" />
                 Managed by {managing.label}
               </span>
             )}
@@ -493,21 +493,21 @@ export function FormDetail() {
         {primary}
       </PageBarPortal>
       <PageBarMenuItems>
-        <Menu.Item icon={<Settings className="h-3.5 w-3.5" />} onSelect={() => setSettingsOpen(true)}>
+        <Menu.Item icon={<Settings className="size-icon-sm" />} onSelect={() => setSettingsOpen(true)}>
           Form settings
         </Menu.Item>
         {fillUrl && !managing && (
-          <Menu.Item icon={<QrCode className="h-3.5 w-3.5" />} onSelect={() => setQrOpen(true)}>
+          <Menu.Item icon={<QrCode className="size-icon-sm" />} onSelect={() => setQrOpen(true)}>
             QR code
           </Menu.Item>
         )}
         {form.published && !managing && (
-          <Menu.Item icon={<Unlink className="h-3.5 w-3.5" />} onSelect={() => void publishToggle.toggle()}>
+          <Menu.Item icon={<Unlink className="size-icon-sm" />} onSelect={() => void publishToggle.toggle()}>
             Unpublish
           </Menu.Item>
         )}
         {hasDraft && (
-          <Menu.Item icon={<Undo2 className="h-3.5 w-3.5" />} onSelect={() => void discardDraft()}>
+          <Menu.Item icon={<Undo2 className="size-icon-sm" />} onSelect={() => void discardDraft()}>
             Discard draft
           </Menu.Item>
         )}
@@ -588,9 +588,7 @@ export function FormDetail() {
                 totalCount={selectedVersion.submissionCount}
               />
             ) : (
-              <div className="py-12 flex justify-center">
-                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-              </div>
+              <SkeletonRows rows={6} label="Loading responses" />
             )
           ) : view === "results" ? (
             results && results.versionId === selectedVersion.id ? (
@@ -602,9 +600,7 @@ export function FormDetail() {
                 tracker={tracker}
               />
             ) : (
-              <div className="py-12 flex justify-center">
-                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-              </div>
+              <SkeletonRows rows={6} label="Loading responses" />
             )
           ) : (
             <div className="rounded-os-card bg-card p-5 space-y-4 border border-border">
@@ -637,7 +633,7 @@ export function FormDetail() {
                     style={nestingStyle(selectedVersion.questions, q)}
                   >
                     {nestingStyle(selectedVersion.questions, q) && (
-                      <CornerDownRight aria-hidden className="absolute -left-7 top-4 w-[18px] h-[18px] text-os-accent-ink" />
+                      <CornerDownRight aria-hidden className="absolute -left-7 top-4 size-icon-lg text-os-accent-ink" />
                     )}
                     {q.type === "info" ? (
                       <div className="text-sm text-muted-foreground">
@@ -717,11 +713,11 @@ export function FormDetail() {
         </div>
       ) : (
         <div className="text-center py-12 rounded-os-card bg-card border border-border">
-          <FileText className="mx-auto h-12 w-12 text-muted-foreground/70" />
+          <FileText className="mx-auto size-icon-xl text-muted-foreground/70" />
           <h3 className="mt-2 text-sm font-medium text-foreground">No versions</h3>
           <div className="mt-6">
             <Button variant="primary" onClick={() => startEditing()}>
-              <Plus className="w-4 h-4" />
+              <Plus className="size-icon" />
               Build form
             </Button>
           </div>
@@ -742,23 +738,6 @@ export function FormDetail() {
       )}
     </div>
   );
-}
-
-function DraftStatus({ status, onRetry }: { status: AutosaveStatus; onRetry: () => void }) {
-  if (status === "error") {
-    return (
-      <button
-        type="button"
-        onClick={onRetry}
-        className="text-sm text-os-amber hover:underline"
-      >
-        Couldn't save · Retry
-      </button>
-    );
-  }
-  if (status === "saving") return <span className="text-sm text-muted-foreground">Saving…</span>;
-  if (status === "saved") return <span className="text-sm text-muted-foreground">Saved</span>;
-  return null;
 }
 
 // The clock button: the draft, every saved version (newest first) with its
@@ -812,7 +791,7 @@ function FormVersionMenu({
       trigger={
         <button type="button" className={pageBarTextButton()}>
           {currentLabel}
-          <ChevronDown className="h-3.5 w-3.5" />
+          <ChevronDown className="size-icon-sm" />
         </button>
       }
     >
@@ -828,7 +807,7 @@ function FormVersionMenu({
               className={rowClass(editingDraft)}
             >
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Pencil className="w-3.5 h-3.5 text-os-accent-ink" />
+                <Pencil className="size-icon-sm text-os-accent-ink" />
                 Draft
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
@@ -845,7 +824,7 @@ function FormVersionMenu({
                 }}
                 className={cn(rowClass(false), "flex items-center gap-2 text-sm font-semibold text-foreground")}
               >
-                <Plus className="w-4 h-4 text-os-accent-ink" />
+                <Plus className="size-icon text-os-accent-ink" />
                 New version
               </button>
             )
@@ -879,11 +858,11 @@ function FormVersionMenu({
                 </div>
                 <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1 min-w-0">
-                    <Clock className="w-3 h-3 shrink-0" />
+                    <Clock className="size-icon-sm shrink-0" />
                     <span className="truncate">{formatDateShort(v.createdAt, tz)}</span>
                   </span>
                   <span className="inline-flex items-center gap-1 min-w-0">
-                    <UserIcon className="w-3 h-3 shrink-0" />
+                    <UserIcon className="size-icon-sm shrink-0" />
                     <span className="truncate">{v.createdByName}</span>
                   </span>
                 </div>
@@ -910,7 +889,7 @@ function FormVersionMenu({
                     aria-label={`Edit v${v.versionNumber}`}
                     className="ml-auto p-1.5 rounded-full text-muted-foreground hover:bg-os-container-hi hover:text-foreground"
                   >
-                    <Pencil className="w-3.5 h-3.5" />
+                    <Pencil className="size-icon-sm" />
                   </button>
                 </Tooltip>
                 {!v.locked && (
@@ -934,7 +913,7 @@ function FormVersionMenu({
                           aria-label={`Delete v${v.versionNumber}`}
                           className="p-1.5 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="size-icon-sm" />
                         </button>
                       </Tooltip>
                     </deleteFetcher.Form>

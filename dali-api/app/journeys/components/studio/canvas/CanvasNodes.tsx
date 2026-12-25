@@ -108,7 +108,7 @@ export function ImageFace({ item, selected }: { item: CanvasItem; selected: bool
         <img src={item.src} alt={item.alt ?? ""} draggable={false} className="pointer-events-none h-full w-full object-cover" />
       ) : (
         <div className="grid h-full w-full place-items-center text-muted-foreground">
-          <ImageIcon className="h-8 w-8" aria-hidden />
+          <ImageIcon className="size-icon-xl" aria-hidden />
         </div>
       )}
     </div>
@@ -151,7 +151,7 @@ export function HotspotFace({
       )}
     >
       <div className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-12px)] items-center gap-1 rounded-md bg-accent-teal px-1.5 py-0.5 text-[11px] font-semibold text-white">
-        {found && <Check className="h-3 w-3 shrink-0" aria-label="Found" />}
+        {found && <Check className="size-icon-sm shrink-0" aria-label="Found" />}
         {face.editing ? (
           <input
             type="text"

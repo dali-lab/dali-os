@@ -35,7 +35,7 @@ export function SideCards({
               to={`/documents/${n.id}`}
               className="-mx-2 flex items-start gap-2 rounded-md px-2 py-1 transition-colors hover:bg-os-hover"
             >
-              <FileText aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+              <FileText aria-hidden className="mt-0.5 size-icon shrink-0 text-muted-foreground" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-sm text-foreground">{n.meetingTitle}</span>
                 <span className="text-xs text-muted-foreground">{NOTE_DATE.format(n.occurredMs)}</span>

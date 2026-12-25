@@ -64,9 +64,9 @@ export function SlotGateControl({
             <Button
               type="submit"
               variant="primary"
-              disabled={saving || !dirty}
+              pending={saving} disabled={!dirty}
             >
-              {saving ? "Saving…" : "Save"}
+              Save
             </Button>
           </fetcher.Form>
         ) : (

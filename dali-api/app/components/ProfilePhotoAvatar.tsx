@@ -191,7 +191,7 @@ export function ProfilePhotoAvatar({
             title={previewUrl ? "Replace photo" : "Upload photo"}
             className="absolute -bottom-1.5 -right-1.5 w-9 h-9 rounded-full bg-os-accent text-os-on-accent border-2 border-background shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60"
           >
-            <Camera className="w-4 h-4" />
+            <Camera className="size-icon" />
           </button>
         )}
       </div>

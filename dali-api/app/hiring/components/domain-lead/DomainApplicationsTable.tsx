@@ -269,8 +269,8 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
               >
                 Applicant
                 {sortKey === "name" && (sortDir === "asc"
-                  ? <ChevronUp className="w-3 h-3" />
-                  : <ChevronDown className="w-3 h-3" />)}
+                  ? <ChevronUp className="size-icon-sm" />
+                  : <ChevronDown className="size-icon-sm" />)}
               </button>
             </th>
             <th>
@@ -282,8 +282,8 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
               >
                 Reviewers
                 {sortKey === "reviewers" && (sortDir === "asc"
-                  ? <ChevronUp className="w-3 h-3" />
-                  : <ChevronDown className="w-3 h-3" />)}
+                  ? <ChevronUp className="size-icon-sm" />
+                  : <ChevronDown className="size-icon-sm" />)}
               </button>
             </th>
             <th>
@@ -361,13 +361,13 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 <td className="text-right">
                   <div className="flex flex-wrap items-center justify-end gap-2">
                   {canFinalize && draftToFinalize ? (
-                    <button
+                    <Button
                       onClick={() => handleFinalize(draftToFinalize.id)}
-                      disabled={finalizingId === draftToFinalize.id}
-                      className={buttonClasses("secondary", "sm")}
+                      pending={finalizingId === draftToFinalize.id}
+                      variant="secondary" size="sm"
                     >
-                      {finalizingId === draftToFinalize.id ? "Finalizing…" : "Finalize"}
-                    </button>
+                      Finalize
+                    </Button>
                   ) : (
                     <span className="text-xs text-muted-foreground">—</span>
                   )}
@@ -450,13 +450,13 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
               </div>
               {canFinalize && draftToFinalize && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
+                  <Button
                     onClick={() => handleFinalize(draftToFinalize.id)}
-                    disabled={finalizingId === draftToFinalize.id}
-                    className={buttonClasses("secondary", "sm")}
+                    pending={finalizingId === draftToFinalize.id}
+                    variant="secondary" size="sm"
                   >
-                    {finalizingId === draftToFinalize.id ? "Finalizing…" : "Finalize"}
-                  </button>
+                    Finalize
+                  </Button>
                 </div>
               )}
             </li>

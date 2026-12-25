@@ -298,13 +298,13 @@ export default function AdminActivityEditor() {
           <div className="flex flex-wrap items-center gap-2">
             <Tooltip content="Clone">
               <button type="submit" form={FORM_ID} name="intent" value="clone" aria-label="Clone" className={iconBtn}>
-                <Copy className="h-4 w-4" />
+                <Copy className="size-icon" />
               </button>
             </Tooltip>
             {activity.status !== "Archived" && (
               <Tooltip content="Archive">
                 <button type="submit" form={FORM_ID} name="intent" value="archive" aria-label="Archive" className={iconBtn}>
-                  <Archive className="h-4 w-4" />
+                  <Archive className="size-icon" />
                 </button>
               </Tooltip>
             )}
@@ -321,7 +321,7 @@ export default function AdminActivityEditor() {
                   aria-label="Delete"
                   className={cn(iconBtn, "hover:text-destructive disabled:pointer-events-none disabled:opacity-40")}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="size-icon" />
                 </button>
               </span>
             </Tooltip>

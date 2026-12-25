@@ -152,7 +152,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
           />
           {offering.sessions.length > 0 && (
             <Button variant="secondary" onClick={() => setRoomsOpen(true)}>
-              <CalendarCheck className="h-4 w-4" aria-hidden />
+              <CalendarCheck className="size-icon" aria-hidden />
               Room bookings
               {pendingRooms > 0 && (
                 <Pill dot="waiting">
@@ -162,7 +162,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             </Button>
           )}
           <Button onClick={() => openNew(null)}>
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus className="size-icon" aria-hidden />
             Add session
           </Button>
         </div>

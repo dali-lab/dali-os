@@ -68,7 +68,7 @@ export function AppearanceSettingsBlock() {
           >
             <ThemePreview theme={value} />
             <span className="flex items-center gap-2 text-sm text-foreground">
-              <Icon className={cn("h-4 w-4", selected ? "text-os-accent-ink" : "text-muted-foreground")} aria-hidden />
+              <Icon className={cn("size-icon", selected ? "text-os-accent-ink" : "text-muted-foreground")} aria-hidden />
               {label}
             </span>
           </button>

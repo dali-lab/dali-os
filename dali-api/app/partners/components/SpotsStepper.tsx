@@ -29,7 +29,7 @@ export function SpotsStepper({
               disabled={disabled}
               onClick={() => onChange(stepSlots(roles, r.domainId, -1))}
             >
-              <Minus className="h-4 w-4" aria-hidden />
+              <Minus className="size-icon" aria-hidden />
             </button>
             <span className="w-6 text-center tabular-nums">{r.slots}</span>
             <button
@@ -39,7 +39,7 @@ export function SpotsStepper({
               disabled={disabled}
               onClick={() => onChange(stepSlots(roles, r.domainId, 1))}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus className="size-icon" aria-hidden />
             </button>
           </span>
         </div>

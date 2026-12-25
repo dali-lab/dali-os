@@ -40,7 +40,7 @@ function Byline({ post }: { post: Post }) {
 function DoneButton({ label }: { label: string }) {
   return (
     <Button variant="secondary" disabled className="shrink-0">
-      <Check className="h-4 w-4" aria-hidden />
+      <Check className="size-icon" aria-hidden />
       {label}
     </Button>
   );
@@ -141,7 +141,7 @@ function ChatAttachment({ post }: { post: Post }) {
   return (
     <div className="flex items-center gap-3 rounded-os-item border border-border bg-popover p-3">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-card text-os-accent-ink">
-        <Coffee className="h-5 w-5" aria-hidden />
+        <Coffee className="size-icon-lg" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold text-foreground">Coffee chat · {post.topic}</p>

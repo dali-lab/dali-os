@@ -251,7 +251,7 @@ export function PageRowButton({
         aria-keyshortcuts={control.shortcut}
         className={cn(segment, control.more && "rounded-r-none!")}
       >
-        <Icon className="h-3.5 w-3.5" aria-hidden />
+        <Icon className="size-icon-sm" aria-hidden />
         {control.label}
         {control.shortcut && <kbd className={KBD_CLASS}>{control.shortcut}</kbd>}
       </button>
@@ -269,7 +269,7 @@ export function PageRowButton({
               aria-label="More to create"
               className={cn(segment, "rounded-l-none! border-l border-os-on-accent/20 px-1.5!")}
             >
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+              <ChevronDown className="size-icon-sm" aria-hidden />
             </button>
           }
         >
@@ -304,7 +304,7 @@ export function PageRowButton({
       aria-pressed={control.pressed}
       className={buttonClasses("secondary")}
     >
-      <Icon className="h-3.5 w-3.5" aria-hidden />
+      <Icon className="size-icon-sm" aria-hidden />
       {control.label}
     </button>
   );
@@ -371,7 +371,7 @@ function RowSearch({ control, collapsed }: { control: PageSearchControl; collaps
           aria-label={control.label}
           className={cn(GLYPH_CLASS, draft && "bg-os-hover-strong text-foreground")}
         >
-          <Search className="h-[15px] w-[15px]" aria-hidden />
+          <Search className="size-icon" aria-hidden />
         </button>
       }
     >
@@ -389,7 +389,7 @@ function RowCustom({ control, collapsed }: { control: PageCustomControl; collaps
       ariaLabel={control.label}
       trigger={
         <button type="button" aria-label={control.label} className={GLYPH_CLASS}>
-          <Icon className="h-[15px] w-[15px]" aria-hidden />
+          <Icon className="size-icon" aria-hidden />
         </button>
       }
     >
@@ -402,7 +402,7 @@ function MenuEntries({ items }: { items: PageMenuItem[] }) {
   return (
     <>
       {items.map((item) => {
-        const icon = item.icon ? <item.icon className="h-3.5 w-3.5" /> : undefined;
+        const icon = item.icon ? <item.icon className="size-icon-sm" /> : undefined;
         return item.items ? (
           <Menu.Sub key={item.key} label={item.label} icon={icon} disabled={item.disabled}>
             <MenuEntries items={item.items} />
@@ -421,13 +421,13 @@ function RowMenu({ control, iconOnly }: { control: PageMenuControl; iconOnly: bo
   const Icon = control.icon;
   const trigger = control.primary ? (
     <button type="button" disabled={control.disabled} className={buttonClasses("primary")}>
-      <Icon className="h-3.5 w-3.5" aria-hidden />
+      <Icon className="size-icon-sm" aria-hidden />
       {control.label}
-      <ChevronDown className="h-3 w-3 opacity-80" aria-hidden />
+      <ChevronDown className="size-icon-sm opacity-80" aria-hidden />
     </button>
   ) : iconOnly ? (
     <button type="button" aria-label={control.label} disabled={control.disabled} className={GLYPH_CLASS}>
-      <Icon className="h-[15px] w-[15px]" aria-hidden />
+      <Icon className="size-icon" aria-hidden />
     </button>
   ) : (
     <button
@@ -435,9 +435,9 @@ function RowMenu({ control, iconOnly }: { control: PageMenuControl; iconOnly: bo
       disabled={control.disabled}
       className={buttonClasses("secondary")}
     >
-      <Icon className="h-3.5 w-3.5" aria-hidden />
+      <Icon className="size-icon-sm" aria-hidden />
       {control.label}
-      <ChevronDown className="h-3 w-3 opacity-80" aria-hidden />
+      <ChevronDown className="size-icon-sm opacity-80" aria-hidden />
     </button>
   );
   return (
@@ -468,7 +468,7 @@ function ControlsCluster({ controls, density }: { controls: PageRowControl[]; de
         ...c.options.map((o) => (
           <Menu.Item
             key={`${c.key}-${o.value}`}
-            icon={<o.icon className="h-3.5 w-3.5" />}
+            icon={<o.icon className="size-icon-sm" />}
             checked={c.value === o.value}
             onSelect={() => c.onChange(o.value)}
           >
@@ -481,7 +481,7 @@ function ControlsCluster({ controls, density }: { controls: PageRowControl[]; de
       out.push(<ToggleButtons key={c.key} control={c} />);
     } else if (folded && c.kind === "menu") {
       foldedEntries.push(
-        <Menu.Sub key={c.key} label={c.label} icon={<c.icon className="h-3.5 w-3.5" />} disabled={c.disabled}>
+        <Menu.Sub key={c.key} label={c.label} icon={<c.icon className="size-icon-sm" />} disabled={c.disabled}>
           <MenuEntries items={c.items} />
         </Menu.Sub>,
       );
@@ -491,7 +491,7 @@ function ControlsCluster({ controls, density }: { controls: PageRowControl[]; de
       foldedEntries.push(
         <Menu.Item
           key={c.key}
-          icon={<c.icon className="h-3.5 w-3.5" />}
+          icon={<c.icon className="size-icon-sm" />}
           disabled={c.disabled}
           checked={c.pressed}
           onSelect={c.onClick}
@@ -512,7 +512,7 @@ function ControlsCluster({ controls, density }: { controls: PageRowControl[]; de
         ariaLabel="More actions"
         trigger={
           <button type="button" aria-label="More actions" className={GLYPH_CLASS}>
-            <MoreHorizontal className="h-[15px] w-[15px]" aria-hidden />
+            <MoreHorizontal className="size-icon" aria-hidden />
           </button>
         }
       >

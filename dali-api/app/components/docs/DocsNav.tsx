@@ -70,7 +70,7 @@ function SearchRow() {
       onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))}
       className="mb-1.5 flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:bg-os-hover hover:text-foreground"
     >
-      <Search size={14} aria-hidden className="shrink-0" />
+      <Search  aria-hidden className="size-icon-sm shrink-0" />
       <span className="flex-1">Search help</span>
       <kbd className="text-xs text-os-muted">⌘K</kbd>
     </button>

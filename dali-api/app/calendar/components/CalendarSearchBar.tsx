@@ -93,12 +93,12 @@ export function CalendarSearchBar({
         onClick={() => onSelect(hit)}
         className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-muted"
       >
-        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+        <Icon className="mt-0.5 size-icon shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-medium text-foreground">{hit.title}</span>
             {hit.recurring && (
-              <Repeat className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Repeats" />
+              <Repeat className="size-icon-sm shrink-0 text-muted-foreground" aria-label="Repeats" />
             )}
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
@@ -118,7 +118,7 @@ export function CalendarSearchBar({
       className="flex max-h-[70vh] w-[26rem] flex-col overflow-hidden os-surface"
     >
       <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <Search className="size-icon shrink-0 text-muted-foreground" />
         <TextInput
           variant="bare"
           autoFocus
@@ -131,7 +131,7 @@ export function CalendarSearchBar({
           aria-label="Search events"
           className="flex-1 text-sm"
         />
-        {loading && <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />}
+        {loading && <RefreshCw className="size-icon-sm shrink-0 animate-spin text-muted-foreground" />}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-1.5">

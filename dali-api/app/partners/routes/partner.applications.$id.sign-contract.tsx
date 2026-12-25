@@ -127,7 +127,7 @@ export default function SignPartnerContract() {
     return (
       <div className="max-w-3xl mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="h-6 w-6 text-accent-teal" />
+          <ShieldCheck className="size-icon-xl text-accent-teal" />
           <PageTitle>You signed the contract for {data.title}</PageTitle>
         </div>
         <p className="text-sm text-muted-foreground">
@@ -138,7 +138,7 @@ export default function SignPartnerContract() {
             href={`/sign/${data.bindingId}/pdf`}
             className={buttonClasses("secondary")}
           >
-            <Download className="h-4 w-4" /> Download PDF
+            <Download className="size-icon" /> Download PDF
           </a>
           <Link
             to={`/partner/applications/${data.applicationId}`}

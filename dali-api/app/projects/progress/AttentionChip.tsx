@@ -12,7 +12,7 @@ export function AttentionChip({
   nowMs: number;
 }) {
   return (
-    <BoardCardChip dot="waiting" icon={<Clock aria-hidden className="h-3 w-3" />} title="Needs a look">
+    <BoardCardChip dot="waiting" icon={<Clock aria-hidden className="size-icon-sm" />} title="Needs a look">
       {attentionChip(reason, task, nowMs)}
     </BoardCardChip>
   );

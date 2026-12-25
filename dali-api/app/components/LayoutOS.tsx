@@ -330,7 +330,7 @@ export function LayoutOS({
           className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-os-accent-ink hover:bg-muted"
         >
           See all
-          <ArrowRight strokeWidth={1.5} className="h-[15px] w-[15px]" aria-hidden />
+          <ArrowRight className="size-icon" aria-hidden />
         </button>
       }
     />
@@ -344,7 +344,7 @@ export function LayoutOS({
         aria-label="Show sidebar"
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
       >
-        <PanelLeft strokeWidth={1.5} className="h-[18px] w-[18px]" />
+        <PanelLeft className="size-icon-lg" />
       </button>
     </Tooltip>
   )
@@ -430,7 +430,7 @@ export function LayoutOS({
             aria-controls="os-mobile-nav"
             onClick={() => setMobileNavOpen((v) => !v)}
           >
-            {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileNavOpen ? <X className="size-icon-lg" /> : <Menu className="size-icon-lg" />}
           </button>
           <button
             type="button"
@@ -449,7 +449,7 @@ export function LayoutOS({
             aria-label="Search"
             title="Search (⌘K)"
           >
-            <Search className="h-5 w-5" />
+            <Search className="size-icon-lg" />
           </button>
           <button
             type="button"
@@ -457,7 +457,7 @@ export function LayoutOS({
             className="relative inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={`My Tasks, ${taskCount} open`}
           >
-            <Bell className="h-5 w-5" />
+            <Bell className="size-icon-lg" />
             {taskCount > 0 && (
               <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-bold text-os-on-accent">
                 {taskCount > 9 ? '9+' : taskCount}
@@ -495,7 +495,7 @@ export function LayoutOS({
       <main
         className={cn(
           'flex min-w-0 flex-1 flex-col',
-          'transition-[padding] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+          'transition-[padding] duration-slide motion-reduce:transition-none',
           fitViewport && 'min-h-0',
           !hideRail && 'md:pl-[264px]',
         )}

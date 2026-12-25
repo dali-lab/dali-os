@@ -86,7 +86,7 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
       key: "tasks-created",
       node: (
         <BarShell
-          icon={<ListChecks className="h-4 w-4" aria-hidden />}
+          icon={<ListChecks className="size-icon" aria-hidden />}
           title={`Added ${plural(draft.created, "task")}`}
           actions={
             draft.boardProjectId ? (
@@ -106,7 +106,7 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
     key: "tasks",
     node: (
       <BarShell
-        icon={<ListChecks className="h-4 w-4" aria-hidden />}
+        icon={<ListChecks className="size-icon" aria-hidden />}
         title={plural(draft.untaskedCount, "suggested task")}
         middle={<p className="min-w-0 flex-1 text-sm text-muted-foreground">Check owners and dates, then add them.</p>}
         actions={
@@ -255,7 +255,7 @@ function barContent(
         key: "review",
         node: (
           <BarShell
-            icon={<Sparkles className="h-4 w-4" aria-hidden />}
+            icon={<Sparkles className="size-icon" aria-hidden />}
             title={<ReviewTitle rec={rec} />}
             middle={
               rec.canEdit ? (

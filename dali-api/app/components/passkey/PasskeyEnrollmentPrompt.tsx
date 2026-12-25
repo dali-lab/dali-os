@@ -96,10 +96,10 @@ export function PasskeyEnrollmentPrompt() {
           ref={setUpRef}
           variant="primary"
           onClick={() => void setUpPasskey()}
-          disabled={busy}
+          pending={busy}
           className="w-full"
         >
-          {busy ? "Waiting for passkey…" : "Set up a passkey"}
+          Set up a passkey
         </Button>
         <button
           type="button"

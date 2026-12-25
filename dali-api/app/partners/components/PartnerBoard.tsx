@@ -150,7 +150,7 @@ export function PartnerBoard({
               className="rounded-md p-0.5 text-muted-foreground hover:bg-muted"
               aria-label={`Expand ${label} column`}
             >
-              <ChevronsRight className="h-4 w-4" aria-hidden />
+              <ChevronsRight className="size-icon" aria-hidden />
             </button>
           </Tooltip>
         ),
@@ -190,12 +190,12 @@ export function PartnerBoard({
                 className="rounded-md p-0.5 text-muted-foreground hover:bg-muted"
                 aria-label={`${label} column actions`}
               >
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
+                <MoreHorizontal className="size-icon" aria-hidden />
               </button>
             }
           >
             <MenuItem
-              icon={<ChevronsLeft className="h-4 w-4" aria-hidden />}
+              icon={<ChevronsLeft className="size-icon" aria-hidden />}
               onSelect={() => toggleCollapsed(stage)}
             >
               Collapse column

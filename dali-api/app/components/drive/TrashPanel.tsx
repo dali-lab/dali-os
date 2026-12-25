@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { HardDrive } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import { FileText, ClipboardList, Paperclip, Folder, Trash2, RotateCcw, X } from "lucide-react";
@@ -170,10 +171,10 @@ export function TrashPanel({
 
   function trashItemIcon(type: TrashItem["type"]) {
     switch (type) {
-      case "folder": return <Folder className="w-4 h-4 text-os-accent-ink/80 shrink-0" />;
-      case "form": return <ClipboardList className="w-4 h-4 text-muted-foreground shrink-0" />;
-      case "file": return <Paperclip className="w-4 h-4 text-muted-foreground shrink-0" />;
-      default: return <FileText className="w-4 h-4 text-muted-foreground shrink-0" />;
+      case "folder": return <Folder className="size-icon text-os-accent-ink/80 shrink-0" />;
+      case "form": return <ClipboardList className="size-icon text-muted-foreground shrink-0" />;
+      case "file": return <Paperclip className="size-icon text-muted-foreground shrink-0" />;
+      default: return <FileText className="size-icon text-muted-foreground shrink-0" />;
     }
   }
 
@@ -185,10 +186,10 @@ export function TrashPanel({
     >
       <div className="flex items-center justify-between mb-4">
         <h2 id={titleId} className="text-base font-semibold text-foreground flex items-center gap-2">
-          <Trash2 className="w-4 h-4 text-muted-foreground" /> Trash
+          <Trash2 className="size-icon text-muted-foreground" /> Trash
         </h2>
         <button type="button" aria-label="Close trash" onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground">
-          <X className="w-4 h-4" />
+          <X className="size-icon" />
         </button>
       </div>
       <div className="flex items-center justify-between gap-3 mb-3">
@@ -213,7 +214,7 @@ export function TrashPanel({
       {first.retentionDays ? (
         <p className="text-xs text-muted-foreground mb-3">Items in Trash are deleted after {first.retentionDays} days.</p>
       ) : null}
-      {loading && <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>}
+      {loading && <SkeletonRows rows={4} label="Loading trash" />}
       {error && <p className="text-sm text-destructive py-2">{error}</p>}
       {!loading && !error && items.length === 0 && !pager.hasMore && (
         <p className="text-sm text-muted-foreground italic py-8 text-center">Trash is empty.</p>
@@ -242,7 +243,7 @@ export function TrashPanel({
                   title="Restore"
                   className="inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" /> <span className="max-md:sr-only">Restore</span>
+                  <RotateCcw className="size-icon-sm" /> <span className="max-md:sr-only">Restore</span>
                 </button>
                 <button
                   type="button"
@@ -250,7 +251,7 @@ export function TrashPanel({
                   title="Delete permanently"
                   className="inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-xs text-destructive hover:bg-destructive/10 touch:min-h-[40px] touch:min-w-[40px]"
                 >
-                  <Trash2 className="w-3.5 h-3.5" /> <span className="max-md:sr-only">Delete</span>
+                  <Trash2 className="size-icon-sm" /> <span className="max-md:sr-only">Delete</span>
                 </button>
               </div>
             </div>

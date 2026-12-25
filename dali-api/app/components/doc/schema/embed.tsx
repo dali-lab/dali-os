@@ -64,7 +64,7 @@ const createEmbedBlock = createReactBlockSpec(embedConfig, {
         contentEditable={false}
       >
         <span className="dali-embed__icon" aria-hidden>
-          <Globe className="w-4 h-4" />
+          <Globe className="size-icon" />
         </span>
         <span className="dali-embed__meta">
           <span className="dali-embed__title">{title || domain}</span>
@@ -83,7 +83,7 @@ function EmbedInput({ onSubmit }: { onSubmit: (url: string) => void }) {
   };
   return (
     <div className="dali-embed dali-embed--input" contentEditable={false}>
-      <Globe className="w-4 h-4 shrink-0" aria-hidden />
+      <Globe className="size-icon shrink-0" aria-hidden />
       <input
         className="dali-embed__field"
         placeholder="Paste a link and press Enter…"

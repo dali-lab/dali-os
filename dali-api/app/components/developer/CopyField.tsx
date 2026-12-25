@@ -18,7 +18,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
         {value}
       </code>
       <Button variant="secondary" onClick={copy}>
-        <Copy className="h-3.5 w-3.5" aria-hidden />
+        <Copy className="size-icon-sm" aria-hidden />
         Copy
       </Button>
     </div>

@@ -142,7 +142,7 @@ export default function HiringLeadDashboard() {
       <header className="flex items-center justify-end gap-4">
         <PageTitle hidden>Cycles</PageTitle>
         <button type="button" className={buttonClasses("primary")} onClick={() => setShowModal(true)}>
-          <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
+          <Plus className="size-icon" aria-hidden />
           New cycle
         </button>
       </header>
@@ -285,7 +285,7 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
                   <span className={bodyText}>{cycleMeta(c)}</span>
                 </div>
                 <ChevronRight
-                  className="h-5 w-5 shrink-0 text-muted-foreground transition-colors group-hover:text-os-accent-ink"
+                 className="size-icon-lg shrink-0 text-muted-foreground transition-colors group-hover:text-os-accent-ink"
                   aria-hidden
                 />
               </Link>
@@ -316,7 +316,7 @@ function PastCycles({ cycles }: { cycles: any[] }) {
         Past
         <span className="tabular-nums text-muted-foreground">{pastCycles.length}</span>
         <ChevronDown
-          className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")}
+          className={cn("size-icon text-muted-foreground transition-transform", open && "rotate-180")}
           aria-hidden
         />
       </button>
@@ -338,7 +338,7 @@ function PastCycles({ cycles }: { cycles: any[] }) {
                     <StatusBadge status={currentStatus} />
                     <span className={bodyText}>{cycleMeta(cycle)}</span>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <ChevronRight className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                 </Link>
               </li>
             );

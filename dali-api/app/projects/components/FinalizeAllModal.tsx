@@ -172,8 +172,8 @@ export function FinalizeAllModal({
             ))}
           </fieldset>
           <ModalFooter onCancel={onClose} cancelDisabled={running}>
-            <Button disabled={running || selected.length === 0} onClick={() => void run()}>
-              {running ? "Finalizing…" : `Finalize ${plural(selected.length, "project")}`}
+            <Button pending={running} disabled={selected.length === 0} onClick={() => void run()}>
+              {`Finalize ${plural(selected.length, "project")}`}
             </Button>
           </ModalFooter>
         </>

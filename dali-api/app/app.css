@@ -20,7 +20,21 @@
 @custom-variant touch (@media (hover: none));
 
 @theme {
-  --default-transition-duration: 75ms;
+  /* One curve, three speeds. A plain transition-* class is the press speed. */
+  --ease-os: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-press: 100ms;
+  --dur-open: 180ms;
+  --dur-slide: 220ms;
+  --default-transition-duration: 100ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-duration-open: 180ms;
+  --transition-duration-slide: 220ms;
+
+  /* Icons: in a line of text; in tabs, buttons, menus and rows; in the sidebar and page bar; in empty states and tiles. */
+  --spacing-icon-sm: 14px;
+  --spacing-icon: 16px;
+  --spacing-icon-lg: 18px;
+  --spacing-icon-xl: 24px;
 
   /* ── DALI brand colors (exact hex, per official style guide §3.1) ── */
   --color-accent-coral:       #FF8B81;  /* "Sunrise" — primary CTA */
@@ -49,12 +63,12 @@
   /* Sidebar motion. The rail marks the active sub-tab and fades in on a
      section change; the area menu fades down as it opens. Both fire once per
      interaction rather than running as ambient motion. */
-  --animate-area-menu: area-menu 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-area-menu: area-menu var(--dur-open) var(--ease-os);
 
   /* Scalable rail: rows stagger in on a section change (delay set inline per
      row) and labels fade in as the rail expands. */
-  --animate-rail-stagger: rail-stagger 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  --animate-rail-label: rail-label 160ms ease-out both;
+  --animate-rail-stagger: rail-stagger var(--dur-open) var(--ease-os) both;
+  --animate-rail-label: rail-label var(--dur-open) var(--ease-os) both;
 
   /* Auth pages: the form column rises in on load, each step slides in from
      the right as the flow advances, fields shake on a rejected submit, and
@@ -80,26 +94,26 @@
   /* The education catalog's detail pane slides in from the right edge as a
      card is selected, so the pane reads as opening beside the grid rather
      than the grid being replaced. */
-  --animate-detail-panel: detail-panel 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
-  --animate-side-panel-in: side-panel-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
-  --animate-detail-panel-left: detail-panel-left 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-detail-panel: detail-panel var(--dur-slide) var(--ease-os);
+  --animate-side-panel-in: side-panel-in var(--dur-slide) var(--ease-os);
+  --animate-detail-panel-left: detail-panel-left var(--dur-slide) var(--ease-os);
 
   /* Gallery: the "N new posts" pill drops in under the tab strip, and the
      posts it brings fade in rather than shoving the feed. */
-  --animate-gallery-pill: gallery-pill 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
-  --animate-gallery-tile: gallery-tile 300ms ease-out both;
+  --animate-gallery-pill: gallery-pill var(--dur-slide) var(--ease-os);
+  --animate-gallery-tile: gallery-tile var(--dur-slide) var(--ease-os) both;
 
   /* Toast time bar: the duration is set per toast inline; only the curve lives here. */
   --animate-toast-timer: toast-timer linear forwards;
 
   /* The bulk-selection bar pops up from the bottom edge when rows get selected. */
-  --animate-bar-pop: bar-pop 220ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  --animate-bar-pop: bar-pop var(--dur-slide) var(--ease-os) backwards;
   /* Floating menus and popovers fade in. Opacity only: their position lives in
      an inline transform from the floating-ui middleware, which a transform
      keyframe would override mid-flight. */
-  --animate-panel-in: panel-in 170ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-panel-in: panel-in var(--dur-open) var(--ease-os) both;
   /* Small content swaps (a sprint caption, a panel body) rise in place. */
-  --animate-fade-rise: fade-rise 200ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  --animate-fade-rise: fade-rise var(--dur-open) var(--ease-os) backwards;
 
   /* ── Light-mode surface conventions ──────────────────────────────────
    * Standardize on these instead of raw palette classes so light mode
@@ -661,16 +675,16 @@ select:not(:disabled) {
   }
 }
 .os-enter-rise {
-  animation: os-enter-rise 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: os-enter-rise var(--dur-open) var(--ease-os) both;
 }
 .os-enter-slide {
-  animation: os-enter-slide 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: os-enter-slide var(--dur-slide) var(--ease-os) both;
 }
 .os-enter-slide-left {
-  animation: os-enter-slide-left 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: os-enter-slide-left var(--dur-slide) var(--ease-os) both;
 }
 .os-pop {
-  animation: os-pop 240ms cubic-bezier(0.23, 1, 0.32, 1);
+  animation: os-pop var(--dur-open) var(--ease-os);
 }
 @media (prefers-reduced-motion: reduce) {
   .os-enter-rise,
@@ -695,17 +709,17 @@ select:not(:disabled) {
   }
 }
 .hub-card-launching {
-  animation: hub-card-press 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: hub-card-press var(--dur-open) var(--ease-os) both;
 }
 .hub-rise {
-  animation: os-enter-rise 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: os-enter-rise var(--dur-open) var(--ease-os) both;
   animation-delay: var(--hub-delay, 0ms);
 }
 ::view-transition-group(hub-band),
 ::view-transition-group(hub-cover),
 ::view-transition-group(hub-title) {
-  animation-duration: 480ms;
-  animation-timing-function: cubic-bezier(0.34, 1.3, 0.64, 1);
+  animation-duration: var(--dur-slide);
+  animation-timing-function: var(--ease-os);
 }
 ::view-transition-old(hub-title),
 ::view-transition-new(hub-title) {
@@ -1068,8 +1082,6 @@ select:not(:disabled) {
 .hover\:shadow-brand-2:hover { box-shadow: var(--shadow-2); }
 .hover\:shadow-brand-3:hover { box-shadow: var(--shadow-3); }
 
-@media (prefers-reduced-motion: reduce) {
-}
 
 /* ── dali.os shell ─────────────────────────────────────────────────────
  * Only the things a utility class can't carry: the font stack for the whole
@@ -1540,7 +1552,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   border-radius: var(--radius-os-item);
   background: var(--color-os-container);
   color: var(--color-os-fg);
-  transition: background-color 0.15s ease;
+  transition: background-color var(--dur-press) var(--ease-os);
 }
 .os-topbar-btn:hover {
   background: var(--color-os-container-hi);
@@ -1555,6 +1567,16 @@ html.os-shell > body::-webkit-scrollbar-track {
   box-shadow: 0 24px 64px var(--color-os-shadow);
 }
 /* A hand-made popover: the calendar's event card and pickers. */
+@keyframes os-skeleton {
+  to {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .os-skeleton {
+    animation: none;
+  }
+}
 /* Empty-state drawings are drawn at 96 by 56 and shown at about 132 by 80. Their
    grey is the field edge, which stays 3:1 on a card. */
 .os-empty-art {
@@ -1563,6 +1585,37 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 .os-empty-art svg * {
   stroke-width: 1.5px;
+}
+/* Every icon has the same line, whatever its size. A check inside a checkbox sets its own, heavier one. */
+svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stroke-width="2.5"], [stroke-width="3"]),
+svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stroke-width="2.5"], [stroke-width="3"]) > * {
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+.dali-btn:not(.dali-btn--sm) > svg:not(.dali-btn-spinner) {
+  width: 16px;
+  height: 16px;
+}
+/* Nothing slides, lifts or shrinks. A spinner still turns: it is the only sign that work is going on. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01ms !important;
+  }
+  :root {
+    --animate-area-menu: none;
+    --animate-rail-stagger: none;
+    --animate-rail-label: none;
+    --animate-detail-panel: none;
+    --animate-side-panel-in: none;
+    --animate-detail-panel-left: none;
+    --animate-gallery-pill: none;
+    --animate-gallery-tile: none;
+    --animate-bar-pop: none;
+    --animate-panel-in: none;
+    --animate-fade-rise: none;
+  }
 }
 .os-surface {
   border: 1px solid var(--color-os-container);
@@ -1612,7 +1665,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   height: 32px;
   border-radius: 8px;
   color: var(--color-os-grey);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color var(--dur-press) var(--ease-os), color var(--dur-press) var(--ease-os);
 }
 .os-icon-btn:hover {
   background: var(--color-os-container);
@@ -1731,10 +1784,6 @@ html.os-shell > body::-webkit-scrollbar-track {
   gap: 8px;
 }
 /* The lift is the affordance, so it stays; only the tween goes. */
-@media (prefers-reduced-motion: reduce) {
-}
-@media (prefers-reduced-motion: reduce) {
-}
 
 /* Checkbox, Radio and Toggle default to brand coral for the surfaces that keep
    the brand (auth, certificates). Inside the shell every selection is the os
@@ -1834,7 +1883,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   color: var(--color-navy-deep);
   cursor: pointer;
   box-shadow: 0 2px 8px var(--color-os-shadow);
-  transition: transform 150ms ease-out;
+  transition: transform var(--dur-press) var(--ease-os);
 }
 .community-event-pin:hover,
 .community-event-pin.is-selected {
@@ -1949,9 +1998,9 @@ html.dark .guest-page {
     border-radius: var(--radius-os-card);
     background: var(--color-card);
     transition:
-      border-color 100ms,
-      box-shadow 100ms,
-      transform 100ms;
+      border-color var(--dur-press) var(--ease-os),
+      box-shadow var(--dur-press) var(--ease-os),
+      transform var(--dur-press) var(--ease-os);
   }
   .os-cover-card:hover {
     border-color: var(--color-os-container-hi);
@@ -2090,6 +2139,11 @@ html.dark .guest-page {
 /* Buttons (ui/Button.tsx). In @layer components so a caller's utility wins.
    Outside the shell (landing, games, booking pages) the primary is brand coral. */
 @layer components {
+  .os-skeleton {
+    border-radius: 4px;
+    background: var(--color-os-hover);
+    animation: os-skeleton 1.4s ease-in-out infinite alternate;
+  }
   .dali-btn {
     display: inline-flex;
     align-items: center;
@@ -2101,7 +2155,7 @@ html.dark .guest-page {
     font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: background-color var(--dur-press) var(--ease-os), color var(--dur-press) var(--ease-os), scale var(--dur-press) var(--ease-os);
   }
   .dali-btn--sm {
     height: 28px;
@@ -2165,6 +2219,32 @@ html.dark .guest-page {
     opacity: 0.5;
     pointer-events: none;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .dali-btn:active {
+      scale: 0.98;
+    }
+  }
+  .dali-btn-spinner {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    animation: spin 0.9s linear infinite;
+  }
+  .dali-btn[aria-busy="true"] {
+    opacity: 1;
+    cursor: progress;
+  }
+  .dali-btn[aria-busy="true"] > svg:not(.dali-btn-spinner) {
+    display: none;
+  }
+  /* With no icon to replace, the spinner takes its room from the padding. */
+  .dali-btn[aria-busy="true"]:not(:has(> svg:not(.dali-btn-spinner))) {
+    padding-inline: 3px;
+    gap: 4px;
+  }
+  .dali-btn--sm[aria-busy="true"]:not(:has(> svg:not(.dali-btn-spinner))) {
+    padding-inline: 1px;
+  }
   @media (hover: none) {
     .dali-btn {
       min-height: 40px;
@@ -2218,7 +2298,7 @@ html.dark .guest-page {
     background-color: var(--color-os-field);
     font-size: 13px;
     color: var(--color-os-fg);
-    transition: border-color 0.15s, box-shadow 0.15s;
+    transition: border-color var(--dur-press) var(--ease-os), box-shadow var(--dur-press) var(--ease-os);
   }
   .os-input--sm:not(.os-input--bare) {
     height: 32px;
@@ -2362,10 +2442,10 @@ html.dark .guest-page {
 /* The page edge moves with the panel edge: keep these timings equal to the panel's slide in and out. */
 @media (prefers-reduced-motion: no-preference) {
   [data-panel-avoid] {
-    transition: margin-right 180ms ease-in;
+    transition: margin-right var(--dur-slide) var(--ease-os);
   }
   :root[data-side-panel-open] [data-panel-avoid] {
-    transition: margin-right 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+    transition: margin-right var(--dur-slide) var(--ease-os);
   }
   :root[data-side-panel-resizing] [data-panel-avoid] {
     transition: none;

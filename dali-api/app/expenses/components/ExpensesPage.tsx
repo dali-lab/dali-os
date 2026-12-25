@@ -1,3 +1,4 @@
+import { Skeleton } from "~/components/ui/Skeleton";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
@@ -281,11 +282,11 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 export function ReadingCard({ count }: { count: number }) {
   return (
-    <div role="status" aria-live="polite" className="flex animate-pulse flex-col gap-3 rounded-os-card bg-card p-6 border border-border">
+    <div role="status" aria-live="polite" className="flex flex-col gap-3 rounded-os-card bg-card p-6 border border-border">
       <p className="text-sm font-medium text-foreground">Reading {count} {count === 1 ? "receipt" : "receipts"}</p>
-      <div className="h-4 w-1/2 rounded-md bg-muted" />
-      <div className="h-4 w-2/3 rounded-md bg-muted" />
-      <div className="h-4 w-1/3 rounded-md bg-muted" />
+      <Skeleton className="h-3 w-1/2" />
+      <Skeleton className="h-3 w-2/3" />
+      <Skeleton className="h-3 w-1/3" />
     </div>
   );
 }

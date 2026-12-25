@@ -144,7 +144,7 @@ export function GallerySearch({
         >
           {searching ? (
             <div role="status" aria-live="polite" className="flex items-center gap-2 px-2.5 py-2 text-sm text-os-muted">
-              <Loader2 className="h-4 w-4 animate-spin text-os-accent-ink motion-reduce:animate-none" aria-hidden />
+              <Loader2 className="size-icon animate-spin text-os-accent-ink motion-reduce:animate-none" aria-hidden />
               Searching…
             </div>
           ) : items.length === 0 ? (

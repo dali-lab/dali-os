@@ -75,7 +75,7 @@ export function RecordingPill() {
   if (session.status === "stopping") {
     return (
       <div className={cn(SHELL, "border-transparent pr-3 text-muted-foreground")}>
-        <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+        <Loader2 aria-hidden className="size-icon-sm animate-spin motion-reduce:animate-none" />
         <span className="font-semibold">Stopping</span>
         <Title session={session} />
       </div>
@@ -85,7 +85,7 @@ export function RecordingPill() {
   if (session.status === "stopped") {
     return (
       <div className={cn(SHELL, "border-border")}>
-        <Mic aria-hidden className="h-3.5 w-3.5 shrink-0 text-os-accent-ink" />
+        <Mic aria-hidden className="size-icon-sm shrink-0 text-os-accent-ink" />
         <Title session={session} className="text-foreground" />
         {session.href ? (
           <Link
@@ -93,7 +93,7 @@ export function RecordingPill() {
             className={buttonClasses("primary")}
           >
             Finish in note
-            <ArrowRight aria-hidden className="h-3 w-3" />
+            <ArrowRight aria-hidden className="size-icon-sm" />
           </Link>
         ) : (
           <span className="pr-2 font-semibold text-foreground">Stopped</span>

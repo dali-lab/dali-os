@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -115,9 +116,11 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
       {!list ? (
         <>
           <ModalHeader titleId={TITLE_ID} title="Not responded" onClose={onClose} />
-          <p className="text-sm text-muted-foreground">
-            {loader.state === "idle" && loader.data ? "Nobody is expected to respond." : "Loading…"}
-          </p>
+          {loader.state === "idle" && loader.data ? (
+            <p className="text-sm text-muted-foreground">Nobody is expected to respond.</p>
+          ) : (
+            <SkeletonRows rows={4} lines={1} label="Loading people" />
+          )}
         </>
       ) : composing ? (
         <>
@@ -142,11 +145,11 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
             <Button variant="ghost" onClick={() => setComposing(false)} disabled={sending}>
               Back
             </Button>
-            <Button
+            <Button pending={sending}
               onClick={() => sender.submit({ intent: "send-form-reminder", message }, { method: "post", action: `/forms/edit/${formId}` })}
               disabled={sending || message.trim() === ""}
             >
-              {sending ? "Sending…" : "Send reminder"}
+              Send reminder
             </Button>
           </div>
         </>

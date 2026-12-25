@@ -419,7 +419,7 @@ export default function MembersList() {
           canEdit &&
           !creating && (
             <Button variant="primary" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus className="size-icon" aria-hidden />
               New member
             </Button>
           )

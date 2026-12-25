@@ -24,10 +24,10 @@ export function FeedbackButton({
   const composer = useFeedbackComposer({ pagePath, fetcherKey: "os-feedback-create" });
   const menu = (trigger: ReactElement) => (
     <Menu align="right" ariaLabel="Feedback" trigger={trigger}>
-      <MenuItem icon={<MessagesSquare className="h-4 w-4" />} onSelect={onOpenFeed}>
+      <MenuItem icon={<MessagesSquare className="size-icon" />} onSelect={onOpenFeed}>
         View requests
       </MenuItem>
-      <MenuItem icon={<PenLine className="h-4 w-4" />} onSelect={composer.startWithCapture}>
+      <MenuItem icon={<PenLine className="size-icon" />} onSelect={composer.startWithCapture}>
         Send feedback
       </MenuItem>
     </Menu>
@@ -50,7 +50,7 @@ export function FeedbackButton({
                 aria-label="Feedback"
                 className="flex h-12 w-12 items-center justify-center rounded-full bg-os-accent text-os-on-accent shadow-[0_8px_24px_var(--color-os-shadow)] transition-colors hover:bg-os-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <MessageSquarePlus className="h-5 w-5" aria-hidden />
+                <MessageSquarePlus className="size-icon-lg" aria-hidden />
               </button>
             </Tooltip>,
           )}
@@ -65,7 +65,7 @@ export function FeedbackButton({
               aria-label="Feedback"
               className="inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             >
-              <MessageSquarePlus className="h-5 w-5" aria-hidden />
+              <MessageSquarePlus className="size-icon-lg" aria-hidden />
             </button>,
           ),
           mobileSlot,

@@ -51,7 +51,7 @@ export function BlockedMark({
           className,
         )}
       >
-        <Ban aria-hidden className="h-3 w-3 shrink-0" />
+        <Ban aria-hidden className="size-icon-sm shrink-0" />
         {!iconOnly && <span className="truncate">{label}</span>}
       </span>
     </Tooltip>

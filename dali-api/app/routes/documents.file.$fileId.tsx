@@ -266,7 +266,7 @@ export default function FilePage() {
           {canShare && <PageBarShareButton onClick={() => setShareOpen(true)} />}
           {selected && (
             <a href={selected.downloadUrl} className={pageBarTextButton()}>
-              <Download className="h-4 w-4" />
+              <Download className="size-icon" />
               Download
             </a>
           )}
@@ -284,7 +284,7 @@ export default function FilePage() {
           <input ref={fileInputRef} type="file" className="hidden" onChange={onPick} />
           <PageBarMenuItems>
             <Menu.Item
-              icon={<Upload className="h-3.5 w-3.5" />}
+              icon={<Upload className="size-icon-sm" />}
               disabled={uploading}
               onSelect={() => fileInputRef.current?.click()}
             >
@@ -373,7 +373,7 @@ export default function FilePage() {
                     onClick={(e) => e.stopPropagation()}
                     className="inline-flex items-center justify-center p-1.5 rounded-md border border-border hover:bg-muted text-muted-foreground hover:text-foreground flex-shrink-0"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="size-icon-sm" />
                   </a>
                 </Tooltip>
               </li>

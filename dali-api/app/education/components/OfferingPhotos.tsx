@@ -1,3 +1,4 @@
+import { Skeleton } from "~/components/ui/Skeleton";
 import { useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ImagePlus, X } from "lucide-react";
@@ -61,7 +62,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
                 {src ? (
                   <img src={src} alt="" className="h-28 w-full object-cover" />
                 ) : (
-                  <div aria-label="Loading photo" className="h-28 w-full animate-pulse" />
+                  <Skeleton className="h-28 w-full" />
                 )}
                 <button
                   type="button"
@@ -69,7 +70,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
                   onClick={() => save(keys.filter((k) => k !== key))}
                   className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-popover/85 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden />
+                  <X className="size-icon-sm" aria-hidden />
                 </button>
               </li>
             );
@@ -80,11 +81,11 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
         <Button
           type="button"
           variant="secondary"
-          disabled={uploading || keys.length >= MAX_PHOTOS}
+          pending={uploading} disabled={keys.length >= MAX_PHOTOS}
           onClick={() => fileRef.current?.click()}
         >
-          <ImagePlus className="h-3.5 w-3.5" aria-hidden />
-          {uploading ? "Uploading" : "Add photos"}
+          <ImagePlus className="size-icon-sm" aria-hidden />
+          Add photos
         </Button>
         <span className="text-xs text-muted-foreground">
           {keys.length} of {MAX_PHOTOS}
@@ -127,7 +128,7 @@ export function OfferingPhotoGallery({ photos }: { photos: OfferingPhoto[] }) {
             onClick={() => setOpen(p)}
             className="mb-3 block w-full overflow-hidden rounded-os-card bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring border border-border"
           >
-            <img src={p.src} alt="" className="w-full object-cover transition-transform duration-300 hover:scale-[1.02]" />
+            <img src={p.src} alt="" className="w-full object-cover transition-transform duration-open motion-safe:hover:scale-[1.02]" />
           </button>
         ))}
       </div>

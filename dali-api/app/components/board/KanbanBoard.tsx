@@ -298,7 +298,7 @@ function BoardColumn<TCard>({
               data-empty-column
               className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground"
             >
-              {emptyLabel && <ArrowDown className="h-4 w-4" strokeWidth={1.5} aria-hidden />}
+              {emptyLabel && <ArrowDown className="size-icon" aria-hidden />}
               {emptyLabel}
             </div>
           )

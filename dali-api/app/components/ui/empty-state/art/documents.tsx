@@ -10,7 +10,7 @@ function StarredArt() {
     >
       <Row className="opacity-60" />
       <Row className="opacity-40" width="w-8" />
-      <IconBadge icon={<Star className="h-3 w-3 fill-current" />} />
+      <IconBadge icon={<Star className="size-icon-sm fill-current" />} />
     </div>
   );
 }
@@ -24,7 +24,7 @@ function RecentArt() {
     >
       <Sheet className="h-[34px] opacity-60" />
       <Sheet className="h-[42px] opacity-40" />
-      <IconBadge icon={<Clock className="h-3 w-3" strokeWidth={2.5} />} />
+      <IconBadge icon={<Clock className="size-icon-sm" />} />
     </div>
   );
 }

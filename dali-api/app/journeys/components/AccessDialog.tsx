@@ -19,7 +19,7 @@ export function AccessButton({ journeyId, variant = "icon", size = "sm" }: { jou
         <IconButton label="Access" icon={ShieldCheck} onClick={() => setOpen(true)} />
       ) : (
         <button type="button" onClick={() => setOpen(true)} className={buttonClasses("secondary", size)}>
-          <ShieldCheck className={size === "md" ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />
+          <ShieldCheck className={size === "md" ? "size-icon" : "size-icon-sm"} aria-hidden />
           Access
         </button>
       )}
@@ -64,7 +64,7 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
             }
           >
             <button type="button" aria-label="What each role can do" className="text-os-muted transition-colors hover:text-foreground">
-              <HelpCircle className="h-3.5 w-3.5" aria-hidden />
+              <HelpCircle className="size-icon-sm" aria-hidden />
             </button>
           </Tooltip>
         </div>

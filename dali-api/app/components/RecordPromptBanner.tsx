@@ -111,7 +111,7 @@ export function RecordPromptBanner({
                 aria-label="More options"
                 className="os-icon-btn"
               >
-                <MoreHorizontal className="h-4 w-4" />
+                <MoreHorizontal className="size-icon" />
               </button>
             }
           >

@@ -126,14 +126,14 @@ export function PlanBlock({
                 Cancel
               </Button>
               <Button
-                disabled={savingSpots}
+                pending={savingSpots}
                 onClick={() =>
                   post(spotsFetcher, spotsFields, {
                     roles: JSON.stringify(draft.map((r) => ({ domainId: r.domainId, slots: r.slots }))),
                   })
                 }
               >
-                {savingSpots ? "Saving" : (saveSpotsLabel ?? `Save ${label} spots`)}
+                {(saveSpotsLabel ?? `Save ${label} spots`)}
               </Button>
             </>
           )}

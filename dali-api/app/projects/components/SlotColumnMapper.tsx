@@ -635,9 +635,9 @@ export function SlotColumnMapper({
           <Button
             variant="primary"
             onClick={save}
-            disabled={saving || missing.length > 0}
+            pending={saving} disabled={missing.length > 0}
           >
-            {saving ? "Saving…" : "Save columns"}
+            Save columns
           </Button>
           </span>
         </div>

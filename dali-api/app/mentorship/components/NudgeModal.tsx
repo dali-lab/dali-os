@@ -110,7 +110,7 @@ export function NudgeModal({
           aria-label="Close"
           className="os-icon-btn"
         >
-          <X className="w-5 h-5" aria-hidden />
+          <X className="size-icon-lg" aria-hidden />
         </button>
       </div>
 
@@ -155,10 +155,10 @@ export function NudgeModal({
         </button>
         <Button variant="primary" type="button"
           onClick={send}
-          disabled={busy || recipients.length === 0}
+          pending={busy} disabled={recipients.length === 0}
          >
-          <Send className="w-4 h-4" aria-hidden />
-          {busy ? "Sending…" : "Send reminders"}
+          <Send className="size-icon" aria-hidden />
+          Send reminders
         </Button>
       </div>
     </Modal>

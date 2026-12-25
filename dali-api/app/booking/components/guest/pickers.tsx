@@ -49,7 +49,7 @@ export function MonthGrid({
             onClick={() => onMonth(shiftMonth(month, -1))}
             className="flex h-8 w-8 items-center justify-center rounded-lg text-os-muted hover:bg-brand-off disabled:opacity-40"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="size-icon" />
           </button>
           <button
             type="button"
@@ -57,7 +57,7 @@ export function MonthGrid({
             onClick={() => onMonth(shiftMonth(month, 1))}
             className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-off text-os-fg hover:bg-os-well"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="size-icon" />
           </button>
         </div>
       </div>
@@ -187,7 +187,7 @@ export function TimezoneBar({
   }
   return (
     <div className="flex h-[38px] items-center gap-2 rounded-lg bg-os-card px-3">
-      <Globe className="h-4 w-4 shrink-0 text-guest-link" aria-hidden="true" />
+      <Globe className="size-icon shrink-0 text-guest-link" aria-hidden="true" />
       <span className="flex-1 font-os text-[13px] leading-4 text-os-fg">{label}</span>
       <button type="button" onClick={() => setEditing(true)} className="font-os text-[13px] font-bold leading-4 text-guest-link">
         Change

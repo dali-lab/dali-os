@@ -107,7 +107,7 @@ function AddRow({
           </div>
         ) : (
           <button type="button" className={ADD} onClick={() => onOpenChange(true)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             {cta}
           </button>
         )}
@@ -321,7 +321,7 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
                 actions={
                   canEdit && !addingEpic ? (
                     <Button variant="secondary" onClick={() => setAddingEpic(true)}>
-                      <Plus className="h-3.5 w-3.5" aria-hidden />
+                      <Plus className="size-icon-sm" aria-hidden />
                       New epic
                     </Button>
                   ) : undefined

@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Table } from "~/components/ui/Table";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
@@ -31,6 +32,7 @@ function PanelMessage({ children }: { children: React.ReactNode }) {
 const BUDGET_ROUTE = "/admin/payroll/budget";
 
 export function PayrollBudgetPanel({ term }: { term: string }) {
+  const { panel } = useOsChrome();
   const fetcher = useFetcher<BudgetLoaderData>();
 
   useEffect(() => {
@@ -38,11 +40,12 @@ export function PayrollBudgetPanel({ term }: { term: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
-  if (fetcher.state === "loading" && !fetcher.data) {
-    return <PanelMessage>Loading budget…</PanelMessage>;
-  }
   if (!fetcher.data) {
-    return <PanelMessage>Loading budget…</PanelMessage>;
+    return (
+      <div className={`${panel} px-5`}>
+        <SkeletonRows rows={5} label="Loading budget" />
+      </div>
+    );
   }
   if (!fetcher.data.ok) {
     return (
@@ -231,7 +234,7 @@ function BudgetRowView({
               aria-expanded={notesOpen}
               className={cn(iconBtn, row.note && "text-os-accent-ink")}
             >
-              <StickyNote className="h-4 w-4" />
+              <StickyNote className="size-icon" />
             </button>
           </Tooltip>
         </td>
@@ -380,8 +383,8 @@ function NoteEditor({
         aria-label={`Note for ${row.chartString}`}
         className="flex-1"
       />
-      <Button variant="primary" type="submit" disabled={submitting}>
-        {submitting ? "Saving…" : "Save"}
+      <Button variant="primary" type="submit" pending={submitting}>
+        Save
       </Button>
     </fetcher.Form>
   );
@@ -411,7 +414,7 @@ function DeleteButton({ entryId }: { entryId: string }) {
           aria-label="Delete budget line"
           className={cn(iconBtn, "hover:text-destructive")}
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="size-icon" />
         </button>
       </Tooltip>
     </fetcher.Form>

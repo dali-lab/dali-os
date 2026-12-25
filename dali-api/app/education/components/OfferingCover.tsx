@@ -67,7 +67,7 @@ export function OfferingCoverField({
           onClick={() => setOpen(true)}
           className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-os-item border-2 border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-os-container-hi hover:text-foreground"
         >
-          <ImagePlus className="h-4 w-4" aria-hidden />
+          <ImagePlus className="size-icon" aria-hidden />
           Add cover
         </button>
       )}

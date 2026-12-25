@@ -59,15 +59,15 @@ export default function EducationHub() {
             className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-4 py-3 hover:bg-muted/40"
           >
             {ceStanding.compliant ? (
-              <CircleCheck className="h-4 w-4 shrink-0 text-os-green" />
+              <CircleCheck className="size-icon shrink-0 text-os-green" />
             ) : (
-              <CircleAlert className="h-4 w-4 shrink-0 text-os-amber" />
+              <CircleAlert className="size-icon shrink-0 text-os-amber" />
             )}
             <span className="text-sm font-semibold text-foreground">CE credit</span>
             <span className="text-sm text-muted-foreground">
               {ceStandingLine(ceStanding.state, ceStanding.termCode)}
             </span>
-            <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
+            <ChevronRight className="ml-auto size-icon shrink-0 text-muted-foreground" />
           </Link>
         )}
       </div>

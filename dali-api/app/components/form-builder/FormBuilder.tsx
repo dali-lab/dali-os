@@ -1134,7 +1134,7 @@ export function FormBuilderTab({
               aria-label="Remove question"
               className="inline-flex items-center justify-center p-1.5 rounded-md text-destructive hover:bg-destructive/10"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="size-icon" />
             </button>
           </Tooltip>
           <Button variant="primary" onClick={handleDoneEditing}>
@@ -1186,20 +1186,20 @@ export function FormBuilderTab({
                       style={(depths.get(q.key) ?? 0) > 0 ? { marginLeft: (depths.get(q.key) ?? 0) * 32 } : undefined}
                     >
                       {(depths.get(q.key) ?? 0) > 0 && (
-                        <CornerDownRight aria-hidden className="absolute -left-7 top-4 w-[18px] h-[18px] text-os-accent-ink" />
+                        <CornerDownRight aria-hidden className="absolute -left-7 top-4 size-icon-lg text-os-accent-ink" />
                       )}
                       {dropsAt(q.key, false) && insertionLine}
                       {q.type === 'info' ? (
                         <div
                           data-testid="info-row"
-                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors duration-150 ${activeId ? 'border-border' : 'border-os-container-hi'}`}
+                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors  ${activeId ? 'border-border' : 'border-os-container-hi'}`}
                         >
                           <div
                             {...dragHandleProps}
                             aria-label="Reorder text block"
                             className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
                           >
-                            <GripVertical className="w-5 h-5" />
+                            <GripVertical className="size-icon-lg" />
                           </div>
                           <div className="flex-1 space-y-2">
                             <div className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1221,20 +1221,20 @@ export function FormBuilderTab({
                               aria-label="Remove text block"
                               className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="size-icon" />
                             </button>
                           </div>
                         </div>
                       ) : q.type === 'pageBreak' ? (
                         <div
-                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors duration-150 ${activeId ? 'border-border' : 'border-os-container-hi'}`}
+                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors  ${activeId ? 'border-border' : 'border-os-container-hi'}`}
                         >
                           <div
                             {...dragHandleProps}
                             aria-label="Reorder page break"
                             className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
                           >
-                            <GripVertical className="w-5 h-5" />
+                            <GripVertical className="size-icon-lg" />
                           </div>
                           <div className="flex-1 space-y-2">
                             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1273,7 +1273,7 @@ export function FormBuilderTab({
                               aria-label="Remove page break"
                               className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="size-icon" />
                             </button>
                           </div>
                         </div>
@@ -1282,7 +1282,7 @@ export function FormBuilderTab({
                       ) : (
                         <div
                           onClick={() => handleEdit(q)}
-                          className={`flex items-start gap-4 p-4 rounded-os-item border cursor-pointer group transition-colors duration-150 hover:border-os-container-hi ${activeId ? 'border-border' : 'border-border'}`}
+                          className={`flex items-start gap-4 p-4 rounded-os-item border cursor-pointer group transition-colors  hover:border-os-container-hi ${activeId ? 'border-border' : 'border-border'}`}
                         >
                           <div
                             {...dragHandleProps}
@@ -1290,7 +1290,7 @@ export function FormBuilderTab({
                             aria-label={`Reorder ${q.data.label || 'question'}`}
                             className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
                           >
-                            <GripVertical className="w-5 h-5" />
+                            <GripVertical className="size-icon-lg" />
                           </div>
 
                           <div className="flex-1">
@@ -1364,7 +1364,7 @@ export function FormBuilderTab({
                               aria-label="Edit question"
                               className="p-1.5 text-muted-foreground/70 hover:text-foreground rounded-md hover:bg-muted"
                             >
-                              <Pencil className="w-4 h-4" />
+                              <Pencil className="size-icon" />
                             </button>
                             <button
                               onClick={(e) => {
@@ -1374,7 +1374,7 @@ export function FormBuilderTab({
                               aria-label="Remove question"
                               className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="size-icon" />
                             </button>
                           </div>
                         </div>
@@ -1413,7 +1413,7 @@ export function FormBuilderTab({
                     aria-label="Undo"
                     className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <Undo2 className="w-4 h-4" />
+                    <Undo2 className="size-icon" />
                   </button>
                 </Tooltip>
                 <Tooltip content="Redo (⌘⇧Z)">
@@ -1424,7 +1424,7 @@ export function FormBuilderTab({
                     aria-label="Redo"
                     className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <Redo2 className="w-4 h-4" />
+                    <Redo2 className="size-icon" />
                   </button>
                 </Tooltip>
               </div>
@@ -1473,7 +1473,7 @@ export function AddComponentMenu({
           aria-label="Add a question"
           className="flex w-full items-center justify-center gap-2 p-3 rounded-os-item border border-dashed border-os-container-hi text-sm font-medium text-muted-foreground transition-colors hover:border-os-accent-ink/60 hover:bg-os-accent-ink/5 hover:text-foreground"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="size-icon" />
           Add question
         </button>
       }
@@ -1484,7 +1484,7 @@ export function AddComponentMenu({
           {g.items.map((c) => (
             <MenuItem key={c.type} onSelect={() => onAdd(c.type)} label={c.label}>
               <span className="flex items-center gap-2">
-                <c.icon className="w-4 h-4 text-os-accent-ink" />
+                <c.icon className="size-icon text-os-accent-ink" />
                 {c.label}
               </span>
             </MenuItem>
@@ -1562,7 +1562,7 @@ function ComponentTile({
       }`}
     >
       <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-os-accent-ink/15 text-os-accent-ink">
-        <Icon className="w-4 h-4" />
+        <Icon className="size-icon" />
       </span>
       {item.label}
     </button>

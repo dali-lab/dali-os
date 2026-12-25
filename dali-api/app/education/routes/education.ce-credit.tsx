@@ -113,7 +113,7 @@ function ProgressTracker({ steps }: { steps: TrackStep[] }) {
                 : "border-2 border-border bg-popover text-muted-foreground",
             )}
           >
-            {step.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
+            {step.done ? <Check className="size-icon" strokeWidth={3} /> : i + 1}
             <span className="sr-only">{step.done ? " done" : " to do"}</span>
           </span>
           <p className="text-sm font-semibold text-foreground">{step.title}</p>

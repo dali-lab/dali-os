@@ -88,7 +88,7 @@ export default function AdminServiceAccounts() {
                   <td>
                     <Link to={`/admin/accounts/service-accounts/${a.id}`} className="flex items-center gap-3">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-muted-foreground" aria-hidden>
-                        <Bot className="h-4 w-4" />
+                        <Bot className="size-icon" />
                       </span>
                       <span className="min-w-0">
                         <span className="flex items-center gap-2 font-semibold text-foreground">

@@ -125,7 +125,7 @@ export function GallerySlideshow({
   if (!photo) return null;
   const shown = Math.min(index + 1, photos.length);
   const of = Math.max(total, photos.length);
-  const fade = cn("transition-opacity duration-300", active ? "opacity-100" : "pointer-events-none opacity-0");
+  const fade = cn("transition-opacity duration-open", active ? "opacity-100" : "pointer-events-none opacity-0");
 
   return createPortal(
     <div
@@ -169,7 +169,7 @@ export function GallerySlideshow({
             className="max-h-full max-w-full rounded-os-item object-contain"
           />
           {waiting && (
-            <Loader2 className="absolute h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading more photos" />
+            <Loader2 className="absolute size-icon-xl animate-spin text-muted-foreground" aria-label="Loading more photos" />
           )}
         </div>
         <IconButton
@@ -190,7 +190,7 @@ export function GallerySlideshow({
         </div>
         {atEnd && (
           <Button variant="secondary" onClick={replay}>
-            <RotateCcw className="h-4 w-4" aria-hidden />
+            <RotateCcw className="size-icon" aria-hidden />
             Play again
           </Button>
         )}

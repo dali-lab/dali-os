@@ -37,7 +37,7 @@ function ReachRow({
         <span className="font-os text-[15px] font-bold leading-5 text-guest-ink">{title}</span>
         <span className="truncate font-os text-[13px] leading-[18px] text-os-grey">{sub}</span>
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-guest-ink" aria-hidden="true" />
+      <ChevronRight className="size-icon shrink-0 text-guest-ink" aria-hidden="true" />
     </a>
   );
 }
@@ -71,7 +71,7 @@ export function UnavailablePage({
               href={`mailto:${host.email}`}
               icon={
                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-os-card text-guest-ink">
-                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <Mail className="size-icon" aria-hidden="true" />
                 </span>
               }
               title={`Email ${first}`}

@@ -128,11 +128,11 @@ export function ClassChangeNotice({ c }: { c: MemberClassDTO }) {
         <Button
           variant="secondary"
           size="sm"
-          disabled={updating}
+          pending={updating}
           onClick={() => refresh.submit({ intent: "class-refresh", classId: c.id }, { method: "post" })}
         >
-          {updating && <RefreshCw className="h-3 w-3 animate-spin" aria-hidden />}
-          {updating ? "Updating…" : "Update calendar"}
+          {updating && <RefreshCw className="size-icon-sm animate-spin" aria-hidden />}
+          Update calendar
         </Button>
         {!updating && (
           <button
@@ -319,7 +319,7 @@ function AddButton({
   if (added || pendingForm(fetcher)) {
     return (
       <span className="flex h-7 shrink-0 items-center gap-1 px-2.5 text-xs text-muted-foreground">
-        <Check className="h-3.5 w-3.5" /> Added
+        <Check className="size-icon-sm" /> Added
       </span>
     );
   }
@@ -344,7 +344,7 @@ function AddButton({
         );
       }}
     >
-      <Plus className="h-3.5 w-3.5" /> Add
+      <Plus className="size-icon-sm" /> Add
     </button>
   );
 }

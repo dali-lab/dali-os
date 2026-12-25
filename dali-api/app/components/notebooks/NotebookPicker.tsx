@@ -103,7 +103,7 @@ export function NotebookPicker({
           onClick={newRow.onNew}
           className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
         >
-          <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Plus className="size-icon shrink-0 text-muted-foreground" aria-hidden />
           {newRow.label}
         </button>
       )}
@@ -181,7 +181,7 @@ export function PanelHeader({ title, onClose }: { title: string; onClose: () => 
         aria-label="Close"
         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
       >
-        <X className="h-4 w-4" />
+        <X className="size-icon" />
       </button>
     </div>
   );

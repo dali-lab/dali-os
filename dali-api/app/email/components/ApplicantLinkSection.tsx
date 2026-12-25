@@ -121,7 +121,7 @@ export function ApplicantLinkSection({
         </>
       ) : (
         <>
-          <Link2 className="h-4 w-4 shrink-0 text-os-muted" />
+          <Link2 className="size-icon shrink-0 text-os-muted" />
           <div className="relative min-w-0 flex-1">
             <TextInput
               ref={(node) => {

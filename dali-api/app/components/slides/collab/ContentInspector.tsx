@@ -118,12 +118,12 @@ export function ChartGrid({ chart, editable, onChange }: { chart: ChartSpec; edi
       {editable && (
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" disabled={labels.length >= MAX_CHART_CATEGORIES} onClick={addRow}>
-            <Plus className="h-3 w-3" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Row
           </Button>
           {chart.type !== "pie" && (
             <Button variant="secondary" size="sm" disabled={series.length >= MAX_CHART_SERIES} onClick={addSeries}>
-              <Plus className="h-3 w-3" aria-hidden />
+              <Plus className="size-icon-sm" aria-hidden />
               Series
             </Button>
           )}
@@ -161,7 +161,7 @@ function IconSection({ element, editable, onPick }: { element: RenderElement; ed
   return (
     <Section title="Icon">
       <Button variant="secondary" disabled={!editable} onClick={() => setOpen(true)}>
-        {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
+        {Icon && <Icon className="size-icon-sm" aria-hidden />}
         Change icon
       </Button>
       {open && (
@@ -231,7 +231,7 @@ export function PollSection({ element, editable, onChange }: { element: RenderEl
             disabled={poll.options.length >= MAX_POLL_OPTIONS}
             onClick={() => onChange({ ...poll, options: [...poll.options, `Option ${poll.options.length + 1}`] })}
           >
-            <Plus className="h-3 w-3" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Option
           </Button>
         )}

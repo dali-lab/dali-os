@@ -500,7 +500,7 @@ function CardEditControls({
       onClick={onEdit}
       className={buttonClasses("secondary", "sm")}
     >
-      <Pencil className="w-3 h-3" />
+      <Pencil className="size-icon-sm" />
       Edit
     </button>
   );
@@ -593,7 +593,7 @@ function AboutCard({
       <PersonalHiddenFields member={member} exclude={ABOUT_FIELDS} />
       <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
         <CardHeader
-          icon={<UserIcon className="w-[17px] h-[17px]" />}
+          icon={<UserIcon className="size-icon" />}
           tone="violet"
           title="About"
           trailing={
@@ -769,7 +769,7 @@ function AlumniDetailsCard({
       <input type="hidden" name="askMeAbout" value={JSON.stringify(splitTopics(topicsText))} />
       <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
         <CardHeader
-          icon={<Sparkles className="w-[17px] h-[17px]" />}
+          icon={<Sparkles className="size-icon" />}
           tone="violet"
           title="Alumni details"
           trailing={
@@ -884,7 +884,7 @@ function ContactCard({
       <PersonalHiddenFields member={member} exclude={CONTACT_FIELDS} />
       <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
         <CardHeader
-          icon={<Mail className="w-[17px] h-[17px]" />}
+          icon={<Mail className="size-icon" />}
           tone="teal"
           title="Contact"
           trailing={
@@ -1057,7 +1057,7 @@ function DomainsCard({
   return (
     <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
       <CardHeader
-        icon={<Layers className="w-[17px] h-[17px]" />}
+        icon={<Layers className="size-icon" />}
         tone="pink"
         title="Roles, domains & levels"
         trailing={
@@ -1141,7 +1141,7 @@ function WorkExperienceCard({
   return (
     <article className="rounded-os-card bg-card overflow-hidden sm:col-span-2 border border-border">
       <CardHeader
-        icon={<Briefcase className="w-[17px] h-[17px]" />}
+        icon={<Briefcase className="size-icon" />}
         tone="blue"
         title="Work experience"
         trailing={
@@ -1149,12 +1149,12 @@ function WorkExperienceCard({
             <div className="flex items-center gap-1.5">
               {isSelf && (
                 <button type="button" onClick={() => setImporting(true)} className={CARD_PILL_CLASS}>
-                  <Upload className="w-3 h-3" />
+                  <Upload className="size-icon-sm" />
                   Import
                 </button>
               )}
               <button type="button" onClick={() => setEditing("new")} className={CARD_PILL_CLASS}>
-                <Plus className="w-3 h-3" />
+                <Plus className="size-icon-sm" />
                 Add
               </button>
             </div>
@@ -1272,7 +1272,7 @@ function ResumeLine({
 
   return (
     <div className="flex items-center gap-2 px-5 pb-3 text-sm text-muted-foreground">
-      <FileText className="h-4 w-4 shrink-0" aria-hidden />
+      <FileText className="size-icon shrink-0" aria-hidden />
       <span className="min-w-0 truncate text-foreground">{resume.fileName}</span>
       <span className="shrink-0">Uploaded {formatUploadedAt(resume.uploadedAt)}</span>
       <a href={endpoint} target="_blank" rel="noreferrer" className={RESUME_ACTION_CLASS}>
@@ -1389,7 +1389,7 @@ function GroupsCard({
   return (
     <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
       <CardHeader
-        icon={<UsersRound className="w-[17px] h-[17px]" />}
+        icon={<UsersRound className="size-icon" />}
         tone="amber"
         title="Groups"
       />
@@ -1431,7 +1431,7 @@ function WalletCard() {
   return (
     <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
       <CardHeader
-        icon={<Wallet className="w-[17px] h-[17px]" />}
+        icon={<Wallet className="size-icon" />}
         tone="cyan"
         title="Membership pass"
       />
@@ -1621,7 +1621,7 @@ function ActivitySection({
 
         {showReviewsRow && (
           <div className="flex items-center gap-2 pt-3 border-t border-border">
-            <MessageSquare className="w-4 h-4 text-muted-foreground" />
+            <MessageSquare className="size-icon text-muted-foreground" />
             <span className="text-sm text-foreground">
               {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
             </span>
@@ -1858,7 +1858,7 @@ function EligibilityRow({
               aria-label={`Remove ${eligibility.domain.displayName}`}
               className="text-muted-foreground hover:text-destructive p-1"
             >
-              <X className="w-4 h-4" />
+              <X className="size-icon" />
             </button>
           </removeFetcher.Form>
         )}
@@ -1900,7 +1900,7 @@ function AddEligibility({
         onClick={() => setOpen(true)}
         className={buttonClasses("secondary", "sm", "self-start")}
       >
-        <Plus className="w-3 h-3" />
+        <Plus className="size-icon-sm" />
         Add domain
       </button>
     );
@@ -2030,7 +2030,7 @@ function EmailListEdit({
           className="flex items-center gap-2 rounded-os-item bg-popover px-3 py-1.5 text-sm text-muted-foreground border border-border"
         >
           {primaryRadio(`locked:${i}`, email)}
-          <Lock className="w-3 h-3 shrink-0" />
+          <Lock className="size-icon-sm shrink-0" />
           <span className="truncate">{email}</span>
         </div>
       ))}
@@ -2049,7 +2049,7 @@ function EmailListEdit({
             aria-label="Remove email"
             className="shrink-0 text-os-muted hover:text-destructive transition-colors"
           >
-            <X className="w-4 h-4" />
+            <X className="size-icon" />
           </button>
         </div>
       ))}
@@ -2058,7 +2058,7 @@ function EmailListEdit({
         onClick={add}
         className="self-start inline-flex items-center gap-1 text-xs font-medium text-os-muted hover:text-foreground transition-colors"
       >
-        <Plus className="w-3.5 h-3.5" />
+        <Plus className="size-icon-sm" />
         Add email
       </button>
       <p className="text-xs text-os-muted">The marked address is the one DALI uses to reach you.</p>

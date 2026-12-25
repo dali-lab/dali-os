@@ -83,7 +83,7 @@ export function ReviewerPoolCard({
                     }
                     className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="size-icon" />
                   </button>
                 </Tooltip>
               </div>

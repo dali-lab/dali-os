@@ -94,7 +94,7 @@ export function MiniMonth({
             aria-label="Previous month"
             className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="size-icon" />
           </button>
           <button
             type="button"
@@ -102,7 +102,7 @@ export function MiniMonth({
             aria-label="Next month"
             className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="size-icon" />
           </button>
         </div>
       </div>

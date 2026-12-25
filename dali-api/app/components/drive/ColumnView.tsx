@@ -213,7 +213,7 @@ export function ColumnItemRow({
         (item as { partnerVisible?: boolean | null }).partnerVisible && (
           <Tooltip content="Shared with partner">
             <span className="flex items-center text-accent-teal shrink-0">
-              <Handshake className="w-3.5 h-3.5" />
+              <Handshake className="size-icon-sm" />
             </span>
           </Tooltip>
         )}

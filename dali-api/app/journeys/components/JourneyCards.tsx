@@ -40,7 +40,7 @@ export function ProgressBar({ done, total, label, className }: { done: number; t
       aria-label={label}
     >
       <div
-        className="h-full rounded-full bg-os-accent transition-[width] duration-300 ease-out"
+        className="h-full rounded-full bg-os-accent transition-[width] duration-slide"
         style={{ width: `${total ? (done / total) * 100 : 0}%` }}
       />
     </div>
@@ -64,7 +64,7 @@ export function JourneyFeatureCard({ journey, href, creator }: { journey: Journe
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-8">
             <Link to={first ? `${href}/${first.id}` : href} className={buttonClasses("primary")}>
               Start
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="size-icon" aria-hidden />
             </Link>
             <Link to={href} className={buttonClasses("secondary")} aria-label={`Open the ${journeyTitle(journey)} map`}>
               Open map
@@ -132,7 +132,7 @@ export function JourneyInProgressCard({
         <div className="mt-4 flex items-center gap-2">
           <Link to={next ? `${href}/${next.id}` : href} className={buttonClasses("primary")}>
             Continue
-            <ArrowRight className="h-4 w-4" aria-hidden />
+            <ArrowRight className="size-icon" aria-hidden />
           </Link>
           <Link to={href} className={buttonClasses("secondary")} aria-label={`Open the ${journeyTitle(journey)} map`}>
             Open map
@@ -157,7 +157,7 @@ export function JourneyRow({
   actions?: ReactNode;
 }) {
   return (
-    <li className="border border-border bg-card group relative flex flex-col gap-4 rounded-os-card px-5 py-5 transition-[transform,box-shadow] duration-150 motion-safe:hover:-translate-y-px md:flex-row md:items-center md:gap-8">
+    <li className="border border-border bg-card group relative flex flex-col gap-4 rounded-os-card px-5 py-5 transition-[transform,box-shadow] motion-safe:hover:-translate-y-px md:flex-row md:items-center md:gap-8">
       <div className="min-w-0 flex-1">
         <h3 className="font-semibold">
           <Link to={href} className="transition-colors after:absolute after:inset-0 after:content-['']">
@@ -175,13 +175,13 @@ export function JourneyRow({
         <p className="flex items-center gap-1.5 whitespace-nowrap text-sm md:w-44">
           {variant === "new" && (
             <>
-              <CircleDashed className="h-4 w-4 text-os-muted" aria-hidden />
+              <CircleDashed className="size-icon text-os-muted" aria-hidden />
               <span className="text-os-muted">Not started</span>
             </>
           )}
           {variant === "completed" && (
             <>
-              <CheckCircle2 className="h-4 w-4 text-os-green" aria-hidden />
+              <CheckCircle2 className="size-icon text-os-green" aria-hidden />
               <span className="text-os-green">Completed</span>
             </>
           )}

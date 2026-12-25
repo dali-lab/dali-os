@@ -174,7 +174,7 @@ function MenuRoot({
   );
 }
 
-const ICON_CLASS = "flex h-4 w-4 shrink-0 items-center justify-center [&>svg]:h-4 [&>svg]:w-4";
+const ICON_CLASS = "flex size-icon shrink-0 items-center justify-center [&>svg]:size-icon";
 
 function itemClass(active: boolean, destructive?: boolean, override?: string) {
   if (override) return override;
@@ -235,10 +235,10 @@ export function MenuItem({
         },
       })}
     >
-      {checked ? <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className={`${ICON_CLASS} ${destructive ? "text-destructive" : "text-muted-foreground"}`}>{icon}</span>}
+      {checked ? <Check className="size-icon shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className={`${ICON_CLASS} ${destructive ? "text-destructive" : "text-muted-foreground"}`}>{icon}</span>}
       {shortcut ? <span className="min-w-0 flex-1">{children}</span> : children}
       {shortcut && <span className="ml-4 shrink-0 text-xs text-muted-foreground touch:hidden">{shortcut}</span>}
-      {selected && <Check className="ml-auto h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />}
+      {selected && <Check className="ml-auto size-icon shrink-0 text-os-accent-ink" aria-hidden />}
     </button>
   );
 }
@@ -367,7 +367,7 @@ export function MenuSub({
       >
         {icon && <span className={`${ICON_CLASS} text-muted-foreground`}>{icon}</span>}
         <span className="min-w-0 flex-1">{label}</span>
-        <ChevronRight className="ml-4 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <ChevronRight className="ml-4 size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
       </button>
       {open && (
         <FloatingPortal>

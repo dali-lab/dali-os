@@ -129,11 +129,12 @@ describe("FormFillBody", () => {
   });
 
   it("shows a server error and disables the button while submitting", () => {
-    render({ serverError: "This form changed.", submitting: true, submitLabel: "Send", submittingLabel: "Sending…" });
+    render({ serverError: "This form changed.", submitting: true, submitLabel: "Send" });
     expect(alertText()).toBe("This form changed.");
     const button = container.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(button.textContent).toBe("Sending…");
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.textContent).toBe("Send");
   });
 
   it("uses the given submit label when idle", () => {

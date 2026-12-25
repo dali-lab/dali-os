@@ -272,13 +272,13 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
           {view.label}
         </Pill>
         <ChevronDown
-          className={cn("h-4 w-4 shrink-0 text-os-muted transition-transform duration-200", open && "rotate-180")}
+          className={cn("size-icon shrink-0 text-os-muted transition-transform duration-open", open && "rotate-180")}
           aria-hidden
         />
       </button>
       <div
         className={cn(
-          "grid transition-[grid-template-rows] duration-200 ease-out",
+          "grid transition-[grid-template-rows] duration-slide",
           open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
         )}
       >
@@ -303,12 +303,12 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
             {(msg.status === "Dead" || msg.status === "Pending") && (
               <div className="flex flex-wrap gap-2">
                 {msg.status === "Dead" && (
-                  <Button variant="primary" type="button"
+                  <Button pending={pendingIntent === "retry"} variant="primary" type="button"
                     disabled={busy}
                     onClick={() => fetcher.submit({ intent: "retry", id: msg.id }, { method: "post" })}
                    >
-                    <RotateCw className="h-4 w-4" />
-                    {pendingIntent === "retry" ? "Retrying…" : "Retry"}
+                    <RotateCw className="size-icon" />
+                    Retry
                   </Button>
                 )}
                 <button
@@ -317,7 +317,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
                   onClick={() => void cancel()}
                   className={cn(buttonClasses("secondary"), "disabled:opacity-50")}
                 >
-                  <X className="h-4 w-4" />
+                  <X className="size-icon" />
                   {pendingIntent === "cancel" ? "Canceling…" : "Cancel send"}
                 </button>
               </div>
@@ -357,11 +357,11 @@ function RetryAllButton({ count, q }: { count: number; q: string }) {
 
   return (
     <Button variant="primary" type="button"
-      disabled={fetcher.state !== "idle"}
+      pending={fetcher.state !== "idle"}
       onClick={() => void retryAll()}
      >
-      <RotateCw className="h-4 w-4" />
-      {fetcher.state !== "idle" ? "Retrying…" : "Retry all failed"}
+      <RotateCw className="size-icon" />
+      Retry all failed
     </Button>
   );
 }

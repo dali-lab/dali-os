@@ -66,11 +66,11 @@ afterEach(() => {
 });
 
 describe("DocumentPanel header cache", () => {
-  it("shows a spinner and no title on a first open", () => {
+  it("shows placeholder text and no title on a first open", () => {
     render("a");
     expect(q("title")?.textContent).toBe("");
     expect(q("panel-body-placeholder")).toBeNull();
-    expect(container.querySelector(".animate-spin")).not.toBeNull();
+    expect(container.querySelector(".os-skeleton")).not.toBeNull();
   });
 
   it("shows the cached title and icon before the fetch resolves on a second open", () => {
@@ -85,7 +85,6 @@ describe("DocumentPanel header cache", () => {
     expect(q("title")?.textContent).toBe("Roadmap");
     expect(q("icon")?.textContent).toBe("🗺️");
     expect(q("panel-body-placeholder")).not.toBeNull();
-    expect(container.querySelector(".animate-spin")).toBeNull();
     expect(fetcher.load).toHaveBeenLastCalledWith("/api/documents/a/panel");
   });
 
