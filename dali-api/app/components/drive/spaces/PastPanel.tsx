@@ -1,5 +1,6 @@
 import { PageTitle } from "~/components/PageTitle";
-import { useMemo, useState } from "react";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { useMemo } from "react";
 import { CalendarDays, FolderKanban, Lock, User } from "lucide-react";
 import { ColumnFilters, useColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
 import { groupPastByTerm, pastMembersLabel, pastRowLine, type PastSpace } from "~/drive/lib/space-ui";
@@ -18,7 +19,7 @@ const PAST_COLUMNS: FilterColumn[] = [
 /** Ended projects and courses, grouped by the term they ended in. Everything in them opens read-only. */
 export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => void }) {
   const fetched = useFetchedJson<{ spaces: PastSpace[] }>("/api/drive/past");
-    const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const all = fetched.status === "ready" ? fetched.data.spaces : [];
   const rows = useMemo(
     () =>
@@ -32,7 +33,7 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
       })),
     [all],
   );
-  const columnFilters = useColumnFilters(PAST_COLUMNS);
+  const columnFilters = useColumnFilters(PAST_COLUMNS, [], { inUrl: true });
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((r) => columnFilters.predicate(r) && (!q || r.space.name.toLowerCase().includes(q))).map((r) => r.space);

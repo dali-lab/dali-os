@@ -1,3 +1,4 @@
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { DECISION_TONES } from "~/hiring/lib/labels";
 import { useState } from "react";
 import { Eye } from "lucide-react";
@@ -44,8 +45,6 @@ export function usePendingDecisions(initial: PendingDecision[]) {
   const [releasingAll, setReleasingAll] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [previewDecisionId, setPreviewDecisionId] = useState<string | null>(null);
-  const [domainFilter, setDomainFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
 
   async function confirmReleaseOne(d: PendingDecision) {
     if (releasing === d.id) return;
@@ -139,10 +138,6 @@ export function usePendingDecisions(initial: PendingDecision[]) {
     finalizing,
     previewDecisionId,
     setPreviewDecisionId,
-    domainFilter,
-    setDomainFilter,
-    typeFilter,
-    setTypeFilter,
     confirmReleaseOne,
     releaseMany,
     finalizeDecisions,
@@ -172,19 +167,10 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
   const dialog = useDialog();
   const {
     pendingDecisions, releasing, releasingAll, setReleasingAll, finalizing,
-    previewDecisionId, setPreviewDecisionId, domainFilter, setDomainFilter, typeFilter, setTypeFilter,
+    previewDecisionId, setPreviewDecisionId,
     confirmReleaseOne, releaseMany, finalizeDecisions, setStartTerm,
   } = decisions;
 
-  if (ctx.confidentialityRequired) {
-    return (
-      <ConfidentialityGate
-        cycleId={ctx.cycleId}
-        reason={ctx.confidentialityRequired}
-        next={`/hiring/lead/cycle/${ctx.cycleId}?tab=${ctx.tab}`}
-      />
-    );
-  }
   const { slotFor } = ctx;
   const scoped = pendingDecisions.filter(
     (d) =>
@@ -208,6 +194,17 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
   const domainNameOf = (d: PendingDecision) => d.domainApplication.domain?.name ?? "";
   const availableDomains = Array.from(new Set(scoped.map(domainNameOf))).sort();
   const availableTypes = Array.from(new Set(scoped.map((d) => d.type as string))).sort();
+  const [domainFilter, setDomainFilter] = useSearchParamChoice<string>("domain", availableDomains, "all");
+  const [typeFilter, setTypeFilter] = useSearchParamChoice<string>("decision", availableTypes, "all");
+  if (ctx.confidentialityRequired) {
+    return (
+      <ConfidentialityGate
+        cycleId={ctx.cycleId}
+        reason={ctx.confidentialityRequired}
+        next={`/hiring/lead/cycle/${ctx.cycleId}?tab=${ctx.tab}`}
+      />
+    );
+  }
   const filtersActive = domainFilter !== "all" || typeFilter !== "all";
   const filteredDecisions = scoped.filter((d) => {
     if (domainFilter !== "all" && domainNameOf(d) !== domainFilter) return false;
@@ -270,19 +267,14 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
             <Eye className="size-icon" />
           </button>
         </Tooltip>
-        <Tooltip
-          content={!hasBinding ? `Write this decision's email on Setup first.` : noTerm ? "Set a start term first." : null}
-          variant="rich"
+        <Button
+          onClick={() => confirmReleaseOne(d)}
+          pending={releasing === d.id}
+          disabled={releasingAll}
+          disabledReason={!hasBinding ? "Write this decision's email on Setup first." : noTerm && "Set a start term first."}
         >
-          <span>
-            <Button
-              onClick={() => confirmReleaseOne(d)}
-              pending={releasing === d.id} disabled={releasingAll || !hasBinding || noTerm}
-            >
-              Release
-            </Button>
-          </span>
-        </Tooltip>
+          Release
+        </Button>
       </>
     );
   };

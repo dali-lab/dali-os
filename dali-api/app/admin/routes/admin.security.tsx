@@ -171,7 +171,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
       <div className="flex shrink-0 items-center gap-1">
         <Tooltip content="Activity from this address">
           <Link
-            to={`/admin/insights/audit-log?person=${encodeURIComponent(address)}`}
+            to={`/admin/insights/audit-log?q=${encodeURIComponent(address)}`}
             aria-label={`Activity from ${address}`}
             className={iconBtn}
           >

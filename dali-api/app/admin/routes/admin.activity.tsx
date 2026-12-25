@@ -55,6 +55,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   const url = new URL(request.url);
+  const oldPerson = url.searchParams.get("person");
+  if (oldPerson !== null) {
+    url.searchParams.delete("person");
+    url.searchParams.set("q", oldPerson);
+    return redirect(`${url.pathname}${url.search}`);
+  }
   const page = parsePageParam(url.searchParams.get("page"));
   const filters = parseAuditFilters(url.searchParams, { hideMcpReads: true });
   const baseWhere = buildAuditWhere(filters);
@@ -224,7 +230,7 @@ export default function AdminConsoleActivity() {
     useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
   const [, setSearchParams] = useQueuedSearchParams();
-  const [person, setPerson] = useSearchParamState("person", { debounceMs: 300, resets: "page" });
+  const [person, setPerson] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
   const patch = (next: Partial<Record<string, string>>) =>
     setSearchParams((prev) => {
       for (const [key, value] of Object.entries(next)) {

@@ -1,4 +1,5 @@
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -130,7 +131,7 @@ export function StaffingBoard({
   // Board text search. Filters visible cards by name/email, eligibility domain,
   // and full application text (bid answers + preference notes) — see
   // matchesBoardSearch. Client-side only; every field is already loaded.
-  const [boardQuery, setBoardQuery] = useState("");
+  const [boardQuery, setBoardQuery] = useSearchParamState("q", { debounceMs: 300 });
   const bidPanel = useRecordPanel("bid");
   // Project id whose finalize modal is open, or null.
   const [finalizeProjectId, setFinalizeProjectId] = useState<string | null>(null);

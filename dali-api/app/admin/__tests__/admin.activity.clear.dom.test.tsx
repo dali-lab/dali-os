@@ -28,12 +28,12 @@ it("clears the person search along with the filters when nothing matches", async
         Component: AdminConsoleActivity,
         loader: ({ request }) => {
           const p = new URL(request.url).searchParams;
-          const filters = { person: p.get("person") ?? undefined, area: p.get("area") ?? undefined };
+          const filters = { person: p.get("q") ?? undefined, area: p.get("area") ?? undefined };
           return { page: 1, hasNext: false, filters, anyFilter: p.size > 0, actions: [], areas: [{ value: "auth", label: "Sign-in" }], entries: [], now: "2026-01-01T00:00:00Z" };
         },
       },
     ],
-    { initialEntries: ["/?person=zzzz&area=auth"] },
+    { initialEntries: ["/?q=zzzz&area=auth"] },
   );
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);

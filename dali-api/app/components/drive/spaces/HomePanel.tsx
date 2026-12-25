@@ -1,5 +1,6 @@
 import { CoverCard } from "~/components/ui/CoverCard";
 import { PageTitle } from "~/components/PageTitle";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useState } from "react";
 import { Clock, Layers, Shapes, User, type LucideIcon } from "lucide-react";
 import { choiceFilter, FilterBar } from "~/components/FilterBar";
@@ -132,8 +133,21 @@ function SearchResults({ rows, onOpen }: { rows: HomeSearchRow[]; onOpen: (href:
 }
 
 function SearchSection({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (href: string) => void }) {
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<HomeSearchFilters>(NO_HOME_FILTERS);
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [type, setType] = useSearchParamState("f.type");
+  const [space, setSpace] = useSearchParamState("f.space");
+  const [owner, setOwner] = useSearchParamState("f.owner");
+  const [modified, setModified] = useSearchParamState("f.modified");
+  const filters = useMemo<HomeSearchFilters>(
+    () => ({
+      type: type || NO_HOME_FILTERS.type,
+      space: space || NO_HOME_FILTERS.space,
+      owner: owner || NO_HOME_FILTERS.owner,
+      modified: modified || NO_HOME_FILTERS.modified,
+    }),
+    [type, space, owner, modified],
+  );
+  const setFilter = { type: setType, space: setSpace, owner: setOwner, modified: setModified };
   const q = useDebounced(query.trim(), 300);
   const url = useMemo(() => (q.length >= 2 ? `/api/drive/home-search?${new URLSearchParams({ q, ...filters })}` : null), [q, filters]);
   const results = useFetchedJson<{ rows: HomeSearchRow[] }>(url);
@@ -149,7 +163,7 @@ function SearchSection({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (href:
       icon,
       value: filters[key] === NO_HOME_FILTERS[key] ? null : filters[key],
       options,
-      onChange: (next) => setFilters((prev) => ({ ...prev, [key]: next ?? NO_HOME_FILTERS[key] })),
+      onChange: (next) => setFilter[key](next ?? ""),
     });
   return (
     <div className="flex flex-col gap-3">

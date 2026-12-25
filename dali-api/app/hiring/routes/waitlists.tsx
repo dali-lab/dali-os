@@ -1,4 +1,5 @@
 import { PageTitle } from "~/components/PageTitle";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
@@ -34,7 +35,7 @@ import { tiedRanks } from "~/hiring/lib/waitlist";
 import { CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { renderEmail } from "~/lib/email";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import {
   listActiveWaitlistEntries,
@@ -79,7 +80,7 @@ function fullName(e: WaitlistEntry): string {
 
 export default function WaitlistsPage() {
   const { entries, continuedInterestEmail } = useLoaderData<typeof loader>();
-  const [cycleFilter, setCycleFilter] = useState<string>("all");
+  const [cycleParam, setCycleParam] = useSearchParamState("cycle");
   const [removingAll, setRemovingAll] = useState(false);
 
   // Cycle chips: every cycle that contributes at least one active waitlister.
@@ -92,6 +93,8 @@ export default function WaitlistsPage() {
     }
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [entries]);
+
+  const cycleFilter = cycleOptions.some((c) => c.id === cycleParam) ? cycleParam : "all";
 
   // Grouped from every entry, not the filtered ones: a domain's order spans
   // cycles, so ties and reordering are judged against the whole list.
@@ -130,7 +133,7 @@ export default function WaitlistsPage() {
                   icon: RefreshCw,
                   value: filtering ? cycleFilter : null,
                   options: cycleOptions.map((c) => ({ value: c.id, label: c.name, count: c.count })),
-                  onChange: (id) => setCycleFilter(id ?? "all"),
+                  onChange: (id) => setCycleParam(id ?? ""),
                 }),
               ]
             : []
@@ -264,9 +267,7 @@ function RemoveAllModal({
         <p className="mt-3 text-sm text-destructive">{fetcher.data.error}</p>
       )}
       <div className="flex justify-end gap-3 pt-5">
-        <Button variant="ghost" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={busy} />
         <Button onClick={removeAll} pending={busy}>
           {emailed > 0 ? "Remove all and send" : "Remove all"}
         </Button>

@@ -1,8 +1,10 @@
+import { Segmented } from "~/components/ui/Segmented";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { ROWS_CLASS } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
-import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { Pill } from "~/components/ui/Pill";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useMemo, useState } from "react";
 import { Link, redirect, useLoaderData, useFetcher } from "react-router";
 import { MultiSelect, Tooltip } from "~/components/ui/floating";
@@ -23,14 +25,14 @@ import { canEditGroup } from "~/members/lib/group-access";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { deriveCoreTitles } from "~/lib/core-titles";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { GroupsBulkBar } from "~/members/components/GroupsBulkBar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { GroupActionsMenu } from "~/members/components/GroupActionsMenu";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
 import { GroupRoster, type MemberCardData } from "~/members/components/GroupRoster";
-import { ListChecks, Plus, Trash2, ChevronRight, ChevronDown, Archive, ArchiveRestore, ExternalLink } from "lucide-react";
+import { Plus, Trash2, ChevronRight, ChevronDown, Archive, ArchiveRestore, ExternalLink } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
@@ -277,7 +279,7 @@ function memberLabel(m: MemberCardData) {
   return name || m.daliEmail || m.id;
 }
 
-type GroupStatus = "active" | "archived";
+const GROUP_STATUSES = ["active", "archived"] as const;
 
 export default function AdminConsoleGroups() {
   const { groups, members, terms, canManage, viewerId } = useLoaderData<typeof loader>();
@@ -286,8 +288,8 @@ export default function AdminConsoleGroups() {
     [members],
   );
   const [creating, setCreating] = useState(false);
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<GroupStatus | null>("active");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [status, setStatus] = useSearchParamChoice("status", GROUP_STATUSES, "active");
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(() => new Set());
   const toggleGroup = (id: string) =>
     setSelectedGroupIds((prev) => {
@@ -300,13 +302,8 @@ export default function AdminConsoleGroups() {
   const selectedMemberIds = [...new Set(selectedGroups.flatMap((g: GroupRow) => g.memberIds))];
 
   const q = query.trim().toLowerCase();
-  const listedGroups = groups.filter((g: GroupRow) => !isEmptyAutoGroup(g));
-  const visibleGroups = listedGroups.filter((g: GroupRow) => {
-    if (status === "active" && g.archived) return false;
-    if (status === "archived" && !g.archived) return false;
-    if (q && !g.name.toLowerCase().includes(q)) return false;
-    return true;
-  });
+  const listedGroups = groups.filter((g: GroupRow) => !isEmptyAutoGroup(g) && g.archived === (status === "archived"));
+  const visibleGroups = listedGroups.filter((g: GroupRow) => !q || g.name.toLowerCase().includes(q));
 
   return (
     <div className="space-y-6">
@@ -315,19 +312,18 @@ export default function AdminConsoleGroups() {
       {groups.length > 0 && (
         <FilterBar
           search={{ value: query, onChange: setQuery, placeholder: "Search groups by name" }}
-          columns={[
-            choiceFilter({
-              key: "status",
-              label: "Status",
-              icon: ListChecks,
-              value: status,
-              options: [
-                { value: "active", label: "Active", count: listedGroups.filter((g) => !g.archived).length },
-                { value: "archived", label: "Archived", count: listedGroups.filter((g) => g.archived).length },
-              ],
-              onChange: setStatus,
-            }),
-          ]}
+          lead={
+            <Segmented
+              ariaLabel="Group status"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: "active", label: "Active" },
+                { value: "archived", label: "Archived" },
+              ]}
+            />
+          }
+          columns={[]}
           count={filterCountText(visibleGroups.length, listedGroups.length, ["group", "groups"])}
           end={
             <Button onClick={() => setCreating(true)}>
@@ -348,15 +344,15 @@ export default function AdminConsoleGroups() {
             Groups of members and their rosters show up here.
           </EmptyState>
         )}
-        {groups.length > 0 && visibleGroups.length === 0 && (
-          <NoResults title="No groups match" onClear={() => {
-              setQuery("");
-              setStatus(null);
-            }}>
-            {q
-              ? `No ${status ? `${status} ` : ""}groups match "${query.trim()}".`
-              : `No ${status ?? ""} groups.`}
+        {listedGroups.length > 0 && visibleGroups.length === 0 && (
+          <NoResults title="No groups match" onClear={() => setQuery("")}>
+            {`No ${status} groups match "${query.trim()}".`}
           </NoResults>
+        )}
+        {groups.length > 0 && listedGroups.length === 0 && (
+          <EmptyState art="huddle" title={`No ${status} groups`}>
+            {status === "archived" ? "Groups you archive show up here." : "Groups in use show up here."}
+          </EmptyState>
         )}
         {GROUP_KIND_ORDER.map((kind) => {
           const kindGroups = visibleGroups.filter((g) => groupKind(g) === kind);
@@ -552,13 +548,7 @@ function CreateGroupForm({
                     : ""}
             </span>
           )}
-          <button
-            type="button"
-            onClick={onDone}
-            className={buttonClasses("ghost")}
-          >
-            Cancel
-          </button>
+          <ModalCancel onCancel={onDone} />
           <Button type="submit" variant="primary" disabled={!canSubmit}>
             Create group
           </Button>

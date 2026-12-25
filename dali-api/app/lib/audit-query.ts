@@ -78,7 +78,7 @@ export function parseAuditFilters(
     hideMcpReads: Boolean(options.hideMcpReads) && !mcpReads,
     userId: clean(params.get("userId")),
     targetId: clean(params.get("targetId")),
-    person: clean(params.get("person")),
+    person: clean(params.get("q") ?? params.get("person")),
     from: validDate(params.get("from")),
     to: validDate(params.get("to")),
   };

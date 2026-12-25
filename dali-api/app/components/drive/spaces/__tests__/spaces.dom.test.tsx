@@ -165,7 +165,7 @@ describe("HomePanel", () => {
   const home = (over: Partial<HomeData> = {}): HomeData => ({ meetings: [], recents: [], starred: [], ...over });
   const mountHome = (data: HomeData) => {
     stubFetch({ "/api/drive/home": data, "/api/drive/preview": { url: "https://signed.example/thumb.png" } });
-    return mount(createElement(HomePanel, { spaces: DATA.projects, onOpen: vi.fn() }));
+    return mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: DATA.projects, onOpen: vi.fn() })));
   };
 
   it("titles the page Home and offers search with Type, Space, Owner and Modified filters", async () => {
@@ -256,7 +256,7 @@ describe("HomePanel", () => {
   it("lists starred items with their space and date, and opens them", async () => {
     const onOpen = vi.fn();
     stubFetch({ "/api/drive/home": home({ starred: [{ id: "s1", kind: "doc", title: "Handbook", href: "/documents/s1", spaceLabel: "Lab", at: hoursAgo(48) }] }) });
-    await mount(createElement(HomePanel, { spaces: [], onOpen }));
+    await mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: [], onOpen })));
     expect(q("home-starred-s1")!.textContent).toContain("Handbook");
     expect(q("home-starred-s1")!.textContent).toContain("Lab");
     await act(async () => q("home-starred-s1")!.click());
@@ -272,7 +272,7 @@ describe("HomePanel", () => {
         ],
       }),
     });
-    await mount(createElement(HomePanel, { spaces: [], onOpen: vi.fn() }));
+    await mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: [], onOpen: vi.fn() })));
     const icon = (id: string) => q(`home-starred-${id}`)!.querySelector("[data-testid='home-starred-icon']")!;
     expect(icon("s1").textContent).toBe("📘");
     expect(icon("s2").querySelector("svg")!.getAttribute("class")).toContain("lucide-presentation");
@@ -296,8 +296,8 @@ describe("PastPanel", () => {
     return mount(createElement(MemoryRouter, null, createElement(PastPanel, { onOpenSpace })));
   };
   const pick = async (column: string, optionText: string) => {
-    await act(async () => container.querySelector<HTMLElement>("[data-testid='past-filters'] button[aria-haspopup='menu']")!.click());
-    const item = [...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find((o) => o.textContent?.trim().startsWith(column))!;
+    await act(async () => container.querySelector<HTMLElement>("[data-testid='past-filters'] button[aria-haspopup='dialog']")!.click());
+    const item = [...document.querySelectorAll<HTMLElement>("[data-column]")].find((o) => o.textContent?.trim().startsWith(column))!;
     await act(async () => item.click());
     const option = [...document.querySelectorAll<HTMLElement>("[role='option']")].find((o) => o.textContent?.startsWith(optionText))!;
     await act(async () => option.click());

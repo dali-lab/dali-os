@@ -3,6 +3,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { Layers, Shield } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { buttonClasses } from "~/components/ui/Button";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronRight, Plus, Settings2, Trash2, X } from "lucide-react";
@@ -61,9 +62,11 @@ function useAccessAction() {
 
 export function RolesDomainsPage({ data }: { data: Data }) {
   const os = useOsChrome();
-  const [query, setQuery] = useState("");
-  const [role, setRole] = useState<RoleFilter>("all");
-  const [domainId, setDomainId] = useState<string | null>(null);
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [role, setRole] = useSearchParamChoice("role", Object.keys(ROLE_FILTERS) as RoleFilter[], "all");
+  const [domainParam, setDomainParam] = useSearchParamState("domain");
+  const domainId = domainParam || null;
+  const setDomainId = (id: string | null) => setDomainParam(id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [manageOpen, setManageOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);

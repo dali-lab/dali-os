@@ -649,7 +649,7 @@ test.describe('Drive spaces (flag on)', () => {
     await page.goto('/drive');
     await expect(page.getByRole('searchbox', { name: 'Search everything in Drive' })).toBeVisible();
     await page.getByTestId('home-filters').getByRole('button', { name: 'Filter' }).click();
-    await expect(page.getByTestId('home-filters').getByRole('menuitem')).toHaveText(['Type', 'Space', 'Owner', 'Modified']);
+    await expect(page.locator('[data-column]')).toHaveText(['Type', 'Space', 'Owner', 'Modified']);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('home-recents')).toBeVisible();
     await expect(page.getByTestId('home-starred')).toBeVisible();
@@ -662,7 +662,7 @@ test.describe('Drive spaces (flag on)', () => {
     await expect(page.getByRole('heading', { name: 'Past', level: 1 })).toBeVisible();
     await expect(page.getByTestId('drive-past')).toContainText('nothing can be edited');
     await page.getByTestId('past-filters').getByRole('button', { name: 'Filter' }).click();
-    await expect(page.getByTestId('past-filters').getByRole('menuitem')).toHaveText(['Term', 'Kind', 'Membership']);
+    await expect(page.locator('[data-column]')).toHaveText(['Term', 'Kind', 'Membership']);
   });
 
   test('Trash opens from the column', async ({ page }) => {

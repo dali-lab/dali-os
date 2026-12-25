@@ -5,6 +5,7 @@
 import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
@@ -373,7 +374,7 @@ function FlagRow({
 export default function AdminFeatureFlags() {
   const { flags, members, updatedAt } = useLoaderData<typeof loader>();
   const { panel, bodyText } = useOsChrome();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const visible = flags.filter((f) => matchesFlagQuery(f, query));
 
   return (

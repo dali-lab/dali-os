@@ -8,7 +8,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { FilterBar } from "~/components/FilterBar";
 import { type TabItem } from "~/components/ui/Tabs";
-import { useSearchParamChoice } from "~/hooks/useSearchParamState";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import type { Route } from "./+types/admin.payroll";
 import {
   BarChart,
@@ -631,7 +631,7 @@ type FlatJob = JobBreakdown & { projects: string };
 
 function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
   const { iconBtn } = useOsChrome();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "hours", dir: "desc" });
   const onSort = (key: SortKey) =>
     setSort((cur) => ({ key, dir: cur.key === key ? (cur.dir === "asc" ? "desc" : "asc") : key === "name" ? "asc" : "desc" }));

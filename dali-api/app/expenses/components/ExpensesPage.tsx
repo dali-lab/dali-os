@@ -2,6 +2,7 @@ import { Skeleton } from "~/components/ui/Skeleton";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Modal } from "~/components/Modal";
@@ -34,7 +35,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [noReceiptOpen, setNoReceiptOpen] = useState(false);
-  const [paidFilter, setPaidFilter] = useState<PaidFilter>("all");
+  const [paidFilter, setPaidFilter] = useSearchParamChoice<PaidFilter>("paid", ["all", "STAFF_CARD", "OWN_CARD"], "all");
   const [createError, setCreateError] = useState<string | null>(null);
   const submitAfterCreate = useRef(false);
   const intakeRef = useRef<{ finish: () => void }>({ finish: () => {} });

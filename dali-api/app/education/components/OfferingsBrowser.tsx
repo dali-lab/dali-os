@@ -3,6 +3,7 @@ import { CoverCard } from "~/components/ui/CoverCard";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useMemo, useState, type ComponentProps } from "react";
 import { Link, useNavigate } from "react-router";
 import { CalendarDays, Check, Shapes } from "lucide-react";
@@ -284,9 +285,20 @@ export function OfferingsBrowser({
   title?: string | null;
 }) {
   const chrome = useOsChrome();
-  const [searchParams, setSearchParams] = useQueuedSearchParams();
-  const [query, setQuery] = useState("");
-  const [types, setTypes] = useState<OfferingType[]>([]);
+  const [, setSearchParams] = useQueuedSearchParams();
+  const setTerm = (id: string | null) =>
+    setSearchParams(
+      (prev) => {
+        if (id === null) prev.delete("term");
+        else prev.set("term", id);
+        return prev;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [typeParam, setTypeParam] = useSearchParamState("type");
+  const types = TYPES.map((t) => t.value).filter((t) => typeParam.split(",").includes(t));
+  const setTypes = (next: OfferingType[]) => setTypeParam(next.join(","));
   const [view, setView] = useViewPreference("education.offerings.view", "card");
 
   const q = query.trim().toLowerCase();
@@ -301,11 +313,7 @@ export function OfferingsBrowser({
   const clearAll = () => {
     setQuery("");
     setTypes([]);
-    if (termChanged) {
-      const next = new URLSearchParams(searchParams);
-      next.delete("term");
-      setSearchParams(next, { replace: true });
-    }
+    if (termChanged) setTerm(null);
   };
 
   return (
@@ -320,11 +328,7 @@ export function OfferingsBrowser({
         terms={terms}
         termId={selectedTerm}
         defaultTerm={defaultTerm}
-        onTermChange={(id) => {
-          const next = new URLSearchParams(searchParams);
-          next.set("term", id);
-          setSearchParams(next, { replace: true });
-        }}
+        onTermChange={setTerm}
         end={<ViewToggle value={view} onChange={setView} />}
       />
 

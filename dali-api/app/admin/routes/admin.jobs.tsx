@@ -5,6 +5,7 @@ import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar
 import { formatMonthDayTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useRef, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -466,8 +467,8 @@ const COLUMNS = ["Job", "Status", "Schedule", "Last run", ""];
 export default function AdminJobs() {
   const { jobs } = useLoaderData<typeof loader>();
   const { panel, bodyText } = useOsChrome();
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<JobFilter>("all");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [filter, setFilter] = useSearchParamChoice<JobFilter>("status", ["all", "attention", "paused"], "all");
   const { id: openJob, open: openPanel, close: closePanel } = useRecordPanel("job");
   const counts = filterCounts(jobs);
   const visible = sortJobs(jobs).filter((j) => matchesJobFilter(j.health, filter) && matchesJobQuery(j, query));

@@ -3,7 +3,7 @@ import { Segmented } from "~/components/ui/Segmented";
 import { useCallback, useMemo, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
-import { useSearchParamChoice } from "~/hooks/useSearchParamState";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/core.partners.planning";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
@@ -213,8 +213,10 @@ export default function PartnersPlanning() {
   const data = useLoaderData<typeof loader>();
   const [view, setView] = useSearchParamChoice("group", GROUP_BY, "project");
   const navigate = useNavigate();
-  const [includePotential, setIncludePotential] = useState(false);
-  const [includeBacklog, setIncludeBacklog] = useState(false);
+  const [include, setInclude] = useSearchParamState("include");
+  const included = include.split(",");
+  const includePotential = included.includes("potential");
+  const includeBacklog = included.includes("backlog");
   const [openRow, setOpenRow] = useState<{ kind: "project" | "application"; id: string } | null>(null);
   const openRowClick = (kind: "project" | "application", id: string) => setOpenRow({ kind, id });
   const openProjectId = openRow?.kind === "project" ? openRow.id : null;
@@ -281,10 +283,7 @@ export default function PartnersPlanning() {
               { value: "backlog", label: "Backlog" },
               { value: "potential", label: "Potential" },
             ],
-            onChange: (next) => {
-              setIncludeBacklog(next.includes("backlog"));
-              setIncludePotential(next.includes("potential"));
-            },
+            onChange: (next) => setInclude(next.join(",")),
           }),
         ]}
         count={

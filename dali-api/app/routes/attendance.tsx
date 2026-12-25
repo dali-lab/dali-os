@@ -1,7 +1,8 @@
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar } from "~/components/FilterBar";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useState } from "react";
-import { Link, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import {
   ClipboardCheck,
   ChevronDown,
@@ -160,20 +161,8 @@ const fetchOlder = (q: string) => (cursor: string) => {
 
 export default function AttendancePage() {
   const data = useLoaderData<typeof loader>();
-  const [, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState(data.q);
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [sort, setSort] = useState<AttendeeSort>("name-asc");
-
-  useEffect(() => {
-    const next = query.trim();
-    if (next === data.q) return;
-    const id = window.setTimeout(
-      () =>
-        setSearchParams(next ? { q: next } : {}, { replace: true, preventScrollReset: true }),
-      300,
-    );
-    return () => window.clearTimeout(id);
-  }, [query, data.q, setSearchParams]);
 
   const { items: events, pager } = useLoadMore<AttendanceEvent>({
     items: data.events,

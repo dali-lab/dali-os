@@ -7,11 +7,13 @@ vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: toastError, 
 vi.mock("~/hiring/components/ConfidentialityGate", () => ({ ConfidentialityGate: () => <div data-testid="gate" /> }));
 
 import { act } from "react";
-import { renderDom, getButton } from "~/test-utils/render";
+import { renderDom as renderBare, getButton } from "~/test-utils/render";
 import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "../DecisionsTab";
 import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, MemoryRouter } from "react-router";
+
+const renderDom = (ui: React.ReactElement) => renderBare(<MemoryRouter>{ui}</MemoryRouter>);
 
 const decision = (id: string, over: Record<string, unknown> = {}) =>
   ({
@@ -109,26 +111,26 @@ describe("DecisionList", () => {
 
   it("disables release for a decision whose email is not written", () => {
     const { container } = renderDom(<Lists initial={[decision("f1")]} kind="outcomes" context={ctx({ hiringEmails: {} })} />);
-    expect(getButton(container, "Release").disabled).toBe(true);
+    expect(getButton(container, "Release").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("holds back an acceptance with no start term when the cycle offers a choice", () => {
     const { container } = renderDom(<Lists initial={[withApp("f1", null)]} kind="outcomes" context={choiceCtx()} />);
-    expect(getButton(container, "Release").disabled).toBe(true);
+    expect(getButton(container, "Release").getAttribute("aria-disabled")).toBe("true");
     expect(container.textContent).toContain("Release all (0)");
     expect(container.textContent).toContain("No start term");
   });
 
   it("releases an acceptance whose applicant picked a start term", () => {
     const { container } = renderDom(<Lists initial={[withApp("f1", "t-27s")]} kind="outcomes" context={choiceCtx()} />);
-    expect(getButton(container, "Release").disabled).toBe(false);
+    expect(getButton(container, "Release").hasAttribute("aria-disabled")).toBe(false);
     expect(container.textContent).toContain("Release all (1)");
   });
 
   it("does not hold back an acceptance whose email doesn't quote {{startTerm}}", () => {
     const context = choiceCtx({ hiringEmails: { "decision:Accepted": { subject: "Welcome", body: "Hi {{firstName}}" } } });
     const { container } = renderDom(<Lists initial={[withApp("f1", null)]} kind="outcomes" context={context} />);
-    expect(getButton(container, "Release").disabled).toBe(false);
+    expect(getButton(container, "Release").hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("shows no start term picker on a cycle without start terms (Lab members)", () => {
@@ -143,7 +145,7 @@ describe("DecisionList", () => {
     await act(async () => getButton(container, "set term").click());
     expect(fetchMock).toHaveBeenCalledWith("/api/hiring/decisions/f1/start-term", expect.objectContaining({ method: "POST", credentials: "include" }));
     expect(String(fetchMock.mock.calls[0][1].body)).toBe("termId=t-27w");
-    expect(getButton(container, "Release").disabled).toBe(false);
+    expect(getButton(container, "Release").hasAttribute("aria-disabled")).toBe(false);
     expect(container.textContent).toContain("Release all (1)");
   });
 
@@ -152,7 +154,7 @@ describe("DecisionList", () => {
     const { container } = renderDom(<ListsWithSetter initial={[withApp("f1", null)]} context={choiceCtx()} termId="t-nope" />);
     await act(async () => getButton(container, "set term").click());
     expect(toastError).toHaveBeenCalledWith("Unknown term");
-    expect(getButton(container, "Release").disabled).toBe(true);
+    expect(getButton(container, "Release").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("releases one decision after confirming and removes it from the list", async () => {
@@ -283,7 +285,7 @@ describe("DecisionsTab", () => {
     const Stub = createRoutesStub([
       { path: "/", Component: () => <Tab cycleStatus="Completed" showFinalize={false} acceptAfterCycle={added} /> },
     ]);
-    const { container } = renderDom(<Stub />);
+    const { container } = renderBare(<Stub />);
     expect(container.querySelector("#accept-after-cycle")).not.toBeNull();
     expect(getButton(container, "Add applicant")).toBeTruthy();
     expect(container.textContent).toContain("Added after the cycle");
