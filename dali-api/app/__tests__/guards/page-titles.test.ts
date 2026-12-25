@@ -40,6 +40,11 @@ describe("page titles", () => {
     expect(/<PageTitle(?! hidden)[\s>]|<RecordHeader/.test(read(file)), file).toBe(true);
   });
 
+  it("gives the applicant form and its reopen page a heading too", () => {
+    expect(read("routes/portal.apply.tsx")).toMatch(/<PageTitle hidden>/);
+    expect(read("components/portal/apply/ReopenApplication.tsx")).toMatch(/<PageTitle>/);
+  });
+
   it("never wraps a hidden title in a header, which would leave an empty row", async () => {
     const files = globSync("**/*.tsx", { cwd: APP }).filter((f) => !f.includes("__tests__"));
     const empty = files.filter((f) => /<header[^>]*>\s*<PageTitle hidden>[^<]*<\/PageTitle>\s*<\/header>/.test(read(f)));

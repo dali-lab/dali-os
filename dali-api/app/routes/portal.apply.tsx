@@ -10,6 +10,7 @@ import { WaitlistedModal } from "~/components/portal/apply/WaitlistedModal";
 import { DomainQuestionsCard } from "~/components/portal/apply/DomainQuestionsCard";
 import { useApplyUrlChecks } from "~/components/portal/apply/use-apply-url-checks";
 import { CycleChooser } from "~/components/portal/apply/CycleChooser";
+import { PageTitle } from "~/components/PageTitle";
 import { ReopenApplication } from "~/components/portal/apply/ReopenApplication";
 import { useApplyAutosave } from "~/components/portal/apply/use-apply-autosave";
 import { domainRemoval } from "~/components/portal/apply/domain-removal";
@@ -768,6 +769,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
 
   return (
     <div className="px-6 py-10 touch:pb-24">
+      <PageTitle hidden>{`${cycleName} application`}</PageTitle>
       <div className={cn("lg:hidden sticky top-0 -mx-6 px-6 pt-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 mb-2", Z.chrome)}>
         <SectionNavMobile sections={sections} activeSection={activeSection} />
       </div>
