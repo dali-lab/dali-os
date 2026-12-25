@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PARTNER_STATUS_MEANING } from "~/partners/components/org/OrgStatusPill";
 import { STAGE_TONE } from "~/partners/lib/partner-home";
 import { DELIBS_COLUMN_MEANING, REVIEW_STATUS_TONES, STATUS_TONES } from "~/hiring/lib/labels";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
@@ -48,6 +49,13 @@ describe("one meaning per word", () => {
 });
 
 describe("old status looks", () => {
+  it("a partner's status is a meaning, and no dot takes the section color", () => {
+    expect(PARTNER_STATUS_MEANING).toEqual({ Active: "active", Prospect: "queued", Dormant: "waiting", Past: "unset" });
+    const partners = FILES.filter(({ f }) => f.startsWith("partners/components/org/"));
+    expect(partners.length).toBeGreaterThan(5);
+    expect(partners.filter(({ src }) => /DotPill|dot="bg-|: "bg-os-accent"/.test(src)).map(({ f }) => f)).toEqual([]);
+  });
+
   it("a Pill takes a dot, not a tone, a size or an outline", () => {
     const uiPill = FILES.filter(({ src }) => /import \{[^}]*\bPill\b[^}]*\} from ["']~\/components\/ui\/Pill["']/.test(src));
     expect(uiPill.length).toBeGreaterThan(50);

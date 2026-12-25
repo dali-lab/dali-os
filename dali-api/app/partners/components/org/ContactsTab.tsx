@@ -8,7 +8,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { ContactAvatar } from "../contact/ContactAvatar";
-import { DotPill } from "./OrgStatusPill";
+import { Pill } from "~/components/ui/Pill";
 import { memberName } from "./org-tabs";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
 import { TextInput } from "~/components/ui/TextInput";
@@ -118,9 +118,9 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 </div>
                 <div className="text-xs text-muted-foreground">{soleContact.email ?? "no email"}</div>
               </div>
-              <DotPill dot={soleContact.userId ? "bg-os-green" : "bg-os-muted"}>
+              <Pill dot={soleContact.userId ? "active" : "unset"}>
                 {soleContact.userId ? "Active" : "Hasn't signed in"}
-              </DotPill>
+              </Pill>
               {canEdit && (
                 <Form
                   method="post"
@@ -165,7 +165,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                         {memberName(m.contact)}
                       </Link>
                       {org.primaryContactId === m.id && (
-                        <DotPill dot="bg-os-accent">Primary</DotPill>
+                        <Pill>Primary</Pill>
                       )}
                     </span>
                     <div className="text-xs text-muted-foreground">
@@ -252,7 +252,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 <div className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-sm text-foreground">{inv.email}</span>
-                    <DotPill dot="bg-os-amber">Invited</DotPill>
+                    <Pill dot="waiting">Invited</Pill>
                   </span>
                   <div className="text-xs text-muted-foreground">
                     Expires {new Date(inv.expiresAt).toLocaleDateString()}

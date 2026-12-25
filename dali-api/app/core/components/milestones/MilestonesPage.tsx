@@ -432,8 +432,8 @@ function WeekCard({
             ? "border-[color-mix(in_srgb,var(--area-tint)_60%,var(--color-os-card))]"
             : "border-border",
         isSelected
-          ? "bg-[color-mix(in_srgb,var(--area-tint)_45%,var(--color-os-card))]"
-          : "bg-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,var(--color-os-card))]",
+          ? "bg-[color-mix(in_srgb,var(--area-tint)_18%,var(--color-os-card))]"
+          : "bg-card hover:bg-[color-mix(in_srgb,var(--area-tint)_10%,var(--color-os-card))]",
         isOver && "ring-2 ring-os-accent-ink motion-safe:scale-[1.03]",
       )}
     >
@@ -462,7 +462,7 @@ function WeekCard({
         </span>
       )}
       {summary.more > 0 && <span className="text-xs text-muted-foreground">+{summary.more} more</span>}
-      {summary.titles.length === 0 && <span className="text-xs text-os-muted">No goal yet</span>}
+      {summary.titles.length === 0 && <span className="text-xs text-muted-foreground">No goal yet</span>}
       {summary.planned > 0 && <span className="mt-auto text-xs text-os-muted">{summary.planned} planned</span>}
     </button>
   );

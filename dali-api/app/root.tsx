@@ -8,6 +8,7 @@ import {
 } from "react-router";
 import { PixelTransitionHost } from "~/components/pixel-transition/PixelTransition";
 import { useEffect, useState } from "react";
+import { useOsShellRoot } from "~/lib/os-shell";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -171,6 +172,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   // Before showing the error card, check for that and quietly reload onto the
   // new build instead. Blank while checking so the card doesn't flash.
   const [recovering, setRecovering] = useState(Boolean(reportable));
+  useOsShellRoot(true);
   useEffect(() => {
     if (!reportable) return;
     if (typeof window === "undefined") return;

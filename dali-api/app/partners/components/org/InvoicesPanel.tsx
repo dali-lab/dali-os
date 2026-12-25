@@ -7,6 +7,8 @@ import { DateField } from "~/components/ui/DateField";
 import { useOsChrome } from "~/components/os-chrome";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { StatusMark } from "~/components/ui/Pill";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { formatUsd } from "~/lib/money";
 import type { PartnerInvoiceStatus } from "~/generated/prisma/enums";
 import { TextArea } from "~/components/ui/TextArea";
@@ -19,11 +21,11 @@ const STATUS_OPTIONS: { value: PartnerInvoiceStatus; label: string }[] = [
   { value: "Void", label: "Void" },
 ];
 
-const STATUS_DOT: Record<PartnerInvoiceStatus, string> = {
-  Draft: "bg-os-muted",
-  Issued: "bg-os-accent",
-  Paid: "bg-os-green",
-  Void: "bg-destructive",
+const INVOICE_MEANING: Record<PartnerInvoiceStatus, StatusMeaning> = {
+  Draft: "unset",
+  Issued: "waiting",
+  Paid: "done",
+  Void: "stopped",
 };
 
 export interface InvoiceRow {
@@ -154,11 +156,8 @@ export function InvoicesPanel({
                 <span className="text-sm font-medium text-foreground">
                   {formatUsd(inv.amountCents / 100)}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-os-well py-0.5 pl-2.5 pr-1.5 text-xs text-foreground">
-                  <span
-                    className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[inv.status])}
-                    aria-hidden
-                  />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-os-tag py-0.5 pl-2.5 pr-1.5 text-xs text-foreground">
+                  <StatusMark meaning={INVOICE_MEANING[inv.status]} />
                   {canEdit ? (
                     <InvoiceStatusSelect invoiceId={inv.id} status={inv.status} />
                   ) : (

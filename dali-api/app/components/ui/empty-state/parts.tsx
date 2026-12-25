@@ -36,7 +36,7 @@ export function Row({ className, width = "w-10" }: { className: string; width?: 
 export function PlusBadge({ className }: { className: string }) {
   return (
     <div className={`absolute flex h-4 w-4 items-center justify-center rounded-full bg-os-accent ${className}`}>
-      <div className="h-1.5 w-1.5 -translate-y-px rotate-45 border-b-2 border-r-2 border-os-nav" />
+      <div className="h-1.5 w-1.5 -translate-y-px rotate-45 border-b-2 border-r-2 border-os-on-accent" />
     </div>
   );
 }

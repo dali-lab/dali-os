@@ -163,26 +163,26 @@
    * literal hex and never remapped under html.dark. Everything it styles is
    * namespaced `os-` (bg-os-card, rounded-os-card, font-os) so it can't
    * collide with the brand tokens or the html.dark !important layer. */
-  --color-os-bg:           #1e1e24;  /* page */
-  --color-os-nav:          #19191e;  /* sidebar + top bar */
-  --color-os-card:         #2a2a32;  /* cards */
-  --color-os-card-hover:   #31313a;
-  --color-os-raised:       #34343e;  /* menus, dialogs, panels, items inside a card */
-  --color-os-field:        #1e1e24;  /* text fields, selects, date and time fields */
-  --color-os-field-edge:   #85858f;
-  --color-os-band:         #2f4d7d;  /* project band header: navy lifted so it reads against os-bg */
+  --color-os-bg:           #1c1f26;  /* page */
+  --color-os-nav:          #171920;  /* sidebar + top bar */
+  --color-os-card:         #272b34;  /* cards */
+  --color-os-card-hover:   #2e323b;
+  --color-os-raised:       #313540;  /* menus, dialogs, panels, items inside a card */
+  --color-os-field:        #1c1f26;  /* text fields, selects, date and time fields */
+  --color-os-field-edge:   #808694;
+  --color-os-band:         #253c66;  /* project band header: navy lifted just enough to read against os-bg */
   --color-os-on-band:      #ffffff;  /* band title and chip text */
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
   --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
-  --color-os-well:         #141418;  /* the switch box, insets */
-  --color-os-container:    #3f3f48;  /* borders, chips, active fill */
-  --color-os-container-hi: #54545f;  /* hover border */
+  --color-os-well:         #12141a;  /* the switch box, insets */
+  --color-os-container:    #3b404c;  /* borders, chips, active fill */
+  --color-os-container-hi: #4f5563;  /* hover border */
   /* The page accent follows the mode: the shell sets --mode-accent (the active
      area's tint) and --mode-accent-ink (its on-white restatement) from
      AREA_TONES; outside any mode these fall back to the shell's own cyan. */
   --color-os-accent:       var(--mode-accent, #a8d3de);
-  --color-os-accent-hover: var(--mode-accent-hover, #bfe1e9);
+  --color-os-accent-hover: #bfe1e9;
   --color-os-accent-ink:   #8fb6f2;
   --color-os-on-accent:    color-mix(in srgb, #2f5fb5 55%, black);
   --color-os-focus:        #8fb6f2;  /* the same blue in every section */
@@ -190,15 +190,15 @@
   --color-os-btn-hover:    rgba(255, 255, 255, 0.15);
   --color-os-danger:       #ff8f8f;  /* the label of a button that removes or rejects */
   --color-os-danger-fill:  #b02e27;  /* the confirm button in a destructive dialog */
-  --color-os-grey:         #bababa;  /* secondary text */
-  --color-os-muted:        #a0a0ac;  /* tertiary text / placeholders */
+  --color-os-grey:         #b7bac2;  /* secondary text */
+  --color-os-muted:        #9ca1ae;  /* tertiary text / placeholders */
   --color-os-green:        #9fe0a8;  /* "Active" status */
   --color-os-amber:        #f2b84b;
   --color-os-red:          #ff6b6b;  /* status red — same read as --os-danger-ink */
 
   /* Inks & shadow that flip in light mode — see the `.light .os-shell` block.
      Defaults are the design's dark values, so dark mode is unchanged. */
-  --color-os-fg:           #ececf0;  /* primary ink */
+  --color-os-fg:           #ebecf1;  /* primary ink */
   --color-os-shadow:       rgba(0, 0, 0, 0.5);
   /* The timeline's sprint band. One colour, not two alternating: the pair it
      used to alternate between were the epic plate and the story plate, so a
@@ -221,7 +221,7 @@
      on the page, a card and a dialog. Only ui/Tabs.tsx draws it. */
   --color-os-tab:          color-mix(in srgb, var(--mode-accent, #8fb6f2) 24%, transparent);
   --color-os-tab-hover:    color-mix(in srgb, var(--color-os-fg) 8%, transparent);
-  --color-os-switch-thumb: #40404c;
+  --color-os-switch-thumb: #3c414d;
 
   /* A status is a grey tag with one of these dots (lib/status-meaning.ts). */
   --color-os-tag:          rgba(255, 255, 255, 0.09);
@@ -1259,9 +1259,9 @@ html.os-shell {
      tints its column read as a different design language from the epic bars
      above it. Ink follows the plate it is printed on, exactly as the level
      plates do: light on the deeper hues, dark on the bright ones. */
-  --os-status-backlog-fill:    #3f3f48;
+  --os-status-backlog-fill:    #3b404c;
   --os-status-backlog-ink:     #e8e8ee;
-  --os-status-backlog-edge:    #54545f;
+  --os-status-backlog-edge:    #4f5563;
   --os-status-todo-fill:       rgba(124, 92, 214, 0.8);
   --os-status-todo-ink:        #ece3ff;
   --os-status-todo-edge:       #7c5ce0;
@@ -1274,9 +1274,9 @@ html.os-shell {
   --os-status-done-fill:       rgba(92, 203, 153, 0.8);
   --os-status-done-ink:        #05331e;
   --os-status-done-edge:       #9fe0a8;
-  --os-status-cancelled-fill:  rgba(63, 63, 72, 0.5);
-  --os-status-cancelled-ink:   #bababa;
-  --os-status-cancelled-edge:  #3f3f48;
+  --os-status-cancelled-fill:  rgba(59, 64, 76, 0.5);
+  --os-status-cancelled-ink:   #b7bac2;
+  --os-status-cancelled-edge:  #3b404c;
 
   /* The "this field is required" mark. Pure #ff6b6b is a dark-surface red. */
   --os-danger-ink:       #ff6b6b;
@@ -1412,7 +1412,7 @@ html.light .os-shell,
 
   --os-danger-ink:       #c0362f;
 
-  --os-rail-pill-mix:    55%;
+  --os-rail-pill-mix:    32%;
 
   --os-area-wash-mix:        7%;
   --os-area-wash-mix-hover:  11%;
@@ -1463,16 +1463,17 @@ html.light [data-area-tile],
   --tile: var(--tile-ink);
 }
 
-/* The page accent is the pastel the sidebar mode wears, in both themes; only
-   pages outside the shell keep the deeper on-white accent in light. The ink
-   half carries text, borders and thin washes, where the pastel is too pale. */
+/* The accent is a fill with its own label color: deep with a white label in
+   light, pale with a dark one in dark. Education stays yellow in both, because
+   a yellow deep enough for white is brown (areaToneVars sets --mode-fill). */
 html {
   --os-accent-ink: #8fb6f2;
 }
 html.light,
 .light {
-  --color-os-accent:       var(--mode-accent-ink, #0f6e7d);
-  --color-os-accent-hover: var(--mode-accent-ink-hover, #0b5964);
+  --color-os-accent:       var(--mode-fill, #2f5fb5);
+  --color-os-accent-hover: color-mix(in srgb, var(--color-os-accent) 88%, black);
+  --color-os-on-accent:    var(--mode-on-fill, #ffffff);
 }
 html.light {
   --os-accent-ink: #2f5fb5;
@@ -1480,8 +1481,8 @@ html.light {
 }
 .os-shell,
 html.os-shell {
-  --color-os-accent: color-mix(in srgb, var(--mode-accent, #8fb6f2) 70%, white);
-  --color-os-accent-hover: color-mix(in srgb, var(--mode-accent, #8fb6f2) 55%, white);
+  --color-os-accent: var(--mode-accent, #8fb6f2);
+  --color-os-accent-hover: color-mix(in srgb, var(--color-os-accent) 78%, white);
   --os-accent-ink: var(--mode-accent, #8fb6f2);
   --color-os-accent-ink: var(--os-accent-ink);
   --color-os-on-accent: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);
@@ -1491,6 +1492,9 @@ html.os-shell {
 }
 html.light .os-shell,
 html.light.os-shell {
+  --color-os-accent: var(--mode-fill, #2f5fb5);
+  --color-os-accent-hover: color-mix(in srgb, var(--color-os-accent) 88%, black);
+  --color-os-on-accent: var(--mode-on-fill, #ffffff);
   --os-accent-ink: var(--mode-accent-ink, #2f5fb5);
   --color-os-tab: color-mix(in srgb, var(--mode-accent, #8fb6f2) var(--mode-tab-mix, 36%), transparent);
   --color-os-tab-hover: color-mix(in srgb, var(--color-os-fg) 4%, transparent);
@@ -1757,25 +1761,23 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stro
 /* The lift is the affordance, so it stays; only the tween goes. */
 
 /* Checkbox, Radio and Toggle default to brand coral for the surfaces that keep
-   the brand (auth, certificates). Inside the shell every selection is the os
-   accent, so the shell takes the checked state over here, keyed off the role
-   markers the components write. The check sits on the accent, which is pale in
-   dark mode, so it takes the page colour rather than white. */
+   the brand (certificates). Inside the shell a checked control is the accent
+   ink, which clears 3:1 on a card in every section, yellow included. */
 .os-shell input:checked + .dali-check:not([data-tone]) {
-  background-color: var(--color-os-accent);
-  border-color: var(--color-os-accent);
+  background-color: var(--os-accent-ink);
+  border-color: var(--os-accent-ink);
 }
 .os-shell input:checked ~ .dali-check-mark {
-  color: var(--color-os-on-accent);
+  color: var(--color-os-card);
 }
 .os-shell input:checked + .dali-radio {
-  border-color: var(--color-os-accent);
+  border-color: var(--os-accent-ink);
 }
 .os-shell .dali-radio-dot {
-  background-color: var(--color-os-accent);
+  background-color: var(--os-accent-ink);
 }
 .os-shell input:checked + .dali-switch {
-  background-color: var(--color-os-accent);
+  background-color: var(--os-accent-ink);
 }
 .os-shell input:focus-visible + .dali-check,
 .os-shell input:focus-visible + .dali-radio,
@@ -1926,12 +1928,12 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stro
   --color-dark-blue: #1E5779;
 }
 .guest-day {
-  background-color: color-mix(in srgb, var(--color-os-accent) 60%, var(--color-os-card));
+  background-color: color-mix(in srgb, var(--mode-accent, #8fb6f2) 42%, var(--color-os-card));
   color: var(--color-os-fg);
   font-weight: 700;
 }
 .guest-day:hover {
-  background-color: color-mix(in srgb, var(--color-os-accent) 80%, var(--color-os-card));
+  background-color: color-mix(in srgb, var(--mode-accent, #8fb6f2) 56%, var(--color-os-card));
 }
 html.dark .guest-day {
   background-color: color-mix(in srgb, var(--color-os-accent) 24%, var(--color-os-bg));

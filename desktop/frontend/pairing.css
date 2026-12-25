@@ -11,23 +11,24 @@
   --border: #ccd7e2;
   --code-bg: #e3e9f0;
   --shadow: rgba(19, 41, 58, 0.16);
-  /* The shell's modeless Lab blue, as a filled dali-btn--primary wears it:
-     70% tint over white, near-black ink. */
-  --accent: color-mix(in srgb, #8fb6f2 70%, white);
-  --accent-hover: color-mix(in srgb, #8fb6f2 55%, white);
-  --accent-ink: color-mix(in srgb, #2f5fb5 55%, black);
+  --accent: #2f5fb5;
+  --accent-hover: color-mix(in srgb, #2f5fb5 88%, black);
+  --accent-ink: #ffffff;
   --os-accent: #2f5fb5;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1e1e24;
-    --card: #2a2a32;
-    --ink: #ececf0;
-    --muted: #bababa;
-    --border: #3f3f48;
-    --code-bg: #141418;
+    --bg: #1c1f26;
+    --card: #272b34;
+    --ink: #ebecf1;
+    --muted: #b7bac2;
+    --border: #3b404c;
+    --code-bg: #12141a;
     --shadow: rgba(0, 0, 0, 0.5);
+    --accent: #8fb6f2;
+    --accent-hover: color-mix(in srgb, #8fb6f2 78%, white);
+    --accent-ink: color-mix(in srgb, #2f5fb5 55%, black);
     --os-accent: #8fb6f2;
   }
 }

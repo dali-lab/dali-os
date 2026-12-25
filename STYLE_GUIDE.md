@@ -125,9 +125,9 @@ clearable filter drawn as tabs, a tab bar built in a page.
 - `bg-background` is only ever the page. A card is `bg-card` with a 1px
   `border-border`, 12px corners and no shadow. Something raised is `bg-popover`.
 - Lines are `border-border` or `border-os-container-hi`, never at an opacity.
-- **The accent has two halves.** `bg-os-accent` is the pastel fill, and its
-  label is always `text-os-on-accent`. `os-accent-ink` is for text, lines and
-  thin washes (`text-os-accent-ink`, `bg-os-accent-ink/10`).
+- **The accent has two halves.** `bg-os-accent` is the fill, always labelled
+  `text-os-on-accent`: deep in light, pale in dark, yellow in both for Education.
+  `os-accent-ink` is for text, lines, checked controls and thin washes. No section's color may pass for the red of Delete.
 - The shell sets the accent from the page's section (`AREA_TONES`). Never type a
   section's color, and never mix two on a page.
 - Hover is `bg-os-hover` on a row, `bg-os-hover-strong` on a lone control. Scrims
@@ -325,26 +325,26 @@ rail and page bar, `size-icon-xl` (24) in tiles. One rule draws every line at
 
 | Token | Semantic class | Light | Dark | Use |
 | --- | --- | --- | --- | --- |
-| `os-bg` | `bg-background` | `#f1f4f8` | `#1e1e24` | The page, and nothing else |
-| `os-nav` |  | `#e7ecf2` | `#19191e` | The sidebar |
-| `os-card` | `bg-card` | `#ffffff` | `#2a2a32` | Cards |
-| `os-raised` | `bg-popover` | `#ffffff` | `#34343e` | Menus, dialogs, panels, and items inside a card |
-| `os-field` |  | `#ffffff` | `#1e1e24` | Fields |
-| `os-well` |  | `#e3e9f0` | `#141418` | The switch box, code blocks and other insets |
-| `os-switch-thumb` |  | `#ffffff` | `#40404c` | The picked option in a switch |
-| `os-container` | `border-border`, `bg-muted` | `#ccd7e2` | `#3f3f48` | Lines, and grey fills |
-| `os-container-hi` |  | `#a9b9c9` | `#54545f` | Stronger lines |
-| `os-field-edge` |  | `#8496a8` | `#85858f` | The edge of a field |
-| `os-fg` | `text-foreground` | `#13293a` | `#ececf0` | Text |
-| `os-grey` | `text-muted-foreground` | `#4d5c69` | `#bababa` | Secondary text, labels, icons |
-| `os-muted` |  | `#586a7b` | `#a0a0ac` | Hints, counts, placeholders |
+| `os-bg` | `bg-background` | `#f1f4f8` | `#1c1f26` | The page, and nothing else |
+| `os-nav` |  | `#e7ecf2` | `#171920` | The sidebar |
+| `os-card` | `bg-card` | `#ffffff` | `#272b34` | Cards |
+| `os-raised` | `bg-popover` | `#ffffff` | `#313540` | Menus, dialogs, panels, and items inside a card |
+| `os-field` |  | `#ffffff` | `#1c1f26` | Fields |
+| `os-well` |  | `#e3e9f0` | `#12141a` | The switch box, code blocks and other insets |
+| `os-switch-thumb` |  | `#ffffff` | `#3c414d` | The picked option in a switch |
+| `os-container` | `border-border`, `bg-muted` | `#ccd7e2` | `#3b404c` | Lines, and grey fills |
+| `os-container-hi` |  | `#a9b9c9` | `#4f5563` | Stronger lines |
+| `os-field-edge` |  | `#8496a8` | `#808694` | The edge of a field |
+| `os-fg` | `text-foreground` | `#13293a` | `#ebecf1` | Text |
+| `os-grey` | `text-muted-foreground` | `#4d5c69` | `#b7bac2` | Secondary text, labels, icons |
+| `os-muted` |  | `#586a7b` | `#9ca1ae` | Hints, counts, placeholders |
 | `os-focus` | `ring-ring` | `#2f5fb5` | `#8fb6f2` | Focus, the same blue in every section |
 | `os-green` |  | `#0f7a4d` | `#9fe0a8` | Success text |
 | `os-amber` |  | `#8f5400` | `#f2b84b` | Warning text |
 | `os-red` | `text-destructive` | `#c0362f` | `#ff6b6b` | Error text |
 | `os-danger` |  | `#b02e27` | `#ff8f8f` | The label of a button that removes or rejects |
 | `os-danger-fill` |  | `#b02e27` | `#b02e27` | The confirm button in a destructive dialog |
-| `os-band` |  | `#1b2a47` | `#2f4d7d` | The project band |
+| `os-band` |  | `#1b2a47` | `#253c66` | The project band |
 | `os-dot-unset` |  | `#6d7f91` | `#9a9aa8` | Status dot: not started |
 | `os-dot-queued` |  | `#7c5ce0` | `#a48bf0` | Status dot: waiting its turn |
 | `os-dot-active` |  | `#00908e` | `#2fc7c4` | Status dot: in progress |
@@ -358,12 +358,12 @@ Light / dark. Text needs 4.5. Don't put small green text on `os-well`, or small 
 
 | Text | `os-bg` | `os-nav` | `os-card` | `os-raised` | `os-well` |
 | --- | --- | --- | --- | --- | --- |
-| `os-fg` | 13.5 / 14.1 | 12.6 / 14.9 | 14.9 / 12.1 | 14.9 / 10.4 | 12.2 / 15.6 |
+| `os-fg` | 13.5 / 14.0 | 12.6 / 14.9 | 14.9 / 12.0 | 14.9 / 10.4 | 12.2 / 15.6 |
 | `os-grey` | 6.2 / 8.5 | 5.8 / 9.0 | 6.9 / 7.3 | 6.9 / 6.3 | 5.6 / 9.5 |
-| `os-muted` | 5.1 / 6.4 | 4.7 / 6.8 | 5.6 / 5.5 | 5.6 / 4.8 | 4.6 / 7.1 |
-| `os-green` | 4.9 / 10.8 | 4.5 / 11.4 | 5.4 / 9.3 | 5.4 / 8.0 | 4.4 / 12.0 |
-| `os-amber` | 5.5 / 9.3 | 5.1 / 9.8 | 6.1 / 8.0 | 6.1 / 6.9 | 5.0 / 10.3 |
-| `os-red` | 5.0 / 6.0 | 4.6 / 6.3 | 5.5 / 5.1 | 5.5 / 4.4 | 4.5 / 6.6 |
+| `os-muted` | 5.1 / 6.4 | 4.7 / 6.8 | 5.6 / 5.5 | 5.6 / 4.7 | 4.6 / 7.1 |
+| `os-green` | 4.9 / 10.8 | 4.5 / 11.5 | 5.4 / 9.2 | 5.4 / 8.0 | 4.4 / 12.0 |
+| `os-amber` | 5.5 / 9.2 | 5.1 / 9.8 | 6.1 / 7.9 | 6.1 / 6.8 | 5.0 / 10.3 |
+| `os-red` | 5.0 / 5.9 | 4.6 / 6.3 | 5.5 / 5.1 | 5.5 / 4.4 | 4.5 / 6.6 |
 
 ### Section colors
 
@@ -373,7 +373,7 @@ Light / dark. Text needs 4.5. Don't put small green text on `os-well`, or small 
 | community | `#80d5cd` | `#0f6e7d` |
 | education | `#ffd461` | `#8f6500` |
 | hiring | `#c9b2f5` | `#6b4ac2` |
-| core | `#ff8b81` | `#c13d33` |
+| core | `#e68fbe` | `#a03078` |
 | admin | `#9fb8d1` | `#46637f` |
 
 <!-- /generated -->

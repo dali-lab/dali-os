@@ -9,7 +9,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { DetailEditRow, DetailRow, OS_DETAIL_CARD, OS_DETAIL_ICON } from "~/components/os-page";
 import { cn } from "~/lib/cn";
 import { EditableSection } from "~/components/EditableSection";
-import { DotPill } from "./OrgStatusPill";
+import { Pill } from "~/components/ui/Pill";
 import { PARTNER_ORG_TYPES, PARTNER_ORG_TYPE_LABELS } from "../../lib/partner-org";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
 import { memberName } from "./org-tabs";
@@ -193,7 +193,7 @@ function DetailsFields({
         {org.tags.length > 0 ? (
           <span className="flex flex-wrap justify-end gap-1.5">
             {org.tags.map((t) => (
-              <DotPill key={t}>{t}</DotPill>
+              <Pill key={t}>{t}</Pill>
             ))}
           </span>
         ) : (

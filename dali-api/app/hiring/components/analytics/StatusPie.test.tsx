@@ -1,8 +1,24 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
 import { StatusPie } from "./StatusPie";
+
+describe("slice colors", () => {
+  const src = readFileSync(join(import.meta.dirname, "StatusPie.tsx"), "utf8");
+
+  it("come from the hiring status dots, with edges that follow the mode", () => {
+    expect(src).toContain("--color-os-dot-");
+    expect(src).toContain("HIRING_STATUS");
+    expect(src).not.toMatch(/#(fff|000)\b/);
+  });
+
+  it("stay off the legend's words, which use the text color", () => {
+    expect(src).toContain('<span className="text-foreground">{label}</span>');
+  });
+});
 
 describe("StatusPie SSR", () => {
   it("renders to a string under SSR without throwing (regression for #434)", () => {

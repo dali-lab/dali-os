@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
@@ -37,7 +38,6 @@ import { PROJECT_FUNDING_TYPE_LABELS } from "~/lib/chart-string";
 import { PartnerActivityFeed } from "../components/PartnerActivityFeed";
 import { OrgAvatar } from "../components/org/OrgAvatar";
 import {
-  DotPill,
   OrgStatusPill,
   OrgTypePill,
   PartnerStagePill,
@@ -159,12 +159,12 @@ export default function PartnerOrgDetail() {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <OrgStatusPill status={status as PartnerRelationshipStatus} size="md" />
-            <OrgTypePill type={org.type} size="md" />
+            <OrgStatusPill status={status as PartnerRelationshipStatus} />
+            <OrgTypePill type={org.type} />
             {org.tags.map((t) => (
-              <DotPill key={t} size="md" className="font-normal text-muted-foreground">
+              <Pill key={t} className="font-normal text-muted-foreground">
                 {t}
-              </DotPill>
+              </Pill>
             ))}
           </div>
         </div>
