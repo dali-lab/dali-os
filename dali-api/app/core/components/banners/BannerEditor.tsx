@@ -4,12 +4,11 @@ import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useActionData, useNavigation, useSubmit } from "react-router";
-import { ChevronLeft, Image as ImageIcon, Maximize2, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
+import { Image as ImageIcon, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
 import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { Radio } from "~/components/ui/Radio";
 import { DateField } from "~/components/ui/DateField";
-import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { Combobox, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -17,7 +16,8 @@ import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { BANNER_CARD_WIDTH, BANNER_CROP_ASPECT, BannerContent, BannerFooter, BannerOverlay, bannerCardWidth } from "~/components/banners/BannerContent";
 import { MediaField } from "./MediaField";
-import { Pill } from "~/components/ui/Pill";
+import { EditorBar } from "~/components/shell/EditorBar";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { cn } from "~/lib/cn";
 import {
   BANNER_PAGES,
@@ -26,7 +26,6 @@ import {
   FORM_AUDIENCE_LABEL,
   FORM_CTA_LABEL,
   FREQUENCY_HELP,
-  STATUS_DOT,
   STATUS_LABEL,
   UNTIL_FORM_HELP,
   bannerStatus,
@@ -42,7 +41,7 @@ import {
 import type { BannerDTO } from "~/core/lib/banners.server";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 
 type EditorData = {
   banner: BannerDTO | null;
@@ -122,6 +121,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
   const existing = data.banner;
   const [draft, setDraft] = useState<Draft>(() => initialDraft(existing));
   const [errors, setErrors] = useState<BannerErrors>({});
+  const [savingAs, setSavingAs] = useState<boolean | null>(null);
   const [fullPreview, setFullPreview] = useState(false);
   const busy = nav.state !== "idle";
   const shownError = useRef<unknown>(null);
@@ -160,6 +160,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
       toast.error("Fix the highlighted sections before publishing");
       return;
     }
+    setSavingAs(published);
     submit({ intent: "save", banner: JSON.stringify(input) }, { method: "post" });
   };
 
@@ -179,22 +180,23 @@ export function BannerEditor({ data }: { data: EditorData }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <IconLink label="Back to banners" icon={ChevronLeft} to="/core/communications/banners" />
-          <PageTitle className="truncate">{draft.name || (existing ? "Untitled banner" : "New banner")}</PageTitle>
-          {status && <Pill dot={STATUS_DOT[status]}>{STATUS_LABEL[status]}</Pill>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {existing && <IconButton label="Delete banner" icon={Trash2} tone="destructive" onClick={remove} disabled={busy} />}
-          <button type="button" className={buttonClasses("secondary")} disabled={busy} onClick={() => persist(false)}>
-            {existing?.published ? "Unpublish" : "Save draft"}
-          </button>
-          <Button variant="primary" type="button" disabled={busy} onClick={() => persist(true)}>
-            {existing?.published ? "Save changes" : startsLater ? "Schedule" : "Publish now"}
-          </Button>
-        </div>
-      </div>
+      <EditorBar
+        status={status ? STATUS_LABEL[status] : "Draft"}
+        preview={{ onClick: () => setFullPreview(true) }}
+        publish={{
+          label: existing?.published ? "Save changes" : startsLater ? "Schedule" : "Publish now",
+          onClick: () => persist(true),
+          pending: busy && savingAs === true,
+        }}
+      >
+        <Button variant="secondary" disabled={busy} pending={busy && savingAs === false} onClick={() => persist(false)}>
+          {existing?.published ? "Unpublish" : "Save draft"}
+        </Button>
+      </EditorBar>
+      <PageBarMenuItems
+        items={[existing && { group: "end", key: "delete", label: "Delete banner", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void remove() }]}
+      />
+      <PageTitle className="truncate">{draft.name || (existing ? "Untitled banner" : "New banner")}</PageTitle>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className={cn(os.formClass, "flex flex-col gap-6")}>
@@ -478,12 +480,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
 
         <aside className="lg:sticky lg:top-8 lg:self-start">
           <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h2 className={os.sectionTitle}>Preview</h2>
-              <button type="button" className={buttonClasses("secondary")} onClick={() => setFullPreview(true)}>
-                <Maximize2 className={os.actionIcon} /> Full size
-              </button>
-            </div>
+            <h2 className={os.sectionTitle}>Preview</h2>
             <BannerPreview banner={view} />
             <p className="text-sm text-muted-foreground">
               {draft.trigger === "AppOpen" ? "Opens over DALI OS" : `Opens over ${pageLabel(draft.triggerPath)}`} for the chosen
