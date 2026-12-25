@@ -1,7 +1,6 @@
 import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
-import { FileText, Home } from "lucide-react";
 import type { Route } from "./+types/partner.documents";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadPartnerDocuments } from "~/partners/lib/partner-home.server";

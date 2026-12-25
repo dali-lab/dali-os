@@ -6,7 +6,7 @@ import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { Form, Link, useLoaderData, useNavigation, useRevalidator } from "react-router";
-import { FileSignature, Download, Maximize2, ShieldCheck, ScrollText, Home } from "lucide-react";
+import { FileSignature, Download, Maximize2, ShieldCheck } from "lucide-react";
 import { RequestMeetingModal } from "~/partners/components/RequestMeetingModal";
 import { PartnerMeetingsSection } from "~/partners/components/PartnerMeetingsSection";
 import { PartnerPeopleCard } from "~/partners/components/PartnerPeopleCard";
@@ -56,7 +56,6 @@ export const handle = {
       {
         label: app?.title ?? "Application",
         emoji: app?.iconEmoji ?? null,
-        icon: <ScrollText className="size-icon-sm" />,
       },
     ];
   },

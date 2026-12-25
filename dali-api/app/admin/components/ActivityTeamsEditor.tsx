@@ -272,7 +272,7 @@ export function ActivityTeamsEditor({
                       people={addPeople}
                       onChange={(userId) => userId && addMember(i, userId)}
                       ariaLabel={`Add a member to ${team.name || `team ${i + 1}`}`}
-                      placeholder="Search people…"
+                      placeholder="Search people"
                       noMatchesLabel={addPeople.length === 0 ? "Everyone is assigned" : "No matches"}
                     />
                   </div>

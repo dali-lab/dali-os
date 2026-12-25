@@ -1,3 +1,4 @@
+import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
 import { Pill } from "~/components/ui/Pill";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
@@ -53,7 +54,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
 // The trailing crumb reads the org name off `trailLabel`, set below, so the
 // trail is "Core › Partner CRM › <org name>".
 export const handle = {
-  ...coreHandle("partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
+  ...partnerRecordHandle("/core/partners/directory", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
 

@@ -164,7 +164,7 @@ export default function AdminActivities() {
   }, [actionData]);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader
         section="onboarding"
         controls={[{ key: "new", label: "New activity", icon: Plus, primary: true, onClick: () => setCreating(true) }]}

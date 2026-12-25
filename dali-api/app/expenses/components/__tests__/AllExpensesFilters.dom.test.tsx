@@ -10,13 +10,19 @@ const terms = [{ id: "t1", code: "26F" }];
 function mount(query: string) {
   const onChange = vi.fn();
   const { container } = renderDom(
-    <AllExpensesFilters params={new URLSearchParams(query)} onChange={onChange} cards={cards} categories={categories} terms={terms} />,
+    <AllExpensesFilters params={new URLSearchParams(query)} onChange={onChange} cards={cards} categories={categories} terms={terms} total={12} />,
   );
   return { container, onChange };
 }
 
 const byText = (sel: string, text: string) =>
   Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => e.textContent?.trim().startsWith(text))!;
+
+describe("AllExpensesFilters", () => {
+  it("says how many expenses match", () => {
+    expect(mount("").container.textContent).toContain("12 expenses");
+  });
+});
 
 describe("expenseFilterState", () => {
   it("turns the params into one filter per column", () => {

@@ -370,6 +370,7 @@ export default function DelibsKanban() {
         getCardData={(da) => ({ cardId: da.id })}
         draggable={!isClosed}
         sortable
+        emptyLabel="Empty"
         onDragStart={(event) => setDragItem(String(event.active.id))}
         onDragEnd={handleDragEnd}
         onDragCancel={() => setDragItem(null)}

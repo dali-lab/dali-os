@@ -234,6 +234,10 @@ export default function PartnersApplications() {
           currentTermStartIso={currentTermStartIso}
           query={query}
           filters={filters}
+          onClearFilters={() => {
+            columnFilters.setFilters([]);
+            setQuery("");
+          }}
           sort={prefs.sort}
           onOpen={(id) => setParam("application", id)}
       />

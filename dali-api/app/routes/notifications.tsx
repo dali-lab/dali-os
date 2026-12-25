@@ -68,6 +68,7 @@ export const handle = {
 // fetches incrementally from /api/notifications with the additive history
 // params. The open tabs render the same cards as the bell's drawer.
 type PageTab = "work" | "open" | "history";
+const PAGE_TAB_LABELS = { work: FEED_TAB_LABELS.work, open: FEED_TAB_LABELS.admin, history: "History" };
 const PAGE_TAB_ICONS = { work: Briefcase, open: Inbox, history: History } as const;
 
 // History's status and search fetch their own pages; only the tab reloads.
@@ -438,9 +439,9 @@ export default function NotificationsRoute() {
     (searchParams.get("status") as "open" | "cleared" | "all") || "all";
 
   const tabs: { key: PageTab; label: string; count?: number }[] = [
-    { key: "work", label: FEED_TAB_LABELS.work, count: counts.work },
-    { key: "open", label: FEED_TAB_LABELS.admin, count: counts.admin },
-    { key: "history", label: "History" },
+    { key: "work", label: PAGE_TAB_LABELS.work, count: counts.work },
+    { key: "open", label: PAGE_TAB_LABELS.open, count: counts.admin },
+    { key: "history", label: PAGE_TAB_LABELS.history },
   ];
 
   return (

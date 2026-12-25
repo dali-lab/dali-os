@@ -476,7 +476,7 @@ export default function AdminJobs() {
   const openJobView = openIndex >= 0 ? visible[openIndex]! : null;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="platform" />
       <div>
         {jobs.length > 0 && (

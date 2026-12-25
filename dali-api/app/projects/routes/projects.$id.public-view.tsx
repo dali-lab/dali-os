@@ -42,6 +42,7 @@ export const handle = {
         to: `/projects/${p.id}`,
         icon: <ProjectIcon iconEmoji={p.iconEmoji} />,
       },
+      { label: "Public view" },
     ];
   },
   headerAction: (data: unknown) => {

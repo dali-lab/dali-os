@@ -15,7 +15,7 @@ import { AnnouncementsPage } from "~/core/components/AnnouncementsPage";
 import { announcementFilter, countAnnouncements, loadPendingAnnouncements, loadSentAnnouncements } from "~/core/lib/announcements-sent.server";
 
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle("announcements");
 
 export const meta: Route.MetaFunction = () => [
   { title: "Announcements · Core · DALI OS" },

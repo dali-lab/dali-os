@@ -116,7 +116,7 @@ function SignatoryPicker({ onPick }: { onPick: (p: PersonResult) => void }) {
         people={people}
         filterLocally={false}
         onQueryChange={setQ}
-        placeholder="Search a signatory by name or email"
+        placeholder="Search signatories by name or email"
         ariaLabel="Search a signatory"
         noMatchesLabel="No members found."
         onChange={(id) => {

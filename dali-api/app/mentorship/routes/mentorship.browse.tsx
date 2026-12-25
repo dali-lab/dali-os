@@ -34,7 +34,6 @@ import { TemplatesModal } from "../components/TemplatesModal";
 import { NudgeModal } from "../components/NudgeModal";
 import { MentorGridTable } from "../components/MentorGrid";
 import { MentorshipGridEmpty } from "~/mentorship/components/MentorshipEmptyStates";
-import { BackLink } from "../components/BackLink";
 import { Tooltip } from "~/components/ui/floating";
 import { TermFilter } from "~/components/TermFilter";
 import { browseTermId } from "../lib/browse-term";
@@ -55,10 +54,10 @@ import { isTermFormRole, type TermForms } from "../lib/term-forms";
 import { loadTermForms, setTermForm } from "../lib/term-forms.server";
 import { LinkFormsModal } from "../components/TermFormStatus";
 import { listSelectableForms } from "~/projects/lib/form-slots";
+
 export const handle = {
   breadcrumbTrail: [LISTS.mentorship, LISTS.mentorshipNotes],
 };
-
 
 export const meta: Route.MetaFunction = () => [
   { title: "Notes · DALI OS" },
@@ -456,7 +455,6 @@ export default function MentorshipBrowse() {
 
   return (
     <main className="flex flex-col gap-6">
-      <BackLink to="/mentorship">Back to Mentorship</BackLink>
       <PageTitle hidden>Mentorship notes</PageTitle>
 
       {data.isCore && (

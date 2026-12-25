@@ -244,7 +244,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
       name="reason"
       aria-label="Reason"
       placeholder={isBlock ? "Reason" : "Label, like Lab VPN"}
-      className={isBlock ? "flex-1" : undefined}
+      className={isBlock ? "sm:flex-1" : undefined}
     />
   );
 
@@ -341,7 +341,7 @@ function RuleSection({
 export default function AdminSecurity() {
   const { blocked, trusted, canEdit } = useLoaderData<typeof loader>();
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="accounts" />
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <RuleSection

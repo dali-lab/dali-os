@@ -1,6 +1,7 @@
 // Core-only detail for one PartnerReferral: the referrer's fields, Core notes,
 // the reached-out toggle and the link to the resulting application.
 
+import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
 import { PageTitle } from "~/components/PageTitle";
 import { Pill } from "~/components/ui/Pill";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -51,8 +52,8 @@ export const meta: Route.MetaFunction = ({ data }) => [
   },
 ];
 
-export const handle = coreHandle(
-  "partners",
+export const handle = partnerRecordHandle(
+  "/core/partners/referrals",
   (data) =>
     (data as { referral?: { partnerName?: string } } | undefined)?.referral
       ?.partnerName,

@@ -7,7 +7,7 @@ import { requireCommsViewer } from "~/core/lib/communications.server";
 import { listBanners } from "~/core/lib/banners.server";
 import { BannersList } from "~/core/components/banners/BannersList";
 
-export const handle = coreHandle("communications");
+export const handle = coreHandle("banners");
 
 export const meta: Route.MetaFunction = () => [{ title: "Banners · Core · DALI OS" }];
 

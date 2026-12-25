@@ -90,7 +90,7 @@ export default function AdminInfrastructure() {
   const checked = relativeAgo(data.lastSweep, new Date(data.now));
 
   return (
-    <div className="flex max-w-6xl flex-col gap-8">
+    <div className="flex max-w-6xl flex-col gap-6">
       <PageTitle hidden>Infrastructure</PageTitle>
       <FilterBar
         columns={[]}

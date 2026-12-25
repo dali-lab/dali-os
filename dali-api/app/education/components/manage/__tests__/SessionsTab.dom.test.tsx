@@ -200,7 +200,7 @@ describe("SessionsTab EMS room tag", () => {
     await click(Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Remove booking"));
     expect(document.body.textContent).toContain("from DALI OS only");
     expect(actionCalls).toEqual([]);
-    await click(buttons().filter((b) => b.textContent === "Remove booking").at(-1));
+    await click(buttons().filter((b) => b.textContent === "Remove").at(-1));
     await act(async () => {});
     expect(actionCalls).toEqual([{ intent: "remove-ems-booking", bookingId: "b1" }]);
   });

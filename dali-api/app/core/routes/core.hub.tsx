@@ -12,6 +12,8 @@ import { loadCoreTaskboard } from "~/core/lib/taskboard.server";
 import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
 
+export const meta: Route.MetaFunction = () => [{ title: "Taskboard · Core · DALI OS" }];
+
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);

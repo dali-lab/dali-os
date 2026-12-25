@@ -2,6 +2,7 @@
 // operator-editable email: the templates grouped by registry area on the left,
 // the open one's editor, preview and history on the right.
 
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
 import { AlertTriangle, Eye, History, Send, X } from "lucide-react";
@@ -101,7 +102,7 @@ export function EmailTemplatesAdmin({
       >
         <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search emails" />
         <div className="-mr-2 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-2">
-        {areas.length === 0 && <p className="px-3 text-sm text-muted-foreground">No emails match that search.</p>}
+        {areas.length === 0 && <NoResults title="No emails match" onClear={() => setQuery("")} />}
         {areas.map(({ area, keys }) => (
           <div key={area} className="flex flex-col gap-1">
             <p className="px-3 text-xs font-semibold text-os-muted">{area}</p>

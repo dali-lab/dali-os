@@ -80,7 +80,7 @@ function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDele
       method="post"
       className="flex items-center gap-3"
       onSubmit={confirmSubmit({
-        title: `Delete this response from ${response.name}?`,
+        title: `Delete the response from ${response.name}?`,
         description: [...response.deleteEffects, "This can't be undone."].join(" "),
         tone: "destructive",
         confirmLabel: "Delete",

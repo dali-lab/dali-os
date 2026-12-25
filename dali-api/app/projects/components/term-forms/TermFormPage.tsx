@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
@@ -133,7 +134,8 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   if (canManage) controls.push({ key: "add-response", label: "Add response", icon: Plus, primary: true, onClick: () => setAdding(true) });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>{config.label}</PageTitle>
       {binding && (
         <PageBarMenuItems
           items={[

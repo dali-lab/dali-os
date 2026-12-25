@@ -1,3 +1,4 @@
+import { filterCountText } from "~/components/FilterBar";
 import { useMemo } from "react";
 import { Download } from "lucide-react";
 import { CalendarDays, CalendarRange, CreditCard, Flag, ListChecks, Tag } from "lucide-react";
@@ -81,12 +82,14 @@ export function AllExpensesFilters({
   cards,
   categories,
   terms,
+  total,
 }: {
   params: URLSearchParams;
   onChange: (changes: Record<string, string | null>) => void;
   cards: CardOption[];
   categories: CategoryOption[];
   terms: { id: string; code: string }[];
+  total: number;
 }) {
   const columns = useMemo<FilterColumn[]>(() => {
     const labels = (pairs: { id: string; label: string }[]) => new Map(pairs.map((p) => [p.id, p.label]));
@@ -145,6 +148,9 @@ export function AllExpensesFilters({
       showCount={false}
       end={
         <>
+          <p className="text-xs text-os-muted" aria-live="polite">
+            {filterCountText(total, total, ["expense", "expenses"])}
+          </p>
           <a className={buttonClasses("secondary")} href={exportHref("csv", "all", params)}>
             <Download className="size-icon-sm" aria-hidden /> Export CSV
           </a>

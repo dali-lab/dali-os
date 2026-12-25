@@ -1,3 +1,4 @@
+import { GamesEmpty } from "~/admin/components/AdminEmptyStates";
 import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.games";
@@ -11,7 +12,6 @@ import { loadTunnelRunAggregates, loadTunnelRunsPerDay } from "~/admin/lib/tunne
 import { fillDays } from "~/components/analytics/chart-range";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { InfoTip } from "~/components/ui/floating";
 import { requireAuth } from "~/lib/auth";
 import { cn } from "~/lib/cn";
@@ -95,7 +95,7 @@ export default function AdminGames() {
   const { learning } = summary;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="insights" />
 
       <section className={cn(panel, "p-6")} aria-label="Tunnel run totals">
@@ -115,7 +115,7 @@ export default function AdminGames() {
       </section>
 
       {summary.runs === 0 ? (
-        <EmptyState>No tunnel runs in this window.</EmptyState>
+        <GamesEmpty />
       ) : (
         <>
           <div className="grid gap-6 lg:grid-cols-2">

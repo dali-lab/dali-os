@@ -60,13 +60,7 @@ export default function PortalEducation() {
   // My courses and the catalog are separate tabs. With nothing enrolled there
   // is nothing to show on the first, so the page opens on Browse.
   const [searchParams, setSearchParams] = useSearchParams();
-  const requested = searchParams.get("tab");
-  const tab: EducationTab =
-    requested === "courses" || requested === "browse"
-      ? requested
-      : hasCourses
-        ? "courses"
-        : "browse";
+  const tab = openTab(dashboard, searchParams);
 
   return (
     <div className="px-6 py-10 flex flex-col gap-8">

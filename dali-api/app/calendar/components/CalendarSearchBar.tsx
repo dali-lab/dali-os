@@ -127,7 +127,7 @@ export function CalendarSearchBar({
             setQ(e.target.value);
             setScope("near"); // a new query resets to the cheap near window
           }}
-          placeholder="Search events…"
+          placeholder="Search events"
           aria-label="Search events"
           className="flex-1 text-sm"
         />

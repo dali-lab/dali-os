@@ -159,7 +159,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
                   {a.dueAt && <span className="text-os-muted"> · due {fmt(a.dueAt, DAY)}</span>}
                 </div>
               )}
-              <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} />}</div>
+              <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} title={a.title} />}</div>
             </li>
           ))}
         </ul>
@@ -248,7 +248,7 @@ export function AttachFormField({
   );
 }
 
-function CancelScheduled({ id }: { id: string }) {
+function CancelScheduled({ id, title }: { id: string; title: string }) {
   const fetcher = useFetcher();
   const os = useOsChrome();
   const confirmSubmit = useConfirmSubmit();

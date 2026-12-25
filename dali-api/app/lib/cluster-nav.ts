@@ -89,23 +89,22 @@ export function clusterTrail(opts: {
   const section = found?.section ?? null;
   const subtab = section?.subtabs?.find((s) => s.key === active) ?? null;
 
+  const openClusters = clusters.filter((c) => isAdmin || !c.adminOnly);
   const crumbs: Crumb[] = [
     { label: rootLabel, to: rootPath },
     {
       label: cluster.label,
-      // Cluster switcher is access-filtered (Finance is Admin-only).
-      siblings: clusters
-        .filter((c) => isAdmin || !c.adminOnly)
-        .map((c) => ({
-          label: c.label,
-          to: clusterEntryPath(c),
-          current: c.key === cluster.key,
-        })),
+      to: clusterEntryPath(cluster),
+      siblings:
+        openClusters.length > 1
+          ? openClusters.map((c) => ({ label: c.label, to: clusterEntryPath(c), current: c.key === cluster.key }))
+          : undefined,
     },
   ];
   if (section) {
     crumbs.push({
       label: section.label,
+      to: section.to,
       siblings: cluster.sections.filter((s) => isAdmin || !s.adminOnly).map((s) => ({
         label: s.label,
         to: s.to,

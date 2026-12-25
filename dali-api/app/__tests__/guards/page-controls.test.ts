@@ -25,6 +25,38 @@ function attr(tag: JsxTag, name: string): string | undefined {
     if (ts.isJsxAttribute(prop) && prop.name.getText() === name) return prop.initializer?.getText() ?? "";
 }
 
+describe("counts beside the filters", () => {
+  // Files that put something other than a count there, and what.
+  const NOT_A_COUNT: Record<string, string> = { "admin/routes/admin.infrastructure.tsx": "when the figures were last checked" };
+
+  it("come from filterCountText, never written by hand", () => {
+    const byHand = files.filter((f) => !NOT_A_COUNT[f]).flatMap((f) =>
+      tags(f)
+        .filter((t) => /^(FilterBar|ColumnFilters)$/.test(t.tagName.getText()))
+        .map((t) => attr(t, "count"))
+        .filter((count): count is string => !!count && /[`"]/.test(count) && !count.includes("filterCountText"))
+        .map((count) => ({ f, count })),
+    );
+    expect(byHand).toEqual([]);
+  }, 60_000);
+});
+
+describe("search boxes", () => {
+  it('start with "Search" above a list, and carry no ellipsis', () => {
+    const literal = (s: string | undefined) => s && /^\{?["\x27`]/.test(s) && s.replace(/^\{?["\x27`]|["\x27`]\}?$/g, "");
+    const inBars = files.flatMap((f) => [...readAppFile(f).matchAll(/search=\{\{[^}]*placeholder: "([^"]+)"/g)].map((m) => ({ f, text: m[1] })));
+    const inFields = files.flatMap((f) =>
+      tags(f).filter((t) => t.tagName.getText() === "SearchInput").flatMap((t) => {
+        const text = literal(attr(t, "placeholder"));
+        return text ? [{ f, text }] : [];
+      }),
+    );
+    expect(inBars.length).toBeGreaterThan(20);
+    expect(inBars.filter(({ text }) => !/^Search /.test(text))).toEqual([]);
+    expect([...inBars, ...inFields].filter(({ text }) => text.endsWith("…"))).toEqual([]);
+  }, 60_000);
+});
+
 describe("tab bars", () => {
   // Files that build their own tab roles, and why.
   const OWN_TABLIST: Record<string, string> = {

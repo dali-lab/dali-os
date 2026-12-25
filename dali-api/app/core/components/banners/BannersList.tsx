@@ -3,7 +3,7 @@ import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { Link, useNavigate } from "react-router";
-import { Eye, ListChecks, Info, Plus } from "lucide-react";
+import { Eye, ListChecks, Plus } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { InfoTip } from "~/components/ui/floating";
@@ -64,7 +64,6 @@ export function BannersList({
     <div className="flex flex-col gap-5">
       <PageRowControls
         controls={[
-          { kind: "custom", key: "about", label: "About", icon: Info, render: () => <InfoTip content="Banners take over the screen when people open DALI OS or visit a page. They can close one, or hide it for the rest of the day." /> },
           { key: "new", label: "New banner", icon: Plus, primary: true, onClick: () => navigate("/core/communications/banners/new") },
         ]}
       />
@@ -85,6 +84,7 @@ export function BannersList({
           }),
         ]}
         count={filterCountText(visible.length, withStatus.length, ["banner", "banners"])}
+        end={<InfoTip content="Banners take over the screen when people open DALI OS or visit a page. They can close one, or hide it for the rest of the day." />}
       />
 
       {withStatus.length === 0 ? (

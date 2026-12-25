@@ -5,16 +5,29 @@ import {
   AiUsageEmpty,
   AnalyticsEmpty,
   FeatureFlagsEmpty,
+  GamesEmpty,
   JobsEmpty,
   OutboundEmpty,
   PayrollEmpty,
+  ReconcileEmpty,
   SecurityEmpty,
+  ServiceAccountsEmpty,
   SiteUsersEmpty,
 } from "../AdminEmptyStates";
 
 const art = (key: string) => `data-empty-state-art="${key}"`;
 
 describe("admin empty states", () => {
+  it.each([
+    [<GamesEmpty key="g" />, "bar-chart", "No tunnel runs in this range"],
+    [<ServiceAccountsEmpty key="s" onNew={() => {}} />, "card-plus", "New service account"],
+    [<ReconcileEmpty key="r" onUpload={() => {}} />, "statement-upload", "Upload CSV"],
+  ])("draws %#: a picture, a title and its action", (node, drawing, text) => {
+    const html = renderToStaticMarkup(node);
+    expect(html).toContain(art(drawing));
+    expect(html).toContain(text);
+  });
+
   it("draws the bar chart on analytics", () => {
     const html = renderToStaticMarkup(<AnalyticsEmpty title="No pageviews in this range">Body</AnalyticsEmpty>);
     expect(html).toContain(art("bar-chart"));

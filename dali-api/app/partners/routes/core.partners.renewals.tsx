@@ -184,6 +184,7 @@ export default function PartnersRenewals() {
         }
         search={{ value: query, onChange: setQuery, placeholder: "Search renewals" }}
         columns={[]}
+        count={cards.length > 0 && filterCountText(cards.filter((c) => matchesRenewalQuery(c, query)).length, cards.length, ["project", "projects"])}
       />
       {!picked || !decisionTerm ? (
         <p className="text-sm text-muted-foreground">
@@ -196,6 +197,7 @@ export default function PartnersRenewals() {
           key={picked.id}
           cards={cards}
           query={query}
+          onClearSearch={() => setQuery("")}
           lastTermCode={picked.code}
           decisionTerm={decisionTerm}
           termOptions={terms.filter((t) => t.sortKey >= decisionTerm.sortKey).map((t) => ({ id: t.id, code: t.code }))}

@@ -47,7 +47,7 @@ import { Button } from "~/components/ui/Button";
 
 export const handle = { ...partnerTabHandle("/core/partners/directory"), areaSubnav: true };
 
-export const meta: Route.MetaFunction = () => [{ title: "Partners · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Partner directory · DALI OS" }];
 
 // Search and filters run in the browser; the loader reads no params.
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {

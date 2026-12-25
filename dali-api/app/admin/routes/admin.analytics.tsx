@@ -317,7 +317,7 @@ export default function AdminConsoleAnalytics() {
   );
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="insights" />
 
       <section className={cn(panel, "p-6")} aria-labelledby="traffic-title">

@@ -39,7 +39,7 @@ describe("milestone row menu", () => {
     await pick(row);
     expect(dialog().textContent).toContain(asks);
     expect(send).not.toHaveBeenCalled();
-    await act(async () => getButton(dialog(), row).click());
+    await act(async () => getButton(dialog(), row.split(" ")[0]).click());
     expect(send).toHaveBeenCalledExactlyOnceWith(sent);
   });
 

@@ -259,6 +259,7 @@ export default function PartnersPlanning() {
       }),
     [data, includePotential, includeBacklog],
   );
+  const projectCount = projectModel.renewing.length + projectModel.fresh.length + data.maintaining.length;
   const termCode = data.terms.find((t) => t.id === data.termId)?.code ?? "this term";
   const termFormsOn = useFeatureFlag("core-term-forms");
   const termHref = slotBoardHref("intent-to-work", termFormsOn, data.termId ? new URLSearchParams({ term: data.termId }) : undefined);
@@ -289,8 +290,9 @@ export default function PartnersPlanning() {
           }),
         ]}
         count={
-          view === "domain" &&
-          data.hasIntentData && (
+          view === "project" ? (
+            data.termId && filterCountText(projectCount, projectCount, ["project", "projects"])
+          ) : data.hasIntentData && (
             <Link to={termHref} className="hover:underline">
               {data.replied} of {data.roster} replied
             </Link>

@@ -380,7 +380,7 @@ function HomeSearch() {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search people, projects, documents…"
+          placeholder="Search people, projects, documents"
           aria-label="Search"
           role="combobox"
           aria-expanded={show}

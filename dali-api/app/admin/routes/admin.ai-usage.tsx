@@ -21,7 +21,7 @@ import { InfoTip, Tooltip } from "~/components/ui/floating";
 export const handle = adminHandle("ai-usage");
 
 export const meta: Route.MetaFunction = () => [
-  { title: "AI Usage · Admin · DALI OS" },
+  { title: "AI usage · Admin · DALI OS" },
 ];
 
 const compact = new Intl.NumberFormat("en", {
@@ -122,7 +122,7 @@ export default function AdminConsoleAiUsage() {
   const totalCost = estimateAiCost(totals.inputTokens, totals.outputTokens);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="insights" />
 
       <section className={cn(panel, "p-6")} aria-label="AI usage totals">

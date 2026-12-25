@@ -118,7 +118,7 @@ describe("ManageProject Neon", () => {
       compute.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click(button("Save limits"));
-    await click(confirmButton("Set limits"));
+    await click(confirmButton("Set"));
     expect(bodies()[0]).toEqual({ intent: "neon.quota", projectId: "p1", neonProjectId: "np-1", quota: { compute_time_seconds: 5_400_000 } });
     expect(text()).toContain("Saved the limits for Deserto db");
   });

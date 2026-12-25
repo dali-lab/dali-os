@@ -248,8 +248,6 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-const VIEWS = ["summary", "payroll-data", "projects", "chart-strings", "discrepancies", "external", "budget"] as const;
-type TabKey = (typeof VIEWS)[number];
 
 export default function PayrollReconcile() {
   const data = useLoaderData<typeof loader>();
@@ -280,8 +278,8 @@ export default function PayrollReconcile() {
     else next.set("view", view);
     return `?${next}`;
   };
-  const view = (key: TabKey, label: string, icon: LucideIcon, rest: Partial<TabItem> = {}): TabItem => ({
-    label,
+  const view = (key: TabKey, icon: LucideIcon, rest: Partial<TabItem> = {}): TabItem => ({
+    label: VIEW_LABELS[key],
     icon,
     href: viewHref(key),
     active: tab === key,
@@ -295,13 +293,13 @@ export default function PayrollReconcile() {
         label="Reconcile views"
         controls={[{ key: "import", label: "Import", icon: Upload, primary: true, onClick: () => setUploadOpen(true) }]}
         tabs={[
-          view("summary", "Summary", ChartColumn),
-          view("payroll-data", "Payroll data", Table2),
-          view("projects", "Project summaries", FolderKanban),
-          view("chart-strings", "Chart strings", Hash),
-          view("discrepancies", "Discrepancies", TriangleAlert, { count: discrepancyCount, countTone: "warning" }),
-          view("external", "External", Building2),
-          view("budget", "Budget", Wallet),
+          view("summary", ChartColumn),
+          view("payroll-data", Table2),
+          view("projects", FolderKanban),
+          view("chart-strings", Hash),
+          view("discrepancies", TriangleAlert, { count: discrepancyCount, countTone: "warning" }),
+          view("external", Building2),
+          view("budget", Wallet),
         ]}
       />
       <FilterBar
@@ -328,19 +326,7 @@ export default function PayrollReconcile() {
       )}
 
       {!hasData ? (
-        <div className={cn(panel, "flex flex-col items-center px-6 py-12 text-center")}>
-          <p className="font-semibold text-foreground">No timesheet data for this term yet</p>
-          <p className="mt-1 text-sm text-os-muted">
-            Upload a TimesheetX CSV export to reconcile actual hours against DALI OS staffing.
-          </p>
-          <button
-            type="button"
-            onClick={() => setUploadOpen(true)}
-            className={buttonClasses("secondary", "md", "mt-5")}
-          >
-            <Upload className="size-icon" /> Upload CSV
-          </button>
-        </div>
+        <ReconcileEmpty onUpload={() => setUploadOpen(true)} />
       ) : (
         <>
           <FiguresPanel rec={rec!} periods={data.periods} />

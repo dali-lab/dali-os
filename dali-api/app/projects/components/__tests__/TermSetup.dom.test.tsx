@@ -1,43 +1,43 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PageMenuItem } from "~/components/shell/page-menu";
 
-const confirm = vi.fn();
+const prompt = vi.fn();
+const issue = vi.fn();
 const toast = { success: vi.fn(), error: vi.fn() };
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
+const issueFor = vi.fn((_termId: string) => ({ issue, busy: false }));
+let rows: PageMenuItem[] = [];
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ prompt }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
-vi.mock("~/signing/components/IssueTermAgreementsButton", () => ({
-  IssueTermAgreementsButton: ({ termId, label }: { termId: string; label: string }) => (
-    <button data-term={termId}>{label}</button>
-  ),
+vi.mock("~/signing/components/IssueTermAgreementsButton", () => ({ useIssueTermAgreements: (id: string) => issueFor(id) }));
+vi.mock("~/components/shell/page-bar-slot", () => ({
+  PageBarMenuItems: ({ items }: { items: PageMenuItem[] }) => {
+    rows = items;
+    return null;
+  },
 }));
-import { renderDom, getButton, click, typeInto } from "~/test-utils/render";
+import { renderDom } from "~/test-utils/render";
 import { TermSetup } from "../TermSetup";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
-  confirm.mockReset().mockResolvedValue(true);
-  toast.success.mockReset();
-  toast.error.mockReset();
-  fetchMock.mockReset().mockImplementation(async () => Response.json({ message: "#27w created." }));
+  vi.clearAllMocks();
+  prompt.mockResolvedValue("27w-lab");
+  fetchMock.mockImplementation(async () => Response.json({ message: "#27w-lab created." }));
   vi.stubGlobal("fetch", fetchMock);
+  renderDom(<TermSetup termId="term-1" termCode="27W" />);
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const field = () => document.body.querySelector<HTMLInputElement>("[aria-label='Term channel name']")!;
-const create = () => act(async () => getButton(document.body, "Create").click());
-
-function mount() {
-  const view = renderDom(<TermSetup termId="term-1" termCode="27W" />);
-  click(getButton(view.container, "Term setup"));
-  return view;
-}
+const pick = (label: string) => act(async () => (rows.find((r) => r.label === label) as { onSelect: () => void }).onSelect());
 
 describe("TermSetup", () => {
-  it("starts from the term code and issues agreements for the same term", () => {
-    mount();
-    expect(field().value).toBe("27w");
-    expect(getButton(document.body, "Issue").dataset.term).toBe("term-1");
+  it("puts both steps in the page menu, for the board's term", async () => {
+    expect(rows.map((r) => r.label)).toEqual(["Create term Slack channel", "Issue term agreements"]);
+    await pick("Issue term agreements");
+    expect(issueFor).toHaveBeenCalledWith("term-1");
+    expect(issue).toHaveBeenCalledOnce();
   });
 
   it("offers the term code as the name and creates the channel under the edited one", async () => {
@@ -46,29 +46,18 @@ describe("TermSetup", () => {
     expect(opts).toMatchObject({ title: "Create the Slack channel for 27W?", defaultValue: "27w", confirmLabel: "Create" });
     expect(opts.validate(" ")).toBe("Enter a channel name.");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ termId: "term-1", channel: "27w-lab" });
-    expect(toast.success).toHaveBeenCalledWith("#27w created.");
-    expect(document.body.querySelector("[role='status']")!.textContent).toBe("#27w created.");
+    expect(toast.success).toHaveBeenCalledWith("#27w-lab created.");
   });
 
-  it("creates nothing when declined", async () => {
-    confirm.mockResolvedValue(false);
-    mount();
-    await create();
+  it("creates nothing when cancelled", async () => {
+    prompt.mockResolvedValue(null);
+    await pick("Create term Slack channel");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("reports the server's reason when it fails", async () => {
     fetchMock.mockImplementation(async () => Response.json({ error: "Slack isn't set up." }, { status: 400 }));
-    mount();
-    await create();
+    await pick("Create term Slack channel");
     expect(toast.error).toHaveBeenCalledWith("Slack isn't set up.");
-  });
-
-  it("forgets the last result when the term changes", async () => {
-    const view = mount();
-    await create();
-    view.rerender(<TermSetup termId="term-2" termCode="27S" />);
-    expect(field().value).toBe("27s");
-    expect(document.body.querySelector("[role='status']")).toBeNull();
   });
 });

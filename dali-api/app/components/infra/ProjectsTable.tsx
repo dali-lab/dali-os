@@ -1,3 +1,4 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ROW_CLASS, ROWS_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Moon } from "lucide-react";
@@ -87,7 +88,12 @@ export function ProjectsTable({
   return (
     <section aria-label="Projects" className="flex flex-col gap-3">
       <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Projects</h2>
-      <div className={ROWS_CLASS}>
+      {rows.length === 0 && withoutInfra.length === 0 && (
+        <EmptyState art="buildings" title="No projects yet">
+          Each project's apps, databases and costs show up here.
+        </EmptyState>
+      )}
+      <div className={cn(ROWS_CLASS, rows.length === 0 && withoutInfra.length === 0 && "hidden")}>
         <div className={cn(COLS, ROWS_HEAD_CLASS)}>
           <span />
           <span className={header}>Project</span>

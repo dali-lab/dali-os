@@ -1,3 +1,4 @@
+import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
@@ -96,7 +97,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
 // The trailing crumb reads the application title off `trailLabel`, set below,
 // so the trail is "Core › Partner CRM › <application title>".
 export const handle = {
-  ...coreHandle("partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
+  ...partnerRecordHandle("/core/partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
 
@@ -904,14 +905,21 @@ export default function PartnerApplicationDetail() {
   // so each heavy section gets full width. Overview (activity feed + key
   // details) is the default, front-and-center, like every CRM record page.
   const activityFeed = (
-    <ActivityTab
-      applicationId={application.id}
-      activities={activities}
-      actorNames={actorNames}
-      emailThreads={emailThreads}
-      canEdit={canEdit}
-      onChanged={refresh}
-    />
+    <section className="rounded-os-card border border-border bg-card">
+      <header className="border-b border-border px-4 py-3">
+        <h2 className="text-sm font-semibold text-foreground">Activity</h2>
+      </header>
+      <div className="p-4">
+        <ActivityTab
+          applicationId={application.id}
+          activities={activities}
+          actorNames={actorNames}
+          emailThreads={emailThreads}
+          canEdit={canEdit}
+          onChanged={refresh}
+        />
+      </div>
+    </section>
   );
 
   const propertyRail = (

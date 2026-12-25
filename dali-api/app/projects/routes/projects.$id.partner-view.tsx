@@ -30,6 +30,7 @@ export const handle = {
         to: `/projects/${p.id}`,
         icon: <ProjectIcon iconEmoji={p.iconEmoji} />,
       },
+      { label: "Partner view" },
     ];
   },
   // Swaps out for the project page's own view switcher (same header slot)

@@ -335,7 +335,7 @@ export default function EmailSendersAdmin() {
   const gmailError = params.get("gmail_error");
   const { panel, sectionTitle, bodyText } = useOsChrome();
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="messaging" />
 
       {justAuthorized && (

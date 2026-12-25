@@ -152,7 +152,7 @@ describe("calendar rows while a write is in flight", () => {
   it("hides a calendar being deleted and brings it back if the delete fails", async () => {
     await mount(modal, gated({ error: "Google refused the delete" }));
     await act(async () => byLabel("Delete Work").click());
-    await confirmDialog("Delete calendar");
+    await confirmDialog("Delete");
 
     expect(byLabel("Delete Work")).toBeNull();
     expect(byLabel("Delete Home")).not.toBeNull();
@@ -348,7 +348,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
   it("hides a class being removed and brings it back if the removal fails", async () => {
     await mount(() => createElement(ClassesManagerBody, { data }), gated({ error: "Google refused" }));
     await act(async () => byLabel("Remove Class a").click());
-    await confirmDialog("Remove class");
+    await confirmDialog("Remove");
 
     expect(byLabel("Remove Class a")).toBeNull();
     expect(byLabel("Remove Class b")).not.toBeNull();

@@ -1,3 +1,4 @@
+import { settingsHandle } from "~/components/settings/settings-tabs";
 import { useLoaderData } from "react-router";
 import { DeveloperPanels } from "~/components/developer/DeveloperPanels";
 import { runDeveloperIntent, errorResponse } from "~/lib/developer-intents.server";
@@ -6,6 +7,7 @@ import { DEVELOPER_ACCESS } from "~/lib/developer-access";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import type { Route } from "./+types/settings.developer";
 
+export const handle = settingsHandle("developer");
 export const meta: Route.MetaFunction = () => [{ title: "API keys & webhooks · Settings · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {

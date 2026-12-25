@@ -1,3 +1,4 @@
+import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
@@ -65,7 +66,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
 };
 
 export const handle = {
-  ...coreHandle("partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
+  ...partnerRecordHandle("/core/partners/directory", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
 

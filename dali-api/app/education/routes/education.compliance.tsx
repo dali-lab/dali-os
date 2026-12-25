@@ -403,7 +403,7 @@ export default function CECompliance() {
                   <tr key={r.userId}>
                     <td>
                       <span className="flex items-center gap-3">
-                        <Avatar name={r.name} photoUrl={r.photoUrl} size="compact" />
+                        <Avatar name={r.name} photoUrl={r.photoUrl} size="sm" />
                         <span className="font-medium text-foreground">{r.name}</span>
                       </span>
                     </td>

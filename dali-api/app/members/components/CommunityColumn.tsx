@@ -334,10 +334,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
   const peopleTab = p.tab === "people";
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-      <header>
-        <PageTitle hidden>{p.title}</PageTitle>
-      </header>
-
+      <PageTitle hidden>{p.title}</PageTitle>
       <Tabs
         size="sm"
         label="Show"

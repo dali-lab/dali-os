@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -56,6 +57,7 @@ export default function DomainLeadDashboard() {
   if (domainData.length === 0) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
+        <PageTitle hidden>Domain</PageTitle>
         <p className={os.bodyText}>You don't lead a domain yet.</p>
       </div>
     );

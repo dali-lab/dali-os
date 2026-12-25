@@ -5,7 +5,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { useFetcher, useLoaderData } from "react-router";
-import { Home, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import type { Route } from "./+types/partner.settings";
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";

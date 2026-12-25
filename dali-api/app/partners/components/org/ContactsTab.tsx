@@ -66,7 +66,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 value={addContactId}
                 onChange={setAddContactId}
                 ariaLabel="Add existing contact"
-                placeholder="Search contacts…"
+                placeholder="Search contacts"
                 options={addContactCandidates.map((c) => ({
                   value: c.id,
                   label: c.name || c.email || c.id,

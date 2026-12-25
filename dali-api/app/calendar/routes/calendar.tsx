@@ -70,6 +70,8 @@ export const handle = {
   flushPane: true,
 };
 
+export const meta: Route.MetaFunction = () => [{ title: "Calendar · DALI OS" }];
+
 export async function loader({ request }: Route.LoaderArgs) { return loadCalendarData(request); }
 
 export async function action({ request }: Route.ActionArgs) { return submitCalendarAction(request); }

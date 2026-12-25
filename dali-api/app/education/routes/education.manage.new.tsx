@@ -11,7 +11,7 @@ import { Button } from "~/components/ui/Button";
 import { OfferingFields } from "~/education/components/OfferingFields";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "New Offering · DALI OS" },
+  { title: "New offering · DALI OS" },
 ];
 
 export const handle = { breadcrumbTrail: [LISTS.offerings, { label: "New offering" }] };

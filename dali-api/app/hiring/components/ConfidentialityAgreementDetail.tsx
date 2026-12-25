@@ -99,7 +99,7 @@ export function ConfidentialityAgreementDetail() {
             className={buttonClasses("primary")}
           >
             <Plus className="size-icon mr-2" />
-            New Version
+            New version
           </button>
         )}
       </div>
@@ -209,7 +209,7 @@ export function ConfidentialityAgreementDetail() {
           ) : (
             <div className="text-center py-12">
               <p className="text-muted-foreground italic">
-                No versions yet. Click "New Version" to create one.
+                No versions yet. Click "New version" to create one.
               </p>
             </div>
           )}

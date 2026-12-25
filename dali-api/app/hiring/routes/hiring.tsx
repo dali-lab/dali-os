@@ -78,13 +78,6 @@ export function shouldRevalidate({
   return onlyViewChanged ? false : defaultShouldRevalidate;
 }
 
-const VIEWS = {
-  reviews: { label: "Reviews", icon: ClipboardList },
-  interviews: { label: "Interviews", icon: Mic },
-  delibs: { label: "Delibs", icon: ListOrdered },
-} as const;
-type View = keyof typeof VIEWS;
-
 export default function MyWork() {
   const data = useLoaderData<typeof loader>();
   const { panel, bodyText } = useOsChrome();
@@ -107,13 +100,8 @@ export default function MyWork() {
   }
 
   const { reviews, interviews } = data;
-  const available: View[] = [
-    ...(reviews ? (["reviews"] as const) : []),
-    ...(interviews ? (["interviews"] as const) : []),
-    ...(reviews && reviews.delibsSessions.length > 0 ? (["delibs"] as const) : []),
-  ];
-  const requested = searchParams.get("view") as View | null;
-  const view = requested && available.includes(requested) ? requested : available[0];
+  const available = openViews(data);
+  const view = pickView(available, searchParams);
   const setView = (next: View) =>
     setSearchParams(
       (prev) => {

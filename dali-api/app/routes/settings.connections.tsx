@@ -1,3 +1,4 @@
+import { settingsHandle } from "~/components/settings/settings-tabs";
 import { Link } from "react-router";
 import { SettingsSection } from "~/components/settings/SettingsSection";
 import {
@@ -9,7 +10,8 @@ import { ConnectedAppsSettingsBlock } from "~/components/settings/ConnectedAppsS
 import { useSettingsData } from "./settings";
 import type { Route } from "./+types/settings.connections";
 
-export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
+export const handle = settingsHandle("connections");
+export const meta: Route.MetaFunction = () => [{ title: "Connections · Settings · DALI OS" }];
 
 export default function SettingsConnections() {
   const data = useSettingsData();
