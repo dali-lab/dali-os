@@ -103,7 +103,7 @@ const FORMATS: { value: BannerKind; label: string; help: string; icon: typeof Im
 ];
 
 const TONES: { value: BannerTone; label: string; swatch: string }[] = [
-  { value: "Accent", label: "Sky", swatch: "bg-os-accent" },
+  { value: "Accent", label: "Blue", swatch: "bg-os-accent" },
   { value: "Amber", label: "Amber", swatch: "bg-os-amber" },
   { value: "Card", label: "Neutral", swatch: "bg-muted" },
 ];

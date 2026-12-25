@@ -74,7 +74,7 @@ function pinElement(cluster: MapPlace[], selected: boolean, dim: boolean): HTMLE
     } else {
       const span = document.createElement("span");
       span.textContent = initialsFromName(a.name);
-      span.style.cssText = `${base};display:flex;align-items:center;justify-content:center;background:var(--color-os-accent);color:var(--color-os-bg);font-size:11px;font-weight:700`;
+      span.style.cssText = `${base};display:flex;align-items:center;justify-content:center;background:var(--color-os-accent);color:var(--color-os-on-accent);font-size:11px;font-weight:700`;
       faces.append(span);
     }
   });

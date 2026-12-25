@@ -554,7 +554,8 @@ export const AREA_TONES: Record<string, AreaTone> = {
   community: { tint: "#80D5CD", ink: "#0f6e7d" },
   education: { tint: "#FFD461", ink: "#8F6500" },
   hiring: { tint: "#C9B2F5", ink: "#6B4AC2" },
-  core: { tint: "#FF8B81", ink: "#C13D33" },
+  // Pink, not coral: coral's ink is the same red as Delete and Rejected.
+  core: { tint: "#E68FBE", ink: "#A03078" },
   // Steel blue, not flat gray: the gray pastel vanished against the muted
   // surfaces its washes sit on (week bands, wells), while this keeps admin
   // reading neutral next to the brighter area tones.
@@ -575,15 +576,23 @@ export function areaInk(key: string | undefined): string {
 // is too faint at the usual share.
 const TAB_MIX: Record<string, string> = { education: "55%" };
 
+/** What fills a main button in light, and its label. Dark always takes the tint. */
+export function areaFill(key: string): { fill: string; label: string } {
+  return key === "education"
+    ? { fill: areaTint(key), label: `color-mix(in srgb, ${areaInk(key)} 55%, black)` }
+    : { fill: areaInk(key), label: "#ffffff" };
+}
+
 /** The CSS variables a shell sets for a page in this area. */
 export function areaToneVars(key: string): Record<`--${string}`, string> {
   const tint = areaTint(key);
   const ink = areaInk(key);
+  const { fill, label } = areaFill(key);
   return {
     "--mode-accent": tint,
-    "--mode-accent-hover": `color-mix(in srgb, ${tint} 78%, white)`,
     "--mode-accent-ink": ink,
-    "--mode-accent-ink-hover": `color-mix(in srgb, ${ink} 82%, black)`,
+    "--mode-fill": fill,
+    "--mode-on-fill": label,
     "--mode-tab-mix": TAB_MIX[key] ?? "36%",
   };
 }

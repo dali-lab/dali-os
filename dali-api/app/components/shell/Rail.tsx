@@ -196,7 +196,7 @@ export function Rail({
       aria-label="DALI OS home"
       className={cn(
         // The wordmark wears the active section's color (--area), so entering
-        // Education turns it yellow, Core coral, and so on.
+        // Education turns it yellow, Core pink, and so on.
         'group flex h-9 shrink-0 items-center rounded-lg font-os-logo text-lg font-semibold text-[var(--area,var(--color-os-accent))] transition-colors hover:text-[color-mix(in_srgb,var(--area,var(--color-os-accent))_80%,white)] focus:outline-none',
         'pl-1.5 pr-2',
       )}
@@ -335,7 +335,7 @@ export function Rail({
                       'group flex h-9 shrink-0 items-center rounded-lg border text-left text-sm font-semibold text-foreground outline-none transition-[background-color,border-color,transform] motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
                       'w-full gap-2.5 pl-[9px] pr-2',
                       'bg-[color-mix(in_srgb,var(--area)_var(--os-area-wash-mix,9%),var(--color-os-card))] hover:bg-[color-mix(in_srgb,var(--area)_var(--os-area-wash-mix-hover,15%),var(--color-os-card))]',
-                      'border-[var(--area)]',
+                      'border-os-container-hi',
                     )}
                   >
                     <span className={cn('flex shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-105')}>

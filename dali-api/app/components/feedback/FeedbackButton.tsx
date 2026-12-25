@@ -48,7 +48,7 @@ export function FeedbackButton({
               <button
                 type="button"
                 aria-label="Feedback"
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-os-accent text-os-on-accent shadow-[0_8px_24px_var(--color-os-shadow)] transition-colors hover:bg-os-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-popover text-muted-foreground shadow-[0_8px_24px_var(--color-os-shadow)] transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <MessageSquarePlus className="size-icon-lg" aria-hidden />
               </button>

@@ -146,7 +146,7 @@ function OfferingAction({ offering, base, block = false }: { offering: BrowseOff
   const width = block ? "w-full justify-center" : "";
   if (offering.canManage) {
     return (
-      <Link to={`/education/manage/${offering.id}`} className={buttonClasses("primary", "md", width)}>
+      <Link to={`/education/manage/${offering.id}`} className={buttonClasses("secondary", "md", width)}>
         Manage
       </Link>
     );

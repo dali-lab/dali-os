@@ -23,7 +23,7 @@ export function OfferingCoverArt({
       ) : src ? (
         <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
-        <div className="absolute inset-0 bg-[color-mix(in_srgb,var(--area)_14%,var(--color-os-card))]" />
+        <div className="absolute inset-0 bg-[color-mix(in_srgb,var(--area-tint)_26%,var(--color-os-card))] dark:bg-os-well" />
       )}
       {children}
     </div>

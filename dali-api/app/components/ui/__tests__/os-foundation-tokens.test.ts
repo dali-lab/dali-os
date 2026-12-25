@@ -1,4 +1,3 @@
-import {  } from "~/lib/status-meaning";
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -37,7 +36,7 @@ describe("shell token remaps", () => {
 });
 
 describe("accent ink, on-accent label and focus ring", () => {
-  const shellAccent = css.slice(css.indexOf("--color-os-accent: color-mix(in srgb, var(--mode-accent, #8fb6f2) 70%, white);"));
+  const shellAccent = css.slice(css.indexOf("--color-os-accent: var(--mode-accent, #8fb6f2);"));
 
   it("derive from the active area inside the shell", () => {
     expect(shellAccent).toContain("--color-os-accent-ink: var(--os-accent-ink);");

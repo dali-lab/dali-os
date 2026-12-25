@@ -9,7 +9,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
 import { maintenanceLabel } from "../../lib/partner-renewals";
-import { DotPill } from "./OrgStatusPill";
+import { Pill } from "~/components/ui/Pill";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
 
 type Props = Pick<PartnerOrgLoaderData, "org" | "linkableProjects" | "canEdit">;
@@ -77,17 +77,17 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
                       >
                         {pp.project.name}
                       </Link>
-                      <DotPill dot={pp.active ? "bg-os-green" : "bg-os-muted"}>
+                      <Pill dot={pp.active ? "active" : "unset"}>
                         {pp.active
                           ? "Active"
                           : pp.project.status === "Archived"
                             ? "Archived"
                             : "Ended"}
-                      </DotPill>
+                      </Pill>
                       {pp.project.maintenancePlans[0] && (
-                        <DotPill dot="bg-os-accent">
+                        <Pill>
                           {maintenanceLabel(pp.project.maintenancePlans[0].plan)}
-                        </DotPill>
+                        </Pill>
                       )}
                     </span>
                     <div className="text-xs text-muted-foreground">
