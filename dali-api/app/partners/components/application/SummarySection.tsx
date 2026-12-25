@@ -9,7 +9,7 @@ export function SummarySection({
   application,
   canEdit,
 }: {
-  application: { summary: string | null; targetTerms: { termId: string }[] };
+  application: { summary: string | null };
   canEdit: boolean;
 }) {
   const savedSummary = application.summary ?? "";
@@ -20,12 +20,7 @@ export function SummarySection({
   return (
     <RailGroup title="Summary">
       <fetcher.Form method="post" className="flex flex-col gap-3">
-        <input type="hidden" name="intent" value="details" />
-        {/* The save replaces every target term, so the current ones go along. */}
-        {application.targetTerms.map((t) => (
-          <input key={t.termId} type="hidden" name="targetTermId" value={t.termId} />
-        ))}
-
+        <input type="hidden" name="intent" value="summary" />
         {canEdit ? (
           <TextArea
             name="summary"
@@ -44,6 +39,7 @@ export function SummarySection({
             dirty={summary.trim() !== savedSummary.trim()}
             saving={saving}
             error={error}
+            what="summary"
             changed={["Internal summary"]}
             onDiscard={() => {
               setSummary(savedSummary);

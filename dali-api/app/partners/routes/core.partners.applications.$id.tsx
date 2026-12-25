@@ -815,7 +815,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   } else {
     return { error: "Unknown action." };
   }
-  return redirect(`/core/partners/applications/${params.id}`);
+  return redirect(`/core/partners/applications/${params.id}${new URL(request.url).search}`);
 }
 
 // loader returns redirect() (a Response) on auth-fail branches; the component

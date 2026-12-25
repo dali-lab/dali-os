@@ -9,7 +9,7 @@ const sent = vi.fn();
 let refuse = false;
 
 async function mount(canEdit = true) {
-  const app = { summary: "Old words" as string | null, targetTerms: [{ termId: "t1" }, { termId: "t2" }] };
+  const app = { summary: "Old words" as string | null };
   const Stub = createRoutesStub([
     {
       path: "/",
@@ -19,7 +19,7 @@ async function mount(canEdit = true) {
       action: async ({ request }) => {
         const form = await request.formData();
         sent([...form.entries()]);
-        if (refuse) return { error: "One of those terms no longer exists." };
+        if (refuse) return { error: "That application no longer exists." };
         app.summary = String(form.get("summary"));
         return { ok: true };
       },
@@ -48,12 +48,12 @@ it("offers to save only once the summary changes, and Discard puts it back", asy
   expect(bar(c)).toBeNull();
 });
 
-it("saves the summary with every target term, then puts the bar away", async () => {
+it("saves only the summary, then puts the bar away", async () => {
   const c = await mount();
   typeInto(field(c), "New words");
-  act(() => getButton(c, "Save changes").click());
+  act(() => getButton(c, "Save summary").click());
   await settle();
-  expect(sent).toHaveBeenCalledWith([["intent", "details"], ["targetTermId", "t1"], ["targetTermId", "t2"], ["summary", "New words"]]);
+  expect(sent).toHaveBeenCalledWith([["intent", "summary"], ["summary", "New words"]]);
   expect(field(c).value).toBe("New words");
   expect(bar(c)).toBeNull();
 });
@@ -62,9 +62,9 @@ it("keeps the words and says why when the save is refused", async () => {
   refuse = true;
   const c = await mount();
   typeInto(field(c), "New words");
-  act(() => getButton(c, "Save changes").click());
+  act(() => getButton(c, "Save summary").click());
   await settle();
-  expect(bar(c)!.textContent).toContain("One of those terms no longer exists.");
+  expect(bar(c)!.textContent).toContain("That application no longer exists.");
   expect(field(c).value).toBe("New words");
 });
 

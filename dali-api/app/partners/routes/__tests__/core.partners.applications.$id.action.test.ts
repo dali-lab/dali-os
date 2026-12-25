@@ -32,13 +32,13 @@ import { action, shouldRevalidate } from "~/partners/routes/core.partners.applic
 const db = prisma as unknown as Record<string, any>;
 const APP_ID = "app-1";
 
-function callAction(fields: Record<string, string | string[]>) {
+function callAction(fields: Record<string, string | string[]>, search = "") {
   const form = new URLSearchParams();
   for (const [k, v] of Object.entries(fields)) {
     if (Array.isArray(v)) v.forEach((x) => form.append(k, x));
     else form.append(k, v);
   }
-  const request = new Request(`http://localhost/core/partners/applications/${APP_ID}`, {
+  const request = new Request(`http://localhost/core/partners/applications/${APP_ID}${search}`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: form.toString(),
@@ -275,6 +275,11 @@ describe("details preserve term planning", () => {
 });
 
 describe("summary intent", () => {
+  it("comes back to the tab it was saved on", async () => {
+    const res = (await callAction({ intent: "summary", summary: "New" }, "?tab=details")) as Response;
+    expect(res.headers.get("location")).toBe(`/core/partners/applications/${APP_ID}?tab=details`);
+  });
+
   it("updates only the summary, leaving target terms untouched", async () => {
     db.partnerApplicationTargetTerm = { deleteMany: vi.fn(), createMany: vi.fn() };
     await callAction({ intent: "summary", summary: "A fresh synopsis" });
