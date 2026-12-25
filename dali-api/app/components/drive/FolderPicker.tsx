@@ -622,7 +622,7 @@ export function FolderPicker(props: FolderPickerProps) {
             return (
               <Fragment key={row.key}>
                 {showSection && (
-                  <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold text-muted-foreground">
                     {row.section}
                   </p>
                 )}

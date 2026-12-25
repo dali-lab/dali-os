@@ -66,8 +66,8 @@ export function ReviewSummary({
 
       {overallRecommendation && (
         <div>
-          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-            Overall Recommendation
+          <h3 className="text-sm font-semibold text-foreground mb-2">
+            Overall recommendation
           </h3>
           <Pill>{recommendationLabel(overallRecommendation)}</Pill>
         </div>
@@ -75,7 +75,7 @@ export function ReviewSummary({
 
       {scoreEntries.length > 0 && (
         <div>
-          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
+          <h3 className="text-sm font-semibold text-foreground mb-2">
             Scores
           </h3>
           <ul className="space-y-1">
@@ -99,8 +99,8 @@ export function ReviewSummary({
 
       {feedback?.trim() && (
         <div>
-          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-            Internal Feedback
+          <h3 className="text-sm font-semibold text-foreground mb-2">
+            Internal feedback
           </h3>
           <p className="text-sm text-foreground whitespace-pre-wrap">{feedback}</p>
         </div>
@@ -108,8 +108,8 @@ export function ReviewSummary({
 
       {(rejectionRationaleSlot || rejectionRationale?.trim()) && (
         <div>
-          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-            Rejection Rationale
+          <h3 className="text-sm font-semibold text-foreground mb-2">
+            Rejection rationale
           </h3>
           {rejectionRationaleSlot ?? (
             <p className="text-sm text-foreground whitespace-pre-wrap">{rejectionRationale}</p>

@@ -1,3 +1,4 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { cn } from "~/lib/cn";
@@ -10,7 +11,6 @@ import { buttonClasses } from "~/components/ui/Button";
 import {
   ApplicationRows,
   ProjectCards,
-  SectionHeading,
   WaitingOnYou,
 } from "~/partners/components/PartnerHomeSections";
 
@@ -128,15 +128,7 @@ export default function PartnerHome() {
 
       {hasApplications && (
         <section>
-          <SectionHeading
-            aside={
-              <Link to="/partner/apply" className="text-sm font-medium text-os-accent-ink hover:underline">
-                + Pitch a project
-              </Link>
-            }
-          >
-            Applications
-          </SectionHeading>
+          <SectionHeading title="Applications" link={{ label: "Pitch a project", to: "/partner/apply" }} className="mb-3" />
           <ApplicationRows applications={applications} />
           {!hasProjects && (
             <p className="mt-3 text-xs text-os-muted">

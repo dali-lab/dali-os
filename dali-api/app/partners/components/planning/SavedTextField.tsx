@@ -58,7 +58,7 @@ export function SavedTextField({
   if (!canEdit) {
     return value ? (
       <section className="flex flex-col gap-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         <p className="whitespace-pre-line text-sm text-foreground">{value}</p>
         {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
       </section>
@@ -74,7 +74,7 @@ export function SavedTextField({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <div className={formClass}>
         <TextArea

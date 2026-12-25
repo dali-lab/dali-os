@@ -193,7 +193,7 @@ function SectionNav({
 }) {
   return (
     <nav className="hidden lg:block lg:w-44 lg:flex-shrink-0 lg:sticky lg:top-20 lg:self-start">
-      <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="mb-2 px-3 text-xs font-semibold text-muted-foreground">
         On this page
       </p>
       <ul className="flex flex-col gap-0.5">

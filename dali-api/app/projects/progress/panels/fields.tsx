@@ -72,7 +72,7 @@ export function PanelSection({ title, count, children }: { title: string; count?
 
 export function PanelEyebrow({ tone, children }: { tone: "task" | "story" | "epic"; children: ReactNode }) {
   return (
-    <span className="px-1 text-xs font-bold uppercase tracking-[0.08em]" style={{ color: `var(--os-${tone}-title)` }}>
+    <span className="px-1 text-xs font-semibold" style={{ color: `var(--os-${tone}-title)` }}>
       {children}
     </span>
   );
@@ -209,7 +209,7 @@ export function ChecklistField({
     <div className="flex flex-col gap-1.5">
       {title ? (
         <p className="flex items-baseline gap-2">
-          <span className="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{title}</span>
+          <span className="text-xs font-semibold text-muted-foreground">{title}</span>
           {items.length > 0 && (
             <span className="text-xs text-muted-foreground">
               {done} of {items.length}
@@ -351,7 +351,7 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
   );
 }
 
-export const FIELD_CAPTION = "text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground";
+export const FIELD_CAPTION = "text-xs font-semibold text-muted-foreground";
 
 export function EmptyAvatar() {
   return <span aria-hidden className="inline-block h-5 w-5 shrink-0 rounded-full border border-dashed border-os-container-hi" />;

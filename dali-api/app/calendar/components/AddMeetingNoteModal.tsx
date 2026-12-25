@@ -30,7 +30,7 @@ import { IconButton } from "~/components/ui/IconButton";
 // the popover's "Add meeting notes" affordance for the "Meeting notes" link.
 
 const labelClass =
-  "block text-xs font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  "block text-xs font-semibold text-muted-foreground mb-2";
 
 /** Makes the note for one occurrence of a meeting that already keeps notes
  *  (the meeting's type and filing are known, so there is nothing to ask). The

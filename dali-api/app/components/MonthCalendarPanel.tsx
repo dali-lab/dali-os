@@ -131,7 +131,7 @@ export function MonthCalendarPanel({
         {DAY_HEADS.map((d) => (
           <div
             key={d}
-            className="pb-1 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
+            className="pb-1 text-center text-[11px] font-semibold text-muted-foreground"
           >
             <span className="hidden sm:inline">{d}</span>
             <span className="sm:hidden">{d[0]}</span>

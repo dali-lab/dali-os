@@ -350,7 +350,7 @@ export function FinalizeModal({
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-foreground">{a.label}</span>
                   {!a.configured && (
-                    <span className="text-xs uppercase tracking-wide text-muted-foreground border border-border rounded-md px-1.5 py-0.5">
+                    <span className="text-xs text-muted-foreground border border-border rounded-md px-1.5 py-0.5">
                       Not configured
                     </span>
                   )}

@@ -345,7 +345,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             {/* Named / pinned versions section */}
             {namedVersions.length > 0 && (
               <>
-                <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted/30 border-b border-border">
+                <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/30 border-b border-border">
                   Named versions
                 </div>
                 {namedVersions.map(renderVersionRow)}
@@ -355,7 +355,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             {autoVersions.length > 0 && (
               <>
                 {namedVersions.length > 0 && (
-                  <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted/30 border-b border-border">
+                  <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/30 border-b border-border">
                     Auto-saved
                   </div>
                 )}

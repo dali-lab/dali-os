@@ -24,7 +24,7 @@ describe("statusPill", () => {
 describe("dates and labels", () => {
   it("formats a day without shifting time zones", () => {
     expect(formatDay("2026-11-17")).toBe("Nov 17");
-    expect(formatDay(new Date("2026-01-01T00:00:00Z"))).toBe("Jan 1, 2026");
+    expect(formatDay(new Date("2026-01-01T00:00:00Z"))).toBe("Jan 1");
   });
   it("handles missing and bad dates", () => {
     expect(formatDay(null)).toBe("No date");

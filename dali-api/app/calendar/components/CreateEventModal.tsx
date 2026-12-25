@@ -521,7 +521,7 @@ export function CreateEventModal({
     }
   }
 
-  const labelClass = "block text-xs font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  const labelClass = "block text-xs font-semibold text-muted-foreground mb-2";
   const titleClass = "border-b border-border pb-2 text-2xl font-medium focus:border-os-accent-ink";
   const quietFieldClass =
     "w-full rounded-lg border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent-ink focus:bg-os-field focus:outline-none";

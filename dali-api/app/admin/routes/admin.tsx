@@ -1,7 +1,8 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Link, redirect, useLoaderData } from "react-router";
-import { AlertCircle, AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 import type { Route } from "./+types/admin";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -267,17 +268,7 @@ export default function AdminOverview() {
           </section>
 
           <section aria-labelledby="senders-title" className="flex flex-col gap-3">
-            <div className="flex items-baseline justify-between">
-              <h2 id="senders-title" className={sectionTitle}>
-                Email senders
-              </h2>
-              <Link
-                to="/admin/messaging/senders"
-                className="inline-flex items-center gap-1 text-sm text-os-accent-ink transition-colors hover:text-os-accent-hover"
-              >
-                Configure <ArrowRight className="size-icon-sm" />
-              </Link>
-            </div>
+            <SectionHeading id="senders-title" title="Email senders" link={{ label: "Configure", to: "/admin/messaging/senders" }} />
             <ul className={cn(panel, "divide-y divide-border")}>
               {senders.map((s) => (
                 <li key={s.purpose} className="grid items-center gap-3 px-6 py-4 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
@@ -293,17 +284,7 @@ export default function AdminOverview() {
         </div>
 
         <section aria-labelledby="activity-title" className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between">
-            <h2 id="activity-title" className={sectionTitle}>
-              Recent activity
-            </h2>
-            <Link
-              to="/admin/insights/audit-log"
-              className="inline-flex items-center gap-1 text-sm text-os-accent-ink transition-colors hover:text-os-accent-hover"
-            >
-              Audit log <ArrowRight className="size-icon-sm" />
-            </Link>
-          </div>
+          <SectionHeading id="activity-title" title="Recent activity" link={{ label: "Audit log", to: "/admin/insights/audit-log" }} />
           {recent.length === 0 ? (
             <p className={cn(panel, "px-6 py-10 text-center text-sm text-os-muted")}>No recent activity.</p>
           ) : (

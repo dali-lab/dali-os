@@ -336,7 +336,7 @@ export default function PortalApplication() {
 
           {/* General questions */}
           <div className="rounded-os-card bg-card px-6 py-5 border border-border">
-            <h2 className="text-sm font-bold text-foreground uppercase tracking-wider mb-5">
+            <h2 className="text-base font-semibold text-foreground mb-5">
               General questions
             </h2>
             <QuestionList questions={generalQuestions} answers={generalAnswers} referenceLabels={referenceLabels} />
@@ -345,7 +345,7 @@ export default function PortalApplication() {
           {/* Domain sections */}
           {domains.length > 0 && (
             <div className="space-y-4">
-              <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
+              <h2 className="text-base font-semibold text-foreground">
                 Domain questions
               </h2>
               {domains.map(d => (

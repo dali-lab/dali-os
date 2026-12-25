@@ -203,7 +203,7 @@ export function PairingReviewPanel({
                     </span>
                     <div className="flex items-center gap-2">
                       {current?.manual && (
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           manual
                         </span>
                       )}

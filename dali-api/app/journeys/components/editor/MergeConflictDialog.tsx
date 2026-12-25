@@ -29,7 +29,7 @@ function ChoiceCard({ label, text, selected, onSelect }: { label: string; text: 
         selected ? "border-os-accent-ink bg-os-accent-ink/10" : "border-border hover:bg-muted",
       )}
     >
-      <span className="text-xs font-semibold uppercase tracking-widest text-os-muted">{label}</span>
+      <span className="text-xs font-semibold text-os-muted">{label}</span>
       <span className="break-words text-sm text-foreground">{text}</span>
     </button>
   );

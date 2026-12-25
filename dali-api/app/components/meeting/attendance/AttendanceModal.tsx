@@ -269,7 +269,7 @@ export function AttendanceModal({
         <>
           {panel.pendingRequests.length > 0 && (
             <section className="mt-4" aria-label="Can’t make it">
-              <h3 className="mb-2 text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              <h3 className="mb-2 text-sm font-semibold text-foreground">
                 Can’t make it · {panel.pendingRequests.length}
               </h3>
               <ul className="flex flex-col gap-2">

@@ -1,3 +1,4 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { formatDay, formatTimeOnly } from "~/lib/display";
 import { CalendarDays, Copy, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
@@ -128,16 +129,11 @@ export function BookedList({
   const chrome = useOsChrome();
   return (
     <section id="bookings" className={chrome.sectionShell}>
-      <div className="flex items-baseline gap-3">
-        <h2 className={chrome.heading}>{filterTitle ? `Bookings for ${filterTitle}` : "Booked with you"}</h2>
-        {filterTitle ? (
-          <Link to={BOOKING_LINKS_PATH} className="text-sm font-semibold text-os-accent-ink hover:underline">
-            Show all
-          </Link>
-        ) : (
-          <span className="text-sm text-os-muted">next 7 days</span>
-        )}
-      </div>
+      <SectionHeading
+        title={filterTitle ? `Bookings for ${filterTitle}` : "Booked with you"}
+        hint={filterTitle ? undefined : "next 7 days"}
+        link={filterTitle ? { label: "Show all", to: BOOKING_LINKS_PATH } : undefined}
+      />
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {filterTitle ? "Nobody has booked this link yet." : "Nobody has booked time with you in the next 7 days."}
@@ -229,10 +225,7 @@ export function BookingLinksPage({ data }: { data: BookingLinksPageData }) {
       ) : (
         <>
           <section className={chrome.sectionShell}>
-            <div className="flex items-baseline gap-3">
-              <h2 className={chrome.heading}>Links</h2>
-              <span className="text-sm text-os-muted">{data.links.length}</span>
-            </div>
+            <SectionHeading title="Links" count={data.links.length} />
             <ul className={cn(chrome.panel, "@container overflow-hidden")}>
               {data.links.map((link) => (
                 <LinkRow key={link.id} link={link} actions={actions} />

@@ -733,7 +733,7 @@ export function NotebookRail({
                     data-testid="notebook-rail-week"
                     className={cn("hidden items-center gap-2 px-3 pb-1 lg:flex", i > 0 && "pt-3")}
                   >
-                    <span className="whitespace-nowrap text-xs font-bold uppercase tracking-wider text-os-muted">
+                    <span className="whitespace-nowrap text-xs font-semibold text-os-muted">
                       {tab.week}
                     </span>
                     <span aria-hidden className="h-px flex-1 bg-muted" />

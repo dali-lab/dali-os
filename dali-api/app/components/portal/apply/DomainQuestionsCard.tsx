@@ -73,7 +73,7 @@ export function DomainQuestionsCard({
     return (
       <div id={`section-domain-${domainId}`} className={`rounded-os-card border border-border bg-card px-6 py-5 space-y-6 scroll-mt-24 max-md:scroll-mt-32`}>
         <div className="flex items-center justify-between gap-3">
-          <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <span aria-hidden className={`size-2 shrink-0 rounded-full ${color.bg}`} />
             {domain.name} questions
           </h3>
@@ -97,7 +97,7 @@ export function DomainQuestionsCard({
           />
         )}
         <div className="border-t border-border pt-6 space-y-6">
-          <h4 className="text-sm font-bold text-foreground uppercase tracking-wider">
+          <h4 className="text-sm font-semibold text-foreground">
             Continued interest
           </h4>
           {!isEmptyBlocks(continuedInterest?.description) && (
@@ -144,7 +144,7 @@ export function DomainQuestionsCard({
   if (frozen) {
     return (
       <div id={`section-domain-${domainId}`} className={`rounded-os-card border border-border bg-card px-6 py-5 space-y-6 scroll-mt-24 max-md:scroll-mt-32`}>
-        <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <span aria-hidden className={`size-2 shrink-0 rounded-full ${color.bg}`} />
           {domain.name} questions
         </h3>
@@ -166,7 +166,7 @@ export function DomainQuestionsCard({
   return (
     <div id={`section-domain-${domainId}`} className={`rounded-os-card border border-border bg-card px-6 py-5 space-y-6 scroll-mt-24 max-md:scroll-mt-32`}>
       <div className="flex items-center justify-between">
-        <h3 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <span aria-hidden className={`size-2 shrink-0 rounded-full ${color.bg}`} />
           {domain.name} questions
         </h3>

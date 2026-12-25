@@ -116,7 +116,7 @@ export function SessionCalendar({
     <div className="overflow-hidden rounded-os-card border border-border bg-card">
       <div className="grid grid-cols-7 border-b border-border bg-os-well">
         {WEEKDAY_LABELS.map((w, i) => (
-          <div key={w} className="py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div key={w} className="py-2 text-center text-[11px] font-semibold text-muted-foreground">
             {w}
             {view === "week" && <span className="ml-1 font-normal normal-case">{Number(days[i]!.slice(8, 10))}</span>}
           </div>

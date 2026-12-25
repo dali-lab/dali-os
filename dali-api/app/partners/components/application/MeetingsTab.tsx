@@ -58,7 +58,7 @@ export function MeetingsTab({
     <div className="flex flex-col gap-4">
       {pending.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             Pending requests
           </h3>
           {pending.map((r) => (
@@ -69,7 +69,7 @@ export function MeetingsTab({
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             Meetings
           </h3>
           {canEdit && onScheduleMeeting && (

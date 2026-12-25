@@ -170,7 +170,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
         </div>
         {starters.also && (
           <>
-            <p className="pt-2.5 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">Also</p>
+            <p className="pt-2.5 text-xs font-semibold text-os-muted">Also</p>
             <button
               type="button"
               onClick={() => onAsk(starters.also as string)}
@@ -190,7 +190,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
         Get a short answer from DALI docs, meetings and tasks, with a link to each source.
       </EmptyState>
       <div className="flex flex-col gap-1.5">
-        <p className="pb-1 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">Try asking</p>
+        <p className="pb-1 text-xs font-semibold text-os-muted">Try asking</p>
         {starters.questions.map((question) => (
           <StarterRow key={question} question={question} onAsk={onAsk} />
         ))}
@@ -268,7 +268,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
 function Sources({ sources }: { sources: CitedSource[] }) {
   return (
     <div className="flex flex-col gap-0.5 pt-1">
-      <p className="pb-1.5 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">Sources</p>
+      <p className="pb-1.5 text-xs font-semibold text-os-muted">Sources</p>
       <ol className="flex flex-col gap-0.5">
         {sources.map((source) => {
           const Icon = KIND[source.kind]?.icon ?? FileText;

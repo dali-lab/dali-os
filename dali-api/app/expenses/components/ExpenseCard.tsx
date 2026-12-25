@@ -196,7 +196,7 @@ export function ExpenseCard({
 
         {expense.lineItems.length > 0 && (
           <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">Items</p>
+            <p className="text-xs font-semibold text-muted-foreground">Items</p>
             <ul className="text-sm text-foreground">
               {expense.lineItems.map((l, i) => (
                 <li key={i} className="flex justify-between gap-3">

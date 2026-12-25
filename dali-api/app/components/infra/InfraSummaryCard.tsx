@@ -1,5 +1,5 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { Notice } from "~/components/ui/Notice";
-import { Link } from "react-router";
 import { Check, OctagonAlert } from "lucide-react";
 import { fmtUsd } from "./format";
 import type { InfraCardData } from "~/lib/infra/infra-page-types";
@@ -35,12 +35,7 @@ export function InfraSummaryCard({
   const total = combinedCost(card);
   return (
     <section aria-label="Infrastructure" className="flex flex-col gap-3 rounded-os-card bg-card p-5 border border-border">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Infrastructure</h2>
-        <Link to={`/projects/${projectId}/infrastructure`} className="text-sm font-medium text-os-accent-ink hover:underline">
-          View →
-        </Link>
-      </div>
+      <SectionHeading title="Infrastructure" link={{ label: "View", to: `/projects/${projectId}/infrastructure` }} />
       <p className="flex items-center gap-2 text-sm">
         <Icon className={`size-icon ${tone}`} aria-hidden />
         <span className="font-semibold text-foreground">{card.headline}</span>

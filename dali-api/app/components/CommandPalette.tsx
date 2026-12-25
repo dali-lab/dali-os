@@ -580,7 +580,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
           <>
             {sections.map((section) => (
             <div key={section.key} className="mb-1 last:mb-0">
-              <p className="px-4 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="px-4 pt-2 pb-1 text-xs font-semibold text-muted-foreground">
                 {section.label}
               </p>
               {section.items.map((item) => {

@@ -19,7 +19,7 @@ import {
 } from "./term-timeline";
 
 const BEVEL = "shadow-[inset_-3px_-3px_0_color-mix(in_srgb,var(--color-os-shadow)_25%,transparent)]";
-const SECTION_LABEL = "text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground";
+const SECTION_LABEL = "text-xs font-semibold text-muted-foreground";
 
 const WEEK_CLASS: Record<WeekState, string> = {
   past: cn("bg-[var(--area-tint)]", BEVEL),

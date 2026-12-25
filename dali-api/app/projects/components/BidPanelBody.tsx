@@ -48,7 +48,7 @@ function rankedProjects(preferences: Preference[]): RankedProject[] {
   return [...byProject.values()].sort((a, b) => a.rank - b.rank);
 }
 
-const SECTION_TITLE = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2";
+const SECTION_TITLE = "text-xs font-semibold text-muted-foreground mb-2";
 
 export function BidPanelBody({
   member,

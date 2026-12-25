@@ -1407,7 +1407,7 @@ function GroupsCard({
               >
                 {g.name}
                 {g.kind === "lab" && (
-                  <span className="rounded-full border border-os-accent-ink/35 px-2.5 py-0.5 text-xs text-os-accent-ink font-medium uppercase tracking-wide">
+                  <span className="rounded-full border border-os-accent-ink/35 px-2.5 py-0.5 text-xs text-os-accent-ink font-semibold">
                     Auto
                   </span>
                 )}
@@ -1493,7 +1493,7 @@ function Section({
 /** A sub-heading inside a section's card, above a list. */
 function SubHeading({ children }: { children: ReactNode }) {
   return (
-    <h3 className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+    <h3 className="inline-flex items-center gap-1 text-sm font-semibold text-foreground">
       {children}
     </h3>
   );

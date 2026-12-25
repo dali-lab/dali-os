@@ -149,7 +149,7 @@ export function PresenterView({
 
       <div className="flex min-h-0 flex-1 gap-4 p-4">
         <section className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Now</div>
+          <div className="text-xs font-semibold text-muted-foreground">Now</div>
           <div className="relative overflow-hidden rounded-os-item border border-border" style={{ width: NOW_WIDTH, aspectRatio: "16 / 9" }}>
             {slideId ? renderSlide(slideId, { width: NOW_WIDTH, step: onPositionChange ? here.step : undefined, enterStep }) : null}
             {overlay}
@@ -185,7 +185,7 @@ export function PresenterView({
         </section>
 
         <aside className="flex w-80 shrink-0 flex-col gap-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{stepNext ? "Next step" : "Next slide"}</div>
+          <div className="text-xs font-semibold text-muted-foreground">{stepNext ? "Next step" : "Next slide"}</div>
           <div
             className="flex items-center justify-center overflow-hidden rounded-os-item border border-border bg-card text-xs text-muted-foreground"
             style={{ width: NEXT_WIDTH, aspectRatio: "16 / 9" }}
@@ -194,7 +194,7 @@ export function PresenterView({
           </div>
           {extras}
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notes</span>
+            <span className="text-xs font-semibold text-muted-foreground">Notes</span>
             <span className="flex items-center gap-1">
               <Button variant="ghost" size="sm" aria-label="Smaller notes" disabled={noteSize <= NOTES_MIN} onClick={() => setNoteSize((s) => s - 2)}>
                 A−

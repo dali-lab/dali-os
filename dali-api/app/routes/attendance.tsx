@@ -230,7 +230,7 @@ function EventSection({
   if (events.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={title}>
-      <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
+      <h2 className="text-base font-semibold text-foreground flex items-center gap-1.5">
         <CalendarClock className="size-icon-sm" aria-hidden /> {title}
         <span className="tabular-nums text-os-muted">· {events.length}</span>
       </h2>
@@ -536,7 +536,7 @@ function PendingSection({ event }: { event: AttendanceEvent }) {
   if (event.pendingRequests.length === 0) return null;
   return (
     <section className="flex flex-col gap-1" aria-label="Can’t make it">
-      <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <h4 className="text-sm font-semibold text-foreground">
         Can’t make it · {event.pendingRequests.length}
       </h4>
       <ul className="flex flex-col">
@@ -570,7 +570,7 @@ function RosterSection({
   const visible = showAll || rows.length <= SECTION_LIMIT + 1 ? rows : rows.slice(0, SECTION_LIMIT);
   return (
     <section className="flex flex-col gap-1" aria-label={title}>
-      <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <h4 className="text-sm font-semibold text-foreground">
         {title} · {rows.length}
       </h4>
       {rows.length === 0 ? (

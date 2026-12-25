@@ -204,7 +204,7 @@ function GuestPreview({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">What guests see</h2>
+        <h2 className="text-base font-semibold text-foreground">What guests see</h2>
         {link && (
           <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-os-accent-ink hover:underline">
             Open booking page
@@ -222,7 +222,7 @@ function GuestPreview({
           </div>
         </div>
         <div className="p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Available days</p>
+          <p className="text-xs font-semibold text-muted-foreground">Available days</p>
           <div className="mt-3 flex items-center justify-between">
             <p className="text-lg font-bold text-foreground">
               {formatInTimeZone(new Date(Date.UTC(year, month, 1)), "UTC", { month: "long", year: "numeric" })}
@@ -234,7 +234,7 @@ function GuestPreview({
           </div>
           <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-sm" aria-label="Preview month">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-              <span key={d} className="pb-1 text-xs font-semibold uppercase tracking-wider text-os-muted">
+              <span key={d} className="pb-1 text-xs font-semibold text-os-muted">
                 {d}
               </span>
             ))}

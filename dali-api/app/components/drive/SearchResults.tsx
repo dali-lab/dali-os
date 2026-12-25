@@ -45,7 +45,7 @@ export function SearchResults({
   return (
     <div className="@container p-1" data-testid="drive-search-results">
       <div
-        className={`grid items-center gap-2 border-b border-border px-2.5 py-1.5 ${FLAT_LIST_GRID} ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
+        className={`grid items-center gap-2 border-b border-border px-2.5 py-1.5 ${FLAT_LIST_GRID} ${t.label} font-semibold text-muted-foreground`}
       >
         <span>Name</span>
         <span className="hidden @2xl:inline">Location</span>

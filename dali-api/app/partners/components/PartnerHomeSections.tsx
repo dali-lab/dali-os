@@ -1,5 +1,5 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { Link } from "react-router";
-import { useOsChrome } from "~/components/os-chrome";
 import { FileSignature, FileText, FolderKanban, ClipboardList } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
 import { PARTNER_STAGE_LABELS } from "../lib/partner-application";
@@ -13,23 +13,11 @@ import type { HomeApplication, HomeProjectCard } from "../lib/partner-home.serve
 
 const WAITING_ICON = { sow: FileText, contract: FileSignature, survey: ClipboardList } as const;
 
-export function SectionHeading({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
-  const chrome = useOsChrome();
-  return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className={chrome.sectionTitle}>{children}</h2>
-      {aside}
-    </div>
-  );
-}
-
 export function WaitingOnYou({ items }: { items: WaitingItem[] }) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="waiting-heading">
-      <SectionHeading>
-        <span id="waiting-heading">Waiting on you</span>
-      </SectionHeading>
+      <SectionHeading title="Waiting on you" id="waiting-heading" className="mb-3" />
       <ul className="flex flex-col gap-2">
         {items.map((item) => {
           const Icon = WAITING_ICON[item.kind];
@@ -57,7 +45,7 @@ export function ProjectCards({ projects }: { projects: HomeProjectCard[] }) {
   if (projects.length === 0) return null;
   return (
     <section>
-      <SectionHeading>Your projects</SectionHeading>
+      <SectionHeading title="Your projects" className="mb-3" />
       <div className="grid gap-3 sm:grid-cols-2">
         {projects.map((p) => (
           <Link

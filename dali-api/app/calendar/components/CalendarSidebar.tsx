@@ -152,7 +152,7 @@ export function MeetWith({
 
   return (
     <div className="flex flex-col gap-1">
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+      <h2 className="px-1 text-sm font-semibold text-foreground">
         Meet with
       </h2>
       <div className="relative">
@@ -243,7 +243,7 @@ export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between px-1">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Booking links</h2>
+        <h2 className="text-sm font-semibold text-foreground">Booking links</h2>
         <Link to="/calendar/booking-links" className="text-xs font-semibold text-os-accent-ink hover:underline">
           Manage
         </Link>
@@ -482,7 +482,7 @@ function CalendarSidebarContent({
           Meet with rather than sitting there inert. */}
       {!layers.logged && (
         <div className="flex flex-col gap-1">
-          <h2 className="px-1 pb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <h2 className="px-1 pb-1 text-sm font-semibold text-foreground">
             My calendars
           </h2>
           {links.length === 0 ? (
@@ -534,7 +534,7 @@ function CalendarSidebarContent({
             />
             <p className="text-center text-xs text-muted-foreground">{hoursRangeLabel}</p>
           </div>
-          <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <h2 className="px-1 text-sm font-semibold text-foreground">
             Roles
           </h2>
           <ul className="flex flex-col gap-0.5">

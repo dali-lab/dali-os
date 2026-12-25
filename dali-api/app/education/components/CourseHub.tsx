@@ -197,7 +197,7 @@ export function CourseHub({
           {journey && (
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-card px-5 py-4 border border-border">
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Course journey</p>
+                <p className="text-xs font-semibold text-muted-foreground">Course journey</p>
                 <p className="mt-1 truncate text-lg font-semibold text-foreground">{journey.title}</p>
                 {journey.total > 0 && (
                   <p className="mt-1 text-xs text-muted-foreground">
@@ -303,7 +303,7 @@ function ResourceChip({ r, basePath }: { r: TimelineResource; basePath: string }
       <Icon className="size-icon-sm" aria-hidden />
       {r.title}
       {r.kind === "shared" && (
-        <span className="rounded-full bg-os-accent-ink/15 px-1.5 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
+        <span className="rounded-full bg-os-accent-ink/15 px-1.5 text-xs font-semibold text-os-accent-ink">
           Shared
         </span>
       )}
@@ -387,7 +387,7 @@ function PeopleTab({
             <Avatar photoUrl={p.photoUrl} name={p.name} size="sm" />
             <span className="text-sm font-medium text-foreground">{p.name}</span>
             {p.isMe && (
-              <span className="rounded-full bg-os-accent-ink/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
+              <span className="rounded-full bg-os-accent-ink/10 px-2 py-0.5 text-xs font-semibold text-os-accent-ink">
                 You
               </span>
             )}
@@ -890,7 +890,7 @@ function SessionTimeline({
 
       {(generalResources.length > 0 || generalAssignments.length > 0) && (
         <section className="rounded-os-card bg-card p-5 border border-border">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="mb-2 text-sm font-semibold text-foreground">
             Whole course
           </h3>
           <div className="flex flex-col gap-2">

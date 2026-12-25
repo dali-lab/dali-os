@@ -27,7 +27,7 @@ function Row({ testid, active, onClick, children }: { testid: string; active: bo
 }
 
 function Label({ children }: { children: ReactNode }) {
-  return <p className="px-2 pb-1 pt-4 text-xs font-medium uppercase tracking-wide text-os-muted">{children}</p>;
+  return <p className="px-2 pb-1 pt-4 text-xs font-semibold text-os-muted">{children}</p>;
 }
 
 function Count({ n }: { n: number }) {

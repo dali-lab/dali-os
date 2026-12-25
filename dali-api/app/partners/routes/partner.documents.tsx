@@ -1,10 +1,11 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/partner.documents";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadPartnerDocuments } from "~/partners/lib/partner-home.server";
-import { SectionHeading } from "~/partners/components/PartnerHomeSections";
+import {} from "~/partners/components/PartnerHomeSections";
 import { Pill } from "~/components/ui/Pill";
 import { formatCents, formatDay } from "~/partners/lib/partner-home";
 
@@ -100,15 +101,11 @@ export default function PartnerDocuments() {
     <div className="flex max-w-5xl flex-col gap-8">
       <PageTitle hidden>Documents</PageTitle>
       <section>
-        <SectionHeading
-          aside={dueCents > 0 ? <span className="text-sm text-muted-foreground">{formatCents(dueCents)} due</span> : undefined}
-        >
-          Invoices
-        </SectionHeading>
+        <SectionHeading title="Invoices" hint={dueCents > 0 ? `${formatCents(dueCents)} due` : undefined} className="mb-3" />
         <InvoiceRows invoices={invoices} />
       </section>
       <section>
-        <SectionHeading>Agreements</SectionHeading>
+        <SectionHeading title="Agreements" className="mb-3" />
         <AgreementRows agreements={agreements} />
       </section>
     </div>

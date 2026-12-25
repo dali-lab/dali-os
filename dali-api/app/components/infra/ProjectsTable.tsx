@@ -86,7 +86,7 @@ export function ProjectsTable({
   const header = "text-xs";
   return (
     <section aria-label="Projects" className="flex flex-col gap-3">
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Projects</h2>
+      <h2 className="px-1 text-base font-semibold text-foreground">Projects</h2>
       {rows.length === 0 && withoutInfra.length === 0 && (
         <EmptyState art="buildings" title="No projects yet">
           Each project's apps, databases and costs show up here.

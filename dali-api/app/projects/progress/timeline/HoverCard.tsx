@@ -22,7 +22,7 @@ function Dot({ tone }: { tone: Tone }) {
 }
 
 function Kicker({ children }: { children: ReactNode }) {
-  return <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{children}</p>;
+  return <p className="text-xs font-semibold text-muted-foreground">{children}</p>;
 }
 
 export function HoverBody({ model }: { model: HoverModel }) {

@@ -528,7 +528,7 @@ function Section({
   useEffect(() => setDraft(false), [week]);
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{isPlan ? "Plan" : "Milestones"}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{isPlan ? "Plan" : "Milestones"}</h3>
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-col gap-1">
           {items.map((item) => (

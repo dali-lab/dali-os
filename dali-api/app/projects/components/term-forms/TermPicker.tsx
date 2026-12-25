@@ -19,7 +19,7 @@ const VISIBLE_COLLECTED = 4;
 
 function GroupLabel({ children }: { children: string }) {
   return (
-    <div className="px-2.5 pb-1 pt-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="px-2.5 pb-1 pt-1.5 text-xs font-semibold text-muted-foreground">
       {children}
     </div>
   );

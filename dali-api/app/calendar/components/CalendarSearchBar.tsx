@@ -132,7 +132,7 @@ export function CalendarSearchBar({
 
         {local.length > 0 && (
           <div className="mb-1">
-            <p className="px-2 pb-0.5 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="px-2 pb-0.5 pt-1 text-xs font-semibold text-muted-foreground">
               Your calendar
             </p>
             {local.map(renderHit)}
@@ -141,7 +141,7 @@ export function CalendarSearchBar({
 
         {google.length > 0 && (
           <div className="mb-1">
-            <p className="px-2 pb-0.5 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="px-2 pb-0.5 pt-1 text-xs font-semibold text-muted-foreground">
               Google
             </p>
             {google.map(renderHit)}

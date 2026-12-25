@@ -100,7 +100,7 @@ export function ConfidentialityAgreementDetail() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[16rem_1fr] gap-6">
         <aside className="space-y-2">
-          <h2 className="text-sm font-semibold text-foreground/80 uppercase tracking-wide">
+          <h2 className="text-base font-semibold text-foreground">
             Versions
           </h2>
           {agreement.versions.length === 0 && (

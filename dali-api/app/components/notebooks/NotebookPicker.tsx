@@ -192,7 +192,7 @@ function NotebookGroup({
   if (rows.length === 0) return null;
   return (
     <section aria-label={label}>
-      <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="px-3 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{label}</p>
       <ul>
         {rows.map((row) => (
           <li key={row.id}>

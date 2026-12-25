@@ -267,7 +267,7 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
                 )}
               >
                 <div className="flex min-w-0 flex-col gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     {APPLICANTS_LABELS[c.applicants as CycleApplicants]}
                   </span>
                   <div className="flex flex-wrap items-center gap-3">
@@ -326,7 +326,7 @@ function PastCycles({ cycles }: { cycles: any[] }) {
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-3">
                     <span className="font-medium text-foreground">{cycle.name}</span>
-                    <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       {APPLICANTS_LABELS[cycle.applicants as CycleApplicants]}
                     </span>
                     <StatusBadge status={currentStatus} />

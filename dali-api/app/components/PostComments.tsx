@@ -80,7 +80,7 @@ export function PostComments<C extends PostComment>({
       )}
     >
       {fill && (
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <p className="text-xs font-semibold text-muted-foreground">
           {comments.length === 0
             ? "Comments"
             : `${comments.length} ${comments.length === 1 ? "comment" : "comments"}`}

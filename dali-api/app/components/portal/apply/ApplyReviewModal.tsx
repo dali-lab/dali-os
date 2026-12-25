@@ -65,7 +65,7 @@ export function ApplyReviewModal({
       <div className="space-y-5">
         {startTermOptions.length > 0 && (
           <div className="rounded-os-card bg-card px-5 py-4 border border-border">
-            <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+            <h4 className="text-sm font-semibold text-foreground mb-1">
               Start term
             </h4>
             <p className="text-sm text-foreground">
@@ -78,7 +78,7 @@ export function ApplyReviewModal({
         )}
 
         <div className="rounded-os-card bg-card px-5 py-4 border border-border">
-          <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+          <h4 className="text-sm font-semibold text-foreground mb-1">
             Domains
           </h4>
           <p className="text-sm text-foreground">
@@ -110,7 +110,7 @@ export function ApplyReviewModal({
           const { before: beforeQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return beforeQuestions.length > 0 ? (
             <div className="rounded-os-card bg-card px-5 py-4 border border-border">
-              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">
+              <h4 className="text-sm font-semibold text-foreground mb-4">
                 General questions
               </h4>
               <QuestionList questions={beforeQuestions} answers={answers} presigned={false} />
@@ -130,7 +130,7 @@ export function ApplyReviewModal({
           const color = getDomainColor(domainIndex);
           return (
             <div key={domainId} className="rounded-os-card border border-border px-5 py-4">
-              <h4 className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground">
+              <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground">
                 <span aria-hidden className={`size-2 shrink-0 rounded-full ${color.bg}`} />
                 {domain.name}
               </h4>
@@ -146,7 +146,7 @@ export function ApplyReviewModal({
               )}
               {continuedQuestions.length > 0 && (
                 <div className={pickedQuestions.length > 0 ? "mt-5 border-t border-border pt-4" : undefined}>
-                  <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">
+                  <p className="text-xs font-semibold text-foreground mb-3">
                     Continued interest
                   </p>
                   <QuestionList
@@ -164,7 +164,7 @@ export function ApplyReviewModal({
           const { after: afterQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return afterQuestions.length > 0 ? (
             <div className="rounded-os-card bg-card px-5 py-4 border border-border">
-              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">
+              <h4 className="text-sm font-semibold text-foreground mb-4">
                 Anything else
               </h4>
               <QuestionList questions={afterQuestions} answers={answers} presigned={false} />

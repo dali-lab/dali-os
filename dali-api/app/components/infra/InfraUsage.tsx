@@ -62,7 +62,7 @@ export function InfraUsage({
   return (
     <section aria-label="Usage and cost" className="flex flex-col gap-4">
       <div className="flex items-center justify-between px-1">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Usage and cost</h2>
+        <h2 className="text-base font-semibold text-foreground">Usage and cost</h2>
         {showBilling && (
           <span className="flex gap-4">
             {flyOrg && (

@@ -304,7 +304,7 @@ export function HistoryTab({
         <div className="flex flex-col gap-5">
           {groups.map((g) => (
             <div key={g.label} className="flex flex-col gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h2 className="text-base font-semibold text-foreground">
                 {g.label}
               </h2>
               <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3">

@@ -646,7 +646,7 @@ export function FormDetail() {
                       ) : (
                       <div className="flex items-center gap-3 mb-1 flex-wrap">
                         {q.type === "pageBreak" ? (
-                          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          <span className="text-xs font-semibold text-muted-foreground">
                             Page break
                           </span>
                         ) : (

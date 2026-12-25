@@ -495,7 +495,7 @@ function FeedStack({
     return (
       <section data-feed-stack={stack.eventType} data-open="1" className={cn("flex flex-col gap-3", grid && "col-span-full")}>
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             {stack.label} · {stack.cards.length}
           </h3>
           <button

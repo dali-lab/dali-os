@@ -273,7 +273,7 @@ function ReviewAnnotations({
   }
   return (
     <div className="mt-2 space-y-2">
-      <div className="text-xs uppercase tracking-wide font-semibold text-os-muted">
+      <div className="text-xs font-semibold text-os-muted">
         Notes
       </div>
       {Array.from(byField.entries()).map(([fieldKey, anns]) => {
@@ -369,8 +369,8 @@ export function ReviewsSection({
                 )}
 
                 <div className="mt-2">
-                  <div className="text-xs uppercase tracking-wide font-semibold text-os-muted mb-1">
-                    Internal Feedback
+                  <div className="text-xs font-semibold text-os-muted mb-1">
+                    Internal feedback
                   </div>
                   {review.feedback ? (
                     <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-2 whitespace-pre-wrap">
@@ -383,8 +383,8 @@ export function ReviewsSection({
                   )}
                 </div>
                 <div className="mt-2">
-                  <div className="text-xs uppercase tracking-wide font-semibold text-os-muted mb-1">
-                    Rejection Rationale
+                  <div className="text-xs font-semibold text-os-muted mb-1">
+                    Rejection rationale
                   </div>
                   {review.rejectionRationale ? (
                     <p className="text-sm text-foreground whitespace-pre-wrap">
@@ -450,7 +450,7 @@ function InterviewSection({ interview }: { interview: any | null }) {
 
         {/* Joint interview notes (shared by interviewers). */}
         <div className="pt-2 border-t border-border">
-          <div className="text-xs uppercase tracking-wide font-semibold text-os-muted mb-1">
+          <div className="text-xs font-semibold text-os-muted mb-1">
             Interview notes
           </div>
           {interview.jointNotes ? (

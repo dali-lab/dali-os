@@ -101,7 +101,7 @@ function timeToMinutes(t: string): number {
 }
 
 const labelClass =
-  "block text-xs font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  "block text-xs font-semibold text-muted-foreground mb-2";
 
 // A form line with a leading glyph in the gutter, mirroring CreateEventModal's
 // guest row so the edit and create surfaces read the same.

@@ -3,7 +3,7 @@ import { cn } from "~/lib/cn";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
 // The dali.os page dress, in one place. Every page draws from the same handful
-// of shapes — a card, a panel, a popover, an eyebrow heading, a pill action, a
+// of shapes — a card, a panel, a popover, a heading, a pill action, a
 // dressed form — so a page's settings rail can repeat them four times over and
 // read from one source.
 
@@ -44,12 +44,10 @@ export function useOsChrome() {
      *  than boxing the whole thing — so a section that holds a card no longer
      *  shows two nested borders. */
     sectionShell: "flex flex-col gap-3",
-    /** That section's title — a different job from the uppercase eyebrow
-     *  `heading` a settings panel wears; the two are not interchangeable. */
+    /** The title of a section. Draw it with `SectionHeading`. */
     sectionTitle: "text-base font-semibold text-foreground",
-    /** A panel's heading. The design labels its panels with an eyebrow. */
-    heading:
-      "inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground",
+    /** The title inside a card you fill in or act on, with room for a glyph or an info tip. */
+    heading: "inline-flex items-center gap-2 text-base font-semibold text-foreground",
     /** The glyph in that heading — the design keeps its panel labels monochrome. */
     headingIcon: "w-3.5 h-3.5 text-muted-foreground",
     /** Lays out a form's captions. Fields draw their own look. */

@@ -462,7 +462,7 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
         <h3 className="line-clamp-2 text-lg font-semibold leading-tight text-foreground group-hover:underline">
           {post.title}
         </h3>
-        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
           {post.author}
           {post.date && <span className="font-normal normal-case tracking-normal">{post.date}</span>}
           {post.isPublic && <Globe className="size-icon-sm" aria-label="Also on the DALI website" />}

@@ -36,7 +36,7 @@ describe("ReviewSummary", () => {
         rejectionRationaleSlot: createElement("div", { "data-testid": "editor" }),
       }),
     );
-    expect(html).toContain("Rejection Rationale");
+    expect(html).toContain("Rejection rationale");
     expect(html).toContain('data-testid="editor"');
     expect(html).not.toContain("Old text");
   });
@@ -49,8 +49,8 @@ describe("ReviewSummary", () => {
       }),
     );
     const withoutSlot = renderToStaticMarkup(createElement(ReviewSummary, { rejectionRationale: "" }));
-    expect(withSlot).toContain("Rejection Rationale");
-    expect(withoutSlot).not.toContain("Rejection Rationale");
+    expect(withSlot).toContain("Rejection rationale");
+    expect(withoutSlot).not.toContain("Rejection rationale");
   });
 
   it("falls back to the raw criterion key when no label is provided", () => {
@@ -71,8 +71,8 @@ describe("ReviewSummary", () => {
         rejectionRationale: "",
       }),
     );
-    expect(html).not.toContain("Internal Feedback");
-    expect(html).not.toContain("Rejection Rationale");
+    expect(html).not.toContain("Internal feedback");
+    expect(html).not.toContain("Rejection rationale");
   });
 
   it("renders the footer note when provided", () => {

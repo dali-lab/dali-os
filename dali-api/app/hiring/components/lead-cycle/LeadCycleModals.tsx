@@ -112,21 +112,21 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
                 <PreviewLintWarning unknown={lint.unknown} unfilled={lint.unfilled} />
               )}
               <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">From</h3>
+                <h3 className="text-sm font-semibold text-foreground">From</h3>
                 <p className="mt-1 text-sm text-foreground">applications@dali.dartmouth.edu</p>
               </div>
               <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">To</h3>
+                <h3 className="text-sm font-semibold text-foreground">To</h3>
                 <p className="mt-1 text-sm text-foreground">
                   {recipient.to ?? '(no address on file)'}
                 </p>
               </div>
               <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Subject</h3>
+                <h3 className="text-sm font-semibold text-foreground">Subject</h3>
                 <p className="mt-1 text-sm text-foreground">{rendered?.subject ?? ''}</p>
               </div>
               <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Body</h3>
+                <h3 className="text-sm font-semibold text-foreground">Body</h3>
                 <div
                   className="mt-1 prose prose-sm dark:prose-invert max-w-none text-foreground"
                   dangerouslySetInnerHTML={{ __html: rendered?.html ?? '' }}

@@ -392,7 +392,7 @@ export function RejectedView({
       </div>
 
       <div className={`px-6 py-5 rounded-os-card ${cardBg}`}>
-        <h3 className="text-sm font-bold text-foreground uppercase tracking-wider mb-2">
+        <h3 className="text-sm font-semibold text-foreground mb-2">
           Want to know more?
         </h3>
         <p className="text-sm text-muted-foreground mb-4">
@@ -699,19 +699,19 @@ export function InterviewScheduledView({
       <div className={`px-6 py-6 rounded-os-card ${cardBg} mb-6`}>
         <div className="flex items-start justify-between mb-4">
           <div>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Date and time</span>
+            <span className="text-xs text-muted-foreground font-semibold">Date and time</span>
             <p className="text-lg font-bold text-foreground mt-1">{slot.date}</p>
             <p className="text-sm text-foreground">{slot.time}</p>
           </div>
           <Pill dot="queued">Scheduled</Pill>
         </div>
         <div className="pt-4 border-t border-border">
-          <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Location</span>
+          <span className="text-xs text-muted-foreground font-semibold">Location</span>
           <p className="text-sm text-foreground mt-1">{formatInterviewLocation(interview.room)}</p>
         </div>
         {!interview.room && (interview.videoUrl || interview.zoomJoinUrl) && (
           <div className="pt-4 border-t border-border">
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Meeting link</span>
+            <span className="text-xs text-muted-foreground font-semibold">Meeting link</span>
             <a href={interview.videoUrl ?? interview.zoomJoinUrl ?? undefined} target="_blank" rel="noopener noreferrer"
                className="flex items-center gap-1.5 text-sm text-os-accent-ink hover:underline mt-1">
               <svg className="size-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -823,7 +823,7 @@ export function WaitlistedView({ domainName, cycleName }: { domainName: string; 
       </div>
 
       <div className={`px-6 py-5 rounded-os-card ${cardBg}`}>
-        <h3 className="text-sm font-bold text-foreground uppercase tracking-wider mb-3">What this means</h3>
+        <h3 className="text-sm font-semibold text-foreground mb-3">What this means</h3>
         <p className="text-sm text-muted-foreground">
           If a spot opens, we'll contact you by email. You don't need to do anything.
         </p>

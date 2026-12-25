@@ -1,15 +1,7 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { Link } from "react-router";
 import { ArrowUpCircle, CalendarClock, Check } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
-
-export function SectionLabel({ children, note }: { children: string; note?: string }) {
-  return (
-    <h2 className="flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-      {children}
-      {note && <span className="font-normal normal-case tracking-normal text-os-muted">{note}</span>}
-    </h2>
-  );
-}
 
 export function NeedsCoreList({
   count,
@@ -33,7 +25,7 @@ export function NeedsCoreList({
   }
   return (
     <section className="flex flex-col gap-3" aria-label="Needs Core">
-      <SectionLabel note={String(count)}>Needs Core</SectionLabel>
+      <SectionHeading title="Needs Core" count={count} />
       <ul className="flex flex-col gap-3">
         {items.map((item) => (
           <li

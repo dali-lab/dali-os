@@ -316,7 +316,7 @@ export default function EmailPage() {
             aria-label="Inboxes"
           >
             <div className={cn("mb-1 flex h-9 shrink-0 items-center gap-2", !railCollapsed && "pl-3")}>
-              {!railCollapsed && <span className="text-xs font-semibold uppercase tracking-wide text-os-muted">Mailboxes</span>}
+              {!railCollapsed && <span className="text-xs font-semibold text-os-muted">Mailboxes</span>}
               <IconButton
                 label={railCollapsed ? "Show inboxes" : "Hide inboxes"}
                 icon={railCollapsed ? PanelLeftOpen : PanelLeftClose}
@@ -343,7 +343,7 @@ export default function EmailPage() {
                     <UnreadBadge count={data.unread[a.id] ?? 0} className="ml-auto" />
                   </Link>
                 ))}
-                <span className="mt-3 px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-os-muted">
+                <span className="mt-3 px-3 pb-1 text-xs font-semibold text-os-muted">
                   Folders
                 </span>
                 {MAIL_FOLDERS.map((f) => {

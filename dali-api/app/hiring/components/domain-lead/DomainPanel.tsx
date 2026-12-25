@@ -597,7 +597,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                               </>
                             )}
                             <div>
-                              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Decisions</div>
+                              <div className="text-xs font-semibold text-muted-foreground mb-1">Decisions</div>
                               {renderDecisionCell(row.daId)}
                             </div>
                             {canFinalize && row.daId && finalizableByDaId.has(row.daId) && (

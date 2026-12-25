@@ -1,3 +1,4 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { termSeason } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
@@ -6,7 +7,7 @@ import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
-import { NeedsCoreList, SectionLabel } from "~/components/NeedsCoreList";
+import { NeedsCoreList } from "~/components/NeedsCoreList";
 import type { TermFormRow } from "~/projects/lib/term-forms.server";
 import type { TermFormsNeedsCoreItem } from "~/projects/lib/term-forms-needs-core.server";
 import { formsSummary, rowActions, rowChip, rowDetail, rowProgress, termFormHref, TERM_SLOT_CONFIG, type RowAction } from "~/projects/lib/term-forms-copy";
@@ -60,7 +61,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
       <PageTitle hidden>Term forms</PageTitle>
       <NeedsCoreList count={needsCore.count} items={items} emptyNote={status} />
       <section className="flex flex-col gap-3" aria-label="Forms">
-        <SectionLabel note={formsSummary(rows)}>Forms</SectionLabel>
+        <SectionHeading title="Forms" hint={formsSummary(rows)} />
         <ol className="@container overflow-hidden rounded-os-card border border-border bg-card">
           {rows.map((row, i) => {
             const progress = rowProgress(row);

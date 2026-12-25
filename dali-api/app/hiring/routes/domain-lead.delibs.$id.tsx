@@ -524,7 +524,7 @@ function DelibsCard({
             <div className="mt-2 space-y-2 border-t border-border pt-2">
               {hasReviewers && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Reviewers
                   </p>
                   {reviewerNames.length > 0 && (
@@ -543,7 +543,7 @@ function DelibsCard({
               )}
               {hasInterviewers && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Interviewers
                   </p>
                   {interviewerNames.length > 0 && (

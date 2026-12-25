@@ -61,7 +61,7 @@ export function AccountsModal({
   };
 
   const section = "flex flex-col divide-y divide-border";
-  const heading = "mb-1 text-xs font-semibold uppercase tracking-wide text-os-muted";
+  const heading = "mb-1 text-xs font-semibold text-os-muted";
   const note = "mt-1 text-xs text-os-muted";
   // Optimistic: flip the switch before the loader catches up.
   const pendingSubscribe = (categoryId: string) =>

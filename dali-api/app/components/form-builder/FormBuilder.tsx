@@ -1199,7 +1199,7 @@ export function FormBuilderTab({
                             <GripVertical className="size-icon-lg" />
                           </div>
                           <div className="flex-1 space-y-2">
-                            <div className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            <div className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
                               Text block
                               <InfoTip content="Prose shown to respondents at this point in the form. Layout only. Not counted as a question or included in responses." />
                             </div>
@@ -1233,7 +1233,7 @@ export function FormBuilderTab({
                             <GripVertical className="size-icon-lg" />
                           </div>
                           <div className="flex-1 space-y-2">
-                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                               <span className="flex-1 border-t border-dashed border-os-container-hi" />
                               <span className="flex items-center gap-1">
                                 Page break

@@ -39,7 +39,7 @@ function Section({ section }: { section: NavSection }) {
           {section.groups.map((group) => (
             <div key={group.title} className="flex flex-col gap-px">
               {group.title ? (
-                <div className="px-2.5 pb-1.5 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">
+                <div className="px-2.5 pb-1.5 text-xs font-semibold text-os-muted">
                   {group.title}
                 </div>
               ) : null}
@@ -110,7 +110,7 @@ export function DocsNav({
         .map((group) => (
           <div key={group.heading} className="flex flex-col gap-1.5">
             <hr className="mx-2.5 my-2 border-border" />
-            <div className="px-2.5 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">{group.heading}</div>
+            <div className="px-2.5 text-xs font-semibold text-os-muted">{group.heading}</div>
             {group.sections.map((section) => (
               <Section key={section.key} section={section} />
             ))}

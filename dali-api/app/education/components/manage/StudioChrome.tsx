@@ -35,7 +35,7 @@ export function StudioRail({
     <nav className="-mx-4 flex gap-4 overflow-x-auto px-4 md:mx-0 md:flex-col md:gap-5 md:overflow-visible md:px-0" aria-label="Studio">
       {STUDIO_GROUPS.map((g) => (
         <div key={g.label} className="flex shrink-0 items-center gap-1 md:flex-col md:items-stretch md:gap-0.5">
-          <div className="hidden px-2 pb-1 text-xs font-bold uppercase tracking-widest text-os-muted md:block">{g.label}</div>
+          <div className="hidden px-2 pb-1 text-xs font-semibold text-os-muted md:block">{g.label}</div>
           {g.items.filter((it) => !hidden.includes(it.key)).map((it) => (
             <button
               key={it.key}

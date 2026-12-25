@@ -23,7 +23,7 @@ function MeetingRow({ meeting, next }: { meeting: PartnerMeetingSummary; next?: 
         <div className="flex items-center gap-2">
           <span className="truncate font-medium text-foreground">{meeting.title}</span>
           {next && (
-            <span className="rounded-full bg-os-accent-ink/15 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
+            <span className="rounded-full bg-os-accent-ink/15 px-1.5 py-0.5 text-xs font-semibold text-os-accent-ink">
               Next
             </span>
           )}

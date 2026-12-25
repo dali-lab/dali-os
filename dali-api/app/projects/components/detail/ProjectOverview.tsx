@@ -1,7 +1,8 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { formatDay, formatDateShort } from "~/lib/display";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
-import { Form, Link } from "react-router";
+import { Form } from "react-router";
 import { ChevronDown, ChevronRight, Figma, Github, Globe, Plus, Slack, type LucideIcon } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
@@ -10,7 +11,7 @@ import { TextArea } from "~/components/ui/TextArea";
 import { Select } from "~/components/ui/floating";
 import { Markdown } from "~/components/Markdown";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { modalCardClass } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { ChartStringPanel } from "~/projects/components/ChartStringPanel";
 import { InfraSummaryCard } from "~/components/infra/InfraSummaryCard";
@@ -35,19 +36,6 @@ const CHIP_ICONS: Record<LinkChipKind, LucideIcon> = {
   figma: Figma,
 };
 
-function SectionHead({ title, meta, action }: { title: string; meta?: string; action?: ReactNode }) {
-  const { heading } = useOsChrome();
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <div className="flex items-baseline gap-3">
-        <h2 className={heading}>{title}</h2>
-        {meta && <span className="text-sm text-muted-foreground">{meta}</span>}
-      </div>
-      {action}
-    </div>
-  );
-}
-
 function About({
   project,
   canEdit,
@@ -61,13 +49,13 @@ function About({
   const chips = buildLinkChips(project);
   return (
     <section className="flex flex-col gap-4">
-      <SectionHead
+      <SectionHeading
         title="About"
-        action={
+        actions={
           canEdit && !editing ? (
-            <button type="button" className={ACTION} onClick={() => setEditing(true)}>
+            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
               Edit
-            </button>
+            </Button>
           ) : undefined
         }
       />
@@ -191,14 +179,14 @@ function People({
 
   return (
     <section className="flex flex-col gap-4">
-      <SectionHead
+      <SectionHeading
         title="People"
-        meta={team ? `${team.code} · ${count} ${count === 1 ? "member" : "members"}` : undefined}
-        action={
+        hint={team ? `${team.code} · ${count} ${count === 1 ? "member" : "members"}` : undefined}
+        actions={
           past.length > 0 ? (
-            <button type="button" className={ACTION} onClick={() => setShowPast((v) => !v)}>
+            <Button variant="secondary" size="sm" onClick={() => setShowPast((v) => !v)}>
               {showPast ? "Hide past terms" : "Past terms"}
-            </button>
+            </Button>
           ) : undefined
         }
       />
@@ -272,13 +260,9 @@ function ForCore({
     .join(" · ");
   return (
     <section className="flex flex-col gap-4 border-t border-border pt-6">
-      <SectionHead
+      <SectionHeading
         title="For Core"
-        action={
-          <Link to={`/admin/insights/audit-log?targetId=${encodeURIComponent(projectId)}`} className={ACTION}>
-            Activity log
-          </Link>
-        }
+        link={{ label: "Activity log", to: `/admin/insights/audit-log?targetId=${encodeURIComponent(projectId)}` }}
       />
       <div className="flex items-center justify-between gap-4 rounded-os-card bg-muted/40 px-4 py-3">
         <div className="min-w-0">
@@ -320,13 +304,9 @@ function PartnerCard({
   const pageHref = isCore ? `/core/partners/orgs/${first.org.id}` : `/projects/${project.id}/partner-view`;
   return (
     <section className="flex flex-col gap-4">
-      <SectionHead
+      <SectionHeading
         title="Partner"
-        action={
-          <Link to={pageHref} className={ACTION}>
-            Partner page →
-          </Link>
-        }
+        link={{ label: "Partner page", to: pageHref }}
       />
       {partners.map((p) => (
         <div key={p.id} className="flex items-center gap-3">

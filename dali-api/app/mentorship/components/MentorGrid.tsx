@@ -317,7 +317,7 @@ function MentorGroup({
                           buttonClassName="min-w-[9rem]"
                         />
                         {row.manual && (
-                          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">manual</span>
+                          <span className="text-[10px] text-muted-foreground">manual</span>
                         )}
                         <button
                           type="button"

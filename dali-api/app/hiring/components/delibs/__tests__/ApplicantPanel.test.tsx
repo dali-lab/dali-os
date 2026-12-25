@@ -16,7 +16,7 @@ function render(
   );
 }
 
-describe("ReviewsSection — Internal Feedback / Rejection Rationale", () => {
+describe("ReviewsSection — Internal feedback / Rejection rationale", () => {
   it("renders labeled feedback and rationale with the reviewer's content", () => {
     const html = render([
       {
@@ -30,8 +30,8 @@ describe("ReviewsSection — Internal Feedback / Rejection Rationale", () => {
       },
     ]);
 
-    expect(html).toContain("Internal Feedback");
-    expect(html).toContain("Rejection Rationale");
+    expect(html).toContain("Internal feedback");
+    expect(html).toContain("Rejection rationale");
     expect(html).toContain("Strong communicator, weak on systems design.");
     expect(html).toContain("Did not meet the bar for the backend role.");
     expect(html).not.toContain("No internal feedback provided");
@@ -52,8 +52,8 @@ describe("ReviewsSection — Internal Feedback / Rejection Rationale", () => {
     ]);
 
     // Labels are always present so a lead can scan for them.
-    expect(html).toContain("Internal Feedback");
-    expect(html).toContain("Rejection Rationale");
+    expect(html).toContain("Internal feedback");
+    expect(html).toContain("Rejection rationale");
     // Empty fields fall back to a muted placeholder instead of being omitted.
     expect(html).toContain("No internal feedback provided");
     expect(html).toContain("No rejection rationale provided");

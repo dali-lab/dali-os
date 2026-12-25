@@ -127,7 +127,7 @@ export function OfferingDiscussion({
                         {name(r.author)}
                       </span>
                       {r.authorId === currentUserId && (
-                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        <span className="text-xs font-semibold text-muted-foreground">
                           You
                         </span>
                       )}

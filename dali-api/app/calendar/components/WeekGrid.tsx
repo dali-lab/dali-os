@@ -112,7 +112,7 @@ function DetailSection({
 }) {
   return (
     <section className="mt-3.5">
-      <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+      <h4 className="mb-1.5 text-[11px] font-semibold text-foreground">
         {label}
       </h4>
       {children}
@@ -1747,7 +1747,7 @@ export function WeekGrid({
         className={`sticky left-0 z-[5] bg-background w-14 shrink-0 flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
       >
         {timezone && (
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground leading-none">
+          <span className="text-[10px] font-semibold text-muted-foreground leading-none">
             {tzAbbrev(timezone)}
           </span>
         )}
@@ -1774,7 +1774,7 @@ export function WeekGrid({
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">
                 <span
-                  className="text-[10px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
+                  className="text-[10px] font-semibold text-os-accent-ink leading-none"
                 >
                   Pay starts
                 </span>
@@ -1783,7 +1783,7 @@ export function WeekGrid({
             {periodEnd && !showProviderRow && (
               <Tooltip content="Last day of this pay period" placement="bottom">
                 <span
-                  className="text-[10px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
+                  className="text-[10px] font-semibold text-os-accent-ink leading-none"
                 >
                   Pay ends
                 </span>
@@ -1811,7 +1811,7 @@ export function WeekGrid({
       >
         {/* Left gutter — matches the hour-axis width */}
         <div className="sticky left-0 z-[5] bg-background w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
-          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground leading-none">
+          <span className="text-[10px] font-semibold text-muted-foreground leading-none">
             all-day
           </span>
         </div>

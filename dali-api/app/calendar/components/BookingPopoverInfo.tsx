@@ -4,7 +4,7 @@ import { useToast } from "~/components/ui/toast";
 import { LinkArtIcon } from "~/components/LinkArt";
 import type { EventBookingDTO } from "~/calendar/lib/types";
 
-const eyebrow = "text-xs font-semibold uppercase tracking-widest text-muted-foreground";
+const eyebrow = "text-xs font-semibold text-muted-foreground";
 
 function GuestBlock({ booking, onCancel }: { booking: EventBookingDTO; onCancel: (b: EventBookingDTO) => void }) {
   return (

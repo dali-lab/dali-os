@@ -256,7 +256,7 @@ function QrFullscreenOverlay({
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
         <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="text-xs font-semibold text-muted-foreground">
             Self check-in
           </p>
           <h2

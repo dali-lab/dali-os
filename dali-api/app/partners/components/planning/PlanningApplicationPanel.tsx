@@ -45,7 +45,7 @@ export function PlanningApplicationPanel({
       />
 
       <section className="flex flex-col gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">If it goes ahead</h3>
+        <h3 className="text-sm font-semibold text-foreground">If it goes ahead</h3>
         <PlanBlock
           key={spotsKey(info.spots)}
           title={terms.length > 0 ? `Wants ${terms.join(", ")}` : "No target terms yet"}

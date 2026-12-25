@@ -398,7 +398,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 )}
               </div>
               <div>
-                <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Reviewers</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-1">Reviewers</div>
                 <ReviewerAssignmentCell
                   domainApplicationId={da?.id}
                   reviews={reviews}
@@ -408,7 +408,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 />
               </div>
               <div>
-                <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Decisions</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-1">Decisions</div>
                 {pills.length > 0 ? (
                   <div className="flex flex-wrap gap-1">
                     {pills.map((pill, i) => (

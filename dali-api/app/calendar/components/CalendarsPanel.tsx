@@ -156,7 +156,7 @@ export function AccountSection({
 
   if (pendingForm(removeFetcher)) return null;
   const colHead =
-    "w-[4.5rem] text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+    "w-[4.5rem] text-center text-xs font-semibold text-muted-foreground";
 
   return (
     <div className="overflow-hidden rounded-lg border border-border">
@@ -399,7 +399,7 @@ function SubCalendarPanelRow({
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">
           {summary}
           {cal.primary && (
-            <span className="ml-1.5 text-xs uppercase tracking-wide text-muted-foreground">
+            <span className="ml-1.5 text-xs text-muted-foreground">
               Primary
             </span>
           )}

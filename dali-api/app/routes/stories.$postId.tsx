@@ -107,7 +107,7 @@ export default function BlogPostPage() {
       <div className="border-b border-border pb-4">
         <h1 className="text-3xl font-semibold leading-tight text-foreground">{post.title}</h1>
         {post.summary && <p className="mt-3 text-lg text-muted-foreground">{post.summary}</p>}
-        <p className="mt-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
           {post.author}
           {post.date && <span className="font-normal normal-case tracking-normal">{post.date}</span>}
         </p>

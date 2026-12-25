@@ -56,7 +56,7 @@ type Post = ListedBlogPost;
 
 function Byline({ post, showPin }: { post: Post; showPin: boolean }) {
   return (
-    <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+    <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
       {showPin && post.pinned && (
         <Tooltip content="Pinned">
           <Pin className="size-icon-sm fill-current" aria-label="Pinned" />
@@ -190,7 +190,7 @@ function UnpublishedList({
 }) {
   return (
     <section className="border-t border-border pt-6">
-      <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{title}</h2>
+      <h2 className="text-base font-semibold text-foreground">{title}</h2>
       <ul className="mt-2 divide-y divide-border">
         {posts.map((p) => (
           <li key={p.id}>

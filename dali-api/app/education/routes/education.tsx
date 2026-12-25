@@ -101,7 +101,7 @@ export default function EducationHub() {
 
       {myApplications.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <h2 className="mb-2 text-base font-semibold text-foreground">
             Your applications
           </h2>
           <ul className="divide-y divide-border rounded-os-card bg-card border border-border">

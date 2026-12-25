@@ -748,7 +748,7 @@ function InterviewsSection({
         <div className="flex flex-col gap-3 px-6 pb-6">
           {hasPrepNote && (
             <Notice tone="warning">
-              <div className="text-xs font-bold uppercase tracking-[1px] text-os-amber">Interview prep note</div>
+              <div className="text-xs font-semibold text-os-amber">Interview prep note</div>
               <p className="mt-1 text-sm text-foreground whitespace-pre-wrap">{interviewPrepNote}</p>
               <p className="mt-1 text-xs text-muted-foreground">Set by leads during Initial delibs.</p>
             </Notice>

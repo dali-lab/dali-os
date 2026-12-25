@@ -632,7 +632,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <span className="text-[11px] font-semibold text-muted-foreground">
         {label}
       </span>
       {children}

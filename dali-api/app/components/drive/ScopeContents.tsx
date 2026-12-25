@@ -81,7 +81,7 @@ export function ScopeContents({
   const band =
     bandFolders.length > 0 ? (
       <section aria-label="Folders" data-testid="drive-folder-band">
-        <h3 className={`px-2 pb-1.5 pt-1 ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}>
+        <h3 className={`px-2 pb-1.5 pt-1 ${t.label} font-semibold text-muted-foreground`}>
           Folders
         </h3>
         <div data-grid-block className="flex gap-3 overflow-x-auto px-2 pb-3">
@@ -103,7 +103,7 @@ export function ScopeContents({
     ) : null;
   const filesHeading =
     band && files.length > 0 ? (
-      <h3 className={`px-2 pb-1 pt-1 ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}>Files</h3>
+      <h3 className={`px-2 pb-1 pt-1 ${t.label} font-semibold text-muted-foreground`}>Files</h3>
     ) : null;
 
   if (viewMode === "grid") {
@@ -141,7 +141,7 @@ export function ScopeContents({
           {/* Column header (sortable) */}
           <div
             data-testid="drive-list-header"
-            className={`grid items-center gap-2 border-b border-border px-2 py-1.5 ${isSharedSpace ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID} ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
+            className={`grid items-center gap-2 border-b border-border px-2 py-1.5 ${isSharedSpace ? SHARED_LIST_GRID : spaces ? SPACES_LIST_GRID : LIST_GRID} ${t.label} font-semibold text-muted-foreground`}
           >
             <SortHeader label="Name" active={sort.key === "name"} dir={sort.dir} onClick={() => onToggleSort("name")} testid="drive-sort-name" />
             {isSharedSpace && (

@@ -320,7 +320,7 @@ export function Rail({
               {/* Alumni get one flat list, no section header. */}
               <div className={cn('shrink-0', hasAlumniView && 'hidden')}>
                 {singleArea ? (
-                  <p className="flex h-9 items-center pl-[13px] text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="flex h-9 items-center pl-[13px] text-xs font-semibold text-muted-foreground">
                     {activeArea.label}
                   </p>
                 ) : (

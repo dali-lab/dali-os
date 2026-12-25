@@ -8,7 +8,7 @@ export function DinoLeaderboard({ board }: { board: LeaderboardState }) {
 
   return (
     <aside aria-label="High scores" className="flex w-full shrink-0 flex-col gap-2 md:w-56">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">High scores</p>
+      <p className="text-xs font-semibold text-muted-foreground">High scores</p>
       {shown.length === 0 ? (
         <p className="text-sm text-muted-foreground">No scores yet. Set the first one.</p>
       ) : (

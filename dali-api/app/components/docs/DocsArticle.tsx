@@ -73,7 +73,7 @@ export function DocsArticle({
               if (isChangeLabel(label)) {
                 return (
                   <h3
-                    className={`mt-5 mb-2 text-xs font-bold uppercase tracking-[0.08em] ${label === "Added" ? "text-os-green" : "text-muted-foreground"}`}
+                    className={`mt-5 mb-2 text-sm font-semibold ${label === "Added" ? "text-os-green" : "text-foreground"}`}
                   >
                     {children}
                   </h3>
@@ -150,7 +150,7 @@ export function DocsArticle({
             thead: (props) => <thead className="bg-card" {...props} />,
             th: (props) => (
               <th
-                className="whitespace-nowrap px-3.5 py-2 text-xs font-bold uppercase tracking-[0.08em] text-os-muted"
+                className="whitespace-nowrap px-3.5 py-2 text-xs font-semibold text-os-muted"
                 {...props}
               />
             ),

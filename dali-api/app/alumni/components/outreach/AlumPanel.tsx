@@ -88,7 +88,7 @@ function AlumPanelBody({ id }: { id: string }) {
             {(initiative.archived || role?.archived) && <ArchivedTag />}
           </p>
         )}
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Alum</p>
+        <p className="text-xs font-semibold text-muted-foreground">Alum</p>
         <h3 className="text-lg font-semibold text-foreground">
           {alum?.name ?? task.title}
           {alum?.classYear && <span className="ml-2 text-sm font-normal text-muted-foreground">{classYearLabel(alum.classYear)}</span>}

@@ -129,7 +129,7 @@ export default function ProjectShowcase() {
         <section className="flex flex-col gap-4 rounded-os-card bg-popover p-6 border border-border">
           {showcase.teamMembers.length > 0 && (
             <div className="flex flex-col gap-1">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Team</h2>
+              <h2 className="text-base font-semibold text-foreground">Team</h2>
               <p className="text-sm text-foreground">{showcase.teamMembers.join(", ")}</p>
             </div>
           )}

@@ -8,7 +8,7 @@ import type { Journey, JourneyModule } from "~/journeys/lib/types";
 import { StatusChip } from "./StatusChip";
 
 export function SectionLabel({ children }: { children: ReactNode }) {
-  return <h3 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-os-muted">{children}</h3>;
+  return <h3 className="px-2 pb-1 text-sm font-semibold text-foreground">{children}</h3>;
 }
 
 export function ItemRow({

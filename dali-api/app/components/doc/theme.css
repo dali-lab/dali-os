@@ -1014,7 +1014,7 @@ html.dark .dali-find-match--current {
 .dali-cmp-title { font-weight: 700; font-size: 1.1em; }
 .dali-cmp-sub { font-size: 0.875em; opacity: 0.7; margin: 0; }
 .dali-cmp-meta { font-size: 0.8em; opacity: 0.65; white-space: nowrap; }
-.dali-cmp-eyebrow { font-size: 0.72em; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.65; }
+.dali-cmp-eyebrow { font-size: 0.72em; font-weight: 700; opacity: 0.65; }
 
 .dali-cmp-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
 .dali-cmp-panel { background: color-mix(in srgb, var(--cmp-tone) 12%, transparent); border-radius: 14px; padding: 16px; }
@@ -1840,7 +1840,7 @@ a.dali-cmp-coll__tile:focus-visible { outline: none; box-shadow: 0 0 0 2px color
 .dali-cmp-coll__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .dali-cmp-coll__name { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .dali-cmp-coll__desc { font-size: 0.85em; opacity: 0.7; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.dali-cmp-coll__cat { margin-top: 4px; font-size: 0.72em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.45; }
+.dali-cmp-coll__cat { margin-top: 4px; font-size: 0.72em; font-weight: 600; opacity: 0.45; }
 /* editor */
 .dali-cmp-coll__headedit { display: flex; align-items: center; gap: 8px; padding-right: 170px; }
 .dali-cmp-coll__chevbtn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
@@ -1909,7 +1909,7 @@ a.dali-cmp-coll__tile:focus-visible { outline: none; box-shadow: 0 0 0 2px color
 .dali-cmp-stat__grip { position: absolute; left: 8px; bottom: 8px; opacity: 0; pointer-events: none; transition: opacity 0.16s ease-out; }
 .dali-cmp-stat--edit:hover .dali-cmp-stat__grip, .dali-cmp-stat--edit:focus-within .dali-cmp-stat__grip, .dali-cmp-stat--selected .dali-cmp-stat__grip { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .dali-cmp-links-edit .dali-cmp-row__grip, .dali-cmp-coll__grip, .dali-cmp-stat__grip { opacity: 0.8; pointer-events: auto; } }
-.dali-cmp-feature-edit__field.dali-cmp-eyebrow { font-size: 0.72em; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.65; line-height: inherit; }
+.dali-cmp-feature-edit__field.dali-cmp-eyebrow { font-size: 0.72em; font-weight: 700; opacity: 0.65; line-height: inherit; }
 .dali-cmp-feature-edit__field.dali-cmp-feature__title { font-size: 1.7em; font-weight: 800; line-height: 1.15; }
 .dali-cmp-feature-edit__field.dali-cmp-sub { font-size: 0.875em; opacity: 0.7; }
 .dali-cmp-chip--edit { position: relative; }

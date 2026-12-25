@@ -289,7 +289,7 @@ export function AddMemberFlow({
                 <div className="flex flex-col gap-2">
                   {selected.onBoard ? (
                     <section>
-                      <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+                      <h4 className="text-sm font-semibold text-foreground mb-1.5">
                         Staff on a project
                       </h4>
                       {availableProjects.length === 0 ? (
@@ -343,7 +343,7 @@ export function AddMemberFlow({
                 // External-mentor sub-form.
                 <section className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                    <h4 className="text-sm font-semibold text-foreground">
                       Add as external mentor
                     </h4>
                     <button

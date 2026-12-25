@@ -25,7 +25,7 @@ export function SideCards({
   return (
     <aside className="flex flex-col gap-4">
       <div className={card} data-meeting-notes>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Core meeting notes</h3>
+        <h3 className="text-sm font-semibold text-foreground">Core meeting notes</h3>
         {notes.length === 0 ? (
           <p className="text-sm text-muted-foreground">No Core meeting notes this week.</p>
         ) : (
@@ -45,7 +45,7 @@ export function SideCards({
         )}
       </div>
       <div className={card}>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Next up</h3>
+        <h3 className="text-sm font-semibold text-foreground">Next up</h3>
         {next.length === 0 && <p className="text-sm text-os-muted">This is the last week.</p>}
         {next.map((w) => {
           const ms = itemsFor(items, w, "Milestone");
@@ -73,7 +73,7 @@ export function SideCards({
         })}
       </div>
       <div className={card} data-last-term>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-sm font-semibold text-foreground">
           Same week last term{page.previousTerm ? ` · ${page.previousTerm.label}` : ""}
         </h3>
         {!page.previousTerm && <p className="text-sm text-muted-foreground">No earlier term.</p>}

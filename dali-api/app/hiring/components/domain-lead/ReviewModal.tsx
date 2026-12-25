@@ -68,7 +68,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
             <>
               {review.overallRecommendation && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                  <h3 className="text-sm font-semibold text-foreground mb-2">
                     Recommendation
                   </h3>
                   <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
@@ -76,7 +76,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
               )}
               {scoreEntries.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                  <h3 className="text-sm font-semibold text-foreground mb-2">
                     Scores
                   </h3>
                   <div className="space-y-2">
@@ -106,7 +106,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
               )}
               {review.feedback && review.feedback.trim() !== "" && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                  <h3 className="text-sm font-semibold text-foreground mb-2">
                     Feedback
                   </h3>
                   <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded-lg p-3">
@@ -116,7 +116,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
               )}
               {review.rejectionRationale && review.rejectionRationale.trim() !== "" && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                  <h3 className="text-sm font-semibold text-foreground mb-2">
                     Rejection rationale
                   </h3>
                   <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded-lg p-3">

@@ -1371,7 +1371,7 @@ export function ParticipantAvailabilityList({
   const group = (label: string, members: UserOption[], free: boolean) =>
     members.length === 0 ? null : (
       <div>
-        <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 text-[10px] font-semibold text-muted-foreground">
           {label} · {members.length}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1383,7 +1383,7 @@ export function ParticipantAvailabilityList({
   const unknownGroup =
     unknown.length === 0 ? null : (
       <div>
-        <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 text-[10px] font-semibold text-muted-foreground">
           No calendar · {unknown.length}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

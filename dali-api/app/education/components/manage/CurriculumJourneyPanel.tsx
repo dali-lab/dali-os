@@ -159,7 +159,7 @@ function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
         </div>
       </div>
 
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <p className="text-xs font-semibold text-muted-foreground">
         {domain === ALL_DOMAINS ? count : `${count} in ${domain}`}
       </p>
 

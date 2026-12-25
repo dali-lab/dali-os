@@ -19,7 +19,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
   if (count === 0) return null;
   return (
     <section className="flex flex-col gap-1" aria-label={title}>
-      <h3 className="px-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      <h3 className="px-2 text-sm font-semibold text-foreground">
         {title} · {count}
       </h3>
       {children}

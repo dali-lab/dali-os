@@ -309,7 +309,7 @@ export function DocCommentsRail({
         <div className="pb-4">
           <div className="flex items-center gap-2 py-2">
             <div className="flex-1 border-t border-border" />
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">General</span>
+            <span className="text-xs font-semibold text-muted-foreground">General</span>
             <div className="flex-1 border-t border-border" />
           </div>
           <div className="flex flex-col gap-2">

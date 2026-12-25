@@ -151,7 +151,7 @@ export function TemplateGroup({
   return (
     <div className="flex flex-col gap-1">
       {label && (
-        <p className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="px-2 text-xs font-semibold text-muted-foreground">
           {label}
         </p>
       )}

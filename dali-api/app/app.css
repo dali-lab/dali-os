@@ -1657,8 +1657,6 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-
   border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.24px;
-  text-transform: uppercase;
 }
 .os-type-badge--epic {
   background: var(--os-epic-fill);
@@ -1743,11 +1741,9 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-
   margin-top: 20px;
 }
 .os-section-header {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--color-os-fg);
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
   margin-bottom: 14px;
 }
 /* The design dims the page behind a dialog — enough that the modal reads as

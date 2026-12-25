@@ -65,7 +65,7 @@ export function SectionNavDesktop({
   return (
     <aside className="hidden lg:block">
       <div className="sticky top-24 space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 px-2">
+        <p className="text-xs font-semibold text-muted-foreground mb-2 px-2">
           Sections
         </p>
         {sections.map(s => {

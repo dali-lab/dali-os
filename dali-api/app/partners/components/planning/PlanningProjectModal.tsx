@@ -100,7 +100,7 @@ export function PlanningProjectPanel({ project, info, coreMembers, domains, curr
         )}
 
         <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             {last ? "Last term" : "Upcoming terms"}
           </h3>
           {info.plannedTerms.map((t) => {
@@ -166,7 +166,7 @@ function MaintenanceSection({
   const fee = maintenance.feeCents != null ? `$${centsToDollars(maintenance.feeCents)} a term` : "No fee set";
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Maintenance</h3>
+      <h3 className="text-sm font-semibold text-foreground">Maintenance</h3>
       <div className="grid grid-cols-[minmax(70px,100px)_minmax(0,1fr)] items-center gap-3 rounded-os-card bg-muted/40 p-3">
         <span className="text-xs text-muted-foreground">Plan</span>
         {canEdit ? (

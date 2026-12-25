@@ -62,7 +62,7 @@ export const WELL_ROW_CLASS =
   "flex items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border";
 
 // A stacked field: caption above control. The caption itself wears
-// `.os-field-label`, the design's 11px uppercase cap, so this only owns the
+// `.os-field-label`, so this only owns the
 // column — and `os-form` on the enclosing form dresses the control.
 export const FIELD_COL = "flex flex-col gap-2";
 

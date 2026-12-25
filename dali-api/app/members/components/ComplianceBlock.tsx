@@ -86,7 +86,7 @@ export function ComplianceBlock({
       )}
 
       <div className="flex flex-col gap-1.5">
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <FileSignature className="size-icon-sm" aria-hidden />
           Agreements signed
         </p>
@@ -137,7 +137,7 @@ export function ComplianceBlock({
 
       {staffingForms.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <UserCheck className="size-icon-sm" aria-hidden />
             Staffing forms
           </p>

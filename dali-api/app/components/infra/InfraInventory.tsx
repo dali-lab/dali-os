@@ -1,3 +1,4 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Moon, OctagonAlert } from "lucide-react";
 import type { FlyListView, InfraRow, NeonDatabaseView, RowState } from "~/lib/infra/infra-view";
@@ -135,21 +136,12 @@ function Database({ db, stale }: { db: NeonDatabaseView; stale: boolean }) {
   );
 }
 
-function SectionHead({ title, detail }: { title: string; detail: string | null }) {
-  return (
-    <div className="flex items-baseline gap-2.5 px-1">
-      <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{title}</h2>
-      {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
-    </div>
-  );
-}
-
 export function InfraInventory({ fly, databases, flyStale }: { fly: FlyListView | null; databases: NeonDatabaseView[]; flyStale: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       {fly && fly.rows.length > 0 && (
         <section aria-label="Apps on Fly" className="flex flex-col gap-2">
-          <SectionHead title="Apps on Fly" detail={[fly.org ? `${fly.org} org` : null, plural(fly.total, "app", "apps")].filter(Boolean).join(" · ")} />
+          <SectionHeading title="Apps on Fly" hint={[fly.org ? `${fly.org} org` : null, plural(fly.total, "app", "apps")].filter(Boolean).join(" · ")} className="px-1" />
           <ul className="divide-y divide-border overflow-hidden rounded-os-card bg-card border border-border">
             {fly.rows.map((r) => (
               <Row key={r.key} row={r} stale={flyStale} />
@@ -159,7 +151,7 @@ export function InfraInventory({ fly, databases, flyStale }: { fly: FlyListView 
       )}
       {databases.length > 0 && (
         <section aria-label="Databases on Neon" className="flex flex-col gap-2">
-          <SectionHead title="Databases on Neon" detail={plural(databases.length, "database", "databases")} />
+          <SectionHeading title="Databases on Neon" hint={plural(databases.length, "database", "databases")} className="px-1" />
           <ul className="flex flex-col gap-3">
             {databases.map((db) => (
               <Database key={db.id} db={db} stale={flyStale} />

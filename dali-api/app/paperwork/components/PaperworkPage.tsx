@@ -1,3 +1,4 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { PageTitle } from "~/components/PageTitle";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ReactNode } from "react";
@@ -45,13 +46,10 @@ const STATUS: Record<PaperworkStatus, { label: string; tone: StatusMeaning }> = 
 };
 
 function Section({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
-  const { sectionShell, sectionTitle } = useOsChrome();
+  const { sectionShell } = useOsChrome();
   return (
     <section className={sectionShell} aria-label={title}>
-      <div className="flex items-baseline gap-2">
-        <h2 className={sectionTitle}>{title}</h2>
-        {meta && <span className="text-sm text-os-muted">{meta}</span>}
-      </div>
+      <SectionHeading title={title} hint={meta} />
       {children}
     </section>
   );

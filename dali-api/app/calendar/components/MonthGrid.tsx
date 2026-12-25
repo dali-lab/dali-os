@@ -75,7 +75,7 @@ export function MonthGrid({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid grid-cols-7">
         {WEEKDAY_LABELS.map((w) => (
-          <div key={w} className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div key={w} className="px-2 py-1.5 text-[11px] font-semibold text-muted-foreground">
             {w}
           </div>
         ))}
@@ -129,7 +129,7 @@ export function MonthGrid({
                     content={periodStart ? "First day of this pay period" : "Last day of this pay period"}
                     placement="bottom"
                   >
-                    <span className="rounded-full bg-os-accent-ink/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide leading-none text-os-accent-ink">
+                    <span className="rounded-full bg-os-accent-ink/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-os-accent-ink">
                       {periodStart ? "Pay starts" : "Pay ends"}
                     </span>
                   </Tooltip>
