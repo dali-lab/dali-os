@@ -1,3 +1,4 @@
+import { Spinner } from "~/components/ui/Spinner";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { HtmlPreviewContext } from "~/components/slides/deck/html-preview";
 
@@ -23,7 +24,7 @@ export interface SlidesEditorProps {
 const SlidesEditorImpl = lazy(() => import("./SlidesEditorImpl"));
 
 function Loading() {
-  return <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground">Loading deck…</div>;
+  return <div className="flex min-h-0 flex-1 items-center justify-center"><Spinner label="Loading the deck" size="lg" /></div>;
 }
 
 /** The collaborative deck editor. Client only: BlockNote and the collab provider load after hydration. */

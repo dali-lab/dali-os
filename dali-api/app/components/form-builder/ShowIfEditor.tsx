@@ -247,7 +247,7 @@ function ConditionRow({
                     {chosen.length > 0
                       ? chosen.map((o) => o.label).join(', ')
                       : source?.type === 'reference' && pickOptions.length === 0
-                        ? 'Loading…'
+                        ? 'Getting answers'
                         : 'Pick answers…'}
                   </span>
                   <ChevronDown className="size-icon-sm shrink-0 text-muted-foreground" />

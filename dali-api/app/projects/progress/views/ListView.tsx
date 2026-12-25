@@ -160,7 +160,6 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   );
   const lookups = useMemo(() => buildListLookups(options, sprints, alumNames), [options, sprints, alumNames]);
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
-  const columns = visibleListColumns(boardKind, display);
   const { scope: scopeByDue } = useDueFilter();
   const sprintStart = sprint.all ? null : (sprint.selected?.startsOn ?? null);
   const rows = useMemo(
@@ -179,6 +178,9 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
       ),
     [tasks, sprintStart, display.showDone, boardKind, sort, lookups, scopeByDue],
   );
+
+  const anyMoved = rows.some((t) => carryLabel(t, t.sprintStartsOn, sprints));
+  const columns = visibleListColumns(boardKind, display).filter((c) => c !== "moved" || anyMoved);
 
   const { clear: clearFilters } = useBoardFilters();
   const boardHasTasks = allTasks.length > 0;
@@ -248,7 +250,6 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                   key={t.id}
                   data-attention={reason || undefined}
                   data-selected={isSelected || undefined}
-                  className={cn(reason && "[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-os-amber)_55%,transparent)]")}
                 >
                   {canEdit && (
                     <td data-check className="w-10">

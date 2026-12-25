@@ -134,7 +134,7 @@ export function MentorNoteView({
               return (
                 <Tooltip
                   key={v}
-                  content="Read only — only the mentor or Core can set the vibe."
+                  content="Only the mentor or Core can set the rating."
                   variant="rich"
                 >
                   {/* Disabled buttons don't fire hover events; span captures them. */}
@@ -206,7 +206,7 @@ export function MentorNoteView({
         </p>
         <p className={cn(bodyText, "inline-flex items-center gap-1")}>
           Author: {fullName(data.mentor)}
-          <InfoTip content="Mentor notes are visible to all lab mentors and Core members — not to the mentee. Only the author or Core can edit a note." />
+          <InfoTip content="Mentor notes are visible to all lab mentors and Core members, not to the mentee. Only the author or Core can edit a note." />
         </p>
       </header>
 

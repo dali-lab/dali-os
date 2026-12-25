@@ -1,3 +1,4 @@
+import { Spinner } from "~/components/ui/Spinner";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import "@blocknote/shadcn/style.css";
 import "~/components/doc/theme.css";
@@ -595,7 +596,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
     return (
       <>
         {pageBar}
-        <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-muted-foreground">Loading deck…</div>
+        <div className="flex min-h-0 flex-1 items-center justify-center"><Spinner label="Loading the deck" size="lg" /></div>
       </>
     );
   }

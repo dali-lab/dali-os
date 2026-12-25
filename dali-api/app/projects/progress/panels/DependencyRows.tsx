@@ -51,7 +51,7 @@ export function DependencyRows({
         {disabled || options.length === 0 ? (
           <PanelFact>{names}</PanelFact>
         ) : (
-          <div className="min-w-0 touch:flex-1">
+          <div className="min-w-0 flex-1">
             <MultiSelect
               ariaLabel="Blocked by"
               values={dependsOn}

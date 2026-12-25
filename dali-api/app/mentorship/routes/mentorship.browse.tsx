@@ -436,7 +436,7 @@ export default function MentorshipBrowse() {
         sentInEnv: boolean;
       };
       if (!d.sentInEnv) {
-        toast("Slack DMs are prod-only — nothing was sent in this environment.", {
+        toast("Slack messages only go out in production. Nothing was sent in this environment.", {
           variant: "info",
         });
       } else if (d.skippedNoSlack.length) {

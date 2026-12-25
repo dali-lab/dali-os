@@ -73,7 +73,7 @@ describe("FormTracker line", () => {
     const el = await mount({ expected: 71, responded: 58 });
     expect(el.textContent).toContain("58 of 71 expected people responded");
     expect(el.textContent).toContain("13 not responded");
-    expect(el.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("58");
+    expect(Number(el.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow"))).toBeCloseTo((58 / 71) * 100);
   });
 
   it("shows a full bar and no link once everyone has responded", async () => {

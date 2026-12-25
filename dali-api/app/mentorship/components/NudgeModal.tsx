@@ -63,7 +63,7 @@ export function NudgeModal({
       const data = (await res.json()) as NudgeResult;
       if (!data.sentInEnv) {
         toast(
-          "Slack DMs are prod-only — nothing was sent in this environment.",
+          "Slack messages only go out in production. Nothing was sent in this environment.",
           { variant: "info" },
         );
       } else {
@@ -123,7 +123,7 @@ export function NudgeModal({
           </span>
           {recipients.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Everyone in this view is caught up — no one to message.
+              Everyone in this view is caught up. There is no one to message.
             </p>
           ) : (
             <ul className="max-h-48 overflow-y-auto flex flex-col gap-0.5 rounded-os-item border border-border p-2">

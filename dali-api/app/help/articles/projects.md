@@ -20,7 +20,7 @@ The **Website** filter is about the public showcase card, with values like Live,
 
 ## Start a project
 
-Only Core can create projects. Click **New project** on the hub, then fill in a name, an optional description, a status, a start term and a partner. If your lab has project templates, pick one under **Start from template** to begin with its epics and structure. Pick **Blank project** to start empty. Click **Create** to open the new page.
+Only Core can create projects. Click **New project** on the hub, then fill in a name, an optional description, a status, a start term and a partner. If your lab has project templates, pick one under **Template** to begin with its epics and structure. Pick **Blank project** to start empty. Click **Create** to open the new page.
 
 ## The project page
 

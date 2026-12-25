@@ -305,7 +305,7 @@ export function CheckInBanner({
   if (needLook > 0) counts.push(`${needLook} need a look`);
 
   return (
-    <div data-testid="check-in" className="flex flex-col gap-2 rounded-os-item bg-card p-3 text-sm">
+    <div data-testid="check-in" className="flex flex-col gap-2 rounded-os-card border border-border bg-card p-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-bold text-foreground">
           {wrapUp ? `Sprint ${wrapUp.previous.number} wrapped up` : "Needs a look"}

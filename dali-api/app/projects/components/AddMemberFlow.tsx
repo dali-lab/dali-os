@@ -315,7 +315,7 @@ export function AddMemberFlow({
                   ) : (
                     <section className="flex flex-col gap-2">
                       <p className="text-xs text-muted-foreground">
-                        {selected.name} hasn&apos;t bid this cycle. Add them to the board — they land
+                        {selected.name} hasn&apos;t bid this cycle. Add them to the board and they land
                         in Unassigned, ready to staff onto a project.
                       </p>
                       <Button variant="primary" type="button"
