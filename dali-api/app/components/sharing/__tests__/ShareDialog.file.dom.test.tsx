@@ -167,7 +167,7 @@ describe("ShareDialog file mode", () => {
     await mount();
     confirm.mockResolvedValueOnce(false);
     await click(byLabel("Remove Ada Lovelace"));
-    expect(confirm.mock.calls[0][0].title).toBe("Remove Ada Lovelace?");
+    expect(confirm.mock.calls[0][0]).toMatchObject({ title: "Remove Ada Lovelace?", tone: "destructive" });
     expect(requests.some((r) => r.body.intent === "share-remove")).toBe(false);
     confirm.mockResolvedValueOnce(true);
     await click(byLabel("Remove Ada Lovelace"));

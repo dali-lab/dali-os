@@ -384,6 +384,7 @@ function RoomCard({
         title: `Archive ${room.name}?`,
         description: "It stops taking new bookings. Existing bookings and its history stay.",
         confirmLabel: "Archive",
+        tone: "destructive",
       });
       if (!ok) return;
     }

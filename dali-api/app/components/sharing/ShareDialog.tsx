@@ -575,6 +575,7 @@ export function ShareDialog({
                         title: `Remove ${s.label}?`,
                         description: `They lose the access this ${noun} gave them. You can add them again.`,
                         confirmLabel: "Remove",
+                        tone: "destructive",
                       });
                       if (ok) void run({ intent: "share-remove", shareId: s.id }, refresh);
                     }}
