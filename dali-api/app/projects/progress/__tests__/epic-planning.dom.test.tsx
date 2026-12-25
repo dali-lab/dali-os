@@ -111,7 +111,7 @@ async function enter(input: HTMLInputElement, value: string) {
 }
 
 async function openRowMenu(id: string) {
-  await click(q(`[data-label="${id}"] [aria-label="More"]`));
+  await click(q(`[data-label="${id}"] [aria-label^="Actions for"]`));
 }
 
 const posts = (calls: { url: string; method: string; body: unknown }[]) => calls.filter((c) => c.method !== "GET");

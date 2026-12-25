@@ -46,7 +46,7 @@ function CarryoverMenu() {
   if (!show) return null;
   return (
     <>
-      <Menu ariaLabel="More timeline actions" align="right" trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+      <Menu ariaLabel="Actions for the timeline" align="right" trigger={<IconButton label="Actions for the timeline" icon={MoreHorizontal} />}>
         <MenuItem onSelect={() => setOpen(true)}>Bring over unfinished epics</MenuItem>
       </Menu>
       <CarryoverDialog projectId={projectId} open={open} onClose={() => setOpen(false)} />

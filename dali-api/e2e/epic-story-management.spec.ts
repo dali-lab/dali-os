@@ -46,7 +46,7 @@ function labelRow(page: Page, title: string) {
 async function rowMenu(page: Page, title: string) {
   const row = labelRow(page, title);
   await row.hover();
-  await row.getByRole('button', { name: 'More' }).click();
+  await row.getByRole('button', { name: /^Actions for/ }).click();
   await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
 }
 
