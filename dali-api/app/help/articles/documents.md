@@ -13,7 +13,7 @@ If you only have view access, you read the same page but can't edit. Who can ope
 
 ## Write with blocks
 
-Click the title to rename the document, or click its name in the breadcrumb at the top. Above the title you can add an icon and a cover image. Core members can also add tags to project and General documents.
+Click the title to rename the document, or click its name in the breadcrumb at the top. Under the title are **Add icon** and **Add cover**. Core members can also add tags to project and General documents.
 
 Type `/` on an empty line to open the slash menu, then keep typing to filter it. It offers headings, bullet, numbered and check lists, quotes, code, dividers, toggle lists, tables, images, files, videos, callouts, bookmarks, a page break and two or three column layouts. At the end of the menu are components: quick links, pinned cards, a timeline, a resource list, stats, a bar chart, a gallery, a feature, a collection, a spacer and custom code. Press Enter to insert the one you highlighted.
 
@@ -67,10 +67,11 @@ Choosing **Backlog** hides the sprint and the due date. Once added, the task sho
 The three-dot menu on a document has:
 
 - **Copy link**, and **Rename** (if you can edit).
-- **Duplicate**, **Move to…** (if you manage the document's sharing) and **Show in Drive**.
+- **Duplicate**, **Move to…** (if you manage the document's sharing) and **Show in Drive**. Decks and whiteboards have the same rows.
 - **Find and replace** and **Version history**.
 - **Page style** (if you can edit): choose the default, serif or mono font, and turn on small text, full width or nesting guides.
 - **Download** and **Import** (if you can edit).
+- Delete the document, the last row (if you manage its sharing). It goes to Trash, and you can undo it straight away.
 - **Turn into** (if you can edit): make the document a template, or a notebook where that's possible. A template has **Unmark as template** instead.
 
 The bottom of the menu shows the word count and when the document was last edited.

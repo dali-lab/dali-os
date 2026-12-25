@@ -89,7 +89,7 @@ async function mount(chrome: "pageBar" | "panel" | "inline", extra: Record<strin
   });
 }
 
-const actions = () => [...container.querySelectorAll<HTMLElement>("[data-testid=actions] button")].map((b) => b.getAttribute("aria-label"));
+const actions = () => [...container.querySelectorAll<HTMLElement>("[data-testid=actions] button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
 const openMenu = () =>
   act(async () => {
     container.querySelector<HTMLElement>("[aria-label='More actions']")!.click();
@@ -132,11 +132,12 @@ describe.each(["pageBar", "panel"] as const)("DocumentEditor in the %s", (chrome
       "Move to…",
       "Show in Drive",
       "Find and replace",
-      "Version history",
       "Page style",
-      "Download",
-      "Import",
       "Turn into",
+      "Version history",
+      "Import",
+      "Download",
+      "Delete document",
     ]);
     expect(items().find((l) => l?.startsWith("Find"))).toContain(FIND_SHORTCUT);
     expect(document.body.querySelector("[role='menu']")!.lastElementChild!.textContent).toMatch(/^0 words/);

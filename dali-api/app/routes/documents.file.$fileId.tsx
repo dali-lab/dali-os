@@ -1,4 +1,5 @@
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { ItemMenu } from "~/components/drive/ItemMenu";
 import { formatDateTime } from "~/lib/display";
 import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
@@ -174,6 +175,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     fileId: file.id,
     driveCrumbs,
     projectId: file.projectId ?? null,
+    workspaceType: file.projectId ? "Project" : (file.workspaceType ?? "Lab"),
+    workspaceId: file.projectId ?? file.workspaceId,
     projectName: file.project?.name ?? null,
     projectIconEmoji: file.project?.iconEmoji ?? null,
     title: file.title,
@@ -192,6 +195,8 @@ export default function FilePage() {
   const {
     fileId,
     projectId,
+    workspaceType,
+    workspaceId,
     title,
     tags,
     allTags,
@@ -261,7 +266,7 @@ export default function FilePage() {
       {selected && (
         <PageBarPortal slot="status">
           <span className="text-sm text-os-muted">
-            {selected.label.toLowerCase()} · {formatBytes(selected.sizeBytes)}
+            {`${selected.label}, ${formatBytes(selected.sizeBytes)}`}
           </span>
         </PageBarPortal>
       )}
@@ -276,6 +281,7 @@ export default function FilePage() {
           )}
         </PageBarPortal>
       )}
+      <ItemMenu item={{ id: fileId, title, type: "file", workspaceType, workspaceId }} noun="file" canManage={canEdit} />
       {canShare && (
         <ShareDialog
           target={{ kind: "file", id: fileId, title }}
@@ -291,7 +297,7 @@ export default function FilePage() {
               {
                 group: "contents",
                 key: "upload-version",
-                label: uploading ? "Uploading…" : "Upload new version",
+                label: "Upload new version",
                 icon: Upload,
                 disabled: uploading,
                 onSelect: () => fileInputRef.current?.click(),

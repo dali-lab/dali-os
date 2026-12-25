@@ -13,7 +13,7 @@ import {
   CaptureUpdateAction,
 } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
-import { Trash2, Maximize2, Minimize2, Workflow, Frame, Wand2, FolderSearch } from "lucide-react";
+import { Trash2, Maximize2, Minimize2, Workflow, Frame, Wand2, } from "lucide-react";
 import { PageBarPortal, PageBarTitle, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
@@ -22,7 +22,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { MeetingStrip } from "~/components/meeting/MeetingStrip";
 import { meetingPlaceLabel, meetingSubtitle } from "~/components/meeting/meeting-strip-model";
 import { useDialog } from "~/components/ui/dialog";
-import { revealInDriveHref } from "~/drive/lib/drive-crumbs";
+import { ItemMenu } from "~/components/drive/ItemMenu";
 import { acquireCollabDoc, releaseCollabDoc, nameToHexColor } from "~/components/doc/collab-doc";
 import { whiteboardRoomName } from "~/collab/roomName";
 import { bindExcalidrawToYjs, type WhiteboardBinding } from "./whiteboard-yjs";
@@ -170,6 +170,12 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
         </Tooltip>
         {canManageAccess && <PageBarShareButton onClick={() => setShareOpen(true)} />}
       </PageBarPortal>
+      <ItemMenu
+        item={{ id: pageId, title, type: "doc", workspaceType, workspaceId: props.workspaceId }}
+        noun="whiteboard"
+        canManage={canManageAccess}
+        copyKind="Whiteboard"
+      />
       {canManageAccess && (
         <ShareDialog
           page={{ id: pageId, title, workspaceType }}
@@ -245,12 +251,6 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
             onSelect={() => api?.setActiveTool({ type: "laser" })}
           >
             Laser pointer
-          </MainMenu.Item>
-          <MainMenu.Item
-            icon={<FolderSearch className="size-icon" />}
-            onSelect={() => window.location.assign(revealInDriveHref(pageId))}
-          >
-            Show in Drive
           </MainMenu.Item>
           <MainMenu.Separator />
           <MainMenu.DefaultItems.SaveAsImage />

@@ -13,6 +13,7 @@ export interface WhiteboardEditorProps {
   photoUrl: string | null;
   canManageAccess: boolean;
   workspaceType: string;
+  workspaceId?: string | null;
   meeting?: {
     id: string;
     title: string;

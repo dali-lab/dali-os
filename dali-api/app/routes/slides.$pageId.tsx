@@ -90,6 +90,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     canModerateComments: await isCore(userId, request),
     canManageAccess,
     workspaceType: full.workspaceType,
+    workspaceId: full.workspaceId,
     unknownVersion: !known,
     collab,
     deck: toRenderDeck(read),
@@ -97,7 +98,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function SlideDeckPage({ loaderData }: Route.ComponentProps) {
-  const { collab, deck, title, iconEmoji, pageId, canManageAccess, workspaceType, unknownVersion, viewerId, canEdit, canComment, canModerateComments, link } = loaderData;
+  const { collab, deck, title, iconEmoji, pageId, canManageAccess, workspaceType, workspaceId, unknownVersion, viewerId, canEdit, canComment, canModerateComments, link } = loaderData;
   const page = collab ? (
     <SlidesEditor
       pageId={pageId}
@@ -108,6 +109,7 @@ export default function SlideDeckPage({ loaderData }: Route.ComponentProps) {
       canModerateComments={canModerateComments}
       canManageAccess={canManageAccess}
       workspaceType={workspaceType}
+      workspaceId={workspaceId}
       collab={collab}
       link={link}
       actionsSlot={

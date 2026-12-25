@@ -12,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { useNavigate, useRevalidator } from "react-router";
-import { BookOpen, Copy, Download, FileDown, FolderInput, FolderSearch, History, LayoutTemplate, Link, List, MessageSquare, MoreHorizontal, Printer, Replace, Search, Type, Upload, Users } from "lucide-react";
+import { BookOpen, Download, FileDown, History, LayoutTemplate, Link, List, MessageSquare, MoreHorizontal, Printer, Replace, Search, Type, Upload } from "lucide-react";
 import { DocEditor, appendBlocks, stripBlockIds, type DocSyncState, type TocHeading } from "~/components/doc";
 import type { DocEditorInstance } from "~/components/doc/schema/build";
 import { DocCommentsPanel, useDocThreadCount } from "~/components/doc/comments";
@@ -34,15 +34,12 @@ import { PageCover } from "./doc-chrome/PageCover";
 import { DocToc } from "./doc-chrome/DocToc";
 import { relativeTime } from "~/lib/relative-time";
 import { Menu, Tooltip } from "~/components/ui/floating";
-import { revealInDriveHref } from "~/drive/lib/drive-crumbs";
 import { useOsChrome } from "~/components/os-chrome";
-import { Spinner } from "~/components/ui/Spinner";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
-import { FolderPicker } from "~/components/drive/FolderPicker";
-import { useDriveDestinations } from "~/components/drive/use-drive-destinations";
-import { useMovePage } from "~/components/drive/use-move-page";
+import { useItemMenu } from "~/components/drive/ItemMenu";
+import { EditorBar } from "~/components/shell/EditorBar";
 import { useToast } from "~/components/ui/toast";
 import { MARKDOWN_IMPORT_ACCEPT, importMarkdownFile } from "~/lib/markdown-import-client";
 import { createNotebookRequest, notebookRequest, sendJson } from "~/components/notebooks/notebook-requests";
@@ -107,7 +104,6 @@ export function pickHistoryEditor(active: Element | null): HistoryEditor | undef
   );
 }
 
-const SYNC_LABELS = { saving: "Saving", saved: "Saved", offline: "Offline" } as const;
 
 export function DocumentEditor({
   pageId,
@@ -250,7 +246,6 @@ export function DocumentEditor({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
   const toast = useToast();
   const docProjectId = workspaceType === "Project" ? workspaceId : null;
   const taskProjects = useTaskProjects(canEdit);
@@ -259,23 +254,11 @@ export function DocumentEditor({
     () => taskBlockConfig(taskProjects, docProjectId, docOfferingId),
     [taskProjects, docProjectId, docOfferingId],
   );
-  const moveDestinations = useDriveDestinations({
-    enabled: moveOpen,
-    movingIds: [pageId],
-    onError: () => {
-      toast.error("Couldn't load destinations.");
-      setMoveOpen(false);
-    },
-  });
-  const movePage = useMovePage({
-    pageId,
-    title: initialTitle,
-    current: { type: workspaceType, id: workspaceId },
-    rows: moveDestinations.rows,
-    onMoved: () => {
-      setMoveOpen(false);
-      revalidator.revalidate();
-    },
+  const item = useItemMenu({
+    item: { id: pageId, title: initialTitle, type: "doc", workspaceType, workspaceId },
+    noun: "document",
+    canManage: canManageAccess,
+    copyKind: "FreeForm",
   });
   const [templateImportOpen, setTemplateImportOpen] = useState(false);
   // Optimistic local reflection of isTemplate — revalidator syncs server truth.
@@ -529,16 +512,6 @@ export function DocumentEditor({
     }
   }
 
-  async function duplicateDoc() {
-    const res = await fetch(`/api/pages/${pageId}/duplicate`, {
-      method: "POST",
-      credentials: "include",
-    });
-    if (!res.ok) return;
-    const { id } = (await res.json()) as { id: string };
-    navigate(`/documents/${id}`);
-  }
-
   async function convertToNotebook() {
     const title = titleRef.current?.textContent?.trim() || initialTitle;
     const created = await sendJson<{ id: string }>(
@@ -731,9 +704,7 @@ export function DocumentEditor({
   ];
   const menuItems: PageMenuItems = [
     inPanel && hasComments && { group: "overflow", key: "comments", label: commentsOpen ? "Hide comments" : "Show comments", icon: MessageSquare, onSelect: () => setCommentsOpen((o) => !o) },
-    { group: "place", key: "duplicate", label: "Duplicate", icon: Copy, onSelect: () => void duplicateDoc() },
-    canManageAccess && { group: "place", key: "move", label: "Move to…", icon: FolderInput, onSelect: () => setMoveOpen(true) },
-    { group: "place", key: "reveal", label: "Show in Drive", icon: FolderSearch, onSelect: () => window.location.assign(revealInDriveHref(pageId)) },
+    ...item.rows,
     docked && headings.length > 0 && { group: "contents", key: "contents", label: "Contents", icon: List, keywords: ["outline", "headings"], onSelect: () => setTocOpen(true) },
     {
       group: "contents",
@@ -746,7 +717,6 @@ export function DocumentEditor({
         setFindOpen(true);
       },
     },
-    collabToken && { group: "contents", key: "history", label: "Version history", icon: History, shortcut: docked ? VERSION_HISTORY_SHORTCUT : undefined, onSelect: () => setHistoryOpen(true) },
     canEdit && {
       group: "contents",
       key: "page-style",
@@ -771,32 +741,6 @@ export function DocumentEditor({
         })),
       ],
     },
-    {
-      group: "contents",
-      key: "download",
-      label: "Download",
-      icon: Download,
-      rows: [
-        ...DOWNLOAD_FORMATS.map((f) => ({ key: `download-${f.format}`, label: f.label, icon: FileDown, onSelect: () => download(f.format) })),
-        { key: "print", label: "Print or save as PDF", icon: Printer, onSelect: () => window.print() },
-      ],
-    },
-    canEdit && {
-      group: "contents",
-      key: "import",
-      label: "Import",
-      icon: Upload,
-      rows: [
-        {
-          key: "import-md",
-          label: importingMarkdown ? "Importing…" : "Markdown",
-          icon: Upload,
-          disabled: importingMarkdown,
-          onSelect: () => mdImportInputRef.current?.click(),
-        },
-        { key: "import-template", label: "Template", icon: LayoutTemplate, onSelect: () => setTemplateImportOpen(true) },
-      ],
-    },
     turnInto.length > 0 && { group: "contents", key: "turn-into", label: "Turn into", icon: Replace, rows: turnInto },
     canEdit && templateMarked && { group: "contents", key: "unmark-template", label: "Unmark as template", icon: LayoutTemplate, onSelect: () => void toggleTemplate() },
     templateMarked && meetingNoteTemplateAction?.scope === "project" && {
@@ -819,54 +763,52 @@ export function DocumentEditor({
         onSelect: () => void applyLabMeetingNoteDefault(value === "none" ? null : value),
       })),
     },
+    collabToken && { group: "contents", key: "history", label: "Version history", icon: History, shortcut: docked ? VERSION_HISTORY_SHORTCUT : undefined, onSelect: () => setHistoryOpen(true) },
+    canEdit && {
+      group: "contents",
+      key: "import",
+      label: "Import",
+      icon: Upload,
+      rows: [
+        {
+          key: "import-md",
+          label: importingMarkdown ? "Importing…" : "Markdown",
+          icon: Upload,
+          disabled: importingMarkdown,
+          onSelect: () => mdImportInputRef.current?.click(),
+        },
+        { key: "import-template", label: "Template", icon: LayoutTemplate, onSelect: () => setTemplateImportOpen(true) },
+      ],
+    },
+    {
+      group: "contents",
+      key: "download",
+      label: "Download",
+      icon: Download,
+      rows: [
+        ...DOWNLOAD_FORMATS.map((f) => ({ key: `download-${f.format}`, label: f.label, icon: FileDown, onSelect: () => download(f.format) })),
+        { key: "print", label: "Print or save as PDF", icon: Printer, onSelect: () => window.print() },
+      ],
+    },
   ];
   const menuFacts = [
     `${wordCount.toLocaleString("en-US")} ${wordCount === 1 ? "word" : "words"}`,
     ...(editedLabel ? [editedLabel] : []),
   ];
 
-  const statusNodes = (
-    <>
-      {editedLabel && (
-        <span className="shrink-0 hidden sm:inline">{editedLabel}</span>
-      )}
-      {savingTitle && <Spinner label="Saving" size="sm" />}
-      {syncState && docked && (
-        <Tooltip content={SYNC_LABELS[syncState]}>
-          <span data-testid="doc-sync-status" tabIndex={0} className="inline-flex shrink-0">
-            <SaveStatus state={syncState} compact />
-          </span>
-        </Tooltip>
-      )}
-      {syncState && !docked && (
-        <span data-testid="doc-sync-status" className="inline-flex shrink-0">
-          <SaveStatus
-            state={syncState}
-            title={
-              syncState === "offline"
-                ? "Changes are saved on this device and will sync when you reconnect."
-                : syncState === "saving"
-                  ? undefined
-                  : "All changes saved"
-            }
-          />
-        </span>
-      )}
-
-    </>
+  const statusNodes = syncState ? (
+    <span data-testid="doc-sync-status" className="inline-flex shrink-0">
+      <SaveStatus
+        state={savingTitle ? "saving" : syncState}
+        savedNote={editedLabel}
+        title={syncState === "offline" ? "Changes are saved on this device and will sync when you reconnect." : undefined}
+      />
+    </span>
+  ) : (
+    editedLabel && <span className="shrink-0 max-sm:hidden">{editedLabel}</span>
   );
 
-  const shareButton = canManageAccess && (inPageBar ? <PageBarShareButton onClick={() => setAccessOpen(true)} /> : (
-    <button
-      type="button"
-      onClick={() => setAccessOpen(true)}
-      aria-label="Share"
-      className={headerBtn()}
-    >
-      <Users className={actionIcon} />
-      <span className="hidden sm:inline">Share</span>
-    </button>
-  ));
+  const shareButton = canManageAccess && <PageBarShareButton onClick={() => setAccessOpen(true)} />;
 
   const commentsToggle = hasComments && (
     <Tooltip content={commentsOpen ? "Hide comments" : "Show comments"}>
@@ -884,19 +826,16 @@ export function DocumentEditor({
 
   const topBar = inPageBar ? (
     <>
-      <PageBarPortal slot="status">
-        <div className="flex items-center gap-1 text-sm text-os-muted">{statusNodes}</div>
-      </PageBarPortal>
       <PageBarPortal slot="presence">
         <PresenceBar />
       </PageBarPortal>
-      <PageBarPortal slot="actions">
+      <EditorBar save={savingTitle ? "saving" : (syncState ?? undefined)} savedNote={editedLabel}>
         <div ref={topBarRef} className="flex items-center gap-1 text-sm text-os-muted">
           {commentsToggle}
           {topBarActions}
           {shareButton}
         </div>
-      </PageBarPortal>
+      </EditorBar>
     </>
   ) : inPanel ? (
     <div ref={topBarRef} className="flex items-center justify-end gap-1 text-sm text-muted-foreground">
@@ -993,11 +932,6 @@ export function DocumentEditor({
           </div>
         )}
 
-        {/* Cover lives at the top edge of the canvas, full-bleed.
-            FIX 6: Only render PageCover here when a cover IS set (so it shows
-            the image + change/remove controls). When no cover, the hover-reveal
-            row below owns the "Add cover" affordance — rendering PageCover here
-            with no cover would produce a second "Add cover" button. */}
         {coverImageUrl && (
           <PageCover
             coverImageUrl={coverImageUrl}
@@ -1009,37 +943,15 @@ export function DocumentEditor({
         {/* Chosen, not layered: cn doesn't resolve conflicting utilities, so
             an override would lose to the sm: padding by stylesheet order.
             A flat meeting note starts at the canvas edge with a short top. */}
-        <div className={inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : "px-4 sm:px-7 pt-12 pb-6"}>
-          {/* Hover-reveal row: icon · Add icon · Add cover · Add tag
-              The header/title block's left padding matches the .bn-editor
+        <div
+          className={
+            inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : cn("px-4 pb-6 pt-12 sm:px-7", !typo.fullWidth && "mx-auto max-w-reading")
+          }
+        >
+          {/* The title block's left padding matches the .bn-editor
               drag-handle gutter (54px in BlockNote's core CSS, 28px in the
               side panel) so title and body text share a left edge. */}
           <div className={cn("group/header relative mb-1 pl-3", inPanel ? "sm:pl-[28px]" : "sm:pl-[54px]")}>
-            {/* FIX 6: One source of truth for the icon + cover affordances.
-                - When icon IS set: show it always (not in the hover row).
-                - When icon is NOT set: show "Add icon" only in the hover row.
-                - When cover is NOT set: show "Add cover" only in the hover row.
-                The hover-reveal row is always reserved (h-6) so the title does
-                not shift when hovering; items appear with opacity transition. */}
-            {canEdit && (
-              <div className={cn("flex items-center gap-1 h-6 opacity-0 transition-opacity group-hover/header:opacity-100 touch:opacity-100", flat ? "mb-4" : "mb-2")}>
-                {!iconEmoji && (
-                  <PageIconPicker
-                    iconEmoji={null}
-                    canEdit={true}
-                    onChange={(e) => savePageMeta({ iconEmoji: e })}
-                  />
-                )}
-                {!coverImageUrl && (
-                  <PageCover
-                    coverImageUrl={null}
-                    canEdit={true}
-                    onChange={(url) => savePageMeta({ coverImageUrl: url })}
-                  />
-                )}
-              </div>
-            )}
-
             {/* Title — FIX 5: rendered uncontrolled (no children re-rendered
                 from state) so React never resets textContent mid-keystroke.
                 useLayoutEffect seeds DOM text on mount/pageId change. */}
@@ -1083,8 +995,7 @@ export function DocumentEditor({
               )}
             </div>
 
-            {/* Tags row — just below the title */}
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-1">
               <TagPicker
                 targetType="doc"
                 targetId={pageId}
@@ -1094,6 +1005,12 @@ export function DocumentEditor({
                 canCreate={canManageDocTags(isCore, workspaceType)}
                 onChange={() => revalidator.revalidate()}
               />
+              {canEdit && !iconEmoji && (
+                <PageIconPicker iconEmoji={null} canEdit onChange={(e) => savePageMeta({ iconEmoji: e })} />
+              )}
+              {canEdit && !coverImageUrl && (
+                <PageCover coverImageUrl={null} canEdit onChange={(url) => savePageMeta({ coverImageUrl: url })} />
+              )}
             </div>
 
             {/* Backlinks affordance — shown only when N > 0 (Notion-style) */}
@@ -1324,14 +1241,7 @@ export function DocumentEditor({
           onChanged={() => revalidator.revalidate()}
         />
       )}
-      {canManageAccess && moveOpen && moveDestinations.status === "ready" && (
-        <FolderPicker
-          open
-          heading={`Move “${initialTitle}”`}
-          {...movePage.pickerProps}
-          onClose={() => setMoveOpen(false)}
-        />
-      )}
+      {item.picker}
       {canEdit && (
         <ImportTemplateDialog
           open={templateImportOpen}

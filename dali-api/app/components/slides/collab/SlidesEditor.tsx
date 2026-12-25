@@ -14,6 +14,7 @@ export interface SlidesEditorProps {
   canModerateComments: boolean;
   canManageAccess: boolean;
   workspaceType: string;
+  workspaceId?: string | null;
   collab: { token: string; userId: string; userName: string; photoUrl: string | null };
   /** The slide and thread a comment link names, to open on arrival. */
   link?: { slideId: string | null; threadId: string | null };

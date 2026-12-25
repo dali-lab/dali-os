@@ -144,7 +144,7 @@ When nothing on the slide is selected, the arrow keys move between slides: **↑
 
 ## Download as PDF
 
-Open the **⋯** menu and choose **Download PDF** to get every slide as a page, with all builds showing. The **Deck** tab in the inspector has the same button. People who can edit a deck also get **Download PDF with notes**, which adds a page of speaker notes after each slide. Decks over 200 slides can't be exported.
+Open the **⋯** menu and open **Download** and choose **PDF** to get every slide as a page, with all builds showing. The **Deck** tab in the inspector has the same button. People who can edit a deck also get **PDF with notes**, which adds a page of speaker notes after each slide. Decks over 200 slides can't be exported.
 
 ## Comment on a deck
 

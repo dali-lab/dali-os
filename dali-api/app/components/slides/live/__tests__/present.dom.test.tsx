@@ -440,11 +440,17 @@ describe("PresentMenu", () => {
     m.navigate.mockClear();
     open.mockClear();
     (window as { __DALI_DESKTOP?: unknown }).__DALI_DESKTOP = { version: "1.0.0" };
-    mount(withToast(createElement(PresentMenu, { pageId: "p2", currentSlideId: null })));
+    mount(withToast(createElement(PresentMenu, { pageId: "p2", currentSlideId: "c" })));
     openMenu();
     act(() => item("Presenter view").click());
     expect(open).not.toHaveBeenCalled();
-    expect(m.navigate).toHaveBeenCalledWith("/slides/p2/presenter");
+    expect(m.navigate).toHaveBeenCalledWith("/slides/p2/presenter?slide=c");
+  });
+
+  it("is off, and says why, on a deck with no slides", () => {
+    mount(withToast(createElement(PresentMenu, { pageId: "p1", currentSlideId: null })));
+    const buttons = [...container.querySelectorAll("button")];
+    expect(buttons.map((b) => [b.textContent, b.getAttribute("aria-disabled")])).toEqual([["Present", "true"]]);
   });
 
   it("copies the deck link for followers", async () => {
