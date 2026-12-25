@@ -10,7 +10,8 @@ are generated from `app.css`: run `npm run docs:style` in `dali-api/`.
 
 - One look everywhere, sign-in, the portals and guest booking included. Only certificates, games,
   landing scenes and slides have their own.
-- Use the shared component. If it can't do what you need, extend it.
+- Use the shared component. If it can't do what you need, extend it. `guards/look-rules.table.ts`
+  has a test for each way around one; its baselines only shrink.
 - Tokens only. No hex, no raw Tailwind palette color, no `text-[Npx]`. Cards are white, flat, with a
   1px line. Only things that float cast a shadow.
 - The section color is for the main button, the open tab, the open sidebar row and links. Everything
@@ -268,7 +269,7 @@ Ask: does the person need the page behind it while they use it?
 
 - Your own writing and drafts save by themselves and say so with `SaveStatus`.
 - Settings that other people see save from one floating `SaveBar`, shown for an edit
-  not saved yet (`useFormDirty`). It asks before leaving and shows a failed save.
+  not saved yet (`useFormDirty`). It asks before leaving and shows a failed save. Two on a page: `what`.
 - Lists and panels load as `SkeletonRows` or `SkeletonText`. No "Loading…".
 
 ### The shell
@@ -297,20 +298,19 @@ rail and page bar, `size-icon-xl` (24) in tiles. One rule draws every line at
 
 ## 9. Motion and copy
 
-- One curve (`--ease-os`) and three speeds: 100ms for press and hover, which a
-  plain `transition-*` already is; 180ms (`duration-open`) for menus, dialogs and
-  the switch thumb; 220ms (`duration-slide`) for panels, drawers and the rail.
-- A press is `motion-safe:active:scale-[0.98]`. Pages don't animate in, except a
-  Resources hub. Under reduced motion nothing slides, lifts or shrinks.
+- One curve (`--ease-os`) and three speeds: 100ms for press and hover, which a plain `transition-*`
+  already is; 180ms (`duration-open`) for menus, dialogs and the switch thumb; 220ms (`duration-slide`)
+  for panels, drawers and the rail.
+- A press is `motion-safe:active:scale-[0.98]`. Pages don't animate in, except a Resources hub.
+  Under reduced motion nothing slides, lifts or shrinks.
 - Short, plain, sentence case down to the smallest label, no em dashes, no marketing.
 - Terms are "26S" in lists, pickers and tags, "Spring 2026" in sentences and for
-  anyone outside the lab. Dates and times come from `app/lib/display.ts`: "Dec 25",
-  the year only when it isn't this one, ET on deadlines and for outsiders.
+  anyone outside the lab. Dates and times come from `app/lib/display.ts`: "Dec 25", the year
+  only in another year and another term, ET on deadlines and for outsiders.
 
 ## 10. Access
 
-- Focus is a 2px `ring-ring` with a 2px gap on buttons, and a 3px halo on
-  fields. Never the section color, never removed.
+- Focus is a 2px `ring-ring` with a 2px gap on buttons, a 3px halo on fields. Never the section color, never removed.
 - Clickable cards are links or buttons.
 - Touch targets are 40px. For your own dense control add
   `touch:min-h-[40px] touch:min-w-[40px]`, or `TOUCH_HIT_AREA` where the glyph
