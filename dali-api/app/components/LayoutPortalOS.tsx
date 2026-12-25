@@ -50,6 +50,8 @@ interface LayoutPortalOSProps {
   /** A second identity line under the user's name in the rail foot — the
    *  partner's org name. Applicant portal has none. */
   subtitle?: string | null
+  /** What the bar says when no page names itself, such as an error. */
+  fallbackTitle?: string
   children: React.ReactNode
 }
 
@@ -63,6 +65,7 @@ export function LayoutPortalOS({
   homeHref = '/portal',
   settingsHref = '/portal/settings',
   subtitle = null,
+  fallbackTitle,
   children,
 }: LayoutPortalOSProps) {
   const location = useLocation()
@@ -105,7 +108,7 @@ export function LayoutPortalOS({
   const closeBellPanel = useCallback(() => setBellOpen(false), [])
 
   const activeItem = nav.find((item) => isPortalNavActive(path, item, homeHref))
-  const pageLabel = activeItem?.label ?? (location.pathname === settingsHref ? 'Settings' : null)
+  const pageLabel = fallbackTitle ?? activeItem?.label ?? (location.pathname === settingsHref ? 'Settings' : null)
   const crumbTrail = handleTrail ?? (pageLabel ? [{ label: pageLabel }] : [])
   const area: NavArea = { key: PORTAL_AREA, label: 'Portal', icon: Home, hubPath: homeHref, subtabs: [] }
 
