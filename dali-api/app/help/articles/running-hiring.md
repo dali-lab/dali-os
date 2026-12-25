@@ -31,6 +31,12 @@ The cycle page has a tab per phase: Setup, Review, any Interviews and delib roun
 
 When the close date is set, every domain is ready and the application form is added, click **Open applications** at the top. To stop taking submissions, click **Close applications**, which moves the cycle to under review. Extend the close date later with **Deadline extension** on the Setup tab.
 
+### What applicants see
+
+The application is one long page: domains, start term, general questions, the questions for each domain they picked, then a check that lists every missing answer with a link to it. A page break in the general form or a domain form starts a new page, and applicants can move between pages freely. Answers save as they type.
+
+Applicants can submit one finished domain and leave another for later. A domain they haven't submitted reads **Not submitted**, and they can finish it until that domain closes. After they submit, their application page has a **Status** tab, with the steps for each domain, and an **Answers** tab. To withdraw from one domain, they use the page's **More actions** menu.
+
 ## Staff the cycle
 
 On the **Review** tab, add people under **Reviewers** (or **Reviewer pool** for member cycles) and **Interviewers**. **Review progress** shows submissions per domain. An interview round has its own tab with an **Interview schedule**: slot length, buffer, day hours, start and end dates, booking, reschedule and cancel notice, and rooms. Turn on **Hold these rooms for interviews** to block other bookings during interview hours. **Schedule** lists every interview and pending invite. From it you can resend an invite, let an applicant rebook, change the location, reassign an interviewer or cancel.

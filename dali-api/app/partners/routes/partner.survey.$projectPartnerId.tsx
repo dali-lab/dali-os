@@ -1,10 +1,12 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { buttonClasses } from "~/components/ui/Button";
 // Post-project survey fill page (specs/partner-crm.md §11), reached from the
 // link sendPartnerSurvey emails. Renders the bound PartnerSurveyFormBinding
 // form the same way /partner/apply renders the bound application form.
 
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
-import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { redirect, useLoaderData, useNavigation, useSubmit, Link } from "react-router";
 import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
 import { PartnerSurveyForm } from "~/partners/components/PartnerSurveyForm";
 import type { Route } from "./+types/partner.survey.$projectPartnerId";
@@ -136,7 +138,18 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
     return (
       <div className="max-w-reading">
         <PageTitle className="mb-2">How did {projectName} go?</PageTitle>
-        <p className="text-muted-foreground">There's no survey to fill out right now.</p>
+        <EmptyState
+          art="checkboxes"
+          title="No survey to fill out"
+          className="py-16"
+          actions={
+            <Link to="/partner" className={buttonClasses("secondary")}>
+              Go to Home
+            </Link>
+          }
+        >
+          When the lab sends you a survey, it shows up here.
+        </EmptyState>
       </div>
     );
   }

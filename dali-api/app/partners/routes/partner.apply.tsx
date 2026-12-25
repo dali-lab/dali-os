@@ -1,6 +1,8 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { buttonClasses } from "~/components/ui/Button";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
-import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { redirect, useLoaderData, useNavigation, useSubmit, Link } from "react-router";
 import type { Route } from "./+types/partner.apply";
 import { withEvents } from "~/lib/events/emit.server";
 import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
@@ -182,7 +184,18 @@ export default function PartnerApply({ actionData }: Route.ComponentProps) {
     return (
       <div className="max-w-reading">
         {heading}
-        <p className="text-muted-foreground">Applications aren't open right now.</p>
+        <EmptyState
+          art="door"
+          title="Applications aren't open"
+          className="py-16"
+          actions={
+            <Link to="/partner" className={buttonClasses("secondary")}>
+              Go to Home
+            </Link>
+          }
+        >
+          The application shows up here when DALI is taking on new projects.
+        </EmptyState>
       </div>
     );
   }

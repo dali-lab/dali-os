@@ -76,4 +76,4 @@ When an instructor closes out a miniseries or fellowship, everyone who met the a
 
 ## Dartmouth students
 
-Students who are not lab members use the same flow at a separate address under `/portal/education`. Signing in takes you there automatically. They browse current and past offerings by term on the **Browse offerings** tab, and each offering page looks the same as it does for lab members. Once approved, they can open the course journey from the hub too. It opens inside the portal and saves their progress the same way.
+Students who are not lab members use the same flow at a separate address under `/portal/education`. Signing in takes them to the applicant home, which lists open assignments, their applications, and their courses and open offerings. They browse current and past offerings by term on the **Browse offerings** tab, and each offering page looks the same as it does for lab members. Once approved, they can open the course journey from the hub too. It opens inside the portal and saves their progress the same way.
