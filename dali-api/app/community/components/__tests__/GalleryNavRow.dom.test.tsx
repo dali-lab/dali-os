@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 const navigate = vi.fn();
 vi.mock("react-router", () => ({
   useNavigate: () => navigate,
+  useLocation: () => ({ pathname: "/community/gallery", search: "" }),
   Link: ({ to, prefetch: _p, preventScrollReset: _s, ...rest }: { to: string; prefetch?: string; preventScrollReset?: boolean }) => <a href={to} {...rest} />,
 }));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));

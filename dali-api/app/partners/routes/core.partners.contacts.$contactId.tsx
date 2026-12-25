@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
@@ -349,20 +350,13 @@ export default function PartnerContactDetail() {
   const submit = useSubmit();
   const os = useOsChrome();
   const detailsFormRef = useRef<HTMLFormElement>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const error = actionData && "error" in actionData ? actionData.error : null;
 
   const tabParam = searchParams.get("tab");
   const tab: ContactTab = isContactTab(tabParam) ? tabParam : "timeline";
-  const setTab = (next: ContactTab) =>
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", next);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
+  const { tabHref, openTab } = useTabHref();
 
   const subtitle = [contact.title, contact.affiliation].filter(Boolean).join(" · ");
 
@@ -370,7 +364,7 @@ export default function PartnerContactDetail() {
     <div className="flex flex-col gap-6">
       <PageBarMenuItems
         items={[
-          canEdit && { group: "place", key: "edit", label: "Edit details", icon: Pencil, onSelect: () => setTab("details") },
+          canEdit && { group: "place", key: "edit", label: "Edit details", icon: Pencil, onSelect: () => openTab("details") },
         ]}
       />
       <header className="flex items-center gap-6">
@@ -437,7 +431,7 @@ export default function PartnerContactDetail() {
           label: CONTACT_TAB_LABELS[t],
           icon: CONTACT_TAB_ICONS[t],
           active: tab === t,
-          onClick: () => setTab(t),
+          href: tabHref(t),
         }))}
       />
 

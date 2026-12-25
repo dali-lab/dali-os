@@ -15,7 +15,7 @@ test('community map: browse the map, filter people, and start hosting an event',
   await stage.click(page.getByLabel("List what's on the map"));
   await stage.pause(1000);
 
-  await stage.click(page.getByRole('tab', { name: /Events/ }));
+  await stage.click(page.getByRole('link', { name: /Events/ }));
   await stage.pause(1500);
 
   await stage.click(page.getByRole('button', { name: 'Host an event' }));

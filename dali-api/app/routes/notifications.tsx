@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
@@ -366,7 +367,7 @@ export function HistoryTab({
 
 export default function NotificationsRoute() {
   const data = useLoaderData<typeof loader>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const raw = searchParams.get("tab");
   const tab: PageTab =
@@ -376,13 +377,7 @@ export default function NotificationsRoute() {
         ? "open"
         : "work";
 
-  function switchTab(next: PageTab) {
-    const params = new URLSearchParams(searchParams);
-    params.set("tab", next);
-    params.delete("status");
-    params.delete("q");
-    setSearchParams(params, { replace: true, preventScrollReset: true });
-  }
+  const { tabHref } = useTabHref("tab", ["status", "q"]);
 
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
   // Clears the loader's totals do not reflect yet; reset once it revalidates.
@@ -450,7 +445,7 @@ export default function NotificationsRoute() {
             count: t.count,
             icon: PAGE_TAB_ICONS[t.key],
             active: tab === t.key,
-            onClick: () => switchTab(t.key),
+            href: tabHref(t.key),
           }))}
         />
       )}

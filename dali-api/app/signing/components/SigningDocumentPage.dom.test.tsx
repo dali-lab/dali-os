@@ -33,8 +33,9 @@ async function mount({ versions = [version()], bindings = [] as object[], url = 
 
 const primaries = (c: HTMLElement) =>
   [...c.querySelectorAll<HTMLElement>(".dali-btn--primary")].filter((b) => !b.closest("[hidden]")).map((b) => b.textContent?.trim());
+const go = (el: HTMLElement) => act(async () => { el.click(); await new Promise((r) => setTimeout(r, 0)); });
 const tab = (c: HTMLElement, name: string) =>
-  [...c.querySelectorAll<HTMLElement>("[role='tab']")].find((t) => (t.getAttribute("aria-label") ?? t.textContent) === name)!;
+  [...c.querySelectorAll<HTMLElement>("[data-slot='tabs'] a, [data-slot='settings'] a")].find((t) => (t.getAttribute("aria-label") ?? t.textContent) === name)!;
 
 describe("the agreement page", () => {
   it.each([
@@ -50,9 +51,9 @@ describe("the agreement page", () => {
     const c = await mount({ bindings: [inForce] });
     expect(c.querySelector("h1")?.textContent).toBe("Mentor agreement");
     expect(c.textContent).not.toContain("In force and signatories");
-    click(tab(c, "Signatures"));
+    await go(tab(c, "Signatures"));
     expect(c.textContent).toContain("In force and signatories");
-    click(tab(c, "Settings"));
+    await go(tab(c, "Settings"));
     expect(c.querySelector("[aria-label='Agreement settings']")).not.toBeNull();
     expect(c.textContent).not.toContain("In force and signatories");
   });
@@ -63,8 +64,8 @@ describe("the agreement page", () => {
 
   it("goes back to the document when a new version is started from another tab", async () => {
     const c = await mount({ bindings: [inForce], url: "/a?view=settings" });
-    click([...c.querySelectorAll("button")].find((b) => b.textContent?.trim() === "New version")!);
-    expect(tab(c, "Document").getAttribute("aria-selected")).toBe("true");
+    await go([...c.querySelectorAll("button")].find((b) => b.textContent?.trim() === "New version")!);
+    expect(tab(c, "Document").getAttribute("aria-current")).toBe("page");
     expect(c.textContent).toContain("Save version");
   });
 });

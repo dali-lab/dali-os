@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { ClipboardList, ListOrdered, Mic } from "lucide-react";
@@ -58,7 +59,8 @@ type View = keyof typeof VIEWS;
 export default function MyWork() {
   const data = useLoaderData<typeof loader>();
   const { panel, bodyText } = useOsChrome();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const { tabHref } = useTabHref("view");
 
   const title = <PageTitle hidden>My work</PageTitle>;
 
@@ -84,15 +86,6 @@ export default function MyWork() {
   ];
   const requested = searchParams.get("view") as View | null;
   const view = requested && available.includes(requested) ? requested : available[0];
-  const setView = (next: View) =>
-    setSearchParams(
-      (prev) => {
-        prev.set("view", next);
-        return prev;
-      },
-      // Same page, different tab: keep the scroll position where it is.
-      { replace: true, preventScrollReset: true },
-    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -105,7 +98,7 @@ export default function MyWork() {
             label: VIEWS[v].label,
             icon: VIEWS[v].icon,
             active: v === view,
-            onClick: () => setView(v),
+            href: tabHref(v),
           }))}
         />
       )}

@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
@@ -834,7 +835,8 @@ export default function PartnerApplicationDetail() {
   const actionData = useActionData<typeof action>();
   const revalidator = useRevalidator();
   const refresh = () => revalidator.revalidate();
-  const [tab, setTab] = useSearchParamChoice<RecordTab>("tab", RECORD_TABS, "overview");
+  const { tabHref } = useTabHref();
+  const [tab] = useSearchParamChoice<RecordTab>("tab", RECORD_TABS, "overview");
   const [showScheduler, setShowScheduler] = useState(false);
 
   const topBar = actionData?.error ? (
@@ -968,7 +970,7 @@ export default function PartnerApplicationDetail() {
           label: t.label,
           icon: t.icon,
           active: tab === t.key,
-          onClick: () => setTab(t.key),
+          href: tabHref(t.key === "overview" ? null : t.key),
         }))}
       />
 

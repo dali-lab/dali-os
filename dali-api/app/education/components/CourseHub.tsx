@@ -142,7 +142,7 @@ export function CourseHub({
   collabToken?: string | null;
 }) {
   const chrome = useOsChrome();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const tz = useUserTimeZone();
   const journeysOn = useFeatureFlag("onboarding-journeys");
   const journey = !basePath.startsWith("/portal")
@@ -169,7 +169,7 @@ export function CourseHub({
           icon: t.icon,
           active: tab === t.key,
           count: t.key === "sessions" && openAssignments > 0 ? openAssignments : undefined,
-          onClick: () => setSearchParams({ tab: t.key }, { replace: true, preventScrollReset: true }),
+          href: `?tab=${t.key}`,
         }))}
       />
 

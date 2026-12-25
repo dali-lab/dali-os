@@ -75,7 +75,7 @@ describe("InfraPage for Core", () => {
     expect(button(/Open in Neon/)?.getAttribute("href")).toBe("https://console.neon.tech/app/org-1");
     expect(button(/Fly billing/)?.getAttribute("href")).toBe("https://fly.io/dashboard/trails/billing");
     expect(button(/Neon billing/)).toBeTruthy();
-    expect(document.body.querySelector("[role='tab'][aria-label='Settings']")).toBeTruthy();
+    expect(document.body.querySelector("[data-slot='settings'] a[aria-label='Settings']")).toBeTruthy();
   });
 
   it("offers Copy email and Invite in Fly for people missing from the Fly org", async () => {
@@ -115,14 +115,14 @@ describe("InfraPage for Core", () => {
 });
 
 describe("InfraPage tab row", () => {
-  const tabs = () => [...document.body.querySelectorAll("[role='tab']")].map((t) => t.getAttribute("aria-label") ?? t.textContent);
+  const tabs = () => [...document.body.querySelectorAll("[data-slot='tabs'] a, [data-slot='settings'] a")].map((t) => t.getAttribute("aria-label") ?? t.textContent);
 
   it("is Infrastructure and settings for Core, and Infrastructure leads back", async () => {
     await mount(pageData(trailsFleet(), { core: true }));
     expect(tabs()).toEqual(["Infrastructure", "Settings"]);
-    await click(document.body.querySelector("[role='tab'][aria-label='Settings']")!);
+    await click(document.body.querySelector("[data-slot='settings'] a[aria-label='Settings']")!);
     expect(text()).not.toContain("Everything is running");
-    await click([...document.body.querySelectorAll("[role='tab']")].find((t) => t.textContent === "Infrastructure")!);
+    await click([...document.body.querySelectorAll("[data-slot='tabs'] a, [data-slot='settings'] a")].find((t) => t.textContent === "Infrastructure")!);
     expect(text()).toContain("Everything is running");
   });
 
@@ -136,7 +136,7 @@ describe("InfraPage for a member", () => {
   it("has no gear, no billing links, no team access, and a Your access line", async () => {
     await mount(pageData(trailsFleet(), { core: false, viewer: "lynn@example.edu" }));
     const t = text();
-    expect(document.body.querySelector("[role='tab'][aria-label='Settings']")).toBeNull();
+    expect(document.body.querySelector("[data-slot='settings'] a[aria-label='Settings']")).toBeNull();
     expect(button(/billing/)).toBeUndefined();
     expect(t).not.toContain("Team access");
     expect(t).toContain("Your access");
@@ -322,7 +322,7 @@ describe("InfraPage states", () => {
         },
       },
     ]);
-    await click(document.body.querySelector("[role='tab'][aria-label='Settings']")!);
+    await click(document.body.querySelector("[data-slot='settings'] a[aria-label='Settings']")!);
     expect(text()).not.toContain("Everything is running");
     const form = document.body.querySelector<HTMLFormElement>("form")!;
     await act(async () => form.requestSubmit());
@@ -341,7 +341,7 @@ describe("InfraPage states", () => {
     await mountInRouter(createElement(InfraPage, { data, now: NOW, today: "2026-12-02" }), [
       { path: "/api/infra/config", action: async () => ({ ok: false, error: "That Vaultwarden group is already linked to Ultrasound." }) },
     ]);
-    await click(document.body.querySelector("[role='tab'][aria-label='Settings']")!);
+    await click(document.body.querySelector("[data-slot='settings'] a[aria-label='Settings']")!);
     await click([...document.body.querySelectorAll("label")].find((l) => l.textContent === "Sweep enabled")!.querySelector("input")!);
     await act(async () => document.body.querySelector<HTMLFormElement>("form")!.requestSubmit());
     await act(async () => {});

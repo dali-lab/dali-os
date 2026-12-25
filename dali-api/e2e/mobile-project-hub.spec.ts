@@ -19,7 +19,7 @@ async function hydrated(locator: Locator) {
 
 async function openHub(page: Page, query = '', project = PROJECT) {
   await page.goto(`${project}${query}`, { waitUntil: 'domcontentloaded' });
-  const tabs = page.getByRole('tablist', { name: 'Project sections' });
+  const tabs = page.getByRole('navigation', { name: 'Project sections' });
   await hydrated(tabs);
   return tabs;
 }
@@ -38,8 +38,8 @@ test.describe('project hub on phones @mobile', () => {
 
   test('an open tab past the edge of the section strip scrolls into view', async ({ page }) => {
     const tabs = await openHub(page, '?tab=mentorship');
-    const mentorship = tabs.getByRole('tab', { name: 'Mentorship' });
-    await expect(mentorship).toHaveAttribute('aria-selected', 'true');
+    const mentorship = tabs.getByRole('link', { name: 'Mentorship' });
+    await expect(mentorship).toHaveAttribute('aria-current', 'page');
     await expect.poll(() => mentorship.evaluate((el) => {
       const strip = el.parentElement!.getBoundingClientRect();
       const tab = el.getBoundingClientRect();
@@ -56,7 +56,7 @@ test.describe('project hub on phones @mobile', () => {
 
   test('the settings tab stays at the right edge however far the tabs scroll', async ({ page }) => {
     const tabs = await openHub(page);
-    const settings = page.getByRole('tab', { name: 'Settings', exact: true });
+    const settings = page.getByRole('link', { name: 'Settings', exact: true });
     const strip = (await tabs.boundingBox())!;
     const box = (await settings.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(strip.x + strip.width);
@@ -64,7 +64,7 @@ test.describe('project hub on phones @mobile', () => {
     expect(Math.abs(box.y + box.height - (strip.y + strip.height))).toBeLessThanOrEqual(1);
     await expectTouchTarget(settings, 40, 'Settings tab');
     await settings.tap();
-    await expect(settings).toHaveAttribute('aria-selected', 'true');
+    await expect(settings).toHaveAttribute('aria-current', 'page');
     await expect(page).toHaveURL(/[?&]tab=settings/);
   });
 
@@ -72,12 +72,12 @@ test.describe('project hub on phones @mobile', () => {
     await openHub(page);
     await page.getByRole('button', { name: 'More actions' }).tap();
     await page.getByRole('menuitem', { name: 'Settings', exact: true }).tap();
-    await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
   test('section tabs and the view switch are big enough to tap', async ({ page }) => {
     const tabs = await openHub(page);
-    await expectTouchTarget(tabs.getByRole('tab', { name: 'Progress' }), 40, 'Progress tab');
+    await expectTouchTarget(tabs.getByRole('link', { name: 'Progress' }), 40, 'Progress tab');
     const views = page.getByRole('radiogroup', { name: 'Progress view' });
     await hydrated(views);
     for (const name of ['Board', 'List', 'Timeline']) {
@@ -213,7 +213,7 @@ async function openBand(page: Page) {
     if (!(await band.isVisible())) await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(band).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 60_000 });
-  await hydrated(page.getByRole('tablist', { name: 'Project sections' }));
+  await hydrated(page.getByRole('navigation', { name: 'Project sections' }));
   return band;
 }
 

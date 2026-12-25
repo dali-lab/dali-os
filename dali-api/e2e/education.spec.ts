@@ -117,7 +117,7 @@ test.describe('portal RSVP, waitlist, and auto-promotion', () => {
     // The enrolled student can open the course hub. Overview is the default
     // tab; Sessions (once "Timeline") holds the session-by-session content.
     await page.getByRole('link', { name: 'Open course', exact: true }).click();
-    await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Sessions' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Sessions' })).toBeVisible();
   });
 });

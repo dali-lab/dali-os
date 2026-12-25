@@ -92,11 +92,11 @@ function mount(search: string, over: Record<string, unknown> = {}, flags: Record
   );
 }
 
-const tabs = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-slot="tabs"] [role="tab"]')];
-const settingsTab = (c: HTMLElement) => c.querySelector<HTMLElement>('[role="tab"][aria-label="Settings"]');
+const tabs = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-slot="tabs"] a')];
+const settingsTab = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-slot="settings"] a[aria-label="Settings"]');
 const selected = (c: HTMLElement) =>
   tabs(c)
-    .filter((t) => t.getAttribute("aria-selected") === "true")
+    .filter((t) => t.getAttribute("aria-current") === "page")
     .map((t) => t.textContent);
 
 describe("project page tabs", () => {
@@ -164,13 +164,13 @@ describe("project page tabs", () => {
   it("ends the row with an icon-only settings tab, and ?tab=settings opens it", () => {
     const { container } = mount("?tab=settings");
     expect(selected(container)).toEqual([]);
-    expect(settingsTab(container)!.getAttribute("aria-selected")).toBe("true");
+    expect(settingsTab(container)!.getAttribute("aria-current")).toBe("page");
     expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
     click(tabs(container).find((t) => t.textContent === "Drive")!);
     expect(container.querySelector('[data-testid="settings-view"]')).toBeNull();
     expect(selected(container)).toEqual(["Drive"]);
-    expect(settingsTab(container)!.getAttribute("aria-selected")).toBe("false");
+    expect(settingsTab(container)!.hasAttribute("aria-current")).toBe(false);
     click(settingsTab(container)!);
     expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
   });
@@ -179,7 +179,7 @@ describe("project page tabs", () => {
     const { container } = mount("");
     click(container.querySelector('button[aria-label="More actions"]')!);
     click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === "Settings")!);
-    expect(settingsTab(container)!.getAttribute("aria-selected")).toBe("true");
+    expect(settingsTab(container)!.getAttribute("aria-current")).toBe("page");
   });
 
   it("has no settings tab or row, and ignores ?tab=settings, for viewers who cannot see settings", () => {

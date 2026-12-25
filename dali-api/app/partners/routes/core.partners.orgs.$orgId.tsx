@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { Pill } from "~/components/ui/Pill";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
@@ -108,20 +109,13 @@ export default function PartnerOrgDetail() {
   const dialog = useDialog();
   const submit = useSubmit();
   const os = useOsChrome();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const error = actionData && "error" in actionData ? actionData.error : null;
 
   const tabParam = searchParams.get("tab");
   const tab: OrgTab = isOrgTab(tabParam) ? tabParam : "timeline";
-  const setTab = (next: OrgTab) =>
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", next);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
+  const { tabHref, openTab } = useTabHref();
 
   async function deleteOrg() {
     const ok = await dialog.confirm({
@@ -139,7 +133,7 @@ export default function PartnerOrgDetail() {
     <div className="flex flex-col gap-6">
       <PageBarMenuItems
         items={[
-          { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setTab("settings") },
+          { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") },
           canDeleteOrg && {
             group: "end",
             key: "delete",
@@ -195,9 +189,9 @@ export default function PartnerOrgDetail() {
           label: ORG_TAB_LABELS[t],
           icon: ORG_TAB_ICONS[t],
           active: tab === t,
-          onClick: () => setTab(t),
+          href: tabHref(t),
         }))}
-        settings={{ active: tab === "settings", onClick: () => setTab("settings") }}
+        settings={{ active: tab === "settings", href: tabHref("settings") }}
       />
 
       {error && (

@@ -95,14 +95,14 @@ test.describe('profile edit and privacy', () => {
   test('compliance standing is shown to the member but not to a peer', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: OWNER });
     await page.goto(`/members/${ownerId}`);
-    await page.getByRole('tab', { name: 'Activity' }).click();
+    await page.getByRole('link', { name: 'Activity' }).click();
     await expect(page.getByRole('heading', { name: 'Standing' })).toBeVisible();
 
     await loginAs({ daliEmail: PEER });
     await page.goto(`/members/${ownerId}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Marcus Bell' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Activity' }).click();
-    await expect(page.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('link', { name: 'Activity' }).click();
+    await expect(page.getByRole('link', { name: 'Activity' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('heading', { name: 'Standing' })).toHaveCount(0);
   });
 });

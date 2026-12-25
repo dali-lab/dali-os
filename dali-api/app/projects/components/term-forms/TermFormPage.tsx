@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
@@ -65,7 +66,8 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [adding, setAdding] = useState(false);
   const [formId, setFormId] = useState<string | undefined>(undefined);
-  const [view, setView] = useSearchParamChoice<View>(
+  const { tabHref, openTab } = useTabHref("view");
+  const [view] = useSearchParamChoice<View>(
     "view",
     ["responded", ...(config.hasMissing ? (["missing"] as const) : []), ...(canManage ? (["settings"] as const) : [])],
     "responded",
@@ -139,7 +141,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           items={[
             { group: "overflow", key: "form", label: "Open the form", icon: ClipboardList, to: `/forms/edit/${binding.formId}` },
             bids && canManage && { group: "overflow", key: "other-forms", label: "Other bid forms", icon: Files, onSelect: () => setDialog("other-bid-forms") },
-            canManage && board && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setView("settings") },
+            canManage && board && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") },
           ]}
         />
       )}
@@ -221,13 +223,13 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
             <PageTabRow
               label={config.label}
               tabs={[
-                { label: "Responded", icon: CircleCheck, count: responded, active: view === "responded", onClick: () => setView("responded") },
+                { label: "Responded", icon: CircleCheck, count: responded, active: view === "responded", href: tabHref(null) },
                 ...(config.hasMissing && missingCount !== null
-                  ? [{ label: "Missing", icon: CircleDashed, count: missingCount, active: view === "missing", onClick: () => setView("missing") }]
+                  ? [{ label: "Missing", icon: CircleDashed, count: missingCount, active: view === "missing", href: tabHref("missing") }]
                   : []),
               ]}
               controls={controls}
-              settings={canManage && { active: view === "settings", onClick: () => setView("settings") }}
+              settings={canManage && { active: view === "settings", href: tabHref("settings") }}
             />
           )}
           {view === "settings" ? (
@@ -242,7 +244,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
               responded={responded}
               missing={missingCount}
               gateAudience={gateAudience}
-              onUndone={() => setView("responded")}
+              onUndone={() => openTab(null)}
               onChanged={() => revalidator.revalidate()}
             />
           ) : view === "missing" ? (

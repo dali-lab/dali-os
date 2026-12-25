@@ -13,7 +13,7 @@ async function openTab(
   content: ReturnType<Page['getByRole']>,
 ) {
   await expect(async () => {
-    await page.getByRole('tab', { name: phaseTab(name) }).click();
+    await page.getByRole('link', { name: phaseTab(name) }).click();
     await expect(content.first()).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
 }
@@ -34,7 +34,7 @@ test.describe('hiring lead workflow', () => {
   test('can navigate to cycle detail', async ({ page }) => {
     await page.goto('/hiring/lead');
     await page.getByRole('link', { name: /Fall 2026/ }).click();
-    await expect(page.getByRole('tab', { name: phaseTab('Setup') })).toBeVisible();
+    await expect(page.getByRole('link', { name: phaseTab('Setup') })).toBeVisible();
   });
 
   test('cycle detail shows a tab per timeline block, by name', async ({ page }) => {
@@ -44,7 +44,7 @@ test.describe('hiring lead workflow', () => {
     // Tabs are the timeline's blocks, by name. The seeded cycle uses the
     // standard timeline.
     for (const name of ['Setup', 'Review', 'First delib', 'Interviews', 'Final delib', 'Decisions']) {
-      await expect(page.getByRole('tab', { name: phaseTab(name) })).toBeVisible();
+      await expect(page.getByRole('link', { name: phaseTab(name) })).toBeVisible();
     }
   });
 
@@ -124,7 +124,7 @@ test.describe('hiring lead workflow', () => {
   test('decisions tab lists finalized decisions waiting to be sent', async ({ page }) => {
     await page.goto('/hiring/lead');
     await page.getByRole('link', { name: /Fall 2026/ }).click();
-    await page.getByRole('tab', { name: phaseTab('Decisions') }).click();
+    await page.getByRole('link', { name: phaseTab('Decisions') }).click();
 
     // Grace's Final "Rejected" decision is seeded unreleased.
     await expect(page.getByText('Grace Okafor').first()).toBeVisible();

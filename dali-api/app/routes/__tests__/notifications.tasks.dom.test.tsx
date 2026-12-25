@@ -98,7 +98,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const tabs = () => [...container.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
+const tabs = () => [...container.querySelectorAll('nav a')].map((t) => t.textContent);
 
 describe("My Tasks tab counts", () => {
   it("counts only General tasks past the first page on General, and the header sums the tabs", async () => {

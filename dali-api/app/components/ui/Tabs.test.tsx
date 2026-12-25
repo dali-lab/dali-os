@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { Moon, Sun } from "lucide-react";
+import { Sun } from "lucide-react";
 import { Tabs, type PanelTabItem, type TabItem, type TabsProps } from "./Tabs";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,9 +26,10 @@ describe("Tabs", () => {
       root.render(
         createElement(Tabs, {
           label: "View",
+          size: "sm",
           items: [
-            { label: "Day", icon: Sun, active: true, onClick: () => {} },
-            { label: "Week", icon: Moon, onClick },
+            { label: "Day", active: true, onClick: () => {} },
+            { label: "Week", onClick },
           ],
         }),
       );
@@ -57,30 +58,30 @@ describe("Tabs look", () => {
   const classes = (el: Element) => el.className.split(" ");
 
   it("tints only the open tab and marks it on the line", () => {
-    const [open, other] = page([{ label: "Day", active: true, onClick: () => {} }, { label: "Week", onClick: () => {} }]);
+    const [open, other] = page([{ label: "Day", active: true, href: "/x" }, { label: "Week", href: "/x" }]);
     expect(classes(open)).toEqual(expect.arrayContaining(["bg-os-tab", "font-bold", "after:h-[2px]", "after:bg-[var(--os-accent-ink)]"]));
     expect(classes(other)).toEqual(expect.arrayContaining(["text-muted-foreground", "font-medium", "hover:bg-os-tab-hover"]));
     expect(classes(other)).not.toContain("bg-os-tab");
   });
 
   it("draws the line across the container unless the row around it does", () => {
-    page([{ label: "Day", active: true, onClick: () => {} }]);
+    page([{ label: "Day", active: true, href: "/x" }]);
     expect(classes(container.firstElementChild!)).toContain("before:bg-muted");
     act(() => root.unmount());
     container.remove();
-    mountTabs({ line: false, items: [{ label: "Day", icon: Sun, onClick: () => {} }] });
+    mountTabs({ line: false, items: [{ label: "Day", icon: Sun, href: "/x" }] });
     expect(classes(container.firstElementChild!)).not.toContain("before:bg-muted");
   });
 
   it("is 38px in a page and 34px in a panel, and 40px on touch in both", () => {
-    expect(classes(page([{ label: "Day", onClick: () => {} }])[0])).toEqual(expect.arrayContaining(["h-[38px]", "touch:h-[40px]"]));
+    expect(classes(page([{ label: "Day", href: "/x" }])[0])).toEqual(expect.arrayContaining(["h-[38px]", "touch:h-[40px]"]));
     act(() => root.unmount());
     container.remove();
     expect(classes(panel([{ label: "Day", onClick: () => {} }])[0])).toEqual(expect.arrayContaining(["h-[34px]", "touch:h-[40px]"]));
   });
 
   it("puts an icon before the label on a page row and none in a panel", () => {
-    expect(page([{ label: "Day", onClick: () => {} }])[0].firstElementChild!.tagName).toBe("svg");
+    expect(page([{ label: "Day", href: "/x" }])[0].firstElementChild!.tagName).toBe("svg");
     act(() => root.unmount());
     container.remove();
     expect(panel([{ label: "Day", onClick: () => {} }])[0].querySelector("svg")).toBeNull();
@@ -88,9 +89,9 @@ describe("Tabs look", () => {
 
   it("writes a count as plain text and leaves zero off", () => {
     const tabs = page([
-      { label: "Open", count: 3, onClick: () => {} },
-      { label: "Closed", count: 0, onClick: () => {} },
-      { label: "Stuck", count: 2, countTone: "warning", onClick: () => {} },
+      { label: "Open", count: 3, href: "/x" },
+      { label: "Closed", count: 0, href: "/x" },
+      { label: "Stuck", count: 2, countTone: "warning", href: "/x" },
     ]);
     expect(tabs.map((t) => t.textContent)).toEqual(["Open3", "Closed", "Stuck2"]);
     expect(tabs[2].innerHTML).toContain("text-os-amber");
@@ -99,21 +100,37 @@ describe("Tabs look", () => {
 
   it("says where a phase stands in words as well as a mark", () => {
     const tabs = page([
-      { label: "Setup", mark: "done", onClick: () => {} },
-      { label: "Review", mark: "overdue", onClick: () => {} },
-      { label: "Interviews", mark: "current", onClick: () => {} },
-      { label: "Decisions", onClick: () => {} },
+      { label: "Setup", mark: "done", href: "/x" },
+      { label: "Review", mark: "overdue", href: "/x" },
+      { label: "Interviews", mark: "current", href: "/x" },
+      { label: "Decisions", href: "/x" },
     ]);
     expect(tabs.map((t) => t.textContent)).toEqual(["Setup Done", "Review Overdue", "Interviews Current", "Decisions"]);
     expect(tabs[3].querySelector("[data-mark]")).toBeNull();
   });
 
-  it("renders real links with aria-current when every tab has an href", () => {
+  it("draws a page's tabs as links, with the open one marked", () => {
     const tabs = page([{ label: "One", href: "/one", active: true }, { label: "Two", href: "/two" }]);
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector("nav")!.getAttribute("aria-label")).toBe("View");
     expect(tabs.map((t) => t.getAttribute("href"))).toEqual(["/one", "/two"]);
     expect(tabs.map((t) => t.getAttribute("aria-current"))).toEqual(["page", null]);
+    expect(tabs.every((t) => t.tabIndex === 0)).toBe(true);
+  });
+
+  it("moves along page tabs with the arrow keys, Home and End without opening them", () => {
+    const tabs = page([{ label: "A", href: "/a", active: true }, { label: "B", href: "/b" }, { label: "C", href: "/c" }]);
+    const key = (k: string) =>
+      act(() => {
+        document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      });
+    act(() => tabs[0].focus());
+    const visited = ["ArrowRight", "ArrowLeft", "ArrowLeft", "Home", "End"].map((k) => {
+      key(k);
+      return document.activeElement!.textContent;
+    });
+    expect(visited).toEqual(["B", "A", "C", "A", "C"]);
+    expect(tabs[0].getAttribute("aria-current")).toBe("page");
   });
 
   it("moves between ARIA tabs with the arrow keys, wrapping at the ends", () => {
@@ -180,10 +197,11 @@ describe("Tabs overflow", () => {
       label,
       icon: Sun,
       active: i === active,
-      ...(links ? { href: `/${label}` } : { onClick: () => {} }),
+      href: `/${label}`,
     }));
+    const panelItems = items.map(({ label, active: on }) => ({ label, active: on, onClick: () => {} }));
     act(() => {
-      root.render(createElement(MemoryRouter, null, createElement(Tabs, { items, label: "Sections" })));
+      root.render(createElement(MemoryRouter, null, createElement(Tabs, { ...(links ? { items } : { size: "sm" as const, items: panelItems }), label: "Sections" })));
     });
     return container.querySelector<HTMLElement>('[role="tablist"], nav')!;
   }
@@ -265,11 +283,11 @@ describe("Tabs overflow", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    const items = (labels: string[]) => labels.map((label, i) => ({ label, icon: Sun, active: i === 0, onClick: () => {} }));
-    act(() => root.render(createElement(Tabs, { items: items(["A", "B"]), label: "Sections" })));
+    const items = (labels: string[]) => labels.map((label, i) => ({ label, active: i === 0, onClick: () => {} }));
+    act(() => root.render(createElement(Tabs, { size: "sm", items: items(["A", "B"]), label: "Sections" })));
     const track = container.querySelector<HTMLElement>('[role="tablist"]')!;
     expect(track.hasAttribute("data-overflow-end")).toBe(false);
-    act(() => root.render(createElement(Tabs, { items: items(["A", "B", "C", "D"]), label: "Sections" })));
+    act(() => root.render(createElement(Tabs, { size: "sm", items: items(["A", "B", "C", "D"]), label: "Sections" })));
     expect(track.hasAttribute("data-overflow-end")).toBe(true);
   });
 

@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
@@ -45,7 +46,8 @@ export default function PortalEducation() {
   const hasCourses = dashboard.myCourses.some((c) => !c.isPast);
   // My courses and the catalog are separate tabs. With nothing enrolled there
   // is nothing to show on the first, so the page opens on Browse.
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const { tabHref, openTab } = useTabHref();
   const requested = searchParams.get("tab");
   const tab: EducationTab =
     requested === "courses" || requested === "browse"
@@ -66,7 +68,7 @@ export default function PortalEducation() {
           label: t.label,
           icon: t.icon,
           active: tab === t.key,
-          onClick: () => setSearchParams({ tab: t.key }, { replace: true }),
+          href: tabHref(t.key),
         }))}
       />
 
@@ -88,7 +90,7 @@ export default function PortalEducation() {
               art="grad-cap"
               title="You're not in a course yet"
               actions={
-                <Button variant="primary" onClick={() => setSearchParams({ tab: "browse" }, { replace: true })}>
+                <Button variant="primary" onClick={() => openTab("browse")}>
                   Browse offerings
                 </Button>
               }

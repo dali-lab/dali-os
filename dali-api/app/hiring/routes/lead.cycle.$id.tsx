@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { PageTitle } from "~/components/PageTitle";
 import { useState, useCallback } from "react";
 import { useParams, useLoaderData, useSearchParams } from "react-router";
@@ -85,7 +86,7 @@ export default function HiringLeadCycleDetails() {
 
   const [showCompleteConfirm, setShowCompleteConfirm] = useState(false)
 
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const termStart: Date | null = loaderData.progress?.term ? new Date(loaderData.progress.term.startDate) : null
   const phaseTabs = buildPhaseTabs(
     timeline,
@@ -102,13 +103,7 @@ export default function HiringLeadCycleDetails() {
   )
   const slotFor = (d: { type: string; interviewRoundId?: string | null }): TemplateSlot =>
     releaseSlot(d.type as DecisionSlotType, laterInterviewRoundIds.has(d.interviewRoundId ?? ''))
-  const setTab = useCallback((next: string) => {
-    setSearchParams(prev => {
-      const sp = new URLSearchParams(prev)
-      sp.set('tab', next)
-      return sp
-    }, { replace: true, preventScrollReset: true })
-  }, [setSearchParams])
+  const { tabHref } = useTabHref()
 
   const live = useLeadCycleData({
     cycleId,
@@ -245,7 +240,7 @@ export default function HiringLeadCycleDetails() {
           label: p.label,
           ...phaseLooks[i],
           active: p.key === tab,
-          onClick: () => setTab(p.key),
+          href: tabHref(p.key),
         }))}
       />
 

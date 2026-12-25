@@ -253,6 +253,7 @@ export function PageRowButton({
       <Button
         onClick={control.onClick}
         disabled={control.disabled}
+        disabledReason={control.disabled && !control.more && control.hint}
         pending={control.pending}
         aria-keyshortcuts={control.shortcut}
         className={cn("shrink-0", control.more && "rounded-r-none!")}
@@ -262,7 +263,7 @@ export function PageRowButton({
         {control.shortcut && <kbd className={KBD_CLASS}>{control.shortcut}</kbd>}
       </Button>
     );
-    if (!control.more) return control.hint ? <Tooltip content={control.hint} variant="rich"><span className="inline-flex shrink-0">{main}</span></Tooltip> : main;
+    if (!control.more) return control.hint && !control.disabled ? <Tooltip content={control.hint} variant="rich"><span className="inline-flex shrink-0">{main}</span></Tooltip> : main;
     return (
       <div className="inline-flex shrink-0 items-center" data-new-split>
         {main}
@@ -552,7 +553,7 @@ function controlsSignature(controls: PageRowControl[]) {
 }
 
 /** The page's settings, as an icon-only tab at the right end of its row. */
-export type PageRowSettings = { active: boolean; label?: string } & ({ href: string } | { onClick: () => void });
+export type PageRowSettings = { active: boolean; label?: string; href: string };
 
 export function PageTabRow({
   label,

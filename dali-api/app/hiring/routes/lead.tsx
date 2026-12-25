@@ -7,7 +7,7 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin, getUserRoles, currentTerm } from "~/lib/roles";
 import { ChevronRight, ChevronDown, Plus } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -201,13 +201,7 @@ export default function HiringLeadDashboard() {
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowModal(false)}
-              className={buttonClasses("ghost")}
-            >
-              Cancel
-            </button>
+            <ModalCancel onCancel={() => setShowModal(false)} />
             <button type="submit" className={buttonClasses("primary")}>
               Create
             </button>

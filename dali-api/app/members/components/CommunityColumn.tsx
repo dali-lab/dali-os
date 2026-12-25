@@ -300,7 +300,7 @@ export type CommunityColumnProps = {
   canHost: boolean;
   onHost: () => void;
   tab: CommunityTab;
-  onTab: (tab: CommunityTab) => void;
+  tabHref: (tab: CommunityTab) => string;
   peopleCount: number;
   eventsCount: number;
   query: string;
@@ -344,8 +344,8 @@ export function CommunityColumn(p: CommunityColumnProps) {
         stretch
         className="shrink-0"
         items={[
-          { label: "People", count: p.peopleCount, active: peopleTab, onClick: () => p.onTab("people") },
-          { label: "Events", count: p.eventsCount, active: !peopleTab, onClick: () => p.onTab("events") },
+          { label: "People", count: p.peopleCount, active: peopleTab, href: p.tabHref("people") },
+          { label: "Events", count: p.eventsCount, active: !peopleTab, href: p.tabHref("events") },
         ]}
       />
 

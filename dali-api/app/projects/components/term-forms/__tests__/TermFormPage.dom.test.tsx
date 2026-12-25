@@ -20,6 +20,8 @@ vi.mock("~/components/os-chrome", () => ({
   modalCardClass: () => "",
 }));
 vi.mock("~/components/Modal", () => ({
+  ModalCancel: ({ onCancel, children = "Cancel" }: { onCancel: () => void; children?: React.ReactNode }) =>
+    createElement("button", { type: "button", onClick: onCancel }, children),
   Modal: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? children : null),
   ModalHeader: ({ title, subtitle }: { title: string; subtitle?: string }) =>
     createElement("div", null, createElement("h2", null, title), subtitle && createElement("p", null, subtitle)),
@@ -132,7 +134,7 @@ describe("a closed intent to work form", () => {
     expect(el.textContent).toContain("picker 27W");
     expect(el.textContent).toContain("Closed");
     expect(el.textContent).toContain("Winter intent form · Opened Nov 1, closed Nov 14");
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(3);
+    expect(el.querySelectorAll("[data-slot='tabs'] a, [data-slot='settings'] a")).toHaveLength(3);
     expect(el.textContent).toMatch(/Responded\s*58/);
     expect(el.textContent).toMatch(/Missing\s*3/);
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Intent to work board");
@@ -248,8 +250,8 @@ describe("level up", () => {
 });
 
 describe("settings", () => {
-  const tabNames = (el: HTMLElement) => [...el.querySelectorAll("[role='tab']")].map((t) => t.getAttribute("aria-label") ?? t.textContent?.replace(/\d+$/, ""));
-  const settingsTab = (el: HTMLElement) => el.querySelector<HTMLElement>("[role='tab'][aria-label='Settings']")!;
+  const tabNames = (el: HTMLElement) => [...el.querySelectorAll("[data-slot='tabs'] a, [data-slot='settings'] a")].map((t) => t.getAttribute("aria-label") ?? t.textContent?.replace(/\d+$/, ""));
+  const settingsTab = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-slot='settings'] a[aria-label='Settings']")!;
   const menuRow = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-menu-row='settings']");
 
   it("is the tab at the end of the row, in place of the responses, with the lock", async () => {
@@ -259,7 +261,7 @@ describe("settings", () => {
     await act(async () => settingsTab(el).click());
     expect(el.querySelector('[data-testid="settings"]')?.textContent).toBe("Intent to work settings Group");
     expect(el.querySelector('[data-testid="board"]')).toBeNull();
-    expect(settingsTab(el).getAttribute("aria-selected")).toBe("true");
+    expect(settingsTab(el).getAttribute("aria-current")).toBe("page");
   });
 
   it("opens from the page menu and from a link", async () => {
@@ -311,7 +313,7 @@ describe("project bids", () => {
     d.row.slot = "project-bids";
     const el = await mount(d, "/core/term-forms/project-bids?term=t27w");
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Project bids board");
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(3);
+    expect(el.querySelectorAll("[data-slot='tabs'] a, [data-slot='settings'] a")).toHaveLength(3);
   });
 
   const bidsData = (over: { hasIntent?: boolean; oddBidders?: unknown[]; otherBidForms?: unknown[] } = {}) => {

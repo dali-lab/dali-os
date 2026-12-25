@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { Notice } from "~/components/ui/Notice";
 import { useMemo } from "react";
 import { Settings } from "lucide-react";
@@ -157,7 +158,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   const actionError = actionData && "error" in actionData ? actionData.error : undefined;
   const bandHeader = useFeatureFlag("project-band-header");
   const overviewLayout = useFeatureFlag("project-overview");
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const partnerNames = project.partners.map((p) => p.org.name);
   const tabParam = searchParams.get("tab");
   // Read the param under whichever tab set is live, translating one written in
@@ -175,21 +176,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   };
   const tab = resolveTab();
   const settingsOpen = tabParam === "settings" && canViewScope;
-  // Sub-tabs are a ?tab= param, so switching one is a navigation and
-  // <ScrollRestoration> would land it at the top — you'd lose your place in the
-  // page every time you looked at another tab. The tab strip stays put, so the
-  // view should too; the other hubs (education, the board's own filters) pass
-  // this for the same reason.
-  const setTab = (next: Tab | OsTab | "settings") => {
-    if (next === tab && !settingsOpen) return;
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", next);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  };
+  const { tabHref, openTab } = useTabHref();
 
   const headerPeople = useMemo(() => {
     const seen = new Set<string>();
@@ -205,7 +192,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     // left every uncapped block on the page hanging past the right edge.
     <PageRowControlsScope>
     <PageBarMenuItems
-      items={[canViewScope && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setTab("settings") }]}
+      items={[canViewScope && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") }]}
     />
     <div className={cn("flex flex-col", "gap-6")}>
       <PresenceBar className="self-end" />
@@ -225,9 +212,9 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
           icon: OS_TAB_ICONS[t],
           active: !settingsOpen && tab === t,
-          onClick: () => setTab(t),
+          href: tabHref(t),
         }))}
-        settings={canViewScope && { active: settingsOpen, onClick: () => setTab("settings") }}
+        settings={canViewScope && { active: settingsOpen, href: tabHref("settings") }}
       />
 
       {/* Page-level action errors — above the tab content so a failed save
@@ -309,7 +296,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
       )}
 
       {/* One panel well for every tab, with a floor under it. Switching tabs
-          keeps your scroll position (see setTab's preventScrollReset), but only
+          keeps your scroll position (see Tabs), but only
           while there is somewhere to keep it: a short tab used to collapse the
           document under the current offset, and the browser clamped you back to
           the top — the header scrolling itself into view again read as the page

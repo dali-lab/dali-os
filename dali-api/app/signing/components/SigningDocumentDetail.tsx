@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import type { PageMenuItem } from "~/components/shell/page-menu";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/Button";
@@ -266,7 +267,8 @@ export function SigningDocumentDetail() {
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     document.versions[0]?.id ?? null,
   );
-  const [view, setView] = useSearchParamChoice<"document" | "signatures" | "settings">("view", ["document", "signatures", "settings"], "document");
+  const [view] = useSearchParamChoice<"document" | "signatures" | "settings">("view", ["document", "signatures", "settings"], "document");
+  const { tabHref, openTab } = useTabHref("view");
   const [isCreating, setIsCreating] = useState(false);
   const [draftName, setDraftName] = useState(document.name);
   const [previewing, setPreviewing] = useState(false);
@@ -444,7 +446,7 @@ export function SigningDocumentDetail() {
           icon: tailDraftEditable ? PenLine : Plus,
           primary: !nextStep || view !== "document",
           onClick: () => {
-            setView("document");
+            openTab(null);
             startCreate();
           },
         },
@@ -453,16 +455,16 @@ export function SigningDocumentDetail() {
     <PageTabRow
       label="Agreement"
       tabs={[
-        { label: "Document", icon: FileText, active: view === "document", onClick: () => setView("document") },
-        { label: "Signatures", icon: Signature, active: view === "signatures", onClick: () => setView("signatures") },
+        { label: "Document", icon: FileText, active: view === "document", href: tabHref(null) },
+        { label: "Signatures", icon: Signature, active: view === "signatures", href: tabHref("signatures") },
       ]}
       controls={controls}
-      settings={{ active: view === "settings", onClick: () => setView("settings") }}
+      settings={{ active: view === "settings", href: tabHref("settings") }}
     />
   );
 
   const menuItems: PageMenuItem[] = [
-    { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setView("settings") },
+    { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") },
     { group: "end", key: "archive", label: "Archive", icon: Archive, destructive: true, safety: "asks", onSelect: () => void archiveAgreement() },
   ];
 

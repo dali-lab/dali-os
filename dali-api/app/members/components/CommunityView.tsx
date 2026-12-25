@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
+import { useTabHref } from "~/hooks/useTabHref";
 import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { ChevronDown, Coffee, FileText } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
@@ -98,7 +99,8 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
   const { viewer, people, events, filterOptions, unplaced, tz, openTo } = data;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState<CommunityTab>("people");
+  const { tabHref } = useTabHref();
+  const tab: CommunityTab = params.get("tab") === "events" ? "events" : "people";
   const [query, setQuery] = useState("");
   const [peopleFilters, setPeopleFilters] = useState<PeopleFilters>(() =>
     peopleFiltersFromSearch(params, filterOptions.projects.map((p) => p.id)),
@@ -201,7 +203,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
           canHost={viewer.canHost}
           onHost={() => setHosting({ event: null })}
           tab={tab}
-          onTab={setTab}
+          tabHref={(t) => tabHref(t === "events" ? t : null)}
           peopleCount={placeHead ? placeHead.peopleCount : filteredPeople.length}
           eventsCount={placeHead ? placeHead.eventsCount : visibleEvents.length}
           query={query}
