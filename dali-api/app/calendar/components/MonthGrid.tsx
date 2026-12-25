@@ -26,7 +26,7 @@ function MonthChip({ block, onOpen }: { block: EventBlock; onOpen: () => void })
         onOpen();
       }}
       style={skin.style}
-      title={block.issue ? `${block.label} — ${block.issue}` : block.label}
+      title={block.issue ? `${block.label}: ${block.issue}` : block.label}
       className={cn(
         "flex w-full items-center gap-1 rounded-[3px] px-1.5 py-0.5 text-left text-[11px] leading-tight",
         // A hairline at chip scale — the grid block's 2px would eat the row.
@@ -72,15 +72,15 @@ export function MonthGrid({
   for (let i = 0; i < days.length; i += 7) rows.push(days.slice(i, i + 7));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-7">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
+      <div className="grid grid-cols-7 border-b border-border">
         {WEEKDAY_LABELS.map((w) => (
-          <div key={w} className="px-2 py-1.5 text-[11px] font-semibold text-muted-foreground">
+          <div key={w} className="border-r border-border px-2 py-2.5 text-sm font-semibold text-foreground last:border-r-0">
             {w}
           </div>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 overflow-hidden rounded-xl border border-border">
+      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7">
         {days.map((day, idx) => {
           const inMonth =
             day.dateUtc.getUTCFullYear() === anchorMonth.year &&
@@ -109,10 +109,10 @@ export function MonthGrid({
                 onSelectDay(day.dateUtc);
               }}
               className={cn(
-                "flex min-h-0 flex-col gap-0.5 border-border p-1 text-left align-top transition-colors hover:bg-muted",
+                "flex min-h-0 flex-col gap-0.5 border-border p-1 text-left align-top transition-colors hover:bg-os-hover",
                 (idx + 1) % 7 !== 0 && "border-r",
                 idx < days.length - 7 && "border-b",
-                !inMonth && "bg-muted/40 text-muted-foreground",
+                !inMonth && "bg-os-hover text-muted-foreground",
               )}
             >
               <div className="flex items-center justify-between px-1">

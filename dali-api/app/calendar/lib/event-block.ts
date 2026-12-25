@@ -39,8 +39,6 @@ export const INITIAL_SCROLL_CENTER_HOUR = 12;
 export const SUBDIVISIONS_PER_HOUR = 4; // 60 / 15
 export const SNAP_HOURS = 1 / SUBDIVISIONS_PER_HOUR; // 15 minutes as a fraction of an hour
 
-export const DAY_KEYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-
 export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // Dot colour per response, so the guest list scans by status without needing a

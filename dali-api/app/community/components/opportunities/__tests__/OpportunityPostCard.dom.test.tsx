@@ -162,13 +162,19 @@ describe("job post", () => {
     expect(buttons()).not.toContain("Mark as filled");
   });
 
-  it("asks the author whether it is still open", () => {
+  it("asks the author whether it is still open, and before closing it for good", async () => {
     render({ isOwn: true, askStillOpen: true });
     expect(host.textContent).toContain("Is this still open?");
     click("Still open");
     expect(submit).toHaveBeenCalledWith({ intent: "keep-open", postId: "p1" }, { method: "post" });
+    confirm.mockResolvedValueOnce(false);
     click("Filled");
-    expect(submit).toHaveBeenCalledWith({ intent: "close", postId: "p1" }, { method: "post" });
+    await act(async () => {});
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Mark as filled?" }));
+    expect(submit).toHaveBeenCalledOnce();
+    click("Filled");
+    await act(async () => {});
+    expect(submit).toHaveBeenLastCalledWith({ intent: "close", postId: "p1" }, { method: "post" });
   });
 
   it("doesn't show the prompt to anyone but the author", () => {

@@ -14,7 +14,6 @@ export type ProjectWorkItem = {
   link: string;
 };
 
-
 export type ProjectWorkMeta = {
   kind: "overdue" | "stale" | "review" | "due" | "none";
   warn: boolean;
@@ -43,4 +42,21 @@ export function projectWorkMeta(
   if (item.status === "InReview") return { kind: "review", warn: false, text: "In review" };
   if (item.dueAt) return { kind: "due", warn: false, text: `Due ${formatDay(item.dueAt)}` };
   return { kind: "none", warn: false, text: "No due date" };
+}
+
+const DUE_GROUPS = ["Overdue", "Next 7 days", "Later", "No due date"] as const;
+
+function dueGroup(dueAt: string | null, nowMs: number): (typeof DUE_GROUPS)[number] {
+  if (!dueAt) return "No due date";
+  const due = new Date(dueAt).getTime();
+  if (due < nowMs) return "Overdue";
+  return due < nowMs + 7 * DAY_MS ? "Next 7 days" : "Later";
+}
+
+/** Rows under when they are due, empty groups left out. Rows keep their order inside a group. */
+export function groupByDue<T>(rows: T[], dueAt: (row: T) => string | null, now: Date = new Date()) {
+  return DUE_GROUPS.map((label) => ({
+    label,
+    rows: rows.filter((row) => dueGroup(dueAt(row), now.getTime()) === label),
+  })).filter((group) => group.rows.length > 0);
 }

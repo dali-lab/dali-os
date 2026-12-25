@@ -86,8 +86,8 @@ function findInSidebar(predicate: (el: HTMLButtonElement) => boolean): HTMLEleme
 function findByLabel(label: string) {
   // Sidebar buttons render their label as visible text when expanded and as a
   // `title` attribute when collapsed. Prefix-match rather than exact-match:
-  // My Tasks appends a count badge to its text ("My Tasks3") and collapsed
-  // titles may carry suffixes ("My Tasks (3)").
+  // My tasks appends a count badge to its text ("My tasks3") and collapsed
+  // titles may carry suffixes ("My tasks (3)").
   return findInSidebar((btn) => {
     if ((btn.textContent || "").trim().startsWith(label)) return true;
     return (btn.getAttribute("title") || "").startsWith(label);
@@ -95,7 +95,7 @@ function findByLabel(label: string) {
 }
 
 // Post-onboarding tour: walk a freshly-onboarded member through the sidebar
-// areas every member has — My Tasks, Calendar, Projects, People, Education,
+// areas every member has — My tasks, Calendar, Projects, People, Education,
 // Lab Processes, their profile — closing with the command palette. Role-gated
 // surfaces (Hiring, Forms, Mentorship, Admin) are deliberately excluded: a
 // fresh member doesn't have them yet. Each click-driven step spotlights the
@@ -104,10 +104,10 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
   return [
     {
       icon: <ListTodo className="size-icon" />,
-      eyebrow: "My Tasks",
+      eyebrow: "My tasks",
       cta: (
         <>
-          Open <strong>My Tasks</strong> at the top of the sidebar.
+          Open <strong>My tasks</strong> at the top of the sidebar.
         </>
       ),
       arrived: (
@@ -117,7 +117,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
         </>
       ),
       matches: (p) => p.startsWith("/notifications"),
-      findTarget: () => findByLabel("My Tasks"),
+      findTarget: () => findByLabel("My tasks"),
     },
     {
       icon: <CalendarDays className="size-icon" />,

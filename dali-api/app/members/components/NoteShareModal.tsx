@@ -162,7 +162,7 @@ export function NoteShareModal({
       <div className="flex flex-col gap-2 mb-5">
         <h3 className="text-xs font-semibold text-muted-foreground">
           Shared with
-          <span className="font-normal"> — they can read it, even while it's private</span>
+          <span className="font-normal">, who can read it even while it's private</span>
         </h3>
 
         {shares.length > 0 && (

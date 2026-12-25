@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Modal, ModalCancel, ModalClose } from "~/components/Modal";
+import { Modal, ModalFooter, ModalClose } from "~/components/Modal";
 import { useFetcher } from "react-router";
 import { Shapes } from "lucide-react";
 import { Z } from "~/components/ui/z";
@@ -114,8 +114,7 @@ function AddMeetingWhiteboardModal({
           {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
-          <ModalCancel onCancel={onClose} />
+        <ModalFooter onCancel={onClose} className="px-5 pb-5">
           <Button variant="primary"
             type="button"
             onClick={submit}
@@ -123,7 +122,7 @@ function AddMeetingWhiteboardModal({
           >
             Create whiteboard
           </Button>
-        </div>
+        </ModalFooter>
     </Modal>
   );
 }

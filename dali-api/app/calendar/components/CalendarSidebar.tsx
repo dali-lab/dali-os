@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useRevalidator } from "react-router";
-import { CalendarDays, Check, ChevronDown, ChevronRight, Link2, UsersRound, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Link2, UsersRound, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
@@ -10,6 +10,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { LinkArtIcon } from "~/components/LinkArt";
 import { copyText } from "~/lib/clipboard";
 import { MiniMonth } from "~/calendar/components/MiniMonth";
+import { zoneName } from "~/lib/timezone";
 import { roleColor } from "~/calendar/lib/event-block";
 import { CustomHiresManager, archiveCustomHire } from "~/calendar/components/CustomHiresManager";
 import { userLabel } from "~/calendar/components/scheduling";
@@ -94,7 +95,7 @@ function AccountGroup({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-md px-1 py-1.5 text-left text-sm font-semibold text-foreground hover:bg-muted/50"
+        className="flex items-center gap-1.5 rounded-md py-1.5 text-left text-sm font-semibold text-foreground hover:bg-muted/50"
       >
         <Chevron className="h-4 w-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{link.displayName || link.externalEmail}</span>
@@ -103,7 +104,7 @@ function AccountGroup({
       {open && (
         <ul className="flex flex-col gap-0.5 pl-2">
           {subs.length === 0 && (
-            <li className="px-2 py-1 text-xs italic text-muted-foreground">No calendars.</li>
+            <li className="px-2 py-1 text-xs italic text-muted-foreground">No calendars</li>
           )}
           {subs.map((sub) => (
             <li key={sub.id}>
@@ -152,7 +153,7 @@ export function MeetWith({
 
   return (
     <div className="flex flex-col gap-1">
-      <h2 className="px-1 text-sm font-semibold text-foreground">
+      <h2 className="text-sm font-semibold text-foreground">
         Meet with
       </h2>
       <div className="relative">
@@ -219,7 +220,7 @@ function BookingLinkRow({ link }: { link: SidebarBookingLink }) {
   }
 
   return (
-    <li className="flex items-center gap-2.5 rounded-md px-1 py-1 hover:bg-muted/50">
+    <li className="flex items-center gap-2.5 rounded-md py-1">
       <LinkArtIcon linkId={link.id} artSalt={link.artSalt} size={20} muted={link.paused} />
       <span className={cn("min-w-0 flex-1 truncate text-sm", link.paused ? "text-muted-foreground" : "text-foreground")}>
         {link.title}
@@ -242,14 +243,14 @@ export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks
   if (!links) return null;
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between px-1">
+      <div className="flex items-baseline justify-between">
         <h2 className="text-sm font-semibold text-foreground">Booking links</h2>
         <Link to="/calendar/booking-links" className="text-xs font-semibold text-os-accent-ink hover:underline">
           Manage
         </Link>
       </div>
       {links.length === 0 ? (
-        <p className="px-1 text-sm text-muted-foreground">No booking links yet.</p>
+        <p className="text-sm text-muted-foreground">No booking links yet.</p>
       ) : (
         <ul className="flex flex-col">
           {links.map((link) => (
@@ -260,8 +261,6 @@ export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks
     </div>
   );
 }
-
-const VIEW_LABELS: Record<CalendarView, string> = { month: "Month", week: "Week", day: "Day", agenda: "Agenda" };
 
 /** The colours a role can be assigned. A fixed set keeps the grid legible —
  *  free-form hex would let someone pick something unreadable on either theme. */
@@ -301,7 +300,7 @@ function RoleRow({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        aria-label={`Change colour for ${label}`}
+        aria-label={`Change color for ${label}`}
         className="h-[15px] w-[15px] shrink-0 rounded-md ring-1 ring-inset ring-black/15"
         style={{ backgroundColor: color }}
       />
@@ -330,11 +329,11 @@ function RoleRow({
       </span>
       {open && (
         <div className={`absolute left-0 top-[calc(100%+2px)] ${Z.popover} grid grid-cols-4 gap-1.5 os-surface p-2`}>
-          {ROLE_SWATCHES.map((hex) => (
+          {ROLE_SWATCHES.map((hex, i) => (
             <button
               key={hex}
               type="button"
-              aria-label={hex}
+              aria-label={`Color ${i + 1}`}
               onClick={() => {
                 onPick(hex);
                 setOpen(false);
@@ -349,32 +348,6 @@ function RoleRow({
   );
 }
 
-/** Month / Week / Day / Agenda. It rides above the mini-month because both
- *  control what the grid shows for a date — the header keeps the date itself
- *  and the Calendar/Timesheet mode. Four labels don't fit the rail at the
- *  header's type size, so this is the one size down. */
-function ViewSwitcher({
-  view,
-  onChangeView,
-}: {
-  view: CalendarView;
-  onChangeView: (v: CalendarView) => void;
-}) {
-  return (
-    <Segmented
-      value={view}
-      onChange={onChangeView}
-      ariaLabel="Calendar view"
-      fullWidth
-      className="mx-2"
-      options={(["month", "week", "day", "agenda"] as CalendarView[]).map((v) => ({
-        value: v,
-        label: VIEW_LABELS[v],
-      }))}
-    />
-  );
-}
-
 type CalendarSidebarProps = {
   data: LoaderData;
   focusDate: Date;
@@ -383,7 +356,8 @@ type CalendarSidebarProps = {
   toggleHiddenCal: (id: string) => void;
   layers: LayerVisibility;
   view: CalendarView;
-  onChangeView: (v: CalendarView) => void;
+  drawerOpen: boolean;
+  onCloseDrawer: () => void;
   myRoles: RoleInstance[];
   roleColors: Record<string, string>;
   /** Hours logged against each role over `hoursScope`, keyed like the colours. */
@@ -414,7 +388,6 @@ function CalendarSidebarContent({
   toggleHiddenCal,
   layers,
   view,
-  onChangeView,
   myRoles,
   roleColors,
   roleHours,
@@ -427,7 +400,7 @@ function CalendarSidebarContent({
   groups,
   onMeetWith,
   onMeetWithGroup,
-}: CalendarSidebarProps) {
+}: Omit<CalendarSidebarProps, "drawerOpen" | "onCloseDrawer">) {
   const revalidator = useRevalidator();
   const dialog = useDialog();
   const toast = useToast();
@@ -460,12 +433,7 @@ function CalendarSidebarContent({
 
   return (
     <>
-      {/* One group, not two: the rail's gap plus MiniMonth's own p-2 left the
-          switcher floating well clear of the month it belongs to. */}
-      <div className="flex flex-col gap-1">
-        <ViewSwitcher view={view} onChangeView={onChangeView} />
-        <MiniMonth focusDate={focusDate} view={view} timezone={data.timezone} onPick={onPickDate} />
-      </div>
+      <MiniMonth focusDate={focusDate} view={view} timezone={data.timezone} onPick={onPickDate} />
 
       {/* Scheduling someone is a calendar act — in timesheet mode the rail is
           about hours already worked, so the search box only gets in the way.
@@ -482,11 +450,11 @@ function CalendarSidebarContent({
           Meet with rather than sitting there inert. */}
       {!layers.logged && (
         <div className="flex flex-col gap-1">
-          <h2 className="px-1 pb-1 text-sm font-semibold text-foreground">
+          <h2 className="pb-1 text-sm font-semibold text-foreground">
             My calendars
           </h2>
           {links.length === 0 ? (
-            <p className="px-1 text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               No calendars linked yet.
             </p>
           ) : (
@@ -506,7 +474,7 @@ function CalendarSidebarContent({
               hide the prompt from someone whose only Google account is disabled
               while the state still says they need it. */}
           {data.generalCalendar === "missing" && (
-            <div className="px-1 pt-1">
+            <div className="pt-1">
               <GeneralCalendarPrompt links={data.calendarLinks} calendarName={data.generalCalendarName} />
             </div>
           )}
@@ -534,7 +502,7 @@ function CalendarSidebarContent({
             />
             <p className="text-center text-xs text-muted-foreground">{hoursRangeLabel}</p>
           </div>
-          <h2 className="px-1 text-sm font-semibold text-foreground">
+          <h2 className="text-sm font-semibold text-foreground">
             Roles
           </h2>
           <ul className="flex flex-col gap-0.5">
@@ -582,38 +550,21 @@ function CalendarSidebarContent({
           />
         </div>
       )}
+      <p className="text-xs text-muted-foreground">Times are in {zoneName(data.timezone)}</p>
     </>
   );
 }
 
-export function CalendarSidebar(props: CalendarSidebarProps) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
+export function CalendarSidebar({ drawerOpen, onCloseDrawer, ...props }: CalendarSidebarProps) {
   return (
     <>
-      {/* Mobile toggle button — only visible below lg. Sits outside the aside so
-          it participates in the flex row that holds it + the grid section. */}
-      <button
-        type="button"
-        onClick={() => setDrawerOpen(true)}
-        aria-label="Open calendars panel"
-        className="lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <CalendarDays className="size-icon" />
-      </button>
-
-      {/* Desktop rail — hidden below lg, same as before. */}
-      {/* pr-4 on top of the row's gap: the rail scrolls, so its own right edge is
-          where a scrollbar lands, and the mini-month's cells ran up against the
-          grid without it. -ml-1 pl-1 (and the extra 0.25rem of width) give the
-          left edge the same room: the rail clips at its padding box, so a
-          focused field's ring lost its left side. */}
-      <aside className="hidden w-[16.25rem] min-h-0 min-w-0 shrink-0 flex-col gap-7 overflow-x-hidden overflow-y-auto -ml-1 pl-1 pr-4 lg:flex">
+      {/* -ml-1 pl-1 leaves room for a focused field's ring, which the scroller would clip. */}
+      <aside className="hidden w-[14.5rem] min-h-0 min-w-0 shrink-0 flex-col gap-6 overflow-x-hidden overflow-y-auto -ml-1 pl-1 pr-2 lg:flex">
         <CalendarSidebarContent {...props} />
       </aside>
 
-      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Calendars" width={360} side="left">
-        <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-4 pb-5">
+      <Drawer open={drawerOpen} onClose={onCloseDrawer} title="Calendars" width={360} side="left">
+        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-5">
           <CalendarSidebarContent {...props} />
         </div>
       </Drawer>

@@ -1,6 +1,7 @@
+import { Notice } from "~/components/ui/Notice";
 import { formatDateShort } from "~/lib/display";
 import { buttonClasses } from "~/components/ui/Button";
-import { Check, FileSignature, GraduationCap, Shield, TriangleAlert, UserCheck } from "lucide-react";
+import { FileSignature, GraduationCap, Shield, UserCheck } from "lucide-react";
 import { Link } from "react-router";
 import { InfoTip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
@@ -42,21 +43,7 @@ export function ComplianceBlock({
   const content = (
     <>
       {ce && (
-        <div
-          className={`flex items-start gap-2.5 rounded-os-item border px-3 py-2.5 ${
-            ce.compliant
-              ? "border-os-green/40 bg-os-green/10"
-              : "border-os-amber/40 bg-os-amber/10"
-          }`}
-        >
-          <span className="mt-0.5 shrink-0">
-            {ce.compliant ? (
-              <Check className="size-icon text-os-green" aria-hidden />
-            ) : (
-              <TriangleAlert className="size-icon text-os-amber" aria-hidden />
-            )}
-          </span>
-          <div className="min-w-0">
+        <Notice tone={ce.compliant ? "success" : "warning"}>
             <p className="text-sm font-medium text-foreground inline-flex items-center gap-1">
               {ce.compliant
                 ? `CE credit met for ${ce.termCode}`
@@ -81,8 +68,7 @@ export function ComplianceBlock({
                 </a>
               )}
             </p>
-          </div>
-        </div>
+          </Notice>
       )}
 
       <div className="flex flex-col gap-1.5">

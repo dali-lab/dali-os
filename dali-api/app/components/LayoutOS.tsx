@@ -270,7 +270,7 @@ export function LayoutOS({
   // rendered inline (see TasksDrawer), plus assigned project work.
   const [bellOpen, setBellOpen] = useState(false)
   const closeBellPanel = useCallback(() => setBellOpen(false), [])
-  const seeAllProps = tabClickProps({ url: '/notifications', label: 'My Tasks' })
+  const seeAllProps = tabClickProps({ url: '/notifications', label: 'My tasks' })
 
   /* ---------------- Rail ---------------- */
 
@@ -429,9 +429,9 @@ export function LayoutOS({
           </button>
           <button
             type="button"
-            {...tabClickProps({ url: '/notifications', label: 'My Tasks' })}
+            {...tabClickProps({ url: '/notifications', label: 'My tasks' })}
             className="relative inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
-            aria-label={`My Tasks, ${taskCount} open`}
+            aria-label={`My tasks, ${taskCount} open`}
           >
             <Bell className="size-icon-lg" />
             {taskCount > 0 && (

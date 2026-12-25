@@ -56,6 +56,7 @@ import {
 import { Activity, Heart, User as ProfileTabIcon } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { Pill } from "~/components/ui/Pill";
 import { Toggle } from "~/components/ui/Toggle";
 import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
 import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
@@ -324,9 +325,6 @@ export function MemberProfileView({
 
 // ─── Hero ───────────────────────────────────────────────────────────────────
 
-const HERO_PILL =
-  "inline-flex items-center rounded-full px-3 py-[5px] text-sm font-semibold";
-
 function MemberHeader({
   member,
   photoUrlResolved,
@@ -391,19 +389,13 @@ function MemberHeader({
         {(isStaff || hasAlumniView || member.gradProgram || showNewBadge || showBirthday || presenceLabel) && (
           <div className="flex flex-wrap items-center gap-2">
             {isStaff && (
-              <span className={cn(HERO_PILL, "bg-os-accent-ink/15 text-os-accent-ink")}>
-                Staff
-              </span>
+              <Pill>Staff</Pill>
             )}
             {hasAlumniView && (
-              <span className={cn(HERO_PILL, "bg-muted text-muted-foreground")}>
-                Alumni
-              </span>
+              <Pill>Alumni</Pill>
             )}
             {member.gradProgram && (
-              <span className={cn(HERO_PILL, "bg-muted text-foreground")}>
-                {member.gradProgram}
-              </span>
+              <Pill>{member.gradProgram}</Pill>
             )}
             {showNewBadge && <NewBadge />}
             {showBirthday && <BirthdayBadge />}
@@ -412,8 +404,8 @@ function MemberHeader({
                 <Tooltip
                   content={
                     presenceState === "active"
-                      ? "Active now — seen within the last minute."
-                      : "Recently active — last seen more than a minute ago."
+                      ? "Active now: seen within the last minute."
+                      : "Recently active: last seen more than a minute ago."
                   }
                   variant="rich"
                 >
@@ -968,9 +960,7 @@ function ContactCard({
                       <span key={e} className="flex items-center gap-1.5 break-all">
                         {e}
                         {member.preferredEmail?.toLowerCase() === e.toLowerCase() && (
-                          <span className="shrink-0 inline-flex items-center rounded-full bg-os-accent-ink/15 px-2 py-px text-xs font-semibold text-os-accent-ink">
-                            Primary
-                          </span>
+                          <Pill className="shrink-0">Primary</Pill>
                         )}
                       </span>
                     ))}
@@ -1071,12 +1061,7 @@ function DomainsCard({
         {roleLabels.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-1">
             {roleLabels.map((r) => (
-              <span
-                key={r}
-                className="inline-flex items-center rounded-full bg-os-accent-ink/15 px-3.5 py-[5px] text-sm font-semibold text-os-accent-ink"
-              >
-                {r}
-              </span>
+              <Pill key={r}>{r}</Pill>
             ))}
           </div>
         )}

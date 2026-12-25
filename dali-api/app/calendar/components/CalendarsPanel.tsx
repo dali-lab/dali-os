@@ -32,6 +32,7 @@ import { perCalendarLegend, type CalendarLegendGroup } from "~/calendar/lib/laye
 import { TextInput } from "~/components/ui/TextInput";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
+import { Toggle } from "~/components/ui/Toggle";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -293,17 +294,18 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
             className="block h-3 w-3 rounded-[3px] ring-1 ring-inset ring-black/10"
             style={{ backgroundColor: color }}
           />
-          <ChevronDown className="size-icon-sm text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+          <ChevronDown className="size-icon-sm text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 touch:opacity-100" />
         </button>
       }
     >
       {(close) => (
         <div className="grid grid-cols-4 gap-1.5">
-          {CALENDAR_SWATCHES.map((hex) => (
+          {CALENDAR_SWATCHES.map((hex, i) => (
             <button
               key={hex}
               type="button"
-              aria-label={hex}
+              aria-label={`Color ${i + 1}`}
+              aria-pressed={hex === color}
               onClick={() => {
                 colorFetcher.submit(
                   { intent: "cal-recolor", linkId, calendarId: cal.id, color: hex },
@@ -442,35 +444,22 @@ function SubCalendarPanelRow({
 
       {/* Show on grid toggle (localStorage, client-side) */}
       <div className="flex w-[4.5rem] justify-center">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={gridVisible}
-          aria-label={`${gridVisible ? "Hide" : "Show"} ${cal.summary} on grid`}
-          onClick={() => toggleHiddenCal(cal.id)}
-          className={cn(
-            "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            gridVisible ? "bg-os-accent" : "bg-muted-foreground/30 ring-1 ring-inset ring-black/10",
-          )}
-        >
-          <span
-            className={cn(
-              "pointer-events-none absolute h-4 w-4 rounded-full bg-white shadow transition-transform",
-              gridVisible ? "translate-x-4" : "translate-x-0.5",
-            )}
-          />
-        </button>
+        <Toggle
+          tone="os"
+          checked={gridVisible}
+          aria-label={`Show ${cal.summary} on grid`}
+          onChange={() => toggleHiddenCal(cal.id)}
+        />
       </div>
 
       {/* Counts toward availability toggle (server, subCalendarIds) */}
       {showAvailabilityToggle && (
         <div className="flex w-24 justify-center">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={availEnabled}
-            aria-label={`${availEnabled ? "Remove" : "Include"} ${cal.summary} in availability`}
-            onClick={() =>
+          <Toggle
+            tone="os"
+            checked={availEnabled}
+            aria-label={`Count ${cal.summary} in availability`}
+            onChange={() =>
               availFetcher.submit(
                 {
                   intent: "toggle-sub-calendar",
@@ -481,18 +470,7 @@ function SubCalendarPanelRow({
                 { method: "post" },
               )
             }
-            className={cn(
-              "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              availEnabled ? "bg-os-accent" : "bg-muted-foreground/30 ring-1 ring-inset ring-black/10",
-            )}
-          >
-            <span
-              className={cn(
-                "pointer-events-none absolute h-4 w-4 rounded-full bg-white shadow transition-transform",
-                availEnabled ? "translate-x-4" : "translate-x-0.5",
-              )}
-            />
-          </button>
+          />
         </div>
       )}
 

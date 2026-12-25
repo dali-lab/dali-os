@@ -43,7 +43,7 @@ Every word you type has to appear, in any order. "staff design" finds "Design + 
 
 ## Go to a page
 
-With nothing typed, the palette lists pages under **Go to**. This is the same list as your sidebar: Home, **My Tasks**, **Calendar**, **Email**, **Drive**, **Room booking**, every section and page you can reach, plus **Profile**, **Settings** and **Help**.
+With nothing typed, the palette lists pages under **Go to**. This is the same list as your sidebar: Home, **My tasks**, **Calendar**, **Email**, **Drive**, **Rooms**, every section and page you can reach, plus **Profile**, **Settings** and **Help**.
 
 Type part of a page name to narrow the list. For example, "staff" finds the staffing pages. Core members also get **Core** and **Admin** headings that list each tool in those areas, such as payroll or roles.
 

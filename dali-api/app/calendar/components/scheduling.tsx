@@ -285,7 +285,7 @@ export function ParticipantPicker({
           inputRef.current?.focus();
         }}
         className={cn(
-          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-os-field px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring",
+          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-os-field-edge bg-os-field px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring",
           fieldRadius,
         )}
       >
@@ -336,7 +336,7 @@ export function ParticipantPicker({
           );
         })}
         {fixedGuestEmails.map((email) => (
-          <span key={`fe:${email}`} className={chip} title="Invited by this record — not removable here">
+          <span key={`fe:${email}`} className={chip} title="Invited by this record, so you can't remove them here">
             <Mail className="size-icon-sm text-muted-foreground" />
             {email}
           </span>
@@ -1357,7 +1357,7 @@ export function ParticipantAvailabilityList({
   const unknownChip = (user: UserOption) => (
     <span
       key={user.id}
-      title="No calendar connected — availability unknown"
+      title="No calendar connected, so we can't tell when they're free"
       className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
     >
       <span

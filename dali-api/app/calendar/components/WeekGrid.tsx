@@ -29,6 +29,7 @@ import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhit
 import { AddGoogleMeetButton } from "~/calendar/components/AddGoogleMeetButton";
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
+import { NowLine } from "~/calendar/components/NowLine";
 import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
 import { SeriesEndNotice } from "~/calendar/components/SeriesEndNotice";
 import { LinkArtIcon } from "~/components/LinkArt";
@@ -38,7 +39,7 @@ import type {
 } from "~/calendar/lib/types";
 import {
   HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
-  DAY_KEYS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
+  DAY_LABELS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
   formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
 } from "~/calendar/lib/event-block";
 import type { EventLane } from "~/calendar/lib/event-block";
@@ -734,6 +735,8 @@ type BlockDragState =
   | { kind: "resize-top"; fixed: number; colEl: HTMLElement }
   | { kind: "resize-bottom"; fixed: number; colEl: HTMLElement };
 
+// Under this a block has room for its title and nothing else.
+const SHORT_EVENT_PX = 24;
 const LONG_PRESS_MS = 400;
 const LONG_PRESS_SLOP_PX = 8;
 // Empty strip kept clear on the right of each day column when drag-to-create is
@@ -1107,7 +1110,8 @@ export function WeekGridEvent({
       <div
         ref={setAnchorEl}
         className={cn(
-          "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden",
+          "absolute left-0 right-0 px-1.5 font-semibold overflow-hidden",
+          displayBodyHeight < SHORT_EVENT_PX ? "flex items-center text-[11px] leading-none" : "py-1 text-xs leading-tight",
           "transition-[box-shadow,transform,filter] motion-reduce:transition-none",
           displayBufferBefore === 0 && "rounded-t-md",
           displayBufferAfter === 0 && "rounded-b-md",
@@ -1210,17 +1214,11 @@ export function WeekGridEvent({
           headerActions={
             (e.onEdit || e.onDuplicate || e.onDelete) && (
               <span onPointerDown={(ev) => ev.stopPropagation()} className="flex items-center">
-                {e.onEdit && e.editLockedReason && (
-                  <Tooltip content={e.editLockedReason} placement="bottom">
-                    <span className="inline-flex">
-                      <IconButton label="Edit event" icon={Pencil} disabled />
-                    </span>
-                  </Tooltip>
-                )}
-                {e.onEdit && !e.editLockedReason && (
+                {e.onEdit && (
                   <IconButton
                     label="Edit event"
                     icon={Pencil}
+                    disabledReason={e.editLockedReason}
                     onClick={(ev) => {
                       // The composer opens where this popover card sits, so
                       // editing reads as the card flipping into edit mode.
@@ -1380,6 +1378,7 @@ export function WeekGrid({
   allDayByDay,
   clickDurationHours,
   fitWidth = false,
+  cornerClassName,
 }: {
   days: { dayOfWeek: number; num: number; dateUtc: Date }[];
   eventsByDay: Record<number, EventBlock[]>;
@@ -1404,6 +1403,8 @@ export function WeekGrid({
   // Google/Notion-style calm grid: light single-weight hour lines and no
   // 10-minute sub-hour lines, for a less busy read. Overrides showSubHourGrid.
   clean?: boolean;
+  /** For the zone in the corner, on a page that says it elsewhere. */
+  cornerClassName?: string;
   // When set, the column matching "today" in this timezone is highlighted and a
   // horizontal current-time line is drawn in it.
   timezone?: string;
@@ -1737,17 +1738,17 @@ export function WeekGrid({
         view in fillAndScroll mode — no sticky needed. Same scrollbar-width
         reservation as the band so its columns line up with the grid's. */}
     <div
-      className={`flex bg-background select-none ${
+      className={`flex border-b border-border bg-card select-none ${
         stickyHeader ? "sticky top-0 z-[4]" : ""
       }`}
       style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
     >
       {/* Left gutter — matches the hour-axis width */}
       <div
-        className={`sticky left-0 z-[5] bg-background w-14 shrink-0 flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
+        className={`sticky left-0 z-[5] bg-card w-14 shrink-0 border-r border-border flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
       >
         {timezone && (
-          <span className="text-[10px] font-semibold text-muted-foreground leading-none">
+          <span className={cn("text-[10px] font-semibold text-muted-foreground leading-none", cornerClassName)}>
             {tzAbbrev(timezone)}
           </span>
         )}
@@ -1759,18 +1760,18 @@ export function WeekGrid({
         return (
           <div
             key={idx}
-            className={`flex-1 min-w-0 flex flex-col items-center justify-center ${
-              showProviderRow ? "h-20" : "h-12"
-            } ${
-              // Periods end on a Saturday, which is the week's last column, and
-              // the edge has to survive there.
-              periodEnd ? "border-r-2 border-r-os-accent-ink" : ""
-            } ${periodStart ? "border-l-2 border-l-os-accent-ink" : ""} ${
-              periodStart || periodEnd ? "bg-os-accent-ink/10" : ""
-            }`}
+            aria-current={isToday ? "date" : undefined}
+            className={cn(
+              "flex min-w-0 flex-1 flex-col justify-center border-border px-2",
+              showProviderRow ? "h-20" : "h-11",
+              periodEnd ? "border-r-2 border-r-os-accent-ink" : "border-r last:border-r-0",
+              periodStart && "border-l-2 border-l-os-accent-ink",
+              isToday ? "bg-os-accent-ink/15" : (periodStart || periodEnd) && "bg-os-accent-ink/10",
+            )}
           >
-            <div className={`mb-0.5 text-[10px] font-semibold tracking-wide ${isToday ? "text-os-accent-ink" : "text-muted-foreground"}`}>{DAY_KEYS[d.dayOfWeek]}</div>
-            <div className={isToday ? "flex items-center justify-center w-6 h-6 rounded-full bg-os-accent text-sm font-bold text-os-on-accent" : "text-sm font-bold text-foreground"}>{d.num}</div>
+            <span className="truncate text-sm font-semibold text-foreground">
+              {DAY_LABELS[d.dayOfWeek]} {d.num}
+            </span>
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">
                 <span
@@ -1806,13 +1807,13 @@ export function WeekGrid({
         // Measured live (scrollbarWidth) rather than via CSS scrollbar-gutter,
         // which the desktop WKWebView doesn't honor on this band — see the
         // measureScrollbar note above.
-        className="flex border-b border-border bg-background select-none"
+        className="flex border-b border-border bg-card select-none"
         style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
       >
         {/* Left gutter — matches the hour-axis width */}
-        <div className="sticky left-0 z-[5] bg-background w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
+        <div className="sticky left-0 z-[5] bg-card w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
           <span className="text-[10px] font-semibold text-muted-foreground leading-none">
-            all-day
+            All day
           </span>
         </div>
         {/* One cell per day column */}
@@ -1888,7 +1889,7 @@ export function WeekGrid({
       }`}
     >
       {/* Hour axis */}
-      <div className="sticky left-0 z-[5] flex flex-col w-14 shrink-0 border-r border-border bg-background text-[11px] text-muted-foreground">
+      <div className="sticky left-0 z-[5] flex flex-col w-14 shrink-0 border-r border-border bg-card text-[11px] text-muted-foreground">
         {HOURS.map((h) => (
           <div key={h} style={{ height: HOUR_PX }} className="shrink-0 px-2 pt-1 text-right">
             {formatHour(h)}
@@ -1972,15 +1973,7 @@ export function WeekGrid({
                     ))}
                 </Fragment>
               ))}
-            {isToday && nowLineTop != null && (
-              <div
-                className="absolute left-0 right-0 h-0.5 bg-os-accent pointer-events-none z-[3]"
-                style={{ top: nowLineTop }}
-                aria-label="Current time"
-              >
-                <div className="absolute left-0 -top-[3px] w-2 h-2 rounded-full bg-os-accent" />
-              </div>
-            )}
+            {isToday && nowLineTop != null && <NowLine top={nowLineTop} />}
             {drag && drag.dayIdx === idx && (() => {
               const lo = Math.min(drag.anchor, drag.hover);
               const hi = Math.max(drag.anchor, drag.hover);
@@ -1997,7 +1990,7 @@ export function WeekGrid({
                   style={{ top, height: heightHours * HOUR_PX }}
                 >
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-card/90 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink ${
                       captionBelow ? "top-1" : "bottom-full mb-1"
                     }`}
                   >
@@ -2030,7 +2023,7 @@ export function WeekGrid({
                 >
                   {/* Caption above the top edge — see drag-preview note. */}
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink pointer-events-none ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-card/90 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink pointer-events-none ${
                       top < 16 ? "top-1" : "bottom-full mb-1"
                     }`}
                   >

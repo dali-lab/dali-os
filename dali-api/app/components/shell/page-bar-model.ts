@@ -6,7 +6,7 @@ type SectionRoot = { label: string; to: string }
 type Viewer = Pick<RoleFlags, 'hasAlumniView' | 'isNewMember'>
 
 const DESTINATIONS: { prefixes: string[]; root: SectionRoot }[] = [
-  { prefixes: ['/calendar', '/rooms'], root: { label: 'Calendar', to: '/calendar' } },
+  { prefixes: ['/calendar'], root: { label: 'Calendar', to: '/calendar' } },
   { prefixes: ['/email'], root: { label: 'Email', to: '/email' } },
   { prefixes: ['/drive', '/documents'], root: { label: 'Drive', to: '/drive' } },
 ]

@@ -80,7 +80,7 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
           <h2 className={heading}>Your referrals</h2>
           <ul className="flex flex-col gap-2">
             {data.referrals.map((referral) => (
-              <li key={referral.id} className="flex items-baseline justify-between gap-3 text-sm">
+              <li key={referral.id} className="flex items-center justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate text-foreground">{referral.partnerName}</span>
                 {referral.status === "Project" && referral.projectId ? (
                   <Link to={`/projects/${referral.projectId}`} className="shrink-0 text-xs text-os-accent-ink hover:underline">

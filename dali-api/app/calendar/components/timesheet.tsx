@@ -442,13 +442,9 @@ export function TimesheetEditPopover({
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={del}
-              className="px-3 py-2 text-sm font-medium rounded-lg text-destructive hover:bg-destructive/10"
-            >
+            <Button type="button" variant="ghost" tone="danger" onClick={del}>
               Delete
-            </button>
+            </Button>
             <div className="flex items-center gap-2">
               <ModalCancel onCancel={onClose} />
               <Button variant="primary"

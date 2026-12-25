@@ -143,11 +143,10 @@ export function DocsArticle({
                 <blockquote className="my-4 border-l-2 border-border pl-3 text-muted-foreground">{children}</blockquote>
               ),
             table: (props) => (
-              <div className="my-4 overflow-x-auto rounded-xl border border-border">
+              <div className="my-4 overflow-x-auto rounded-xl border border-border bg-card">
                 <table className="w-full border-collapse text-left text-sm [word-break:normal]" {...props} />
               </div>
             ),
-            thead: (props) => <thead className="bg-card" {...props} />,
             th: (props) => (
               <th
                 className="whitespace-nowrap px-3.5 py-2 text-xs font-semibold text-os-muted"

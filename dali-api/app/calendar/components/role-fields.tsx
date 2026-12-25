@@ -33,7 +33,7 @@ export function RoleFilterRow({
         const active = !excludedKeys.has(b.key);
         const color = roleColor(b.key);
         return (
-          <Tooltip key={b.key} content={`${b.label} — ${b.hours.toFixed(2)} hrs this week${active ? "" : " (hidden)"}`}>
+          <Tooltip key={b.key} content={`${b.label}: ${b.hours.toFixed(2)} hrs this week${active ? "" : " (hidden)"}`}>
             <button
               type="button"
               onClick={() => onToggle(b.key)}

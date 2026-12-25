@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Modal, ModalCancel, ModalClose } from "~/components/Modal";
+import { Modal, ModalFooter, ModalClose } from "~/components/Modal";
 import { ModalSidePanelContext } from "~/components/ModalSidePanel";
 import { cn } from "~/lib/cn";
 import { useFetcher } from "react-router";
@@ -321,8 +321,7 @@ function AddMeetingNoteModal({
         </div>
 
         {!chooserOnly && (
-          <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
-            <ModalCancel onCancel={onClose} />
+          <ModalFooter onCancel={onClose} className="px-5 pb-5">
             <Button variant="primary"
               type="button"
               onClick={submit}
@@ -330,7 +329,7 @@ function AddMeetingNoteModal({
             >
               Add note
             </Button>
-          </div>
+          </ModalFooter>
         )}
       </div>
       {/* The pane the folder picker grows into, widening the card to the right. */}

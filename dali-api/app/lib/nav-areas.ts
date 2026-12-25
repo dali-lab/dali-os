@@ -1,3 +1,4 @@
+import { ROOMS_PATH } from "~/rooms/lib/paths";
 import {
   ArrowUpCircle,
   Award,
@@ -59,7 +60,7 @@ import type { FeatureFlagMap } from "~/lib/feature-flags";
 
 // Single source of truth for the sidebar's "active area" dropdown and its
 // vertical sub-tab children. Consolidates what used to be per-area *Pills.tsx
-// factories and the inline pill arrays. The pinned trio (Home, My Tasks,
+// factories and the inline pill arrays. The pinned trio (Home, My tasks,
 // Calendar) is rendered separately in Layout and is intentionally NOT an area
 // here. Admin's children derive from ADMIN_SECTIONS so its structure has one
 // owner (app/admin/adminNav.tsx), not two.
@@ -667,7 +668,7 @@ const RESOURCES_NAV_ITEM: SubTab = {
   icon: Library,
 };
 
-/** The nav items pinned above the area dropdown, after Home / My Tasks / Calendar. */
+/** The nav items pinned above the area dropdown, after Home / My tasks / Calendar. */
 export function pinnedNavItems(
   r: Pick<RoleFlags, "hasAlumniView" | "isNewMember"> = { hasAlumniView: false },
   flags: Partial<FeatureFlagMap> = {},
@@ -763,10 +764,10 @@ export function areasForViewer(
   return ALUMNI_AREAS;
 }
 
-/** Room booking, carried by the calendar header (and the command palette). */
-export const ROOM_BOOKING_NAV_ITEM: SubTab = {
-  label: "Room booking",
-  href: "/rooms",
+/** Rooms, a tab of Calendar with its own row in the command palette. */
+export const ROOMS_NAV_ITEM: SubTab = {
+  label: "Rooms",
+  href: ROOMS_PATH,
   icon: DoorOpen,
 };
 
@@ -873,7 +874,7 @@ const SHELL_PAGE_ICONS: [string, LucideIcon][] = [
   ["/docs", BookOpen],
 ];
 
-/** The glyph for a page outside every area (Home, My Tasks, Calendar, ...), matching its sidebar row. */
+/** The glyph for a page outside every area (Home, My tasks, Calendar, ...), matching its sidebar row. */
 export function shellPageIcon(
   path: string,
   homeHref: string,

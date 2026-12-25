@@ -30,6 +30,7 @@ import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { Tabs } from "~/components/ui/Tabs";
 import { RsvpButtons, notifyTasksChanged } from "~/components/RsvpButtons";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { clearPings, moveTask } from "~/components/ProjectWorkList";
 import { LoadMore, type LoadMoreProps } from "~/components/ui/Pager";
 import { cn } from "~/lib/cn";
 import { projectWorkMeta, type ProjectWorkItem } from "~/lib/project-work";
@@ -45,7 +46,7 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 /* The attention stack: open tasks, notifications (incl. meeting-invite */
 /* RSVP) still waiting on the user and their assigned project tasks.     */
 /* Rendered by the shell's bell                                         */
-/* drawer and the My Tasks page, split into Project work and General    */
+/* drawer and the My tasks page, split into Project work and General    */
 /* tabs.                                                                */
 /*                                                                      */
 /* The drawer is poll-driven, not loader-driven: the shell feeds it     */
@@ -370,10 +371,10 @@ export function TasksDrawer({
                   onClick={(e) => {
                     if (!onOpen) return;
                     e.preventDefault();
-                    onOpen("/notifications", "My Tasks");
+                    onOpen("/notifications", "My tasks");
                   }}
                 >
-                  See all in My Tasks
+                  See all in My tasks
                 </a>
               </>
             )}
@@ -450,6 +451,7 @@ export function TaskFeed({
   }
   return (
     <>
+      {grid && <h2 className="sr-only">{tab ? FEED_TAB_LABELS[tab] : "Tasks"}</h2>}
       <div
         className={cn(
           grid ? "grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-3",
@@ -650,8 +652,7 @@ export function Meta({
   );
 }
 
-export const ctaClass = (primary: boolean) =>
-  buttonClasses(primary ? "primary" : "secondary", "sm");
+export const ctaClass = buttonClasses("secondary", "sm");
 export const ctaIcon = "size-icon";
 
 export function CtaLink({
@@ -659,7 +660,6 @@ export function CtaLink({
   label,
   onOpen,
   icon: Icon,
-  primary = false,
   children,
   onBeforeOpen,
 }: {
@@ -667,7 +667,6 @@ export function CtaLink({
   label: string;
   onOpen?: OpenLink;
   icon: LucideIcon;
-  primary?: boolean;
   children: ReactNode;
   onBeforeOpen?: () => void;
 }) {
@@ -678,7 +677,7 @@ export function CtaLink({
         onBeforeOpen?.();
         openTarget(e, href, label, onOpen);
       }}
-      className={ctaClass(primary)}
+      className={ctaClass}
     >
       <Icon className={ctaIcon} aria-hidden />
       {children}
@@ -785,7 +784,7 @@ function TaskCard({
 
   if (t.formTodo && t.link) {
     return shell(
-      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight} primary>
+      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight}>
         Open form
       </CtaLink>,
       <IconButton label="Dismiss" icon={X} onClick={dismissForm} disabled={dismissing} aria-busy={dismissing || undefined} />,
@@ -796,7 +795,7 @@ function TaskCard({
   // task): opening is the action, there's no Confirm.
   if (t.hasAction && t.link) {
     return shell(
-      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight} primary>
+      <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight}>
         Open
       </CtaLink>,
     );
@@ -821,7 +820,7 @@ function TaskCard({
   }
 
   return shell(
-    <Button size="sm" onClick={confirm} pending={confirming}>
+    <Button size="sm" variant="secondary" onClick={confirm} pending={confirming}>
       <Check className={ctaIcon} aria-hidden />
       Confirm
     </Button>,
@@ -913,7 +912,6 @@ function NotificationCard({
               label="Calendar settings"
               onOpen={onOpen}
               icon={GraduationCap}
-              primary
             >
               Add classes
             </CtaLink>
@@ -931,7 +929,6 @@ function NotificationCard({
               label={notification.title}
               onOpen={onOpen}
               icon={ExternalLink}
-              primary
               // keepalive so the POST survives the navigation the anchor may
               // start. Meeting invites clear only via RSVP, never via link.
               onBeforeOpen={() => {
@@ -947,7 +944,7 @@ function NotificationCard({
             </CtaLink>
           )}
           {!isInvite && !notification.link && (
-            <Button size="sm" onClick={dismiss} pending={dismissing}>
+            <Button size="sm" variant="secondary" onClick={dismiss} pending={dismissing}>
               <Check className={ctaIcon} aria-hidden />
               Dismiss
             </Button>
@@ -978,11 +975,11 @@ function CoffeeChatAnswer({ action }: { action: string }) {
     fetcher.submit(reason ? { answer: value, reason } : { answer: value }, { method: "post", action });
   return (
     <>
-      <button type="button" onClick={() => answer("accept")} disabled={busy} className={ctaClass(true)}>
+      <button type="button" onClick={() => answer("accept")} disabled={busy} className={ctaClass}>
         <Check className={ctaIcon} aria-hidden />
         Accept
       </button>
-      <button type="button" onClick={() => setDeclining(true)} disabled={busy} className={ctaClass(false)}>
+      <button type="button" onClick={() => setDeclining(true)} disabled={busy} className={ctaClass}>
         <X className={ctaIcon} aria-hidden />
         Decline
       </button>
@@ -1032,38 +1029,16 @@ function ProjectTaskCard({
   const [state, setState] = useState<"idle" | "saving" | "done">("idle");
   const meta = projectWorkMeta(item);
 
-  // The folded pings were only pointing at this task, so acting on it clears
-  // them. keepalive: Open task may navigate away mid-request.
-  function clearPings() {
-    return Promise.all(
-      pings.map((id) =>
-        fetch(`/api/notifications/${id}/read`, {
-          method: "POST",
-          credentials: "include",
-          keepalive: true,
-        }).catch(() => undefined),
-      ),
-    );
-  }
-
-  // Same endpoint as a drag into the Done column, so assignee notifications and
-  // the GitHub mirror follow. Hidden at once; the poll converges the count.
   async function markDone() {
     setState("saving");
     try {
-      const res = await fetch(`/api/tasks/${item.id}/move`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ status: "Done", position: 0 }),
-      });
-      if (!res.ok) throw new Error();
+      await moveTask(item.id, "Done");
       // Before the refresh: with the task gone, an uncleared ping would
       // surface as its own card.
-      await clearPings();
+      await clearPings(pings);
       setState("done");
       onCleared?.(item.id, "project");
-      toast.success("Marked done");
+      toast.success(`${item.title} is done`);
       revalidator.revalidate();
       notifyTasksChanged();
     } catch {
@@ -1096,9 +1071,8 @@ function ProjectTaskCard({
         label={item.title}
         onOpen={onOpen}
         icon={ArrowRight}
-        primary
         onBeforeOpen={() => {
-          if (pings.length) void clearPings().then(notifyTasksChanged);
+          if (pings.length) void clearPings(pings).then(notifyTasksChanged);
         }}
       >
         Open task
