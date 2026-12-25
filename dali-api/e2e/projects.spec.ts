@@ -114,7 +114,7 @@ test.describe('Projects: epics, stories and tasks', () => {
     await loginAs({ daliEmail: MEMBER_B.email });
     await page.goto('/notifications', { waitUntil: 'domcontentloaded' });
     await expect(page.getByText(TASK)).toBeVisible();
-    await page.getByRole('link', { name: 'Open task' }).first().click();
+    await page.getByRole('link', { name: TASK }).first().click();
     await expect(page.locator('[data-panel-body="task"]').getByText(comment)).toBeVisible({ timeout: 30_000 });
   });
 
