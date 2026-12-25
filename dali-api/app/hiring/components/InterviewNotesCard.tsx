@@ -2,11 +2,11 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateTime, formatSessionWhen } from "~/lib/display";
 import type React from "react";
 import { Link } from "react-router";
-import { Calendar, MapPin, Users } from "lucide-react";
 import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS, recommendationLabel } from "~/hiring/lib/labels";
 import { Pill } from "~/components/ui/Pill";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
+import { cn } from "~/lib/cn";
 
 export interface InterviewNotesInterviewer {
   id: string;
@@ -14,7 +14,7 @@ export interface InterviewNotesInterviewer {
   role?: string; // "InDomain" | "CrossDomain" etc.
   domainName?: string;
   notes?: string | null;
-  notesUpdatedAt?: string | Date | null; // shown as "Last edit" in the full layout
+  notesUpdatedAt?: string | Date | null;
 }
 
 export interface InterviewNotesData {
@@ -30,7 +30,7 @@ export interface InterviewNotesData {
   jointNotes?: { blocks: unknown[]; updatedAt: string | Date | null } | null;
   interviewers?: InterviewNotesInterviewer[];
   openInInterviewerHref?: string; // omit to hide the link
-  /** Rendered after the interviewers in the meta row (full variant only). */
+  /** Rendered after the interviewers. */
   interviewersAction?: React.ReactNode;
 }
 
@@ -40,202 +40,99 @@ function JointNotesBody({ interviewId, blocks }: { interviewId: string; blocks: 
   );
 }
 
-// Meta-row label: in-domain shows the domain name, cross shows just "Cross".
 function interviewerMetaLabel(a: InterviewNotesInterviewer): string {
   return a.role === "InDomain" ? a.domainName ?? "In-domain" : "Cross";
 }
 
-// Per-interviewer-note label: cross also carries the domain in parens.
 function interviewerNoteLabel(a: InterviewNotesInterviewer): string {
   if (a.role === "InDomain") return a.domainName ?? "In-domain";
   return a.domainName ? `Cross (${a.domainName})` : "Cross";
 }
 
-// Shared interview content for the hiring detail routes: meta row (status,
-// date/time, location, interviewers), joint notes, joint recommendation, and
-// per-interviewer notes. Renders the content only — wrap it in a DetailCard or
-// list <li> at the call site.
-//
-// Two layouts via `variant`:
-//   - "full"    → roomy list-item layout used by applications.$domainApplicationId.
-//   - "compact" → tighter sidebar layout used by domain-lead.application.$id.
-export function InterviewNotesCard({
-  interview,
-  variant = "full",
-}: {
-  interview: InterviewNotesData;
-  variant?: "full" | "compact";
-}): React.ReactElement {
+/** One interview, read only: when and where, who ran it, the notes and what they recommend. */
+export function InterviewNotesCard({ interview }: { interview: InterviewNotesData }): React.ReactElement {
   const tz = useUserTimeZone();
   const start = new Date(interview.startTime);
   const end = interview.endTime != null ? new Date(interview.endTime) : null;
-  const statusLabel = INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status;
-  const statusTone = INTERVIEW_STATUS_TONES[interview.status] ?? "unset";
   const joint =
     interview.jointNotes && !isEmptyBlocks(interview.jointNotes.blocks) ? interview.jointNotes : null;
   const interviewers = interview.interviewers ?? [];
-  const interviewersWithNotes = interviewers.filter(
-    (a) => a.notes != null && a.notes.trim().length > 0,
-  );
-
-  if (variant === "compact") {
-    return (
-      <div className="px-6 pb-5 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">
-            {formatDateTime(start, tz)}
-          </span>
-          <Pill dot={statusTone}>{statusLabel}</Pill>
-        </div>
-        {interview.recommendation && (
-          <div className="text-sm">
-            <span className="text-muted-foreground">Recommendation:</span>{" "}
-            <span className="font-medium text-foreground">{interview.recommendation}</span>
-          </div>
-        )}
-        {interview.recommendationNotes && (
-          <p className="text-xs text-muted-foreground bg-popover rounded-os-item p-2 border border-border">
-            {interview.recommendationNotes}
-          </p>
-        )}
-        {interviewers.length > 0 && (
-          <div className="text-xs text-muted-foreground pt-1">
-            Interviewers: {interviewers.map((a) => a.name).join(", ")}
-          </div>
-        )}
-
-        {/* Joint interview notes (shared by both interviewers). */}
-        <div className="pt-2 border-t border-border">
-          <div className="os-field-label">
-            Interview notes
-          </div>
-          {joint ? (
-            <div className="mt-1">
-              <JointNotesBody interviewId={interview.id} blocks={joint.blocks} />
-            </div>
-          ) : (
-            <p className="mt-1 text-sm text-muted-foreground">No interview notes.</p>
-          )}
-        </div>
-
-        {/* Per-interviewer recommendation notes, when present. */}
-        {interviewersWithNotes.length > 0 && (
-          <div className="pt-2 space-y-2">
-            {interviewersWithNotes.map((a) => (
-              <div key={a.id}>
-                <div className="text-xs font-medium text-muted-foreground">
-                  {a.name}&rsquo;s notes
-                </div>
-                <p className="mt-0.5 text-sm text-foreground whitespace-pre-wrap">{a.notes}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
+  const interviewersWithNotes = interviewers.filter((a) => a.notes?.trim());
+  const meetLink = !interview.room && (interview.videoUrl ?? interview.zoomJoinUrl);
+  const small = "text-xs font-normal text-muted-foreground";
 
   return (
-    <div className="px-6 py-4 space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Pill dot={statusTone}>{statusLabel}</Pill>
-        <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
-          <Calendar className="size-icon-sm text-muted-foreground" aria-hidden />
-          {formatSessionWhen(start, end, tz)}
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <MapPin className="size-icon-sm" aria-hidden />
-          {interview.room?.name ?? "Online"}
-          {!interview.room && (interview.videoUrl ?? interview.zoomJoinUrl) && (
-            <a
-              href={interview.videoUrl ?? interview.zoomJoinUrl ?? ''}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-os-accent-ink hover:text-os-accent-hover ml-1"
-            >
-              Join Google Meet
-            </a>
-          )}
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Users className="size-icon-sm" aria-hidden />
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-foreground">
+            {end ? formatSessionWhen(start, end, tz) : formatDateTime(start, tz)}
+          </p>
+          <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? "unset"}>
+            {INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}
+          </Pill>
+        </div>
+        {interview.room !== undefined && (
+          <p className={small}>
+            {interview.room?.name ?? "Online"}
+            {meetLink && (
+              <a
+                href={meetLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-2 font-semibold text-os-accent-ink hover:underline"
+              >
+                Join Google Meet
+              </a>
+            )}
+          </p>
+        )}
+        <div className={cn(small, "flex flex-wrap items-center gap-1.5")}>
           {interviewers.length === 0
             ? "No interviewers assigned"
-            : interviewers.map((a) => `${a.name} (${interviewerMetaLabel(a)})`).join(", ")}
+            : interviewers.map((a) => (a.role ? `${a.name} (${interviewerMetaLabel(a)})` : a.name)).join(", ")}
           {interview.interviewersAction}
-        </span>
+        </div>
       </div>
-      <div className="rounded-os-item bg-card p-3">
+
+      <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <div className="os-field-label">
-            Joint notes
-          </div>
+          <h4 className={small}>Interview notes</h4>
           {interview.openInInterviewerHref && (
-            <Link
-              to={interview.openInInterviewerHref}
-              className="text-xs text-os-accent-ink hover:text-os-accent-hover"
-            >
-              Open in interviewer view
+            <Link to={interview.openInInterviewerHref} className="text-xs font-semibold text-os-accent-ink hover:underline">
+              Open your interview page
             </Link>
           )}
         </div>
         {joint ? (
           <>
-            <div className="mt-2">
-              <JointNotesBody interviewId={interview.id} blocks={joint.blocks} />
-            </div>
-            {joint.updatedAt != null && (
-              <p className="mt-1 text-xs text-os-muted">
-                Last edit{" "}
-                {formatDateTime(joint.updatedAt, tz)}
-              </p>
-            )}
+            <JointNotesBody interviewId={interview.id} blocks={joint.blocks} />
+            {joint.updatedAt != null && <p className={small}>Last edit {formatDateTime(joint.updatedAt, tz)}</p>}
           </>
         ) : (
-          <p className="mt-2 text-sm text-muted-foreground">No notes yet.</p>
+          <p className="text-sm text-muted-foreground">No interview notes yet.</p>
         )}
       </div>
-      {(interview.recommendation || interview.recommendationNotes) && (
-        <div className="rounded-os-item bg-card p-3">
-          <div className="os-field-label">
-            Joint recommendation
-          </div>
-          {interview.recommendation && (
-            <div className="mt-2">
-              <Pill>{recommendationLabel(interview.recommendation)}</Pill>
-            </div>
-          )}
-          {interview.recommendationNotes && interview.recommendationNotes.trim().length > 0 && (
-            <p className="mt-2 text-sm text-foreground whitespace-pre-wrap">
-              {interview.recommendationNotes}
-            </p>
+
+      {(interview.recommendation || interview.recommendationNotes?.trim()) && (
+        <div className="flex flex-col items-start gap-1">
+          <h4 className={small}>Recommendation from the interviewers</h4>
+          {interview.recommendation && <Pill>{recommendationLabel(interview.recommendation)}</Pill>}
+          {interview.recommendationNotes?.trim() && (
+            <p className="whitespace-pre-wrap text-sm text-foreground">{interview.recommendationNotes}</p>
           )}
         </div>
       )}
-      {interviewersWithNotes.length > 0 && (
-        <div className="space-y-2 pl-1">
-          <div className="os-field-label">
-            Per-interviewer notes
-          </div>
-          {interviewersWithNotes.map((a) => (
-            <div key={a.id} className="rounded-os-item bg-card p-3">
-              <div className="text-sm font-medium text-foreground">
-                {a.name}{" "}
-                <span className="text-xs font-normal text-muted-foreground">
-                  · {interviewerNoteLabel(a)}
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-foreground whitespace-pre-wrap">{a.notes}</p>
-              {a.notesUpdatedAt != null && (
-                <p className="mt-1 text-xs text-os-muted">
-                  Last edit{" "}
-                  {formatDateTime(a.notesUpdatedAt, tz)}
-                </p>
-              )}
-            </div>
-          ))}
+
+      {interviewersWithNotes.map((a) => (
+        <div key={a.id} className="flex flex-col gap-1">
+          <h4 className={small}>
+            {a.name}&rsquo;s notes{a.role && `, ${interviewerNoteLabel(a)}`}
+          </h4>
+          <p className="whitespace-pre-wrap text-sm text-foreground">{a.notes}</p>
+          {a.notesUpdatedAt != null && <p className={small}>Last edit {formatDateTime(a.notesUpdatedAt, tz)}</p>}
         </div>
-      )}
+      ))}
     </div>
   );
 }

@@ -38,7 +38,7 @@ export function DelibsSection({ cycleId, domainId, sessions, rounds }: {
     const countLabel = ` (${count})`;
     if (session?.status === "Active") {
       return (
-        <a href={`/hiring/domain-lead/delibs/${session.id}`} className={buttonClasses("primary")}>
+        <a href={`/hiring/domain-lead/delibs/${session.id}`} className={buttonClasses("secondary")}>
           Continue{countLabel}
         </a>
       );

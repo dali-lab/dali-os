@@ -1,13 +1,8 @@
 import { z } from "zod";
 import type { Prisma } from "~/generated/prisma/client";
+import { RECOMMENDATIONS } from "./labels";
 
-export const VALID_RECOMMENDATIONS = [
-  "Strong Hire",
-  "Hire",
-  "Lean Hire",
-  "Lean No Hire",
-  "No Hire",
-] as const;
+export const VALID_RECOMMENDATIONS = RECOMMENDATIONS;
 
 export type Recommendation = (typeof VALID_RECOMMENDATIONS)[number];
 

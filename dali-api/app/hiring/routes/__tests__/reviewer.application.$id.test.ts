@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/hiring/lib/next-review.server", () => ({ loadNextReview: async () => ({ left: 0, next: null }) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),

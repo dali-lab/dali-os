@@ -353,8 +353,8 @@ function SubmittedView({ submittedBody, portalPath }: { submittedBody: string; p
 
   return (
     <div className="space-y-6">
-      <div className="rounded-os-card border border-os-green/40 bg-os-green/10 px-6 py-8 text-center">
-        <h2 className="text-lg font-bold text-foreground mb-2">Submitted</h2>
+      <div className="rounded-os-card border border-border bg-card px-6 py-8 text-center">
+        <h2 className="text-base font-semibold text-foreground mb-1">Submitted</h2>
         <p className="text-sm text-muted-foreground">{submittedBody}</p>
       </div>
       <div className="flex justify-end">

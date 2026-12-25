@@ -23,7 +23,7 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
   return (
     <div className="space-y-6">
       <p className="text-xs text-muted-foreground italic">
-        Preview — fields are disabled. Applicants will see this exactly.
+        Preview. Applicants see exactly this.
       </p>
 
       {!isEmptyBlocks(description) && (

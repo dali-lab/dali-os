@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Eye } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Select, Tooltip } from "~/components/ui/floating";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
@@ -164,7 +165,6 @@ export type DecisionListContext = {
 };
 
 export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; decisions: PendingDecisionsState; ctx: DecisionListContext }) {
-  const os = useOsChrome();
   const dialog = useDialog();
   const {
     pendingDecisions, releasing, releasingAll, setReleasingAll, finalizing,
@@ -206,6 +206,10 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
       />
     );
   }
+  const clearFilters = () => {
+    setDomainFilter("all");
+    setTypeFilter("all");
+  };
   const filtersActive = domainFilter !== "all" || typeFilter !== "all";
   const filteredDecisions = scoped.filter((d) => {
     if (domainFilter !== "all" && domainNameOf(d) !== domainFilter) return false;
@@ -265,6 +269,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
       <>
         <IconButton label="Preview email" icon={Eye} size="md" onClick={() => setPreviewDecisionId(d.id)} />
         <Button
+          variant="secondary"
           onClick={() => confirmReleaseOne(d)}
           pending={releasing === d.id}
           disabled={releasingAll}
@@ -356,7 +361,9 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
                 </div>
               </div>
             ))}
-            {filteredDecisions.length === 0 && <p className={cn(os.bodyText, "py-3 text-center")}>No decisions match these filters.</p>}
+            {filteredDecisions.length === 0 && (
+              <NoResults title="No decisions match" onClear={clearFilters} className="py-6" />
+            )}
           </div>
         )}
       </SetupCard>
@@ -441,7 +448,7 @@ export function DecisionsTab({
               <h3 className={os.sectionTitle}>Complete the cycle</h3>
               <p className={os.bodyText}>Once every decision is out, mark the cycle complete.</p>
             </div>
-            <button type="button" onClick={onComplete} className={buttonClasses("primary")}>
+            <button type="button" onClick={onComplete} className={buttonClasses("secondary")}>
               Complete cycle
             </button>
           </section>

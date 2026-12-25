@@ -1,22 +1,12 @@
+import type { ReactNode } from "react";
 import { formatDateShort } from "~/lib/display";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { Table } from "~/components/ui/Table";
-import type { StatusMeaning } from "~/lib/status-meaning";
 import { Link, useNavigate } from "react-router";
 import { LoadMore } from "~/components/ui/Pager";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { Pill } from "~/components/ui/Pill";
-import type { ApplicationSort, ApplicationSortKey } from "~/hiring/lib/application-filters";
-
-function formatDate(iso: string): string {
-  return formatDateShort(iso);
-}
-
-const STATUS_DOT: Record<string, StatusMeaning> = {
-  Submitted: "active",
-  Draft: "unset",
-  Withdrawn: "unset",
-};
+import { applicationStatusLook, type ApplicationSort, type ApplicationSortKey } from "~/hiring/lib/application-filters";
 
 export interface ApplicationTableRow {
   id: string;
@@ -24,6 +14,7 @@ export interface ApplicationTableRow {
   domain: string;
   status: string;
   submittedAt: string | null;
+  reviewsIn: string | null;
   lateBy: string | null;
   reviewers: string | null;
   interviewers: string | null;
@@ -46,7 +37,7 @@ export function ApplicationsTable({
   const { visible, pager } = useClientSlice(rows, { resetKey });
   return (
     <div>
-      <Table card={false} minWidth={640}>
+      <Table card={false} minWidth={columns.length > 5 ? 960 : 640}>
         <thead>
           <tr>
             {columns.map((col) => (
@@ -63,37 +54,36 @@ export function ApplicationsTable({
           </tr>
         </thead>
         <tbody>
-          {visible.map((r) => (
-            <tr
-              key={r.id}
-              onClick={() => navigate(`/hiring/applications/${r.id}`)}
-              className="cursor-pointer"
-            >
-              <td>
-                <Link to={`/hiring/applications/${r.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
+          {visible.map((r) => {
+            const status = applicationStatusLook(r.status);
+            const cells: Record<ApplicationSortKey, ReactNode> = {
+              name: (
+                <Link to={`/hiring/applications/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">
                   {r.name}
                 </Link>
-              </td>
-              <td className="text-foreground">{r.domain}</td>
-              <td>
-                <Pill dot={STATUS_DOT[r.status] ?? "unset"}>{r.status}</Pill>
-              </td>
-              {columns.some((c) => c.key === "submittedAt") && (
-                <td className="text-muted-foreground">
-                  <span className="inline-flex items-center gap-2">
-                    {r.submittedAt ? formatDate(r.submittedAt) : "—"}
-                    {r.lateBy && <Pill dot="waiting">{r.lateBy}</Pill>}
-                  </span>
-                </td>
-              )}
-              {columns.some((c) => c.key === "reviewers") && (
-                <td className="text-muted-foreground">{r.reviewers ?? "—"}</td>
-              )}
-              {columns.some((c) => c.key === "interviewers") && (
-                <td className="text-muted-foreground">{r.interviewers ?? "—"}</td>
-              )}
-            </tr>
-          ))}
+              ),
+              domain: r.domain,
+              status: <Pill dot={status.dot}>{status.label}</Pill>,
+              reviewsIn: r.reviewsIn,
+              reviewers: r.reviewers,
+              interviewers: r.interviewers,
+              submittedAt: r.submittedAt && (
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  {formatDateShort(r.submittedAt)}
+                  {r.lateBy && <Pill dot="waiting">{r.lateBy}</Pill>}
+                </span>
+              ),
+            };
+            return (
+              <tr key={r.id} onClick={() => navigate(`/hiring/applications/${r.id}`)} className="cursor-pointer">
+                {columns.map((c) => (
+                  <td key={c.key} className={c.key === "name" || c.key === "domain" ? "text-foreground" : "text-muted-foreground"}>
+                    {cells[c.key]}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
       </Table>
       <LoadMore {...pager} />

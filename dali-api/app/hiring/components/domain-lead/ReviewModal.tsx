@@ -117,7 +117,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
               {review.rejectionRationale && review.rejectionRationale.trim() !== "" && (
                 <div>
                   <h3 className="text-sm font-semibold text-foreground mb-2">
-                    Rejection rationale
+                    Reason, if we say no
                   </h3>
                   <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded-lg p-3">
                     {review.rejectionRationale}

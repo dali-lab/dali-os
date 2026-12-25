@@ -302,7 +302,7 @@ function EventRow({
             type="button"
             onClick={toggleCheckIn}
             disabled={checkInFetcher.state !== "idle"}
-            className={buttonClasses(checkInOpen ? "primary" : "secondary")}
+            className={buttonClasses("secondary")}
           >
             {checkInOpen ? "Close check-in" : "Open check-in"}
           </button>

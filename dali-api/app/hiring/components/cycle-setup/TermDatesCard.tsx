@@ -1,5 +1,4 @@
-import { SaveBar } from "~/components/ui/SaveBar";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { InfoTip, MultiSelect, Select } from "~/components/ui/floating";
 import { DateField } from "~/components/ui/DateField";
@@ -13,6 +12,7 @@ import {
 import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
 import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
+import { useSetupPart } from "./SetupSaveBar";
 
 function toYmd(iso: Date | string | null): string {
   if (!iso) return "";
@@ -53,7 +53,7 @@ export function TermDatesCard({
   /** Cycles whose decisions go out by email. */
   showRespondBy?: boolean;
 }) {
-  const { panel, panelPad, sectionTitle, bodyText, fieldLabel } = useOsChrome();
+  const { panel, panelPad, sectionTitle, fieldLabel } = useOsChrome();
   const fetcher = useFetcher<{ error?: string }>();
   const saving = fetcher.state !== "idle";
   const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, saving);
@@ -99,10 +99,19 @@ export function TermDatesCard({
     setOfferBy(saved.offerBy);
     setWaitlistBy(saved.waitlistBy);
   };
+  const formRef = useRef<HTMLFormElement>(null);
+  useSetupPart("term-dates", {
+    label: "Term and dates",
+    dirty,
+    saving,
+    invalid: null,
+    error: saveError,
+    save: () => void fetcher.submit(formRef.current),
+    discard,
+  });
 
   return (
-    <fetcher.Form method="post" className="flex flex-col gap-4">
-      <div className={cn(panel, panelPad, "flex flex-col gap-4")}>
+    <fetcher.Form ref={formRef} method="post" className={cn(panel, panelPad, "flex flex-col gap-4")}>
       <input type="hidden" name="intent" value="save-term-dates" />
       <div className="flex flex-col gap-1">
         <h3 className={sectionTitle}>Term and dates</h3>
@@ -214,8 +223,6 @@ export function TermDatesCard({
           </p>
         </div>
       )}
-      </div>
-      <SaveBar dirty={dirty} saving={saving} error={saveError} onDiscard={discard} />
     </fetcher.Form>
   );
 }

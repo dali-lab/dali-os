@@ -1,6 +1,8 @@
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import type { DomainApplicationStatus } from "~/types";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { inferDomainApplicationStatus } from "./domain-application-status";
+import { HIRING_STATUS } from "./portal-cycle-card";
 
 // Where a domain application sits in the hiring pipeline, as the Applications
 // page's status pie buckets it. Adds an "InProgress" bucket on top of
@@ -21,6 +23,10 @@ export const PIPELINE_STAGE_LABELS: Record<PipelineStage, string> = {
   Waitlisted: "Waitlisted",
 };
 
+export function pipelineStageMeaning(stage: string): StatusMeaning {
+  return HIRING_STATUS[stage]?.dot ?? "unset";
+}
+
 // Display order for the pie/legend.
 export const PIPELINE_STAGE_ORDER: PipelineStage[] = [
   "InProgress",
@@ -33,7 +39,6 @@ export const PIPELINE_STAGE_ORDER: PipelineStage[] = [
   "Waitlisted",
   "Rejected",
   "Withdrawn",
-  "ApplicationOpen",
 ];
 
 export function pipelineStage(
@@ -42,8 +47,6 @@ export function pipelineStage(
 ): PipelineStage {
   const base = inferDomainApplicationStatus(da, cycleStatus);
   const hasSubmitted = da.application.statusUpdates.some((u) => u.newStatus === "Submitted");
-  // Never submitted reads as in-progress work, regardless of cycle status,
-  // except a DA closed because the applicant was placed in another domain,
-  // which is a real terminal state.
+  if (base === "ApplicationOpen") return "InProgress";
   return !hasSubmitted && base !== "AcceptedElsewhere" ? "InProgress" : base;
 }

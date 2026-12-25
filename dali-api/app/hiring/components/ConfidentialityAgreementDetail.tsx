@@ -1,214 +1,112 @@
-import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Form, useLoaderData } from "react-router";
-import { Plus, Clock, UserIcon, Pencil } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { loader } from "~/hiring/routes/confidentiality-agreements.$id";
 import { DocEditor } from "~/components/doc";
+import { ManagedEditorShell } from "~/components/editor/ManagedEditorShell";
+import { SectionHeading } from "~/components/SectionHeading";
+import { VersionList, nextVersionNumber } from "~/hiring/components/VersionList";
 import { isEmptyBody } from "~/lib/signing-fields";
 import { formatDateTime, fullName, UNKNOWN_LABEL } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { buttonClasses } from "~/components/ui/Button";
-import { TextInput } from "~/components/ui/TextInput";
-import { IconButton } from "~/components/ui/IconButton";
+import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export function ConfidentialityAgreementDetail() {
   const { agreement, canEdit } = useLoaderData<typeof loader>();
   const tz = useUserTimeZone();
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(agreement.versions[0]?.id ?? null);
+  const [drafting, setDrafting] = useState(false);
+  const selected = agreement.versions.find((v) => v.id === selectedVersionId) ?? agreement.versions[0] ?? null;
+  const [draftBody, setDraftBody] = useState<unknown>(selected?.body ?? []);
 
-  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
-    agreement.versions[0]?.id ?? null,
-  );
-  const [isCreatingVersion, setIsCreatingVersion] = useState(false);
-  const [isRenaming, setIsRenaming] = useState(false);
-
-  const selectedVersion =
-    agreement.versions.find((v) => v.id === selectedVersionId) ?? null;
-
-  // Bodies arrive from the loader as BlockNote block JSON (legacy rows are
-  // converted on read) — a new version starts from the converted blocks.
-  const [draftBody, setDraftBody] = useState<unknown>(selectedVersion?.body ?? []);
-  const [draftName, setDraftName] = useState(agreement.name);
-
-  const handleStartCreate = () => {
-    setDraftBody(selectedVersion?.body ?? []);
-    setIsCreatingVersion(true);
+  const startDraft = () => {
+    setDraftBody(selected?.body ?? []);
+    setDrafting(true);
   };
+  const newVersion = canEdit && (
+    <Button onClick={startDraft}>
+      <Plus className="size-icon" />
+      New version
+    </Button>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          {isRenaming ? (
-            <Form
-              method="post"
-              className="flex items-center gap-2"
-              onSubmit={() => setIsRenaming(false)}
-            >
-              <input type="hidden" name="intent" value="rename" />
-              <TextInput
-                type="text"
-                name="name"
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                className="min-w-[16rem] text-base"
-                autoFocus
-              />
-              <button
-                type="submit"
-                className={buttonClasses("primary")}
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDraftName(agreement.name);
-                  setIsRenaming(false);
-                }}
-                className={buttonClasses("ghost")}
-              >
+    <ManagedEditorShell
+      name={agreement.name}
+      rename={canEdit ? { name: agreement.name, renameIntent: "rename" } : undefined}
+      isDrafting={drafting}
+      primaryAction={!drafting && selected && newVersion}
+      versionSidebar={
+        <VersionList
+          versions={agreement.versions}
+          selectedId={selected?.id ?? null}
+          drafting={drafting}
+          onSelect={(id) => {
+            setSelectedVersionId(id);
+            setDrafting(false);
+          }}
+        />
+      }
+    >
+      {drafting ? (
+        <Form
+          method="post"
+          className="overflow-hidden rounded-os-card border border-border bg-card"
+          onSubmit={() => {
+            setSelectedVersionId(null);
+            setDrafting(false);
+          }}
+        >
+          <input type="hidden" name="intent" value="create-version" />
+          <input type="hidden" name="body" value={JSON.stringify(draftBody)} />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
+            <h2 className="text-base font-semibold text-foreground">Version {nextVersionNumber(agreement.versions)}</h2>
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={() => setDrafting(false)}>
                 Cancel
-              </button>
-            </Form>
-          ) : (
-            <div className="flex items-center gap-3">
-              <PageTitle>
-                {agreement.name}
-              </PageTitle>
-              {canEdit && (
-                <IconButton label="Rename agreement" icon={Pencil} onClick={() => setIsRenaming(true)} />
-              )}
+              </Button>
+              <Button type="submit" disabledReason={isEmptyBody(draftBody) && "Write the agreement first."}>
+                Save version
+              </Button>
             </div>
-          )}
-          <p className="mt-1 text-sm text-muted-foreground">
-            {agreement.versions.length} version
-            {agreement.versions.length !== 1 ? "s" : ""}
-          </p>
-        </div>
-
-        {canEdit && !isCreatingVersion && (
-          <button
-            type="button"
-            onClick={handleStartCreate}
-            className={buttonClasses("primary")}
-          >
-            <Plus className="size-icon mr-2" />
-            New version
-          </button>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-[16rem_1fr] gap-6">
-        <aside className="space-y-2">
-          <h2 className="text-base font-semibold text-foreground">
-            Versions
-          </h2>
-          {agreement.versions.length === 0 && (
+          </div>
+          <DocEditor
+            features="agreement"
+            signing={{ mode: "author" }}
+            initialContent={draftBody}
+            onChange={setDraftBody}
+            placeholder="Write the confidentiality agreement"
+            className="py-2"
+          />
+        </Form>
+      ) : selected ? (
+        <div className="overflow-hidden rounded-os-card border border-border bg-card">
+          <div className="border-b border-border p-6">
+            <SectionHeading title={`Version ${selected.versionNumber}`} />
             <p className="text-sm text-muted-foreground">
-              No versions yet.
+              Saved {formatDateTime(selected.createdAt, tz)} by{" "}
+              {(selected.createdBy && fullName(selected.createdBy)) || UNKNOWN_LABEL}
             </p>
-          )}
-          {agreement.versions.map((v) => {
-            const active = v.id === selectedVersionId && !isCreatingVersion;
-            return (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => {
-                  setSelectedVersionId(v.id);
-                  setIsCreatingVersion(false);
-                }}
-                className={`w-full text-left rounded-lg border px-3 py-2 transition ${
-                  active
-                    ? "border-os-accent-ink bg-os-accent-ink/10 text-foreground"
-                    : "border-border bg-card hover:bg-muted/40 text-foreground"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">v{v.versionNumber}</span>
-                  <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                    <Clock className="size-icon-sm" />
-                    {formatDateTime(v.createdAt, tz)}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1 truncate">
-                  <UserIcon className="size-icon-sm shrink-0" />
-                  {v.createdBy ? fullName(v.createdBy) || UNKNOWN_LABEL : UNKNOWN_LABEL}
-                </p>
-              </button>
-            );
-          })}
-        </aside>
-
-        <section className="bg-card rounded-xl border border-border p-6">
-          {isCreatingVersion ? (
-            <Form
-              method="post"
-              className="space-y-4"
-              onSubmit={() => setIsCreatingVersion(false)}
-            >
-              <input type="hidden" name="intent" value="create-version" />
-              <input
-                type="hidden"
-                name="body"
-                value={JSON.stringify(draftBody)}
-              />
-              <div>
-                <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  Body
-                </label>
-                <div className="rounded-lg border border-border bg-card">
-                  <DocEditor
-                    features="agreement"
-                    signing={{ mode: "author" }}
-                    initialContent={draftBody}
-                    onChange={setDraftBody}
-                    placeholder="Write the confidentiality agreement…"
-                    className="py-2"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreatingVersion(false)}
-                  className={buttonClasses("ghost")}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isEmptyBody(draftBody)}
-                  className={buttonClasses("primary")}
-                >
-                  Save Version
-                </button>
-              </div>
-            </Form>
-          ) : selectedVersion ? (
-            <div className="space-y-4">
-              <DocEditor
-                key={selectedVersion.id}
-                features="agreement"
-                editable={false}
-                initialContent={selectedVersion.body}
-                signing={{ mode: "view" }}
-              />
-              {isEmptyBody(selectedVersion.body) && (
-                <p className="text-sm text-muted-foreground italic">
-                  This version has no content.
-                </p>
-              )}
-            </div>
+          </div>
+          {isEmptyBody(selected.body) ? (
+            <p className="p-6 text-sm text-muted-foreground">This version has no content.</p>
           ) : (
-            <div className="text-center py-12">
-              <p className="text-muted-foreground italic">
-                No versions yet. Click "New version" to create one.
-              </p>
-            </div>
+            <DocEditor
+              key={selected.id}
+              features="agreement"
+              editable={false}
+              initialContent={selected.body}
+              signing={{ mode: "view" }}
+              className="py-4"
+            />
           )}
-        </section>
-      </div>
-    </div>
+        </div>
+      ) : (
+        <EmptyState art="signed-page" title="No versions yet" actions={newVersion}>
+          Hiring staff sign the latest version before they see applications.
+        </EmptyState>
+      )}
+    </ManagedEditorShell>
   );
 }

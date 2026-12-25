@@ -7,7 +7,6 @@ import { useState, useCallback } from 'react'
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { useLoaderData, useSearchParams } from 'react-router'
 import { redirect } from 'react-router'
-import { Check, Video, MapPin, Users } from 'lucide-react'
 import { prisma } from '~/lib/db.server'
 import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireAuth } from "~/lib/auth";
@@ -38,11 +37,12 @@ import { loadContinuedInterestView } from '~/hiring/lib/continued-interest.serve
 import { buildCriteriaLabelMap } from '~/hiring/lib/rubric-criteria'
 import type { Route } from './+types/interviews.$interviewId'
 import type { Question } from '~/types'
-import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS } from '~/hiring/lib/labels'
+import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS, recommendationLabel } from '~/hiring/lib/labels'
 import { viewerAssignment } from '~/hiring/lib/interview-status'
 import { Pill } from '~/components/ui/Pill'
-import { Select, InfoTip } from "~/components/ui/floating";
-import { useOsChrome } from '~/components/os-chrome'
+import { InterviewPrepNote } from '~/hiring/components/InterviewPrepNote'
+import { RecommendationPicker } from '~/hiring/components/ReviewForm'
+import { PANEL_CARD, PANEL_TITLE } from '~/components/ApplicantPanel'
 import { ReopenButton } from '~/hiring/components/ReopenButton'
 import { cn } from '~/lib/cn'
 import { getUserRoles } from '~/lib/roles'
@@ -56,16 +56,7 @@ import { ApplicationEventsPanel } from '~/hiring/components/ApplicationEventsPan
 import { PriorApplicationsPanel } from '~/hiring/components/PriorApplicationsPanel'
 import { ApplicantEmailPanel } from '~/hiring/components/ApplicantEmailPanel'
 import { ApplicantDetailHeader } from '~/hiring/components/ApplicantDetailHeader'
-import { DetailCard } from '~/hiring/components/DetailCard'
 import { ReviewsCard, type ReviewsCardReview } from '~/hiring/components/ReviewsCard'
-
-const RECOMMENDATION_OPTIONS = [
-  'Strong Hire',
-  'Hire',
-  'Lean Hire',
-  'Lean No Hire',
-  'No Hire',
-]
 
 const ROLE_LABELS: Record<string, string> = {
   InDomain: 'In-domain',
@@ -446,8 +437,6 @@ export default function InterviewDetailPage() {
     }
   }, [interview.id])
 
-  const { heading } = useOsChrome()
-  const [selectedReviewId, setSelectedReviewId] = useState<string | null>(submittedReviews[0]?.id ?? null)
   const reviewCards: ReviewsCardReview[] = submittedReviews.map((review: any) => {
     const m = review.cycleReviewer?.user
     return {
@@ -471,6 +460,7 @@ export default function InterviewDetailPage() {
     </Notice>
   )
   const timeRange = formatSessionWhen(startDate, endDate, tz)
+  const meetLink = interview.videoUrl ?? interview.zoomJoinUrl
   const prepNote = interview.domainApplication?.interviewPrepNote?.trim()
 
   return (
@@ -487,14 +477,29 @@ export default function InterviewDetailPage() {
         name={applicant ? `${applicant.firstName} ${applicant.lastName}` : 'Applicant'}
         domainName={domain ?? 'Interview'}
         cycleName={application?.applicationCycle?.name ?? ''}
-        statusSlot={
+        note={
           <>
-            <PresenceBar />
-            <Pill dot={isCompleted ? 'done' : INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>
-              {isCompleted ? 'Done' : INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}
-            </Pill>
+            {timeRange}, {interview.room?.name ?? 'online'}
+            {coInterviewers.length > 0 &&
+              `, with ${coInterviewers.map((c: { name: string; roleLabel: string }) => `${c.name} (${c.roleLabel})`).join(' and ')}`}
+            {!interview.room && meetLink && (
+              <a
+                href={meetLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-2 font-semibold text-os-accent-ink hover:underline"
+              >
+                Join Google Meet
+              </a>
+            )}
           </>
         }
+        status={
+          <Pill dot={isCompleted ? 'done' : INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>
+            {isCompleted ? 'Done' : INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}
+          </Pill>
+        }
+        actions={<PresenceBar />}
       />
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
@@ -525,19 +530,117 @@ export default function InterviewDetailPage() {
           />
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-6 max-lg:order-first">
+          {prepNote && <InterviewPrepNote>{prepNote}</InterviewPrepNote>}
+
+          <section className={cn(PANEL_CARD, 'flex flex-col gap-5 p-5')}>
+            <RecordingMount
+              enabled={!!collabToken && (!isCompleted || hasTranscriptParam)}
+              documentName={notesRoom}
+              canEdit={!isCompleted}
+              isCore={isCore}
+              latestRecording={latestRecording}
+              collabToken={collabToken}
+              {...recordingEditorProps}
+            >
+              {(rec) => {
+                const railOpen = Boolean(rec?.open && rec.phase !== 'idle')
+                const getRoot = () => editorRef.current?.domElement ?? null
+                return (
+                  <EnhanceReviewContext.Provider
+                    value={rec ? { keepBlock: rec.keepBlock, revertBlock: rec.revertBlock, priorBlocks: rec.enhanceNotes?.priorBlocks } : null}
+                  >
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className={PANEL_TITLE}>Interview notes</h2>
+                        <div className="flex items-center gap-2">
+                          <RecordingPresencePill documentName={notesRoom} collabToken={collabToken} />
+                          {rec && <MeetingRecorder rec={rec} containerWide consent={RECORD_CONSENT} />}
+                        </div>
+                      </div>
+                      {rec && <EnhanceBar rec={rec} />}
+                      {rec && <EnhanceBlockActions rec={rec} getRoot={getRoot} />}
+                      <div className="flex flex-col gap-4">
+                        <TranscriptChipHoverLayer
+                          railOpen={railOpen}
+                          onChipClick={(recordingId, at) => {
+                            if (!rec || rec.recordingId !== recordingId) return false
+                            rec.jumpToTranscript(at)
+                            return true
+                          }}
+                        >
+                          {collabToken ? (
+                            <DocEditor
+                              features="notes"
+                              density="compact"
+                              editable={!isCompleted}
+                              aiEnabled
+                              onEditorReady={onEditorReady}
+                              placeholder="What came up, and how they answered"
+                              className={editorClass}
+                              collab={{
+                                documentName: notesRoom,
+                                token: collabToken,
+                                userName,
+                                userId: currentUserId,
+                              }}
+                            />
+                          ) : sessionExpired}
+                        </TranscriptChipHoverLayer>
+                        {rec && railOpen && <RecordingRail rec={rec} />}
+                      </div>
+                    </div>
+                  </EnhanceReviewContext.Provider>
+                )
+              }}
+            </RecordingMount>
+            <p className="-mt-3 text-xs text-muted-foreground">
+              {coInterviewers.length > 0
+                ? `You and ${coInterviewers.map((c: { name: string }) => c.name).join(' and ')} write here together.`
+                : 'No co-interviewer assigned.'}
+            </p>
+
+            <div className="flex flex-col items-start gap-2">
+              <h3 className="text-sm font-semibold text-foreground">
+                {coInterviewers.length === 1 ? 'Recommendation from both of you' : 'Recommendation'}
+              </h3>
+              {isCompleted ? (
+                <>
+                  <Pill>{recommendationLabel(interview.recommendation ?? recommendation)}</Pill>
+                  {interview.recommendationNotes && (
+                    <p className="text-sm text-muted-foreground">{interview.recommendationNotes}</p>
+                  )}
+                  <ReopenButton canReopen={!!isCore} reopening={completing} onReopen={handleReopen} />
+                </>
+              ) : (
+                <>
+                  <RecommendationPicker value={recommendation} onChange={setRecommendation} />
+                  {coInterviewers.length > 0 && (
+                    <p className="text-xs text-muted-foreground">One answer for the interview. Either of you can mark it complete.</p>
+                  )}
+                  <Button
+                    onClick={handleMarkComplete}
+                    pending={completing}
+                    disabled={!recommendation}
+                    className="w-full"
+                  >
+                    Mark complete
+                  </Button>
+                </>
+              )}
+            </div>
+          </section>
+
           <ReviewsCard
             reviews={reviewCards}
             criteria={criteriaByKey}
-            selectedId={selectedReviewId}
-            onSelect={setSelectedReviewId}
             renderRejectionRationale={(review) =>
               collabToken ? (
                 <DocEditor
                   key={review.id}
                   features="notes"
                   density="compact"
-                  placeholder="If we reject this candidate, what feedback should we provide?"
+                  placeholder="What could we tell them"
                   className="rounded-lg border border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-ring"
                   collab={{
                     documentName: `review:${review.id}:rejectionRationale`,
@@ -551,144 +654,6 @@ export default function InterviewDetailPage() {
           />
         </div>
       </div>
-
-      <DetailCard title="Interview" subtitle={timeRange}>
-        <div className="flex flex-col gap-5 px-6 pb-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="size-icon" aria-hidden />
-              {interview.room?.name ?? 'Online'}
-            </span>
-            {!interview.room && (interview.videoUrl ?? interview.zoomJoinUrl) && (
-              <a
-                href={interview.videoUrl ?? interview.zoomJoinUrl ?? ''}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-os-accent-ink hover:text-os-accent-hover"
-              >
-                <Video className="size-icon" aria-hidden />
-                Join Google Meet
-              </a>
-            )}
-            <span className="inline-flex items-center gap-1.5">
-              <Users className="size-icon" aria-hidden />
-              {coInterviewers.length > 0
-                ? `With ${coInterviewers
-                    .map((c: { name: string; roleLabel: string }) => `${c.name} (${c.roleLabel})`)
-                    .join(', ')}`
-                : 'No co-interviewer assigned'}
-            </span>
-          </div>
-
-          {prepNote && (
-            <Notice tone="warning">
-              <div className="text-xs font-semibold text-os-amber">Interview prep note</div>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{prepNote}</p>
-              <p className="mt-1 text-xs text-muted-foreground">Set by leads during Initial delibs.</p>
-            </Notice>
-          )}
-
-          <RecordingMount
-            enabled={!!collabToken && (!isCompleted || hasTranscriptParam)}
-            documentName={notesRoom}
-            canEdit={!isCompleted}
-            isCore={isCore}
-            latestRecording={latestRecording}
-            collabToken={collabToken}
-            {...recordingEditorProps}
-          >
-            {(rec) => {
-              const railOpen = Boolean(rec?.open && rec.phase !== 'idle')
-              const getRoot = () => editorRef.current?.domElement ?? null
-              return (
-                <EnhanceReviewContext.Provider
-                  value={rec ? { keepBlock: rec.keepBlock, revertBlock: rec.revertBlock, priorBlocks: rec.enhanceNotes?.priorBlocks } : null}
-                >
-                  <div className="flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className={heading}>Interview notes</h3>
-                      <div className="flex items-center gap-2">
-                        <RecordingPresencePill documentName={notesRoom} collabToken={collabToken} />
-                        {rec && <MeetingRecorder rec={rec} containerWide consent={RECORD_CONSENT} />}
-                      </div>
-                    </div>
-                    {rec && <EnhanceBar rec={rec} />}
-                    {rec && <EnhanceBlockActions rec={rec} getRoot={getRoot} />}
-                    <div className={cn('grid grid-cols-1 gap-4', railOpen && 'lg:grid-cols-[minmax(0,1fr)_22rem]')}>
-                      <TranscriptChipHoverLayer
-                        railOpen={railOpen}
-                        onChipClick={(recordingId, at) => {
-                          if (!rec || rec.recordingId !== recordingId) return false
-                          rec.jumpToTranscript(at)
-                          return true
-                        }}
-                      >
-                        {collabToken ? (
-                          <DocEditor
-                            features="notes"
-                            density="compact"
-                            editable={!isCompleted}
-                            aiEnabled
-                            onEditorReady={onEditorReady}
-                            placeholder="Write your interview notes here..."
-                            className={editorClass}
-                            collab={{
-                              documentName: notesRoom,
-                              token: collabToken,
-                              userName,
-                              userId: currentUserId,
-                            }}
-                          />
-                        ) : sessionExpired}
-                      </TranscriptChipHoverLayer>
-                      {rec && railOpen && <RecordingRail rec={rec} />}
-                    </div>
-                  </div>
-                </EnhanceReviewContext.Provider>
-              )
-            }}
-          </RecordingMount>
-
-          <div className="border-t border-border pt-4">
-            <h3 className={cn(heading, 'mb-3')}>
-              Joint recommendation
-              <InfoTip content="One recommendation for both interviewers. Either of you can mark it complete." />
-            </h3>
-            {isCompleted ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center gap-2 rounded-os-item bg-popover px-4 py-2 border border-border">
-                  <Check className="size-icon text-os-accent-ink" aria-hidden />
-                  <span className="text-sm font-medium text-foreground">
-                    {interview.recommendation ?? recommendation}
-                  </span>
-                </span>
-                <ReopenButton canReopen={!!isCore} reopening={completing} onReopen={handleReopen} />
-                {interview.recommendationNotes && (
-                  <p className="w-full text-sm text-muted-foreground">{interview.recommendationNotes}</p>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="w-full sm:w-64">
-                  <Select
-                    value={recommendation}
-                    placeholder="Select a recommendation..."
-                    onChange={(v) => setRecommendation(v)}
-                    options={RECOMMENDATION_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
-                    buttonClassName="w-full"
-                  />
-                </div>
-                <Button
-                  onClick={handleMarkComplete}
-                  pending={completing} disabled={!recommendation}
-                >
-                  Mark complete
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      </DetailCard>
     </div>
     </PresenceProvider>
   )

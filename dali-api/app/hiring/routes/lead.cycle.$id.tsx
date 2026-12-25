@@ -2,7 +2,8 @@ import { useTabHref } from "~/hooks/useTabHref";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
-import { useParams, useLoaderData, useSearchParams } from "react-router";
+import { useParams, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/lead.cycle.$id";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -19,10 +20,9 @@ import { releaseSlot, type TemplateSlot, type DecisionSlotType } from "~/hiring/
 import { loadLeadCycle } from "~/hiring/lib/lead-cycle.server";
 import { LEAD_CYCLE_ACTIONS, cycleRedirect } from "~/hiring/lib/lead-cycle-actions.server";
 import { useDialog } from "~/components/ui/dialog";
-import { AlertTriangle, ArrowRight } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
+import { Notice } from "~/components/ui/Notice";
+import { ArrowRight } from "lucide-react";
 import { PageTabRow, type PageRowControl } from "~/components/os-page";
-import { Button } from "~/components/ui/Button";
 import { openApplicationsConfirm } from "~/hiring/components/cycle-setup/open-applications-confirm";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
 import { Pill } from "~/components/ui/Pill";
@@ -49,6 +49,10 @@ export const meta: Route.MetaFunction = ({ data }) => {
   const name = data && "cycle" in data ? data.cycle.name : null;
   return [{ title: `${name || "Cycle"} · Hiring lead · DALI OS` }];
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader(args: Route.LoaderArgs) {
   return loadLeadCycle(args);
@@ -82,7 +86,6 @@ export default function HiringLeadCycleDetails() {
   const dialog = useDialog()
   const { id: cycleId } = useParams()
   const loaderData = useLoaderData<typeof loader>()
-  const os = useOsChrome()
   const { cycle, memberSetup } = loaderData
   const isMemberCycle = memberSetup !== null
 
@@ -220,24 +223,9 @@ export default function HiringLeadCycleDetails() {
       )}
 
       {statusError && (
-        <div
-          role="alert"
-          aria-live="polite"
-          aria-atomic="true"
-          className="bg-destructive/10 border border-destructive/40 rounded-xl p-4 flex items-start gap-3"
-        >
-          <AlertTriangle className="size-icon-lg text-destructive flex-shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="text-sm font-bold text-destructive">Couldn't advance cycle status</p>
-            <p className="text-sm text-destructive mt-0.5">{statusError}</p>
-          </div>
-          <button
-            onClick={() => setStatusError(null)}
-            className="text-destructive hover:text-destructive text-xs font-medium"
-          >
-            Dismiss
-          </button>
-        </div>
+        <Notice tone="danger" onClose={() => setStatusError(null)}>
+          <span className="font-semibold">Couldn't move the cycle on.</span> {statusError}
+        </Notice>
       )}
 
       <PageTabRow

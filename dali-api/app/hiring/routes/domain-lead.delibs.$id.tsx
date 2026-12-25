@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
@@ -20,10 +21,11 @@ import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
 import { ApplicantPanel, delibsOrder } from "~/hiring/components/delibs/ApplicantPanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { BOARD_CARD_CLASS } from "~/components/board/column";
 import { Pill, StatusTag } from "~/components/ui/Pill";
 import { DELIBS_COLUMN_MEANING, recommendationLabel } from "~/hiring/lib/labels";
+import { delibColumnLabel } from "~/hiring/lib/cycle-timeline";
 import { useOsChrome } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
 import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
@@ -296,7 +298,7 @@ export default function DelibsKanban() {
           .filter((da): da is DomainApp => !!da);
         return {
           id: col,
-          title: col,
+          title: delibColumnLabel(col),
           meaning: DELIBS_COLUMN_MEANING[col] ?? "unset",
           cards: items,
           className: "w-full md:min-h-[400px]",
@@ -313,10 +315,15 @@ export default function DelibsKanban() {
     return (
       <div className="flex flex-col gap-3">
         <PageTitle>Delibs · {session.domain.name}</PageTitle>
-        <p className={os.bodyText}>This board's round was removed from the cycle's timeline.</p>
-        <Link to="/hiring/domain-lead" className="text-sm text-os-accent-ink hover:underline">
-          Back to the domain page
-        </Link>
+        <Notice
+          action={
+            <Link to="/hiring/domain-lead" className={buttonClasses("secondary", "sm")}>
+              Open the domain page
+            </Link>
+          }
+        >
+          This board's round was removed from the cycle's timeline.
+        </Notice>
       </div>
     );
   }
@@ -341,7 +348,11 @@ export default function DelibsKanban() {
           <PageTitle>
             {round.label} · {session.domain.name}
           </PageTitle>
-          <p className={os.bodyText}>Drag applications between columns or reorder them. Changes save as you go.</p>
+          <p className={os.bodyText}>
+            {isClosed
+              ? "This round is closed. Reopen it from the domain page to change it."
+              : "Drag applications between columns or reorder them. Changes save as you go."}
+          </p>
         </div>
         <div className="flex items-center gap-3">
           {saving && <span className="text-sm text-muted-foreground">Saving…</span>}

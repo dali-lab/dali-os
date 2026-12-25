@@ -1,3 +1,4 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useTabHref } from "~/hooks/useTabHref";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
@@ -7,13 +8,11 @@ import type { Route } from "./+types/hiring";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getMyWorkData, hasHiringAccess } from "~/hiring/lib/my-work.server";
-import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { ReviewsView } from "~/hiring/components/my-work/ReviewsView";
 import { DelibsView } from "~/hiring/components/my-work/DelibsView";
 import { InterviewsView } from "~/hiring/components/my-work/InterviewsView";
-import { cn } from "~/lib/cn";
 
 const VIEWS = {
   reviews: { label: "Reviews", icon: ClipboardList },
@@ -81,7 +80,6 @@ export function shouldRevalidate({
 
 export default function MyWork() {
   const data = useLoaderData<typeof loader>();
-  const { panel, bodyText } = useOsChrome();
   const [searchParams] = useSearchParams();
   const { tabHref } = useTabHref("view");
 
@@ -91,12 +89,9 @@ export default function MyWork() {
     return (
       <div className="flex flex-col gap-6">
         {title}
-        <div className={cn(panel, "p-10 text-center")}>
-          <p className="font-semibold text-foreground">Nothing assigned to you</p>
-          <p className={cn(bodyText, "mt-1")}>
-            Reviews and interviews on a live cycle show up here.
-          </p>
-        </div>
+        <EmptyState art="application-stack" title="Nothing assigned to you">
+          Reviews and interviews on a live cycle show up here.
+        </EmptyState>
       </div>
     );
   }

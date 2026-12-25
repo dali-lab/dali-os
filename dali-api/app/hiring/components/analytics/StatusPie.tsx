@@ -1,5 +1,5 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
+import { pipelineStageMeaning } from "~/hiring/lib/pipeline-stage";
 
 const DARKER = "var(--color-foreground)";
 const LIGHTER = "var(--color-card)";
@@ -14,8 +14,7 @@ const SHADE: Record<string, string> = {
 };
 
 export function stageColor(stage: string): string {
-  const dot = stage === "InProgress" ? "active" : (HIRING_STATUS[stage]?.dot ?? "unset");
-  const base = `var(--color-os-dot-${dot})`;
+  const base = `var(--color-os-dot-${pipelineStageMeaning(stage)})`;
   return SHADE[stage] ? `color-mix(in srgb, ${base} 55%, ${SHADE[stage]})` : base;
 }
 
@@ -27,9 +26,8 @@ export interface StatusSlice {
 
 interface Props {
   data: StatusSlice[];
-  selectedStatus: string | null;
-  /** Clicking the selected slice again passes null (clears the filter). */
-  onSelect: (status: string | null) => void;
+  selected: readonly string[];
+  onPick: (status: string) => void;
 }
 
 function renderSliceLabel(props: any) {
@@ -48,21 +46,11 @@ function renderSliceLabel(props: any) {
   );
 }
 
-export function StatusPie({ data, selectedStatus, onSelect }: Props) {
+export function StatusPie({ data, selected, onPick }: Props) {
   const filtered = data.filter((d) => d.count > 0);
   const total = filtered.reduce((sum, d) => sum + d.count, 0);
 
-  if (total === 0) {
-    return (
-      <div className="flex items-center justify-center h-72 text-muted-foreground">
-        No applications match the current filter.
-      </div>
-    );
-  }
-
-  function handleClick(slice: StatusSlice) {
-    onSelect(selectedStatus === slice.status ? null : slice.status);
-  }
+  if (total === 0) return null;
 
   return (
     <div className="w-full h-72 sm:h-80 overflow-hidden">
@@ -77,12 +65,12 @@ export function StatusPie({ data, selectedStatus, onSelect }: Props) {
             outerRadius="60%"
             label={renderSliceLabel}
             labelLine={{ stroke: "var(--color-muted-foreground)" }}
-            onClick={(_, idx) => handleClick(filtered[idx])}
+            onClick={(_, idx) => onPick(filtered[idx].status)}
             isAnimationActive={false}
           >
             {filtered.map((slice) => {
-              const isSelected = selectedStatus === slice.status;
-              const isDimmed = selectedStatus !== null && !isSelected;
+              const isSelected = selected.includes(slice.status);
+              const isDimmed = selected.length > 0 && !isSelected;
               return (
                 <Cell
                   key={slice.status}
@@ -110,12 +98,13 @@ export function StatusPie({ data, selectedStatus, onSelect }: Props) {
             ]) as any}
           />
           <Legend
-            iconSize={10}
+            iconType="circle"
+            iconSize={8}
             formatter={(label) => <span className="text-foreground">{label}</span>}
             wrapperStyle={{ fontSize: 12, cursor: "pointer" }}
             onClick={(entry: any) => {
               const slice = filtered.find((s) => s.label === entry.value);
-              if (slice) handleClick(slice);
+              if (slice) onPick(slice.status);
             }}
           />
         </PieChart>

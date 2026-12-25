@@ -8,22 +8,45 @@ import { HIRING_NOTE_MAX } from "~/hiring/lib/hiring-note";
 import { cn } from "~/lib/cn";
 import { TextArea } from "~/components/ui/TextArea";
 
-export function HiringNote({ note, canEdit }: { note: string | null; canEdit: boolean }) {
-  const { panel, panelPad, bodyText } = useOsChrome();
-  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
+export function useHiringNote(note: string | null, canEdit: boolean, action?: string) {
   const [editing, setEditing] = useState(false);
+  return {
+    note: <HiringNote note={note} canEdit={canEdit} action={action} editing={editing} onEditing={setEditing} />,
+    addButton: canEdit && !note && !editing && (
+      <Button variant="secondary" onClick={() => setEditing(true)}>
+        <Plus className="size-icon-sm" aria-hidden />
+        Add note
+      </Button>
+    ),
+  };
+}
+
+function HiringNote({
+  note,
+  canEdit,
+  action,
+  editing,
+  onEditing,
+}: {
+  note: string | null;
+  canEdit: boolean;
+  /** The route that saves it, when that isn't this page. */
+  action?: string;
+  editing: boolean;
+  onEditing: (editing: boolean) => void;
+}) {
+  const { panel, panelPad } = useOsChrome();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [draft, setDraft] = useState(note ?? "");
   const saving = fetcher.state !== "idle";
 
   useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok) setEditing(false);
+    if (fetcher.state === "idle" && fetcher.data?.ok) onEditing(false);
   }, [fetcher.state, fetcher.data]);
-
-  if (!note && !canEdit) return null;
 
   if (editing) {
     return (
-      <fetcher.Form method="post" className={cn(panel, panelPad, "os-form flex flex-col gap-3")}>
+      <fetcher.Form method="post" action={action} className={cn(panel, panelPad, "os-form flex flex-col gap-3")}>
         <input type="hidden" name="intent" value="save-hiring-note" />
         <TextArea
           name="note"
@@ -41,7 +64,7 @@ export function HiringNote({ note, canEdit }: { note: string | null; canEdit: bo
             type="button"
             onClick={() => {
               setDraft(note ?? "");
-              setEditing(false);
+              onEditing(false);
             }}
             className={buttonClasses("ghost")}
           >
@@ -55,18 +78,7 @@ export function HiringNote({ note, canEdit }: { note: string | null; canEdit: bo
     );
   }
 
-  if (!note) {
-    return (
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className={cn(bodyText, "inline-flex items-center gap-1.5 hover:text-foreground")}
-      >
-        <Plus className="size-icon-sm" aria-hidden />
-        Add note
-      </button>
-    );
-  }
+  if (!note) return null;
 
   return (
     <section aria-label="Note" className={cn(panel, panelPad, "flex items-start gap-3")}>
@@ -77,7 +89,7 @@ export function HiringNote({ note, canEdit }: { note: string | null; canEdit: bo
           icon={Pencil}
           onClick={() => {
             setDraft(note);
-            setEditing(true);
+            onEditing(true);
           }}
         />
       )}

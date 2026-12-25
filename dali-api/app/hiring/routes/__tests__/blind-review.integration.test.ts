@@ -69,6 +69,7 @@ const IDENTITY = /quillon|zmuda|f00qz77/i;
 let ids: {
   applicantId: string;
   reviewerId: string;
+  engId: string;
   adminId: string;
   outsiderId: string;
   cycleId: string;
@@ -190,6 +191,7 @@ beforeEach(async () => {
   ids = {
     applicantId: applicant.id,
     reviewerId: reviewer.id,
+    engId: eng.id,
     adminId: admin.id,
     outsiderId: outsider.id,
     cycleId: now.cycle.id,
@@ -242,6 +244,33 @@ describe("what a blind reviewer is sent", () => {
     expect(data.application.domainApplications[0].answers.approach).toContain("I started with the data model.");
     expectNoIdentity(reviewMeta({ data } as never));
     expectNoIdentity(vi.mocked(recordRouteVisit).mock.calls.map((c) => c.slice(0, 3)));
+  });
+
+  it("counts the reviews left and names the next one the way its own page will", async () => {
+    const second = await prisma.user.create({ data: { firstName: "Nadira", lastName: "Oyelaran" } });
+    const application = await prisma.application.create({
+      data: {
+        userId: second.id,
+        applicationCycleId: ids.cycleId,
+        answers: {},
+        statusUpdates: { create: { newStatus: "Submitted", userId: second.id } },
+        domainApplications: { create: { domainId: ids.engId, answers: {}, submittedAt: new Date("2026-10-02T12:00:00Z") } },
+      },
+      include: { domainApplications: true },
+    });
+    const seat = await prisma.cycleReviewer.findFirstOrThrow({ where: { userId: ids.reviewerId, applicationCycleId: ids.cycleId } });
+    const review = await prisma.applicationReview.create({
+      data: { cycleReviewerId: seat.id, domainApplicationId: application.domainApplications[0].id },
+    });
+    const data = await load(reviewPage, { id: ids.applicationId });
+    expect(data.upNext).toEqual({ left: 1, next: { applicationId: application.id, name: "Applicant 2" } });
+    expect(JSON.stringify(data)).not.toMatch(/Nadira|Oyelaran/);
+
+    const other = await load(reviewPage, { id: application.id });
+    expect(other.upNext.next).toEqual({ applicationId: ids.applicationId, name: "Applicant 1" });
+
+    await prisma.applicationReview.update({ where: { id: review.id }, data: { submittedAt: new Date() } });
+    expect((await load(reviewPage, { id: ids.applicationId })).upNext).toEqual({ left: 0, next: null });
   });
 
   it("has no identity on the applicant's earlier application", async () => {

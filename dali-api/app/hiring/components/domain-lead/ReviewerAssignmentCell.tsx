@@ -124,10 +124,10 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
         const recommendation = r.overallRecommendation ? `, recommends ${r.overallRecommendation.toLowerCase()}` : "";
         const tooltip =
           status === "submitted"
-            ? `${fullName} — submitted${recommendation}. Click to view scores and feedback.`
+            ? `${fullName}. Review done${recommendation}. Opens the scores and feedback.`
             : status === "inProgress"
-              ? `${fullName} — review in progress. Click to view partial scores.`
-              : `${fullName} — assigned but not started yet.`;
+              ? `${fullName}. Review in progress. Opens the scores so far.`
+              : `${fullName}. Review not started.`;
         return (
           <Tooltip key={r.id} content={tooltip} variant="rich">
           <span

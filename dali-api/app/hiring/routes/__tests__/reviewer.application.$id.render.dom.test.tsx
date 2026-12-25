@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 import { renderDom } from "~/test-utils/render";
 
 const loaderData = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
@@ -44,6 +45,7 @@ describe("reviewer application page", () => {
       },
       reviewer: { id: "rev-1" },
       existingReview: null,
+      upNext: { left: 0, next: null },
       educationEngagement: [],
       hiringEventEngagement: [],
       priorApplications: [],
@@ -56,7 +58,7 @@ describe("reviewer application page", () => {
       presenceSubtitle: null,
       referenceLabels,
     };
-    const { container } = renderDom(createElement(ReviewerApplicationReview));
+    const { container } = renderDom(createElement(MemoryRouter, null, createElement(ReviewerApplicationReview)));
     expect(container.textContent).toContain("Ada Lovelace");
     expect(viewerProps.current?.referenceLabels).toEqual(referenceLabels);
   });

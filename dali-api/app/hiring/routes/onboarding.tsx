@@ -1,7 +1,8 @@
-import { cycleLabel } from "~/lib/terms.shared";
+import { CyclePicker } from "~/components/TermPicker";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
-import { CalendarDays, Layers, RefreshCw } from "lucide-react";
+import { CalendarDays, Layers } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { memberActor } from "~/lib/events/emit.server";
 import { NoAcceptedApplicantsState } from "~/hiring/components/HiringEmptyStates";
@@ -507,7 +508,6 @@ function StartTermCell({
   const pending = fetcher.formData?.get("termId");
   const value =
     pending != null ? String(pending) : (row.ownStartTermId ?? "");
-  const inherited = !row.ownStartTermId && row.startTermCode != null;
   const options = eligibleStartTerms(candidates, row.cycleTermSortKey);
 
   return (
@@ -704,7 +704,6 @@ export default function HiringOnboarding() {
     selectedDomain,
     rows,
     allCycles,
-    pillRoles,
     terms,
     startTermCandidates,
     hasUntermed,
@@ -772,16 +771,14 @@ export default function HiringOnboarding() {
 
       {cycles.length > 0 && (
         <FilterBar
+          lead={
+            <CyclePicker
+              cycles={[{ id: "all", name: "All cycles" }, ...cycles]}
+              selected={cycleValue}
+              onChange={(id) => setParam("cycle", id)}
+            />
+          }
           columns={[
-            choiceFilter({
-              key: "cycle",
-              label: "Cycle",
-              icon: RefreshCw,
-              scope: true,
-              value: cycleValue === "all" ? null : cycleValue || null,
-              options: cycles.map((c) => ({ value: c.id, label: cycleLabel(c.name) })),
-              onChange: (id) => setParam("cycle", id ?? "all"),
-            }),
             ...(terms.length > 1 || (terms.length === 1 && hasUntermed)
               ? [
                   choiceFilter({
@@ -816,9 +813,9 @@ export default function HiringOnboarding() {
       )}
 
       {!selectedCycleId ? (
-        <div className={cn(panel, "py-16 text-center text-base text-muted-foreground")}>
-          No application cycles yet.
-        </div>
+        <EmptyState art="person-check" title="No application cycles yet">
+          People you accept show up here for onboarding.
+        </EmptyState>
       ) : rows.length === 0 ? (
         <NoAcceptedApplicantsState inDomain={Boolean(selectedDomain)} allCycles={Boolean(allCycles)} />
       ) : (

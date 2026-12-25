@@ -6,7 +6,6 @@ import { Form, useLocation } from "react-router";
 import { Select } from "~/components/ui/floating";
 import { Modal, ModalCancel } from "~/components/Modal";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { CheckCircle, X } from "lucide-react";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
@@ -33,7 +32,7 @@ export function CloseDateNotice() {
   const messages: Record<string, { text: string; tone: "ok" | "warn" }> = {
     "deadline-set": { text: "Close date saved.", tone: "ok" },
     "deadline-set-reopened": {
-      text: "Close date saved and applications reopened — applicants can submit again until the new deadline.",
+      text: "Close date saved and applications reopened. Applicants can submit again until the new deadline.",
       tone: "warn",
     },
     "deadline-cleared": { text: "Close date cleared.", tone: "ok" },
@@ -47,18 +46,18 @@ export function CloseDateNotice() {
     "term-dates-saved": { text: "Term and dates saved.", tone: "ok" },
     "open-date-cleared": { text: "Open date cleared.", tone: "ok" },
     "deadline-past": { text: "That date has passed. Pick a future date, or use Close applications at the top.", tone: "warn" },
-    "extended": { text: "Extension saved. Applicants will see an “Extended deadline” notice on the portal during the window.", tone: "ok" },
+    "extended": { text: "Extension saved. Applicants see a “Deadline extended” notice on the portal until then.", tone: "ok" },
     "extended-reopened": {
-      text: "Extension saved and applications reopened — applicants can submit again until the new effective close.",
+      text: "Extension saved and applications reopened. Applicants can submit again until the new close.",
       tone: "warn",
     },
-    "extension-removed": { text: "Extension removed — the close date is back to the original.", tone: "ok" },
+    "extension-removed": { text: "Extension removed. The close date is back to the original.", tone: "ok" },
     "extension-notice-sent": { text: "Extension notice email sent to applicants who haven't submitted yet.", tone: "ok" },
-    "extension-notice-partial": { text: "Extension notice sent — some recipients failed (see server logs).", tone: "warn" },
-    "extension-notice-noop": { text: "No extension notice sent — no draft applicants in this cycle.", tone: "warn" },
-    "extension-notice-all-sent": { text: "Every draft applicant has already received the extension notice — nothing to resend.", tone: "ok" },
+    "extension-notice-partial": { text: "Extension notice sent. Some recipients failed, see server logs.", tone: "warn" },
+    "extension-notice-noop": { text: "No extension notice sent. No one in this cycle has an unfinished application.", tone: "warn" },
+    "extension-notice-all-sent": { text: "Every draft applicant has already received the extension notice. Nothing to resend.", tone: "ok" },
     "extension-notice-no-extension": { text: "No extension is currently set on this cycle. Set an extension first.", tone: "warn" },
-    "extension-notice-not-configured": { text: "Extension notice not sent — no template is bound to the “Deadline Extension Notice” slot, or the gmail account isn't configured.", tone: "warn" },
+    "extension-notice-not-configured": { text: "Extension notice not sent. Write the “Deadline extension notice” email on Setup first.", tone: "warn" },
     "domain-added-notice-sent": { text: "Email sent to everyone in this cycle.", tone: "ok" },
     "domain-added-notice-partial": { text: "Email sent. Some recipients failed, see server logs.", tone: "warn" },
     "domain-added-notice-noop": { text: "No email sent. There are no applicants in this cycle yet.", tone: "warn" },
@@ -67,22 +66,10 @@ export function CloseDateNotice() {
   };
   const m = messages[notice];
   if (!m) return null;
-  const toneCls = m.tone === "warn"
-    ? "bg-os-amber/10 border-os-amber/40 text-os-amber"
-    : "bg-os-green/10 border-os-green/40 text-os-green";
   return (
-    <div className={`rounded-xl border px-4 py-3 flex items-start gap-3 ${toneCls}`} role="status">
-      <CheckCircle className="size-icon-lg flex-shrink-0 mt-0.5" />
-      <div className="flex-1 text-sm">{m.text}</div>
-      <button
-        type="button"
-        onClick={() => setNotice(null)}
-        className="text-xs text-foreground/60 hover:text-foreground"
-        aria-label="Dismiss"
-      >
-        <X className="size-icon" />
-      </button>
-    </div>
+    <Notice tone={m.tone === "warn" ? "warning" : "success"} onClose={() => setNotice(null)}>
+      {m.text}
+    </Notice>
   );
 }
 
@@ -215,7 +202,7 @@ export function ExtensionSection({
           <button
             type="submit"
             disabled={!Number.isFinite(amount) || amount <= 0}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("secondary")}
           >
             {extensionActive ? "Update extension" : "Set extension"}
           </button>

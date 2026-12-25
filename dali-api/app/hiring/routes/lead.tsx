@@ -1,3 +1,4 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { termChoices } from "~/lib/terms.shared";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
@@ -250,10 +251,9 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
     <section className={sectionShell}>
       <h2 className={sectionTitle}>Active</h2>
       {current.length === 0 ? (
-        <div className={cn(panel, "p-10 text-center")}>
-          <p className="font-semibold text-foreground">No active cycle</p>
-          <p className={cn(bodyText, "mt-1")}>Create a cycle to get started.</p>
-        </div>
+        <EmptyState art="application-stack" title="No active cycle">
+          A cycle you create shows up here until it's complete.
+        </EmptyState>
       ) : (
         <div className="grid gap-4">
           {current.map((c) => {
