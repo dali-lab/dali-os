@@ -88,6 +88,7 @@ export function PresenterView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
       const action = navActionFor(e.key);
       if (!action || action === "exit") return;
       e.preventDefault();

@@ -20,6 +20,7 @@ import { cn } from '~/lib/cn'
 import { useHandleTrail } from '~/components/Breadcrumbs'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
+import { useToggleSidebarShortcut } from '~/components/shell/useToggleSidebarShortcut'
 import { Z } from '~/components/ui/z'
 
 /* The shell for people outside the lab: applicants and partners. It is the
@@ -89,6 +90,7 @@ export function LayoutPortalOS({
       return next
     })
   }
+  useToggleSidebarShortcut(true, toggleRail)
 
   const initials = userInitials(user)
   const paletteNav = useMemo(

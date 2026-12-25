@@ -372,11 +372,31 @@ function MemberAccessDrawer({
     );
   };
 
+  const removeTitle = async (id: string, name: string) => {
+    const ok = await dialog.confirm({
+      title: `Remove the "${name}" Core title from ${m.name}?`,
+      description: "This ends their Core assignment, which affects pay. Admins will be notified.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) act.run({ intent: "remove-core-title", assignmentId: id }, `Removed ${name} from ${m.name}`);
+  };
+
+  const removeLead = async (assignmentId: string, domainId: string, done: string, term?: string) => {
+    const ok = await dialog.confirm({
+      title: `Remove ${m.name} as ${domainName(domainId)} lead${term ? ` for ${term}` : ""}?`,
+      description: "They lose the domain lead dashboard and any reviews assigned to them there. Their level and other roles stay as they are.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) act.run({ intent: "remove-domain-lead", assignmentId }, done);
+  };
+
   const setLead = (domainId: string, lead: boolean) => {
     const membership = m.domains.find((d) => d.domainId === domainId);
     if (lead) act.run({ intent: "add-domain-lead", userId: m.id, domainId }, `${m.name} now leads ${domainName(domainId)}`);
     else if (membership?.leadAssignmentId)
-      act.run({ intent: "remove-domain-lead", assignmentId: membership.leadAssignmentId }, `${m.name} no longer leads ${domainName(domainId)}`);
+      void removeLead(membership.leadAssignmentId, domainId, `${m.name} no longer leads ${domainName(domainId)}`);
   };
 
   const help = ACCESS_OPTIONS.find((o) => o.value === m.access)?.help;
@@ -429,7 +449,7 @@ function MemberAccessDrawer({
                     <button
                       type="button"
                       disabled={act.busy}
-                      onClick={() => act.run({ intent: "remove-core-title", assignmentId: t.id }, `Removed ${t.title ?? "Core"} from ${m.name}`)}
+                      onClick={() => void removeTitle(t.id, t.title ?? "Core")}
                       aria-label={`Remove ${t.title ?? "Core"}`}
                       className="rounded-full p-1 transition-colors hover:bg-os-accent-ink/20"
                     >
@@ -520,7 +540,7 @@ function MemberAccessDrawer({
                     <button
                       type="button"
                       disabled={act.busy}
-                      onClick={() => act.run({ intent: "remove-domain-lead", assignmentId: l.id }, "Lead role removed")}
+                      onClick={() => void removeLead(l.id, l.domainId, "Lead role removed", l.term)}
                       aria-label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
                       className="rounded-full p-1 transition-colors hover:bg-muted"
                     >

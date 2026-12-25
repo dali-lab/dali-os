@@ -2,7 +2,8 @@ import type { InterviewerAvailability } from "~/hiring/lib/interviewer-pool";
 import type { LeadCycleData } from "~/hiring/lib/lead-cycle.server";
 
 export interface InterviewConfig {
-  id?: string
+  /** null: copied from an earlier round and not saved for this one. */
+  id?: string | null
   slotDurationMinutes: number
   bufferMinutes: number
   dayStartHour: number

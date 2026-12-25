@@ -111,6 +111,16 @@ export function CardsTab({
     if (yes && selected) actions.submit("undo-statement", { cardId: selected.id, batchId: batch.id });
   };
 
+  const archiveCategory = async (c: CategoryOption) => {
+    const yes = await dialog.confirm({
+      title: `Archive ${c.label}?`,
+      description: "People can't pick it on new expenses, and it can't be brought back.",
+      confirmLabel: "Archive category",
+      tone: "destructive",
+    });
+    if (yes) actions.submit("category-archive", { id: c.id });
+  };
+
   const archive = (id: string) => {
     setLastArchive(id);
     actions.submit("card-archive", { id });
@@ -245,7 +255,7 @@ export function CardsTab({
                 ) : (
                   <>
                     <Button size="sm" variant="ghost" onClick={() => setCategoryModal({ category: c })}>Edit</Button>
-                    <Button size="sm" variant="ghost" onClick={() => actions.submit("category-archive", { id: c.id })}>Archive</Button>
+                    <Button size="sm" variant="ghost" onClick={() => void archiveCategory(c)}>Archive</Button>
                   </>
                 )}
               </li>

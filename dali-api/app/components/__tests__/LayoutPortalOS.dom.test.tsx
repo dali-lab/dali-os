@@ -105,6 +105,15 @@ describe("LayoutPortalOS", () => {
     expect(container.querySelector("aside")).not.toBeNull();
   });
 
+  it("hides and shows the sidebar with the shortcut its tooltip names", async () => {
+    mount();
+    const press = () => act(async () => void window.dispatchEvent(new KeyboardEvent("keydown", { key: "\\", metaKey: true })));
+    await press();
+    expect(container.querySelector("aside")).toBeNull();
+    await press();
+    expect(container.querySelector("aside")).not.toBeNull();
+  });
+
   it("shows a partner's projects with their emoji, and the organization under the name", () => {
     mount({
       nav: [

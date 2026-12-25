@@ -23,6 +23,7 @@ vi.mock("../useReactions", () => ({ useReactions: () => [], useSendReaction: () 
 
 vi.mock("qrcode", () => ({ default: { toDataURL: vi.fn().mockResolvedValue("data:image/png;base64,AA") } }));
 
+import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import { PresentStage } from "../PresentStage";
 import { PresenterView } from "../PresenterView";
@@ -89,7 +90,7 @@ const deck = {
 };
 const key = (k: string) => act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
 const text = (sel: string) => container.querySelector(sel)?.textContent ?? null;
-const mount = (node: React.ReactElement) => act(() => root.render(node));
+const mount = (node: React.ReactElement) => act(() => root.render(<DialogProvider>{node}</DialogProvider>));
 const button = (label: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
 
 describe("PresentStage with build steps", () => {

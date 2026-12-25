@@ -24,7 +24,7 @@ import { ChecklistProgress } from "./ChecklistProgress";
 import { ItemChecklist } from "./ItemChecklist";
 import { SideCards } from "./SideCards";
 import { RAISED, RAISED_SHADOW } from "./surfaces";
-import { ItemNotes } from "./ItemNotes";
+import { ItemNotes, REMOVE_NOTES_CONFIRM } from "./ItemNotes";
 import { DeadlineField, ITEM_CONTROL_CLASS } from "./DeadlineField";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
@@ -596,7 +596,7 @@ function DraftRow({
   );
 }
 
-function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choices; send: Send }) {
+export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choices; send: Send }) {
   const { members, groups, projects } = choices;
   const dialog = useDialog();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
@@ -604,9 +604,35 @@ function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choice
   const [showChecklist, setShowChecklist] = useState(item.checklist.length > 0);
   const addToTaskboard = useAddToTaskboard(item.id);
   const progress = goesToProjects(item) ? projectProgress(item, choices.projects) : [];
-  const clearChecklist = () => {
-    if (item.checklist.length > 0) send({ intent: "checklist-clear", id: item.id });
+  const clearChecklist = async () => {
+    const count = item.checklist.length;
+    if (count > 0) {
+      const ok = await dialog.confirm({
+        title: "Remove this checklist?",
+        description: `${count === 1 ? "Its item is" : `Its ${count} items are`} deleted. You can't undo this.`,
+        confirmLabel: "Remove checklist",
+        tone: "destructive",
+      });
+      if (!ok) return;
+      send({ intent: "checklist-clear", id: item.id });
+    }
     setShowChecklist(false);
+  };
+  const removeNotes = async () => {
+    if (item.notes || item.notesDoc?.length) {
+      if (!(await dialog.confirm(REMOVE_NOTES_CONFIRM))) return;
+      saveNotes(null);
+    }
+    setShowNotes(false);
+  };
+  const remove = async () => {
+    const ok = await dialog.confirm({
+      title: `Delete "${item.title}"?`,
+      description: "Its notes and checklist go with it. You can't undo this.",
+      confirmLabel: "Delete",
+      tone: "destructive",
+    });
+    if (ok) send({ intent: "delete", id: item.id });
   };
   const saveNotes = (blocks: unknown[] | null) =>
     send({ intent: "update", id: item.id, notesDoc: JSON.stringify(blocks) });
@@ -652,20 +678,13 @@ function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choice
         >
           <MenuItem onSelect={moveToWeek}>Move to week…</MenuItem>
           {showNotes ? (
-            <MenuItem
-              onSelect={() => {
-                if (item.notes || item.notesDoc?.length) saveNotes(null);
-                setShowNotes(false);
-              }}
-            >
-              Remove notes
-            </MenuItem>
+            <MenuItem onSelect={() => void removeNotes()}>Remove notes</MenuItem>
           ) : (
             <MenuItem onSelect={() => setShowNotes(true)}>Add notes</MenuItem>
           )}
           {!isPlan &&
             (showChecklist ? (
-              <MenuItem onSelect={clearChecklist}>Remove checklist</MenuItem>
+              <MenuItem onSelect={() => void clearChecklist()}>Remove checklist</MenuItem>
             ) : (
               <MenuItem onSelect={() => setShowChecklist(true)}>Add checklist</MenuItem>
             ))}
@@ -673,7 +692,7 @@ function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choice
           <MenuItem onSelect={() => send({ intent: "update", id: item.id, kind: isPlan ? "Milestone" : "Plan" })}>
             {isPlan ? "Make it a milestone" : "Make it a plan item"}
           </MenuItem>
-          <MenuItem destructive onSelect={() => send({ intent: "delete", id: item.id })}>
+          <MenuItem destructive onSelect={() => void remove()}>
             Delete
           </MenuItem>
         </Menu>
@@ -722,7 +741,7 @@ function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choice
             onAdd={(title) => send({ intent: "checklist-add", id: item.id, title })}
             onRename={(itemId, title) => send({ intent: "checklist-rename", itemId, title })}
             onRemove={(itemId) => send({ intent: "checklist-remove", itemId })}
-            onClear={clearChecklist}
+            onClear={() => void clearChecklist()}
             footer={progress.length > 0 ? <ChecklistProgress projects={progress} /> : undefined}
           />
         </div>

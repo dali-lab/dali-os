@@ -12,6 +12,7 @@ import { STATUS_LABELS, STATUS_TONES } from "~/hiring/lib/labels";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
+import { useFinalizeDecisions } from "~/hiring/components/domain-lead/use-finalize-decisions";
 import { useOsChrome } from "~/components/os-chrome";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
 import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
@@ -33,6 +34,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
   const revalidator = useRevalidator();
   const toast = useToast();
   const dialog = useDialog();
+  const { finalize, finalizing } = useFinalizeDecisions();
   const currentMembers = useCurrentMembers();
   const members = useMemo(
     () => currentMembers.map((m) => ({ id: m.id, name: personName(m) ?? m.id })),
@@ -374,19 +376,11 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
           // Completed with Drafts still outstanding is exactly when it's
           // needed — the gate used to strand them with no reachable action.
           const canFinalize = true;
-          const finalizeOne = async (daId: string | undefined) => {
-            if (!daId) return;
-            const draft = finalizableByDaId.get(daId);
-            if (!draft) return;
-            await fetch(`/api/hiring/decisions/${draft.id}/finalize`, { method: "POST", credentials: "include" });
-            revalidator.revalidate();
+          const finalizeOne = (daId: string | undefined) => {
+            const draft = daId ? finalizableByDaId.get(daId) : undefined;
+            if (draft) void finalize([draft.id]);
           };
-          const finalizeAll = async () => {
-            for (const draft of finalizableByDaId.values()) {
-              await fetch(`/api/hiring/decisions/${draft.id}/finalize`, { method: "POST", credentials: "include" });
-            }
-            revalidator.revalidate();
-          };
+          const finalizeAll = () => void finalize([...finalizableByDaId.values()].map((d) => d.id));
 
           return (
             <NavSection id="interviews" title="Interviews">
@@ -400,7 +394,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                 action={
                   canFinalize && finalizableCount > 0 ? (
                     <Tooltip content="Drafts from the final round. Finalizing hands them to the hiring lead to release.">
-                      <button type="button" onClick={finalizeAll} className={buttonClasses("primary")}>
+                      <button type="button" onClick={finalizeAll} disabled={finalizing.length > 0} className={buttonClasses("primary")}>
                         Finalize all ({finalizableCount})
                       </button>
                     </Tooltip>

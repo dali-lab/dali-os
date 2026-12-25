@@ -45,7 +45,7 @@ Domain leads run deliberations from their own pages. The delib tab shows each do
    - Each acceptance shows the start term its email will use: the applicant's pick, the one term the cycle offers, or the cycle's own term when it offers none. Change it from the row.
    - When the cycle offers more than one start term and the applicant didn't pick one, the row shows **No start term** and can't be released until you set one.
 4. Confirm. This emails applicants straight away and can't be undone. Accepting someone who still has an open application in another domain also closes that one, and the confirmation names it.
-5. When every decision is out, click **Complete cycle** under **Complete the cycle**.
+5. When every decision is out, click **Complete cycle** under **Complete the cycle** and confirm. If interviews or decisions are still outstanding, you're told how many first. A completed cycle can't be reopened.
 
 ## Feedback requests
 

@@ -50,6 +50,7 @@ import { FeedbackTab } from "~/education/components/manage/FeedbackTab";
 import { CurriculumJourneyPanel } from "~/education/components/manage/CurriculumJourneyPanel";
 import { JourneyProgressTab } from "~/education/components/manage/JourneyProgressTab";
 import { LifecycleBar, StudioRail } from "~/education/components/manage/StudioChrome";
+import { UnpublishForm } from "~/education/components/manage/UnpublishForm";
 import {
   closeOutCopy,
   hiddenStudioSections,
@@ -166,15 +167,7 @@ export default function ManageOffering() {
               </Form>
             </>
           )}
-          {(stage === "Registration open" || stage === "Running") && (
-            <Form method="post">
-              <input type="hidden" name="intent" value="set-status" />
-              <input type="hidden" name="status" value="Draft" />
-              <Button type="submit" variant="secondary">
-                Unpublish
-              </Button>
-            </Form>
-          )}
+          {(stage === "Registration open" || stage === "Running") && <UnpublishForm type={offering.type} />}
           {stage === "Ended" && (
             <Button type="button" onClick={() => setSection("closeout")}>
               Close out

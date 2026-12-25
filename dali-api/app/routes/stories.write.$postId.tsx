@@ -235,6 +235,18 @@ export default function BlogWritePage() {
     if (ok) submit({ intent: "delete" });
   }
 
+  async function changePublished() {
+    if (post.status === "published") {
+      const ok = await dialog.confirm({
+        title: "Unpublish this post?",
+        description: `It goes back to a draft and comes off ${post.isPublic ? "Stories and the DALI website" : "Stories"}. You can publish it again.`,
+        confirmLabel: "Unpublish",
+      });
+      if (!ok) return;
+    }
+    submit({ intent: "publish", published: post.status === "published" || publishLabel === "Withdraw" ? "0" : "1" });
+  }
+
   if (!collabToken) {
     return <p className="text-sm italic text-muted-foreground">Sign in again to write.</p>;
   }
@@ -272,12 +284,7 @@ export default function BlogWritePage() {
         <Button
           variant="primary"
           disabled={fetcher.state !== "idle"}
-          onClick={() =>
-            submit({
-              intent: "publish",
-              published: post.status === "published" || publishLabel === "Withdraw" ? "0" : "1",
-            })
-          }
+          onClick={() => void changePublished()}
         >
           {publishLabel}
         </Button>
