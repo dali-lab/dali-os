@@ -426,6 +426,7 @@ function DraggableCardWrapper<TCard>({
     id: getCardId(card),
     data: getCardData(card),
     disabled: !draggable,
+    attributes: { role: "group" },
   });
 
   const dragHandleProps = draggable
@@ -459,6 +460,7 @@ function SortableCardWrapper<TCard>({
       id: getCardId(card),
       data: getCardData(card),
       disabled: !draggable,
+      attributes: { role: "group" },
     });
 
   const style: CSSProperties = {

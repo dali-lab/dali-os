@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { Check, RefreshCw, X } from "lucide-react";
 import { notifyTasksChanged } from "~/components/RsvpButtons";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 
 export const CLASS_CHANGE_EVENT = "class.schedule_changed";
@@ -24,7 +24,6 @@ export function hasClassActions(n: ActionNotification): boolean {
   );
 }
 
-const cta = (primary: boolean) => buttonClasses(primary ? "primary" : "secondary", "sm");
 const icon = "size-icon";
 
 export function ClassNotificationActions({
@@ -66,22 +65,22 @@ export function ClassNotificationActions({
   if (notification.eventType === CLASS_CHANGE_EVENT) {
     return (
       <>
-        <button type="button" className={cta(true)} disabled={busy !== null} onClick={() => run("update")}>
-          <RefreshCw className={busy === "update" ? `${icon} animate-spin` : icon} aria-hidden />
+        <Button size="sm" pending={busy === "update"} disabled={busy !== null} onClick={() => run("update")}>
+          <RefreshCw className={icon} aria-hidden />
           Update calendar
-        </button>
-        <button type="button" className={cta(false)} disabled={busy !== null} onClick={() => run("keep")}>
+        </Button>
+        <Button size="sm" variant="secondary" pending={busy === "keep"} disabled={busy !== null} onClick={() => run("keep")}>
           <Check className={icon} aria-hidden />
           Keep mine
-        </button>
+        </Button>
       </>
     );
   }
 
   return (
-    <button type="button" className={cta(false)} disabled={busy !== null} onClick={() => run("not-taking")}>
+    <Button size="sm" variant="secondary" pending={busy !== null} onClick={() => run("not-taking")}>
       <X className={icon} aria-hidden />
       Not taking classes this term
-    </button>
+    </Button>
   );
 }

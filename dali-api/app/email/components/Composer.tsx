@@ -416,7 +416,7 @@ export function Composer({
             </span>
           ))}
           {uploading > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-os-muted">
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
               <Paperclip className="size-icon-sm animate-pulse" />
               Uploading…
             </span>

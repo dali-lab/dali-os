@@ -46,7 +46,7 @@ export const Composer = forwardRef<
     <div
       className={cn(
         "flex items-end gap-2.5 rounded-os-card border py-2.5 pl-4 pr-2.5 transition-colors",
-        disabled ? "border-os-well bg-card" : "border-border bg-os-field focus-within:border-os-accent-ink",
+        disabled ? "border-os-well bg-card" : "border-border bg-os-field focus-within:border-ring focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-os-focus)_25%,transparent)]",
         className,
       )}
     >

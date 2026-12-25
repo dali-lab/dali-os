@@ -133,7 +133,7 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
     `flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
       enabled
         ? "text-os-muted hover:text-foreground hover:bg-card"
-        : "text-os-muted/30 cursor-default"
+        : "text-os-muted opacity-40 cursor-default"
     }`;
 
   useEffect(() => {

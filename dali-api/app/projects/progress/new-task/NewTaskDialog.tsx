@@ -46,6 +46,7 @@ import {
   type NewTaskForm,
   type SeedContext,
 } from "./form";
+import { IconButton } from "~/components/ui/IconButton";
 
 const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-sm font-semibold text-muted-foreground hover:text-foreground";
 const NO_SPRINT = "none";
@@ -246,9 +247,7 @@ function NewTaskForm() {
             <ChevronRight className="size-icon-sm text-os-muted" aria-hidden />
             <span className="text-sm text-muted-foreground">New task</span>
           </span>
-          <button type="button" aria-label="Close" onClick={() => void requestClose()} className="ml-auto text-os-muted hover:text-foreground touch:-my-3 touch:-mr-3 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center">
-            <X className="size-icon" aria-hidden />
-          </button>
+          <IconButton label="Close" icon={X} className="ml-auto" onClick={() => void requestClose()} />
         </div>
         <div className="flex items-baseline gap-1 px-5 pb-1 pt-2.5">
           <TextInput
@@ -281,7 +280,8 @@ function NewTaskForm() {
             value={form.description}
             onChange={(description) => patchForm({ description })}
             onUploadingChange={setUploading}
-            className="block w-full resize-none border-0 bg-transparent p-0 text-base leading-[18px] text-foreground outline-none placeholder:text-os-muted"
+            variant="bare"
+            className="block text-base leading-[18px] text-foreground"
           />
         </div>
 

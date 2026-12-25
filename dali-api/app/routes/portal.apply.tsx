@@ -757,7 +757,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
 
           <div>
             <Button onClick={handleCreateDraft} pending={creating} disabled={selectedDomainIds.length === 0}>
-              {creating && <Spinner label="Starting your application" size="sm" className="text-current" />}
               Start application
             </Button>
           </div>

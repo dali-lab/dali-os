@@ -33,7 +33,7 @@ export function Table({
   return (
     <div
       className={cn(
-        "os-scroll relative overflow-x-auto",
+        "relative overflow-x-auto",
         card && "rounded-os-card border border-border bg-card",
         wrapClassName,
       )}

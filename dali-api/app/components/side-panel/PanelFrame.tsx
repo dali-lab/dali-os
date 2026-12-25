@@ -8,6 +8,7 @@ import { cn } from "~/lib/cn";
 import { useOptionalToast } from "~/components/ui/toast";
 import { copyText } from "~/lib/clipboard";
 import { isGlobalSidePanel, setKeptSidePanel, sidePanelHref, type RecordSidePanel } from "~/lib/side-panel";
+import { iconButtonClass } from "~/components/ui/IconButton";
 
 export const SIDE_PANEL_WIDTH_VAR = "--side-panel-w";
 const SHARE_KEY = "dali:side-panel:share";
@@ -48,9 +49,6 @@ export function editingElement(el: Element | null): HTMLElement | null {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return el;
   return el.closest<HTMLElement>('[contenteditable=""], [contenteditable="true"]');
 }
-
-const HEADER_BUTTON =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground";
 
 export type PanelCrumb = { id: string; label: string; color?: string; onSelect?: () => void };
 
@@ -258,13 +256,13 @@ function PanelFrameInner({
             </>
           }
         >
-          <button type="button" aria-label="Close panel" onClick={onClose} className={HEADER_BUTTON}>
+          <button type="button" aria-label="Close panel" onClick={onClose} className={iconButtonClass("md")}>
             <ChevronsRight className="size-icon-lg" aria-hidden />
           </button>
         </Tooltip>
         {fullPage && panel.type !== "help" && (
           <Tooltip content="Open full page">
-            <Link to={fullPage} aria-label="Open full page" className={HEADER_BUTTON}>
+            <Link to={fullPage} aria-label="Open full page" className={iconButtonClass("md")}>
               <Maximize2 className="size-icon" aria-hidden />
             </Link>
           </Tooltip>
@@ -321,7 +319,7 @@ function PanelFrameInner({
                 aria-keyshortcuts="k"
                 disabled={!nav.prev}
                 onClick={nav.prev}
-                className={cn(HEADER_BUTTON, "disabled:opacity-40")}
+                className={iconButtonClass("md")}
               >
                 <ChevronUp className="size-icon" aria-hidden />
               </button>
@@ -339,7 +337,7 @@ function PanelFrameInner({
                 aria-keyshortcuts="j"
                 disabled={!nav.next}
                 onClick={nav.next}
-                className={cn(HEADER_BUTTON, "disabled:opacity-40")}
+                className={iconButtonClass("md")}
               >
                 <ChevronDown className="size-icon" aria-hidden />
               </button>

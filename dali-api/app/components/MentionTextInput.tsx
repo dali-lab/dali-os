@@ -1,6 +1,5 @@
 import { Z } from "~/components/ui/z";
 import {
-  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -9,6 +8,9 @@ import {
   type Ref,
 } from "react";
 import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
+import type { FieldSize, FieldVariant } from "~/components/ui/field-styles";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { mentionUserCache, type MentionUser } from "~/lib/mention-search";
 import { searchWithCache } from "~/lib/search-cache";
@@ -64,7 +66,10 @@ type Props = {
   multiline?: boolean;
   rows?: number;
   maxLength?: number;
-  /** Applied to the input/textarea. */
+  /** "bare" when the composer around it draws the field. */
+  variant?: FieldVariant;
+  size?: FieldSize;
+  /** Layout only; the field draws its own look. */
   className?: string;
   /** Applied to the positioning wrapper (e.g. "flex-1" in a flex row). */
   wrapperClassName?: string;
@@ -90,6 +95,8 @@ export function MentionTextInput({
   multiline = false,
   rows,
   maxLength,
+  variant,
+  size,
   className,
   wrapperClassName = "relative",
   onKeyDown,
@@ -130,16 +137,6 @@ export function MentionTextInput({
       }
     });
   }
-
-  // Grow to fit the content on every value change (including programmatic
-  // ones, e.g. clearing the draft after a successful post).
-  useEffect(() => {
-    if (!autoGrow || !multiline) return;
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value, autoGrow, multiline]);
 
   useImperativeHandle(
     inputRef,
@@ -240,12 +237,14 @@ export function MentionTextInput({
     disabled,
     autoFocus,
     maxLength,
+    variant,
+    size,
     className,
   };
 
   return (
     <div className={wrapperClassName}>
-      {multiline ? <textarea rows={rows} {...shared} /> : <input type="text" {...shared} />}
+      {multiline ? <TextArea rows={rows} autosize={autoGrow} {...shared} /> : <TextInput {...shared} />}
       {open && items.length > 0 && (
         <div
           className={cn(

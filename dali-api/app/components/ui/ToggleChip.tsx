@@ -33,11 +33,11 @@ export function ToggleChip({
         locked ? "cursor-default" : "disabled:cursor-not-allowed disabled:opacity-50",
         shape === "circle"
           ? cn(
-              "h-10 w-10 justify-center rounded-full text-sm font-medium",
+              "h-[40px] w-[40px] justify-center rounded-full text-sm font-medium",
               on ? "bg-os-accent text-os-on-accent" : "bg-os-well text-muted-foreground",
             )
           : cn(
-              "gap-1.5 rounded-lg border px-3 py-1.5 text-sm",
+              "h-control gap-1.5 rounded-lg border px-3 text-sm touch:min-h-[40px]",
               on
                 ? "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink"
                 : "border-border text-muted-foreground hover:border-os-container-hi hover:text-foreground",

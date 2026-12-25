@@ -20,6 +20,7 @@ import {
 } from "./deadline";
 import { flattenSprints, formatDay, nextSprintAfter } from "./sprints";
 import type { ProgressBoardData } from "./types";
+import { IconButton } from "~/components/ui/IconButton";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -183,7 +184,6 @@ export function DeadlineMenu({
             aria-label="Type a date"
             aria-invalid={typedError}
             placeholder="Next Friday, Nov 14, 11/14"
-            className="h-8"
           />
           {typedError && <p className="text-xs text-destructive">That date was not recognized.</p>}
           <Button variant="ghost" onClick={() => setGrid(true)}>
@@ -239,25 +239,11 @@ export function DeadlineMonth({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <button
-          type="button"
-          aria-label="Previous month"
-          onClick={() => step(-1)}
-          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <ChevronLeft className="size-icon" />
-        </button>
+        <IconButton label="Previous month" icon={ChevronLeft} onClick={() => step(-1)} />
         <span className="text-sm font-medium text-foreground">
           {MONTHS[month]} {year}
         </span>
-        <button
-          type="button"
-          aria-label="Next month"
-          onClick={() => step(1)}
-          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <ChevronRight className="size-icon" />
-        </button>
+        <IconButton label="Next month" icon={ChevronRight} onClick={() => step(1)} />
       </div>
       <MonthGrid
         year={year}

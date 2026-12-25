@@ -74,7 +74,7 @@ export function PresenceBar({ className, max }: PresenceBarProps) {
 
   const bar = (
     <div
-      className={`inline-flex items-center gap-2 text-xs text-muted-foreground/70 ${className ?? ""}`}
+      className={`inline-flex items-center gap-2 text-xs text-os-muted ${className ?? ""}`}
     >
       {!ctx.connected && (
         <Tooltip

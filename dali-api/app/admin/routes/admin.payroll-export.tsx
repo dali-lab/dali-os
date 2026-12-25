@@ -45,6 +45,7 @@ import {
   type RoleCandidate,
 } from "~/admin/lib/payroll-export";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 type AddableMember = { id: string; name: string; netId: string | null };
 
@@ -242,7 +243,7 @@ export default function PayrollExport() {
   const submit = useSubmit();
   const fetcher = useFetcher();
   const dialog = useDialog();
-  const { panel, iconBtn, bodyText } = useOsChrome();
+  const { panel, bodyText } = useOsChrome();
   const [view, setView] = useSearchParamChoice<RoleView>("role", ROLE_VIEWS, "all");
 
   // Every candidate starts checked: admins uncheck people who didn't work the
@@ -619,16 +620,13 @@ export default function PayrollExport() {
                       {showActions && (
                       <td className="text-right">
                         {r.role === "Technigala" && (
-                          <Tooltip content="Remove from Technigala">
-                            <button
-                              type="button"
-                              onClick={() => void removeTechnigala(r.userId!, r.name)}
-                              className={cn(iconBtn, "hover:text-destructive")}
-                              aria-label={`Remove ${r.name} from Technigala`}
-                            >
-                              <Trash2 className="size-icon" />
-                            </button>
-                          </Tooltip>
+                          <IconButton
+                            label={`Remove ${r.name} from Technigala`}
+                            tooltip="Remove from Technigala"
+                            icon={Trash2}
+                            tone="destructive"
+                            onClick={() => void removeTechnigala(r.userId!, r.name)}
+                          />
                         )}
                       </td>
                       )}

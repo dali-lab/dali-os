@@ -2,7 +2,6 @@ import { Table } from "~/components/ui/Table";
 import { useState, type ReactNode } from "react";
 import { ExternalLink, Gauge, Play, Plus, RotateCw, Save, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { Pill, type Tone } from "~/admin/components/console-ui";
-import { useOsChrome } from "~/components/os-chrome";
 import { Tooltip } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
 import { useDialog } from "~/components/ui/dialog";
@@ -24,6 +23,7 @@ import {
   volumeSummary,
 } from "./format";
 import { useInfraAction } from "./useInfraAction";
+import { iconButtonClass } from "~/components/ui/IconButton";
 
 export type ManageContext = { isAdmin: boolean; protectedFly: string[]; protectedNeon: string[] };
 
@@ -563,7 +563,6 @@ function IconAction({
   danger?: boolean;
   active?: boolean;
 }) {
-  const { iconBtn } = useOsChrome();
   return (
     <Tooltip content={label}>
       <button
@@ -571,12 +570,7 @@ function IconAction({
         aria-label={label}
         disabled={disabled}
         onClick={onClick}
-        className={cn(
-          iconBtn,
-          "disabled:opacity-50",
-          danger && "hover:bg-destructive/10 hover:text-destructive",
-          active && "bg-os-accent-ink/15 text-os-accent-ink",
-        )}
+        className={iconButtonClass("sm", active ? "text-os-accent-ink" : undefined, danger ? "destructive" : "default")}
       >
         {children}
       </button>

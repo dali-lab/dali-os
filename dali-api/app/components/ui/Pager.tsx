@@ -1,8 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Link } from "react-router";
-import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
-import { Tooltip } from "~/components/ui/floating";
+import { IconButton, IconLink } from "./IconButton";
 import { cn } from "~/lib/cn";
 
 export interface LoadMoreProps {
@@ -45,25 +43,15 @@ export function PagerLinks({
   label: string;
   endLabel?: string;
 }) {
-  const { iconBtn } = useOsChrome();
-  const pageLinkClass = cn(iconBtn, "border border-border");
   return (
     <nav className="flex items-center justify-between" aria-label={label}>
       {page > 1 ? (
-        <Tooltip content="Previous">
-          <Link to={hrefFor(page - 1)} prefetch="render" aria-label="Previous" className={pageLinkClass}>
-            <ChevronLeft className="size-icon" />
-          </Link>
-        </Tooltip>
+        <IconLink label="Previous" icon={ChevronLeft} size="md" to={hrefFor(page - 1)} prefetch="render" className="border border-border" />
       ) : (
         <span />
       )}
       {hasNext ? (
-        <Tooltip content="Next">
-          <Link to={hrefFor(page + 1)} prefetch="render" aria-label="Next" className={pageLinkClass}>
-            <ChevronRight className="size-icon" />
-          </Link>
-        </Tooltip>
+        <IconLink label="Next" icon={ChevronRight} size="md" to={hrefFor(page + 1)} prefetch="render" className="border border-border" />
       ) : (
         <span className="text-xs text-os-muted">{endLabel ?? "End of list"}</span>
       )}
@@ -82,20 +70,14 @@ export function PagerButtons({
   onPage: (page: number) => void;
   label: string;
 }) {
-  const { iconBtn } = useOsChrome();
   if (pageCount <= 1) return null;
-  const buttonClass = cn(iconBtn, "border border-border disabled:pointer-events-none disabled:opacity-40");
   return (
     <nav className="flex items-center justify-between" aria-label={label}>
-      <button type="button" aria-label="Previous" disabled={page <= 1} onClick={() => onPage(page - 1)} className={buttonClass}>
-        <ChevronLeft className="size-icon" />
-      </button>
+      <IconButton label="Previous" icon={ChevronLeft} size="md" disabled={page <= 1} onClick={() => onPage(page - 1)} className="border border-border" />
       <span className="text-xs text-os-muted">
         Page {page} of {pageCount}
       </span>
-      <button type="button" aria-label="Next" disabled={page >= pageCount} onClick={() => onPage(page + 1)} className={buttonClass}>
-        <ChevronRight className="size-icon" />
-      </button>
+      <IconButton label="Next" icon={ChevronRight} size="md" disabled={page >= pageCount} onClick={() => onPage(page + 1)} className="border border-border" />
     </nav>
   );
 }

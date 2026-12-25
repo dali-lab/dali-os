@@ -26,7 +26,7 @@ function fileIcon(name: string) {
   return File;
 }
 
-const ACTION = "h-6 w-6 p-0";
+const ACTION = "h-6 w-6";
 
 export function FileTree({
   files,
@@ -143,7 +143,7 @@ export function FileTree({
               )}
               <Icon className={cn("h-4 w-4 shrink-0", isFolder ? "text-os-amber/80" : "text-os-accent-ink/80")} aria-hidden />
               <span className="truncate">{node.name}</span>
-              {isEntry && <span className="ml-1 shrink-0 rounded-md bg-muted px-1.5 text-xs text-os-muted">entry</span>}
+              {isEntry && <span className="ml-1 shrink-0 rounded-md bg-muted px-1.5 text-xs text-muted-foreground">entry</span>}
             </button>
             {!isEntry && (
               <span className="flex shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">

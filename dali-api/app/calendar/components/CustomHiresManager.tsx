@@ -6,6 +6,7 @@ import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Manage the non-DALI jobs a member logs hours against. Lives next to the
 // timesheet role list because that's the only place these are used: they exist
@@ -121,10 +122,11 @@ export function CustomHiresManager({
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-1 text-xs text-foreground"
                 >
                   {h.label}
-                  <button
-                    type="button"
+                  <IconButton
+                    label={`Remove ${h.label}`}
+                    icon={X}
+                    tone="destructive"
                     disabled={!h.id}
-                    aria-label={`Remove ${h.label}`}
                     onPointerDown={(e) => {
                       // Pointer-down (not click): a document capture listener
                       // on the popover would otherwise unmount this node
@@ -133,10 +135,7 @@ export function CustomHiresManager({
                       e.stopPropagation();
                       onArchive(h);
                     }}
-                    className="text-muted-foreground hover:text-destructive disabled:opacity-60"
-                  >
-                    <X className="size-icon-sm" />
-                  </button>
+                  />
                 </li>
               ))}
             </ul>

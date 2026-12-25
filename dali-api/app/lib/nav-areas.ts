@@ -552,7 +552,7 @@ export type AreaTone = { tint: string; ink: string };
 export const AREA_TONES: Record<string, AreaTone> = {
   projects: { tint: "#8FB6F2", ink: "#2F5FB5" },
   community: { tint: "#80D5CD", ink: "#0f6e7d" },
-  education: { tint: "#FFD461", ink: "#8F6500" },
+  education: { tint: "#FFD461", ink: "#855D00" },
   hiring: { tint: "#C9B2F5", ink: "#6B4AC2" },
   // Pink, not coral: coral's ink is the same red as Delete and Rejected.
   core: { tint: "#E68FBE", ink: "#A03078" },

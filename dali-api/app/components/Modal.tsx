@@ -6,6 +6,7 @@ import { cn } from "~/lib/cn";
 import { modalCardClass } from "~/components/os-chrome";
 import { Z } from "~/components/ui/z";
 import { PageRowControlsBoundary } from "~/components/os-page";
+import { IconButton } from "~/components/ui/IconButton";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -223,14 +224,7 @@ export function ModalHeader({
       <div className="flex shrink-0 items-center gap-1.5">
         {actions}
         {!hideClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={closeLabel}
-            className="os-icon-btn"
-          >
-            <X className="size-icon-lg" aria-hidden />
-          </button>
+          <IconButton label={closeLabel} icon={X} size="md" onClick={onClose} />
         )}
       </div>
     </div>

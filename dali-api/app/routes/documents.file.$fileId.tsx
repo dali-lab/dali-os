@@ -2,7 +2,6 @@ import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import { Download, Upload } from "lucide-react";
-import { Tooltip } from "~/components/ui/floating";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
 import { cn } from "~/lib/cn";
@@ -22,6 +21,7 @@ import { ProjectIcon } from "~/components/ProjectIcon";
 import { FolderIcon } from "~/components/FolderIcon";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { driveRootCrumbs } from "~/drive/lib/drive-crumbs";
+import { IconLink } from "~/components/ui/IconButton";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const t = (data as { title?: string } | undefined)?.title;
@@ -370,16 +370,13 @@ export default function FilePage() {
                     })}
                   </div>
                 </div>
-                <Tooltip content="Download">
-                  <a
-                    href={v.downloadUrl}
-                    aria-label="Download"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center justify-center p-1.5 rounded-md border border-border hover:bg-muted text-muted-foreground hover:text-foreground flex-shrink-0"
-                  >
-                    <Download className="size-icon-sm" />
-                  </a>
-                </Tooltip>
+                <IconLink
+                  label="Download"
+                  icon={Download}
+                  className="border border-border"
+                  href={v.downloadUrl}
+                  onClick={(e) => e.stopPropagation()}
+                />
               </li>
             ))}
           </ul>

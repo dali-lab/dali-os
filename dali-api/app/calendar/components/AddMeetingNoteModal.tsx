@@ -20,6 +20,7 @@ import type { NoteFace } from "~/calendar/components/NoteFaces";
 import { Z } from "~/components/ui/z";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Post-hoc counterpart to the create modal's meeting-note fields: adds a notes
 // doc to a meeting that was created without one. The note config (which
@@ -291,14 +292,7 @@ function AddMeetingNoteModal({
           <h2 id={titleId} className="text-base font-semibold text-foreground">
             {chooserOnly ? "Choose a notebook" : "Add meeting note"}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-icon" />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 pt-4">

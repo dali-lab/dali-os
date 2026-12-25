@@ -9,7 +9,6 @@ import { getAuthenticatorLabel } from "~/lib/passkey-authenticators";
 import {
   SettingsEmptyRow,
   SettingsIconTile,
-  settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
 import { TextInput } from "~/components/ui/TextInput";
@@ -255,13 +254,9 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
                 )}
               </div>
               {!editing && (
-                <button
-                  type="button"
-                  className={settingsDangerBtn}
-                  onClick={() => void state.removePasskey(pk.id, labelFor(pk))}
-                >
+                <Button variant="secondary" tone="danger" size="sm" onClick={() => void state.removePasskey(pk.id, labelFor(pk))}>
                   Remove
-                </button>
+                </Button>
               )}
             </li>
           );

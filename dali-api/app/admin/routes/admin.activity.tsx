@@ -42,6 +42,7 @@ import {
   type AuditPerson,
 } from "~/admin/components/AuditActor";
 import { loadPeopleById } from "~/admin/lib/people.server";
+import { IconButton } from "~/components/ui/IconButton";
 
 export const handle = adminHandle("audit-log");
 
@@ -156,7 +157,6 @@ function groupByDay<T extends { createdAt: string }>(
 type EntryRow = ReturnType<typeof useLoaderData<typeof loader>>["entries"][number];
 
 function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
-  const { iconBtn } = useOsChrome();
   const [open, setOpen] = useState(false);
   const hasDetail = !!(e.metadata || e.ip);
   const time = formatInTimeZone(e.createdAt, APPLICATION_TZ, {
@@ -190,17 +190,12 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
           {time}
         </time>
         {hasDetail ? (
-          <Tooltip content={open ? "Hide details" : "Show details"}>
-            <button
-              type="button"
-              aria-label={open ? "Collapse details" : "Expand details"}
-              aria-expanded={open}
-              onClick={() => setOpen((v) => !v)}
-              className={cn(iconBtn, "shrink-0")}
-            >
-              {open ? <ChevronUp className="size-icon" /> : <ChevronDown className="size-icon" />}
-            </button>
-          </Tooltip>
+          <IconButton
+            label={open ? "Hide details" : "Show details"}
+            icon={open ? ChevronUp : ChevronDown}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          />
         ) : (
           <span className="w-7 shrink-0" aria-hidden />
         )}

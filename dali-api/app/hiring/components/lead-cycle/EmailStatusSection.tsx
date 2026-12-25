@@ -9,6 +9,7 @@ import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { X } from "lucide-react";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
+import { IconButton } from "~/components/ui/IconButton";
 
 type PreviewCriterion = { key: string; label: string; maxScore?: number; description?: string };
 
@@ -25,9 +26,7 @@ export function RubricPreviewModal({ rv, onClose }: {
           <h2 id={headingId} className="text-lg font-bold text-foreground">
             {rv.rubric?.name ?? 'Rubric'} — v{rv.versionNumber}
           </h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="size-icon" />
-          </button>
+          <IconButton label="Close" icon={X} onClick={onClose} />
         </div>
         {criteria.length === 0 ? (
           <p className="text-sm text-muted-foreground">No criteria in this version.</p>

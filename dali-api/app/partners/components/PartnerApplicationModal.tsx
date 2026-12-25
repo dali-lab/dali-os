@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { Modal } from "~/components/Modal";
-import { Menu, MultiSelect, Select, Tooltip } from "~/components/ui/floating";
+import { Menu, MultiSelect, Select } from "~/components/ui/floating";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { PageTabRow } from "~/components/os-page";
 import { useDialog } from "~/components/ui/dialog";
@@ -43,7 +43,7 @@ import { useDeleteApplicationRow } from "./application/useDeleteApplicationRow";
 import { APPLICATION_TABS, type RecordTab } from "../lib/record-tab";
 import { PageMenuRows } from "~/components/shell/OverflowMenu";
 import type { PageMenuItems } from "~/components/shell/page-menu";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { useToast } from "~/components/ui/toast";
 import { copyText } from "~/lib/clipboard";
 import { SowTab } from "./application/SowTab";
@@ -331,15 +331,12 @@ export function PartnerApplicationModal({
           <div className="flex flex-shrink-0 items-center gap-1.5">
             {!isCreate && detail && (
               <>
-                <Tooltip content="Open full page">
-                  <Link
-                    to={`/core/partners/applications/${detail.application.id}`}
-                    className="os-icon-btn"
-                    aria-label="Open full page"
-                  >
-                    <Maximize2 className="size-icon" aria-hidden />
-                  </Link>
-                </Tooltip>
+                <IconLink
+                  label="Open full page"
+                  icon={Maximize2}
+                  size="md"
+                  to={`/core/partners/applications/${detail.application.id}`}
+                />
               </>
             )}
             {!isCreate && detail && (
@@ -351,9 +348,7 @@ export function PartnerApplicationModal({
                 <PageMenuRows items={menuItems} />
               </Menu>
             )}
-            <button type="button" onClick={() => void guardedClose()} className="os-icon-btn" aria-label="Close">
-              <X className="size-icon-lg" aria-hidden />
-            </button>
+            <IconButton label="Close" icon={X} size="md" onClick={() => void guardedClose()} />
           </div>
         </div>
 

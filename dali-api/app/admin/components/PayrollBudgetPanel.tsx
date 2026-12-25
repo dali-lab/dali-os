@@ -10,7 +10,7 @@ import { formatUsd } from "~/lib/money";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
 import { PROJECT_TYPES } from "~/admin/lib/budget.shared";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import type {
   BudgetData,
   BudgetGroup,
@@ -18,6 +18,7 @@ import type {
 } from "~/admin/lib/budget.shared";
 import type { BudgetLoaderData } from "~/admin/routes/admin.payroll.budget";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 
 function PanelMessage({ children }: { children: React.ReactNode }) {
@@ -187,7 +188,6 @@ function BudgetRowView({
   isBucket: boolean;
   showPurchases: boolean;
 }) {
-  const { iconBtn } = useOsChrome();
   const [notesOpen, setNotesOpen] = useState(false);
   const keyInputs = (
     <>
@@ -226,17 +226,14 @@ function BudgetRowView({
           {formatNet(row.net)}
         </td>
         <td>
-          <Tooltip content={row.note ? row.note : "Add note"}>
-            <button
-              type="button"
-              onClick={() => setNotesOpen((o) => !o)}
-              aria-label={`${row.note ? "Edit" : "Add"} note for ${row.chartString}`}
-              aria-expanded={notesOpen}
-              className={cn(iconBtn, row.note && "text-os-accent-ink")}
-            >
-              <StickyNote className="size-icon" />
-            </button>
-          </Tooltip>
+          <IconButton
+            label={`${row.note ? "Edit" : "Add"} note for ${row.chartString}`}
+            tooltip={row.note ? row.note : "Add note"}
+            icon={StickyNote}
+            className={row.note ? "text-os-accent-ink" : undefined}
+            onClick={() => setNotesOpen((o) => !o)}
+            aria-expanded={notesOpen}
+          />
         </td>
         <td className="text-right">
           {row.entryId && <DeleteButton entryId={row.entryId} />}
@@ -391,7 +388,6 @@ function NoteEditor({
 }
 
 function DeleteButton({ entryId }: { entryId: string }) {
-  const { iconBtn } = useOsChrome();
   const fetcher = useFetcher();
   const confirmSubmit = useConfirmSubmit();
   return (
@@ -408,15 +404,7 @@ function DeleteButton({ entryId }: { entryId: string }) {
     >
       <input type="hidden" name="intent" value="delete-entry" />
       <input type="hidden" name="entryId" value={entryId} />
-      <Tooltip content="Delete budget line">
-        <button
-          type="submit"
-          aria-label="Delete budget line"
-          className={cn(iconBtn, "hover:text-destructive")}
-        >
-          <Trash2 className="size-icon" />
-        </button>
-      </Tooltip>
+      <IconButton label="Delete budget line" icon={Trash2} tone="destructive" type="submit" />
     </fetcher.Form>
   );
 }

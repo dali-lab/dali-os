@@ -717,13 +717,13 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   };
 
   const navBtn =
-    "inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
+    "inline-flex h-8 w-8 touch:h-[40px] touch:w-[40px] items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
   const iconToolBtn =
     "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm font-medium text-foreground hover:bg-muted";
   // Calendars, classes and working hours are all "how this page is set up",
   // so they share one pill and one dialog rather than a row of them.
   const iconPill =
-    "inline-flex h-9 w-9 items-center justify-center rounded-full border border-os-accent-ink/35 bg-os-accent-ink/10 text-os-accent-ink transition-colors hover:bg-os-accent-ink/20";
+    "inline-flex h-9 w-9 touch:h-[40px] touch:w-[40px] items-center justify-center rounded-full border border-os-accent-ink/35 bg-os-accent-ink/10 text-os-accent-ink transition-colors hover:bg-os-accent-ink/20";
 
   return (
     <div className="flex w-full min-h-0 flex-1 flex-col gap-3">

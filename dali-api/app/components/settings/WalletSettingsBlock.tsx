@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import { RotateCcw, Wallet } from "lucide-react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { SettingsIconTile, settingsDangerBtn } from "~/components/settings/SettingsSection";
+import { SettingsIconTile } from "~/components/settings/SettingsSection";
 
 export const WALLET_ACTION = "/settings/general";
 
@@ -90,9 +90,9 @@ export function WalletSettingsBlock({
           })}
         >
           <input type="hidden" name="intent" value="revoke-wallet-pass" />
-          <button type="submit" disabled={revoking} className={settingsDangerBtn}>
-            <RotateCcw className="size-icon" aria-hidden /> Reset pass
-          </button>
+          <Button type="submit" variant="secondary" tone="danger" pending={revoking}>
+            <RotateCcw aria-hidden /> Reset pass
+          </Button>
         </revokeFetcher.Form>
       </div>
     </div>

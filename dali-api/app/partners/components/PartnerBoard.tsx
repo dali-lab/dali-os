@@ -188,7 +188,6 @@ export function PartnerBoard({
           <IconButton
             label={`Collapse ${label}`}
             icon={ChevronsLeft}
-            className="h-6 w-6 p-0"
             onClick={() => toggleCollapsed(stage)}
           />
       ),

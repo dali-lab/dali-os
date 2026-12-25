@@ -150,7 +150,7 @@ export function DeadlineLine({
         Applications close on{" "}
         {showExtension && originalLabel ? (
           <>
-            <span className="line-through text-muted-foreground/70 mr-1">{originalLabel}</span>
+            <span className="line-through text-os-muted mr-1">{originalLabel}</span>
             <span className="font-semibold">{label}</span>
           </>
         ) : (
@@ -273,7 +273,7 @@ export function WithdrawnView({
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-6">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-muted flex items-center justify-center">
-          <svg className="size-icon-xl text-muted-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-icon-xl text-os-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </div>
@@ -381,7 +381,7 @@ export function RejectedView({
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-10">
         <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-muted flex items-center justify-center">
-          <svg className="size-icon-xl text-muted-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg className="size-icon-xl text-os-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
           </svg>
         </div>

@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useFetcher } from "react-router";
 import { PageTitle } from "~/components/PageTitle";
 import { Button } from "~/components/ui/Button";
-import { Spinner } from "~/components/ui/Spinner";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 
@@ -31,7 +30,6 @@ export function ReopenApplication({ cycleName, applicationId }: { cycleName: str
       <div className="mt-6 rounded-os-card bg-card px-6 py-5 flex flex-col items-start gap-4 border border-border">
         <p className="text-sm text-foreground">You withdrew this application. Reopen it?</p>
         <Button type="button" onClick={() => void reopen()} pending={reopening}>
-          {reopening && <Spinner label="Reopening" size="sm" className="text-current" />}
           Reopen application
         </Button>
       </div>

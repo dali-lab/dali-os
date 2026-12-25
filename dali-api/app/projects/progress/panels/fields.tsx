@@ -6,6 +6,7 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
+import type { FieldVariant } from "~/components/ui/field-styles";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { Combobox } from "~/components/ui/floating";
@@ -124,7 +125,8 @@ export function TextAreaField({
   onCommit,
   markdown = false,
   images = false,
-  className = "w-full rounded-lg border border-border bg-os-field px-2.5 py-2 text-sm text-foreground",
+  variant,
+  className,
 }: {
   value: string;
   disabled: boolean;
@@ -134,6 +136,7 @@ export function TextAreaField({
   onCommit: (next: string) => void;
   markdown?: boolean;
   images?: boolean;
+  variant?: FieldVariant;
   className?: string;
 }) {
   const [draft, setDraft] = useDraft(value);
@@ -161,6 +164,7 @@ export function TextAreaField({
           onImagesChange={onCommit}
           disabled={disabled}
           placeholder={placeholder}
+          variant={variant}
           className={className}
         />
       ) : (
@@ -173,6 +177,7 @@ export function TextAreaField({
           onChange={setDraft}
           disabled={disabled}
           placeholder={placeholder}
+          variant={variant}
           className={className}
         />
       )}
@@ -249,7 +254,7 @@ export function ChecklistField({
               }
             }}
             placeholder="Add item"
-            className="h-7 flex-1 text-sm"
+            className="flex-1 text-sm"
           />
         </div>
       )}
@@ -336,7 +341,6 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
             onChange={setDraft}
             maxLength={10_000}
             placeholder="Write a comment. Type @ to mention someone."
-            className="w-full rounded-lg border border-border bg-os-field px-2.5 py-2 text-sm text-foreground"
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end">
@@ -413,10 +417,7 @@ export function MetricField({
       disabled={disabled}
       rows={2}
       placeholder="How will you know it worked? Add a number to check."
-      className={cn(
-        "w-full rounded-lg border bg-os-field px-2.5 py-2 text-sm text-foreground",
-        value ? "border-border" : "border-dashed border-os-container-hi",
-      )}
+      className={value ? undefined : "border-dashed"}
       onCommit={(draft) => {
         const next = draft.trim() || null;
         if (next !== (value ?? null)) onCommit(next);

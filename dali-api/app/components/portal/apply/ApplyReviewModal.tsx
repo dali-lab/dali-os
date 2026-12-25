@@ -129,8 +129,9 @@ export function ApplyReviewModal({
           const pickedName = domain.challenges.find(c => c.challengeVersionId === pickedCvId)?.challengeName;
           const color = getDomainColor(domainIndex);
           return (
-            <div key={domainId} className={`rounded-os-card ${color.cardBg} px-5 py-4`}>
-              <h4 className={`text-xs font-bold uppercase tracking-wider mb-1 ${color.text}`}>
+            <div key={domainId} className="rounded-os-card border border-border px-5 py-4">
+              <h4 className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-foreground">
+                <span aria-hidden className={`size-2 shrink-0 rounded-full ${color.bg}`} />
                 {domain.name}
               </h4>
               {pickedName && domain.challenges.length > 1 && (

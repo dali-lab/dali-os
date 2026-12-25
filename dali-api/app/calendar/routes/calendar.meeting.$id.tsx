@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { Radio } from "~/components/ui/Radio";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
@@ -923,25 +923,21 @@ export default function CalendarMeetingPage() {
       <div className="-mt-4 rounded-os-card bg-muted/40 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
         <Fact label="When" note={<GoogleUpdatedLine updated={d.googleSync?.updated ?? null} />}>
           {d.prevOccurrence && (
-            <Link
+            <IconLink
+              label={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
+              icon={ChevronLeft}
               to={meetingOccurrenceHref(d.meetingId, d.prevOccurrence.start)}
-              aria-label={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
               title={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <ChevronLeft className="size-icon" />
-            </Link>
+            />
           )}
           <span>{when}</span>
           {d.nextOccurrence && (
-            <Link
+            <IconLink
+              label={`Next: ${formatWhen(d.nextOccurrence.when)}`}
+              icon={ChevronRight}
               to={meetingOccurrenceHref(d.meetingId, d.nextOccurrence.start)}
-              aria-label={`Next: ${formatWhen(d.nextOccurrence.when)}`}
               title={`Next: ${formatWhen(d.nextOccurrence.when)}`}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <ChevronRight className="size-icon" />
-            </Link>
+            />
           )}
         </Fact>
         {d.organizerName && <Fact label="Organizer">{d.organizerName}</Fact>}

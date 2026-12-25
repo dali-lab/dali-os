@@ -72,9 +72,9 @@ describe("ProjectPlanningTable", () => {
     expect(html.match(/type="button"/g)).toHaveLength(2);
   });
 
-  it("dims rows left out of the totals", () => {
-    expect(render({ renewing: [row({ counted: false })] })).toContain("opacity-45");
-    expect(render({ renewing: [row()] })).not.toContain("opacity-45");
+  it("greys rows left out of the totals without fading them", () => {
+    expect(render({ renewing: [row({ counted: false })] })).toContain("[&amp;_span]:text-os-muted");
+    expect(render({ renewing: [row()] })).not.toContain("[&amp;_span]:text-os-muted");
   });
 
   it("names the term when there is nothing to show", () => {

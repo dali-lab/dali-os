@@ -1,6 +1,6 @@
 import { buttonClasses } from "~/components/ui/Button";
 import { Fragment, useState, useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
-import { Menu, MenuItem, MenuSeparator, MultiSelect, Select, Tooltip, InfoTip } from "~/components/ui/floating";
+import { Menu, MenuItem, MenuSeparator, MultiSelect, Select, InfoTip } from "~/components/ui/floating";
 import { extractPlaceholders, placeholder } from "~/lib/template-variables";
 import { lintFormText } from "~/forms/lib/form-variables";
 import {
@@ -78,6 +78,7 @@ import { SearchInput } from '~/components/ui/SearchInput'
 import { useOsChrome } from '~/components/os-chrome'
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { IconButton } from "~/components/ui/IconButton";
 
 type QuestionType = Question['type']
 
@@ -1127,16 +1128,12 @@ export function FormBuilderTab({
         )}
 
         <div className="flex justify-between items-center gap-3 pt-2">
-          <Tooltip content="Remove question">
-            <button
-              type="button"
-              onClick={() => editForm.key && handleDelete(editForm.key)}
-              aria-label="Remove question"
-              className="inline-flex items-center justify-center p-1.5 rounded-md text-destructive hover:bg-destructive/10"
-            >
-              <Trash2 className="size-icon" />
-            </button>
-          </Tooltip>
+          <IconButton
+            label="Remove question"
+            icon={Trash2}
+            tone="destructive"
+            onClick={() => editForm.key && handleDelete(editForm.key)}
+          />
           <Button variant="primary" onClick={handleDoneEditing}>
             Done
           </Button>
@@ -1197,7 +1194,7 @@ export function FormBuilderTab({
                           <div
                             {...dragHandleProps}
                             aria-label="Reorder text block"
-                            className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
+                            className="mt-1 cursor-grab active:cursor-grabbing text-os-muted hover:text-muted-foreground select-none touch-none dnd-touch-handle"
                           >
                             <GripVertical className="size-icon-lg" />
                           </div>
@@ -1216,13 +1213,12 @@ export function FormBuilderTab({
                             />
                           </div>
                           <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
-                            <button
+                            <IconButton
+                              label="Remove text block"
+                              icon={Trash2}
+                              tone="destructive"
                               onClick={() => handleDelete(q.key)}
-                              aria-label="Remove text block"
-                              className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
-                            >
-                              <Trash2 className="size-icon" />
-                            </button>
+                            />
                           </div>
                         </div>
                       ) : q.type === 'pageBreak' ? (
@@ -1232,7 +1228,7 @@ export function FormBuilderTab({
                           <div
                             {...dragHandleProps}
                             aria-label="Reorder page break"
-                            className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
+                            className="mt-1 cursor-grab active:cursor-grabbing text-os-muted hover:text-muted-foreground select-none touch-none dnd-touch-handle"
                           >
                             <GripVertical className="size-icon-lg" />
                           </div>
@@ -1268,13 +1264,12 @@ export function FormBuilderTab({
                             />
                           </div>
                           <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
-                            <button
+                            <IconButton
+                              label="Remove page break"
+                              icon={Trash2}
+                              tone="destructive"
                               onClick={() => handleDelete(q.key)}
-                              aria-label="Remove page break"
-                              className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
-                            >
-                              <Trash2 className="size-icon" />
-                            </button>
+                            />
                           </div>
                         </div>
                       ) : editingKey === q.key ? (
@@ -1288,7 +1283,7 @@ export function FormBuilderTab({
                             {...dragHandleProps}
                             onClick={(e) => e.stopPropagation()}
                             aria-label={`Reorder ${q.data.label || 'question'}`}
-                            className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
+                            className="mt-1 cursor-grab active:cursor-grabbing text-os-muted hover:text-muted-foreground select-none touch-none dnd-touch-handle"
                           >
                             <GripVertical className="size-icon-lg" />
                           </div>
@@ -1356,26 +1351,23 @@ export function FormBuilderTab({
                           </div>
 
                           <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
-                            <button
+                            <IconButton
+                              label="Edit question"
+                              icon={Pencil}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 handleEdit(q)
                               }}
-                              aria-label="Edit question"
-                              className="p-1.5 text-muted-foreground/70 hover:text-foreground rounded-md hover:bg-muted"
-                            >
-                              <Pencil className="size-icon" />
-                            </button>
-                            <button
+                            />
+                            <IconButton
+                              label="Remove question"
+                              icon={Trash2}
+                              tone="destructive"
                               onClick={(e) => {
                                 e.stopPropagation()
                                 handleDelete(q.key)
                               }}
-                              aria-label="Remove question"
-                              className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
-                            >
-                              <Trash2 className="size-icon" />
-                            </button>
+                            />
                           </div>
                         </div>
                       )}
@@ -1405,28 +1397,8 @@ export function FormBuilderTab({
                 collabToken), where the Y.UndoManager provides history. */}
             {formId && collabToken && (
               <div className="flex items-center gap-1 mr-auto">
-                <Tooltip content="Undo (⌘Z)">
-                  <button
-                    type="button"
-                    onClick={undo}
-                    disabled={!canUndo}
-                    aria-label="Undo"
-                    className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Undo2 className="size-icon" />
-                  </button>
-                </Tooltip>
-                <Tooltip content="Redo (⌘⇧Z)">
-                  <button
-                    type="button"
-                    onClick={redo}
-                    disabled={!canRedo}
-                    aria-label="Redo"
-                    className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <Redo2 className="size-icon" />
-                  </button>
-                </Tooltip>
+                <IconButton label="Undo" tooltip="Undo (⌘Z)" icon={Undo2} onClick={undo} disabled={!canUndo} />
+                <IconButton label="Redo" tooltip="Redo (⌘⇧Z)" icon={Redo2} onClick={redo} disabled={!canRedo} />
               </div>
             )}
             {onDiscard && (

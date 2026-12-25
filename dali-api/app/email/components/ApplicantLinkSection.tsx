@@ -114,7 +114,7 @@ export function ApplicantLinkSection({
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">
             <span className="font-semibold">{link.name}</span>
           </span>
-          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-os-muted">
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {link.source === "Auto" ? "Matched by address" : "Linked by hand"}
           </span>
           <IconButton label="Unlink applicant" icon={Unlink} onClick={unlink} />

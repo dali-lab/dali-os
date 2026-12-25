@@ -458,14 +458,7 @@ export function EventDetailBody({
         <span className="-mt-1 -mr-1 flex shrink-0 items-center">
           {headerActions}
           {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close event details"
-              className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-icon" />
-            </button>
+            <IconButton label="Close event details" icon={X} onClick={onClose} />
           )}
         </span>
       )}
@@ -1797,7 +1790,7 @@ export function WeekGrid({
               </Tooltip>
             )}
             {showProviderRow && (
-              <div className="flex items-center gap-0.5 mt-0.5 text-muted-foreground/50">
+              <div className="flex items-center gap-0.5 mt-0.5 text-os-muted">
                 <Building2 className="size-icon-sm" />
                 <Wifi className="size-icon-sm" />
               </div>

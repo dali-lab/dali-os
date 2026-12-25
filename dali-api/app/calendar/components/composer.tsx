@@ -41,6 +41,7 @@ import { confirmGuestChange, NotesConfirmBody } from "~/calendar/components/Note
 import { guestChanges, notesStayLine, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
 import { fullName } from "~/lib/display";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -388,14 +389,7 @@ export function EventComposer({
             <GripVertical className="size-icon text-os-muted" />
             <h2 className="text-sm font-semibold text-foreground">{editing ? "Edit event" : "New event"}</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-icon" />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         {dests.length === 0 ? (

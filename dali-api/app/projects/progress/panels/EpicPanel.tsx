@@ -197,7 +197,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
             {dependencies}
             <PanelRow label="Progress">
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <ProgressBar pct={progress.total ? (progress.done / progress.total) * 100 : 0} className="w-24 shrink-0" />
+                <ProgressBar label="Tasks done" pct={progress.total ? (progress.done / progress.total) * 100 : 0} className="w-24 shrink-0" />
                 <span className="text-sm text-foreground">{progress.label}</span>
               </div>
             </PanelRow>
@@ -332,6 +332,7 @@ function StoryRow({
         <span className="min-w-0 flex-1 truncate text-foreground">{story.title}</span>
         <OwnerAvatar owner={story.owner} />
         <ProgressBar
+          label="Tasks done"
           pct={progress.total ? (progress.done / progress.total) * 100 : 0}
           tone={progress.total > 0 && progress.done === progress.total ? "success" : "accent"}
           className="w-12 shrink-0"

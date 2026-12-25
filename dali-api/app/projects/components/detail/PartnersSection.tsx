@@ -14,11 +14,11 @@ import {
 import { useOsChrome } from "~/components/os-chrome";
 import { OS_DETAIL_CARD } from "~/components/os-page";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { Tooltip } from "~/components/ui/floating";
 import { formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { Avatar } from "~/components/ui/Avatar";
 import { type LoaderData } from "~/projects/components/detail/types";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Per-contact "⋯" menu in the os Partners view: email the person, or (Core)
 // jump to their organization in the CRM.
@@ -39,9 +39,7 @@ function PartnerContactMenu({
       align="right"
       ariaLabel={`Actions for ${name}`}
       trigger={
-        <button type="button" aria-label={`Actions for ${name}`} className="os-icon-btn shrink-0">
-          <MoreHorizontal className="size-icon" aria-hidden />
-        </button>
+        <IconButton label={`Actions for ${name}`} icon={MoreHorizontal} size="md" />
       }
     >
       {email && (
@@ -155,15 +153,12 @@ function PartnersContactsOs({
                     >
                       <input type="hidden" name="intent" value="partner-end" />
                       <input type="hidden" name="projectPartnerId" value={p.id} />
-                      <Tooltip content="End partnership (keeps the record)">
-                        <button
-                          type="submit"
-                          aria-label="End partnership"
-                          className="inline-flex items-center justify-center p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 flex-shrink-0"
-                        >
-                          <CalendarX className="size-icon-sm" />
-                        </button>
-                      </Tooltip>
+                      <IconButton
+                        label="End partnership"
+                        tooltip="End partnership (keeps the record)"
+                        icon={CalendarX}
+                        type="submit"
+                      />
                     </Form>
                   )}
                   <Form
@@ -178,15 +173,13 @@ function PartnersContactsOs({
                   >
                     <input type="hidden" name="intent" value="partner-unlink" />
                     <input type="hidden" name="projectPartnerId" value={p.id} />
-                    <Tooltip content="Unlink organization (erases the record)">
-                      <button
-                        type="submit"
-                        aria-label="Unlink organization"
-                        className="inline-flex items-center justify-center p-1.5 rounded-md text-destructive hover:bg-destructive/10 flex-shrink-0"
-                      >
-                        <Unlink className="size-icon-sm" />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      label="Unlink organization"
+                      tooltip="Unlink organization (erases the record)"
+                      icon={Unlink}
+                      tone="destructive"
+                      type="submit"
+                    />
                   </Form>
                 </div>
               ))}

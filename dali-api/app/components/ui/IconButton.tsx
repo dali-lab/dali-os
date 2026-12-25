@@ -1,57 +1,81 @@
-import { forwardRef, type ButtonHTMLAttributes } from "react";
-import type { LucideIcon } from "lucide-react";
+import { forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Link, type LinkProps } from "react-router";
+import { LoaderCircle, type LucideIcon } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Tooltip } from "./floating/Tooltip";
 
-const TONES = {
-  default: "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-  destructive: "text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
-} as const;
+/** "sm" is 28px, in a row, a card or beside a field; "md" is 32px, in a page row, a bar or a header. */
+export type IconButtonSize = "sm" | "md";
+export type IconButtonTone = "default" | "destructive";
 
-type IconButtonProps = {
-  /** Required — becomes both the accessible name (aria-label) and the tooltip. */
+/** The look alone, for a trigger another component draws. The rules live in app.css under `.os-icon-btn`. */
+export function iconButtonClass(size: IconButtonSize = "sm", className?: string, tone: IconButtonTone = "default") {
+  return cn("os-icon-btn", size === "md" && "os-icon-btn--md", tone === "destructive" && "os-icon-btn--danger", className);
+}
+
+type Look = {
+  /** Becomes both the accessible name and the tooltip. */
   label: string;
+  /** Says more than the name, such as the note a button opens. */
+  tooltip?: ReactNode;
   icon: LucideIcon;
-  tone?: keyof typeof TONES;
+  size?: IconButtonSize;
+  tone?: IconButtonTone;
   iconClassName?: string;
   /** Prefer `top` in table headers where a bottom tip would be clipped. */
   tooltipSide?: "top" | "bottom";
   shortcut?: string;
+};
+
+const tip = ({ label, tooltip, shortcut }: Pick<Look, "label" | "tooltip" | "shortcut">) => tooltip ?? (shortcut ? `${label} (${shortcut})` : label);
+
+type IconButtonProps = Look & {
+  /** The action is running: a spinner takes the icon's place. */
+  pending?: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "children">;
 
-// Icon-only button with a built-in tooltip + accessible name. The go-to for
-// generic row/toolbar actions once their visible text is removed.
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
-  function IconButton(
-    {
-      label,
-      icon: Icon,
-      tone = "default",
-      className,
-      iconClassName,
-      type = "button",
-      tooltipSide = "bottom",
-      shortcut,
-      ...rest
-    },
-    ref,
-  ) {
-    return (
-      <Tooltip content={shortcut ? `${label} (${shortcut})` : label} placement={tooltipSide}>
-        <button
-          ref={ref}
-          type={type}
-          aria-label={label}
-          className={cn(
-            "inline-flex items-center justify-center rounded-lg p-1.5 transition-colors touch:min-h-[40px] touch:min-w-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50",
-            TONES[tone],
-            className,
-          )}
-          {...rest}
-        >
-          <Icon className={cn("size-icon", iconClassName)} aria-hidden />
-        </button>
-      </Tooltip>
-    );
-  },
-);
+/** An icon-only button, with its name as the tooltip. */
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { label, tooltip, icon: Icon, size, tone, className, iconClassName, type = "button", tooltipSide = "bottom", shortcut, pending = false, disabled, ...rest },
+  ref,
+) {
+  return (
+    <Tooltip content={tip({ label, tooltip, shortcut })} placement={tooltipSide}>
+      <button
+        ref={ref}
+        type={type}
+        aria-label={label}
+        disabled={disabled || pending}
+        aria-busy={pending || undefined}
+        className={iconButtonClass(size, className, tone)}
+        {...rest}
+      >
+        {pending ? <LoaderCircle className="size-icon animate-spin" aria-hidden /> : <Icon className={cn("size-icon", iconClassName)} aria-hidden />}
+      </button>
+    </Tooltip>
+  );
+});
+
+type IconLinkProps = Look & { className?: string } & (
+    | ({ to: LinkProps["to"]; href?: undefined } & Omit<LinkProps, "to" | "children" | "className">)
+    | ({ href: string; to?: undefined } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "children">)
+  );
+
+/** The same button when it opens a page: `to` in the app, `href` outside it. */
+export function IconLink({ label, tooltip, icon: Icon, size, tone, className, iconClassName, tooltipSide = "bottom", shortcut, ...rest }: IconLinkProps) {
+  const shared = { "aria-label": label, className: iconButtonClass(size, className, tone) };
+  const glyph = <Icon className={cn("size-icon", iconClassName)} aria-hidden />;
+  return (
+    <Tooltip content={tip({ label, tooltip, shortcut })} placement={tooltipSide}>
+      {rest.to !== undefined ? (
+        <Link {...rest} {...shared}>
+          {glyph}
+        </Link>
+      ) : (
+        <a {...rest} {...shared}>
+          {glyph}
+        </a>
+      )}
+    </Tooltip>
+  );
+}

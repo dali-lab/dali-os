@@ -257,7 +257,7 @@ function ChipList({
         {label}
       </span>
       {rows.length === 0 && (
-        <span className="text-muted-foreground/50 italic">{hint}</span>
+        <span className="text-os-muted italic">{hint}</span>
       )}
       {rows.map((row, i) => (
         <span key={row.key} className={`inline-flex items-center gap-0.5 ${className}`}>
@@ -506,7 +506,7 @@ export default function ProjectPublicView() {
                   <label key={field} className="flex items-center gap-2">
                     <span className="text-xs shrink-0 w-28">
                       <span className="text-os-accent-ink">{label}</span>
-                      <span className="text-muted-foreground/60"> (optional)</span>
+                      <span className="text-os-muted"> (optional)</span>
                     </span>
                     <TextInput
                       variant="quiet"

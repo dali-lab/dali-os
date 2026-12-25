@@ -93,8 +93,8 @@ function RankCard({
           {open ? <ChevronDown className="size-icon shrink-0 text-muted-foreground" aria-hidden /> : <ChevronRight className="size-icon shrink-0 text-muted-foreground" aria-hidden />}
           <span className="truncate">{label}</span>
         </button>
-        <IconButton label={`Move ${label} up`} icon={ArrowUp} disabled={rank === 0} onClick={() => onMove(rank - 1)} className="h-9 w-9" />
-        <IconButton label={`Move ${label} down`} icon={ArrowDown} disabled={rank === count - 1} onClick={() => onMove(rank + 1)} className="h-9 w-9" />
+        <IconButton label={`Move ${label} up`} icon={ArrowUp} disabled={rank === 0} onClick={() => onMove(rank - 1)} size="md" />
+        <IconButton label={`Move ${label} down`} icon={ArrowDown} disabled={rank === count - 1} onClick={() => onMove(rank + 1)} size="md" />
       </div>
       {open && (
         <div className="flex flex-col gap-4 border-t border-border px-4 pb-4 pt-3">

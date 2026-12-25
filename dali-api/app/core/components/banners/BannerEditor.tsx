@@ -1,13 +1,13 @@
 import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useActionData, useNavigation, useSubmit } from "react-router";
+import { useActionData, useNavigation, useSubmit } from "react-router";
 import { ChevronLeft, Image as ImageIcon, Maximize2, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
 import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { Radio } from "~/components/ui/Radio";
 import { DateField } from "~/components/ui/DateField";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { Combobox, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -178,9 +178,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Link to="/core/communications/banners" className={os.iconBtn} aria-label="Back to banners">
-            <ChevronLeft className="size-icon-lg" />
-          </Link>
+          <IconLink label="Back to banners" icon={ChevronLeft} to="/core/communications/banners" />
           <PageTitle className="truncate">{draft.name || (existing ? "Untitled banner" : "New banner")}</PageTitle>
           {status && <Pill dot={STATUS_DOT[status]}>{STATUS_LABEL[status]}</Pill>}
         </div>

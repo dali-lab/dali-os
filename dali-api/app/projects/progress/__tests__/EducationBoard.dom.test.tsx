@@ -133,7 +133,7 @@ describe("Education board toolbar", () => {
   it("marks overdue work red with no carry badge", async () => {
     await mount();
     const late = [...document.querySelectorAll('[data-testid="progress-card"]')].find((c) => c.textContent?.includes("Late handouts"))!;
-    expect(late.querySelector(".text-destructive")).not.toBeNull();
+    expect(late.querySelector(".text-os-danger")).not.toBeNull();
     expect(late.textContent).not.toMatch(/From sprint|moved/i);
   });
 

@@ -16,6 +16,8 @@ import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
 import { ResponsePanel, type PanelResponse } from "~/forms/components/ResponsePanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { RESPONSES_PAGE_SIZE } from "~/forms/lib/page-size";
+import { cn } from "~/lib/cn";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -272,7 +274,7 @@ export function VersionResults({
                           e.stopPropagation();
                           openResponse(r.id);
                         }}
-                        className="text-left hover:underline"
+                        className={cn("text-left hover:underline", TOUCH_HIT_AREA)}
                       >
                         {r.name}
                       </button>

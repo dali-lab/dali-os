@@ -21,7 +21,7 @@ export function AlumniOpenToCard({ openTo }: { openTo: OpenToChoices }) {
       </div>
       <div className="flex min-w-0 grow flex-col gap-0.5">
         <div className="text-sm font-bold text-os-muted">Open to</div>
-        <div className="text-md font-bold text-foreground">{on ?? NOTHING_ON_HEADING}</div>
+        <div className="text-base font-bold text-foreground">{on ?? NOTHING_ON_HEADING}</div>
         {!on && <div className="text-sm text-muted-foreground">{NOTHING_ON_LINE}</div>}
       </div>
       <Link to="/profile" className={buttonClasses("primary", "md", "shrink-0")}>

@@ -419,13 +419,9 @@ function HiringLinkRow({
               value={link.cycleDomainFormId}
             />
           )}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="text-xs font-medium text-destructive hover:text-destructive/80 disabled:opacity-50 flex-shrink-0"
-          >
+          <Button type="submit" variant="ghost" size="sm" tone="danger" pending={isSubmitting}>
             Unlink
-          </button>
+          </Button>
         </fetcher.Form>
       )}
     </li>

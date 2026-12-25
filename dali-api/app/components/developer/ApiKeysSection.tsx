@@ -5,7 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { SettingsIconTile, SettingsSection, settingsDangerBtn, settingsList } from "~/components/settings/SettingsSection";
+import { SettingsIconTile, SettingsSection, settingsList } from "~/components/settings/SettingsSection";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { relativeTime } from "~/lib/relative-time";
 import type { KeyRowDTO } from "~/lib/developer-panel.server";
@@ -80,9 +80,9 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
         >
           <input type="hidden" name="intent" value="revoke-key" />
           <input type="hidden" name="keyId" value={keyRow.id} />
-          <button type="submit" className={settingsDangerBtn} disabled={fetcher.state !== "idle"}>
+          <Button type="submit" variant="secondary" tone="danger" size="sm" pending={fetcher.state !== "idle"}>
             Revoke
-          </button>
+          </Button>
         </fetcher.Form>
       )}
     </li>

@@ -50,6 +50,11 @@
   --bn-font-family: var(--font-sans);
 }
 
+.dali-doc .bn-default-styles,
+.dali-doc-rail .bn-default-styles {
+  font-family: var(--bn-font-family);
+}
+
 /* ── 2. Density / layout ───────────────────────────────────────────────── */
 .dali-doc .bn-editor {
   min-height: 6rem;

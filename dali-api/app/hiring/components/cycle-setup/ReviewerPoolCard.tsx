@@ -1,13 +1,13 @@
 import { useFetcher } from "react-router";
 import { X } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Tooltip } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard } from "./SetupCard";
+import { IconButton } from "~/components/ui/IconButton";
 
 const MIN_POOL_SIZE = 2;
 
@@ -74,18 +74,13 @@ export function ReviewerPoolCard({
             {reviewers.map((r) => (
               <div key={r.userId} className="flex items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
                 <span className="text-sm font-semibold text-foreground">{r.displayName}</span>
-                <Tooltip content="Remove">
-                  <button
-                    type="button"
-                    aria-label={`Remove ${r.displayName}`}
-                    onClick={() =>
+                <IconButton
+                  label={`Remove ${r.displayName}`}
+                  icon={X}
+                  onClick={() =>
                       void removeReviewer(r.userId, r.displayName)
                     }
-                    className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="size-icon" />
-                  </button>
-                </Tooltip>
+                />
               </div>
             ))}
             {reviewers.length === 0 && <p className={cn(bodyText, "py-3 text-center")}>No reviewers yet.</p>}

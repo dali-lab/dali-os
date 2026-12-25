@@ -1,8 +1,7 @@
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pencil } from "lucide-react";
-import { Link, useNavigate } from "react-router";
-import { Tooltip } from "~/components/ui/floating";
+import { useNavigate } from "react-router";
 import { desktopVersion } from "~/lib/desktop";
 import { FormFillBody, type FillDraft } from "~/forms/components/FormFillBody";
 import { FormDoneMessage } from "~/forms/components/FormDone";
@@ -18,6 +17,7 @@ import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import { Button } from "~/components/ui/Button";
 import type { Question } from "~/types";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 // The shared authenticated form-fill UI. Rendered both by /forms/fill/:token
 // and inline by /onboarding (so onboarding has no cross-URL redirect — the tab
@@ -293,14 +293,7 @@ export function FormExitButton() {
   if (!exit) return null;
 
   return (
-    <button
-      type="button"
-      onClick={exit}
-      aria-label="Back"
-      className="-ml-1 mr-1 flex items-center justify-center rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted"
-    >
-      <ChevronLeft className="size-icon-lg" />
-    </button>
+    <IconButton label="Back" icon={ChevronLeft} className="-ml-1 mr-1" onClick={exit} />
   );
 }
 
@@ -351,15 +344,7 @@ export function MemberFormCard({
       }
     >
       {editFormHref && (
-        <Tooltip content="Edit form">
-          <Link
-            to={editFormHref}
-            aria-label="Edit form"
-            className="absolute right-3 top-3 z-10 flex items-center justify-center rounded-md bg-card/90 p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <Pencil className="size-icon" aria-hidden />
-          </Link>
-        </Tooltip>
+        <IconLink label="Edit form" icon={Pencil} className="absolute right-3 top-3 z-10 bg-card/90" to={editFormHref} />
       )}
       {!flush && (
         <div className="flex items-center gap-2 mb-6">

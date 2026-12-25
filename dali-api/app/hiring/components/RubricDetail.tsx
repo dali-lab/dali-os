@@ -23,7 +23,6 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import type { loader } from '~/hiring/routes/rubrics.$id'
 import type { RubricCriterion } from '~/types'
@@ -37,6 +36,7 @@ import {
   ManagedEditorShell,
   RestoreVersionButton,
 } from '~/components/editor/ManagedEditorShell'
+import { IconButton } from "~/components/ui/IconButton";
 
 // ─── SortableCriterionRow ────────────────────────────────────────────────────
 
@@ -288,28 +288,8 @@ export function RubricDetail() {
               {/* Undo/Redo: backed by native Y.UndoManager — no y-prosemirror bug class. */}
               {collabToken && (
                 <div className="flex items-center gap-1">
-                  <Tooltip content="Undo (⌘Z)">
-                    <button
-                      type="button"
-                      onClick={undo}
-                      disabled={!canUndo}
-                      aria-label="Undo"
-                      className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <Undo2 className="size-icon" />
-                    </button>
-                  </Tooltip>
-                  <Tooltip content="Redo (⌘⇧Z)">
-                    <button
-                      type="button"
-                      onClick={redo}
-                      disabled={!canRedo}
-                      aria-label="Redo"
-                      className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <Redo2 className="size-icon" />
-                    </button>
-                  </Tooltip>
+                  <IconButton label="Undo" tooltip="Undo (⌘Z)" icon={Undo2} onClick={undo} disabled={!canUndo} />
+                  <IconButton label="Redo" tooltip="Redo (⌘⇧Z)" icon={Redo2} onClick={redo} disabled={!canRedo} />
                 </div>
               )}
             </div>
@@ -392,16 +372,12 @@ export function RubricDetail() {
                               onChange={(e) => setEditDescription(e.target.value)}
                             />
                             <div className="flex justify-between">
-                              <Tooltip content="Remove criterion">
-                                <button
-                                  type="button"
-                                  aria-label="Remove criterion"
-                                  onClick={() => void handleRemoveCriterion(c.key)}
-                                  className="p-1.5 text-destructive hover:bg-destructive/10 rounded-md"
-                                >
-                                  <Trash2 className="size-icon" />
-                                </button>
-                              </Tooltip>
+                              <IconButton
+                                label="Remove criterion"
+                                icon={Trash2}
+                                tone="destructive"
+                                onClick={() => void handleRemoveCriterion(c.key)}
+                              />
                               <button
                                 type="button"
                                 onClick={commitEdit}
@@ -419,7 +395,7 @@ export function RubricDetail() {
                             <div
                               {...dragHandleProps}
                               aria-label={`Reorder ${c.label}`}
-                              className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground/70 hover:text-muted-foreground select-none touch-none dnd-touch-handle"
+                              className="mt-1 cursor-grab active:cursor-grabbing text-os-muted hover:text-muted-foreground select-none touch-none dnd-touch-handle"
                             >
                               <GripVertical className="size-icon-lg" />
                             </div>
@@ -435,22 +411,13 @@ export function RubricDetail() {
                               )}
                             </div>
                             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
-                              <button
-                                type="button"
-                                aria-label="Edit criterion"
-                                onClick={() => startEditing(c)}
-                                className="p-1.5 text-muted-foreground/70 hover:text-foreground rounded-md hover:bg-muted"
-                              >
-                                <Pencil className="size-icon" />
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="Remove criterion"
+                              <IconButton label="Edit criterion" icon={Pencil} onClick={() => startEditing(c)} />
+                              <IconButton
+                                label="Remove criterion"
+                                icon={Trash2}
+                                tone="destructive"
                                 onClick={() => void handleRemoveCriterion(c.key)}
-                                className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
-                              >
-                                <Trash2 className="size-icon" />
-                              </button>
+                              />
                             </div>
                           </div>
                         )

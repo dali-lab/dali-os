@@ -1,7 +1,7 @@
 import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useFetcher, useNavigate, useSearchParams, useSubmit } from "react-router";
+import { useFetcher, useNavigate, useSearchParams, useSubmit } from "react-router";
 import { useToast } from "~/components/ui/toast";
 import { taskHref } from "~/lib/task-href";
 import {
@@ -27,7 +27,7 @@ import { SideCards } from "./SideCards";
 import { RAISED, RAISED_SHADOW } from "./surfaces";
 import { ItemNotes, REMOVE_NOTES_CONFIRM } from "./ItemNotes";
 import { DeadlineField, ITEM_CONTROL_CLASS } from "./DeadlineField";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
@@ -148,9 +148,7 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex items-center gap-1">
         {page.prevCode ? (
-          <Link to={to(page.prevCode)} aria-label="Previous term" className="rounded-md p-1.5 text-muted-foreground hover:bg-os-hover">
-            <ChevronLeft className="size-icon" aria-hidden />
-          </Link>
+          <IconLink label="Previous term" icon={ChevronLeft} to={to(page.prevCode)} />
         ) : (
           <span className="p-1.5 text-os-muted">
             <ChevronLeft className="size-icon" aria-hidden />
@@ -160,9 +158,7 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
           {term ? term.label : page.missingLabel}
         </span>
         {term && page.nextCode ? (
-          <Link to={to(page.nextCode)} aria-label="Next term" className="rounded-md p-1.5 text-muted-foreground hover:bg-os-hover">
-            <ChevronRight className="size-icon" aria-hidden />
-          </Link>
+          <IconLink label="Next term" icon={ChevronRight} to={to(page.nextCode)} />
         ) : (
           <span className="p-1.5 text-os-muted">
             <ChevronRight className="size-icon" aria-hidden />

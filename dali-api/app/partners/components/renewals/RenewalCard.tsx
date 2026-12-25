@@ -88,6 +88,7 @@ export function RenewalCard({
       isDragging={isDragging}
       onOpen={onOpen}
       testId="renewal-card"
+      hasControls
     >
       <span className="flex min-w-0 items-center gap-1.5 text-foreground">
         {card.iconEmoji && <span aria-hidden className="shrink-0">{card.iconEmoji}</span>}

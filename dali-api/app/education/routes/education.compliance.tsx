@@ -363,7 +363,7 @@ export default function CECompliance() {
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <ProgressBar pct={pct} tone="success" className="w-64" />
+        <ProgressBar label="Lab members completed CE" pct={pct} tone="success" className="w-64" />
         <p className="text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">
             {data.completed}/{data.total}

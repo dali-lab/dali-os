@@ -141,7 +141,7 @@ export function AttendancePanel({
           {summary.here}
           <span className="font-normal text-muted-foreground"> of {summary.denominator} here</span>
         </p>
-        <ProgressBar pct={pct} />
+        <ProgressBar label="Checked in" pct={pct} />
         {counts && (
           <p className="text-xs text-muted-foreground" data-testid="attendance-summary-line">
             {counts}

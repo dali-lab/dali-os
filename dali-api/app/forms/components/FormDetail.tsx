@@ -738,7 +738,7 @@ export function FormDetail() {
           </div>
         ) : (
           <div className="text-center py-12 rounded-os-card bg-card border border-border">
-            <FileText className="mx-auto size-icon-xl text-muted-foreground/70" />
+            <FileText className="mx-auto size-icon-xl text-os-muted" />
             <h3 className="mt-2 text-sm font-medium text-foreground">No versions</h3>
             <div className="mt-6">
               <Button variant="primary" onClick={() => startEditing()}>

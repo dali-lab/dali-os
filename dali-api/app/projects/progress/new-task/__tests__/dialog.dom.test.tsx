@@ -120,7 +120,7 @@ describe("New task dialog", () => {
     await render({});
     await openDialog();
     expect(title().className).toContain("os-input--bare");
-    expect(byLabel("Description")!.className).toContain("bg-transparent");
+    expect(byLabel("Description")!.className).toContain("os-input--bare");
   });
 
   it("claims the shortcut on a board so the project picker stays closed", async () => {

@@ -75,7 +75,7 @@ describe("buttons", () => {
   });
 
   it("have two heights", () => {
-    const heights = [...css.matchAll(/\.dali-btn(?:--\w+)? \{[^}]*?\n    height: (\d+px)/g)].map((m) => m[1]);
+    const heights = [...css.matchAll(/\.dali-btn(?:--\w+)? \{[^}]*?\n    height: var\((--[\w-]+)\)/g)].map((m) => css.match(new RegExp(`${m[1]}: (\\d+px)`))![1]);
     expect(heights).toEqual(["32px", "28px"]);
   });
 

@@ -29,7 +29,7 @@ export default function PrivacyPolicy() {
           DALI OS is an internal tool operated by the{" "}
           <a
             href="https://dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             DALI Lab
           </a>{" "}
@@ -217,7 +217,7 @@ export default function PrivacyPolicy() {
       <Section title="How to revoke access">
         <p>
           You can disconnect your linked Google account at any time from{" "}
-          <a href="/settings/connected-apps" className="text-accent-coral underline">
+          <a href="/settings/connected-apps" className="text-os-accent-ink underline">
             Settings → Connected Apps
           </a>{" "}
           inside DALI OS. Doing so deletes the stored tokens for that account
@@ -229,7 +229,7 @@ export default function PrivacyPolicy() {
           Google account at{" "}
           <a
             href="https://myaccount.google.com/permissions"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
             rel="noreferrer"
           >
             myaccount.google.com/permissions
@@ -255,7 +255,7 @@ export default function PrivacyPolicy() {
           To request deletion of your data, email{" "}
           <a
             href="mailto:staff@dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             staff@dali.dartmouth.edu
           </a>
@@ -279,7 +279,7 @@ export default function PrivacyPolicy() {
           Questions about this policy or how DALI OS handles your data:{" "}
           <a
             href="mailto:staff@dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             staff@dali.dartmouth.edu
           </a>

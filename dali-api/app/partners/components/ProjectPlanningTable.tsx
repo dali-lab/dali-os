@@ -31,7 +31,7 @@ function ProjectRow({
   const rowClass = cn(
     GRID,
     ROW_CLASS,
-    !row.counted && "opacity-45",
+    !row.counted && "[&_span]:text-os-muted",
   );
   return (
     <button

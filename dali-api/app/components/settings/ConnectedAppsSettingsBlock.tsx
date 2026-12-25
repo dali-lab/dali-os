@@ -6,9 +6,9 @@ import type { GrantRowDTO } from "~/lib/settings-page.server";
 import {
   SettingsEmptyRow,
   SettingsIconTile,
-  settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
+import { Button } from "~/components/ui/Button";
 
 const CONNECTED_APPS_ACTION = "/settings/connected-apps";
 
@@ -50,9 +50,9 @@ export function ConnectedAppsSettingsBlock({ grants }: { grants: GrantRowDTO[] }
             })}
           >
             <input type="hidden" name="grantId" value={g.id} />
-            <button type="submit" className={settingsDangerBtn}>
+            <Button type="submit" variant="secondary" tone="danger" size="sm">
               Revoke
-            </button>
+            </Button>
           </Form>
         </li>
       ))}

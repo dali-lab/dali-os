@@ -14,6 +14,7 @@ import { formatVersionLabel } from "~/lib/formatVersion";
 import { getZonedYMD, formatInTimeZone, APPLICATION_TZ } from "~/lib/timezone";
 import { RubricPreviewModal } from "~/hiring/components/lead-cycle/EmailStatusSection";
 import type { LeadCycleDomain, RubricVersionOption } from "~/hiring/lib/lead-cycle-types";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function toYmd(d: Date | string | null): string {
   if (!d) return '';
@@ -222,15 +223,7 @@ export function DomainOverridePanel({
             >
               <input type="hidden" name="intent" value="remove-domain" />
               <input type="hidden" name="domainId" value={domain.domainId} />
-              <Tooltip content="Remove domain">
-                <button
-                  type="submit"
-                  className={os.iconBtn}
-                  aria-label={`Remove ${domainName}`}
-                >
-                  <Trash2 className="size-icon" />
-                </button>
-              </Tooltip>
+              <IconButton label={`Remove ${domainName}`} tooltip="Remove domain" icon={Trash2} type="submit" />
             </Form>
           )}
         </div>

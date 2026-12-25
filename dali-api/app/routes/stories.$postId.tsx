@@ -8,8 +8,7 @@ import { fullName, formatDateShort } from "~/lib/display";
 import { blogStatus, loadBlogPost } from "~/blog/lib/blog-post.server";
 import { BlogStatusPill } from "~/components/blog/BlogStatusPill";
 import { useOsChrome } from "~/components/os-chrome";
-import { IconButton } from "~/components/ui/IconButton";
-import { Tooltip } from "~/components/ui/floating/Tooltip";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
@@ -84,11 +83,7 @@ export default function BlogPostPage() {
         {post.status !== "published" && <BlogStatusPill status={post.status} />}
         {canEdit && (
           <div className="flex items-center gap-1">
-            <Tooltip content="Edit">
-              <Link to={writePath} aria-label="Edit" className={chrome.iconBtn}>
-                <Pencil className="size-icon" />
-              </Link>
-            </Tooltip>
+            <IconLink label="Edit" icon={Pencil} to={writePath} />
             <IconButton label="Delete" icon={Trash2} tone="destructive" onClick={remove} />
           </div>
         )}

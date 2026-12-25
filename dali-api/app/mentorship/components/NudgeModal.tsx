@@ -5,6 +5,7 @@ import { useToast } from "~/components/ui/toast";
 import { modalCardClass } from "~/components/os-chrome";
 import { TextArea } from "~/components/ui/TextArea";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Core-only bulk nudge: Slack-DM every mentor who hasn't filled in their notes
 // in the current term/filter view. The recipient list is computed by the host
@@ -104,14 +105,7 @@ export function NudgeModal({
             unfilled note this term, listing exactly which ones are missing.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="os-icon-btn"
-        >
-          <X className="size-icon-lg" aria-hidden />
-        </button>
+        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
       </div>
 
       <div className="flex flex-col gap-4 px-5 sm:px-6 py-4">

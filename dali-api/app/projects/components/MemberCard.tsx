@@ -78,7 +78,7 @@ export function MemberCard(props: Props) {
     <div
       {...(canManage ? dragHandleProps : {})}
       onClick={onOpenBid}
-      role="button"
+      role="group"
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {

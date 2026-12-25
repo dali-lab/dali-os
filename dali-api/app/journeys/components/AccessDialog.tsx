@@ -5,7 +5,6 @@ import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { Tooltip } from "~/components/ui/floating";
 import type { loader as accessLoader } from "~/journeys/routes/journeys.access";
 import { accessPath } from "~/journeys/lib/paths";
 import { JourneyAccessDetail } from "./JourneyAccess";
@@ -44,9 +43,9 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
           <h2 id="journey-access-title" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Access
           </h2>
-          <Tooltip
-            variant="rich"
-            content={
+          <IconButton
+            label="What each role can do"
+            tooltip={
               <dl className="grid max-w-xs gap-2 text-xs leading-5">
                 <div>
                   <dt className="font-medium text-foreground">Owner</dt>
@@ -62,13 +61,10 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
                 </div>
               </dl>
             }
-          >
-            <button type="button" aria-label="What each role can do" className="text-os-muted transition-colors hover:text-foreground">
-              <HelpCircle className="size-icon-sm" aria-hidden />
-            </button>
-          </Tooltip>
+            icon={HelpCircle}
+          />
         </div>
-        <IconButton label="Close" icon={X} onClick={onClose} />
+        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
       </div>
       {loaded && "entry" in loaded ? (
         <JourneyAccessDetail entry={loaded.entry} people={loaded.people} viewerId={loaded.viewerId} />

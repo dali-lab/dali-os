@@ -375,7 +375,8 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           markdown
           rows={2}
           placeholder="Add a description"
-          className="w-full resize-none bg-transparent text-base leading-[22px] text-foreground outline-none placeholder:text-muted-foreground"
+          variant="bare"
+          className="text-base leading-[22px] text-foreground"
           onCommit={(next) => void patch({ description: next.trim() ? next : null })}
         />
         <ChecklistField

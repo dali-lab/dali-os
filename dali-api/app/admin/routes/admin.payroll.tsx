@@ -51,6 +51,7 @@ import { Tooltip as UiTooltip, InfoTip } from "~/components/ui/floating";
 import { PayrollUploadModal } from "~/admin/components/PayrollUploadModal";
 import { PayrollBudgetPanel } from "~/admin/components/PayrollBudgetPanel";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton, iconButtonClass } from "~/components/ui/IconButton";
 
 const VIEW_LABELS = {
   summary: "Summary",
@@ -416,18 +417,13 @@ function ChartStringWarning({
   termId: string;
   onDismiss: () => void;
 }) {
-  const { iconBtn } = useOsChrome();
   return (
     <Notice
       tone="warning"
       role="alert"
       className="items-start"
       action={
-        <UiTooltip content="Dismiss">
-          <button type="button" onClick={onDismiss} aria-label="Dismiss chart string warning" className={iconBtn}>
-            <X className="size-icon" />
-          </button>
-        </UiTooltip>
+        <IconButton label="Dismiss chart string warning" icon={X} onClick={onDismiss} />
       }
     >
         <p className="font-semibold">
@@ -630,7 +626,6 @@ type SortKey = "name" | "hours" | "pay";
 type FlatJob = JobBreakdown & { projects: string };
 
 function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
-  const { iconBtn } = useOsChrome();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "hours", dir: "desc" });
   const onSort = (key: SortKey) =>
@@ -715,7 +710,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
                         type="button"
                         onClick={() => setNotesFor(j)}
                         aria-label={`View notes for ${j.name}`}
-                        className={cn(iconBtn, "inline-flex items-center gap-1", count > 0 ? "text-os-accent-ink" : "text-os-muted")}
+                        className={iconButtonClass("sm", cn("w-auto min-w-[28px] gap-1 px-1.5", count > 0 ? "text-os-accent-ink" : "text-os-muted"))}
                       >
                         <StickyNote className="size-icon" />
                         {count > 0 && <span className="text-xs font-bold tabular-nums">{count}</span>}
@@ -873,7 +868,6 @@ function ProjectsPanel({
 // ─── Chart Strings ───────────────────────────────────────────────────────────
 
 function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
-  const { iconBtn } = useOsChrome();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (cs: string) => {
     const next = new Set(open);
@@ -912,18 +906,16 @@ function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
                 <Fragment key={cs.chartString}>
                   <tr className="cursor-pointer" onClick={() => toggle(cs.chartString)}>
                     <td>
-                      <button
-                        type="button"
+                      <IconButton
+                        label={isOpen ? "Collapse" : "Expand"}
+                        icon={ChevronRight}
+                        iconClassName={cn("transition-transform", isOpen && "rotate-90")}
                         onClick={(e) => {
                           e.stopPropagation();
                           toggle(cs.chartString);
                         }}
-                        aria-label={isOpen ? "Collapse" : "Expand"}
                         aria-expanded={isOpen}
-                        className={iconBtn}
-                      >
-                        <ChevronRight className={cn("size-icon transition-transform", isOpen && "rotate-90")} />
-                      </button>
+                      />
                     </td>
                     <td className="font-semibold font-mono">{cs.chartString}</td>
                     <td>

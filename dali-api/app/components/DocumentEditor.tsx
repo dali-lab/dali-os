@@ -1073,7 +1073,7 @@ export function DocumentEditor({
                   }}
                   onInput={(e) => scheduleTitleSave((e.currentTarget.textContent ?? "").replace(/\n/g, ""))}
                   onKeyDown={onTitleKeyDown}
-                  className="doc-title-editable block min-w-0 outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground/50"
+                  className="doc-title-editable block min-w-0 outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-os-muted"
                 />
                 </h1>
               ) : (
@@ -1205,7 +1205,7 @@ export function DocumentEditor({
                 Word count starts at 0 before the collab doc loads, so we also
                 wait for a mounted collab connection (collabToken present). */}
             {!canEdit && collabToken && wordCount === 0 && (
-              <p className="mt-12 text-center text-sm text-muted-foreground/60 italic select-none">
+              <p className="mt-12 text-center text-sm text-os-muted italic select-none">
                 This page is empty.
               </p>
             )}

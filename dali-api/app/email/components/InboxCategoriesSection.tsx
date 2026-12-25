@@ -115,7 +115,7 @@ function CategoryModal({
                   <IconButton
                     label={`Remove ${a}`}
                     icon={X}
-                    className="p-0.5"
+                    className="h-5 w-5"
                     iconClassName="h-3 w-3"
                     onClick={() => setInboxes((xs) => xs.filter((x) => x !== a))}
                   />

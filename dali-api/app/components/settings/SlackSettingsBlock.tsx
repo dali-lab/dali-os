@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import { Hash } from "lucide-react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { SettingsIconTile, settingsDangerBtn } from "~/components/settings/SettingsSection";
+import { SettingsIconTile } from "~/components/settings/SettingsSection";
 
 const SLACK_ACTION = "/settings/slack";
 
@@ -68,9 +68,9 @@ export function SlackSettingsBlock({
           })}
         >
           <input type="hidden" name="intent" value="disconnect" />
-          <button type="submit" disabled={busy} className={settingsDangerBtn}>
+          <Button type="submit" variant="secondary" tone="danger" pending={busy}>
             Disconnect
-          </button>
+          </Button>
         </fetcher.Form>
       ) : (
         <fetcher.Form method="post" action={SLACK_ACTION}>

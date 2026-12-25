@@ -4,6 +4,7 @@ import { useFetcher } from "react-router";
 import { Shapes, X } from "lucide-react";
 import { Z } from "~/components/ui/z";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Post-hoc counterpart to the create modal's whiteboard toggle: adds a whiteboard
 // to a meeting that doesn't have one, posting the `add-meeting-whiteboard`
@@ -101,14 +102,7 @@ function AddMeetingWhiteboardModal({
     >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 id={titleId} className="text-base font-semibold text-foreground">Add whiteboard</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-icon" />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         <div className="flex flex-col gap-4 overflow-y-auto p-5">

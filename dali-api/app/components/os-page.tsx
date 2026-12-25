@@ -12,7 +12,7 @@ import {
 } from "react";
 import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, iconButtonClass } from "~/components/ui/IconButton";
 import { Menu, Popover, Tooltip } from "~/components/ui/floating";
 import { Segmented } from "~/components/ui/Segmented";
 import { SearchInput } from "~/components/ui/SearchInput";
@@ -234,8 +234,6 @@ export function PageRowControls({ controls }: { controls: PageRowControl[] }) {
   return null;
 }
 
-const GLYPH_CLASS =
-  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground";
 const KBD_CLASS =
   "touch:hidden rounded-md border border-current/35 px-1 font-mono text-xs leading-4 opacity-80";
 const DIVIDER = <span aria-hidden className="mx-1 h-[18px] w-px shrink-0 bg-muted" />;
@@ -290,7 +288,6 @@ export function PageRowButton({
       </div>
     );
   }
-  const pressed = control.pressed ? "bg-os-hover-strong text-foreground" : "text-muted-foreground hover:bg-os-hover";
   if (iconOnly && control.tone !== "danger") {
     return (
       <IconButton
@@ -299,8 +296,6 @@ export function PageRowButton({
         onClick={control.onClick}
         disabled={control.disabled || control.pending}
         aria-pressed={control.pressed}
-        className={cn("h-7 w-7 p-0", pressed)}
-        iconClassName="h-[15px] w-[15px]"
       />
     );
   }
@@ -378,7 +373,7 @@ function RowSearch({ control, collapsed }: { control: PageSearchControl; collaps
         <button
           type="button"
           aria-label={control.label}
-          className={cn(GLYPH_CLASS, draft && "bg-os-hover-strong text-foreground")}
+          className={iconButtonClass("sm", draft ? "bg-os-hover-strong text-foreground" : undefined)}
         >
           <Search className="size-icon" aria-hidden />
         </button>
@@ -397,7 +392,7 @@ function RowCustom({ control, collapsed }: { control: PageCustomControl; collaps
       align="right"
       ariaLabel={control.label}
       trigger={
-        <button type="button" aria-label={control.label} className={GLYPH_CLASS}>
+        <button type="button" aria-label={control.label} className={iconButtonClass()}>
           <Icon className="size-icon" aria-hidden />
         </button>
       }
@@ -435,7 +430,7 @@ function RowMenu({ control, iconOnly }: { control: PageMenuControl; iconOnly: bo
       <ChevronDown className="size-icon-sm opacity-80" aria-hidden />
     </button>
   ) : iconOnly ? (
-    <button type="button" aria-label={control.label} disabled={control.disabled} className={GLYPH_CLASS}>
+    <button type="button" aria-label={control.label} disabled={control.disabled} className={iconButtonClass()}>
       <Icon className="size-icon" aria-hidden />
     </button>
   ) : (
@@ -571,7 +566,7 @@ function ControlsCluster({
         align="right"
         ariaLabel={`Actions for ${label}`}
         trigger={
-          <button type="button" aria-label={`Actions for ${label}`} className={GLYPH_CLASS}>
+          <button type="button" aria-label={`Actions for ${label}`} className={iconButtonClass()}>
             <MoreHorizontal className="size-icon" aria-hidden />
           </button>
         }

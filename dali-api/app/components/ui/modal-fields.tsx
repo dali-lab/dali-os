@@ -53,27 +53,3 @@ export function ModalSection({
   );
 }
 
-// One field in a property panel: a caption stacked over its value.
-export function PropRow({
-  label,
-  hint,
-  required = false,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  // Marks the field as one create mode won't submit without.
-  required?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="os-field-group min-w-0">
-      <span className="os-field-label">
-        {label}
-        {required && <span className="os-required-mark">*</span>}
-      </span>
-      <div className="min-w-0">{children}</div>
-      {hint && <span className="os-field-hint">{hint}</span>}
-    </div>
-  );
-}

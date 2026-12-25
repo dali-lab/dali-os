@@ -19,7 +19,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { Popover, Tooltip } from "~/components/ui/floating";
+import { Popover } from "~/components/ui/floating";
 import { useFetcher, useRevalidator } from "react-router";
 import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { CalendarDays, ChevronDown, ChevronRight, Pencil, Plus, Star, Trash2 } from "lucide-react";
@@ -31,6 +31,7 @@ import type { LoaderData, CalendarLinkDTO, SubCalendarDTO } from "~/calendar/lib
 import { perCalendarLegend, type CalendarLegendGroup } from "~/calendar/lib/layers";
 import { TextInput } from "~/components/ui/TextInput";
 import { buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -188,15 +189,7 @@ export function AccountSection({
         >
           <input type="hidden" name="intent" value="remove-calendar-link" />
           <input type="hidden" name="linkId" value={link.id} />
-          <Tooltip content={`Disconnect ${link.externalEmail}`}>
-            <button
-              type="submit"
-              aria-label={`Disconnect ${link.externalEmail}`}
-              className="rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            >
-              <Trash2 className="size-icon-sm" />
-            </button>
-          </Tooltip>
+          <IconButton label={`Disconnect ${link.externalEmail}`} icon={Trash2} tone="destructive" type="submit" />
         </removeFetcher.Form>
       </div>
 
@@ -437,13 +430,13 @@ function SubCalendarPanelRow({
             onClick={() => setMain(`${linkId}:${cal.id}`)}
             className={cn(
               "rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isMain ? "text-os-accent-ink" : "text-muted-foreground/40 hover:text-muted-foreground",
+              isMain ? "text-os-accent-ink" : "text-os-muted hover:text-muted-foreground",
             )}
           >
             <Star className={cn("size-icon", isMain && "fill-current")} />
           </button>
         ) : (
-          <span className="text-xs text-muted-foreground/50">—</span>
+          <span className="text-xs text-os-muted">—</span>
         )}
       </div>
 
@@ -518,19 +511,15 @@ function SubCalendarPanelRow({
         )}
         {cal.writable !== false && !renaming && (
           <>
-            <Tooltip content={`Rename ${summary}`}>
-              <button
-                type="button"
-                aria-label={`Rename ${summary}`}
-                onClick={() => {
+            <IconButton
+              label={`Rename ${summary}`}
+              icon={Pencil}
+              className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
+              onClick={() => {
                   setRenaming(true);
                   setRenameVal(summary);
                 }}
-                className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
-              >
-                <Pencil className="size-icon-sm" />
-              </button>
-            </Tooltip>
+            />
             {!cal.primary && (
               <deleteFetcher.Form
                 method="post"
@@ -544,15 +533,13 @@ function SubCalendarPanelRow({
                 <input type="hidden" name="intent" value="cal-delete" />
                 <input type="hidden" name="linkId" value={linkId} />
                 <input type="hidden" name="calendarId" value={cal.id} />
-                <Tooltip content={`Delete ${summary}`}>
-                  <button
-                    type="submit"
-                    aria-label={`Delete ${summary}`}
-                    className="rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
-                  >
-                    <Trash2 className="size-icon-sm" />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={`Delete ${summary}`}
+                  icon={Trash2}
+                  tone="destructive"
+                  className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
+                  type="submit"
+                />
               </deleteFetcher.Form>
             )}
           </>

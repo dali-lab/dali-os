@@ -3,6 +3,7 @@ import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { StatusChipLabel, StatusText } from "~/projects/progress/PropertyChip";
 import type { PartnerEpicDetail } from "~/partners/lib/partner-project-view.server";
+import { IconButton } from "~/components/ui/IconButton";
 
 const fmtDay = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -30,14 +31,7 @@ export function PartnerEpicModal({ epic, onClose }: { epic: PartnerEpicDetail | 
                 {epic.title}
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="rounded-md p-1 text-muted-foreground/70 hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-icon-lg" aria-hidden />
-            </button>
+            <IconButton label="Close" icon={X} size="md" onClick={onClose} />
           </div>
           <dl className="flex flex-col gap-3 text-sm">
             <div className="flex gap-6">

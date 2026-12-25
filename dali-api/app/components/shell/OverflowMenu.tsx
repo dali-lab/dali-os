@@ -1,11 +1,9 @@
 import { Fragment } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { Menu, Tooltip } from '~/components/ui/floating'
+import { iconButtonClass } from '~/components/ui/IconButton'
 import { usePageMenu } from '~/components/shell/page-bar-slot'
 import { groupPageMenu, type PageMenuItems, type PageMenuRow } from '~/components/shell/page-menu'
-
-export const OVERFLOW_BUTTON =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground'
 
 function Row({ row, destructive }: { row: PageMenuRow; destructive?: boolean }) {
   const icon = row.icon && <row.icon className="size-icon-sm" />
@@ -82,7 +80,7 @@ export function OverflowMenu({ shellItems = [] }: { shellItems?: PageMenuItems }
       ariaLabel="More actions"
       trigger={
         <Tooltip content="More">
-          <button type="button" aria-label="More actions" className={OVERFLOW_BUTTON}>
+          <button type="button" aria-label="More actions" className={iconButtonClass("md")}>
             <MoreHorizontal className="size-icon-lg" />
           </button>
         </Tooltip>

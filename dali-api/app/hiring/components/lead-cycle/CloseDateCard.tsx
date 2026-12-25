@@ -204,13 +204,13 @@ export function ExtensionSection({
                 step={1}
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
-                className="h-9"
               />
             </label>
             <div className={cn(os.fieldLabel, "w-28")}>
               Unit
               <Select
                 name="unit"
+                ariaLabel="Unit"
                 value={unit}
                 onChange={(value) => setUnit(value as "hours" | "days")}
                 options={[

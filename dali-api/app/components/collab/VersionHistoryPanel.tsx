@@ -276,7 +276,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                   e.stopPropagation();
                   setEditingLabelId(isEditingLabel ? null : v.id);
                 }}
-                className={`shrink-0 p-0.5 rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 touch:opacity-100 touch:p-2 transition-opacity ${
+                className={`shrink-0 p-0.5 rounded-md text-os-muted hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 touch:opacity-100 touch:p-2 transition-opacity ${
                   isEditingLabel || v.label ? "opacity-100" : ""
                 } ${isSelected ? "opacity-100" : ""}`}
                 aria-label={v.label ? "Rename version" : "Name this version"}
@@ -324,7 +324,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             <button
               type="button"
               onClick={onClose}
-              className="text-muted-foreground/70 hover:text-foreground rounded-lg p-2.5 hover:bg-muted"
+              className="text-os-muted hover:text-foreground rounded-lg p-2.5 hover:bg-muted"
               aria-label="Close"
             >
               <X className="size-icon-lg" aria-hidden />
@@ -365,7 +365,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
         {/* Right: preview + restore */}
         <div className="flex-1 flex flex-col min-w-0">
           {selectedId === null ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground/70">
+            <div className="flex-1 flex items-center justify-center text-sm text-os-muted">
               Select a version to preview.
             </div>
           ) : detail === null ? (
@@ -420,7 +420,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                     {detail.plainText}
                   </div>
                 ) : (
-                  <span className="text-muted-foreground/70 italic text-sm">(empty)</span>
+                  <span className="text-os-muted italic text-sm">(empty)</span>
                 )}
               </div>
             </>

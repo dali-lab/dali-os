@@ -43,7 +43,7 @@ export function StudioRail({
               onClick={() => onNav(it.key)}
               aria-current={section === it.key ? "true" : undefined}
               className={cn(
-                "flex items-center justify-between gap-2 whitespace-nowrap rounded-os-item px-2.5 py-1.5 text-left text-sm transition-colors",
+                "flex items-center justify-between gap-2 whitespace-nowrap rounded-os-item px-2.5 py-1.5 text-left text-sm transition-colors touch:min-h-[40px]",
                 section === it.key ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
               )}
             >
