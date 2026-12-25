@@ -20,6 +20,7 @@ import {
   unlinkHiringForm,
 } from "~/forms/lib/form-links.server";
 import { FormDetail } from "~/forms/components/FormDetail";
+import { currentTabSearch, formViewOf } from "~/forms/components/ResultsControls";
 import { parsePageParam } from "~/lib/pagination";
 import { loadVersionResponses } from "~/forms/lib/version-responses.server";
 import {
@@ -107,6 +108,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return Response.json({ list: await loadTrackerList(params.formId) });
   }
 
+  const currentTab = currentTabSearch(url.searchParams);
+  if (currentTab) return redirect(`${url.pathname.replace(/\.data$/, "")}${currentTab}`);
+
   const form = await loadFormForEdit(params.formId);
   if (!form) return redirect("/drive?type=form");
   // Terms for term-scoped reference questions (e.g. projects active in a
@@ -131,16 +135,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // hidden — access is governed by that feature, not the Form.
   const managing = managingUsage(usages);
 
-  // Results are per version: `?view=results&version=N` loads that version's
-  // responses (the latest when N is omitted).
+  // Results are per version: `?tab=summary&version=N`, the latest when N is omitted.
+  const tab = formViewOf(url.searchParams);
   const resultsVersion =
-    url.searchParams.get("view") === "results"
+    tab === "summary" || tab === "responses"
       ? (form.versions.find(
           (v) => String(v.versionNumber) === url.searchParams.get("version"),
         ) ?? form.versions[form.versions.length - 1])
       : undefined;
-  const summaryActive =
-    resultsVersion != null && url.searchParams.get("show") !== "responses";
+  const summaryActive = resultsVersion != null && tab === "summary";
   const answers = resultsVersion
     ? parseAnswerFilters(url.searchParams, resultsVersion.questions)
     : [];
@@ -176,7 +179,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     managing,
     hiringLinks,
     driveCrumbs,
-    page: { workspaceType: form.workspaceType },
+    page: { workspaceType: form.workspaceType, workspaceId: form.workspaceId },
     // Session cookie forwarded to the client so FormBuilderTab can authenticate
     // its Hocuspocus connection for the form's structured collab room.
     collabToken: await getCollabToken(request),

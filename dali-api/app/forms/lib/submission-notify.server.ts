@@ -53,7 +53,7 @@ export async function notifyFormSubmission(args: {
       createdByUserId: args.submitterUserId ?? null,
       message: {
         vars: { itemTitle: form.name, personName: name || "Anonymous" },
-        link: `/forms/edit/${form.id}?view=results`,
+        link: `/forms/edit/${form.id}?tab=summary`,
       },
       recipients: [{ userId: form.createdById }],
     });

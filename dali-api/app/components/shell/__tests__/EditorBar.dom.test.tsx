@@ -69,6 +69,15 @@ describe("EditorBar", () => {
     expect(publish).toHaveBeenCalledOnce();
   });
 
+  it("shows no status on a page with nothing to say about it, and its own word for saved", () => {
+    mount(<EditorBar save="saved" savedNote="Edited 2 hours ago" />);
+    expect(text("#status")).toBe("Edited 2 hours ago");
+    mount(<EditorBar save="offline" savedNote="Edited 2 hours ago" />);
+    expect(text("#status")).toBe("Offline");
+    mount(<EditorBar savedNote="Edited 2 hours ago" />);
+    expect(text("#status")).toBe("Edited 2 hours ago");
+  });
+
   it("keeps Publish in place but off, and says why, when there is nothing to publish", () => {
     publish.mockClear();
     mount(bar({ hasChanges: false, publish: { label: "Publish changes", onClick: publish, disabledReason: "Everything is published." } }));

@@ -28,6 +28,7 @@ export function EditorBar({
   status,
   hasChanges = false,
   save,
+  savedNote,
   onRetrySave,
   preview,
   publish,
@@ -38,6 +39,8 @@ export function EditorBar({
   /** Live, with edits nobody sees yet. */
   hasChanges?: boolean;
   save?: SaveState;
+  /** Said in place of "Saved", such as "Edited 2 hours ago". */
+  savedNote?: string | null;
   onRetrySave?: () => void;
   preview?: EditorPreview | false | null;
   publish?: EditorPublish | false | null;
@@ -51,7 +54,17 @@ export function EditorBar({
       {hasChanges && <StatusTag word="Changes not published" />}
     </>
   );
-  const saved = save && <SaveStatus state={save} onRetry={onRetrySave} compact={phone && save !== "error"} />;
+  const saved = save ? (
+    <SaveStatus
+      state={save}
+      onRetry={onRetrySave}
+      savedNote={savedNote}
+      compact={phone && save !== "error"}
+      title={save === "offline" ? "Changes are kept on this device and sync when you reconnect." : undefined}
+    />
+  ) : (
+    savedNote && <span className="text-sm text-muted-foreground max-md:hidden">{savedNote}</span>
+  );
   const previewLabel = preview && "on" in preview && preview.on ? "Keep editing" : "Preview";
   return (
     <>
