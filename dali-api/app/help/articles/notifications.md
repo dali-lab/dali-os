@@ -62,7 +62,7 @@ Open [Settings → Notifications](/settings/notifications). Each kind of notific
 - **Slack DM**: a direct message from DALI OS.
 - **Email**: **Instantly**, in a **Daily digest**, in a **Weekly digest**, or off.
 
-Change as many rows as you like, then click **Save**. A bar shows **Unsaved changes** until you save, and **Discard** throws them away.
+Change as many rows as you like, then click **Save changes**. A bar shows **Unsaved changes** until you save, and **Discard** throws them away.
 
 Some details:
 

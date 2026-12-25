@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { offeringStage, resolveStudioSection, setupChecklist, setupItemsLeft, teachingNextAction } from "../studio-model";
+import { closeOutCopy, hiddenStudioSections, offeringStage, resolveStudioSection, setupChecklist, setupItemsLeft, teachingNextAction } from "../studio-model";
 
 const NOW = new Date("2026-05-06T12:00:00Z");
 
@@ -45,6 +45,29 @@ describe("resolveStudioSection", () => {
   });
 });
 
+describe("workshops", () => {
+  it("hide the certificate section and send its old links to the overview", () => {
+    expect(hiddenStudioSections({ type: "Workshop", hasJourney: true })).toEqual(["certificate"]);
+    expect(hiddenStudioSections({ type: "Miniseries", hasJourney: false })).toEqual(["journey"]);
+    expect(resolveStudioSection("certificate", "Workshop")).toBe("overview");
+    expect(resolveStudioSection("certificate", "Fellowship")).toBe("certificate");
+  });
+
+  it("never mention certificates in close-out copy", () => {
+    for (const hasEnded of [true, false]) {
+      const copy = (type: "Workshop" | "Miniseries") => JSON.stringify(closeOutCopy({ type, hasEnded, runsUntil: "May 1, 2026" }));
+      expect(copy("Workshop")).not.toMatch(/certificate/i);
+      expect(copy("Miniseries")).toMatch(/certificate/i);
+    }
+  });
+
+  it("warn when closing out before the end", () => {
+    const { confirm } = closeOutCopy({ type: "Workshop", hasEnded: false, runsUntil: "May 1, 2026" });
+    expect(confirm.confirmLabel).toBe("Close out anyway");
+    expect(confirm.description).toContain("runs until May 1, 2026 and hasn't finished yet");
+  });
+});
+
 describe("setupChecklist", () => {
   const input = {
     sessionCount: 5,
@@ -68,6 +91,12 @@ describe("setupChecklist", () => {
     const journey = items.find((i) => i.key === "journey")!;
     expect(journey).toMatchObject({ done: true, optional: true, detail: "Swift Foundations · 7 modules" });
     expect(setupItemsLeft(items)).toBe(1);
+  });
+
+  it("has a certificate item only when the offering gives certificates", () => {
+    const keys = (certificateSummary: string | null) => setupChecklist({ ...input, certificateSummary }).map((i) => i.key);
+    expect(keys("80% attendance")).toContain("certificate");
+    expect(keys(null)).not.toContain("certificate");
   });
 
   it("requires the application form only for reviewed offerings", () => {

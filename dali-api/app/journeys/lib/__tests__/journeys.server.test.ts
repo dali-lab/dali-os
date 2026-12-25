@@ -21,6 +21,7 @@ const db = vi.hoisted(() => ({
   domainEligibility: { findMany: vi.fn() },
   instructorAssignment: { findFirst: vi.fn() },
   educationApplication: { count: vi.fn() },
+  educationSession: { findMany: vi.fn(), update: vi.fn() },
   user: { findFirst: vi.fn(), findMany: vi.fn() },
   $transaction: vi.fn(),
 }));
@@ -96,6 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.onboardingJourney.findUniqueOrThrow.mockResolvedValue({ updatedAt: new Date(V2) });
   db.onboardingJourneyRevision.findMany.mockResolvedValue([]);
+  db.educationSession.findMany.mockResolvedValue([]);
   db.onboardingJourneyRevision.findFirst.mockResolvedValue(null);
   db.$transaction.mockImplementation(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db));
   db.onboardingJourneyProgress.deleteMany.mockResolvedValue({ count: 1 });

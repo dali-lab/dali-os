@@ -9,9 +9,8 @@ in `dali-api/`. A test fails when they are stale.
 
 ## 1. The short version
 
-- One look everywhere. No page has its own dress. Sign-in, guest booking,
-  certificates, games, landing scenes, slides and emails are the only
-  exceptions.
+- One look everywhere, sign-in, the portals and guest booking included. Only
+  certificates, games, landing scenes and slides have their own.
 - Use the shared component. If it can't do what you need, extend it.
 - Tokens only. No hex, no raw Tailwind palette color, no `text-[Npx]`.
 - The section color is for the main button, the open tab, the open sidebar row
@@ -63,7 +62,6 @@ Pick the control by what it does. First match wins.
 - A tab someone can't use is hidden, not greyed out.
 - A row of phases adds a mark after the label: a green tick for done, an amber
   triangle for overdue, a dot for current. Each has text for screen readers.
-- A row wider than the page scrolls sideways.
 
 **Switch**
 
@@ -126,23 +124,21 @@ clearable filter drawn as tabs, a tab bar built in a page.
   roles with no semantic name, such as `bg-os-well` or `text-os-muted`.
 - `bg-background` is only ever the page. A card is `bg-card` with a 1px
   `border-border`, 12px corners and no shadow. Something raised is `bg-popover`.
-- Lines have two weights, `border-border` and `border-os-container-hi`. Don't
-  thin one with an opacity step.
+- Lines are `border-border` or `border-os-container-hi`, never at an opacity.
 - **The accent has two halves.** `bg-os-accent` is the pastel fill, and its
   label is always `text-os-on-accent`. `os-accent-ink` is for text, lines and
   thin washes (`text-os-accent-ink`, `bg-os-accent-ink/10`).
 - The shell sets the accent from the page's section (`AREA_TONES`). Never type a
   section's color, and never mix two on a page.
-- Hover is `bg-os-hover` on a row and `bg-os-hover-strong` on a lone control.
-- Dialog scrims are `bg-os-overlay`; shadows use `--color-os-shadow`.
-- Levels (`--os-epic-*`, `--os-story-*`, `--os-task-*`) and categories
-  (`--os-role-*`) come in fill and ink pairs. Don't add hues.
+- Hover is `bg-os-hover` on a row, `bg-os-hover-strong` on a lone control. Scrims
+  are `bg-os-overlay`; shadows use `--color-os-shadow`.
+- Levels (`--os-epic-*` and so on) and categories (`--os-role-*`) come in fill
+  and ink pairs. Don't add hues.
 - On a band (`bg-os-band`), text and chips use the `os-on-band` and `os-band-*`
   tokens. Over cover art, use `--os-on-art-*`. Art keeps its colors in dark.
 - Calendar events wear `.event-pastel`.
-- Journey and Drive pages may use `.os-glass` for cards. Nothing else does.
-- `desktop/`, `ios/` and `jobx-extension/` copy these values. Change them
-  together.
+- `.os-glass` is only for tools that float over a canvas.
+- `desktop/`, `ios/` and `jobx-extension/` copy these values: change them too.
 
 ## 7. Type, corners and space
 
@@ -158,9 +154,8 @@ wordmark.
 | 24 | `text-2xl` | Page title |
 | 32 | `text-3xl` | Bands and big numbers |
 
-- Weights are 400, 500, 600 and 700. The sidebar is 14px.
-- Two exceptions: a count in a badge is 10px, and calendar cells, week grids
-  and score grids may use 10 to 11px where 12 cuts a label off.
+- Weights are 400, 500, 600 and 700. The sidebar is 14px, a count in a badge is
+  10px, and calendar, week and score grids may use 10 to 11px.
 
 | Corner | Class | Use |
 |---|---|---|
@@ -173,11 +168,9 @@ wordmark.
   with 8px between a label and its field.
 - The root is 15px, so a spacing step is 3.75px: `h-8` is 30px. Text and
   corners are fixed px.
-- A few deliberate cards, not one per section. Objects get a card
-  (`chrome.panel`); prose sits on the page (`chrome.sectionShell`). Don't nest a
-  card in a boxed section.
-- Organizations are rounded squares (`OrgAvatar`). People are circles
-  (`Avatar`).
+- Objects get a card (`chrome.panel`); prose sits on the page
+  (`chrome.sectionShell`). Don't nest a card in a boxed section.
+- Organizations are rounded squares (`OrgAvatar`), people circles (`Avatar`).
 
 ## 8. Components
 
@@ -196,6 +189,8 @@ wordmark.
 - 32px, or 28px (`size="sm"`) inside a row or card. 40px on touch.
 - Icon only: `IconButton`. Its label is the tooltip and the accessible name.
 - A toggle is a grey button with `aria-pressed`.
+- While it works, pass `pending`. The words and width stay and a spinner takes
+  the icon's place. Never swap the label for "Saving…".
 
 ### Fields
 
@@ -204,10 +199,8 @@ wordmark.
   caller passes layout classes only.
 - `FormField` draws the label, "Optional", the hint and the error. An error is a
   red edge with a message.
-- Pick the first that fits: `FormField`, `TextInput` / `TextArea`, `InlineEdit`,
-  `Composer`, `NumberField`, `SearchInput`, `Select`, `Combobox`,
-  `MultiSelect`, `PersonPicker`, `DateField`, `TimeField`, `Checkbox`, `Radio`,
-  `Toggle`, `ToggleChipGroup`.
+- Look in `app/components/ui/` first: there is one for text, a number, a pick, a
+  person, a day, a time and a yes or no.
 - No native select, checkbox, date input or `window.confirm`. ESLint blocks them
   outside `app/components/ui` and the editor node views.
 - The round tick only marks work done (tasks, checklists, attendance).
@@ -228,7 +221,8 @@ Ask: does the person need the page behind it while they use it?
 - `ModalHeader` puts an 18px title with a close button at the right.
   `ModalFooter` puts a ghost Cancel then your buttons at the bottom right. No
   divider lines.
-- Pass a width through `modalCardClass(size)`. Don't build an overlay.
+- Widths go by name, `modalCardClass(size)`: small 420, medium 480, large 640,
+  wide 840, full 960. The header and footer stay put and the body scrolls.
 - Closing never throws work away: it autosaves, or `isDirty` asks first.
 - A record panel uses `useRecordPanel` and `SidePanelContent`, with previous and
   next (`j` / `k`) and Copy link.
@@ -243,26 +237,44 @@ Ask: does the person need the page behind it while they use it?
   uses the default tone. Removing an empty row from an unsaved draft needs no
   confirm.
 - The title is a question that names the thing. The button is the verb alone.
-  The description says what is lost and whether it comes back.
-- For a project or a database, use `dialog.prompt` and have them type the name.
+  The description says what is lost and whether it comes back. For a project or
+  a database, `dialog.prompt` has them type the name.
 
-### Menus and other parts
+### Tables and picture cards
 
-- `Menu`, `ContextMenu`, `Popover`, `Tooltip` and `InfoTip` wear the shared
-  floating dress. A hand-made popover uses `chrome.popover`.
-- Stack with `Z` from `ui/z.ts`, never a typed `z-[NN]`. A component that only
-  stacks its own pieces uses `isolate` and a small local `z-*`.
+- `Table` for records in columns, `ROWS_CLASS` with `ROW_CLASS` for a list of
+  linked rows. They own padding, size and lines: a 36px header, 44px rows, or 36
+  with `dense`. Numbers go right, row actions go last, and `SortableTh` sorts.
+- `CoverCard` for a thing with a picture: the cover, the title with its status
+  beside it, one grey line of facts. Nothing sits on the picture.
+
+### Menus, notices and other parts
+
+- `Menu` for actions. All rows have an icon or none do. Delete is last, in red
+  text, after a line. A panel of your own wears `chrome.popover`.
+- `Notice` for a message in the page or a dialog. Its icon carries the tone; the
+  box stays white. Only the impersonation strip is tinted.
+- Stack with `Z` from `ui/z.ts`, never a typed `z-[NN]`. Inside one component,
+  use `isolate` and a small local `z-*`.
 - Facts lists: `OS_DETAIL_CARD` with `DetailRow` / `DetailEditRow`.
-- Also shared: `Pager`, `Spinner`, `ProgressBar`, `Truncated`, `SortableTh`,
-  `MetaList`, `modal-fields`.
 
 ### Empty states
 
-- Every page, list, board, folder, feed and search result has one:
-  `EmptyState` with an `art` from `ui/empty-state/art/`, a title saying what is
-  missing, one line on what shows up there, and the page's create action.
-- A filtered list has its own "No X match", usually with `art="search"`.
-- A small line inside a card stays plain text.
+- First use, on every page, list, board and folder: `EmptyState` with an `art`,
+  a title saying what is missing, one line on what shows up there, and the
+  page's create action. Dash a line in a drawing only where something gets added.
+- Search or filters that match nothing: `NoResults`. No drawing, "No projects
+  match", one line, and Clear filters, which clears the search too.
+- Inside a card: one 13px grey line.
+
+### Saving and loading
+
+- Documents and single settings save by themselves and say so with `SaveStatus`.
+- A page form with several fields has one `SaveBar`, shown only when something
+  changed. `useFormDirty` watches a form that keeps its own values. Dialogs keep
+  their footer.
+- Don't make a save automatic when it notifies people or goes live.
+- Lists and panels load as `SkeletonRows` or `SkeletonText`. No "Loading…".
 
 ### The shell
 
@@ -274,14 +286,24 @@ Ask: does the person need the page behind it while they use it?
 - Page-level `sticky` offsets by `var(--os-shell-header-h)`. A page that fills
   the screen sets `handle.fitViewport`.
 - Below 768px the rail is a 56px bar and a drawer. Nothing floats over the page.
-- Icons are `lucide-react`: 15px in controls, 18px on the page bar and the rail
-  (stroke 1.5 there only). Grey, and full text color on hover.
+- `LayoutPortalOS` gives applicants and partners the same rail and page bar, with
+  one flat list of rows. Sign-in pages use `AuthShellV2` with the DALI tiles.
+  Guest booking keeps its navy host panel; the rest of it is dali.os.
+
+### Icons
+
+`lucide-react`, grey, in four sizes: `size-icon-sm` (14) in a line of text,
+`size-icon` (16) in tabs, buttons, menus and rows, `size-icon-lg` (18) in the
+rail and page bar, `size-icon-xl` (24) in tiles. One rule draws every line at
+1.25px, so don't set `strokeWidth`, except on a check in a small mark.
 
 ## 9. Motion and copy
 
-- Hover answers in 75ms. Things that appear in place enter in 120 to 280ms.
-  Pages don't animate in. The one exception is opening a Resources hub.
-  Everything stops under `prefers-reduced-motion`.
+- One curve (`--ease-os`) and three speeds: 100ms for press and hover, which a
+  plain `transition-*` already is; 180ms (`duration-open`) for menus, dialogs and
+  the switch thumb; 220ms (`duration-slide`) for panels, drawers and the rail.
+- A press is `motion-safe:active:scale-[0.98]`. Pages don't animate in, except a
+  Resources hub. Under reduced motion nothing slides, lifts or shrinks.
 - Short, plain, sentence case, no em dashes, no marketing. Label first. If a
   control needs explaining, use a tooltip.
 
@@ -293,9 +315,7 @@ Ask: does the person need the page behind it while they use it?
 - Touch targets are 40px. For your own dense control add
   `touch:min-h-[40px] touch:min-w-[40px]`, or `TOUCH_HIT_AREA` where the glyph
   can't grow.
-- Text fields are 16px on touch, or iOS zooms. One rule in `app.css` does it.
 - What opens on hover has a tap or long-press path too.
-- Check contrast in both modes and in more than one section.
 
 ## 11. Values
 

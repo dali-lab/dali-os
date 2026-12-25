@@ -21,14 +21,14 @@ import { notesForOffering } from "~/education/lib/student-notes.server";
 import { listCertificateTemplates, getOfferingCertificateBinding } from "~/education/lib/certificate-templates.server";
 import { certificateEligibility } from "~/education/lib/certificates.server";
 import { listFeedbackResults, SESSION_FEEDBACK_SLOT, INSTRUCTOR_EXIT_SLOT } from "~/education/lib/feedback.server";
-import { getJourneyActivity, getOfferingJourney, listPairableJourneys } from "~/education/lib/journey-link.server";
+import { getJourneyActivity, getOfferingJourney, listPairableJourneys, withCurrentModuleLinks } from "~/education/lib/journey-link.server";
 import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import type { Question } from "~/types";
 import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { listOfferingEmsBookings } from "~/education/lib/ems-booking.server";
+import { listEmsCancellationReminders, listOfferingEmsBookings } from "~/education/lib/ems-booking.server";
 
 
 export async function loadManageOffering(request: Request, offeringId: string) {
@@ -81,6 +81,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     threads,
     favoriteIds,
     emsBookings,
+    emsReminders,
   ] = await Promise.all([
     core
       ? prisma.user.findMany({
@@ -101,6 +102,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     offeringInstructorIds(offeringId).then((ids) => listThreads(offeringId, ids)),
     favoritePageIds(gate.auth.user.sub),
     listOfferingEmsBookings(offeringId),
+    listEmsCancellationReminders(offeringId),
   ]);
 
   // Uploaded file materials for this offering (S3-backed, not Page records).
@@ -256,7 +258,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     sessionFeedback,
     exitFeedback,
     feedbackSessionId: rosterSessionId,
-    offering,
+    offering: { ...offering, sessions: withCurrentModuleLinks(offering.sessions, journey) },
     applications: applicationsWithRows.map((a) => ({
       ...a,
       note: notes.get(a.id)
@@ -314,6 +316,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     ) as Record<string, { subject: string; body: string }>,
     isCore: core,
     emsBookings,
+    emsReminders,
     certificateTemplates: certificateTemplates.map((t) => ({
       id: t.id,
       name: t.name,

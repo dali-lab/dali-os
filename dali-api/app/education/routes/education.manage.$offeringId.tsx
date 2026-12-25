@@ -50,7 +50,15 @@ import { FeedbackTab } from "~/education/components/manage/FeedbackTab";
 import { CurriculumJourneyPanel } from "~/education/components/manage/CurriculumJourneyPanel";
 import { JourneyProgressTab } from "~/education/components/manage/JourneyProgressTab";
 import { LifecycleBar, StudioRail } from "~/education/components/manage/StudioChrome";
-import { offeringStage, resolveStudioSection, setupItemsLeft, type StudioSection } from "~/education/lib/studio-model";
+import {
+  closeOutCopy,
+  hiddenStudioSections,
+  offeringStage,
+  resolveStudioSection,
+  setupItemsLeft,
+  type StudioSection,
+} from "~/education/lib/studio-model";
+import { issuesCertificates } from "~/education/lib/offering-type";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   return loadManageOffering(request, params.offeringId!);
@@ -96,7 +104,7 @@ export default function ManageOffering() {
     bulkApprove?: { approved: number; skipped: number };
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const section = resolveStudioSection(searchParams.get("tab"));
+  const section = resolveStudioSection(searchParams.get("tab"), offering.type);
   const setSection = (s: StudioSection) =>
     setSearchParams(s === "overview" ? {} : { tab: s }, { replace: true, preventScrollReset: true });
 
@@ -113,24 +121,12 @@ export default function ManageOffering() {
   const checklist = buildSetupItems(data, tz);
   const left = setupItemsLeft(checklist);
 
-  // Close-out completes the course (issues certificates, emails students). If it
-  // hasn't finished running yet, warn hard in the confirm dialog before letting
-  // an operator proceed — closing early is what strands an offering in the "Past
-  // offerings" bucket before it ever happens.
-  const hasEnded =
-    offering.endsAt != null && new Date(offering.endsAt).getTime() < Date.now();
-  const closeOutConfirm = hasEnded
-    ? {
-        title: "Close out this course?",
-        description:
-          "Certificates are issued to every approved student meeting the attendance threshold, and each gets an email. The course is archived. Re-running only issues missing certificates.",
-        confirmLabel: "Close out",
-      }
-    : {
-        title: "Close out before it's finished?",
-        description: `This course ${offering.endsAt ? `runs until ${formatDateShort(offering.endsAt, tz)} and ` : ""}hasn't finished yet. Closing out now issues certificates to everyone who has already met the attendance threshold and emails them. Anyone still to attend is left out, and the course is archived. You can reopen it afterward.`,
-        confirmLabel: "Close out anyway",
-      };
+  const hasCertificates = issuesCertificates(offering.type);
+  const closeOut = closeOutCopy({
+    type: offering.type,
+    hasEnded: offering.endsAt != null && new Date(offering.endsAt).getTime() < Date.now(),
+    runsUntil: offering.endsAt ? formatDateShort(offering.endsAt, tz) : null,
+  });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -187,12 +183,7 @@ export default function ManageOffering() {
           {stage === "Closed out" && (
             <Form
               method="post"
-              onSubmit={confirmSubmit({
-                title: "Reopen this course?",
-                description:
-                  "This unarchives the course and clears the close-out, so it leaves Past offerings and can be edited and closed out again later. Certificates already issued stay valid.",
-                confirmLabel: "Reopen",
-              })}
+              onSubmit={confirmSubmit(closeOut.reopen)}
             >
               <input type="hidden" name="intent" value="reopen-offering" />
               <Button type="submit" variant="secondary">
@@ -212,10 +203,16 @@ export default function ManageOffering() {
       )}
       {actionData?.closeOut && (
         <p className={cn(NOTICE_CLASS, "shrink-0")}>
-          Close-out complete: {actionData.closeOut.issued} certificate
-          {actionData.closeOut.issued === 1 ? "" : "s"} issued
-          {actionData.closeOut.alreadyIssued > 0 && `, ${actionData.closeOut.alreadyIssued} already issued`}
-          {actionData.closeOut.ineligible > 0 && `, ${actionData.closeOut.ineligible} below the attendance threshold`}.
+          {hasCertificates ? (
+            <>
+              Close-out complete: {actionData.closeOut.issued} certificate
+              {actionData.closeOut.issued === 1 ? "" : "s"} issued
+              {actionData.closeOut.alreadyIssued > 0 && `, ${actionData.closeOut.alreadyIssued} already issued`}
+              {actionData.closeOut.ineligible > 0 && `, ${actionData.closeOut.ineligible} below the attendance threshold`}.
+            </>
+          ) : (
+            "Close-out complete."
+          )}
         </p>
       )}
       {actionData?.reopened && (
@@ -233,7 +230,7 @@ export default function ManageOffering() {
         <StudioRail
           section={section}
           onNav={setSection}
-          hidden={journey ? [] : ["journey"]}
+          hidden={hiddenStudioSections({ type: offering.type, hasJourney: journey !== null })}
           badges={{
             applications: (appCounts["Submitted"] ?? 0) > 0 ? String(appCounts["Submitted"]) : undefined,
             waitlist: waitlisted.length > 0 ? String(waitlisted.length) : undefined,
@@ -312,6 +309,7 @@ export default function ManageOffering() {
                     applications={filteredApps}
                     statusChip={(status) => <MyStatusChip status={status as never} />}
                     formatSubmitted={(at) => formatDateTime(at as never, tz)}
+                    hasCertificates={hasCertificates}
                   />
                 </>
               )}
@@ -416,8 +414,7 @@ export default function ManageOffering() {
               <section>
                 <h2 className="text-lg font-semibold">Close out</h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Closing out issues certificates to every approved student who met the attendance threshold, emails
-                  them, and archives the course. Re-running only issues missing certificates.
+                  {closeOut.summary}
                 </p>
               </section>
               {actionData?.closeOutPreview && (
@@ -437,28 +434,25 @@ export default function ManageOffering() {
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2">
-                <Form method="post">
-                  <input type="hidden" name="intent" value="preview-close-out" />
-                  <Button type="submit" variant="secondary">
-                    Preview who's eligible
-                  </Button>
-                </Form>
-                <Form method="post" onSubmit={confirmSubmit(closeOutConfirm)}>
+                {hasCertificates && (
+                  <Form method="post">
+                    <input type="hidden" name="intent" value="preview-close-out" />
+                    <Button type="submit" variant="secondary">
+                      Preview who's eligible
+                    </Button>
+                  </Form>
+                )}
+                <Form method="post" onSubmit={confirmSubmit(closeOut.confirm)}>
                   <input type="hidden" name="intent" value="close-out-offering" />
                   {/* The confirm dialog above warns when the course hasn't finished, so
                       a submit that reaches the action is a deliberate close-out. */}
                   <input type="hidden" name="allowEarly" value="true" />
-                  <Button type="submit">{offering.closedOutAt ? "Re-run close-out" : "Close out course"}</Button>
+                  <Button type="submit">{offering.closedOutAt ? "Re-run close-out" : closeOut.button}</Button>
                 </Form>
                 {offering.closedOutAt && (
                   <Form
                     method="post"
-                    onSubmit={confirmSubmit({
-                      title: "Reopen this course?",
-                      description:
-                        "This unarchives the course and clears the close-out, so it leaves Past offerings and can be edited and closed out again later. Certificates already issued stay valid.",
-                      confirmLabel: "Reopen",
-                    })}
+                    onSubmit={confirmSubmit(closeOut.reopen)}
                   >
                     <input type="hidden" name="intent" value="reopen-offering" />
                     <Button type="submit" variant="ghost">

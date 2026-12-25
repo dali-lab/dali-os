@@ -145,11 +145,13 @@ export function ApplicationsReview({
   applications,
   statusChip,
   formatSubmitted,
+  hasCertificates,
 }: {
   applications: ReviewApplication[];
   /** The page's own status chip, passed in so the two stay identical. */
   statusChip: (status: string) => React.ReactNode;
   formatSubmitted: (at: string | Date | null) => string;
+  hasCertificates: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(
     applications[0]?.id ?? null,
@@ -214,6 +216,7 @@ export function ApplicationsReview({
           application={selected}
           statusChip={statusChip}
           formatSubmitted={formatSubmitted}
+          hasCertificates={hasCertificates}
         />
       ) : (
         <p className="rounded-os-card bg-card p-5 text-sm italic text-muted-foreground border border-border">
@@ -228,10 +231,12 @@ function ApplicationDetail({
   application: a,
   statusChip,
   formatSubmitted,
+  hasCertificates,
 }: {
   application: ReviewApplication;
   statusChip: (status: string) => React.ReactNode;
   formatSubmitted: (at: string | Date | null) => string;
+  hasCertificates: boolean;
 }) {
   const confirmSubmit = useConfirmSubmit();
   return (
@@ -259,7 +264,7 @@ function ApplicationDetail({
         )}
       </div>
 
-      <NotesFields application={a} />
+      <NotesFields application={a} hasCertificates={hasCertificates} />
 
       {/* Decisions sit last: you read the answers, write your note, then decide.
           Putting them above the notes asked for the verdict first. */}
@@ -299,7 +304,7 @@ function ApplicationDetail({
  * A reviewer types a note and moves to the next applicant; a Save button there
  * is a step whose only job is to be forgotten.
  */
-function NotesFields({ application: a }: { application: ReviewApplication }) {
+function NotesFields({ application: a, hasCertificates }: { application: ReviewApplication; hasCertificates: boolean }) {
   const fetcher = useFetcher();
   const [feedback, setFeedback] = useState(a.note?.feedback ?? "");
   const [internalNote, setInternalNote] = useState(a.note?.internalNote ?? "");
@@ -340,8 +345,14 @@ function NotesFields({ application: a }: { application: ReviewApplication }) {
       <div className="grid gap-3 sm:grid-cols-2 items-start">
         <label className="block">
           <span className="os-field-label inline-flex items-center gap-1">
-            Feedback to student, shared with their certificate
-            <InfoTip content="This note is visible to the student. It's included with their completion certificate and shown on their course page." />
+            {hasCertificates ? "Feedback to student, shared with their certificate" : "Feedback to student"}
+            <InfoTip
+              content={
+                hasCertificates
+                  ? "This note is visible to the student. It's included with their completion certificate and shown on their course page."
+                  : "This note is visible to the student. It's shown on their course page."
+              }
+            />
           </span>
           <TextArea
             rows={4}

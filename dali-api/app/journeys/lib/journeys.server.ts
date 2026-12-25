@@ -8,6 +8,7 @@ import { isOfferingInstructor } from "~/lib/offering-manager.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { fullName, primaryEmail } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
+import { pruneJourneyModuleLinks } from "~/lib/session-module-links.server";
 import { ACTIVE_LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { createJourneyContent } from "./journey-edit";
 import { activityKey, getModule, getModuleStatus, hasLab, progressKeys, sameContent } from "./journey";
@@ -522,6 +523,7 @@ export async function saveDraft(
   if (count === 0) return mergeStaleSave(viewer, journeyId, draft, base);
   const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
   await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "edit", content: draft });
+  await pruneJourneyModuleLinks(journeyId, draft.modules, viewer.id);
   return { ok: true, version: version(saved.updatedAt) };
 }
 
@@ -547,6 +549,7 @@ async function mergeStaleSave(viewer: JourneyViewer, journeyId: string, mine: Jo
   if (count === 0) return fail(409, STALE);
   const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
   await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "edit", content: valid });
+  await pruneJourneyModuleLinks(journeyId, valid.modules, viewer.id);
   return { ok: true, version: version(saved.updatedAt), merged: valid };
 }
 
@@ -640,6 +643,7 @@ export async function restoreRevision(viewer: JourneyViewer, journeyId: string, 
   if (!restored) return fail(400, "That version can't be restored.");
   const saved = await prisma.onboardingJourney.update({ where: { id: journeyId }, data: { draft: asJson(restored) }, select: { updatedAt: true } });
   await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "restore", content: restored });
+  await pruneJourneyModuleLinks(journeyId, restored.modules, viewer.id);
   return { ok: true, version: version(saved.updatedAt) };
 }
 
@@ -671,6 +675,7 @@ export async function publishJourney(
     const number = (last?.number ?? 0) + 1;
     await db.onboardingJourneyVersion.create({ data: { journeyId, number, content: asJson(live) } });
     await recordRevision(db, { journeyId, authorId: viewer.id, kind: "publish", versionNumber: number, content: live });
+    await pruneJourneyModuleLinks(journeyId, live.modules, viewer.id, request, db);
     await emit(db, {
       type: "journey.published",
       entityId: journeyId,
@@ -798,11 +803,13 @@ export async function discardDraft(
     data: { draft: latest as Prisma.InputJsonValue },
     select: { updatedAt: true },
   });
+  await pruneJourneyModuleLinks(journeyId, content(latest).modules, viewer.id, request);
   return { ok: true, deleted: false, version: version(saved.updatedAt) };
 }
 
 async function removeJourney(viewer: JourneyViewer, journeyId: string, domainId: string, request?: Request, tx?: EventTx) {
   await withEventsTx(tx, async (db) => {
+    await pruneJourneyModuleLinks(journeyId, [], viewer.id, request, db);
     await db.onboardingJourney.delete({ where: { id: journeyId } });
     await emit(db, {
       type: "journey.deleted",

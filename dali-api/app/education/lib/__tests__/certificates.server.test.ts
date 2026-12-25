@@ -19,6 +19,7 @@ import { notify } from "~/lib/notify.server";
 import {
   certificateEligibility,
   closeOutOffering,
+  previewCloseOut,
   reopenOffering,
 } from "~/education/lib/certificates.server";
 
@@ -158,8 +159,8 @@ describe("closeOutOffering", () => {
   function offeringRow(overrides: Record<string, unknown> = {}) {
     return {
       id: "off-1",
-      title: "Test Workshop",
-      type: "Workshop",
+      title: "Test Series",
+      type: "Miniseries",
       closedOutAt: null,
       startsAt: null,
       registrationOpensAt: new Date("2026-09-01T00:00:00Z"),
@@ -308,7 +309,7 @@ describe("closeOutOffering", () => {
       expect.objectContaining({
         data: expect.objectContaining({
           userId: "instr-1",
-          reason: "Taught Test Workshop",
+          reason: "Taught Test Series",
         }),
       }),
     );
@@ -346,6 +347,38 @@ describe("closeOutOffering", () => {
       error: "This course runs until Dec 10, 2026 and hasn't finished yet. Closing it out issues certificates and marks it complete, so confirm you want to close it out early.",
     });
     expect(mockPrisma.educationCertificate.create).not.toHaveBeenCalled();
+  });
+
+  it("closes out a workshop without certificates, still crediting instructors and archiving it", async () => {
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow({ type: "Workshop" }));
+
+    const result = await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+
+    expect(result).toEqual({ ok: true, issued: 0, alreadyIssued: 0, ineligible: 0 });
+    expect(mockPrisma.educationCertificate.create).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    expect(mockPrisma.cECredit.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.educationOffering.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "Archived" }) }),
+    );
+  });
+
+  it("doesn't mention certificates when refusing to close out a workshop early", async () => {
+    const endsAt = new Date(Date.now() + 86_400_000);
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(offeringRow({ type: "Workshop", endsAt }));
+    const result = await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+    expect(result).toMatchObject({ status: 409, error: expect.not.stringContaining("certificate") });
+  });
+
+  it("previews who gets a certificate, and nobody for a workshop", async () => {
+    const applications = [
+      { attendances: [{ status: "Present" }], certificate: null, applicant: { firstName: "Ada", lastName: "L" } },
+      { attendances: [], certificate: null, applicant: { firstName: "Bo", lastName: "M" } },
+    ];
+    mockPrisma.educationOffering.findUnique.mockResolvedValueOnce(offeringRow({ applications }));
+    expect(await previewCloseOut("off-1")).toEqual({ eligible: ["Ada L"], belowThreshold: ["Bo M"], alreadyIssued: 0 });
+    mockPrisma.educationOffering.findUnique.mockResolvedValueOnce(offeringRow({ type: "Workshop", applications }));
+    expect(await previewCloseOut("off-1")).toEqual({ eligible: [], belowThreshold: [], alreadyIssued: 0 });
   });
 
   it("closes out early when allowEarly is set", async () => {
