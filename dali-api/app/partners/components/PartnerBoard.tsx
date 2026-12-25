@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useCallback, useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import type { DragEndEvent } from "@dnd-kit/core";
@@ -38,6 +39,7 @@ export function PartnerBoard({
   currentTermStartIso,
   query,
   filters,
+  onClearFilters,
   sort,
   onOpen,
 }: {
@@ -47,6 +49,7 @@ export function PartnerBoard({
   currentTermStartIso: string | null;
   query: string;
   filters: PartnerFilters;
+  onClearFilters: () => void;
   sort: PartnerCardSort;
   onOpen: (id: string) => void;
 }) {
@@ -201,12 +204,6 @@ export function PartnerBoard({
     <div className={"flex flex-col gap-4 md:min-h-0 md:flex-1"}>
       <Confetti trigger={celebrate} onFire={() => setCelebrate(false)} />
 
-      {query.trim() && filteredCards.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No applications match &ldquo;{query.trim()}&rdquo;.
-        </p>
-      )}
-
       <KanbanBoard<PartnerCardModel>
         id="partner-board"
         fillHeight
@@ -218,6 +215,10 @@ export function PartnerBoard({
         dropPlaceholder={manualSort}
         onDragEnd={handleDragEnd}
         error={error}
+        emptyLabel="No applications here"
+        noResults={
+          cards.length > 0 && filteredCards.length === 0 && <NoResults title="No applications match" onClear={onClearFilters} />
+        }
         renderOverlay={(activeId) => {
           const c = activeId ? cards.find((x) => x.id === activeId) : null;
           return c ? (

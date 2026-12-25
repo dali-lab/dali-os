@@ -41,6 +41,7 @@ function mount(overlay?: (id: string | null) => React.ReactNode) {
             c.label,
           ),
         draggable: true,
+      emptyLabel: "Nothing here",
         onDragEnd: () => {},
         renderOverlay: overlay,
       }),

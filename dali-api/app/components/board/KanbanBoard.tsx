@@ -94,7 +94,10 @@ export type KanbanBoardProps<TCard> = {
    */
   dropPlaceholder?: boolean;
   error?: string | null;
-  emptyLabel?: ReactNode;
+  /** What an empty column says, naming this board's things. `null` for a bare drop slot. */
+  emptyLabel: ReactNode;
+  /** Shown in place of the columns when a search or filter hides every card. */
+  noResults?: ReactNode;
   /**
    * Stretch the board to fill its flex parent (a `fitViewport` page) so columns
    * take the remaining viewport height and scroll internally. Each column's
@@ -142,7 +145,8 @@ export function KanbanBoard<TCard>({
   collisionDetection,
   dropPlaceholder = false,
   error,
-  emptyLabel = "No tasks in this column",
+  emptyLabel,
+  noResults,
   fillHeight = false,
 }: KanbanBoardProps<TCard>) {
   // A small activation distance disambiguates a click from a drag: a press that
@@ -197,6 +201,7 @@ export function KanbanBoard<TCard>({
         </Notice>
       )}
 
+      {noResults || (
       <DndContext
         id={id}
         sensors={sensors}
@@ -232,6 +237,7 @@ export function KanbanBoard<TCard>({
               renderCard(activeCard, { isDragging: false, dragHandleProps: {} })}
         </DragOverlay>
       </DndContext>
+      )}
     </div>
   );
 }

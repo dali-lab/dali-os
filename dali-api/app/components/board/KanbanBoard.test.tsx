@@ -23,6 +23,7 @@ function render(
         ),
       draggable: true,
       onDragEnd: () => {},
+      emptyLabel: "No alphas here",
       ...props,
     }),
   );
@@ -48,14 +49,20 @@ describe("KanbanBoard render output", () => {
 
   it("shows a dashed drop slot for an empty column", () => {
     const html = render({ columns: cols() });
-    expect(html).toContain("No tasks in this column");
+    expect(html).toContain("No alphas here");
     expect(html).toContain("data-empty-column");
   });
 
   it("honors a custom emptyLabel", () => {
     const html = render({ columns: cols(), emptyLabel: "Nothing here" });
     expect(html).toContain("Nothing here");
-    expect(html).not.toContain("No tasks in this column");
+    expect(html).not.toContain("No alphas here");
+  });
+
+  it("swaps the columns for the no-results message a filter leaves", () => {
+    const html = render({ columns: cols(), noResults: "No alphas match" });
+    expect(html).toContain("No alphas match");
+    expect(html).not.toContain("board-column");
   });
 
   it("renders the destructive error banner when error is set", () => {
