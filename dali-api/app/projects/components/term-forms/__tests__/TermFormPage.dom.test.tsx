@@ -45,6 +45,8 @@ vi.mock("../TermFormTermPicker", () => ({
 
 import { TermFormPage, type TermFormPageData } from "../TermFormPage";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 let root: Root;
 let container: HTMLDivElement;
 

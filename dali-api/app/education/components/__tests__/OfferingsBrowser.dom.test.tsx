@@ -14,6 +14,8 @@ vi.mock("~/components/ViewToggle", () => ({
 
 import { OfferingsBrowser, whenLabel, type BrowseOffering } from "../OfferingsBrowser";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;

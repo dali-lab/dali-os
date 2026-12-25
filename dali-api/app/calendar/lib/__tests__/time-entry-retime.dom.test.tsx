@@ -4,6 +4,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { LoaderData, TimeEntryDTO } from "~/calendar/lib/types";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const confirm = vi.fn();

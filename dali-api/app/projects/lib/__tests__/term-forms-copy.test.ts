@@ -1,6 +1,8 @@
 import { termSeason, termCodeLabel } from "~/lib/display";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { changeFormWarning, lockMissingNote, lockPillLabel, undoOpeningDescription, combineLocal, dayBefore, formsSummary, nameList, pageSubtitle, pickerCount, rowActions, rowChip, rowDetail, rowProgress, slotBoardHref, slotBoardPath, splitLocal, termFormHref, toast, TERM_SLOT_CONFIG, type CopyRow } from "../term-forms-copy";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const row = (over: Partial<CopyRow> = {}): CopyRow => ({
   slot: "intent-to-work",

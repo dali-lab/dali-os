@@ -4,6 +4,8 @@ import { renderDom } from "~/test-utils/render";
 import { dotOf } from "~/projects/progress/__tests__/status-dots";
 import { PartnerEpicModal, epicDatesLabel } from "../PartnerEpicModal";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const epic = {
   id: "e1",
   title: "Mentor matching",

@@ -5,6 +5,8 @@ vi.mock("~/lib/db.server");
 import { prisma } from "~/lib/db.server";
 import { loadApplicationTracker, describeOpenDomainsNote } from "~/hiring/lib/application-tracker.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const mockPrisma = prisma as unknown as Record<string, any>;
 
 const USER_ID = "user-1";

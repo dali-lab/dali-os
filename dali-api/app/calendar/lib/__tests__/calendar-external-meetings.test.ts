@@ -27,6 +27,8 @@ import { meetingsForExternalEvents } from "~/calendar/lib/calendar-external.serv
 import { trackedBlockedMessages, trackedPassThroughEnabled } from "~/calendar/lib/tracked-edit.server";
 import type { CalendarEvent } from "~/calendar/lib/google-calendar.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const mockPrisma = prisma as unknown as {
   scheduledMeeting: {
     findMany: ReturnType<typeof vi.fn>;

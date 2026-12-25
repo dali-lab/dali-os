@@ -7,6 +7,8 @@ import { dotOf, menuDots } from "~/projects/progress/__tests__/status-dots";
 import { taskMentionHoverContent } from "../schema/TaskMentionHoverCard";
 import { TaskBlockView, formatTaskDate, isTaskOverdue } from "./TaskBlockView";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const card = {

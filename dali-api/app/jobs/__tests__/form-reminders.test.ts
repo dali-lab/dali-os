@@ -7,6 +7,8 @@ import { prisma } from "~/lib/db.server";
 import { sendCloseReminder } from "~/forms/lib/form-tracker.server";
 import { runFormReminders } from "~/jobs/form-reminders.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 const H = 3600_000;
 const NOW = new Date("2026-11-07T17:30:00Z");

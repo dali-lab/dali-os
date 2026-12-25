@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ListservDraftSchema,
   bySendBy,
@@ -15,6 +15,8 @@ import {
   type ListservAction,
   type ListservStatus,
 } from "~/core/lib/listserv";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 describe("labToday", () => {
   it("reads the calendar day in Eastern time, not UTC", () => {

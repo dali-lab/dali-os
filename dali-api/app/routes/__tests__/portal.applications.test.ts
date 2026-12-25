@@ -7,6 +7,8 @@ vi.mock("~/lib/auth", () => ({
 
 import { hiringPillLabel } from "~/routes/portal.applications";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 describe("hiringPillLabel", () => {
   it("leaves non-ApplicationOpen statuses alone", () => {
     expect(hiringPillLabel({ status: "Pending", closed: false, closeDate: null })).toBe("In review");

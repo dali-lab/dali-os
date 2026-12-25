@@ -27,6 +27,8 @@ import {
   type LaunchCandidate,
 } from "../alumni-invite-batch.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const person = (id: string, over: Partial<LaunchCandidate> = {}): LaunchCandidate => ({
   id,
   firstName: id,

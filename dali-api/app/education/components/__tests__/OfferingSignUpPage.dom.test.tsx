@@ -9,6 +9,8 @@ vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
 import { OfferingSignUpPage, type SignUpPageOffering } from "../OfferingSignUpPage";
 import { DialogProvider } from "~/components/ui/dialog";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;

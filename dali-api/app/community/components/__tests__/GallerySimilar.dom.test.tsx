@@ -15,6 +15,8 @@ import { GallerySimilarStrip } from "../GallerySimilarStrip";
 import { NoSearchMatches, SearchCount } from "../GallerySearchResults";
 import type { GalleryTileData, SimilarStrip } from "~/community/lib/gallery.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;

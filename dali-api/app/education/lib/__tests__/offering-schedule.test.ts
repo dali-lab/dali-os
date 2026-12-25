@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { scheduleSummary, sessionDay } from "~/education/lib/offering-schedule";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const tz = "America/New_York";
 const at = (iso: string, minutes = 90) => ({

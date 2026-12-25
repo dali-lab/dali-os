@@ -18,6 +18,8 @@ vi.mock("~/components/ui/Avatar", () => ({ Avatar: ({ name }: { name: string }) 
 
 import { FormTracker } from "~/forms/components/FormTracker";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 let root: Root;
 let container: HTMLDivElement;
 
