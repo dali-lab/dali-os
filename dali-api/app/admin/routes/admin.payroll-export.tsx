@@ -368,10 +368,9 @@ export default function PayrollExport() {
     submit(params, { method: "get" });
   }
 
-  function clearFilters() {
+  function clearParams(...keys: string[]) {
     const params = new URLSearchParams(searchParams);
-    params.delete("domain");
-    params.delete("level");
+    for (const key of keys) params.delete(key);
     submit(params, { method: "get" });
   }
 
@@ -458,10 +457,7 @@ export default function PayrollExport() {
               onChange: (next) => setCsvParam("level", next),
             }),
           ]}
-          onClearAll={() => {
-            setView("all");
-            if (filterActive) clearFilters();
-          }}
+          onClearAll={() => clearParams("role", "domain", "level")}
           count={filterCountText(visible.length, rows.length, ["hire", "hires"])}
           end={
             <>
@@ -522,7 +518,7 @@ export default function PayrollExport() {
 
         <div className="overflow-hidden rounded-os-card border border-border bg-card">
           {visible.length === 0 && view === "Project" && filterActive ? (
-            <NoResults title="No project assignments match" onClear={clearFilters} />
+            <NoResults title="No project assignments match" onClear={() => clearParams("domain", "level")} />
           ) : visible.length === 0 ? (
             <PayrollEmpty title={emptyState.title}>{emptyState.body}</PayrollEmpty>
           ) : (

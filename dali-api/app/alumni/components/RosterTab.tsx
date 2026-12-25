@@ -207,6 +207,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                     onClear={() => {
                       setQuery("");
                       setStageParam("");
+                      setYearParam("");
                     }}
                   />
                 </td>

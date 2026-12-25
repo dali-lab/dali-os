@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { APP_CSS } from "./lib/contrast";
 
 const APP = resolve(__dirname, "../..");
 
@@ -31,6 +32,10 @@ describe("tables", () => {
         .map(([, cls]) => `${f}: ${cls}`),
     );
     expect(own).toEqual([]);
+  });
+
+  it("fill a pinned cell, so columns scroll under it unseen", () => {
+    expect(APP_CSS).toMatch(/\.os-table \.sticky \{\s*background-color: var\(--color-card\);/);
   });
 
   it("sort through SortableTh", () => {

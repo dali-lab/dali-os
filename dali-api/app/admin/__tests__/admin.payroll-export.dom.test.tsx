@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { appliedFilters, filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
+import { appliedFilters, clearFilters, filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -194,6 +194,15 @@ describe("Payroll hire setup page", () => {
     expect(text()).toContain("Project assignments narrowed to Engineering · P1");
     await removeFilter("Level");
     expect(loaderSpy.mock.lastCall![0].searchParams.get("level")).toBeNull();
+  });
+
+  it("Clear drops the role, domain and level in one go and keeps the term", async () => {
+    await mount({ ...DATA, selectedLevels: ["P1"] }, "/admin/payroll/hire-setup?term=t-26s&role=Project&domain=d-eng&level=P1");
+    expect(rowNames()).toEqual(["Ada Lovelace", "Grace Hopper"]);
+    await clearFilters();
+    await act(async () => {});
+    expect(loaderSpy.mock.lastCall![0].search).toBe("?term=t-26s");
+    expect(rowNames()).toHaveLength(5);
   });
 
   it("switching the term reloads that term and drops the old term's domain and level picks", async () => {

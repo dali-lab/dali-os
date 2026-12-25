@@ -127,6 +127,7 @@ describe("Alumni page", () => {
   it.each([
     ["stage=signedIn", "No alumni who signed in"],
     ["q=zzz", "No alumni match “zzz”"],
+    ["year=1901&q=zzz", "No alumni match “zzz”"],
   ])("clears from %s alone", async (params, title) => {
     await render(`/core/alumni?tab=roster&${params}`);
     expect(text()).toContain(title);
