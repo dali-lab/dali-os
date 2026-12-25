@@ -92,9 +92,9 @@ function OfferingFilters({
   const columns = useMemo<FilterColumn[]>(
     () => [
       { key: "type", label: "Type", icon: Shapes, hideCounts: true, order: TYPES.map((t) => t.value), optionLabel: (v) => TYPES.find((t) => t.value === v)?.label ?? v },
-      { key: "term", label: "Term", scope: true, icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
+      { key: "term", label: "Term", scope: true, required: termId === defaultTerm, icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
     ],
-    [termLabels],
+    [termLabels, termId, defaultTerm],
   );
   return (
     <ColumnFilters

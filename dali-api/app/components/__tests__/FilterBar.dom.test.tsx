@@ -176,11 +176,28 @@ describe("the Filter panel from the keyboard", () => {
 });
 
 describe("a term", () => {
-  it("has no x, since it can't be cleared, and isn't counted as a filter", () => {
+  it("can be removed to see everything, and isn't counted as a filter", () => {
     mount({ term: "26F", status: "open" });
-    expect(button("Remove Term filter")).toBeUndefined();
+    expect(button("Remove Term filter")).toBeTruthy();
     expect(button("Remove Status filter")).toBeTruthy();
     expect(button("Filter1")).toBeTruthy();
+  });
+});
+
+describe("a required column", () => {
+  it("has no x, since the page always has one", () => {
+    const column = choiceFilter({
+      key: "term",
+      label: "Term",
+      scope: true,
+      required: true,
+      value: "26F",
+      options: [{ value: "26F", label: "26F" }],
+      onChange: () => {},
+    });
+    act(() => root.render(<FilterBar columns={[column]} />));
+    expect(button("Term: 26F. Edit")).toBeTruthy();
+    expect(button("Remove Term filter")).toBeUndefined();
   });
 });
 

@@ -26,6 +26,8 @@ export type FilterBarColumn = {
   onClear: () => void;
   /** Says which data the page is about (a term), so Clear leaves it alone. */
   scope?: boolean;
+  /** The page always has one, so its chip has nothing to remove. */
+  required?: boolean;
   /** The picker body, shown in the menu's second stage and in the pill's popover. */
   renderPicker: (opts: { autoFocus: boolean }) => ReactNode;
 };
@@ -49,7 +51,7 @@ export function choiceFilter<T extends string>({
   options,
   onChange,
   ...column
-}: Pick<FilterBarColumn, "key" | "label" | "icon" | "scope"> & {
+}: Pick<FilterBarColumn, "key" | "label" | "icon" | "scope" | "required"> & {
   value: T | null;
   options: readonly ChoiceOption<T>[];
   onChange: (next: T | null) => void;
@@ -77,7 +79,7 @@ export function listFilter<T extends string>({
   options,
   onChange,
   ...column
-}: Pick<FilterBarColumn, "key" | "label" | "icon" | "scope"> & {
+}: Pick<FilterBarColumn, "key" | "label" | "icon" | "scope" | "required"> & {
   values: readonly T[];
   options: readonly ChoiceOption<T>[];
   onChange: (next: T[]) => void;
@@ -332,7 +334,7 @@ function FilterChip({ column }: { column: FilterBarColumn }) {
       >
         {column.renderPicker({ autoFocus: false })}
       </Popover>
-      {!column.scope && (
+      {!column.required && (
         <button
           type="button"
           onClick={column.onClear}

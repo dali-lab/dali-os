@@ -52,7 +52,7 @@ export function StaffingFilters({
   const columns = useMemo<FilterColumn[]>(
     () => [
       { key: "domain", label: "Domain", icon: Layers, hideCounts: true, order: domains.map((d) => d.id), optionLabel: (v) => domainLabels.get(v) ?? v },
-      { key: "term", label: "Term", scope: true, icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
+      { key: "term", label: "Term", scope: true, required: true, icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
     ],
     [domains, domainLabels, termLabels],
   );

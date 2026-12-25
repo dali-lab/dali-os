@@ -25,6 +25,7 @@ export type FilterColumn = {
   icon?: LucideIcon;
   /** Clear leaves it alone (a term). */
   scope?: boolean;
+  required?: boolean;
   // Option order when alphabetical is wrong for the column (terms, newest first).
   order?: readonly string[];
   // Display text for an option; the value itself is what rows are matched on.
@@ -119,6 +120,7 @@ export function ColumnFilters({
       label: col.label,
       icon: col.icon,
       scope: col.scope,
+      required: col.required,
       count: selected.length,
       summary: labels.length <= 2 ? labels.join(", ") : `${labels[0]} +${labels.length - 1}`,
       detail: labels.join(", "),
