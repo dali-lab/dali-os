@@ -505,7 +505,7 @@ describe("FormDetail", () => {
 
     it("moves settings, QR code and Unpublish into the overflow", async () => {
       await mount(published());
-      expect(await overflow()).toEqual(["Copy link", "Form settings", "QR code", "Unpublish"]);
+      expect(await overflow()).toEqual(["Copy link", "QR code", "Form settings", "Unpublish"]);
     });
 
     it("offers no QR code or Unpublish before publishing", async () => {
