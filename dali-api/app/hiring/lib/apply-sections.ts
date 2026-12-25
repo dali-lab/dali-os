@@ -62,45 +62,6 @@ export function visibleGeneralParts(formQuestions: Question[], answers: Record<s
   };
 }
 
-export function computeRequiredProgress(
-  formQuestions: Question[],
-  domains: DomainShape[],
-  selectedDomainIds: string[],
-  pickedChallengeByDomain: Record<string, string>,
-  answers: Record<string, string>,
-  domainAnswers: Record<string, Record<string, string>>,
-  continuedProgress: ContinuedProgress,
-  closedDomainIds: Set<string>,
-  generalFrozen: boolean,
-) {
-  let totalRequired = 0;
-  let totalAnswered = 0;
-
-  if (!generalFrozen) {
-    const { before, after } = visibleGeneralParts(formQuestions, answers);
-    const general = countRequired([...before, ...after], answers);
-    totalRequired += general.required;
-    totalAnswered += general.answered;
-  }
-
-  for (const domainId of selectedDomainIds) {
-    if (closedDomainIds.has(domainId)) continue;
-    const domain = domains.find(d => d.id === domainId);
-    if (!domain) continue;
-    const questions = visibleQuestions(
-      getPickedQuestions(domain, pickedChallengeByDomain[domainId]),
-      domainAnswers[domainId] ?? {},
-    );
-    const counted = countRequired(questions, domainAnswers[domainId]);
-    totalRequired += counted.required;
-    totalAnswered += counted.answered;
-    totalRequired += continuedProgress[domainId]?.required ?? 0;
-    totalAnswered += continuedProgress[domainId]?.answered ?? 0;
-  }
-
-  return { totalRequired, totalAnswered };
-}
-
 export function buildSections(
   formQuestions: Question[],
   domains: DomainShape[],

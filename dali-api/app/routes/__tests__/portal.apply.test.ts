@@ -35,7 +35,7 @@ import { requireAuth } from "~/lib/auth";
 import { enqueueOutbound } from "~/lib/outbound.server";
 import { getActiveCycleById } from "~/hiring/lib/cycles";
 import { action } from "~/routes/portal.apply";
-import { buildSections, computeRequiredProgress } from "~/hiring/lib/apply-sections";
+import { buildSections } from "~/hiring/lib/apply-sections";
 
 const mockPrisma = prisma as unknown as {
   application: {
@@ -1533,8 +1533,12 @@ describe("applicant portal progress with form logic", () => {
       },
     ],
   };
+  const total = (list: ReturnType<typeof buildSections>) => ({
+    totalRequired: list.reduce((n, s) => n + s.requiredCount, 0),
+    totalAnswered: list.reduce((n, s) => n + s.answeredRequiredCount, 0),
+  });
   const progress = (answers: Record<string, string>, domainAnswers: Record<string, string> = {}, continued = {}) =>
-    computeRequiredProgress(general, [domain], ["d1"], { d1: "cv1" }, answers, { d1: domainAnswers }, continued, new Set(), false);
+    total(buildSections(general, [domain], ["d1"], { d1: "cv1" }, answers, { d1: domainAnswers }, continued, new Set(), false));
   const sections = (answers: Record<string, string>, domainAnswers: Record<string, string> = {}) =>
     buildSections(general, [domain], ["d1"], { d1: "cv1" }, answers, { d1: domainAnswers }, {}, new Set(), false);
 
@@ -1579,8 +1583,6 @@ describe("applicant portal progress with form logic", () => {
 
   it("matches the old counts when there are no rules", () => {
     const plain = [{ key: "a", type: "text", required: true, data: { label: "A" } }] as any[];
-    expect(
-      computeRequiredProgress(plain, [], [], {}, { a: "x" }, {}, {}, new Set(), false),
-    ).toEqual({ totalRequired: 1, totalAnswered: 1 });
+    expect(total(buildSections(plain, [], [], {}, { a: "x" }, {}, {}, new Set(), false))).toEqual({ totalRequired: 1, totalAnswered: 1 });
   });
 });

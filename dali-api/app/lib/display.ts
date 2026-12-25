@@ -145,16 +145,6 @@ export function formatDateRange(
   return `${fromNoYear} – ${a.month === b.month ? to.slice(to.indexOf(" ") + 1) : to}`;
 }
 
-/** "Jan 4 to Jan 8", for a full sentence. */
-export function formatDateRangeText(
-  start: When,
-  end: When,
-  timeZone: string = APPLICATION_TZ,
-  options: DateOptions = {},
-): string {
-  return `${formatDateShort(start, timeZone, options)} to ${formatDateShort(end, timeZone, options)}`;
-}
-
 /** "Fri, Dec 25, 1:00 – 2:00 PM", or the start alone when there is no end. */
 export function formatSessionWhen(
   start: When,

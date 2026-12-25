@@ -10,7 +10,6 @@ import {
   loadExpectedRoster,
   loadTermFormPage,
   loadTermFormsForTerm,
-  loadTermFormsOverview,
   resolveFormRoster,
 } from "~/projects/lib/term-forms.server";
 
@@ -85,6 +84,7 @@ function setup(
   db.user.findMany.mockResolvedValue((opts.roster ?? []).map((id) => ({ id })));
 }
 
+const loadTermFormsOverview = async (now: Date) => (await loadTermFormsForTerm(null, now)).rows;
 const row = (rows: Awaited<ReturnType<typeof loadTermFormsOverview>>, slot: string) => rows.find((r) => r.slot === slot)!;
 
 beforeEach(() => {

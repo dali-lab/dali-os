@@ -280,12 +280,7 @@ export function rowTerm(
   return next;
 }
 
-/** One row per slot, each for its own term. Reads only; never creates a cycle. */
-export async function loadTermFormsOverview(now = new Date()): Promise<TermFormRow[]> {
-  return (await loadTermFormsForTerm(null, now)).rows;
-}
-
-/** The overview for the page's term picker: each form's own round, or one term's three forms. */
+/** One row per form, each for its own round, or one term's three forms. Reads only; never creates a cycle. */
 export async function loadTermFormsForTerm(
   termId: string | null,
   now = new Date(),
