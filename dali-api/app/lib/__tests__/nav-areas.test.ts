@@ -415,6 +415,15 @@ describe("isPinnedActive", () => {
     expect(isPinnedActive("/core/staffing", "/drive", REGROUP)).toBe(false);
   });
 
+  it("keeps the Drive pin lit on anything opened from Drive, but not on a form being filled in", () => {
+    for (const path of ["/documents/d1", "/documents/file/f1", "/slides/s1", "/whiteboard/w1", "/forms/edit/f1?tab=summary"]) {
+      expect(isPinnedActive(path, "/drive"), path).toBe(true);
+      expect(shellPageIcon(path, "/"), path).toBe(HardDrive);
+    }
+    expect(isPinnedActive("/forms/fill/tok", "/drive")).toBe(false);
+    expect(isPinnedActive("/documents/d1", "/resources")).toBe(false);
+  });
+
   it("keeps the Drive pin lit behind the community flag", () => {
     expect(isPinnedActive("/drive", "/drive", COMMUNITY)).toBe(true);
     expect(isPinnedActive("/stories", "/drive", COMMUNITY)).toBe(false);

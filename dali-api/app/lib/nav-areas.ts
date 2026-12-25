@@ -858,11 +858,15 @@ export function areaForPath(
   return best;
 }
 
+/** The pages Drive items open on, which keep the Drive pin and glyph. */
+const DRIVE_ITEM_PATHS = ["/documents", "/slides", "/whiteboard", "/forms/edit"];
+
 const SHELL_PAGE_ICONS: [string, LucideIcon][] = [
   ["/notifications", Bell],
   ["/calendar", Calendar],
   ["/email", Mail],
   ["/drive", HardDrive],
+  ...DRIVE_ITEM_PATHS.map((path): [string, LucideIcon] => [path, HardDrive]),
   ["/resources", Library],
   ["/settings", Settings],
   ["/help", HelpCircle],
@@ -930,7 +934,8 @@ export function isPinnedActive(
   r?: Pick<RoleFlags, "hasAlumniView" | "isNewMember">,
 ): boolean {
   const p = pathnameOf(path);
-  if (p !== href && !p.startsWith(href + "/")) return false;
+  const owned = href === "/drive" ? [href, ...DRIVE_ITEM_PATHS] : [href];
+  if (!owned.some((o) => p === o || p.startsWith(o + "/"))) return false;
   // areaForPath returns an area only when a (query-scoped) sub-tab claims this
   // url; on a plain Drive url it's undefined, so the pin stays lit.
   return !areaForPath(path, flags, r);
