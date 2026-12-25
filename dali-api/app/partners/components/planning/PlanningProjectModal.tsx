@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { Link, useFetcher } from "react-router";
 import { Select } from "~/components/ui/floating";
 import type { MaintenancePlan } from "~/generated/prisma/enums";
@@ -112,9 +113,7 @@ export function PlanningProjectPanel({ project, info, coreMembers, domains, curr
                   <>
                     {t.code}
                     {currentTermId !== null && t.id === currentTermId && (
-                      <span className="ml-2 rounded-md border border-os-accent-ink/40 bg-os-accent-ink/15 px-1.5 py-0.5 text-xs font-medium text-os-accent-ink">
-                        Current
-                      </span>
+                      <Pill className="ml-2">Current</Pill>
                     )}
                   </>
                 }

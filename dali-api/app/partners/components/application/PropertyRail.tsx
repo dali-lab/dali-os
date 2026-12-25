@@ -12,6 +12,7 @@ import { Link } from "react-router";
 import { Plus, X } from "lucide-react";
 import { Select, MultiSelect } from "~/components/ui/floating";
 import { DateField } from "~/components/ui/DateField";
+import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -27,7 +28,10 @@ import type { ProjectFundingType } from "~/lib/chart-string";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import { ContractPanel } from "./ContractPanel";
 import { FinancePanel } from "./FinancePanel";
-import { RAIL_CONTROL, RAIL_LINK, RailFact, RailField, RailGroup } from "./rail";
+import { RAIL_CONTROL, RAIL_LINK, RailField, RailGroup } from "./rail";
+import { PANEL_FIELD, PanelFact, PanelRow } from "~/components/PanelField";
+import { formatDateShort } from "~/lib/display";
+import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
 
 // Moving here skips the stage's email, unlike the Accept and Reject actions.
@@ -144,47 +148,50 @@ export function PropertyRail({
       <>
       <RailGroup title="Status">
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <RailField label="Stage">
+        <PanelRow label="Stage">
           <Select
             value={application.stage}
             disabled={!canEdit || stageBusy}
             onChange={(v) => void changeStage(v as PartnerStage)}
             options={PARTNER_STAGES.map((s) => ({ value: s, label: PARTNER_STAGE_LABELS[s] }))}
             ariaLabel="Stage"
-            buttonClassName={RAIL_CONTROL} bare
+            buttonClassName={PANEL_FIELD}
+            bare
           />
-        </RailField>
+        </PanelRow>
         <NextStepField application={application} canEdit={canEdit} run={run} />
         <PausedUntilField application={application} canEdit={canEdit} run={run} />
         {application.resultingProjectId && (
-          <RailFact label="Project">
-            <Link to={`/projects/${application.resultingProjectId}`} className={RAIL_LINK}>
+          <PanelRow label="Project">
+            <Link to={`/projects/${application.resultingProjectId}`} className={cn("min-w-0 truncate text-sm", RAIL_LINK)}>
               Open project
             </Link>
-          </RailFact>
+          </PanelRow>
         )}
       </RailGroup>
 
       <RailGroup title="People">
-        <RailField label="Contact">
-          <Link to={`/core/partners/contacts/${application.applicant.id}`} className={RAIL_LINK}>
+        <PanelRow label="Contact">
+          <div className="flex min-w-0 flex-col">
+          <Link to={`/core/partners/contacts/${application.applicant.id}`} className={cn("min-w-0 truncate text-sm", RAIL_LINK)}>
             {application.applicant.name}
           </Link>
           {application.applicant.email && (
-            <span className="block truncate text-xs text-muted-foreground">{application.applicant.email}</span>
+            <span className="min-w-0 truncate text-xs text-muted-foreground">{application.applicant.email}</span>
           )}
-        </RailField>
-        <RailField label="Organization">
+          </div>
+        </PanelRow>
+        <PanelRow label="Organization">
           {application.partner ? (
-            <Link to={`/core/partners/orgs/${application.partner.id}`} className={RAIL_LINK}>
+            <Link to={`/core/partners/orgs/${application.partner.id}`} className={cn("min-w-0 truncate text-sm", RAIL_LINK)}>
               {application.partner.name}
             </Link>
           ) : (
-            <span className="text-muted-foreground">None yet</span>
+            <PanelFact empty="None yet" />
           )}
-        </RailField>
+        </PanelRow>
         {!application.resultingProjectId && (
-          <RailField label="PI">
+          <PanelRow label="PI">
             <Select
               value={application.piUserId ?? ""}
               disabled={!canEdit}
@@ -194,15 +201,18 @@ export function PropertyRail({
                 ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
               ]}
               ariaLabel="PI"
-              buttonClassName={RAIL_CONTROL} bare
+              buttonClassName={PANEL_FIELD}
+              bare
             />
-          </RailField>
+          </PanelRow>
         )}
-        <RailFact label="Source">{PARTNER_SOURCE_LABELS[application.source] ?? application.source}</RailFact>
+        <PanelRow label="Source">
+          <PanelFact>{PARTNER_SOURCE_LABELS[application.source] ?? application.source}</PanelFact>
+        </PanelRow>
       </RailGroup>
 
       <RailGroup title="Terms and team">
-        <RailField label="Target terms">
+        <PanelRow label="Target terms">
           <MultiSelect
             values={application.targetTerms.map((t) => t.id)}
             disabled={!canEdit}
@@ -218,9 +228,10 @@ export function PropertyRail({
             ariaLabel="Target terms"
             placeholder="None"
             emptyLabel="No terms"
-            buttonClassName={RAIL_CONTROL} bare
+            buttonClassName={PANEL_FIELD}
+            bare
           />
-        </RailField>
+        </PanelRow>
         <DomainsField
           applicationId={application.id}
           domains={application.domains}
@@ -291,16 +302,18 @@ function NextStepField({
 
   if (!canEdit) {
     return (
-      <RailField label="Next step">
-        {application.nextStep ?? "None"}
-        {application.nextStepDueAt && `, due ${application.nextStepDueAt.slice(0, 10)}`}
-      </RailField>
+      <PanelRow label="Next step">
+        <PanelFact>
+          {application.nextStep &&
+            `${application.nextStep}${application.nextStepDueAt ? `, due ${formatDateShort(application.nextStepDueAt, "UTC")}` : ""}`}
+        </PanelFact>
+      </PanelRow>
     );
   }
 
   return (
-    <RailField label="Next step">
-      <div className="flex flex-col gap-2">
+    <>
+      <PanelRow label="Next step">
         <TextInput
           size="sm"
           variant="quiet"
@@ -311,7 +324,10 @@ function NextStepField({
           disabled={busy}
           placeholder="What's next?"
           aria-label="Next step"
+          className="-ml-2"
         />
+      </PanelRow>
+      <PanelRow label="Due">
         <DateField
           mode="date"
           value={dueDate}
@@ -323,12 +339,13 @@ function NextStepField({
             });
           }}
           ariaLabel="Next step due date"
-          placeholder="Due date"
-          className="w-full"
-          buttonClassName={RAIL_CONTROL} bare
+          placeholder="Set a date"
+          className="w-52 max-w-full"
+          buttonClassName={PANEL_FIELD}
+          bare
         />
-      </div>
-    </RailField>
+      </PanelRow>
+    </>
   );
 }
 
@@ -347,15 +364,14 @@ function PausedUntilField({
 
   if (!canEdit) {
     return (
-      <RailField label="Paused until">
-        {application.holdUntil ? application.holdUntil.slice(0, 10) : "Not paused"}
-      </RailField>
+      <PanelRow label="Paused until">
+        <PanelFact empty="Not paused">{application.holdUntil && formatDateShort(application.holdUntil, "UTC")}</PanelFact>
+      </PanelRow>
     );
   }
 
   return (
-    <RailField label="Paused until">
-      <div className="flex items-center gap-1">
+    <PanelRow label="Paused until">
         <DateField
           mode="date"
           value={holdUntil}
@@ -365,8 +381,9 @@ function PausedUntilField({
           }}
           ariaLabel="Paused until"
           placeholder="Not paused"
-          className="w-full"
-          buttonClassName={RAIL_CONTROL} bare
+          className="w-52 max-w-full"
+          buttonClassName={PANEL_FIELD}
+          bare
         />
         {holdUntil && (
           <IconButton
@@ -378,8 +395,7 @@ function PausedUntilField({
             }}
           />
         )}
-      </div>
-    </RailField>
+    </PanelRow>
   );
 }
 
@@ -525,24 +541,15 @@ export function DomainsField({
                 ariaLabel="Domain to add"
                 buttonClassName={RAIL_CONTROL} bare
               />
-              <button
-                type="button"
-                onClick={() => void addDomain()}
-                disabled={!newDomainId || busy}
-                className="text-sm font-medium text-os-accent-ink hover:underline disabled:opacity-60"
-              >
+              <Button variant="secondary" size="sm" onClick={() => void addDomain()} pending={busy} disabled={!newDomainId}>
                 Add
-              </button>
+              </Button>
               <IconButton label="Cancel" icon={X} onClick={() => setAdding(false)} />
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="inline-flex items-center gap-1 self-start text-sm font-medium text-os-accent-ink hover:underline"
-            >
+            <Button variant="secondary" size="sm" className="self-start" onClick={() => setAdding(true)}>
               <Plus className="size-icon-sm" aria-hidden /> Add domain
-            </button>
+            </Button>
           )
         )}
       </div>

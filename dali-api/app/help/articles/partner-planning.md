@@ -11,7 +11,7 @@ These pages sit next to the partner board in Core. Open [Partners](/core/partner
 
 ## Renewals
 
-[Renewals](/core/partners/renewals) is a board of existing projects with a partner, for deciding who continues in the next term. Pick a term at the top. The board shows the decision for the term after it. If there is no later term yet, it says renewals cannot be decided.
+[Renewals](/core/partners/renewals) is a board of existing projects with a partner, for deciding who continues in the next term. Pick a term at the top. The board shows the decision for the term after it. **Filter** narrows it to one PI, or to projects with none. If there is no later term yet, it says renewals cannot be decided.
 
 Cards sit in four columns: **Undecided**, **Continuing**, **Maintaining** and **Not continuing**.
 
@@ -63,4 +63,4 @@ A project can have one open return at a time.
 
 ## Referrals
 
-[Referrals](/core/partners/referrals) lists the leads members submitted through the Refer a partner page. Search by partner, email or referrer. Open one to see everything the referrer wrote, add **Core notes**, and click **Mark as reached out** so the team can see what is still untouched. Nothing links a referral to an application automatically. See [Refer a partner](/help/articles/refer-a-partner) for what members see.
+[Referrals](/core/partners/referrals) lists the leads members submitted through the Refer a partner page. Search by partner, email or referrer, or use **Filter** to pick a status. Open one to see everything the referrer wrote, add **Core notes**, and click **Mark as reached out** so the team can see what is still untouched. Nothing links a referral to an application automatically. See [Refer a partner](/help/articles/refer-a-partner) for what members see.

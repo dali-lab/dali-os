@@ -301,11 +301,13 @@ export function ExpenseCard({
         )}
 
         {perms.canEdit && attempted && blockers.length > 0 && (
-          <ul role="alert" aria-label="Before you submit" className="flex flex-col gap-1 rounded-lg bg-os-amber/10 px-3 py-2 text-sm text-foreground">
-            {blockers.map((b) => (
-              <li key={b}>{b}</li>
-            ))}
-          </ul>
+          <Notice tone="warning" role="alert" aria-label="Before you submit">
+            <ul className="flex flex-col gap-1">
+              {blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          </Notice>
         )}
         {actions.error && (
           <p role="alert" className="text-sm text-destructive">

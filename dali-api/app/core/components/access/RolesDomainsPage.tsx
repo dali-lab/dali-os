@@ -552,18 +552,16 @@ function MemberAccessPanel({
               <p className="text-xs text-os-muted">Lead roles from other terms</p>
               <ul className="flex flex-wrap gap-2">
                 {m.otherLeads.map((l) => (
-                  <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-well py-1 pl-3 pr-1 text-sm text-muted-foreground">
+                  <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-tag py-1 pl-3 pr-1 text-sm text-muted-foreground">
                     {domainName(l.domainId)} · {l.term}
                     {viewerIsAdmin ? (
-                    <button
-                      type="button"
+                    <IconButton
+                      size="sm"
+                      label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
+                      icon={X}
                       disabled={act.busy}
                       onClick={() => void removeLead(l.id, l.domainId, "Lead role removed", l.term)}
-                      aria-label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
-                      className="rounded-full p-1 transition-colors hover:bg-muted"
-                    >
-                      <X className="size-icon-sm" />
-                    </button>
+                    />
                     ) : (
                       <span className="w-2" />
                     )}

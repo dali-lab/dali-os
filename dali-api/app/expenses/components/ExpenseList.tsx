@@ -62,7 +62,7 @@ export function ExpenseTable({
           const line = [r.purpose, r.resubmitted && "Resubmitted"].filter(Boolean).join(", ");
           return (
             <tr key={r.id} className={LINKED_ROW_CLASS}>
-              <td className="w-full max-w-0">
+              <td className="w-full min-w-44 max-w-0">
                 <RowLink onClick={() => onOpen(r.id)} className="w-full">
                   <Tile row={r} />
                   <span className="min-w-0 flex-1">
