@@ -9,6 +9,11 @@ export const Prisma = {
 };
 
 export const prisma = {
+  applicationStatusUpdate: {
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+  },
   user: {
     findUnique: vi.fn(),
     findUniqueOrThrow: vi.fn(),

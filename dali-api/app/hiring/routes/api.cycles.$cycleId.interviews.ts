@@ -9,6 +9,7 @@ import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { blindDomainApplicationRow } from "~/hiring/lib/anonymization.server";
 import { applicationBlindLabelsForViewer } from "~/hiring/lib/blind-review.server";
 import { availabilityByInterview } from "~/hiring/lib/scheduling";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -64,10 +65,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     prisma.domainApplication.findMany({
       where: {
         selected: true,
-        application: {
-          applicationCycleId: params.cycleId,
-          statusUpdates: { none: { newStatus: "Withdrawn" } },
-        },
+        application: await inReviewWhere({ applicationCycleId: params.cycleId }),
         decisions: {
           some: { type: "InvitedToInterview", stage: "Released", interviewRoundId: roundId },
         },

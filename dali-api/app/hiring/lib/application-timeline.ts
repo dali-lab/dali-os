@@ -85,7 +85,10 @@ export function buildApplicationTimeline(input: {
   const entries: TimelineEntry[] = [];
 
   for (const [i, u] of (input.statusUpdates ?? []).entries()) {
-    const event = APPLICATION_EVENTS[u.newStatus];
+    const reopened =
+      u.newStatus === "Draft" &&
+      input.statusUpdates!.some((o) => o.newStatus === "Withdrawn" && iso(o.createdAt) < iso(u.createdAt));
+    const event = reopened ? { label: "Application reopened", tone: "unset" as const } : APPLICATION_EVENTS[u.newStatus];
     if (!event) continue;
     entries.push({
       id: `status-${i}-${u.newStatus}`,

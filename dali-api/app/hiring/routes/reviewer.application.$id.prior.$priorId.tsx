@@ -15,7 +15,7 @@ import { presignAnswers } from "~/hiring/lib/presign";
 import { applicationBlindLabel, blindApplication } from "~/hiring/lib/anonymization.server";
 import { loadBlindView } from "~/hiring/lib/blind-review.server";
 import { maskProse } from "~/hiring/lib/blind-answers";
-import { overallApplicationStatus } from "~/hiring/lib/applicant-history.server";
+import { applicationState } from "~/hiring/lib/application-pipeline-filter";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import { ApplicationViewer } from "~/hiring/components/ApplicationViewer";
@@ -96,7 +96,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     !prior ||
     prior.userId !== current.userId ||
     prior.id === current.id ||
-    overallApplicationStatus(prior.statusUpdates) === "Draft"
+    applicationState(prior.statusUpdates) === "Draft"
   ) {
     throw new Response("Not found", { status: 404 });
   }

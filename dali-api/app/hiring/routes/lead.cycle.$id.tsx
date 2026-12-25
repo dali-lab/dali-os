@@ -35,7 +35,7 @@ import { SetupTab } from "~/hiring/components/lead-cycle/SetupTab";
 import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
 import { ReviewTab, InterviewersSection } from "~/hiring/components/lead-cycle/ReviewTab";
 import { InterviewsTab } from "~/hiring/components/lead-cycle/InterviewsTab";
-import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
+import { DecisionsTab, DecisionList, hasDecisionsToRelease, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
 import { canAcceptAfterCycle } from "~/hiring/lib/post-cycle-accept";
 
 export const handle = {
@@ -187,6 +187,11 @@ export default function HiringLeadCycleDetails() {
   }
   const nextStatusLabel =
     cycleStatus === 'Draft' ? 'Open applications' : cycleStatus === 'Open' ? 'Close applications' : 'Complete cycle'
+  const releaseWaiting = hasDecisionsToRelease(
+    decisions.pendingDecisions,
+    [...(activeRound?.leadsToInterviews ? ['invites' as const] : []), ...(tab === 'decisions' ? ['outcomes' as const] : [])],
+    decisionCtx,
+  )
   const controls: PageRowControl[] = atTerminal
     ? []
     : [
@@ -194,7 +199,7 @@ export default function HiringLeadCycleDetails() {
           key: 'next-status',
           label: nextStatusLabel,
           icon: ArrowRight,
-          primary: true,
+          primary: !releaseWaiting,
           pending: statusUpdating,
           disabled: !draftChecklistMet,
           hint: draftChecklistMet ? null : 'Set the close date, get every domain ready, and add the application form first.',

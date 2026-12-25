@@ -1,4 +1,6 @@
 import { emit, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { prisma } from "~/lib/db.server";
+import { closedDomainIdsForCycle } from "~/hiring/lib/application-lock.server";
 import { cancelInterview } from "~/hiring/lib/interviews.server";
 import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
 import { deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
@@ -106,6 +108,45 @@ export async function withdrawApplication(args: {
     }).catch(() => {});
   }
   return { withdrawn: true };
+}
+
+/** Reopening starts the application over: a domain counts again once it is sent again. */
+export async function reopenApplication(args: { applicationId: string; cycleId: string; userId: string }): Promise<void> {
+  const cycle = await prisma.applicationCycle.findUniqueOrThrow({
+    where: { id: args.cycleId },
+    select: { closeDate: true },
+  });
+  const closedDomainIds = await closedDomainIdsForCycle(args.cycleId, cycle);
+  await withEventsTx(undefined, async (tx) => {
+    const withdrawal = await tx.applicationStatusUpdate.findFirst({
+      where: { applicationId: args.applicationId, newStatus: "Withdrawn" },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    await tx.applicationStatusUpdate.create({
+      data: { applicationId: args.applicationId, newStatus: "Draft", userId: args.userId },
+    });
+    await tx.domainApplication.updateMany({
+      where: {
+        applicationId: args.applicationId,
+        domainId: { notIn: [...closedDomainIds] },
+        decisions: { none: { stage: "Released" } },
+        OR: [{ closureReason: null }, { closureReason: "WithdrawnByApplicant" }],
+      },
+      data: { submittedAt: null, closureReason: null, closedAt: null },
+    });
+    if (withdrawal) {
+      // Only interviews the withdrawal itself cancelled; one the applicant cancelled before that still needs a lead.
+      await tx.interview.updateMany({
+        where: {
+          domainApplication: { applicationId: args.applicationId },
+          status: "CancelledByApplicant",
+          updatedAt: { gte: withdrawal.createdAt },
+        },
+        data: { status: "CancelledByAdmin" },
+      });
+    }
+  });
 }
 
 export async function setApplicationHiringNote(args: {

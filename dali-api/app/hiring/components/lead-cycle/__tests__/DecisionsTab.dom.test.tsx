@@ -8,7 +8,7 @@ vi.mock("~/hiring/components/ConfidentialityGate", () => ({ ConfidentialityGate:
 
 import { act } from "react";
 import { renderDom as renderBare, getButton } from "~/test-utils/render";
-import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "../DecisionsTab";
+import { DecisionsTab, DecisionList, hasDecisionsToRelease, usePendingDecisions, type DecisionListContext } from "../DecisionsTab";
 import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";
 import { createRoutesStub, MemoryRouter } from "react-router";
@@ -69,6 +69,21 @@ const withApp = (id: string, startTermId: string | null) =>
       application: { id: `app-${id}`, startTermId, user: { firstName: "Ada", lastName: "Lovelace" }, startTerm: null },
     },
   });
+
+describe("hasDecisionsToRelease", () => {
+  const invite = decision("i", { type: "InvitedToInterview", interviewRoundId: "iv1" });
+  it.each([
+    ["a final outcome", [decision("a")], ["outcomes"], {}, true],
+    ["an outcome that isn't final yet", [decision("a", { stage: "Draft" })], ["outcomes"], {}, false],
+    ["an outcome on a tab that lists invites", [decision("a")], ["invites"], { activeRoundInterviewRoundId: "iv1" }, false],
+    ["an invite to this round", [invite], ["invites"], { activeRoundInterviewRoundId: "iv1" }, true],
+    ["an invite to another round", [invite], ["invites"], { activeRoundInterviewRoundId: "iv2" }, false],
+    ["an unsigned agreement", [decision("a")], ["outcomes"], { confidentialityRequired: { versionId: "v" } }, false],
+    ["nothing pending", [], ["outcomes"], {}, false],
+  ])("with %s", (_l, pending, kinds, over, expected) => {
+    expect(hasDecisionsToRelease(pending, kinds as never, ctx(over as never))).toBe(expected);
+  });
+});
 
 function ListsWithSetter({ initial, context, termId }: { initial: PendingDecision[]; context: DecisionListContext; termId: string }) {
   const decisions = usePendingDecisions(initial);

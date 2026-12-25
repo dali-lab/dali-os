@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const prisma = vi.hoisted(() => ({
+  applicationStatusUpdate: { findMany: vi.fn() },
   domainLeadAssignment: { findMany: vi.fn() },
   applicationCycle: { findMany: vi.fn() },
   cycleDomainForm: { findMany: vi.fn() },
@@ -76,6 +77,7 @@ const run = () => loader({ request } as never) as Promise<any>;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  prisma.applicationStatusUpdate.findMany.mockResolvedValue([]);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
   vi.mocked(getUserRoles).mockResolvedValue(ROLES as never);
   vi.mocked(getCycleConfidentialityState).mockResolvedValue({} as never);

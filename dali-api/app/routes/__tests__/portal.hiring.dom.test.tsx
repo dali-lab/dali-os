@@ -119,11 +119,14 @@ describe("portal.hiring page", () => {
     const doc = render({ applicationStatus: "Withdrawn", cycleStatus: "Open" });
     const reopen = [...doc.querySelectorAll("a")].find((l) => l.textContent === "Reopen application");
     expect(reopen?.getAttribute("href")).toBe("/portal/apply/c1");
+    expect(doc.body.textContent).toContain("reopen it and submit it again before applications close");
+    expect(doc.body.textContent).not.toContain("contact the DALI team");
   });
 
   it("hides reopen once the cycle has closed", () => {
     const doc = render({ applicationStatus: "Withdrawn", cycleStatus: "UnderReview" });
     expect(doc.body.textContent).not.toContain("Reopen application");
+    expect(doc.body.textContent).toContain("contact the DALI team");
   });
 
   it("shows when it was sent and until when it can change, in Eastern time", () => {
@@ -181,8 +184,8 @@ describe("portal.hiring page", () => {
 });
 
 describe("portal.hiring per-domain withdraw", () => {
-  async function clickWithdraw(domainApplications: unknown[], label: string) {
-    h.data = { ...base, domainApplications };
+  async function clickWithdraw(domainApplications: unknown[], label: string, over: object = {}) {
+    h.data = { ...base, domainApplications, ...over };
     const host = document.createElement("div");
     document.body.appendChild(host);
     const root = createRoot(host);
@@ -211,6 +214,15 @@ describe("portal.hiring per-domain withdraw", () => {
     await clickWithdraw([da("Developer", "Pending"), da("Design", "Withdrawn")], "Withdraw from Developer");
 
     expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Withdraw your application?" }));
+  });
+
+  it.each([
+    ["Open", "Until applications close, you can reopen it and submit it again."],
+    ["UnderReview", "To undo this, contact the DALI team."],
+  ])("says how to undo withdrawing everything while the cycle is %s", async (cycleStatus, words) => {
+    await clickWithdraw([da("Developer", "Pending")], "Withdraw from Developer", { cycleStatus });
+
+    expect(h.confirm.mock.calls[0][0].description).toContain(words);
   });
 
   it("does nothing when the applicant backs out", async () => {

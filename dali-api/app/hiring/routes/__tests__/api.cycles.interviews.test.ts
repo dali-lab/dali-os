@@ -85,8 +85,9 @@ describe("GET cycle interviews", () => {
 
   it("leaves out applicants who withdrew their whole application", async () => {
     await get();
-    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].where.application.statusUpdates).toEqual({
-      none: { newStatus: "Withdrawn" },
+    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].where.application).toMatchObject({
+      statusUpdates: { some: { newStatus: "Submitted" } },
+      NOT: { statusUpdates: { some: { newStatus: "Withdrawn" } } },
     });
   });
 

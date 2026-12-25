@@ -254,7 +254,7 @@ export default function Portal() {
     const ok = await dialog.confirm({
       title: last ? "Withdraw your application?" : `Withdraw from ${da.domainName}?`,
       description: last
-        ? `${da.domainName} is the only domain left on your application, so this withdraws your whole application. To undo this, contact the DALI team.`
+        ? `${da.domainName} is the only domain left on your application, so this withdraws your whole application. ${cycleStatus === "Open" ? "Until applications close, you can reopen it and submit it again." : "To undo this, contact the DALI team."}`
         : `Your ${da.domainName} application comes out of review. Your other domains stay in review. To undo this, contact the DALI team.`,
       confirmLabel: "Withdraw",
       cancelLabel: "Keep it in review",
@@ -397,7 +397,10 @@ export default function Portal() {
               )
             }
           >
-            You withdrew your application for {cycleName}. If you change your mind, contact the DALI team.
+            You withdrew your application for {cycleName}.{" "}
+            {cycleStatus === "Open"
+              ? "If you change your mind, reopen it and submit it again before applications close."
+              : "If you change your mind, contact the DALI team."}
           </Notice>
         )}
 

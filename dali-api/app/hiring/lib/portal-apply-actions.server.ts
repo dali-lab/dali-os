@@ -3,7 +3,7 @@ import { redirect } from "react-router";
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { submitApplication } from "~/hiring/lib/application-status.server";
+import { reopenApplication, submitApplication } from "~/hiring/lib/application-status.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { notificationSlot } from "~/hiring/lib/email-variables";
 import { type ActiveCycle } from "~/hiring/lib/cycles";
@@ -654,10 +654,8 @@ export const NEW_APPLICATION_ACTIONS = {
 
 export type NewApplicationIntent = keyof typeof NEW_APPLICATION_ACTIONS;
 
-const reopen: OwnedApplicationHandler = async ({ userId, applicationId }) => {
-  await prisma.applicationStatusUpdate.create({
-    data: { applicationId, newStatus: "Draft", userId },
-  });
+const reopen: OwnedApplicationHandler = async ({ userId, applicationId, cycle }) => {
+  await reopenApplication({ applicationId, cycleId: cycle.id, userId });
   return { reopened: true };
 };
 
