@@ -797,7 +797,7 @@ function DoneStep({ data }: { data: OnboardingView }) {
           >
             <RowTile id={row.tileId} size={44} />
             <div className="flex min-w-0 grow flex-col gap-0.5">
-              <div className="text-md font-bold text-foreground">{row.title}</div>
+              <div className="text-base font-bold text-foreground">{row.title}</div>
               <div className="text-sm leading-[19px] text-muted-foreground">{row.detail}</div>
             </div>
             <Link

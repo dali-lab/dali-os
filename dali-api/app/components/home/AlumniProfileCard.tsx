@@ -50,7 +50,7 @@ export function AlumniProfileCard({ profile }: { profile: AlumniProfileState }) 
       </div>
       <div className="flex min-w-0 grow flex-col gap-0.5">
         <div className="text-sm font-bold text-os-muted">Alumni profile</div>
-        <div className="text-md font-bold text-foreground">{heading}</div>
+        <div className="text-base font-bold text-foreground">{heading}</div>
         <div className="text-sm text-muted-foreground">{line}</div>
       </div>
       <Link to="/alumni/onboarding" className={buttonClasses("primary", "md", "shrink-0")}>
