@@ -26,6 +26,10 @@ describe("email text", () => {
       expect(contrast(dark(cls, "color"), ground)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("every blue link outside the body text turns light in dark", () => {
+    for (const [tag] of html.matchAll(/<a [^>]*>/g)) if (tag.includes(`color:${C.accent}`)) expect(tag).toContain("mf-accent");
+  });
+
   it("keeps the solid blue button", () => {
     expect(contrast(C.buttonText, C.accent)).toBeGreaterThanOrEqual(4.5);
   });

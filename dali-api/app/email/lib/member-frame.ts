@@ -59,7 +59,7 @@ export function renderMemberFrame(args: MemberFrameArgs): string {
   const settingsCell =
     args.settingsLink === false
       ? ""
-      : `<td align="right" valign="middle"><a href="${settings}" style="font-family:${MEMBER_FONT};font-size:12px;line-height:18px;font-weight:700;color:${C.accent};text-decoration:none;">Notification settings</a></td>`;
+      : `<td align="right" valign="middle"><a class="mf-accent" href="${settings}" style="font-family:${MEMBER_FONT};font-size:12px;line-height:18px;font-weight:700;color:${C.accent};text-decoration:none;">Notification settings</a></td>`;
   const preheader = args.preheader
     ? `<div style="display:none;font-size:1px;color:${C.card};line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">${args.preheader}${"&zwnj;&nbsp;".repeat(30)}</div>`
     : "";
