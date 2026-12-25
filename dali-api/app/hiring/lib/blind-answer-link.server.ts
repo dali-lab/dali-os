@@ -1,32 +1,23 @@
 import { prisma } from "~/lib/db.server";
-import { hasCycleAccess } from "~/lib/roles";
 import { parseFileAnswer } from "~/forms/lib/form-answers";
 import { linkAnswer, neutralFileName } from "./blind-answers";
 import { overallApplicationStatus } from "./applicant-history.server";
-import { confidentialityCleared, getCycleConfidentialityState } from "./confidentiality";
 import { seesAllCycleDomains } from "./cycle-access.server";
 import type { Question } from "~/types";
 
 export type BlindAnswerTarget = { kind: "file"; key: string; name: string } | { kind: "link"; url: string };
 
-/** What a blind review link opens, checked again on every click with the review page's own rules. */
+/** What a blind review link opens. The route has already checked access to the current application's cycle. */
 export async function openBlindAnswer(args: {
   viewerId: string;
-  applicationId: string;
+  current: { id: string; userId: string; applicationCycleId: string };
   priorId: string | null;
   source: string;
   questionKey: string;
   index: number;
   request?: Request;
 }): Promise<BlindAnswerTarget | null> {
-  const { viewerId, applicationId, priorId, questionKey, index, request } = args;
-  const current = await prisma.application.findUnique({
-    where: { id: applicationId },
-    select: { id: true, userId: true, applicationCycleId: true },
-  });
-  if (!current || !(await hasCycleAccess(viewerId, current.applicationCycleId))) return null;
-  if (!confidentialityCleared(await getCycleConfidentialityState(viewerId, current.applicationCycleId))) return null;
-
+  const { viewerId, current, priorId, questionKey, index, request } = args;
   const application = await prisma.application.findUnique({
     where: { id: priorId ?? current.id },
     select: {

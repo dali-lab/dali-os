@@ -1,6 +1,9 @@
 import { Readable } from "node:stream";
 import type { Route } from "./+types/api.applications.$id.answer.$source.$questionKey.$index.$name";
 import { requireAuth } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
+import { hasCycleAccess } from "~/lib/roles";
+import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { attachmentDisposition, getObjectStream } from "~/lib/s3.server";
 import { openBlindAnswer } from "~/hiring/lib/blind-answer-link.server";
 
@@ -19,9 +22,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
 
+  const current = await prisma.application.findUnique({
+    where: { id: params.id },
+    select: { id: true, userId: true, applicationCycleId: true },
+  });
+  if (!current || !(await hasCycleAccess(auth.user.sub, current.applicationCycleId))) {
+    return new Response("Not found", { status: 404 });
+  }
+  const gate = await requireApiSignedOrForbidden(auth.user.sub, current.applicationCycleId);
+  if (gate) return gate;
+
   const target = await openBlindAnswer({
     viewerId: auth.user.sub,
-    applicationId: params.id,
+    current,
     priorId: new URL(request.url).searchParams.get("prior"),
     source: params.source,
     questionKey: params.questionKey,

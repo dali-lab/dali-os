@@ -16,13 +16,14 @@ vi.mock("~/lib/s3.server", async (importOriginal) => ({
 vi.mock("~/hiring/lib/confidentiality", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/hiring/lib/confidentiality")>()),
   getCycleConfidentialityState: async () => ({ status: "signed", activeVersionId: "v", exempt: false }),
-  requireApiSignedOrForbidden: async () => null,
+  requireApiSignedOrForbidden: vi.fn(async () => null),
   requirePageSignedOrRedirect: async () => null,
 }));
 
 import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { getObjectStream } from "~/lib/s3.server";
+import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { getUserRoles } from "~/lib/roles";
 import { runSearch } from "~/lib/search.server";
 import { findRegistryTool } from "~/mcp/registry";
@@ -326,6 +327,11 @@ describe("opening a file or link from blind review", () => {
     expect(res.headers.get("content-disposition")).toBe('inline; filename="File-1.pdf"');
     expect(JSON.stringify([...res.headers])).not.toMatch(IDENTITY);
     expect(await res.text()).toBe("resume");
+  });
+
+  it("opens nothing until the reviewer has signed the confidentiality agreement", async () => {
+    vi.mocked(requireApiSignedOrForbidden).mockResolvedValueOnce(Response.json({ error: "Sign first" }, { status: 403 }));
+    expect(await open()).toEqual({ error: "Sign first" });
   });
 
   it("sends the reviewer on to a link", async () => {
