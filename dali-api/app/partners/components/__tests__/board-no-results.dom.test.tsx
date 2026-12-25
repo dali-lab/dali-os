@@ -53,3 +53,11 @@ describe.each([
     expect(root.textContent).not.toMatch(/tasks/i);
   });
 });
+
+it("treats a PI no project has as nothing matching", () => {
+  const root = mount(
+    <RenewalsBoard cards={[renewal]} query="" pis={["u9"]} onClearSearch={() => {}} lastTermCode="26F" decisionTerm={{ id: "t", code: "27W" }} termOptions={[]}
+      domains={[]} coreMembers={[]} pickedTermId="t" maintenancePrices={{} as never} />,
+  );
+  expect(root.querySelector("[data-no-results]")!.textContent).toContain("No projects match");
+});

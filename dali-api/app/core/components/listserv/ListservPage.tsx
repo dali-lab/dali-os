@@ -215,8 +215,11 @@ export function ListservPage({ data }: { data: ListservData }) {
                 </p>
               </div>
               {isLead && (
-                <Button variant="primary" type="button"
-                  className="self-start" disabled={ready.length === 0}
+                <Button
+                  variant="secondary"
+                  className="self-start"
+                  disabled={ready.length === 0}
+                  disabledReason={ready.length === 0 && "No emails are ready to send"}
                   onClick={() => setMarkOpen(true)}
                 >
                   <Check className={os.actionIcon} /> Mark as sent
@@ -263,6 +266,10 @@ export function ListservPage({ data }: { data: ListservData }) {
         onClose={() => setComposer((c) => ({ ...c, open: false }))}
         onDone={(edited) => {
           setComposer({ open: false, editing: null });
+          if (!edited) {
+            setQuery("");
+            setStatus("");
+          }
           toast.success(edited ? "Submission updated" : `Submitted. ${leadName} will review it`);
         }}
       />

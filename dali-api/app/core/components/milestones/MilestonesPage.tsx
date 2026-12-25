@@ -599,6 +599,16 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
     }
     setShowChecklist(false);
   };
+  const removeChecklistItem = async (itemId: string) => {
+    const title = item.checklist.find((c) => c.id === itemId)?.title ?? "";
+    const ok = await dialog.confirm({
+      title: `Remove ${quoted(title, "this item")}?`,
+      description: "It leaves the checklist, along with who ticked it. You can't undo this.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) send({ intent: "checklist-remove", itemId });
+  };
   const removeNotes = async () => {
     if (item.notes || item.notesDoc?.length) {
       if (!(await dialog.confirm(REMOVE_NOTES_CONFIRM))) return;
@@ -723,7 +733,7 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
             }
             onAdd={(title) => send({ intent: "checklist-add", id: item.id, title })}
             onRename={(itemId, title) => send({ intent: "checklist-rename", itemId, title })}
-            onRemove={(itemId) => send({ intent: "checklist-remove", itemId })}
+            onRemove={(itemId) => void removeChecklistItem(itemId)}
             onClear={() => void clearChecklist()}
             footer={progress.length > 0 ? <ChecklistProgress projects={progress} /> : undefined}
           />

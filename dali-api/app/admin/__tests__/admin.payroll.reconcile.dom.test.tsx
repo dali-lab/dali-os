@@ -19,7 +19,7 @@ vi.mock("recharts", () => {
   return { BarChart: Pass, Bar: Pass, XAxis: Pass, YAxis: Pass, Tooltip: Pass, ResponsiveContainer: Pass, CartesianGrid: Pass };
 });
 
-import PayrollReconcile from "~/admin/routes/admin.payroll";
+import PayrollReconcile, { shouldRevalidate } from "~/admin/routes/admin.payroll";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -86,12 +86,17 @@ const LOADER_DATA = {
 let container: HTMLDivElement;
 let root: Root;
 const actionSpy = vi.fn();
+const loads = vi.fn();
 
 async function mount(data: unknown = LOADER_DATA) {
   const Stub = createRoutesStub([
     {
       path: "/admin/payroll/reconcile",
-      loader: () => data,
+      loader: () => {
+        loads();
+        return data;
+      },
+      shouldRevalidate,
       action: async ({ request }) => {
         const form = Object.fromEntries(await request.formData());
         actionSpy(form);
@@ -119,6 +124,7 @@ async function click(el: Element) {
 
 beforeEach(() => {
   actionSpy.mockReset();
+  loads.mockReset();
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} unobserve() {} });
 });
 afterEach(() => {
@@ -146,6 +152,21 @@ describe("Payroll reconcile page", () => {
     expect(tab("Discrepancies").getAttribute("href")).toContain("view=discrepancies");
     expect(text()).toContain("Pay periods");
     expect(text()).toContain("Hours by project");
+  });
+
+  it("switches views without loading the payroll again", async () => {
+    await mount();
+    await click(tab("Discrepancies"));
+    expect(tab("Discrepancies").getAttribute("aria-current")).toBe("page");
+    expect(loads).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows one empty state and no views until the term has timesheets", async () => {
+    await mount({ ...LOADER_DATA, reconciliation: null, periods: [], missingChartStrings: [] });
+    expect(tabs()).toHaveLength(0);
+    expect(text()).toContain("No timesheet data for this term yet");
+    expect(text()).toContain("26S");
+    expect([...document.querySelectorAll("button")].map((b) => b.textContent)).toContain("Upload CSV");
   });
 
   it("export links to the CSV for the current view", async () => {

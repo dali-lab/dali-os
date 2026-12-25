@@ -8,7 +8,8 @@ import { Table } from "~/components/ui/Table";
 import { PageTabRow } from "~/components/os-page";
 import { PageTitle } from "~/components/PageTitle";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { redirect, useFetcher, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { FilterBar } from "~/components/FilterBar";
 import { type TabItem } from "~/components/ui/Tabs";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
@@ -65,6 +66,10 @@ const VIEW_LABELS = {
 };
 type TabKey = keyof typeof VIEW_LABELS;
 const VIEWS = Object.keys(VIEW_LABELS) as TabKey[];
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, ["term"]);
+}
 
 export const handle = adminHandle("reconcile", (params) => tabCrumb(params, "view", VIEW_LABELS, "summary"));
 
@@ -291,19 +296,21 @@ export default function PayrollReconcile() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle hidden>Reconcile</PageTitle>
-      <PageTabRow
-        label="Reconcile views"
-        controls={[{ key: "import", label: "Import", icon: Upload, primary: true, onClick: () => setUploadOpen(true) }]}
-        tabs={[
-          view("summary", ChartColumn),
-          view("payroll-data", Table2),
-          view("projects", FolderKanban),
-          view("chart-strings", Hash),
-          view("discrepancies", TriangleAlert, { count: discrepancyCount, countTone: "warning" }),
-          view("external", Building2),
-          view("budget", Wallet),
-        ]}
-      />
+      {hasData && (
+        <PageTabRow
+          label="Reconcile views"
+          controls={[{ key: "import", label: "Import", icon: Upload, primary: true, onClick: () => setUploadOpen(true) }]}
+          tabs={[
+            view("summary", ChartColumn),
+            view("payroll-data", Table2),
+            view("projects", FolderKanban),
+            view("chart-strings", Hash),
+            view("discrepancies", TriangleAlert, { count: discrepancyCount, countTone: "warning" }),
+            view("external", Building2),
+            view("budget", Wallet),
+          ]}
+        />
+      )}
       <FilterBar
         lead={<TermPicker terms={data.terms} selected={data.selected} />}
         columns={[]}

@@ -1,6 +1,8 @@
 import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
-import { FilterBar, filterCountText } from "~/components/FilterBar";
-import { matchesRenewalQuery } from "../lib/partner-renewals";
+import { useMemo } from "react";
+import { UserRound } from "lucide-react";
+import { FilterBar, filterCountText, listFilter } from "~/components/FilterBar";
+import { matchesRenewal, NO_PI } from "../lib/partner-renewals";
 import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -166,6 +168,8 @@ export async function action({ request }: Route.ActionArgs) {
 export default function PartnersRenewals() {
   const data = useLoaderData<typeof loader>();
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [piParam, setPiParam] = useSearchParamState("pi");
+  const pis = useMemo(() => piParam.split(",").filter(Boolean), [piParam]);
   const { terms, termOptions, picked, decisionTerm, cards, domains, coreMembers, maintenancePrices } = data;
 
   return (
@@ -178,13 +182,26 @@ export default function PartnersRenewals() {
               selected={picked.id}
               includeAll={false}
               replace
-              formatLabel={(label) => `Active in ${label}`}
             />
           )
         }
-        search={{ value: query, onChange: setQuery, placeholder: "Search renewals" }}
-        columns={[]}
-        count={cards.length > 0 && filterCountText(cards.filter((c) => matchesRenewalQuery(c, query)).length, cards.length, ["project", "projects"])}
+        search={{ value: query, onChange: setQuery, placeholder: "Search projects" }}
+        columns={[
+          listFilter({
+            key: "pi",
+            label: "PI",
+            icon: UserRound,
+            values: pis,
+            options: [
+              ...[...new Map(cards.flatMap((c) => (c.piUserId ? [[c.piUserId, c.piName ?? "Unknown"] as const] : [])))]
+                .map(([value, label]) => ({ value, label }))
+                .sort((a, b) => a.label.localeCompare(b.label)),
+              { value: NO_PI, label: "No PI" },
+            ],
+            onChange: (next) => setPiParam(next.join(",")),
+          }),
+        ]}
+        count={cards.length > 0 && filterCountText(cards.filter((c) => matchesRenewal(c, query, pis)).length, cards.length, ["project", "projects"])}
       />
       {!picked || !decisionTerm ? (
         <p className="text-sm text-muted-foreground">
@@ -197,7 +214,11 @@ export default function PartnersRenewals() {
           key={picked.id}
           cards={cards}
           query={query}
-          onClearSearch={() => setQuery("")}
+          pis={pis}
+          onClearSearch={() => {
+            setQuery("");
+            setPiParam("");
+          }}
           lastTermCode={picked.code}
           decisionTerm={decisionTerm}
           termOptions={terms.filter((t) => t.sortKey >= decisionTerm.sortKey).map((t) => ({ id: t.id, code: t.code }))}

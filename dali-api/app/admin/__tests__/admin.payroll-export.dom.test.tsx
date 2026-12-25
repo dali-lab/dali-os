@@ -181,7 +181,7 @@ describe("Payroll hire setup page", () => {
 
   it("the Technigala picker lists only members not already hired and posts add-technigala", async () => {
     await mount();
-    await click(document.querySelector("button[aria-label='Add a Technigala hire']")!);
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent!.trim() === "New Technigala hire")!);
     const options = Array.from(document.querySelectorAll("ul li button")).map((b) => b.textContent);
     expect(options).toEqual(["Mary Jackson · f005"]);
     await click(Array.from(document.querySelectorAll("ul li button")).find((b) => b.textContent === "Mary Jackson · f005")!);

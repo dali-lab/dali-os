@@ -9,7 +9,7 @@ import {
   RENEWAL_COLUMN_LABELS,
   groupRenewals,
   withPendingDecision,
-  matchesRenewalQuery,
+  matchesRenewal,
   spotsHeader,
   totalSlots,
   type MaintenancePrices,
@@ -37,6 +37,7 @@ type Editing = { projectId: string; decision: RenewalColumn };
 export function RenewalsBoard({
   cards,
   query,
+  pis = [],
   onClearSearch,
   lastTermCode,
   decisionTerm,
@@ -48,6 +49,7 @@ export function RenewalsBoard({
 }: {
   cards: RenewalCardModel[];
   query: string;
+  pis?: readonly string[];
   onClearSearch: () => void;
   lastTermCode: string;
   decisionTerm: { id: string; code: string };
@@ -66,8 +68,8 @@ export function RenewalsBoard({
       ? { intent: String(fetcher.formData.get("intent") ?? ""), projectId: String(fetcher.formData.get("projectId") ?? "") }
       : null;
   const grouped = useMemo(
-    () => groupRenewals(withPendingDecision(cards, saving).filter((c) => matchesRenewalQuery(c, query))),
-    [cards, query, saving?.intent, saving?.projectId],
+    () => groupRenewals(withPendingDecision(cards, saving).filter((c) => matchesRenewal(c, query, pis))),
+    [cards, query, pis, saving?.intent, saving?.projectId],
   );
 
   const save = (v: RenewalSubmission) => {
@@ -115,7 +117,7 @@ export function RenewalsBoard({
         onDragEnd={handleDragEnd}
         emptyLabel="No projects here"
         noResults={
-          query.trim() && cards.length > 0 && RENEWAL_COLUMNS.every((c) => grouped[c].length === 0) ? (
+          cards.length > 0 && RENEWAL_COLUMNS.every((c) => grouped[c].length === 0) ? (
             <NoResults title="No projects match" onClear={onClearSearch} />
           ) : null
         }

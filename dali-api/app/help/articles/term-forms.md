@@ -12,7 +12,7 @@ Term forms is where Core runs the three forms members fill out each term: **Inte
 
 ## The overview
 
-Open [Term forms](/core/term-forms). The top of the page, **Needs Core**, lists what is waiting on you:
+Open [Term forms](/core/term-forms). The page starts on **Latest forms**, the round each form is on now. Pick a term first in the row to see how all three went that term. Under it, **Needs Core** lists what is waiting on you:
 
 - Level up requests that are neither promoted nor dismissed.
 - A form closing within 3 days with members missing.

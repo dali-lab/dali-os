@@ -87,3 +87,16 @@ describe("Milestones weeks", () => {
     expect(el.querySelector("#milestones-week")!.textContent).toMatch(/^Week 5Dec 28.* – Jan 3/);
   });
 });
+
+it("asks before removing a checklist item, since its ticks go with it", async () => {
+  const el = await open({ ...page, currentWeek: 5, selectedWeek: 5, items: [{ ...item, checklist: [{ id: "c1", title: "Book the room", done: true }] as never }] });
+  const remove = () => act(async () => el.querySelector<HTMLElement>('[aria-label="Remove Book the room"]')!.click());
+  const answer = (label: string) => act(async () => getButton(document.body, label).click());
+  await remove();
+  expect(document.body.textContent).toContain("Remove \u201cBook the room\u201d?");
+  await answer("Cancel");
+  expect(action).not.toHaveBeenCalled();
+  await remove();
+  await answer("Remove");
+  expect(action).toHaveBeenCalledWith({ intent: "checklist-remove", itemId: "c1" });
+});

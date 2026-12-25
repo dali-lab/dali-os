@@ -6,10 +6,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appliedFilters, pickFilter } from "~/components/__tests__/filter-bar-helpers";
 import { DialogProvider } from "~/components/ui/dialog";
 import { SidePanelSlotProvider } from "~/components/side-panel/slot";
+import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { ToastProvider } from "~/components/ui/toast";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/components/doc", () => ({ DocEditor: () => null }));
+vi.mock("../listserv/parts", async (original) => ({
+  ...(await original<typeof import("../listserv/parts")>()),
+  EmailBodyEditor: ({ onChange }: { onChange: (blocks: unknown[]) => void }) => (
+    <button type="button" onClick={() => onChange([{ type: "text", id: "b1", text: "Hi" }])}>
+      Write body
+    </button>
+  ),
+}));
 
 import { AnnouncementsPage, type AnnouncementItem, type AnnouncementsData } from "../AnnouncementsPage";
 import { BannersList, sortBanners } from "../banners/BannersList";
@@ -35,10 +44,14 @@ async function mount(Page: ComponentType, url = "/") {
     [
       {
         path: "*",
+        action: async () => ({ ok: true }),
         element: (
           <ToastProvider>
             <DialogProvider>
-              <Page />
+              <PageRowControlsScope>
+                <PageTabRow label="Views" tabs={[]} />
+                <Page />
+              </PageRowControlsScope>
             </DialogProvider>
           </ToastProvider>
         ),
@@ -49,6 +62,14 @@ async function mount(Page: ComponentType, url = "/") {
   await act(async () => root.render(<RouterProvider router={router} />));
 }
 const text = () => host.textContent ?? "";
+const button = (label: string) => [...document.querySelectorAll("button")].filter((b) => b.textContent === label).pop()!;
+const press = (label: string) => act(async () => button(label).click());
+const fill = (placeholder: string, value: string) =>
+  act(async () => {
+    const field = document.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 const rows = () => [...host.querySelectorAll("ul > li")].map((r) => r.textContent ?? "");
 const search = () => router.state.location.search;
 
@@ -119,6 +140,19 @@ describe("Announcements", () => {
   });
 });
 
+it("shows a new announcement by clearing the filter and search it would be hidden behind", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ count: 1 })));
+  const data = announcements();
+  await mount(() => <AnnouncementsPage data={data} />, "/?view=failed&q=demo&audience=all");
+  await press("New announcement");
+  await fill("What do people need to do?", "Fill in the form");
+  const wholeLab = [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Whole lab"))!;
+  if (wholeLab.getAttribute("aria-pressed") !== "true") await act(async () => wholeLab.click());
+  await press("Send now");
+  await press("Send");
+  await vi.waitFor(() => expect(search()).toBe("?audience=all"));
+});
+
 const submission = (id: string, status: string, over: Record<string, unknown> = {}) => ({
   id,
   status,
@@ -185,6 +219,17 @@ describe("Listserv", () => {
     expect(search()).toBe("?view=submitted");
     expect(rows()).toHaveLength(1);
     expect(text()).toContain("1 of 3 emails");
+  });
+
+  it("shows a new submission by clearing the filter and search it would be hidden behind", async () => {
+    await mount(Listserv, "/?view=sent&q=Grace");
+    expect(rows()).toHaveLength(1);
+    await press("Submit an email");
+    await fill("Include the what, when and where", "Demo day");
+    await press("Write body");
+    await press("Submit for review");
+    await vi.waitFor(() => expect(search()).toBe(""));
+    expect(rows()).toHaveLength(3);
   });
 
   const ListservAsAdmin = () => <ListservPage data={{ ...listserv, isAdmin: true, candidates: [] } as never} />;

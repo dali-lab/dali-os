@@ -10,10 +10,10 @@ const h = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
-vi.mock("~/lib/roles", () => ({ canViewStaffing: vi.fn(), canManageStaffing: vi.fn(), isCore: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ canViewStaffing: vi.fn(), canManageStaffing: vi.fn(), isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/projects/lib/term-forms-flag.server", () => ({ termFormsEnabled: vi.fn(), withQuery: vi.fn() }));
 vi.mock("~/projects/lib/term-forms.server", () => ({
-  loadTermFormsOverview: vi.fn(),
+  loadTermFormsForTerm: vi.fn(),
   loadTermFormPage: vi.fn(),
   isRosterSlot: (s: string) => s !== "level-up",
 }));
@@ -29,9 +29,9 @@ vi.mock("~/projects/components/term-forms/TermFormPage", () => ({ TermFormPage: 
 vi.mock("~/projects/components/term-forms/TermFormsOverview", () => ({ TermFormsOverview: () => null }));
 
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
-import { canManageStaffing, canViewStaffing } from "~/lib/roles";
+import { canManageStaffing, canViewStaffing, currentTerm } from "~/lib/roles";
 import { termFormsEnabled } from "~/projects/lib/term-forms-flag.server";
-import { loadTermFormPage, loadTermFormsOverview } from "~/projects/lib/term-forms.server";
+import { loadTermFormPage, loadTermFormsForTerm } from "~/projects/lib/term-forms.server";
 import { loadTermFormsNeedsCore } from "~/projects/lib/term-forms-needs-core.server";
 import { loadSlotBoard, slotBoardAction } from "~/projects/lib/slot-board-page.server";
 import { loader as overviewLoader } from "../core.term-forms";
@@ -77,7 +77,7 @@ describe("overview loader", () => {
     vi.mocked(canViewStaffing).mockResolvedValue(false);
     const res = await call(overviewLoader, url);
     expect(res.headers.get("Location")).toBe("/");
-    expect(loadTermFormsOverview).not.toHaveBeenCalled();
+    expect(loadTermFormsForTerm).not.toHaveBeenCalled();
   });
 
   it("sends Core back to the Core hub while the flag is off for them", async () => {
@@ -86,9 +86,16 @@ describe("overview loader", () => {
   });
 
   it("returns the three rows in order with Needs Core", async () => {
-    vi.mocked(loadTermFormsOverview).mockResolvedValue([row("project-bids"), row("intent-to-work"), row("level-up")] as never);
+    vi.mocked(loadTermFormsForTerm).mockResolvedValue({
+      rows: [row("project-bids"), row("intent-to-work"), row("level-up")],
+      terms: [{ id: "t27s", code: "27S" }, { id: "t27w", code: "27W" }],
+      termId: "t27w",
+    } as never);
     vi.mocked(loadTermFormsNeedsCore).mockResolvedValue({ count: 0, items: [] });
-    const data = await call(overviewLoader, url);
+    vi.mocked(currentTerm).mockResolvedValue({ id: "t27w" } as never);
+    const data = await call(overviewLoader, `${url}?term=t27w`);
+    expect(loadTermFormsForTerm).toHaveBeenCalledWith("t27w");
+    expect(data.terms).toEqual([{ id: "t27s", code: "27S", isCurrent: false }, { id: "t27w", code: "27W", isCurrent: true }]);
     expect((data.rows as { slot: string }[]).map((r) => r.slot)).toEqual(["intent-to-work", "level-up", "project-bids"]);
     expect(data.needsCore).toEqual({ count: 0, items: [] });
   });

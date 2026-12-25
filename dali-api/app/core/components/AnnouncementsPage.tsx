@@ -5,11 +5,12 @@ import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { ExternalLink, ListChecks, Info, Plus, X } from "lucide-react";
+import { ExternalLink, ListChecks, Plus, X } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import type { AnnouncementStatus } from "~/core/lib/announcements-sent.server";
 import type { StatusMeaning } from "~/lib/status-meaning";
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Drawer } from "~/components/ui/Drawer";
@@ -90,7 +91,6 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
     <div className="flex flex-col gap-5">
       <PageRowControls
         controls={[
-          { kind: "custom", key: "about", label: "About", icon: Info, render: () => <InfoTip content="Announcements reach lab members in the app, by email and Slack DM, and land in their Tasks." /> },
           { key: "new", label: "New announcement", icon: Plus, primary: true, onClick: () => setComposing(true) },
         ]}
       />
@@ -107,6 +107,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
           }),
         ]}
         count={filterCountText(data.matching, data.total, ["announcement", "announcements"])}
+        end={<InfoTip content="Announcements reach lab members in the app, by email and Slack DM, and land in their Tasks." />}
       />
 
       {items.length === 0 ? (
@@ -163,7 +164,11 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
       <Composer
         open={composing}
         onClose={() => setComposing(false)}
-        onDone={() => setComposing(false)}
+        onDone={() => {
+          setComposing(false);
+          setQuery("");
+          setStatus("");
+        }}
         data={data}
         seedFormId={seedFormId}
         seedAllMembers={searchParams.get("audience") === "all"}
@@ -173,7 +178,6 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
 }
 
 function Completion({ done, total, due, title }: { done: number; total: number; due: string | null; title: string }) {
-  const pct = total ? Math.min(100, (done / total) * 100) : 0;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex justify-between text-sm">
@@ -182,16 +186,7 @@ function Completion({ done, total, due, title }: { done: number; total: number; 
           {done}/{total}
         </span>
       </div>
-      <div
-        role="meter"
-        aria-label={`${title} completion`}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
-        className="h-1.5 overflow-hidden rounded-full bg-muted"
-      >
-        <div className="h-full rounded-full bg-os-accent" style={{ width: `${pct}%` }} />
-      </div>
+      <ProgressBar pct={total ? (done / total) * 100 : 0} label={`${title} completion`} />
     </div>
   );
 }

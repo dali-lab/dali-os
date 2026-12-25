@@ -231,7 +231,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
       <header className="flex items-center gap-3">
         <h2 className={sectionTitle}>Categories</h2>
         {canEdit && (
-          <Button className="ml-auto" onClick={() => setEditing("new")}>
+          <Button variant="secondary" size="sm" className="ml-auto" onClick={() => setEditing("new")}>
             <Plus className="size-icon-sm" />
             New category
           </Button>

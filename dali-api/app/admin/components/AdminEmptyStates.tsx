@@ -42,14 +42,14 @@ export function JobsEmpty({ filtered = false, onClear }: { filtered?: boolean; o
   );
 }
 
-export function OutboundEmpty({ filtered, filterLabel, onClear }: { filtered: boolean; filterLabel?: string; onClear?: () => void }) {
+export function OutboundEmpty({ filtered, onClear }: { filtered: boolean; onClear?: () => void }) {
   if (filtered) {
     return (
       <NoResults title="No messages match" onClear={onClear} />
     );
   }
   return (
-    <EmptyState art="paper-plane" title={`No ${filterLabel ? `${filterLabel} ` : ""}messages`}>
+    <EmptyState art="paper-plane" title="No messages yet">
       Email and Slack messages show up here once they are queued.
     </EmptyState>
   );

@@ -387,8 +387,6 @@ export default function AdminOutboundMessages() {
 
   const firstShown = (page - 1) * PAGE_SIZE + 1;
 
-  const filterLabel = statusFilter ? statusView(statusFilter).label.toLowerCase() : "";
-
   return (
     <div className="flex flex-col gap-6">
       <AdminSectionHeader
@@ -426,7 +424,13 @@ export default function AdminOutboundMessages() {
         ))}
         {messages.length === 0 && (
           <li>
-            <OutboundEmpty filtered={Boolean(q)} filterLabel={filterLabel} onClear={() => setQuery("")} />
+            <OutboundEmpty 
+              filtered={Boolean(q || statusFilter)}
+              onClear={() => {
+                setQuery("");
+                setStatus("");
+              }}
+            />
           </li>
         )}
       </ul>
