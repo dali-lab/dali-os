@@ -14,11 +14,11 @@ test.describe('education taskboard', () => {
     await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
     await expect(async () => {
       await page.goto('/education/taskboard');
-      await expect(page.getByRole('radiogroup', { name: 'Progress view' })).toBeVisible({ timeout: 3_000 });
+      await expect(page.getByRole('radiogroup', { name: 'Layout' })).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 30_000 });
     await expect(page.getByRole('radio', { name: 'Board' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'List' })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Timeline' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Progress area' })).toBeVisible();
 
     const title = `E2E education task ${Date.now()}`;
     const created = page.waitForResponse(

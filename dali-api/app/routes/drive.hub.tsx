@@ -48,7 +48,8 @@ import { NewMenu } from "~/components/drive/NewMenu";
 import { TemplatePicker, type TemplateTarget } from "~/components/drive/TemplatePicker";
 import { TrashPanel } from "~/components/drive/TrashPanel";
 import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
-import { SpacesColumn, type ActiveSpace } from "~/components/drive/spaces/SpacesColumn";
+import { SpacesColumn, type ActiveSpace, type SpacesColumnProps } from "~/components/drive/spaces/SpacesColumn";
+import { SpacesMenu } from "~/components/drive/spaces/SpacesMenu";
 import { SpaceHeader, SpaceInfoCard } from "~/components/drive/spaces/SpaceHeader";
 import { HomePanel } from "~/components/drive/spaces/HomePanel";
 import { PastPanel } from "~/components/drive/spaces/PastPanel";
@@ -757,24 +758,26 @@ export default function DriveHub() {
     </>
   );
 
+  const spacesNav: Omit<SpacesColumnProps, "data" | "className"> = {
+    active: activeSpace,
+    onHome: () => onNavigate(null, null),
+    onPast: () => onNavigate("past", null),
+    onTrash: () => setTrashOpen(true),
+    onSpace: (target) => {
+      if (target.kind === "project") onNavigate("projects", target.id);
+      else if (target.kind === "course") onNavigate("education", target.id);
+      else if (target.kind === "all-courses") onNavigate("education", null);
+      else onNavigate(target.kind === "all-projects" ? ALL_PROJECTS_SPACE_KEY : target.kind, null);
+    },
+  };
+
   return (
     <DriveHistoryContext.Provider value={history}>
       <SpacesLayoutContext.Provider value>
         {spaces ? (
-          <div className="flex w-full gap-6">
-            <SpacesColumn
-              data={spaces}
-              active={activeSpace}
-              onHome={() => onNavigate(null, null)}
-              onPast={() => onNavigate("past", null)}
-              onTrash={() => setTrashOpen(true)}
-              onSpace={(target) => {
-                if (target.kind === "project") onNavigate("projects", target.id);
-                else if (target.kind === "course") onNavigate("education", target.id);
-                else if (target.kind === "all-courses") onNavigate("education", null);
-                else onNavigate(target.kind === "all-projects" ? ALL_PROJECTS_SPACE_KEY : target.kind, null);
-              }}
-            />
+          <div className="flex w-full flex-col gap-4 lg:flex-row lg:gap-6">
+            <SpacesMenu {...spacesNav} data={spaces} />
+            <SpacesColumn {...spacesNav} data={spaces} />
             <div key={`${activeSpace.kind}:${"id" in activeSpace ? activeSpace.id : ""}`} className="os-enter-rise flex min-w-0 flex-1 flex-col gap-4">{body}</div>
           </div>
         ) : (

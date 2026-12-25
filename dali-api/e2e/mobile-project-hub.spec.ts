@@ -25,7 +25,13 @@ async function openHub(page: Page, query = '', project = PROJECT) {
 }
 
 async function pickView(page: Page, name: 'Board' | 'List' | 'Timeline') {
-  const radio = page.getByRole('radiogroup', { name: 'Progress view' }).getByRole('radio', { name, exact: true });
+  const area = page
+    .getByRole('radiogroup', { name: 'Progress area' })
+    .getByRole('radio', { name: name === 'Timeline' ? 'Plan' : 'Tasks', exact: true });
+  await hydrated(area);
+  await area.tap();
+  await expect(area).toHaveAttribute('aria-checked', 'true');
+  const radio = page.getByRole('radiogroup', { name: 'Layout' }).getByRole('radio', { name, exact: true });
   await hydrated(radio);
   await radio.tap();
   await expect(radio).toHaveAttribute('aria-checked', 'true');
@@ -64,14 +70,16 @@ test.describe('project hub on phones @mobile', () => {
     await expectTouchTarget(gear, 40, 'Settings gear');
   });
 
-  test('section tabs and the view switch are big enough to tap', async ({ page }) => {
+  test('section tabs and the area and layout switches are big enough to tap', async ({ page }) => {
     const tabs = await openHub(page);
     await expectTouchTarget(tabs.getByRole('tab', { name: 'Progress' }), 40, 'Progress tab');
-    const views = page.getByRole('radiogroup', { name: 'Progress view' });
-    await hydrated(views);
-    for (const name of ['Board', 'List', 'Timeline']) {
-      const box = (await views.getByRole('radio', { name, exact: true }).boundingBox())!;
-      expect(box.height, `${name} height`).toBeGreaterThanOrEqual(39.5);
+    for (const [group, names] of [['Progress area', ['Tasks', 'Plan']], ['Layout', ['Board', 'List']]] as const) {
+      const radios = page.getByRole('radiogroup', { name: group });
+      await hydrated(radios);
+      for (const name of names) {
+        const box = (await radios.getByRole('radio', { name, exact: true }).boundingBox())!;
+        expect(box.height, `${name} height`).toBeGreaterThanOrEqual(39.5);
+      }
     }
   });
 
@@ -134,8 +142,8 @@ test.describe('project hub on phones @mobile', () => {
     expect(clipped).toEqual([]);
     expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     const controls = page.locator('[data-timeline-controls]');
-    for (const name of ['This term', 'All epics']) {
-      await expectInViewport(page, controls.getByRole('radio', { name }), name);
+    for (const name of ['Previous term', 'Next term']) {
+      await expectInViewport(page, controls.getByRole('button', { name }), name);
     }
     await assertNoHorizontalOverflow(page, { label: 'timeline view' });
   });
