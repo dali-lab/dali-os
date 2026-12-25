@@ -187,7 +187,7 @@ export function AddPasskeyButton({ state }: { state: PasskeysState }) {
       pending={state.busy}
     >
       <Plus className="size-icon" aria-hidden />
-      Passkey
+      Add passkey
     </Button>
   );
 }

@@ -11,7 +11,7 @@ const render = (eventsByDay: Record<number, EventBlock[]>) =>
   );
 
 describe("AgendaView empty range", () => {
-  it.each([{}, { 0: [], 2: [] }])("says so when no day has an event", (events) => {
+  it.each<Record<number, EventBlock[]>>([{}, { 0: [], 2: [] }])("says so when no day has an event", (events) => {
     expect(render(events)).toContain("Nothing scheduled");
   });
 });

@@ -101,11 +101,9 @@ export function AgendaView({
 
   if (rows.length === 0) {
     return (
-      <EmptyState
-        art="week-slot"
-        title="Nothing scheduled"
-        description="Your events and meetings for the month show up here."
-      />
+      <EmptyState art="week-slot" title="Nothing scheduled">
+        Your events and meetings for the month show up here.
+      </EmptyState>
     );
   }
 

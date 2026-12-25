@@ -7,7 +7,8 @@ import type { OpportunityFeedPost, OpportunityShow } from "~/community/lib/oppor
 import type { loadOpportunitiesPage } from "~/community/lib/opportunities-feed.server";
 import { OpportunityPostCard } from "~/community/components/opportunities/OpportunityPostCard";
 import { OpportunityComposer, type ComposerKind } from "~/community/components/opportunities/OpportunityComposer";
-import { REFERRAL_STATUS_LABEL } from "~/partners/lib/referral-status";
+import { Pill } from "~/components/ui/Pill";
+import { REFERRAL_STATUS_LABEL, REFERRAL_STATUS_MEANING } from "~/partners/lib/referral-status";
 import { cn } from "~/lib/cn";
 import { fetchCursorPage } from "~/hooks/useLoadMore";
 import { useRefreshedLoadMore } from "~/hooks/useRefreshedLoadMore";
@@ -79,14 +80,14 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
           <h2 className={heading}>Your referrals</h2>
           <ul className="flex flex-col gap-2">
             {data.referrals.map((referral) => (
-              <li key={referral.id} className="flex items-baseline justify-between gap-3 text-sm">
+              <li key={referral.id} className="flex items-center justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate text-foreground">{referral.partnerName}</span>
                 {referral.status === "Project" && referral.projectId ? (
                   <Link to={`/projects/${referral.projectId}`} className="shrink-0 text-xs text-os-accent-ink hover:underline">
                     {REFERRAL_STATUS_LABEL.Project}
                   </Link>
                 ) : (
-                  <span className="shrink-0 text-xs text-muted-foreground">{REFERRAL_STATUS_LABEL[referral.status]}</span>
+                  <Pill dot={REFERRAL_STATUS_MEANING[referral.status]}>{REFERRAL_STATUS_LABEL[referral.status]}</Pill>
                 )}
               </li>
             ))}

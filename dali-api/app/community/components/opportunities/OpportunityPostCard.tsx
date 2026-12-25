@@ -110,7 +110,7 @@ function JobAttachment({ post }: { post: Post }) {
         responded ? (
           <DoneButton label="Interested" />
         ) : (
-          <Button className="shrink-0" onClick={() => setAsking(true)}>
+          <Button variant="secondary" className="shrink-0" onClick={() => setAsking(true)}>
             I'm interested
           </Button>
         )
@@ -142,7 +142,7 @@ function ChatAttachment({ post }: { post: Post }) {
         <Coffee className="size-icon-lg" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-foreground">Coffee chat · {post.topic}</p>
+        <p className="truncate font-semibold text-foreground">{["Coffee chat", post.topic].filter(Boolean).join(" · ")}</p>
         {detail.length > 0 && <p className="truncate text-xs text-muted-foreground">{detail.join(" · ")}</p>}
       </div>
       {!post.isOwn &&
@@ -150,6 +150,7 @@ function ChatAttachment({ post }: { post: Post }) {
           <DoneButton label="Offered" />
         ) : (
           <Button
+            variant="secondary"
             className="shrink-0"
             onClick={() => respond.submit({ intent: "offer-chat", postId: post.id }, { method: "post" })}
           >
@@ -160,13 +161,12 @@ function ChatAttachment({ post }: { post: Post }) {
   );
 }
 
-function PostMenu({ post }: { post: Post }) {
+/** Takes the post down for good, once the person says yes. */
+function useClosePost(post: Post) {
   const dialog = useDialog();
   const act = useFetcher();
   const closeLabel = post.kind === "Job" ? "Mark as filled" : "Mark as done";
-  if (!post.canDelete && !post.canClose) return null;
-
-  async function onMarkClosed() {
+  async function closePost() {
     const ok = await dialog.confirm({
       title: `${closeLabel}?`,
       description: "The post comes off Opportunities for everyone, and it can't be reopened.",
@@ -175,6 +175,14 @@ function PostMenu({ post }: { post: Post }) {
     });
     if (ok) act.submit({ intent: "close", postId: post.id }, { method: "post" });
   }
+  return { closeLabel, closePost, closing: act.state !== "idle" };
+}
+
+function PostMenu({ post }: { post: Post }) {
+  const dialog = useDialog();
+  const act = useFetcher();
+  const { closeLabel, closePost } = useClosePost(post);
+  if (!post.canDelete && !post.canClose) return null;
 
   async function onDelete() {
     const ok = await dialog.confirm({
@@ -189,7 +197,7 @@ function PostMenu({ post }: { post: Post }) {
   return (
     <Menu trigger={<IconButton label="More" icon={MoreHorizontal} />} align="right">
       {post.canClose && (
-        <MenuItem onSelect={() => void onMarkClosed()}>
+        <MenuItem onSelect={() => void closePost()}>
           {closeLabel}
         </MenuItem>
       )}
@@ -204,6 +212,7 @@ function PostMenu({ post }: { post: Post }) {
 
 function StillOpenPrompt({ post }: { post: Post }) {
   const act = useFetcher();
+  const { closePost, closing } = useClosePost(post);
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-os-item bg-popover px-3 py-2 text-sm text-foreground border border-border">
       <span className="mr-auto">Is this still open?</span>
@@ -214,7 +223,7 @@ function StillOpenPrompt({ post }: { post: Post }) {
       >
         Still open
       </Button>
-      <Button size="sm" variant="secondary" onClick={() => act.submit({ intent: "close", postId: post.id }, { method: "post" })}>
+      <Button size="sm" variant="secondary" pending={closing} onClick={() => void closePost()}>
         Filled
       </Button>
     </div>

@@ -95,6 +95,16 @@ describe("MembersTable", () => {
     expect(container.textContent).toContain("Showing 50 of 80");
   });
 
+  it("shows roles under the name on a phone, where the roles column is hidden", async () => {
+    const lead = { ...member(1), coreTitles: ["Director"], domainRoles: [{ domainName: "Design", level: "3" }] } satisfies MemberRow;
+    await mount(table({ rows: [lead, member(2)], resetKey: "a" }));
+    const [name, roles] = bodyRows()[0].querySelectorAll("td");
+    expect(name.querySelector(".md\\:hidden")!.textContent).toBe("DirectorDesign");
+    expect(roles.textContent).toBe("DirectorDesign");
+    expect(roles.className).toContain("max-md:hidden");
+    expect(bodyRows()[1].querySelector("td .md\\:hidden")).toBeNull();
+  });
+
   it("links each member's name to their profile and keeps the actions menu from navigating", async () => {
     const Stub = createRoutesStub([
       { path: "/", Component: table({ rows: many(2), resetKey: "a" }) },

@@ -54,7 +54,6 @@ import type { PanelRequest } from "~/components/meeting/attendance/types";
 import { turnOffSelfCheckInLine } from "~/components/meeting/attendance/attendance-copy";
 import { expandOccurrences, noteForOccurrence, ownsGoogleEvent, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
-import { Tooltip } from "~/components/ui/floating";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { ensureOccurrenceRoster, seedMeetingRoster } from "~/calendar/lib/meeting-roster.server";
@@ -714,7 +713,7 @@ function Fact({ label, children, note }: { label: string; children: ReactNode; n
 export default function CalendarMeetingPage() {
   const tz = useUserTimeZone();
   const d = useLoaderData<typeof loader>();
-  const { pageTitle, sectionTitle } = useOsChrome();
+  const { pageTitle, sectionTitle, panel } = useOsChrome();
   const when = d.selectedAtIso ? formatDateTime(d.selectedAtIso, tz) : "Time not set";
   const att = useMeetingAttendance(d.panel);
   const [scanning, setScanning] = useState(true);
@@ -886,28 +885,19 @@ export default function CalendarMeetingPage() {
             )
           )}
           {d.canSetProject && !d.projectId && (
-            <button type="button" onClick={() => setProjectOpen(true)} className={actionBtnClass}>
+            <Button variant="secondary" onClick={() => setProjectOpen(true)}>
               <Plus className="size-icon" /> Add a project
-            </button>
+            </Button>
           )}
-          {d.canInvite &&
-            (d.editLockedReason ? (
-              <Tooltip content={d.editLockedReason}>
-                <span className="inline-flex">
-                  <button type="button" disabled className={actionBtnClass}>
-                    <Pencil className="size-icon" /> Edit event
-                  </button>
-                </span>
-              </Tooltip>
-            ) : (
-              <button type="button" onClick={() => setEditing(true)} className={actionBtnClass}>
-                <Pencil className="size-icon" /> Edit event
-              </button>
-            ))}
+          {d.canInvite && (
+            <Button variant="secondary" disabledReason={d.editLockedReason} onClick={() => setEditing(true)}>
+              <Pencil className="size-icon" /> Edit event
+            </Button>
+          )}
         </div>
       </header>
 
-      <div className="-mt-4 rounded-os-card bg-muted/40 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={cn(panel, "-mt-4 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4")}>
         <Fact label="When" note={<GoogleUpdatedLine updated={d.googleSync?.updated ?? null} />}>
           {d.prevOccurrence && (
             <IconLink

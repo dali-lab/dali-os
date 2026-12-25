@@ -639,8 +639,8 @@ export function LinkEditor(props: LinkEditorProps) {
             <SaveBar className="mt-auto" dirty={changes > 0} saving={saving} error={saveError} onDiscard={discard} />
           </>
         ) : (
-          <div className="sticky bottom-0 -mx-4 mt-auto flex min-h-[56px] items-center gap-2 border-t border-border bg-card px-4 py-2">
-            <Link to={BOOKING_LINKS_PATH} className={cn(buttonClasses("ghost"), "ml-auto")}>
+          <div className="flex items-center justify-end gap-2 pb-6">
+            <Link to={BOOKING_LINKS_PATH} className={buttonClasses("ghost")}>
               Cancel
             </Link>
             <Button type="submit" pending={saving}>

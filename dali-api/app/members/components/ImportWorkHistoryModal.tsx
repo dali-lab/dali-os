@@ -1,3 +1,4 @@
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { Notice } from "~/components/ui/Notice";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useFetcher, useRevalidator } from "react-router";
@@ -81,16 +82,7 @@ function ReadingState({ file }: { file: { name: string; size: number } }) {
           {file.name}, {fileSizeLabel(file.size)}
         </p>
       </div>
-      <div
-        role="progressbar"
-        aria-label="Reading jobs"
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="h-1.5 w-56 overflow-hidden rounded-full bg-muted"
-      >
-        <div className="h-full bg-os-accent transition-[width] duration-slide" style={{ width: `${percent}%` }} />
-      </div>
+      <ProgressBar pct={percent} label="Reading jobs" className="w-56" />
       {elapsed > READING_LONG_WAIT_MS ? (
         <p className="text-sm text-muted-foreground">Longer resumes take a little more time.</p>
       ) : null}

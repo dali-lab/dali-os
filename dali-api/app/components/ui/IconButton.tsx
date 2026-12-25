@@ -32,13 +32,32 @@ const tip = ({ label, tooltip, shortcut }: Pick<Look, "label" | "tooltip" | "sho
 type IconButtonProps = Look & {
   /** The action is running: a spinner takes the icon's place. */
   pending?: boolean;
+  /** Why it can't be used right now. It turns grey but stays reachable, and says so on hover, focus and tap. */
+  disabledReason?: string | null | false;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "children">;
 
 /** An icon-only button, with its name as the tooltip. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, tooltip, icon: Icon, size, tone, className, iconClassName, type = "button", tooltipSide = "bottom", shortcut, pending = false, disabled, ...rest },
+  { label, tooltip, icon: Icon, size, tone, className, iconClassName, type = "button", tooltipSide = "bottom", shortcut, pending = false, disabled, disabledReason, ...rest },
   ref,
 ) {
+  if (disabledReason && !pending) {
+    return (
+      <Tooltip content={disabledReason} placement={tooltipSide} variant="rich" openOnTap>
+        <button
+          {...rest}
+          ref={ref}
+          type={type}
+          aria-label={label}
+          aria-disabled="true"
+          className={iconButtonClass(size, cn("opacity-50", className), tone)}
+          onClick={(e) => e.preventDefault()}
+        >
+          <Icon className={cn("size-icon", iconClassName)} aria-hidden />
+        </button>
+      </Tooltip>
+    );
+  }
   return (
     <Tooltip content={tip({ label, tooltip, shortcut })} placement={tooltipSide}>
       <button

@@ -119,7 +119,7 @@ export function GallerySearch({
   const posts = items.filter((i) => i.kind === "post");
 
   return (
-    <div role="search" className="relative min-w-[200px] max-w-md flex-1">
+    <div role="search" className="relative min-w-[200px] flex-1 sm:max-w-[280px]">
       <SearchInput
         ref={inputRef}
         value={value}

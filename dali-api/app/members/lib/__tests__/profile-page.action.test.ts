@@ -222,7 +222,7 @@ describe("Community map pin", () => {
 describe("unique-constraint failures", () => {
   it("names a taken handle", async () => {
     db.user.update.mockRejectedValue({ code: "P2002", meta: { target: ["handle"] } });
-    expect(await run(profile({ handle: "ada" }))).toEqual({ error: "That handle is already taken — pick another." });
+    expect(await run(profile({ handle: "ada" }))).toEqual({ error: "That handle is already taken. Pick another." });
   });
 
   it("names a taken handle when the pg adapter reports only the constraint index", async () => {
@@ -230,13 +230,13 @@ describe("unique-constraint failures", () => {
       code: "P2002",
       meta: { modelName: "User", driverAdapterError: { cause: { constraint: { index: "User_handle_key" } } } },
     });
-    expect(await run(profile({ handle: "ada" }))).toEqual({ error: "That handle is already taken — pick another." });
+    expect(await run(profile({ handle: "ada" }))).toEqual({ error: "That handle is already taken. Pick another." });
   });
 
   it("treats other unique violations as a NetID duplicate", async () => {
     db.user.update.mockRejectedValue({ code: "P2002", meta: { target: "User_netId_key" } });
     expect(await run(profile({ netId: "f00ada" }))).toEqual({
-      error: "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+      error: "That NetID is already on another account. Contact ops to merge or correct the duplicate.",
     });
   });
 

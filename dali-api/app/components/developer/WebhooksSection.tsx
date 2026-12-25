@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Webhook } from "lucide-react";
+import { Plus, Webhook } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { SettingsIconTile, SettingsSection, settingsList } from "~/components/settings/SettingsSection";
@@ -90,7 +90,8 @@ export function WebhooksSection({
       description="DALI OS calls your URL when something happens, like a task moving or a form getting a response. You only hear about things you can see."
       action={
         <div className="flex flex-wrap items-center gap-4">
-          <Button onClick={() => setCreating(true)} disabled={atLimit}>
+          <Button variant="secondary" onClick={() => setCreating(true)} disabled={atLimit}>
+            <Plus className="size-icon" aria-hidden />
             Add webhook
           </Button>
           <Link to={DEVELOPER_DOCS.webhooks} className="text-sm text-os-accent-ink hover:text-os-accent-hover">

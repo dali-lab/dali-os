@@ -50,8 +50,19 @@ afterEach(() => {
 });
 
 describe("WorkingHoursCard day edits", () => {
+  it("says which days are on, and where each window is worked", async () => {
+    const box = (d: string) => container.querySelector<HTMLInputElement>(`input[aria-label='${d} enabled']`)!;
+    expect(box("Tue").checked).toBe(true);
+    expect(box("Sun").checked).toBe(false);
+    const place = container.querySelector("[aria-label='Tue segment 1 place']")!;
+    const remote = place.querySelector<HTMLElement>("[aria-label='Remote']")!;
+    await act(async () => remote.click());
+    expect(submit).toHaveBeenCalledOnce();
+    expect(JSON.parse(submit.mock.calls[0][0].segments)).toEqual([{ ...seg, location: "Remote" }]);
+  });
+
   it("saves only the day that changed", async () => {
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = container.querySelector<HTMLInputElement>("input[aria-label='Tue enabled']")!;
     await act(async () => tuesday.click());
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(
@@ -67,7 +78,7 @@ describe("WorkingHoursCard while the week is being seeded", () => {
     fd.set("intent", "seed-working-hours");
     fetcherState = { state: "submitting", formData: fd };
     await act(async () => root.render(createElement(WorkingHoursCard, { workingHours: week, hasPersisted: true })));
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = container.querySelector<HTMLInputElement>("input[aria-label='Tue enabled']")!;
     expect(tuesday.disabled).toBe(true);
     await act(async () => tuesday.click());
     expect(submit).not.toHaveBeenCalled();
@@ -76,7 +87,7 @@ describe("WorkingHoursCard while the week is being seeded", () => {
   it("edits again once the seed has landed", async () => {
     fetcherState = { state: "idle" };
     await act(async () => root.render(createElement(WorkingHoursCard, { workingHours: week, hasPersisted: true })));
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = container.querySelector<HTMLInputElement>("input[aria-label='Tue enabled']")!;
     expect(tuesday.disabled).toBe(false);
   });
 });

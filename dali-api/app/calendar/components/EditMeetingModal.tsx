@@ -536,26 +536,28 @@ export function EditMeetingModal({
                 ariaLabel="Date"
                 className="min-w-[130px]"
               />
-              <TimeField
-                value={startTime}
-                onChange={(v) => setStartTime(v)}
-                ariaLabel="Start time"
-                className="w-[110px]"
-              />
-              <span className="text-xs text-muted-foreground">–</span>
-              <TimeField
-                value={endTime}
-                onChange={(v) => setEndTime(v)}
-                ariaLabel="End time"
-                className="w-[110px]"
-              />
+              <span className="flex items-center gap-2">
+                <TimeField
+                  value={startTime}
+                  onChange={(v) => setStartTime(v)}
+                  ariaLabel="Start time"
+                  className="w-[110px]"
+                />
+                <span className="text-xs text-muted-foreground">–</span>
+                <TimeField
+                  value={endTime}
+                  onChange={(v) => setEndTime(v)}
+                  ariaLabel="End time"
+                  className="w-[110px]"
+                />
+              </span>
             </div>
             {!timeValid && (
               <p className="mt-1 text-xs text-destructive">End must be after start.</p>
             )}
             {recurrenceRule && (
               <p className="mt-1.5 text-xs text-muted-foreground">
-                This event repeats — changes apply to the whole series.
+                This event repeats. Changes apply to the whole series.
               </p>
             )}
             {rescheduled && ctx.notes && (

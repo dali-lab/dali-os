@@ -193,7 +193,6 @@ export function useMeetingAttendance(data: AttendancePanelData, { now = () => ne
               title: `Mark ${first} absent?`,
               description: `${first} already checked in. Their check-in stays in the history either way.`,
               confirmLabel: "Mark absent",
-              tone: "destructive",
             });
             if (!ok) return;
           }

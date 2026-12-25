@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -119,7 +119,8 @@ export function ApiKeysSection({
       description={description}
       action={
         <div className="flex flex-wrap items-center gap-4">
-          <Button onClick={() => setCreating(true)} disabled={atLimit}>
+          <Button variant="secondary" onClick={() => setCreating(true)} disabled={atLimit}>
+            <Plus className="size-icon" aria-hidden />
             Create key
           </Button>
           <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent-ink hover:text-os-accent-hover">

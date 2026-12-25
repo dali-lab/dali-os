@@ -129,7 +129,7 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
             const { Icon } = m;
             return (
               <li key={a.key} className="flex flex-col items-center gap-1.5">
-                <Tooltip content={`${a.title} — ${a.description}`} variant="rich">
+                <Tooltip content={`${a.title}: ${a.description}`} variant="rich">
                   <span
                     aria-hidden
                     className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}

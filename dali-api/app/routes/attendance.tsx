@@ -1,3 +1,5 @@
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar } from "~/components/FilterBar";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
@@ -337,6 +339,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
     optionalUserIds: event.attendees.filter((a) => a.optional).map((a) => a.userId),
   });
   const closedAbsent = event.selfCheckIn ? sections.absent.filter((r) => r.source === "System") : [];
+  const { panel } = useOsChrome();
   const otherAbsent = sections.absent.filter((r) => !closedAbsent.includes(r));
   const notMarked = sections.notMarked.filter((r) => !pendingIds.has(r.userId));
   const invited = [...sections.here, ...sections.absent, ...notMarked, ...sections.optional].filter(
@@ -351,7 +354,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
   ].filter(Boolean);
 
   return (
-    <li className="rounded-os-card bg-muted/40 overflow-hidden">
+    <li className={cn(panel, "overflow-hidden")}>
       <div className="flex items-stretch hover:bg-muted/30 transition-colors">
         <button
           type="button"
