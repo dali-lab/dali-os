@@ -1,4 +1,5 @@
 import { SectionHeading } from "~/components/SectionHeading";
+import { Card } from "~/components/ui/Card";
 import { Notice } from "~/components/ui/Notice";
 import { Check, OctagonAlert } from "lucide-react";
 import { fmtUsd } from "./format";
@@ -34,8 +35,9 @@ export function InfraSummaryCard({
   const { Icon, tone } = LEVEL[card.level];
   const total = combinedCost(card);
   return (
-    <section aria-label="Infrastructure" className="flex flex-col gap-3 rounded-os-card bg-card p-5 border border-border">
+    <section aria-label="Infrastructure" className="flex flex-col gap-2">
       <SectionHeading title="Infrastructure" link={{ label: "View", to: `/projects/${projectId}/infrastructure` }} />
+      <Card className="flex flex-col gap-3 p-4">
       <p className="flex items-center gap-2 text-sm">
         <Icon className={`size-icon ${tone}`} aria-hidden />
         <span className="font-semibold text-foreground">{card.headline}</span>
@@ -54,6 +56,7 @@ export function InfraSummaryCard({
           {card.access.text}
         </p>
       )}
+      </Card>
     </section>
   );
 }

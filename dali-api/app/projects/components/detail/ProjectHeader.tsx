@@ -6,13 +6,14 @@ import { DomainChips } from "~/components/DomainChips";
 import { HeroClusterLabel } from "~/components/os-page";
 import { cn } from "~/lib/cn";
 import { PANE_BLEED_TOP_CLASS } from "~/components/shell/pane-gutter";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, SmilePlus } from "lucide-react";
 import { CoverTile, cardColorHex, coverGround, parseCover } from "~/components/cover/CoverPattern";
 import { GeneratedArt } from "~/components/cover/GeneratedArt";
 import { ProjectCoverModal } from "~/projects/components/ProjectCoverModal";
 import { ProjectImageBanner } from "~/projects/components/ProjectImageBanner";
 import { ProjectIcon } from "~/components/ProjectIcon";
-import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { ProjectIconDialog, ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { maintenanceLabel } from "~/partners/lib/partner-renewals";
 import { type LoaderData } from "~/projects/components/detail/types";
 
@@ -98,6 +99,7 @@ export function ProjectHeader({
   // the Settings tab, the one place that edits project scope.
   const [editingName, setEditingName] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [iconOpen, setIconOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.name);
 
   function startRename() {
@@ -182,22 +184,21 @@ export function ProjectHeader({
   // so the hero never swaps into a differently-shaped editor. A viewer who
   // can't edit gets the same three elements, read-only.
   const nameColor = band ? "text-os-on-band" : "text-foreground";
-  const nameFont = band ? "text-3xl font-semibold tracking-[-0.02em]" : "text-2xl font-bold";
+  const nameFont = "text-2xl font-bold";
   const nameClasses = cn(nameFont, nameColor);
   const titleCluster = (
     <>
       {/* Real project icon at the title's own size — the design prints the
           emoji inline with the heading. The picker renders the same glyph and
           opens on click, so read and edit look identical until you click. */}
-      {canEdit ? (
+      {canEdit && (project.iconEmoji || !band) ? (
         <ProjectIconPicker
           iconEmoji={project.iconEmoji}
-          tone={band ? "band" : "default"}
           editing
           onChange={(v) => saveHeader({ iconEmoji: v })}
         />
       ) : (
-        <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
+        (project.iconEmoji || !band) && <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
       )}
       {canEdit && editingName ? (
         <TextInput
@@ -252,16 +253,16 @@ export function ProjectHeader({
   if (band) {
     const subtitle = [partnerNames.join(", "), project.terms.map((t) => t.code).join(", ")]
       .filter(Boolean)
-      .join(" · ");
+      .join(", ");
     const roles = project.domains.length > 0 ? project.domains : project.derivedDomains;
     const parsed = parseCover(project.imageUrl);
     return (
       <header
         data-testid="project-band"
         style={parsed ? { backgroundColor: cardColorHex(parsed.card) } : undefined}
-        className={cn("@container flex min-h-[176px] gap-6 bg-os-band p-6 text-os-on-band", PANE_BLEED_TOP_CLASS)}
+        className={cn("@container flex gap-6 bg-os-band px-5 py-5 text-os-on-band sm:px-10 lg:px-16", PANE_BLEED_TOP_CLASS)}
       >
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2.5">{titleCluster}</div>
             {subtitle && <p className="text-sm text-os-on-band-meta">{subtitle}</p>}
@@ -276,31 +277,20 @@ export function ProjectHeader({
               </span>
             ))}
             {people.length > 0 && (
-              <div className="ml-2 flex items-center gap-1 md:gap-0 md:-space-x-1.5">
+              <div className="flex items-center gap-1.5">
                 {people.map((p) => (
                   <Avatar
                     key={p.userId}
                     name={p.name}
                     photoUrl={p.photoUrl}
                     size="compact"
-                    className="ring-2 ring-os-band"
                   />
                 ))}
               </div>
             )}
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => setCoverOpen(true)}
-                className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band @2xl:hidden touch:h-[40px]"
-              >
-                <ImagePlus className="size-icon" aria-hidden />
-                Change cover
-              </button>
-            )}
           </div>
         </div>
-        <div className="group relative hidden h-[128px] w-[342px] shrink-0 overflow-hidden rounded-xl @2xl:block">
+        <div className="relative hidden h-[104px] w-[278px] shrink-0 overflow-hidden rounded-xl @2xl:block">
           {parsed ? (
             <div className="h-full w-full" style={{ backgroundColor: coverGround(project.imageUrl!) }}>
               <CoverTile url={project.imageUrl!} />
@@ -310,17 +300,28 @@ export function ProjectHeader({
           ) : (
             <GeneratedArt />
           )}
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => setCoverOpen(true)}
-              className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-os-band-line bg-os-band-chip px-2.5 py-1.5 text-xs font-medium text-os-on-band opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:min-h-[40px] touch:opacity-100"
-            >
-              <ImagePlus className="size-icon" aria-hidden />
-              Change cover
-            </button>
-          )}
         </div>
+        {canEdit && (
+          <PageBarMenuItems
+            items={[
+              {
+                group: "contents",
+                key: "icon",
+                label: project.iconEmoji ? "Change icon" : "Add icon",
+                icon: SmilePlus,
+                onSelect: () => setIconOpen(true),
+              },
+              { group: "contents", key: "cover", label: "Change cover", icon: ImagePlus, onSelect: () => setCoverOpen(true) },
+            ]}
+          />
+        )}
+        {iconOpen && (
+          <ProjectIconDialog
+            iconEmoji={project.iconEmoji}
+            onChange={(v) => saveHeader({ iconEmoji: v })}
+            onClose={() => setIconOpen(false)}
+          />
+        )}
         {coverOpen && (
           <ProjectCoverModal
             projectId={project.id}
