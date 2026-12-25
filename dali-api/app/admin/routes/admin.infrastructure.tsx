@@ -11,7 +11,6 @@ import { ConsoleFigures } from "~/components/infra/ConsoleFigures";
 import { NeedsYou } from "~/components/infra/NeedsYou";
 import { ProjectsTable } from "~/components/infra/ProjectsTable";
 import { useInfraAction } from "~/components/infra/useInfraAction";
-import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -84,17 +83,14 @@ function ConfigWarnings({ warnings }: { warnings: Data["warnings"] }) {
 
 export default function AdminInfrastructure() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
   const { run, busy } = useInfraAction();
   const checked = relativeAgo(data.lastSweep, new Date(data.now));
 
   return (
     <div className="flex max-w-6xl flex-col gap-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className={pageTitle}>Infrastructure</h1>
-          <p className="mt-1 text-sm text-os-grey">{checked ? `Checked ${checked}` : "Not checked yet"}</p>
-        </div>
+      <h1 className="sr-only">Infrastructure</h1>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-os-grey">{checked ? `Checked ${checked}` : "Not checked yet"}</p>
         <Button
           variant="secondary"
           disabled={busy}
