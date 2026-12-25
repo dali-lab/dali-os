@@ -122,12 +122,12 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
   const chrome = useOsChrome();
   const { me, userId, photoPreviewUrl, notifications } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
-  const profileForm = useFormDirty(me);
   const savingProfile =
     navigation.state !== "idle" &&
     navigation.formMethod?.toLowerCase() === "post" &&
     navigation.formData?.get("intent") !== "notifications";
   const error = actionData && "error" in actionData ? actionData.error : null;
+  const profileForm = useFormDirty({ saving: savingProfile, failed: error !== null });
   const errorField = actionData && "field" in actionData ? actionData.field : null;
   const saved = actionData && "ok" in actionData ? actionData : null;
   const toast = useToast();

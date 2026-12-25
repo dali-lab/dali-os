@@ -296,7 +296,7 @@ export default function AdminConsoleActivity() {
 
       {entries.length === 0 ? (
         <div className={panel}>
-          <ActivityEmpty anyFilter={Boolean(anyFilter)} onClear={clearAll} />
+          <ActivityEmpty anyFilter={Boolean(anyFilter)} onClear={() => { clearAll(); setPerson(""); }} />
         </div>
       ) : (
         <div className="flex flex-col gap-6">

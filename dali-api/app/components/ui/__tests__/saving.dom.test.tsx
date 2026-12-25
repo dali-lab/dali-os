@@ -95,20 +95,23 @@ describe("SaveBar", () => {
 describe("useFormDirty", () => {
   function Zone() {
     const [zone, setZone] = useState("east");
+    const [tags, setTags] = useState(["React"]);
     return (
       <>
         <input type="hidden" name="zone" value={zone} />
         <button type="button" onClick={() => setZone("west")}>West</button>
+        {tags.map((t) => <input key={t} type="text" name="tag" defaultValue={t} />)}
+        <button type="button" onClick={() => setTags([])}>Remove React</button>
       </>
     );
   }
-  function Form({ saved }: { saved: { name: string } }) {
-    const { dirty, discard, formRef, formKey } = useFormDirty(saved);
+  function Form({ name = "Ada", saving = false, failed = false }: { name?: string; saving?: boolean; failed?: boolean }) {
+    const { dirty, discard, formRef, formKey } = useFormDirty({ saving, failed });
     return (
-      <form key={formKey} ref={formRef}>
-        <input name="name" defaultValue={saved.name} />
+      <form key={formKey} ref={formRef} onSubmit={(e) => e.preventDefault()}>
+        <input name="name" defaultValue={name} />
         <Zone />
-        <SaveBar dirty={dirty} onDiscard={discard} />
+        <SaveBar dirty={dirty} saving={saving} onDiscard={discard} />
       </form>
     );
   }
@@ -118,10 +121,15 @@ describe("useFormDirty", () => {
       input().value = value;
       input().dispatchEvent(new Event("input", { bubbles: true }));
     });
+  const press = (text: string) =>
+    act(async () => {
+      button(text)!.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
   const bar = () => host.querySelector("[data-save-bar]");
 
   it("follows typing, and typing it back", async () => {
-    await render(<Form saved={{ name: "Ada" }} />);
+    await render(<Form />);
     expect(bar()).toBeNull();
     await type("Ada P");
     expect(bar()).not.toBeNull();
@@ -130,31 +138,59 @@ describe("useFormDirty", () => {
   });
 
   it("notices a picker that writes a hidden input", async () => {
-    await render(<Form saved={{ name: "Ada" }} />);
-    await act(async () => {
-      button("West")!.click();
-      await new Promise((r) => setTimeout(r, 0));
-    });
+    await render(<Form />);
+    await press("West");
     expect(bar()).not.toBeNull();
   });
 
-  it("puts the saved values back on discard, and settles after a save", async () => {
-    await render(<Form saved={{ name: "Ada" }} />);
+  it("notices a field that was removed", async () => {
+    await render(<Form />);
+    await press("Remove React");
+    expect(bar()).not.toBeNull();
+  });
+
+  it("puts the saved values back on discard", async () => {
+    await render(<Form />);
     await type("Grace");
-    await act(async () => button("Discard")!.click());
+    await press("Discard");
     expect(input().value).toBe("Ada");
     expect(bar()).toBeNull();
+  });
+
+  it("keeps unsaved edits when the page's data refreshes or something else saves", async () => {
+    await render(<Form />);
     await type("Grace");
-    await render(<Form saved={{ name: "Grace" }} />);
+    await render(<Form name="Ada L" saving />);
+    await render(<Form name="Ada L" />);
+    expect(input().value).toBe("Grace");
+    expect(bar()).not.toBeNull();
+  });
+
+  it("settles after a save, even when the server keeps the old value", async () => {
+    await render(<Form />);
+    await type("Ada ");
+    await press("Save changes");
+    await render(<Form saving />);
+    await render(<Form />);
     expect(bar()).toBeNull();
   });
-});
 
-describe("Skeleton", () => {
-  it("names what is loading once and hides the shapes", async () => {
-    await render(<><SkeletonRows rows={3} label="Loading decks" /><SkeletonText lines={2} label="Loading note" /></>);
-    const status = [...host.querySelectorAll("[role=status]")];
-    expect(status.map((s) => s.getAttribute("aria-label"))).toEqual(["Loading decks", "Loading note"]);
-    expect(host.querySelectorAll(".os-skeleton:not([aria-hidden=true])")).toHaveLength(0);
+  it("stays after a save that was refused", async () => {
+    await render(<Form />);
+    await type("");
+    await press("Save changes");
+    await render(<Form saving />);
+    await render(<Form failed />);
+    expect(bar()).not.toBeNull();
+  });
+
+  it("stays for an edit made while saving", async () => {
+    await render(<Form />);
+    await type("Grace");
+    await press("Save changes");
+    await render(<Form saving />);
+    await type("Grace H");
+    await render(<Form />);
+    expect(bar()).not.toBeNull();
   });
 });

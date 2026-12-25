@@ -316,7 +316,7 @@ function FormError({ error }: { error: string | null }) {
 
 function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoPreviewUrl">) {
   const { fetcher, error, busy } = useSettingsFetcher("Profile saved");
-  const form = useFormDirty(me);
+  const form = useFormDirty({ saving: busy, failed: error !== null });
   const { fieldLabel } = useOsChrome();
   return (
     <Section title="Profile">
@@ -352,7 +352,7 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
 
 function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) {
   const { fetcher, error, busy } = useSettingsFetcher("Organization saved");
-  const form = useFormDirty(org);
+  const form = useFormDirty({ saving: busy, failed: error !== null });
   return (
     <Section title={org.name}>
       <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">

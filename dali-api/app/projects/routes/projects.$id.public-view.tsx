@@ -3,7 +3,7 @@ import { SaveBar } from "~/components/ui/SaveBar";
 import { PageTitle } from "~/components/PageTitle";
 import { useRef, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
@@ -323,7 +323,9 @@ export default function ProjectPublicView() {
   } = data;
   const navigation = useNavigation();
   const saving = navigation.state !== "idle";
-  const cardForm = useFormDirty(s);
+  const actionData = useActionData<typeof action>();
+  const error = actionData && "error" in actionData ? actionData.error : null;
+  const cardForm = useFormDirty({ saving, failed: error !== null });
   const dialog = useDialog();
 
   // Seed the three default sections when nothing's been written yet — they're
