@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { buttonClasses } from "~/components/ui/Button";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { anonymous, futureSlots, link, member, officeHoursLink } from "./fixtures";
 import { buttons, click, flush, mount, paste, typeInto, unmount } from "./dom-utils";
@@ -118,6 +119,7 @@ describe("members-only links", () => {
     await flush();
     expect(el.textContent).toContain("This link is for DALI members");
     expect(buttons(el, "Sign in")[0].getAttribute("href")).toBe(signIn);
+    expect(buttons(el, "Sign in")[0].className).toBe(buttonClasses("primary", "md", "mt-6 w-fit"));
     expect(api.fetchSlots).not.toHaveBeenCalled();
   });
 

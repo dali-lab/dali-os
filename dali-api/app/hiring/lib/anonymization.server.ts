@@ -137,6 +137,28 @@ export function blindApplication(
   application.userId = "";
 }
 
+/** Blind a domain application in a list: pseudonym, no user id, and none of the answers or notes the row was loaded with. */
+export function blindDomainApplicationRow<
+  T extends { application: { userId?: string; user: { firstName?: unknown; lastName?: unknown } } },
+>(row: T, label: string): T {
+  const { application } = row;
+  const user = blindUser(application.user, label);
+  return {
+    ...row,
+    ...emptied(row, ["answers", "continuedInterestAnswers", "interviewPrepNote"]),
+    application: {
+      ...application,
+      ...emptied(application, ["answers", "hiringNote"]),
+      ...("userId" in application ? { userId: "" } : {}),
+      user: "id" in user ? { ...user, id: "" } : user,
+    },
+  };
+}
+
+function emptied(row: object, keys: string[]): Record<string, null> {
+  return Object.fromEntries(keys.filter((k) => k in row).map((k) => [k, null]));
+}
+
 async function blindLabelsFor(
   cycleId: string,
   loadTargets: () => Promise<BlindTarget[]>,

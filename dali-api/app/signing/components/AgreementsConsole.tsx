@@ -6,6 +6,7 @@ import { TermPicker } from "~/components/TermPicker";
 import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreementsButton";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill, StatusTag } from "~/components/ui/Pill";
+import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
@@ -167,37 +168,36 @@ export function AgreementsConsole() {
           {agreements.length === 0 ? (
             <EmptyState art="page-seal" title="No agreements yet">Create one in the Drive.</EmptyState>
           ) : (
-            <ul className="space-y-2">
+            <div className={ROWS_CLASS}>
               {agreements.map((a) => (
-                <li key={a.id}>
-                  <Link
-                    to={driveHref(a.id)}
-                    className={buttonClasses("secondary", "md", "justify-between")}
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium text-foreground truncate group-hover:text-os-accent-ink transition-colors">
-                        {a.name}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1">
-                        <Tooltip
-                          content={AUDIENCE_OPTIONS.find((o) => o.value === a.audience)?.label ?? a.audience}
-                          variant="rich"
-                        >
-                          <span><Pill>{AUDIENCE_SHORT[a.audience] ?? a.audience}</Pill></span>
-                        </Tooltip>
-                        <Pill>{CADENCE_SHORT[a.cadence] ?? a.cadence}</Pill>
-                        <Pill>{SCOPE_SHORT[a.gateScope] ?? a.gateScope}</Pill>
-                        {a.draftPending && <StatusTag word="Changes not published" />}
-                        {!a.needsActivation && a.bindings.some((b) => b.isCurrent) && (
-                          <StatusTag word="Issued" />
-                        )}
-                      </div>
+                <Link
+                  key={a.id}
+                  to={driveHref(a.id)}
+                  className={cn("group flex items-center justify-between gap-4", ROW_CLASS)}
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground truncate group-hover:text-os-accent-ink transition-colors">
+                      {a.name}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <Tooltip
+                        content={AUDIENCE_OPTIONS.find((o) => o.value === a.audience)?.label ?? a.audience}
+                        variant="rich"
+                      >
+                        <span><Pill>{AUDIENCE_SHORT[a.audience] ?? a.audience}</Pill></span>
+                      </Tooltip>
+                      <Pill>{CADENCE_SHORT[a.cadence] ?? a.cadence}</Pill>
+                      <Pill>{SCOPE_SHORT[a.gateScope] ?? a.gateScope}</Pill>
+                      {a.draftPending && <StatusTag word="Changes not published" />}
+                      {!a.needsActivation && a.bindings.some((b) => b.isCurrent) && (
+                        <StatusTag word="Issued" />
+                      )}
                     </div>
-                    <ChevronRight className="size-icon text-os-muted group-hover:text-os-accent-ink transition-colors shrink-0" />
-                  </Link>
-                </li>
+                  </div>
+                  <ChevronRight className="size-icon text-os-muted group-hover:text-os-accent-ink transition-colors shrink-0" />
+                </Link>
               ))}
-            </ul>
+            </div>
           )}
         </section>
       </div>

@@ -11,7 +11,7 @@ vi.mock("~/lib/db.server");
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router")>()),
   useLoaderData: () => loaderData.current,
-  useSubmit: () => vi.fn(),
+  useFetcher: () => ({ submit: vi.fn(), data: undefined, state: "idle" }),
   useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
 }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }));

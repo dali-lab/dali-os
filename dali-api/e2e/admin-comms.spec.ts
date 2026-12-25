@@ -174,7 +174,7 @@ test.describe.serial('Feature flags', () => {
     // Targeted at one person: another Core member (the admin) still has no tab.
     await page.goto('/core/communications');
     await expect(page.getByRole('heading', { name: 'Communications' })).toBeVisible();
-    await expect(coreSidebarTab(page, 'Intent to Work')).toBeVisible();
+    await expect(coreSidebarTab(page, 'Intent to work')).toBeVisible();
     await expect(termFormsTab(page)).toHaveCount(0);
   });
 
@@ -194,7 +194,7 @@ test.describe.serial('Feature flags', () => {
     await expect(async () => {
       await core.page.goto('/core/communications');
       await expect(core.page.getByRole('heading', { name: 'Communications' })).toBeVisible({ timeout: 2000 });
-      await expect(coreSidebarTab(core.page, 'Intent to Work')).toBeVisible({ timeout: 2000 });
+      await expect(coreSidebarTab(core.page, 'Intent to work')).toBeVisible({ timeout: 2000 });
       await expect(termFormsTab(core.page)).toHaveCount(0, { timeout: 2000 });
     }).toPass({ timeout: 60_000 });
   });

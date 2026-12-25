@@ -452,7 +452,7 @@ function WaitlistRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-4 border-t border-border bg-card px-6 py-4 first:border-t-0 transition-colors hover:bg-os-card-hover",
+        "flex flex-wrap items-center gap-4 border-t border-border bg-card px-6 py-4 sm:flex-nowrap first:border-t-0 transition-colors hover:bg-os-card-hover",
         isDragging && "relative z-10 opacity-80 shadow-lg",
       )}
     >
@@ -484,7 +484,7 @@ function WaitlistRow({
         {error && <div className="mt-1 text-sm text-destructive">{error}</div>}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
         <Tooltip content="Runs the full release: member promotion, account setup, and the acceptance email, even if the cycle is closed.">
           <Button onClick={onAccept} disabled={busy}>
             <Check className="size-icon" aria-hidden />

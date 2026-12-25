@@ -630,7 +630,7 @@ describe("reviewer.application.$id action — save-review audit", () => {
   });
 
   it("logs the score and recommendation change against the review", async () => {
-    await save({ scores: { craft: 8 }, overallRecommendation: "Hire" });
+    expect(await save({ scores: { craft: 8 }, overallRecommendation: "Hire" })).toEqual({ saved: true });
 
     expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, expect.objectContaining({
       type: "hiring.review.updated",
@@ -651,9 +651,9 @@ describe("reviewer.application.$id action — save-review audit", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it("logs nothing when the reviewer has no review row to update", async () => {
+  it("logs nothing, and says nothing was saved, when the reviewer has no review row to update", async () => {
     mockPrisma.applicationReview.findFirst = vi.fn().mockResolvedValue(null);
-    await save({ scores: { craft: 8 }, overallRecommendation: "Hire" });
+    expect(await save({ scores: { craft: 8 }, overallRecommendation: "Hire" })).toEqual({ saved: false });
     expect(emit).not.toHaveBeenCalled();
   });
 });

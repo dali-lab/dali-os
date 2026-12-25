@@ -5,6 +5,7 @@ import { prisma, Prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { createDomainApplication, updateDomainApplication } from "~/hiring/lib/domain-application-write.server";
 import type { Question } from "~/types";
+import type { BlindView } from "~/hiring/lib/blind-review.server";
 import { presignAnswers } from "~/hiring/lib/presign";
 import { answersForQuestions } from "~/hiring/lib/form-version-answers";
 
@@ -235,11 +236,15 @@ export type ContinuedInterestView = {
  * A DA's continued interest form and answers for the reviewer-side viewers
  * (file answers presigned), or null when the DA isn't a reused application.
  */
-export async function loadContinuedInterestView(da: {
-  continuedFromId: string | null;
-  continuedInterestFormVersionId: string | null;
-  continuedInterestAnswers: unknown;
-}): Promise<ContinuedInterestView | null> {
+export async function loadContinuedInterestView(
+  da: {
+    id: string;
+    continuedFromId: string | null;
+    continuedInterestFormVersionId: string | null;
+    continuedInterestAnswers: unknown;
+  },
+  blind: BlindView | null = null,
+): Promise<ContinuedInterestView | null> {
   if (!da.continuedFromId) return null;
   const [source, version] = await Promise.all([
     prisma.domainApplication.findUnique({
@@ -254,8 +259,15 @@ export async function loadContinuedInterestView(da: {
       : null,
   ]);
   const questions = (version?.questions as unknown as Question[]) ?? [];
+  const fromCycleName = source?.application.applicationCycle.name ?? "an earlier cycle";
+  if (blind) {
+    return {
+      fromCycleName,
+      ...blind.answers({ domainApplicationId: da.id, continuedInterest: true }, questions, da.continuedInterestAnswers),
+    };
+  }
   return {
-    fromCycleName: source?.application.applicationCycle.name ?? "an earlier cycle",
+    fromCycleName,
     questions,
     answers: await presignAnswers(
       questions,

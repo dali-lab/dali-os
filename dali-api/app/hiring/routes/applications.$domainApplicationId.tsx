@@ -51,6 +51,8 @@ import { ApplicationEventsPanel } from "~/hiring/components/ApplicationEventsPan
 import { listPriorApplications } from "~/hiring/lib/prior-applications.server";
 import { PriorApplicationsPanel } from "~/hiring/components/PriorApplicationsPanel";
 import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
+import { loadBlindView } from "~/hiring/lib/blind-review.server";
+import { maskProse } from "~/hiring/lib/blind-answers";
 import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEmailPanel } from "~/hiring/components/ApplicantEmailPanel";
 import type { Question, RubricCriterion } from "~/types";
@@ -168,6 +170,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // title, prior-applications outcomes, email engagement).
   const blindLabel = await domainApplicationBlindLabel({ cycleId, domainApplicationId: da.id });
   const blinded = blindLabel != null;
+  const blind =
+    blinded && !hasLeadAccess && !leadSeesAllDomains
+      ? await loadBlindView({ applicantUserId: da.application.user.id, applicationId: da.application.id })
+      : null;
   if (blindLabel) da.application.user = blindUser(da.application.user, blindLabel);
 
   // After the access + confidentiality gates — this submission lands in the
@@ -180,15 +186,27 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 
   // Presign file answers so the viewer renders download links, not S3 keys.
-  const generalQuestions =
+  const askedGeneral =
     (da.application.applicationFormVersion?.questions as unknown as Question[]) ?? [];
   // Per-domain challenge questions from the bound Drive Form.
-  const challengeQuestions =
+  const askedChallenge =
     (da.challengeFormVersion?.questions as unknown as Question[]) ?? [];
-  const [generalAnswers, domainAnswers] = await Promise.all([
-    presignAnswers(generalQuestions, da.application.answers as Record<string, string>),
-    presignAnswers(challengeQuestions, da.answers as Record<string, string>),
-  ]);
+  const [{ questions: generalQuestions, answers: generalAnswers }, { questions: challengeQuestions, answers: domainAnswers }] =
+    blind
+      ? [
+          blind.answers("general", askedGeneral, da.application.answers),
+          blind.answers({ domainApplicationId: da.id }, askedChallenge, da.answers),
+        ]
+      : [
+          {
+            questions: askedGeneral,
+            answers: await presignAnswers(askedGeneral, da.application.answers as Record<string, string>),
+          },
+          {
+            questions: askedChallenge,
+            answers: await presignAnswers(askedChallenge, da.answers as Record<string, string>),
+          },
+        ];
 
   // Question labels for the viewer (general + this domain's challenge).
   const questionLabels: Record<string, string> = {};
@@ -508,7 +526,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     answers: generalAnswers,
     generalChallengeVersion: da.application.applicationFormVersion
       ? {
-          questions: da.application.applicationFormVersion.questions,
+          questions: generalQuestions,
           description: ensureBlocks(
             safeParseJsonString(da.application.applicationFormVersion.intro),
           ),
@@ -527,7 +545,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             }
           : null,
         domain: da.domain,
-        continuedInterest: await loadContinuedInterestView(da),
+        continuedInterest: await loadContinuedInterestView(da, blind),
       },
     ],
   };
@@ -545,13 +563,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const hiringEventEngagement = await getHiringEventEngagement(da.application.user.id);
 
+  const prose = <T,>(value: T): T => (blind ? maskProse(value, blind.mask) : value);
+
   return {
     applicantName:
       [da.application.user.firstName, da.application.user.lastName]
         .filter(Boolean)
         .join(" ")
         .trim() || "Applicant",
-    educationEngagement,
+    educationEngagement: prose(educationEngagement),
     hiringEventEngagement,
     priorApplications,
     emailEngagement,
@@ -569,17 +589,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     application,
     applicationId: da.application.id,
     questionLabels,
-    referenceLabels: await applicationReferenceLabels(application),
+    referenceLabels: prose(await applicationReferenceLabels(application)),
     criterionLabels,
-    reviews,
-    interviews,
+    reviews: prose(reviews),
+    interviews: prose(interviews),
     // Each Interviews round gets its own section, with its own notes.
     interviewRounds: groupByInterviewRound(timeline, interviews).map(({ roundId, label }) => ({ roundId, label })),
     domainApplicationId: da.id,
-    hiringNote: da.application.hiringNote,
+    hiringNote: prose(da.application.hiringNote),
     canEditHiringNote: canEditHiringNote(roles, isCoreCycle),
     lateBy,
-    timeline: statusTimeline,
+    timeline: prose(statusTimeline),
     interviewPrepNote: canSeeDelibs ? da.interviewPrepNote : null,
     canSeePreReleaseDecisions,
     canMoveStage,

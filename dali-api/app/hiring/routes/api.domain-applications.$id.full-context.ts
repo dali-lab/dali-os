@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.domain-applications.$id.full-context";
 import { requireAuth } from "~/lib/auth";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { formAnswerRows } from "~/forms/lib/answer-rows.server";
-import { presignAnswerRows } from "~/hiring/lib/presign";
+import { ownAddressRows, presignAnswerRows } from "~/hiring/lib/presign";
 import type { Question } from "~/types";
 import {
   applicationContextAccess,
@@ -23,16 +23,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const gate = await requireApiSignedOrForbidden(auth.user.sub, da.application.applicationCycleId);
   if (gate) return gate;
 
-  const [context, generalRows, challengeRows] = await Promise.all([
-    buildApplicationContext(da, access.canSeeLeadsOnly),
-    formAnswerRows(
-      (da.application.applicationFormVersion?.questions as unknown as Question[] | undefined) ?? [],
-      (da.application.answers as Record<string, unknown> | null) ?? {},
-    ).then(presignAnswerRows),
-    formAnswerRows(
-      (da.challengeFormVersion?.questions as unknown as Question[] | undefined) ?? [],
-      (da.answers as Record<string, unknown> | null) ?? {},
-    ).then(presignAnswerRows),
+  const context = await buildApplicationContext(da, access.canSeeLeadsOnly);
+  const rowsFor = async (questions: Question[], answers: unknown) => {
+    const rows = await formAnswerRows(questions, (answers as Record<string, unknown> | null) ?? {});
+    return context.blinded ? ownAddressRows(rows) : presignAnswerRows(rows);
+  };
+  const [generalRows, challengeRows] = await Promise.all([
+    rowsFor(context.application.generalQuestions, context.application.answers),
+    rowsFor(context.domainApplication.challengeQuestions, context.domainApplication.answers),
   ]);
 
   return Response.json({

@@ -1217,7 +1217,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_application",
-  "description": "Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. Requires cycle access and a signed confidentiality agreement.",
+  "description": "Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. During blind review a reviewer gets no identifying answers, and uploads and links come as DALI OS addresses. Requires cycle access and a signed confidentiality agreement.",
   "inputSchema": {
     "type": "object",
     "properties": {

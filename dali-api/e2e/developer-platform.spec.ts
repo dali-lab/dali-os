@@ -123,7 +123,7 @@ test.describe('Service accounts', () => {
   }) => {
     await loginAs({ daliEmail: ADMIN });
     await page.goto('/admin/accounts/service-accounts');
-    await page.getByRole('button', { name: 'New service account' }).click();
+    await page.getByRole('button', { name: 'New service account' }).first().click();
     const form = page.getByRole('dialog');
     await form.getByLabel('Name').fill('E2E website');
     await form.getByLabel('What it does').fill('Reads the public projection');

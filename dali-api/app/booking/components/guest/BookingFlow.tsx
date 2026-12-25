@@ -16,7 +16,7 @@ import { errorMessage } from "./messages";
 import { useAvailability } from "./useAvailability";
 import { NoTimes } from "./Unavailable";
 import { cn } from "~/lib/cn";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Notice } from "~/components/ui/Notice";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Z } from "~/components/ui/z";
@@ -35,7 +35,7 @@ function MembersOnlyGate({ hostName, signInHref, viewer }: { hostName: string; s
         }
       />
       {viewer.signedIn ? null : (
-        <a href={signInHref} className={`${guestLink} mt-6 w-fit`}>
+        <a href={signInHref} className={buttonClasses("primary", "md", "mt-6 w-fit")}>
           Sign in
         </a>
       )}

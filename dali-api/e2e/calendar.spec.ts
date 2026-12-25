@@ -95,7 +95,8 @@ test.describe('meeting with a guest and a room', () => {
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     expect(await book('5:00 PM', '6:00 PM')).toBe(201);
     await expect(page.getByText(`Booked ${ROOM.name}.`)).toBeVisible();

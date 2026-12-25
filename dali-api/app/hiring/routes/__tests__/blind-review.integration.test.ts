@@ -1,0 +1,355 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Readable } from "node:stream";
+
+const session = vi.hoisted(() => ({ userId: "" }));
+vi.mock("~/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/auth")>()),
+  requireAuth: async () => ({ ok: true, user: { sub: session.userId, type: "dali", email: "me@example.edu" } }),
+}));
+vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: async () => null }));
+vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
+vi.mock("~/lib/s3.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/s3.server")>()),
+  getDownloadUrl: async (key: string) => `https://files.example/${key}`,
+  getObjectStream: vi.fn(async () => Readable.from([Buffer.from("resume")])),
+}));
+vi.mock("~/hiring/lib/confidentiality", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/hiring/lib/confidentiality")>()),
+  getCycleConfidentialityState: async () => ({ status: "signed", activeVersionId: "v", exempt: false }),
+  requireApiSignedOrForbidden: vi.fn(async () => null),
+  requirePageSignedOrRedirect: async () => null,
+}));
+
+import { prisma } from "~/lib/db.server";
+import { recordRouteVisit } from "~/lib/user-pages.server";
+import { getObjectStream } from "~/lib/s3.server";
+import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
+import { getUserRoles } from "~/lib/roles";
+import { runSearch } from "~/lib/search.server";
+import { findRegistryTool } from "~/mcp/registry";
+import { getMyWorkData } from "~/hiring/lib/my-work.server";
+import { loader as reviewPage, meta as reviewMeta } from "~/hiring/routes/reviewer.application.$id";
+import { loader as priorPage } from "~/hiring/routes/reviewer.application.$id.prior.$priorId";
+import { loader as detailPage } from "~/hiring/routes/applications.$domainApplicationId";
+import { loader as fullContext } from "~/hiring/routes/api.domain-applications.$id.full-context";
+import { loader as reviewsApi } from "~/hiring/routes/api.domain-applications.$id.reviews";
+import { loader as decisionsApi } from "~/hiring/routes/api.domain-applications.$id.decisions";
+import { loader as interviewsApi } from "~/hiring/routes/api.cycles.$cycleId.interviews";
+import { loader as answerLink } from "~/hiring/routes/api.applications.$id.answer.$source.$questionKey.$index.$name";
+
+const GENERAL = [
+  { key: "name", type: "text", required: true, data: { label: "First and Last Name" } },
+  { key: "netid", type: "text", required: true, data: { label: "Dartmouth Net ID" } },
+  { key: "email", type: "email", required: true, data: { label: "Email" } },
+  { key: "year", type: "select", required: true, data: { label: "Graduation Year", options: ["2031", "2032"] } },
+  { key: "why", type: "textarea", required: true, data: { label: "Why DALI?" } },
+  { key: "resume", type: "file", required: true, data: { label: "Resume" } },
+  { key: "linkedin", type: "text", required: false, data: { label: "LinkedIn" } },
+];
+const CHALLENGE = [
+  { key: "repo", type: "github_url", required: true, data: { label: "Repository" } },
+  { key: "approach", type: "textarea", required: true, data: { label: "Your approach" } },
+];
+const RESUME_KEY = "uploads/zmuda-owner/Quillon_Zmuda_Resume.pdf";
+const generalAnswers = {
+  name: "Quillon Zmuda",
+  netid: "f00qz77",
+  email: "quillon.zmuda.31@example.edu",
+  year: "2031",
+  why: "I'm Quillon and I want to build things. Write to me at quillon@zmuda.example.",
+  resume: RESUME_KEY,
+  linkedin: "linkedin.com/in/quillonz",
+};
+const challengeAnswers = {
+  repo: "https://github.com/quillonz/challenge",
+  approach: "Quillon Zmuda here: I started with the data model.",
+};
+const IDENTITY = /quillon|zmuda|f00qz77/i;
+
+let ids: {
+  applicantId: string;
+  reviewerId: string;
+  adminId: string;
+  outsiderId: string;
+  cycleId: string;
+  applicationId: string;
+  daId: string;
+  otherDaId: string;
+  priorId: string;
+  priorDaId: string;
+};
+
+async function member(firstName: string, lastName: string, n: number) {
+  const user = await prisma.user.create({ data: { firstName, lastName, daliEmail: `staff${n}@example.edu` } });
+  await prisma.dALIMember.create({ data: { userId: user.id } });
+  return user;
+}
+
+async function formVersion(createdById: string, id: string, questions: object[]) {
+  await prisma.page.create({
+    data: { id, workspaceType: "Lab", title: "Application form", kind: "Form", createdById },
+  });
+  await prisma.form.create({ data: { id, name: "Application form", createdById } });
+  return prisma.formVersion.create({ data: { formId: id, versionNumber: 1, createdById, questions } });
+}
+
+beforeEach(async () => {
+  vi.mocked(recordRouteVisit).mockClear();
+  const reviewer = await member("Rhea", "Viewer", 1);
+  const admin = await member("Adair", "Min", 2);
+  const outsider = await member("Otto", "Sider", 3);
+  await prisma.adminMembership.create({ data: { userId: admin.id } });
+  const applicant = await prisma.user.create({
+    data: {
+      firstName: "Quillon",
+      lastName: "Zmuda",
+      netId: "f00qz77",
+      dartmouthEmail: "quillon.zmuda.31@example.edu",
+      githubUsername: "quillonz",
+      classYear: 2031,
+      photoUrl: "uploads/quillon.png",
+    },
+  });
+  const eng = await prisma.domain.create({ data: { name: "Engineering", code: "eng", displayName: "Engineering" } });
+  const design = await prisma.domain.create({ data: { name: "Design", code: "des", displayName: "Design" } });
+  const general = await formVersion(admin.id, "general-form", GENERAL);
+  const challenge = await formVersion(admin.id, "challenge-form", CHALLENGE);
+
+  const apply = async (name: string, status: "UnderReview" | "Completed", domainIds: string[]) => {
+    const cycle = await prisma.applicationCycle.create({
+      data: {
+        name,
+        anonymizeReview: true,
+        statusUpdates: { create: { newStatus: status, userId: admin.id } },
+      },
+    });
+    const application = await prisma.application.create({
+      data: {
+        userId: applicant.id,
+        applicationCycleId: cycle.id,
+        applicationFormVersionId: general.id,
+        answers: generalAnswers,
+        hiringNote: "Quillon asked for a late start",
+        statusUpdates: { create: { newStatus: "Submitted", userId: applicant.id } },
+      },
+    });
+    const das = [];
+    for (const domainId of domainIds) {
+      das.push(
+        await prisma.domainApplication.create({
+          data: {
+            applicationId: application.id,
+            domainId,
+            challengeFormVersionId: challenge.id,
+            answers: challengeAnswers,
+            submittedAt: new Date("2026-10-01T12:00:00Z"),
+          },
+        }),
+      );
+    }
+    return { cycle, application, das };
+  };
+  const prior = await apply("Spring hiring", "Completed", [eng.id]);
+  const now = await apply("Fall hiring", "UnderReview", [eng.id, design.id]);
+
+  const mine = await prisma.cycleReviewer.create({
+    data: { userId: reviewer.id, applicationCycleId: now.cycle.id, domainId: eng.id },
+  });
+  const theirs = await prisma.cycleReviewer.create({
+    data: { userId: admin.id, applicationCycleId: now.cycle.id, domainId: eng.id },
+  });
+  await prisma.applicationReview.create({
+    data: { cycleReviewerId: mine.id, domainApplicationId: now.das[0].id },
+  });
+  await prisma.applicationReview.create({
+    data: {
+      cycleReviewerId: theirs.id,
+      domainApplicationId: now.das[0].id,
+      feedback: "Quillon writes clearly",
+      submittedAt: new Date("2026-10-05T12:00:00Z"),
+      submittedById: admin.id,
+    },
+  });
+  await prisma.decision.create({
+    data: {
+      domainApplicationId: now.das[0].id,
+      type: "Waitlisted",
+      stage: "Released",
+      madeById: admin.id,
+      notes: "Hold for Zmuda's reply",
+    },
+  });
+  await prisma.interview.create({
+    data: {
+      domainApplicationId: now.das[0].id,
+      applicationCycleId: now.cycle.id,
+      startTime: new Date("2026-11-01T14:00:00Z"),
+      endTime: new Date("2026-11-01T14:30:00Z"),
+    },
+  });
+  ids = {
+    applicantId: applicant.id,
+    reviewerId: reviewer.id,
+    adminId: admin.id,
+    outsiderId: outsider.id,
+    cycleId: now.cycle.id,
+    applicationId: now.application.id,
+    daId: now.das[0].id,
+    otherDaId: now.das[1].id,
+    priorId: prior.application.id,
+    priorDaId: prior.das[0].id,
+  };
+  session.userId = reviewer.id;
+});
+
+type Loader = (args: never) => Promise<unknown>;
+const getApplication = (userId: string): Promise<any> =>
+  findRegistryTool("get_application")!.run(
+    { user: { id: userId }, scopes: ["mcp:read"], request: new Request("http://localhost/mcp") } as never,
+    { domainApplicationId: ids.daId },
+  );
+async function load(loader: unknown, params: Record<string, string>, query = ""): Promise<any> {
+  const res = await (loader as Loader)({
+    request: new Request(`http://localhost/x${query}`),
+    params,
+    context: {},
+  } as never);
+  return res instanceof Response && res.headers.get("content-type")?.includes("json") ? res.json() : res;
+}
+
+function expectNoIdentity(payload: unknown) {
+  const sent = JSON.stringify(payload);
+  expect(sent).not.toBeUndefined();
+  expect(sent).not.toMatch(IDENTITY);
+  expect(sent).not.toContain(ids.applicantId);
+}
+
+describe("what a blind reviewer is sent", () => {
+  it("has no identity on the review page, its title or the reviewer's recents", async () => {
+    const data = await load(reviewPage, { id: ids.applicationId });
+    expectNoIdentity(data);
+    expect(data.application.answers).toMatchObject({
+      name: "Hidden in blind review",
+      netid: "Hidden in blind review",
+      email: "Hidden in blind review",
+      year: "Hidden in blind review",
+      linkedin: "Hidden in blind review",
+    });
+    expect(data.application.answers.why).toMatch(/^I'm •{7} and I want to build things\./);
+    expect(data.application.answers.resume).toMatch(/\/answer\/general\/resume\/0\/File-1\.pdf$/);
+    expect(data.application.domainApplications).toHaveLength(1);
+    expect(data.application.domainApplications[0].answers.repo).toMatch(/\/repo\/0\/GitHub-link$/);
+    expect(data.application.domainApplications[0].answers.approach).toContain("I started with the data model.");
+    expectNoIdentity(reviewMeta({ data } as never));
+    expectNoIdentity(vi.mocked(recordRouteVisit).mock.calls.map((c) => c.slice(0, 3)));
+  });
+
+  it("has no identity on the applicant's earlier application", async () => {
+    const data = await load(priorPage, { id: ids.applicationId, priorId: ids.priorId });
+    expectNoIdentity(data);
+    expect(data.application.answers.resume).toMatch(new RegExp(`File-1\\.pdf\\?prior=${ids.priorId}$`));
+  });
+
+  it("has no identity on the application page, including other people's reviews and notes", async () => {
+    const data = await load(detailPage, { domainApplicationId: ids.daId });
+    expectNoIdentity(data);
+    expect(data.reviews[0].feedback).toBe("••••••• writes clearly");
+    expect(data.hiringNote).toBe("••••••• asked for a late start");
+  });
+
+  it("has no identity in the panel, review, decision and interview APIs", async () => {
+    const context = await load(fullContext, { id: ids.daId });
+    expectNoIdentity(context);
+    const reviews = await load(reviewsApi, { id: ids.daId });
+    expectNoIdentity(reviews);
+    expect(JSON.stringify(reviews)).toContain("writes clearly");
+    const decisions = await load(decisionsApi, { id: ids.daId });
+    expectNoIdentity(decisions);
+    expect(decisions[0].notes).toBe("Hold for •••••'s reply");
+    const interviews = await load(interviewsApi, { cycleId: ids.cycleId });
+    expect(interviews.interviews).toHaveLength(1);
+    expectNoIdentity(interviews);
+  });
+
+  it("has no identity in the review queue", async () => {
+    const work = await getMyWorkData(ids.reviewerId, new Request("http://localhost/hiring"));
+    expect(work.reviews?.myReviews).toHaveLength(1);
+    expectNoIdentity(work);
+  });
+
+  it("has no identity from the get_application tool", async () => {
+    const result = await getApplication(ids.reviewerId);
+    expectNoIdentity(result);
+    expect(result.application.answers.resume).toMatch(/^https?:\/\/.+File-1\.pdf$/);
+  });
+
+  it("does not find the application by the applicant's name", async () => {
+    const find = async (userId: string) =>
+      (await runSearch({ userId, roles: await getUserRoles(userId), q: "Quillon" })).filter((r) => r.type === "application");
+    expect(await find(ids.reviewerId)).toEqual([]);
+    expect(await find(ids.adminId)).not.toEqual([]);
+  });
+});
+
+describe("people who are not reviewing blind", () => {
+  it("still sends a lead every answer, file and note", async () => {
+    session.userId = ids.adminId;
+    const data = await load(detailPage, { domainApplicationId: ids.daId });
+    expect(data.application.answers.name).toBe("Quillon Zmuda");
+    expect(data.application.answers.resume).toContain("Quillon_Zmuda_Resume.pdf");
+    expect(data.application.domainApplications[0].answers.repo).toBe(challengeAnswers.repo);
+    expect(data.reviews.map((r: { feedback: string }) => r.feedback)).toContain("Quillon writes clearly");
+    const tool = await getApplication(ids.adminId);
+    expect(tool.application.answers).toEqual(generalAnswers);
+  });
+
+  it("sends a reviewer everything when the cycle isn't blind", async () => {
+    await prisma.applicationCycle.update({ where: { id: ids.cycleId }, data: { anonymizeReview: false } });
+    const data = await load(reviewPage, { id: ids.applicationId });
+    expect(data.application.user.firstName).toBe("Quillon");
+    expect(data.application.answers.name).toBe("Quillon Zmuda");
+    expect(data.application.domainApplications[0].answers).toEqual(challengeAnswers);
+  });
+});
+
+describe("opening a file or link from blind review", () => {
+  const open = (over: Record<string, string> = {}, query = "") =>
+    load(
+      answerLink,
+      { id: ids.applicationId, source: "general", questionKey: "resume", index: "0", name: "File-1.pdf", ...over },
+      query,
+    ) as Promise<Response>;
+
+  it("streams the file under a neutral name", async () => {
+    const res = await open();
+    expect(res.status).toBe(200);
+    expect(vi.mocked(getObjectStream)).toHaveBeenCalledWith(RESUME_KEY);
+    expect(res.headers.get("content-disposition")).toBe('inline; filename="File-1.pdf"');
+    expect(JSON.stringify([...res.headers])).not.toMatch(IDENTITY);
+    expect(await res.text()).toBe("resume");
+  });
+
+  it("opens nothing until the reviewer has signed the confidentiality agreement", async () => {
+    vi.mocked(requireApiSignedOrForbidden).mockResolvedValueOnce(Response.json({ error: "Sign first" }, { status: 403 }));
+    expect(await open()).toEqual({ error: "Sign first" });
+  });
+
+  it("sends the reviewer on to a link", async () => {
+    const res = await open({ source: `domain~${ids.daId}`, questionKey: "repo" });
+    expect([res.status, res.headers.get("location")]).toEqual([302, challengeAnswers.repo]);
+  });
+
+  it("opens a file from the applicant's earlier application, but not one from someone else's", async () => {
+    expect((await open({}, `?prior=${ids.priorId}`)).status).toBe(200);
+    const other = await prisma.user.create({ data: { firstName: "Someone", lastName: "Else" } });
+    await prisma.application.update({ where: { id: ids.priorId }, data: { userId: other.id } });
+    expect((await open({}, `?prior=${ids.priorId}`)).status).toBe(404);
+  });
+
+  it("refuses an answer that isn't a file or link, a domain the reviewer doesn't cover, and people outside the cycle", async () => {
+    expect((await open({ questionKey: "name" })).status).toBe(404);
+    expect((await open({ source: `domain~${ids.otherDaId}`, questionKey: "repo" })).status).toBe(404);
+    session.userId = ids.outsiderId;
+    expect((await open()).status).toBe(404);
+  });
+});
