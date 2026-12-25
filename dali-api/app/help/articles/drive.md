@@ -26,6 +26,10 @@ Drive opens on a list of drives. Which ones you see depends on your role.
 
 Click **Drive** at the top of the page to step back out to the list of drives.
 
+## Places
+
+If you see a list of places beside Drive, use it to move around: **Home**, **My Drive**, **Lab**, **Core**, your projects and courses, then **Templates**, **Past** and **Trash**. On a phone, tap the button at the top that names where you are, and pick a place from the list. **Home** shows your upcoming meetings, what you worked on lately and your favorites. **New** on Home creates in My Drive.
+
 ## Browse and search
 
 Drive can show folders as columns, a list or a grid. Select an image or PDF and press the spacebar for a quick preview.
@@ -57,7 +61,7 @@ If the folder already has an item with the same name, Drive adds a number to the
 
 To rename an item, select it and press F2, choose **Rename** from its menu, or double-click its name while it is selected. The name becomes a field: press Enter or click away to save, or Escape to keep the old name.
 
-Right-click an item, or use its menu, for **Open**, **Download** (files only), **Rename**, **Move to…** and **Delete**. An action you can't use on an item is greyed out and says why, for example "You can view this but not move it". Documents, folders, forms and files also offer **Share…**. To share a file, see [Sharing and visibility](/help/articles/sharing). You can drag an item onto a folder to move it, and select several items to move or delete them together. On a phone or tablet, press and hold an item for its menu, hold and then move it to drag it onto a folder, and tap **Select** to pick several items.
+Right-click an item, or use its menu, for **Open**, **Download** (files only), **Rename**, **Move to…** and **Delete**. An action you can't use on an item is greyed out and says why, for example "You can view this but not move it". Documents, folders, forms and files also offer **Share…**. To share a file, see [Sharing and visibility](/help/articles/sharing). You can drag an item onto a folder to move it, and select several items to move or delete them together. On a phone or tablet, press and hold an item for its menu, hold and then move it to drag it onto a folder, and tap **Select** to pick several items. **Select** works with a mouse too.
 
 A move that doesn't change who can see the item, such as one folder to another in the same drive, happens right away. Drive shows what moved and where, with an **Undo** button, and tells you the new name if it had to add a number.
 
@@ -81,11 +85,11 @@ Sharing a folder with people or groups shares everything inside it. People named
 
 ## Trash and restore
 
-**Delete**, or the Delete key, moves an item to Trash right away and shows an **Undo** button, so there is nothing to confirm. Deleting a folder moves the folder and everything in it to Trash, so it doesn't need to be empty first. To get something back, click the **More Drive actions** button (three dots) and choose **Trash**. Each row has **Restore**, and a button to delete it permanently. Only permanent deletion asks you to confirm, and it can't be undone.
+**Delete**, or the Delete key, moves an item to Trash right away and shows an **Undo** button, so there is nothing to confirm. Deleting a folder moves the folder and everything in it to Trash, so it doesn't need to be empty first. To get something back, open **Trash**: it is in the list of places beside Drive, or in the page's three-dot menu if you don't see that list. Each row says where the item was and when you deleted it. Click **Restore** to put it back, or choose **Delete for good** in the row's menu. Only deleting for good asks you to confirm, and it can't be undone.
 
-When automatic cleanup is turned on, items in Trash are deleted for good after a set number of days, and Trash shows how many. Forms are never deleted automatically.
+When automatic cleanup is turned on, items in Trash are deleted for good after a set number of days, and Trash shows the day each one goes. Forms are never deleted automatically.
 
-Things that were deleted together show as one row, such as "Research and 7 items inside". **Restore** brings back the folder and everything that was deleted with it, and deleting it permanently removes them all. Use the drive filter at the top of Trash to look at one drive, and **Empty trash** to delete for good everything you can delete, in all drives or in the one you filtered to.
+Things that were deleted together show as one row, such as "Research and 7 items inside". **Restore** brings back the folder and everything that was deleted with it, and deleting it for good removes them all. Search Trash by name, use the **Drive** filter to look at one drive, and **Empty trash** to delete for good everything you can delete, in all drives or in the one you filtered to.
 
 If you restore an item whose folder is also in Trash, the folder comes back with it. If you can't restore that folder, the item goes to the top of its drive and Drive tells you which drive.
 
@@ -93,4 +97,4 @@ Trash lists only what you can restore, which means items you could have edited.
 
 ## Templates
 
-**Templates** in the same three-dot menu opens [Templates](/drive/templates). It lists **Your templates** (only you see these), lab document templates, and project templates (Core only). Click a card to start from it. A template of yours creates the new document in your space, and a lab template creates it in General. To make a document a template, open it, use its three-dot menu and choose **Turn into**, then **Template**.
+**Templates**, in the list of places or the three-dot menu, opens [Templates](/drive/templates). It lists **Your templates** (only you see these), lab document templates, and project templates (Core only). Click a card to start from it. A template of yours creates the new document in your space, and a lab template creates it in General. To make a document a template, open it, use its three-dot menu and choose **Turn into**, then **Template**.

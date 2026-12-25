@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/lab-viewer.server", () => ({ requireLabViewer: vi.fn() }));
 vi.mock("~/drive/lib/drive-templates.server", () => ({ loadTemplates: vi.fn() }));
 
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
+vi.mock("~/drive/lib/space-data.server", () => ({ loadSpacesColumn: vi.fn() }));
+
 import { EmptyTemplates } from "../drive.templates";
 
 describe("EmptyTemplates", () => {

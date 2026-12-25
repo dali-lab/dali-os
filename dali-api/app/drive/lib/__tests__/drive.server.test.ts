@@ -750,8 +750,8 @@ describe("buildLinkedProcessMap", () => {
 
     const map = await buildLinkedProcessMap();
 
-    expect(map.get("shared")).toEqual({ label: "Hiring – 26F", href: "/hiring/lead/cycle/c1" });
-    expect(map.get("challenge")).toEqual({ label: "Hiring – 27S", href: "/hiring/lead/cycle/c3" });
+    expect(map.get("shared")).toEqual({ label: "Hiring 26F", href: "/hiring/lead/cycle/c1" });
+    expect(map.get("challenge")).toEqual({ label: "Hiring 27S", href: "/hiring/lead/cycle/c3" });
     expect(map.get("edu")).toEqual({ label: "Studio", href: "/education/manage/o2" });
   });
 
@@ -765,7 +765,7 @@ describe("buildLinkedProcessMap", () => {
 
     const map = await buildLinkedProcessMap();
 
-    expect(map.get("dup")).toEqual({ label: "Hiring – 27W", href: "/hiring/lead/cycle/c2" });
+    expect(map.get("dup")).toEqual({ label: "Hiring 27W", href: "/hiring/lead/cycle/c2" });
   });
 
   it("starts all four lookups before any of them answers", async () => {

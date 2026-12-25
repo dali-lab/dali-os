@@ -1,7 +1,7 @@
 import { FileText, ClipboardList, FileSignature, FolderOpen, Plus, ChevronDown, LayoutTemplate, Upload, Shapes, Presentation, NotebookPen } from "lucide-react";
 import { useState, useRef } from "react";
 import type { ReactNode } from "react";
-import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
+import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { uploadEditorImage, uploadErrorMessage } from "~/components/doc/upload";
@@ -241,14 +241,10 @@ export function NewMenu({
       align="right"
       ariaLabel={`New in ${label}`}
       trigger={
-        <button
-          type="button"
-          data-testid={`drive-new-menu-${scope.id}`}
-          className={DRIVE_TOOLBAR_BTN}
-        >
-          <Plus className="size-icon-lg" /> New
-          <ChevronDown className="size-icon-sm opacity-80" />
-        </button>
+        <Button data-testid={`drive-new-menu-${scope.id}`}>
+          <Plus className="size-icon" aria-hidden /> New
+          <ChevronDown className="size-icon-sm" aria-hidden />
+        </Button>
       }
     >
       <Menu.Item

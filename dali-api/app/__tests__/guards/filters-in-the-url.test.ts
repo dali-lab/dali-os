@@ -5,7 +5,6 @@ const GUIDE = "A filtered list keeps its search and filters in the URL. Use useS
 
 /** Lists that aren't a page of their own, and why. */
 const OWN_STATE: Record<string, string> = {
-  "components/drive/TrashPanel.tsx": "a dialog over the page",
 };
 
 const STATE = /const \[(\w+), \w+\] = useState\b/g;

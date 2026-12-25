@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { GraduationCap, HardDrive, Home, Lock, Trash2, Users, Shield } from "lucide-react";
+import { ChevronsUpDown, GraduationCap, HardDrive, Home, LayoutTemplate, Lock, Trash2, Users, Shield } from "lucide-react";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { Button } from "~/components/ui/Button";
+import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
 import type { SpaceLink, SpacesColumnData } from "~/drive/lib/space-ui";
 import { SpaceTile } from "./SpaceTile";
@@ -7,6 +10,8 @@ import { SpaceTile } from "./SpaceTile";
 export type ActiveSpace =
   | { kind: "home" }
   | { kind: "past" }
+  | { kind: "templates" }
+  | { kind: "trash" }
   | { kind: "other" }
   | { kind: "mine" | "lab" | "core" }
   | { kind: "all-projects" }
@@ -14,7 +19,7 @@ export type ActiveSpace =
   | { kind: "project" | "course"; id: string };
 
 const ROW =
-  "relative flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors";
+  "relative flex h-8 touch:h-[44px] w-full items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors";
 const IDLE = "text-muted-foreground hover:bg-os-hover hover:text-foreground";
 const ACTIVE = "font-semibold text-foreground";
 
@@ -30,7 +35,7 @@ function Label({ children }: { children: ReactNode }) {
   return <p className="px-2 pb-1 pt-4 text-xs font-semibold text-os-muted">{children}</p>;
 }
 
-function Count({ n }: { n: number }) {
+function Count({ n }: { n: number | string }) {
   return <span className="ml-auto text-xs tabular-nums text-os-muted">{n}</span>;
 }
 
@@ -38,22 +43,30 @@ export function isActive(active: ActiveSpace, kind: ActiveSpace["kind"], id?: st
   return active.kind === kind && (id === undefined || ("id" in active && active.id === id));
 }
 
-/** The spaces list inside the Drive page: Home, My Drive, Lab, Core, your projects and courses, then Past and Trash. */
-export function SpacesColumn({
-  data,
-  active,
-  onHome,
-  onSpace,
-  onPast,
-  onTrash,
-}: {
+type SpacesListProps = {
   data: SpacesColumnData;
   active: ActiveSpace;
+  /** How many items are in Trash, once known. */
+  trashCount?: string;
   onHome: () => void;
   onSpace: (target: { kind: "mine" | "lab" | "core" | "all-projects" | "all-courses" } | { kind: "project" | "course"; id: string }) => void;
+  onTemplates: () => void;
   onPast: () => void;
   onTrash: () => void;
-}) {
+};
+
+/** The places in Drive: Home, My Drive, Lab, Core, your projects and courses, then Templates, Past and Trash. */
+export function SpacesList({
+  data,
+  active,
+  trashCount,
+  onHome,
+  onSpace,
+  onTemplates,
+  onPast,
+  onTrash,
+  className,
+}: SpacesListProps & { className?: string }) {
   const navRef = useRef<HTMLElement | null>(null);
   const [pill, setPill] = useState<{ top: number; height: number } | null>(null);
   const activeKey = "id" in active ? `${active.kind}:${active.id}` : active.kind;
@@ -72,15 +85,14 @@ export function SpacesColumn({
     <nav
       aria-label="Spaces"
       ref={navRef}
-      data-testid="drive-spaces-column"
-      className="relative flex w-[232px] shrink-0 flex-col gap-0.5 self-stretch overflow-y-auto border-r border-border pr-3"
+      className={cn("relative flex flex-col gap-0.5", className)}
     >
       {pill && (
         <span
           aria-hidden
           data-testid="drive-space-pill"
           style={pill}
-          className="absolute left-0 right-3 rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)] transition-[top,height] duration-slide motion-reduce:transition-none"
+          className="absolute inset-x-0 rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)] transition-[top,height] duration-slide motion-reduce:transition-none"
         />
       )}
       <Row testid="drive-space-home" active={isActive(active, "home")} onClick={onHome}>
@@ -126,18 +138,76 @@ export function SpacesColumn({
       )}
 
       <div className="mt-3 flex flex-col gap-0.5 border-t border-border pt-3">
+        <Row testid="drive-space-templates" active={isActive(active, "templates")} onClick={onTemplates}>
+          <LayoutTemplate className="size-icon shrink-0" />
+          Templates
+        </Row>
         <Row testid="drive-space-past" active={isActive(active, "past")} onClick={onPast}>
           <Lock className="size-icon shrink-0" />
           Past
           <Count n={data.pastCount} />
         </Row>
-        <Row testid="drive-space-trash" active={false} onClick={onTrash}>
+        <Row testid="drive-space-trash" active={isActive(active, "trash")} onClick={onTrash}>
           <Trash2 className="size-icon shrink-0" />
           Trash
+          {trashCount && <Count n={trashCount} />}
         </Row>
       </div>
     </nav>
   );
 }
 
+/** The places beside the page on a wide screen. */
+export function SpacesColumn(props: SpacesListProps) {
+  return (
+    <div data-testid="drive-spaces-column" className="hidden w-[232px] shrink-0 self-stretch overflow-y-auto border-r border-border pr-3 lg:block">
+      <SpacesList {...props} />
+    </div>
+  );
+}
 
+/** The same places on a small screen: a button that names where you are and opens the list. */
+export function PlacesButton({ title, line, icon, ...props }: SpacesListProps & { title: string; line?: string; icon: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const then =
+    <A extends unknown[]>(go: (...args: A) => void) =>
+    (...args: A) => {
+      setOpen(false);
+      go(...args);
+    };
+  return (
+    <div className="lg:hidden">
+      <Button
+        variant="secondary"
+        data-testid="drive-places-button"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className="h-auto min-h-[44px] w-full justify-start gap-3 border border-os-container-hi bg-card py-1.5 text-left"
+      >
+        {icon}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{title}</span>
+          {line && <span className="block truncate text-xs text-muted-foreground">{line}</span>}
+        </span>
+        <ChevronsUpDown className="size-icon shrink-0 text-muted-foreground" aria-hidden />
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        labelledBy="drive-places-title"
+        className={cn("fixed inset-0 flex items-end bg-os-overlay", Z.modal)}
+        containerClassName="max-h-[85dvh] w-full overflow-y-auto rounded-t-os-card border-t border-border bg-card p-4 outline-none"
+      >
+        <ModalHeader titleId="drive-places-title" title="Places" onClose={() => setOpen(false)} />
+        <SpacesList
+          {...props}
+          onHome={then(props.onHome)}
+          onSpace={then(props.onSpace)}
+          onTemplates={then(props.onTemplates)}
+          onPast={then(props.onPast)}
+          onTrash={then(props.onTrash)}
+        />
+      </Modal>
+    </div>
+  );
+}

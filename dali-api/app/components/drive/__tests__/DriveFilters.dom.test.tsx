@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { DriveFilters } from "~/components/drive/DriveFilters";
 import type { DriveItem } from "~/drive/lib/drive.server";
 
@@ -30,7 +31,7 @@ async function mount(props: Partial<Parameters<typeof DriveFilters>[0]> = {}) {
   root = createRoot(container);
   await act(async () => {
     root.render(
-      createElement(DriveFilters, {
+      createElement(MemoryRouter, null, createElement(DriveFilters, {
         items,
         typeOptions,
         typeValue: "all",
@@ -40,7 +41,7 @@ async function mount(props: Partial<Parameters<typeof DriveFilters>[0]> = {}) {
         selectedTerm: "t26s",
         ...handlers,
         ...props,
-      } as Parameters<typeof DriveFilters>[0]),
+      } as Parameters<typeof DriveFilters>[0])),
     );
   });
   return handlers;
@@ -56,9 +57,20 @@ const byText = (sel: string, text: string) =>
   [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.textContent?.trim().startsWith(text)) ?? null;
 
 describe("DriveFilters", () => {
-  it("shows the selected term as a pill by default", async () => {
+  it("puts the term first in the row, as a picker and not a filter", async () => {
     await mount();
-    expect(container.querySelector("button[aria-label^='Term: 26S']")).not.toBeNull();
+    const row = container.querySelector("[data-slot='filter-bar']")!;
+    expect(row.querySelector("button")!.getAttribute("aria-label")).toBe("Term");
+    expect(row.querySelector("button")!.textContent).toContain("26S (current)");
+    await click(container.querySelector("button[aria-haspopup='dialog']"));
+    expect(byText("[data-column]", "Term")).toBeNull();
+  });
+
+  it("holds the search and what comes after the count", async () => {
+    const onChange = vi.fn();
+    await mount({ search: { value: "", onChange, placeholder: "Search Drive", testId: "drive-search" }, end: createElement("button", null, "New") });
+    expect(container.querySelector("input[data-testid='drive-search']")!.getAttribute("aria-label")).toBe("Search Drive");
+    expect(byText("button", "New")).not.toBeNull();
   });
 
   it("changes only the type when a type is picked", async () => {
@@ -73,8 +85,7 @@ describe("DriveFilters", () => {
 
   it("changes only the term when another term is picked", async () => {
     const h = await mount();
-    await click(container.querySelector("button[aria-haspopup='dialog']"));
-    await click(byText("[data-column]", "Term"));
+    await click(container.querySelector("button[aria-label='Term']"));
     await click(byText("[role='option']", "25F"));
     expect(h.onTermChange).toHaveBeenCalledExactlyOnceWith("t25f");
     expect(h.onTypeChange).not.toHaveBeenCalled();

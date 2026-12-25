@@ -33,7 +33,7 @@ export type FilterBarColumn = {
   renderPicker: (opts: { autoFocus: boolean }) => ReactNode;
 };
 
-export type FilterSearch = { value: string; onChange: (value: string) => void; placeholder: string; label?: string };
+export type FilterSearch = { value: string; onChange: (value: string) => void; placeholder: string; label?: string; testId?: string };
 
 type ChoiceOption<T extends string> = SelectOption<T> & { count?: number };
 
@@ -263,6 +263,7 @@ export function FilterBar({
           onChange={(e) => search.onChange(e.target.value)}
           placeholder={search.placeholder}
           aria-label={search.label ?? search.placeholder}
+          data-testid={search.testId}
           containerClassName="min-w-[160px] max-w-full flex-1 sm:shrink sm:grow-0 sm:basis-[280px]"
         />
       )}

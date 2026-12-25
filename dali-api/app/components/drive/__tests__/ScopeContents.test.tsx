@@ -241,10 +241,10 @@ describe("ScopeContents on touch and narrow screens", () => {
   it("waits for a wider listing before showing the spaces layout's Owner and Who can see it columns", () => {
     const out = render([doc("d1")], { atScopeTop: false, spaces: true });
     for (const cls of [classOf(out, "drive-list-header"), classOf(out, "drive-item-doc-d1")]) {
-      expect(cls).toContain("@2xl:grid-cols-[minmax(0,1fr)_8rem_11rem_5.5rem_3.75rem]");
+      expect(cls).toContain("@2xl:grid-cols-[minmax(0,1fr)_7rem_7.5rem_9.5rem_7.5rem_3.75rem]");
       expect(cls).not.toContain("@lg:grid-cols");
     }
     expect(classOf(out, "drive-sort-modified")).toContain("hidden @2xl:inline-flex");
-    expect(classOf(out, "drive-item-owner")).toContain("hidden @2xl:block");
+    expect(classOf(out, "drive-item-owner")).toContain("hidden truncate text-muted-foreground @2xl:block");
   });
 });

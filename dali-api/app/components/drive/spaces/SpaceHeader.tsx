@@ -1,5 +1,3 @@
-import { PageTitle } from "~/components/PageTitle";
-import type { ReactNode } from "react";
 import { HardDrive, Lock, Shield, Users } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Popover } from "~/components/ui/floating";
@@ -39,11 +37,11 @@ function MembersChip({ facts }: { facts: SpaceFacts }) {
         <button
           type="button"
           data-testid="space-members-chip"
-          className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-3 text-sm text-foreground hover:bg-os-hover"
+          className="inline-flex h-8 items-center gap-2 rounded-lg px-2 text-sm text-foreground hover:bg-os-hover touch:h-[40px]"
         >
-          <span className="inline-flex">
-            {facts.members.slice(0, 3).map((m, i) => (
-              <Avatar key={m.id} name={m.name} photoUrl={m.photoUrl} size="xs" className={cn("ring-2 ring-card", i > 0 && "-ml-1.5")} />
+          <span className="hidden gap-1 sm:inline-flex">
+            {facts.members.slice(0, 3).map((m) => (
+              <Avatar key={m.id} name={m.name} photoUrl={m.photoUrl} size="xs" />
             ))}
           </span>
           {label}
@@ -66,50 +64,56 @@ function MembersChip({ facts }: { facts: SpaceFacts }) {
   );
 }
 
-/** The top of a space page: tile, name, the facts that exist, who is in it, and the New menu. */
-export function SpaceHeader({ space, actions, readOnly = false }: { space: HeaderSpace; actions: ReactNode; readOnly?: boolean }) {
-  const fixed = space.kind === "mine" || space.kind === "lab";
-  const factsUrl = fixed
-    ? null
-    : `/api/drive/space?${new URLSearchParams({ kind: space.kind, ...(space.id ? { id: space.id } : {}) })}`;
-  const fetched = useFetchedJson<SpaceFacts>(factsUrl);
-  const facts = fetched.status === "ready" ? fetched.data : null;
+/** Facts about a project, course or Core space. My Drive and Lab have none to fetch. */
+export function useSpaceFacts(space: HeaderSpace | null): SpaceFacts | null {
+  const fixed = !space || space.kind === "mine" || space.kind === "lab";
+  const fetched = useFetchedJson<SpaceFacts>(
+    fixed ? null : `/api/drive/space?${new URLSearchParams({ kind: space.kind, ...(space.id ? { id: space.id } : {}) })}`,
+  );
+  return fetched.status === "ready" ? fetched.data : null;
+}
 
-  const title = space.title ?? (space.kind === "core" || fixed ? fixedSpaceHeader(space.kind as "mine" | "lab" | "core").title : space.name);
-  const subtitle = space.subtitle !== undefined ? space.subtitle : facts
-    ? spaceSubtitle(facts)
-    : space.kind === "project" || space.kind === "course"
-      ? spaceSubtitle({ kind: space.kind, startTerm: null, partnerName: null })
-      : fixedSpaceHeader(space.kind as "mine" | "lab" | "core").subtitle;
-  const Fixed = space.kind === "mine" || space.kind === "lab" || space.kind === "core" ? FIXED_ICON[space.kind] : null;
+export function spaceTitle(space: HeaderSpace): string {
+  if (space.title) return space.title;
+  return space.kind === "mine" || space.kind === "lab" || space.kind === "core" ? fixedSpaceHeader(space.kind).title : space.name;
+}
 
+export function spaceLine(space: HeaderSpace, facts: SpaceFacts | null): string {
+  if (space.subtitle !== undefined) return space.subtitle;
+  return spaceSubtitle(facts ?? { kind: space.kind, startTerm: null, partnerName: null });
+}
+
+export function SpaceIcon({ space }: { space: HeaderSpace }) {
+  if (space.kind === "project" || space.kind === "course") {
+    return <SpaceTile id={space.id ?? space.name} name={space.name} iconEmoji={space.iconEmoji} />;
+  }
+  const Icon = FIXED_ICON[space.kind];
+  return <Icon className="size-icon shrink-0" aria-hidden />;
+}
+
+/** Who a space is for, beside Back and Forward while its top level is open. */
+export function SpaceLine({ space, facts }: { space: HeaderSpace; facts: SpaceFacts | null }) {
   return (
-    <header data-testid="space-header" className="flex flex-wrap items-center gap-4">
-      {Fixed ? (
-        <span aria-hidden className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
-          <Fixed className="h-6 w-6" />
-        </span>
-      ) : (
-        <SpaceTile id={space.id ?? space.name} name={space.name} iconEmoji={space.iconEmoji} size="xl" />
-      )}
-      <div className="min-w-0 flex-1">
-        <PageTitle className="truncate">
-          <span data-testid="space-title">{title}</span>
-        </PageTitle>
-        <p data-testid="space-subtitle" className="truncate text-sm text-muted-foreground">
-          {subtitle}
-        </p>
-      </div>
+    <div data-testid="space-line" className="hidden min-h-[28px] min-w-0 items-center gap-2 text-sm lg:flex text-muted-foreground">
+      <SpaceIcon space={space} />
+      <span data-testid="space-subtitle" className="truncate">
+        {spaceLine(space, facts)}
+      </span>
+    </div>
+  );
+}
+
+export function SpaceEnd({ facts, readOnly }: { facts: SpaceFacts | null; readOnly: boolean }) {
+  return (
+    <>
       {facts && <MembersChip facts={facts} />}
-      {readOnly ? (
-        <span data-testid="space-read-only" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-sm text-muted-foreground">
-          <Lock className="size-icon-sm" />
+      {readOnly && (
+        <span data-testid="space-read-only" className="inline-flex h-8 items-center gap-1.5 text-sm text-muted-foreground">
+          <Lock className="size-icon-sm" aria-hidden />
           Read-only
         </span>
-      ) : (
-        actions
       )}
-    </header>
+    </>
   );
 }
 
@@ -117,7 +121,7 @@ export function SpaceInfoCard({ kind, name }: { kind: SpaceKind; name: string })
   const copy = spaceInfoCard(kind, name);
   if (!copy) return null;
   return (
-    <p data-testid="space-info-card" className="rounded-xl border border-border bg-card px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+    <p data-testid="space-info-card" className="rounded-os-card border border-border bg-card px-4 py-3 text-sm leading-relaxed text-muted-foreground">
       {copy}
     </p>
   );

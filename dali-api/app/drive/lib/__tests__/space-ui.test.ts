@@ -36,10 +36,10 @@ describe("tiles", () => {
 
 describe("space header facts", () => {
   it("lists only the facts that exist", () => {
-    expect(spaceSubtitle({ kind: "project", startTerm: "26F", partnerName: "Hanover Parks" })).toBe("Project space · started 26F · partner Hanover Parks");
-    expect(spaceSubtitle({ kind: "project", startTerm: "26F", partnerName: null })).toBe("Project space · started 26F");
+    expect(spaceSubtitle({ kind: "project", startTerm: "26F", partnerName: "Hanover Parks" })).toBe("Project space, started 26F, partner Hanover Parks");
+    expect(spaceSubtitle({ kind: "project", startTerm: "26F", partnerName: null })).toBe("Project space, started 26F");
     expect(spaceSubtitle({ kind: "project", startTerm: null, partnerName: null })).toBe("Project space");
-    expect(spaceSubtitle({ kind: "course", startTerm: "26S", partnerName: null })).toBe("Course space · started 26S");
+    expect(spaceSubtitle({ kind: "course", startTerm: "26S", partnerName: null })).toBe("Course space, started 26S");
   });
 
   it("gives My Drive, Lab and Core their own lines", () => {
@@ -49,9 +49,9 @@ describe("space header facts", () => {
   });
 
   it("words the members chip per kind and has none for My Drive or Lab", () => {
-    expect(membersChipLabel("project", 6)).toBe("Project team · 6");
-    expect(membersChipLabel("course", 18)).toBe("Course members · 18");
-    expect(membersChipLabel("core", 9)).toBe("Core · 9");
+    expect(membersChipLabel("project", 6)).toBe("Project team, 6");
+    expect(membersChipLabel("course", 18)).toBe("Course members, 18");
+    expect(membersChipLabel("core", 9)).toBe("Core, 9");
     expect(membersChipLabel("mine", 1)).toBeNull();
     expect(membersChipLabel("lab", 1)).toBeNull();
   });
@@ -84,8 +84,8 @@ describe("who can see it", () => {
   });
 
   it("marks a limited folder as limited, with who it names", () => {
-    expect(whoCanSeeLabel(aud({ kind: "people", limitedCount: 3 }), "project")).toEqual({ text: "Limited · 3 people", limited: true });
-    expect(whoCanSeeLabel(aud({ kind: "people", limitedCount: 1 }), "project").text).toBe("Limited · 1 person");
+    expect(whoCanSeeLabel(aud({ kind: "people", limitedCount: 3 }), "project")).toEqual({ text: "Limited to 3 people", limited: true });
+    expect(whoCanSeeLabel(aud({ kind: "people", limitedCount: 1 }), "project").text).toBe("Limited to 1 person");
   });
 
   it("says Only you in My Drive and for a private item the viewer made", () => {
@@ -107,9 +107,9 @@ describe("who can see it", () => {
 
 describe("item second line", () => {
   it("counts a folder's items, sizes a file, and names the rest", () => {
-    expect(itemSecondLine({ type: "folder", itemCount: 7 }, formatSize)).toBe("Folder · 7 items");
-    expect(itemSecondLine({ type: "folder", itemCount: 1 }, formatSize)).toBe("Folder · 1 item");
-    expect(itemSecondLine({ type: "file", sizeBytes: 214 * 1024 * 1024 }, formatSize)).toBe("File · 214 MB");
+    expect(itemSecondLine({ type: "folder", itemCount: 7 }, formatSize)).toBe("Folder, 7 items");
+    expect(itemSecondLine({ type: "folder", itemCount: 1 }, formatSize)).toBe("Folder, 1 item");
+    expect(itemSecondLine({ type: "file", sizeBytes: 214 * 1024 * 1024 }, formatSize)).toBe("File, 214 MB");
     expect(itemSecondLine({ type: "doc" }, formatSize)).toBe("Document");
     expect(itemSecondLine({ type: "doc", isWhiteboard: true }, formatSize)).toBe("Whiteboard");
   });
@@ -119,14 +119,14 @@ describe("itemSecondLine for a project or course row", () => {
   const formatSize = () => "";
   const row = { type: "folder", system: true, parentFolderId: null, itemCount: 14 };
   it("names a project or course instead of a folder", () => {
-    expect(itemSecondLine(row, formatSize, "project")).toBe("Project · 14 items");
-    expect(itemSecondLine({ ...row, itemCount: 1 }, formatSize, "course")).toBe("Course · 1 item");
+    expect(itemSecondLine(row, formatSize, "project")).toBe("Project, 14 items");
+    expect(itemSecondLine({ ...row, itemCount: 1 }, formatSize, "course")).toBe("Course, 1 item");
   });
   it("keeps Folder for real folders, nested system folders and other spaces", () => {
-    expect(itemSecondLine({ ...row, system: false }, formatSize, "project")).toBe("Folder · 14 items");
-    expect(itemSecondLine({ ...row, parentFolderId: "mine1" }, formatSize, "project")).toBe("Folder · 14 items");
-    expect(itemSecondLine(row, formatSize, "lab")).toBe("Folder · 14 items");
-    expect(itemSecondLine(row, formatSize)).toBe("Folder · 14 items");
+    expect(itemSecondLine({ ...row, system: false }, formatSize, "project")).toBe("Folder, 14 items");
+    expect(itemSecondLine({ ...row, parentFolderId: "mine1" }, formatSize, "project")).toBe("Folder, 14 items");
+    expect(itemSecondLine(row, formatSize, "lab")).toBe("Folder, 14 items");
+    expect(itemSecondLine(row, formatSize)).toBe("Folder, 14 items");
   });
 });
 
@@ -170,11 +170,11 @@ describe("Past", () => {
   });
 
   it("words each row from what is known about it", () => {
-    expect(pastRowLine(past({}))).toBe("Project · you were on the team · 42 items");
-    expect(pastRowLine(past({ kind: "course", items: 1 }))).toBe("Course · you took this course · 1 item");
-    expect(pastRowLine(past({ mine: false }))).toBe("Project · 42 items");
-    expect(pastMembersLabel(past({}))).toBe("Project team · 7");
-    expect(pastMembersLabel(past({ kind: "course", members: 18 }))).toBe("Course members · 18");
+    expect(pastRowLine(past({}))).toBe("Project, you were on the team, 42 items");
+    expect(pastRowLine(past({ kind: "course", items: 1 }))).toBe("Course, you took this course, 1 item");
+    expect(pastRowLine(past({ mine: false }))).toBe("Project, 42 items");
+    expect(pastMembersLabel(past({}))).toBe("Project team, 7");
+    expect(pastMembersLabel(past({ kind: "course", members: 18 }))).toBe("Course members, 18");
   });
 });
 
