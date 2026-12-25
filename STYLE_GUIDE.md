@@ -11,7 +11,7 @@ are generated from `app.css`: run `npm run docs:style` in `dali-api/`.
 - One look everywhere, sign-in, the portals and guest booking included. Only certificates, games,
   landing scenes and slides have their own.
 - Use the shared component. If it can't do what you need, extend it. `guards/look-rules.table.ts`
-  has a test for each way around one; its baselines only shrink.
+  has a test for each way around one; its baseline only shrinks.
 - Tokens only. No hex, no raw Tailwind palette color, no `text-[Npx]`. Cards are white, flat, with a
   1px line. Only things that float cast a shadow.
 - The section color is for the main button, the open tab, the open sidebar row and links. Everything
@@ -192,7 +192,7 @@ wordmark.
 - Icon only: `IconButton` or `IconLink`, 28px or 32px (`md`). Its label names it.
 - A toggle is a grey button with `aria-pressed`; pressed adds a grey ring.
 - While it works, pass `pending`. The words and width stay and a spinner takes
-  the icon's place. Never swap the label. A grey button says why with `disabledReason`.
+  the icon's place. Never swap the label. A grey button, `IconButton` too, says why: `disabledReason`.
 
 ### Fields
 
@@ -246,8 +246,8 @@ Ask: does the person need the page behind it while they use it?
 - `Table` for records in columns, `ROWS_CLASS` with `ROW_CLASS` for linked rows.
   They own padding, size and lines: a 36px header, 44px rows, or 36 with `dense`.
   Numbers go right, row actions last, `SortableTh` sorts, `sticky left-0` pins.
-- `CoverCard` for a thing with a picture: the cover, the title on up to two
-  lines, one grey line of facts, then the status. Nothing sits on the picture.
+- `CoverCard` for a thing with a picture: the cover, the title on up to two lines with a 32px ⋯ beside
+  it (`menu`), one grey line of facts, then the status. Nothing sits on the picture.
 
 ### Menus, notices and other parts
 
