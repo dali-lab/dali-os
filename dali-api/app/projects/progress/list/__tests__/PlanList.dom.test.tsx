@@ -120,6 +120,14 @@ describe("Plan list mode", () => {
     expect(q('[aria-label="Progress area"]') !== null).toBe(kind === "EducationBoard");
   });
 
+  it("indents stories past their epic's name and draws the guide line only on them", async () => {
+    await mountPlan();
+    const story = q('tr[data-row="story"] td')!.className;
+    expect(story).toContain("first:pl-[64px]!");
+    expect(story).toContain("before:w-px");
+    expect(q('tr[data-row="epic"] td')!.className).not.toContain("before:w-px");
+  });
+
   it("renders open epics with their stories, columns and derived owners", async () => {
     await mountPlan();
     const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);

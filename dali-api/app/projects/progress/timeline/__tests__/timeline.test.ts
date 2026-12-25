@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DAY_MS } from "~/lib/lab-weeks.shared";
-import { MIN_COLUMN_PX, WEEK_COLUMN_PX, centerScrollLeft, columnIndexAt, dragEdge, gridMinWidth, isCompact, placeBar, placeDay } from "../layout";
+import { MIN_COLUMN_PX, WEEK_COLUMN_PX, centerScrollLeft, columnIndexAt, dragEdge, gridMinWidth, isCompact, isWeekZoom, placeBar, placeDay, stepWeekZoom } from "../layout";
 import { applyWeekToBoardParams, applyZoomToParams, parseZoom, stepTerm } from "../params";
 import {
   buildEpicRows,
@@ -20,7 +20,7 @@ import { summarizeThisWeek } from "../this-week";
 import { movedOrder } from "../actions";
 import { isPlanShortcut, storyTargetEpic } from "../planning";
 import { planEmptyBody } from "../carryover-preview";
-import { epicHintFor, sprintRangeLabel } from "../hover";
+import { sprintRangeLabel } from "../hover";
 import type { TimelineEpic } from "~/projects/lib/timeline-types";
 
 const d = (s: string) => Date.parse(`${s}T00:00:00Z`);
@@ -199,7 +199,7 @@ describe("counts and rows", () => {
 
   it("builds an undated story as a row with no span", () => {
     const undated = { ...epic, stories: [...epic.stories, { id: "s2", title: "Invite", startsAt: null, endsAt: null, tasks: [] }] };
-    const [row] = buildEpicRows({ ...base, epics: [undated], audience: "team", canEdit: true });
+    const [row] = buildEpicRows({ ...base, epics: [undated], audience: "team" });
     const s2 = row!.children.find((c) => c.id === "s2")!;
     expect(s2.startMs).toBeNull();
     expect(s2.endMs).toBeNull();
@@ -207,7 +207,7 @@ describe("counts and rows", () => {
   });
 
   it("uses the rollup status and builds the epic and story rows with labels", () => {
-    const [row] = buildEpicRows({ ...base, audience: "team", canEdit: true });
+    const [row] = buildEpicRows({ ...base, audience: "team" });
     expect(row).toMatchObject({ tone: "done", statusLabel: "Done", done: 2, total: 3 });
     expect(row!.children[0]).toMatchObject({ title: "Sign up", done: 1, total: 2, tone: "progress" });
   });
@@ -218,25 +218,25 @@ describe("counts and rows", () => {
       stories: {},
       epics: { e1: { computed: "InProgress", override: null, effective: "Done" }, e2: { computed: "Todo", override: "Cancelled", effective: "Cancelled" } },
     } as never;
-    const rows = buildEpicRows({ ...base, rollups: pinned, epics: [cancelled, epic], audience: "team", canEdit: true, mutedBeforeMs: d("2026-06-01") });
+    const rows = buildEpicRows({ ...base, rollups: pinned, epics: [cancelled, epic], audience: "team", mutedBeforeMs: d("2026-06-01") });
     expect(rows.map((r) => r.id)).toEqual(["e1"]);
     expect(rows[0]!.muted).toBe(true);
   });
 
-  it("gives the team epic card its summary, stories, unstoried line and edit hint", () => {
-    const [row] = buildEpicRows({ ...base, audience: "team", canEdit: true });
+  it("gives the team epic card its summary, stories, and unstoried line, with no how-to text", () => {
+    const [row] = buildEpicRows({ ...base, audience: "team" });
     expect(row!.hover).toMatchObject({
       kind: "epic",
       kicker: "EPIC",
       summary: "Sprints 2 to 4 · 2 of 3 tasks done",
       unstoried: "Not in a story 1/1",
-      hint: "Clicking opens the epic. The ends drag to change its weeks.",
     });
+    expect(row!.hover).not.toHaveProperty("hint");
     expect((row!.hover as { stories: unknown[] }).stories).toEqual([{ title: "Sign up", progress: "1/2", tone: "progress" }]);
   });
 
   it("gives the team story card its kicker, line, meta, owner first name and carry flag", () => {
-    const [row] = buildEpicRows({ ...base, audience: "team", canEdit: true });
+    const [row] = buildEpicRows({ ...base, audience: "team" });
     expect(row!.children[0]!.hover).toMatchObject({
       kind: "story",
       kicker: "USER STORY · ONBOARDING",
@@ -247,15 +247,10 @@ describe("counts and rows", () => {
     });
   });
 
-  it("hides the edit hint for team members who cannot edit", () => {
-    expect(epicHintFor("team", false)).toBe("Clicking opens the epic.");
-  });
-
-  it("keeps edit hints, names, carry flags and the unstoried line out of the partner variant", () => {
-    const [row] = buildEpicRows({ ...base, audience: "partner", canEdit: false });
-    const epicHover = row!.hover as { hint: string | null; unstoried: string | null };
+  it("keeps hints, names, carry flags and the unstoried line out of the partner variant", () => {
+    const [row] = buildEpicRows({ ...base, audience: "partner" });
+    const epicHover = row!.hover as { unstoried: string | null };
     const storyHover = row!.children[0]!.hover as { hint: string | null; tasks: unknown[] };
-    expect(epicHover.hint).toBeNull();
     expect(epicHover.unstoried).toBeNull();
     expect(storyHover.hint).toBeNull();
     expect(storyHover.tasks).toEqual([]);
@@ -603,5 +598,24 @@ describe("Not scheduled grouping", () => {
 
   it("returns an empty list unchanged", () => {
     expect(unscheduledLast([])).toEqual([]);
+  });
+});
+
+describe("week zoom", () => {
+  it("steps to the next width either way from what is on screen", () => {
+    expect(stepWeekZoom(160, 1, false)).toBe(240);
+    expect(stepWeekZoom(160, -1, false)).toBe(120);
+    expect(stepWeekZoom(131, 1, true)).toBe(160);
+  });
+
+  it("stops at the widest week and once every week fits", () => {
+    expect(stepWeekZoom(400, 1, false)).toBeNull();
+    expect(stepWeekZoom(131, -1, true)).toBeNull();
+    expect(stepWeekZoom(MIN_COLUMN_PX, -1, false)).toBeNull();
+  });
+
+  it("accepts only known widths from storage", () => {
+    expect(isWeekZoom(240)).toBe(true);
+    for (const bad of [null, 241, "240"]) expect(isWeekZoom(bad)).toBe(false);
   });
 });
