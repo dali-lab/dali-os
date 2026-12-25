@@ -16,7 +16,7 @@ Open [Projects](/projects) from the sidebar. Every lab member can see every proj
 - Use the filter bar to narrow by **Status**, **Term**, **Website** or **Partner**. The list opens filtered to the current term, so past projects are hidden until you change or clear the Term filter. Clear the filters to see everything.
 - Switch between cards and a list with the view toggle. Click a project to open it.
 
-The **Website** filter is about the public showcase card, with values like Published, Needs review, In progress, Not started, Archived and Not written up.
+The **Website** filter is about the public showcase card, with values like Live, In review, In progress, Not started, Archived and Not written up.
 
 ## Start a project
 
@@ -65,4 +65,4 @@ Each project has two previews. The project's page-bar menu lists the other views
 
 ## Publish a showcase
 
-The status menu at the top of **Public view** has Not started, In progress, Needs review, Published and Archived. Only Core can change it. Choosing Published asks you to confirm, because it makes the project visible to anyone on the internet at dali.website. Anything other than Published keeps the project off the site.
+The status menu at the top of **Public view** has Not started, In progress, In review, Live and Archived. Only Core can change it. Choosing Live asks you to confirm, because it makes the project visible to anyone on the internet at dali.website. Anything other than Published keeps the project off the site.

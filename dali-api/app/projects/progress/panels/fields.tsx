@@ -1,3 +1,4 @@
+import { PanelRow } from "~/components/PanelField";
 import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Archive, ArchiveRestore, Plus, X } from "lucide-react";
@@ -24,14 +25,7 @@ import { archivedNote, type ArchivedBy } from "./model";
 export const PANEL_VALUE =
   "-mx-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-os-hover disabled:opacity-100 disabled:hover:bg-transparent";
 
-export function PanelRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid min-h-8 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <div className="flex min-w-0 items-center gap-2.5">{children}</div>
-    </div>
-  );
-}
+export { PanelRow };
 
 export function AddFieldRow<K extends string>({
   fields,

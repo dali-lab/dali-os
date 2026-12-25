@@ -443,20 +443,20 @@ export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
       {trailEntries(crumbs, narrow).map((c, i, entries) => {
         const leaf = i === entries.length - 1
         const separator = i > 0 && (
-          <span aria-hidden className={cn('text-os-container-hi', HIDDEN_WHILE_RENAMING)}>
+          <span aria-hidden data-crumb-separator="" className={cn('text-os-container-hi', HIDDEN_WHILE_RENAMING)}>
             /
           </span>
         )
         if (Array.isArray(c)) {
           return (
-            <span key={i} className={cn('flex shrink-0 items-center gap-1.5', HIDDEN_WHILE_RENAMING)}>
+            <span key={i} data-crumb="parent" className={cn('flex shrink-0 items-center gap-1.5', HIDDEN_WHILE_RENAMING)}>
               {separator}
               <CrumbOverflow crumbs={c} />
             </span>
           )
         }
         return (
-          <span key={i} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : cn('shrink-0', HIDDEN_WHILE_RENAMING))}>
+          <span key={i} data-crumb={leaf ? 'leaf' : 'parent'} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : cn('shrink-0', HIDDEN_WHILE_RENAMING))}>
             {separator}
             {leaf && title ? <TitleCrumbIcon title={title} fallback={<CrumbGlyph crumb={c} />} /> : <CrumbGlyph crumb={c} />}
             {leaf && title?.onRename && !c.to ? (

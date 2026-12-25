@@ -27,7 +27,7 @@ In a person's panel you can set their level in each domain. Only an admin can ch
 
 ## Announcements
 
-Open [Announcements](/core/communications/announcements) under **Communications**. Announcements reach members in the app and by email. Members who turned on Slack DMs for announcements get one there too. The page is one list. Announcements still to go out come first, then sent ones, newest first. Each has a status: **Scheduled**, **Sent** or **Didn't send**. Search by title or message, or use **Filter** to pick a status. For sent ones it shows how many recipients have seen it, or done it when it has a due date.
+Open [Announcements](/core/communications/announcements) under **Communications**. Announcements reach members in the app and by email. Members who turned on Slack DMs for announcements get one there too. The page is one list. Announcements still to go out come first, then sent ones, newest first. Each has a status: **Scheduled**, **Sent** or **Failed**. Search by title or message, or use **Filter** to pick a status. For sent ones it shows how many recipients have seen it, or done it when it has a due date.
 
 To send one, select **New announcement**:
 

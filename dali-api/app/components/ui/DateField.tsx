@@ -1,5 +1,5 @@
 import { formatDateShort } from "~/lib/display";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -47,6 +47,8 @@ export interface DateFieldProps {
   size?: "sm" | "md";
   /** Drops the field box, so buttonClassName is the whole look. */
   bare?: boolean;
+  /** Replaces the trigger's label and icon. */
+  trigger?: ReactNode;
   /** Turns the selected value into the trigger's label, in place of the default. */
   formatValue?: (value: string) => string;
   ariaLabel?: string;
@@ -177,6 +179,7 @@ export function DateField({
   buttonClassName,
   size = "md",
   bare = false,
+  trigger,
   formatValue,
   ariaLabel,
 }: DateFieldProps) {
@@ -421,13 +424,17 @@ export function DateField({
           buttonClassName,
         )}
       >
-        <span className={cn("truncate", display ? "" : "text-muted-foreground")}>
-          {display ?? placeholder ?? (mode === "time" ? "Pick a time" : "Pick a date")}
-        </span>
-        {mode === "time" ? (
-          <Clock className="size-icon shrink-0 text-muted-foreground" />
-        ) : (
-          <Calendar className="size-icon shrink-0 text-muted-foreground" />
+        {trigger ?? (
+          <>
+            <span className={cn("truncate", display ? "" : "text-muted-foreground")}>
+              {display ?? placeholder ?? (mode === "time" ? "Pick a time" : "Pick a date")}
+            </span>
+            {mode === "time" ? (
+              <Clock className="size-icon shrink-0 text-muted-foreground" />
+            ) : (
+              <Calendar className="size-icon shrink-0 text-muted-foreground" />
+            )}
+          </>
         )}
       </button>
 

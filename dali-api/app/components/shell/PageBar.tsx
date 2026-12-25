@@ -128,7 +128,13 @@ export function PageBar({
         tabs ? 'h-os-pagebar' : 'h-[54px]',
       )}
     >
-      <div className="flex min-w-0 items-center gap-2.5 max-md:min-w-[40%] max-md:shrink-[999]">
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-2.5 max-md:min-w-[40%] max-md:shrink-[999]',
+          // An editor on a phone needs the room for Publish, so only the thing's name stays.
+          'max-md:has-[[data-editor-bar]]:min-w-0 max-md:has-[[data-editor-bar]]:[&_[data-crumb=parent]]:hidden max-md:has-[[data-editor-bar]]:[&_[data-crumb-separator]]:hidden',
+        )}
+      >
         {leading}
         {/* Pull the ‹ › group toward the edge so its slack (the icons sit
             inset inside 32px hit areas) doesn't read as extra left padding;

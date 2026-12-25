@@ -29,7 +29,7 @@ The sidebar badge on **Term forms** counts everything under Needs Core, across e
 3. Turn on **Remind missing members the day before** if you want an automatic reminder before it closes.
 4. Choose **Open**.
 
-Opening copies the current form's questions and columns for the new term, so last term's responses stay as they were. The form picker on its page shows the next term under **Not open yet** and every earlier term under **Collected**. Looking at a term never opens it. Use **Change form** to start from a different form.
+Opening copies the current form's questions and columns for the new term, so last term's responses stay as they were. The term picker on its page lists the next term as **Not open**, then every earlier term with how many people responded. Looking at a term never opens it. Use **Change form** to start from a different form.
 
 If last term's form is still open, opening the next term stops it collecting. The dialog tells you.
 

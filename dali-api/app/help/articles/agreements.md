@@ -1,10 +1,10 @@
 ---
 title: Agreements
-summary: Core creates agreements, publishes versions, puts them in force to send sign requests, and tracks who has signed. It also covers rescinding or correcting one that was already sent.
+summary: Core creates agreements, publishes versions, puts them in force to send sign requests, and tracks who has signed. It also covers revoking or correcting one that was already sent.
 audience: [core, admin]
 paths: [/core/agreements, /core/agreements/:id, /core/agreements/:id/signature/:sigId, /core/agreements/:id/signature/:sigId/pdf, /documents/agreement/:id, /documents/agreement/:id/signature/:sigId]
-keywords: [agreement, signing, sign request, term agreement, issue, put in force, publish, remind, signatories, countersign, mentor agreement, member agreement, rescind, withdraw, typo, unsend, recall]
-questions: ["How do I send an agreement to everyone for the term?","How do I see who has not signed yet?","How do I rescind an agreement or fix a typo after it was sent?"]
+keywords: [agreement, signing, sign request, term agreement, issue, put in force, publish, remind, signatories, countersign, mentor agreement, member agreement, revoke, rescind, withdraw, typo, unsend, recall]
+questions: ["How do I send an agreement to everyone for the term?","How do I see who has not signed yet?","How do I revoke an agreement or fix a typo after it was sent?"]
 ---
 
 Agreements are documents members sign, such as the member, mentor and confidentiality agreements. Core runs them in two places. You write and publish them in the Drive. You issue them and track who has signed in [Core, Agreements](/core/agreements). Only Core can see either.
@@ -47,15 +47,15 @@ Open a version that is already in force. It is marked **In force** in the list, 
 
 ## Fix a mistake after sending
 
-If an agreement went out with a typo, you usually don't need to rescind it. Make a **New version**, publish it, and click **Put in force**. DALI OS asks what changed, which is optional. People who were asked to sign the earlier version get a message that the agreement was updated, with your note, and the link they already have opens the new version. Anyone who signed the earlier version has to sign again. **Put in force** on the agreement's page uses the current term. For another term, pick that term in [Agreements](/core/agreements) and click **Issue all**.
+If an agreement went out with a typo, you usually don't need to revoke it. Make a **New version**, publish it, and click **Put in force**. DALI OS asks what changed, which is optional. People who were asked to sign the earlier version get a message that the agreement was updated, with your note, and the link they already have opens the new version. Anyone who signed the earlier version has to sign again. **Put in force** on the agreement's page uses the current term. For another term, pick that term in [Agreements](/core/agreements) and click **Issue all**.
 
-## Rescind an agreement
+## Revoke an agreement
 
-To take an agreement back, click **Rescind** next to it in the **Signatures** tab. You can add a reason, which is included in the message.
+To take an agreement back, click **Revoke** next to it in the **Signatures** tab. You can add a reason, which is included in the message.
 
 - It stops taking signatures. The signing link shows that it was withdrawn.
 - Everyone who was asked to sign gets a message that they don't need to, and the request leaves their tasks. People who had already signed are told their version is no longer in force. Their signed copies are kept.
-- It shows under **Needs attention** as rescinded, and **Issue all** skips it until you publish a corrected version.
+- It shows under **Needs attention** as **Revoked**, and **Issue all** skips it until you publish a corrected version.
 
 To bring it back, put a version in force again. Everyone who hasn't signed that version is asked again. Agreements for a hiring cycle are changed from the cycle's setup instead.
 

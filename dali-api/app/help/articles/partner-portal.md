@@ -24,7 +24,7 @@ Below that, **Your projects** has one card per project. A running project shows 
 
 ## Pitch a project
 
-**+ Pitch a project** on Home sends a new application. The DALI team replies by email to schedule a meeting.
+**Pitch a project** on Home sends a new application. The DALI team replies by email to schedule a meeting.
 
 ## Statement of work
 

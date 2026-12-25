@@ -24,8 +24,8 @@ describe("the page menu", () => {
 const PANEL_HEADERS = ["ask/components/AskPanel.tsx"];
 
 describe("the page bar", () => {
-  it("holds no work buttons, which belong in the page", () => {
-    const withButtons = files.filter((f) => !PANEL_HEADERS.includes(f) &&
+  it("holds no work buttons, except an editor's Preview and Publish", () => {
+    const withButtons = files.filter((f) => !PANEL_HEADERS.includes(f) && f !== "components/shell/EditorBar.tsx" &&
       (readAppFile(f).match(/<PageBarPortal slot="actions">[\s\S]*?<\/PageBarPortal>/g) ?? []).some((bar) => /<Button\b|buttonClasses\(/.test(bar)),
     );
     expect(withButtons, GUIDE).toEqual([]);

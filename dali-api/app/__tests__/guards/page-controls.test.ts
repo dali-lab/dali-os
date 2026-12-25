@@ -78,8 +78,8 @@ describe("tab bars", () => {
     expect(offenders, GUIDE).toEqual([]);
   });
 
-  it("are the only thing drawn in the section tint", () => {
-    expect(matching(/\bos-tab(?:-hover)?\b/), GUIDE).toEqual(["components/ui/Tabs.tsx"]);
+  it("share the section tint with the status counts and nothing else", () => {
+    expect(matching(/\bos-tab(?:-hover)?\b/).sort(), GUIDE).toEqual(["components/StatusCounts.tsx", "components/ui/Tabs.tsx"]);
   });
 
   it("appear once per page at full size", () => {

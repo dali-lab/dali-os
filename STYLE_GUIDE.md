@@ -3,9 +3,8 @@
 How the web app (`dali-api/`) looks, as short rules. **Values come from the
 code. Rules come from this guide. Where they disagree, that is a bug to fix.**
 
-Change a token or a rule and you change this file with it. The tables in
-[section 11](#11-values) are generated from `app.css`: run `npm run docs:style`
-in `dali-api/`. A test fails when they are stale.
+Change a token or a rule and you change this file with it. The tables in [section 11](#11-values)
+are generated from `app.css`: run `npm run docs:style` in `dali-api/`.
 
 ## 1. The short version
 
@@ -34,8 +33,11 @@ A page about one named thing shows its name. A place you go to find things doesn
   page with a trail has no "Back to" link.
 - Write the trail once, in the route's `handle.breadcrumbTrail`, with parents from
   `app/lib/page-trails.ts`. The section is added for you.
-- Add a new route and its trail to `app/__tests__/guards/page-titles.table.ts`. Its tests fail until
-  you do.
+- Add a new route and its trail to `app/__tests__/guards/page-titles.table.ts`.
+- **Width**: lists and boards are full. Settings, forms and record text are `max-w-reading` (720px)
+  from the page's left edge. Only one-piece reading, like a document to sign, sits in the center.
+- **Section headings** are `SectionHeading`, 15px bold, above a card people read and inside one they
+  fill in. A link goes to another page; what changes data is a small grey button.
 
 ## 3. Tabs, switches and filters
 
@@ -45,7 +47,7 @@ Pick the control by what it does. First match wins.
 |---|---|---|
 | Opens different content | **Tabs** (`Tabs`) | On a thin line. Open tab: soft tint of the section color, bold, a 2px mark on the line |
 | Shows the same things another way (list or board, week or month) | **Switch** (`Segmented`) | Small grey box, never the section color |
-| Picks the one record the page is about, from a list that can grow (cycle, domain, term) | **Select** | A field |
+| Picks the one record the page is about, from a list that can grow (term, cycle, domain) | **Select**; `TermPicker` or `CyclePicker` | A field, first in the row |
 | Picks which set the page lists, with no All (Active or Alumni) | **Switch**, first in the row | Grey box |
 | Narrows a list, and can be cleared (status, role, type, person) | **Filter** (`FilterBar`) | Filter button beside search, applied filters as chips |
 | Sets a value that is saved | **Switch** inside the form | Grey box |
@@ -78,15 +80,17 @@ clearable filter drawn as tabs, a tab bar built in a page.
 - **Row 1**: the tabs, then every button at the right end, 6px above the line
   (below it when narrow): grey, the one filled, the gear (`settings`, also in ⋯).
   `PageTabRow` with `controls`, or `PageRowControls` in a `PageRowControlsScope`.
-- **Row 2**: search (280px), Filter, the applied chips, then at the right the
-  count and the List or Board switch. `FilterBar` draws it.
+- **Row 2**: the term, search (280px), Filter, the applied chips, then at the right
+  the count and the List or Board switch. `FilterBar` draws it.
 - With no tabs, buttons go beside the title, or end row 2 if there is no title.
+- "New X" is the one filled button there; a section's own "+ New key" is small and grey.
+- **Row 3**, only on a queue worked by status: `StatusCounts` ("In review 4"),
+  in place of Status in Filter and of the count. Zeros stay.
 - The count comes from `filterCountText`: "4 of 18 applications" when filtered.
   The info icon follows it. Search boxes say "Search" and what they search.
 - Build filters with `choiceFilter` (one value), `listFilter` (several) or
   `dateRangeFilter`. Use `ColumnFilters` when the choices come from the rows.
-- Clear removes the filters and the search. A filter marked `scope` (a term)
-  says what the page is about, so Clear leaves it. `required` drops its x.
+- Clear removes the filters and the search, but not a filter marked `scope`.
 - Filters live in the URL: `useSearchParamChoice`, `useSearchParamState` or
   `useColumnFilters({ inUrl: true })`. Pass `resets: "page"` on a paged list,
   and run its search and filters on the server.
@@ -95,19 +99,19 @@ clearable filter drawn as tabs, a tab bar built in a page.
 
 ## 5. Status
 
-- A status is a grey tag with a colored dot and its name: `Pill` with `dot`.
-  Never a colored wash, never color alone.
-- The dot says what the status means, whatever the page calls it. The one map
-  is `StatusMeaning` in `app/lib/status-meaning.ts`.
+- A status is a grey tag with a colored dot and its name: `StatusTag`, or `Pill`
+  with `dot`. Never a colored wash, never color alone.
+- Pick the word from `STATUS_WORDS` in `app/lib/status-meaning.ts`, which gives it
+  its dot. Stored values and APIs keep their own names.
 
 | Meaning | Dot | Statuses |
 |---|---|---|
-| `unset` | grey | Draft, Backlog, Ended, Cleared, Archived |
+| `unset` | grey | Draft, Not started, Closed, Archived, Expired |
 | `queued` | violet | To do, Scheduled, Interview |
-| `active` | teal | New, In progress, Submitted, Ready to send |
-| `waiting` | amber | In review, Needs review, Deciding, Waitlisted |
-| `done` | green | Done, Accepted, Sent, Live, Open for applications |
-| `stopped` | red | Rejected, Cancelled, Overdue |
+| `active` | teal | New, In progress, Submitted, Running |
+| `waiting` | amber | In review, Needs changes, Paused, Waitlisted |
+| `done` | green | Done, Approved, Sent, Live, Open |
+| `stopped` | red | Rejected, Cancelled, Overdue, Failed |
 
 - `Pill` without a dot is a plain label. A domain, term or tag keeps its own
   chip (`DomainChips`, `BoardCardChip`).
@@ -136,8 +140,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
   and ink pairs. Don't add hues.
 - On a band (`bg-os-band`), text and chips use the `os-on-band` and `os-band-*`
   tokens. Over cover art, use `--os-on-art-*`. Art keeps its colors in dark.
-- Calendar events wear `.event-pastel`.
-- `.os-glass` is only for tools that float over a canvas.
+- Calendar events wear `.event-pastel`. `.os-glass` is only for tools over a canvas.
 - `desktop/`, `ios/` and `jobx-extension/` copy these values: change them too.
 
 ## 7. Type, corners and space
@@ -154,8 +157,7 @@ wordmark.
 | 24 | `text-2xl` | Page title |
 | 32 | `text-3xl` | Bands and big numbers |
 
-- Weights are 400, 500, 600 and 700. The sidebar is 14px, a count in a badge is
-  10px, and calendar, week and score grids may use 10 to 11px.
+- Weights are 400 to 700. The sidebar is 14px, a badge count 10px, dense grids 10 to 11px.
 
 | Corner | Class | Use |
 |---|---|---|
@@ -168,8 +170,7 @@ wordmark.
   with 8px between a label and its field.
 - The root is 15px, so a spacing step is 3.75px: `h-8` is 30px. Text and
   corners are fixed px.
-- Objects get a card (`chrome.panel`); prose sits on the page
-  (`chrome.sectionShell`). Don't nest a card in a boxed section.
+- Objects get a card (`chrome.panel`); prose sits on the page (`chrome.sectionShell`).
 - Organizations are rounded squares (`OrgAvatar`), people circles (`Avatar`).
 
 ## 8. Components
@@ -199,8 +200,7 @@ wordmark.
   caller passes layout classes only. `readOnly` draws a well with no edge.
 - `FormField` draws the label, "Optional", the hint and the error. An error is a
   red edge with a message.
-- Look in `app/components/ui/` first: there is one for text, a number, a pick, a
-  person, a day, a time and a yes or no.
+- Look in `app/components/ui/` first: there is one for each kind of value.
 - No native select, checkbox, date input or `window.confirm`. ESLint blocks them
   outside `app/components/ui` and the editor node views.
 - The round tick only marks work done (tasks, checklists, attendance).
@@ -224,7 +224,8 @@ Ask: does the person need the page behind it while they use it?
 - Widths go by name, `modalCardClass(size)`: small 420, medium 480, large 640,
   wide 840, full 960. The header and footer stay put and the body scrolls.
 - Closing never throws work away: it autosaves, or `Modal`, `ModalCancel` and `ModalClose` ask.
-- A record panel uses `useRecordPanel` and `SidePanelContent`, with `j` / `k`.
+- A record panel uses `useRecordPanel` and `SidePanelContent`, with `j` / `k`. Its values are
+  `PanelRow`s: `PANEL_FIELD` for one people can change, `PanelFact` for one they can't.
 - Feedback is `useToast()`.
 
 ### Destructive actions
@@ -249,12 +250,10 @@ Ask: does the person need the page behind it while they use it?
 
 ### Menus, notices and other parts
 
-- `Menu` for actions. All rows have an icon or none do. Delete is last, in red,
-  after a line. A panel of your own wears `chrome.popover`.
+- `Menu` for actions. All rows have an icon or none do. Delete is last, after a line.
 - `Notice` for a message in the page or a dialog. Its icon carries the tone; the
   box stays white. Only the impersonation strip is tinted.
-- Stack with `Z` from `ui/z.ts`, never a typed `z-[NN]`. Inside one component,
-  use `isolate` and a small local `z-*`.
+- Stack with `Z` from `ui/z.ts`, or `isolate` and a small `z-*` inside one component.
 - Facts lists: `OS_DETAIL_CARD` with `DetailRow` / `DetailEditRow`.
 
 ### Empty states
@@ -267,10 +266,9 @@ Ask: does the person need the page behind it while they use it?
 
 ### Saving and loading
 
-- Documents and single settings save by themselves and say so with `SaveStatus`.
-- A page form with several fields has one `SaveBar`, shown for an edit or copied
-  settings not saved yet (`useFormDirty`). It asks before leaving and shows a failed save.
-- Don't make a save automatic when it notifies people or goes live.
+- Your own writing and drafts save by themselves and say so with `SaveStatus`.
+- Settings that other people see save from one floating `SaveBar`, shown for an edit
+  not saved yet (`useFormDirty`). It asks before leaving and shows a failed save.
 - Lists and panels load as `SkeletonRows` or `SkeletonText`. No "Loading…".
 
 ### The shell
@@ -282,8 +280,8 @@ Ask: does the person need the page behind it while they use it?
   ⌘K repeats it. Rows go in with `PageBarMenuItems`, each in a `group`, sorted
   by `page-menu.ts`: other views, link, name and place, contents, end, facts.
   About 12 rows, one level of submenu. Any other ⋯ is "Actions for" its thing.
-- What moves work forward (Publish, Close) is a button in the page, placed as in
-  section 4, never in the bar. A row or card with one action shows it.
+- What moves work forward is a button in the page, placed as in section 4. Only an
+  editor has it in the bar: `EditorBar` draws the state, Preview and Publish.
 - Dialogs portal to `<body>`, so write shell CSS as `.os-shell .x`.
 - Offset page `sticky` by `var(--os-shell-header-h)`. Full screen: `fitViewport`.
 - Below 768px the rail is a 56px bar and a drawer. Nothing floats over the page.
@@ -304,14 +302,16 @@ rail and page bar, `size-icon-xl` (24) in tiles. One rule draws every line at
   the switch thumb; 220ms (`duration-slide`) for panels, drawers and the rail.
 - A press is `motion-safe:active:scale-[0.98]`. Pages don't animate in, except a
   Resources hub. Under reduced motion nothing slides, lifts or shrinks.
-- Short, plain, sentence case, no em dashes, no marketing. Label first. If a
-  control needs explaining, use a tooltip.
+- Short, plain, sentence case down to the smallest label, no em dashes, no marketing.
+- Terms are "26S" in lists, pickers and tags, "Spring 2026" in sentences and for
+  anyone outside the lab. Dates and times come from `app/lib/display.ts`: "Dec 25",
+  the year only when it isn't this one, ET on deadlines and for outsiders.
 
 ## 10. Access
 
 - Focus is a 2px `ring-ring` with a 2px gap on buttons, and a 3px halo on
   fields. Never the section color, never removed.
-- Icon-only controls have a label. Clickable cards are links or buttons.
+- Clickable cards are links or buttons.
 - Touch targets are 40px. For your own dense control add
   `touch:min-h-[40px] touch:min-w-[40px]`, or `TOUCH_HIT_AREA` where the glyph
   can't grow.

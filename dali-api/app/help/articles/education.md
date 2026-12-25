@@ -18,7 +18,7 @@ Each offering is either reviewed or RSVP. On a reviewed offering you click **App
 
 ## Your Education page
 
-[Education](/education) is your home for all of this. It shows your courses, what is coming up next, work that is due, and your applications with a status next to each (Submitted, Approved, Waitlisted, Rejected or Withdrawn). Once a course has issued your certificate, a **Certificate** link appears next to it.
+[Education](/education) is your home for all of this. It shows your courses, what is coming up next, work that is due, and your applications with a status next to each (In review, Approved, Waitlisted, Rejected or Withdrawn). Once a course has issued your certificate, a **Certificate** link appears next to it.
 
 Near the top, a **CE credit** line shows whether you have earned your credit for the term. See [Continuing education credits](/help/articles/ce-credits).
 
@@ -28,7 +28,7 @@ If you are not in a course yet, the page offers a **Browse offerings** button.
 
 Open [Offerings](/education/offerings). It opens on **Current & upcoming**: this term's offerings and any that start later, including ones with no dates yet. Use **Term** to see what ran in an earlier term, or pick **All terms**. Search by course name, use **Filters** to show only workshops, miniseries or fellowships, and switch between cards and a list. **Clear all** resets the search, filters and term.
 
-Each offering shows **Sign-ups open**, **Opens** with the date sign-ups open, or **Sign-ups closed**, and open ones come first. The button on each one tells you where you stand: **Sign up**, **Under review** while your application waits for a decision, **On the waitlist**, **Open course** once you are enrolled, or **View** once sign-ups have closed.
+Each offering shows **Open for sign-up**, **Opens** with the date sign-ups open, or **Closed**, and open ones come first. The button on each one tells you where you stand: **Sign up**, **In review** while your application waits for a decision, **On the waitlist**, **Open course** once you are enrolled, or **View** once sign-ups have closed.
 
 Share a published offering by sending its link. The preview shows its cover, title, dates, location and sign-up deadline to anyone who gets the link, but they still sign in to open it.
 
@@ -40,7 +40,7 @@ Open an offering to see its cover, dates, location, description, posters and pho
 2. Answer the questions and click **Submit application** or **RSVP**.
 3. You come back to the offering page, where your status shows.
 
-While sign-ups are open, a strip at the top shows how many days are left (or hours, on the last day) and when they close. Before they open, the button shows the date they open; once they close, it reads **Sign-ups closed**. The offering page shows where you stand: **Under review** while your application waits for a decision (click **Edit application** or **Edit sign-up** to change your answers until sign-ups close), **Enrolled** with an **Open course** link, **Waitlisted** with your place in line, **Not accepted**, or **Withdrawn**. If you have already been approved, waitlisted or not accepted, you cannot sign up again.
+While sign-ups are open, a strip at the top shows how many days are left (or hours, on the last day) and when they close. Before they open, the button shows the date they open; once they close, it reads **Sign-ups closed**. The offering page shows where you stand: **In review** while your application waits for a decision (click **Edit application** or **Edit sign-up** to change your answers until sign-ups close), **Enrolled** with an **Open course** link, **Waitlisted** with your place in line, **Not accepted**, or **Withdrawn**. If you have already been approved, waitlisted or not accepted, you cannot sign up again.
 
 To back out, click **Withdraw** on the offering page and confirm. Once you are approved, you can withdraw until the first session starts; after that, contact the instructor to drop the course. A pending or waitlisted sign-up can be withdrawn until the course is closed out. While registration is open, a seat you give up goes to the next person on the waitlist; after it closes, the instructor decides who gets it. You can re-apply after withdrawing while registration is still open. On a reviewed offering you get a notification and an email confirming your application is in, then another notification when it is decided, and an email if one is set up for that decision.
 
