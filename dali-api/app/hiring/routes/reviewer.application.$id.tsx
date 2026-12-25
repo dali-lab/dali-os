@@ -1,5 +1,5 @@
 import { LISTS, personLabel } from "~/lib/page-trails";
-import { SaveStatus } from "~/components/ui/SaveStatus";
+import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
 import { PageTitle } from "~/components/PageTitle";
 import { useState, useEffect, useRef } from 'react'
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
@@ -7,7 +7,7 @@ import { useOsChrome } from '~/components/os-chrome'
 import { buttonClasses } from '~/components/ui/Button'
 import { cn } from '~/lib/cn'
 import { Z } from '~/components/ui/z'
-import { useLoaderData, useRevalidator, useSubmit } from 'react-router';
+import { data, useFetcher, useLoaderData, useRevalidator } from 'react-router';
 import { useToast } from '~/components/ui/toast'
 import { changeReviewSubmission, type SubmissionAction } from '~/hiring/lib/review-submission'
 import { HelpCircle, X, Check } from 'lucide-react'
@@ -311,47 +311,60 @@ export async function action({ request, params }: Route.ActionArgs) {
       },
     })
 
-    if (existing) {
-      // Pin the rubric version these score keys belong to, so a later rubric
-      // edit (which mints new crit-<ts> keys) doesn't orphan them at render
-      // time. Prefer the per-domain rubric; fall back to the cycle-level
-      // general rubric (Fellowship, which has no per-domain).
-      const da = existing.domainApplication
-      const domainId = da.domainId ?? null
-      let rubricVersionId: string | null = existing.rubricVersionId ?? null
-      if (domainId && da.application.applicationCycle.hasChallenges) {
-        const dac = await prisma.domainApplicationCycle.findUnique({
-          where: {
-            domainId_applicationCycleId: {
-              domainId,
-              applicationCycleId: da.application.applicationCycleId,
-            },
+    if (!existing) return { saved: false }
+    // Pin the rubric version these score keys belong to, so a later rubric
+    // edit (which mints new crit-<ts> keys) doesn't orphan them at render
+    // time. Prefer the per-domain rubric; fall back to the cycle-level
+    // general rubric (Fellowship, which has no per-domain).
+    const da = existing.domainApplication
+    const domainId = da.domainId ?? null
+    let rubricVersionId: string | null = existing.rubricVersionId ?? null
+    if (domainId && da.application.applicationCycle.hasChallenges) {
+      const dac = await prisma.domainApplicationCycle.findUnique({
+        where: {
+          domainId_applicationCycleId: {
+            domainId,
+            applicationCycleId: da.application.applicationCycleId,
           },
-          select: { rubricVersionId: true },
-        })
-        if (dac?.rubricVersionId) rubricVersionId = dac.rubricVersionId
-      }
-      if (!rubricVersionId) {
-        const ac = await prisma.applicationCycle.findUnique({
-          where: { id: da.application.applicationCycleId },
-          select: { generalRubricVersionId: true },
-        })
-        if (ac?.generalRubricVersionId) rubricVersionId = ac.generalRubricVersionId
-      }
-
-      await updateReview({
-        review: existing,
-        cycleId: da.application.applicationCycleId,
-        reviewerUserId: auth.user.sub,
-        data: { scores, overallRecommendation, annotations, rubricVersionId },
-        changed: { scores, overallRecommendation, annotations },
-        actorId: auth.user.sub,
-        request,
+        },
+        select: { rubricVersionId: true },
       })
+      if (dac?.rubricVersionId) rubricVersionId = dac.rubricVersionId
     }
+    if (!rubricVersionId) {
+      const ac = await prisma.applicationCycle.findUnique({
+        where: { id: da.application.applicationCycleId },
+        select: { generalRubricVersionId: true },
+      })
+      if (ac?.generalRubricVersionId) rubricVersionId = ac.generalRubricVersionId
+    }
+
+    await updateReview({
+      review: existing,
+      cycleId: da.application.applicationCycleId,
+      reviewerUserId: auth.user.sub,
+      data: { scores, overallRecommendation, annotations, rubricVersionId },
+      changed: { scores, overallRecommendation, annotations },
+      actorId: auth.user.sub,
+      request,
+    })
+    return { saved: true }
   }
 
-  return null
+  return { saved: false }
+}
+
+// A save that never reached the server would otherwise replace the page with an
+// error screen, and the reviewer's unsaved scores with it. The status keeps the
+// page from reloading its data after a save that failed.
+export async function clientAction({ serverAction }: Route.ClientActionArgs) {
+  try {
+    const result = await serverAction()
+    if (result instanceof Response || result.saved) return result
+  } catch (error) {
+    if (error instanceof Response) throw error
+  }
+  return data({ saved: false }, { status: 500 })
 }
 
 const RECOMMENDATIONS = ['Strong Hire', 'Hire', 'Lean Hire', 'Lean No Hire', 'No Hire'] as const
@@ -373,7 +386,7 @@ export default function ReviewerApplicationReview() {
     presenceSubtitle,
     referenceLabels,
   } = useLoaderData<typeof loader>()
-  const submit = useSubmit()
+  const saver = useFetcher<{ saved: boolean }>()
   const revalidator = useRevalidator()
   const toast = useToast()
   const { pageTitle, bodyText, panel, popover, sectionTitle, heading, headingIcon } = useOsChrome()
@@ -413,27 +426,35 @@ export default function ReviewerApplicationReview() {
   const [annotations, setAnnotations] = useState<object[]>(
     (existingReview?.annotations as object[]) ?? []
   )
-  const [isSaving, setIsSaving] = useState(false)
+  const [saveState, setSaveState] = useState<SaveState>(existingReview ? 'saved' : 'idle')
   const [lastSaved, setLastSaved] = useState<Date | null>(
     existingReview?.updatedAt ? new Date(existingReview.updatedAt) : null,
   )
+  const saveWaiters = useRef<((saved: boolean) => void)[]>([])
   const [showRubric, setShowRubric] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const isFirstRender = useRef(true)
 
-  const submitReview = (data: {
-    scores: Record<string, number>
-    overallRecommendation: string | null
-    annotations: object[]
-  }) => {
+  const save = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = null
+    setSaveState('saving')
     const formData = new FormData()
     formData.set('intent', 'save-review')
     formData.set('reviewerId', reviewer.id)
-    formData.set('scores', JSON.stringify(data.scores))
-    formData.set('overallRecommendation', data.overallRecommendation ?? '')
-    formData.set('annotations', JSON.stringify(data.annotations))
-    return submit(formData, { method: 'post' })
+    formData.set('scores', JSON.stringify(scores))
+    formData.set('overallRecommendation', overallRecommendation ?? '')
+    formData.set('annotations', JSON.stringify(annotations))
+    void saver.submit(formData, { method: 'post' })
   }
+
+  const saveResult = saver.data
+  useEffect(() => {
+    if (!saveResult) return
+    for (const done of saveWaiters.current.splice(0)) done(saveResult.saved)
+    if (saveResult.saved) setLastSaved(new Date())
+    if (!debounceRef.current) setSaveState(saveResult.saved ? 'saved' : 'error')
+  }, [saveResult])
 
   const isSubmitted = !!existingReview?.submittedAt
 
@@ -452,29 +473,18 @@ export default function ReviewerApplicationReview() {
   // Feedback and rejectionRationale are handled by the collab server.
   useEffect(() => {
     if (isFirstRender.current) { isFirstRender.current = false; return }
-    if (isSubmitted) return
-    setIsSaving(true)
+    if (isSubmitted || !existingReview) return
+    setSaveState('saving')
     if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => {
-      submitReview({ scores, overallRecommendation, annotations })
-      setTimeout(() => {
-        setIsSaving(false)
-        setLastSaved(new Date())
-      }, 400)
-    }, 1000)
+    debounceRef.current = setTimeout(save, 1000)
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current) }
   }, [scores, overallRecommendation, annotations])
 
-  const flushSave = () => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
-      debounceRef.current = null
-    }
-    const saved = submitReview({ scores, overallRecommendation, annotations })
-    setIsSaving(false)
-    setLastSaved(new Date())
-    return saved
-  }
+  const flushSave = () =>
+    new Promise<boolean>((resolve) => {
+      saveWaiters.current.push(resolve)
+      save()
+    })
 
   // Build question label lookup from form + challenge versions
   const questionLabels: Record<string, string> = {}
@@ -541,9 +551,13 @@ export default function ReviewerApplicationReview() {
           <div className={panel}>
             <div className="px-6 pt-5 flex items-center justify-between gap-3">
               <h2 className={sectionTitle}>Your review</h2>
-              {!isSubmitted && (
+              {!existingReview && (
+                <p className="text-sm text-muted-foreground">Only assigned reviewers can save a review.</p>
+              )}
+              {existingReview && !isSubmitted && (
                 <SaveStatus
-                  state={isSaving ? 'saving' : lastSaved ? 'saved' : 'idle'}
+                  state={saveState}
+                  onRetry={save}
                   title={lastSaved ? `Saved at ${lastSaved.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : undefined}
                 />
               )}
