@@ -97,7 +97,7 @@ describe("useRetimeTimeEntry", () => {
       expect.objectContaining({
         title: "Change entry time?",
         description: expect.stringMatching(/^Change this entry to Wed, Aug 19, 2:00 PM to 4:30 PM\?$/),
-        confirmLabel: "Change time",
+        confirmLabel: "Change",
       }),
     );
   });

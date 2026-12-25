@@ -29,7 +29,7 @@ beforeEach(() => {
 describe("useFinalizeDecisions", () => {
   it("asks once for the whole batch, then finalizes each", async () => {
     await finalize(["d1", "d2"]);
-    expect(m.confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: "Finalize 2 decisions?", confirmLabel: "Finalize all" }));
+    expect(m.confirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: "Finalize 2 decisions?", confirmLabel: "Finalize" }));
     expect(urls()).toEqual(["/api/hiring/decisions/d1/finalize", "/api/hiring/decisions/d2/finalize"]);
     expect(m.error).not.toHaveBeenCalled();
     expect(m.revalidate).toHaveBeenCalledOnce();

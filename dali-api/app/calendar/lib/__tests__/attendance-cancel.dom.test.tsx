@@ -97,7 +97,7 @@ describe("stopping tracking from the cancel hook", () => {
     await run({ ...event, recurring: true }, { stopTracking: true });
     expect(fetch).not.toHaveBeenCalled();
     expect(confirm.mock.calls[0]![0]).toMatchObject({
-      title: 'Stop tracking "Onboarding check-in"?',
+      title: "Stop tracking “Onboarding check-in”?",
       description: STOP_TRACKING_DESCRIPTION,
       confirmLabel: "Stop tracking",
     });
