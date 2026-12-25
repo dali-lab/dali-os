@@ -830,7 +830,7 @@ export function CreateEventModal({
               )}
 
               {/* Submit */}
-              <ModalFooter onCancel={onClose}>
+              <ModalFooter onCancel={onClose} className="max-sm:bottom-0">
                 <Button variant="primary"
                   type="submit"
                   pending={eventFetcher.state !== "idle"} disabled={!canSubmitEvent}
@@ -1055,7 +1055,7 @@ export function CreateEventModal({
               )}
 
               {/* Submit */}
-              <ModalFooter onCancel={onClose}>
+              <ModalFooter onCancel={onClose} className="max-sm:bottom-0">
                 <Button pending={submitting} variant="primary"
                   type="submit"
                   disabled={!canSubmitMeeting}
