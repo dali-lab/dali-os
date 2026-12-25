@@ -209,7 +209,9 @@ export function useLeadCycleData({
       });
       if (res.ok) {
         setHoldConflicts(null);
-        setSavedConfig(config);
+        const { id } = await res.json();
+        setSavedConfig({ ...config, id });
+        setConfig((c) => ({ ...c, id }));
         if (overrideConflicts) {
           const peopleCount = new Set(
             (holdConflicts ?? []).flatMap((c) => c.items.map((i) => `${i.organizer.firstName} ${i.organizer.lastName}`)),

@@ -19,7 +19,7 @@ The Manage page has tabs: **Details**, **Sessions**, **Applications**, **Roster*
 
 Only Core can create one. On Offerings, click **New offering**, fill in the title, type, capacity, registration window and, for miniseries and fellowships, the **Certificate requirement**. Click **Create draft**. The checkbox **Applications need instructor review** is on by default for miniseries and fellowships. Turn it off for RSVP, where people are approved automatically up to capacity.
 
-A new offering is a draft and nobody sees it. Add sessions, then click **Publish** at the top of the Manage page. Publishing needs at least one session and a valid registration window. **Unpublish** takes it back to a draft. Core can delete a draft with **Delete draft**.
+A new offering is a draft and nobody sees it. Add sessions, then click **Publish** at the top of the Manage page. Publishing needs at least one session and a valid registration window. **Unpublish** takes it back to a draft after you confirm. It leaves the catalog, upcoming session invites are cancelled, and people already enrolled keep their place. Core can delete a draft with **Delete draft**.
 
 ## Details
 

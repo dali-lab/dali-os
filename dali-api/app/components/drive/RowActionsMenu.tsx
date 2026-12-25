@@ -59,7 +59,7 @@ export function itemMenuItems(
   if (entries.length === 1 && canDelete) {
     return guarded(
       "delete",
-      <Menu.Item icon={<Trash2 className="size-icon-sm" />} disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
+      <Menu.Item icon={<Trash2 className="size-icon-sm" />} destructive disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
         Delete
       </Menu.Item>,
     );
@@ -126,7 +126,7 @@ export function itemMenuItems(
           <Menu.Separator />
           {guarded(
             "delete",
-            <Menu.Item icon={<Trash2 className="size-icon-sm" />} disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
+            <Menu.Item icon={<Trash2 className="size-icon-sm" />} destructive disabled={off("delete")} onSelect={() => actions.onDelete(item)}>
               Delete
             </Menu.Item>,
           )}

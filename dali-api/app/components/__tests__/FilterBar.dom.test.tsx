@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FilterBar, choiceFilter, filterCountText, listFilter } from "../FilterBar";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FilterBar, choiceFilter, dateRangeFilter, filterCountText, listFilter } from "../FilterBar";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -112,6 +112,26 @@ describe("FilterBar", () => {
   it("abbreviates a long set but names all of it for screen readers", () => {
     mount({ domains: ["Design", "Dev", "PM"] });
     expect(button("Domain: Design, Dev, PM. Edit")?.textContent).toBe("Design +2");
+  });
+});
+
+describe("dateRangeFilter", () => {
+  beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reports only the day that was picked, so it can't undo one still loading", () => {
+    const onChange = vi.fn();
+    const column = dateRangeFilter({ key: "date", label: "Date", from: "", to: "2026-01-09", onChange });
+    act(() => root.render(<>{column.renderPicker({ autoFocus: false })}</>));
+    click("Date from");
+    act(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "15")!.click());
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ from: expect.stringMatching(/^\d{4}-\d{2}-15$/) });
+  });
+
+  it("clears both days", () => {
+    const onChange = vi.fn();
+    dateRangeFilter({ key: "date", label: "Date", from: "2026-01-05", to: "", onChange }).onClear();
+    expect(onChange).toHaveBeenCalledWith({ from: "", to: "" });
   });
 });
 

@@ -206,6 +206,16 @@ export function closeOutCopy(o: { type: OfferingType; hasEnded: boolean; runsUnt
   };
 }
 
+export function unpublishConfirm(type: OfferingType) {
+  const noun = type === "Workshop" ? "workshop" : "course";
+  return {
+    title: `Unpublish this ${noun}?`,
+    description: `It leaves the catalog and nobody new can sign up. Any calendar invites for upcoming sessions are cancelled. Anyone already enrolled keeps their place, and you can publish it again.`,
+    confirmLabel: "Unpublish",
+    tone: "destructive" as const,
+  };
+}
+
 /** Required items still missing; publishing is gated on this reaching zero. */
 export function setupItemsLeft(items: SetupItem[]): number {
   return items.filter((i) => !i.done && !i.optional).length;

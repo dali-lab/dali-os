@@ -85,6 +85,13 @@ describe("SaveBar", () => {
     expect(button("Save changes")!.disabled).toBe(true);
   });
 
+  it("can ask for a save when nothing was edited, with nothing to discard", async () => {
+    await render(<SaveBar dirty note="Copied from the last round." onSave={() => {}} />);
+    expect(host.textContent).toContain("Copied from the last round.");
+    expect(button("Discard")).toBeUndefined();
+    expect(button("Save changes")).toBeTruthy();
+  });
+
   it("submits the form it sits in", async () => {
     await render(<SaveBar dirty onDiscard={() => {}} />);
     expect(button("Save changes")!.type).toBe("submit");
