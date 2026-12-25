@@ -182,7 +182,7 @@ export async function formUsages(
       key: `staffing:${b.staffingCycleId}:${b.slot}`,
       label: `${b.staffingCycle.term.code} ${slotName}`,
       href: isSlot(b.slot)
-        ? `${slotBoardPath(b.slot, termForms)}?term=${encodeURIComponent(b.staffingCycle.term.id)}&settings=1`
+        ? `${slotBoardPath(b.slot, termForms)}?term=${encodeURIComponent(b.staffingCycle.term.id)}&${termForms ? "view=settings" : "settings=1"}`
         : "/core/staffing",
       controlsOpen: true,
       oneResponse: true,

@@ -59,9 +59,9 @@ Pick the control by what it does. First match wins.
 - Tabs in a page's row have a 16px icon; tabs in a panel or dialog have none.
   No two icons repeat. Labels are one or two words. Aim for seven at most.
 - A count is plain text after the label. Zero is left off.
-- A tab someone can't use is hidden, not greyed out.
-- A row of phases adds a mark after the label: a green tick for done, an amber
-  triangle for overdue, a dot for current. Each has text for screen readers.
+- Hide a tab someone can't use. One tab alone gets no row, unless it has a gear.
+- A row of phases adds a mark after the label, with text for screen readers:
+  green tick for done, amber triangle for overdue, dot for current.
 
 **Switch**
 
@@ -76,8 +76,8 @@ clearable filter drawn as tabs, a tab bar built in a page.
 ## 4. The rows above a list
 
 - **Row 1**: the tabs, with the main action at the right end. `PageTabRow` with
-  `controls`, or `PageRowControls` from the tab's content inside a
-  `PageRowControlsScope`. Settings is the last tab and in ⋯. Don't add a gear.
+  `controls`, or `PageRowControls` in a `PageRowControlsScope`. `settings` adds
+  the gear, a tab with no label at the far right. List it in ⋯ too; no dialog.
 - **Row 2**: search (280px), Filter, the applied chips, then at the right the
   count and the List or Board switch. `FilterBar` draws it.
 - With no tabs there is no row 1, and the main action ends row 2.

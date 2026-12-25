@@ -23,8 +23,12 @@ test('a document renames from its menu and from the palette', async ({ page, log
     await more.click();
     await expect(rename).toBeVisible({ timeout: 1000 });
   }).toPass();
-  await page.getByRole('menuitem', { name: 'Page style' }).hover();
-  await expect(page.getByRole('menuitemcheckbox', { name: 'Serif font' })).toBeVisible();
+  // Playwright scrolls the page to reach a row in a menu that is still opening, which moves the row away.
+  await expect(async () => {
+    await more.hover();
+    await page.getByRole('menuitem', { name: 'Page style' }).hover();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Serif font' })).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await rename.click();
   const name = page.getByRole('textbox', { name: 'Page name' });
   await expect(name).toBeFocused();

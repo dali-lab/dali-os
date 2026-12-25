@@ -23,7 +23,11 @@ export default function PartnersCrmLayout() {
         <header className="flex flex-col gap-1">
           <PageTitle hidden>Partners</PageTitle>
         </header>
-        <PageTabRow label="Partners" tabs={partnerCrmTabs(pathname)} />
+        <PageTabRow
+          label="Partners"
+          tabs={partnerCrmTabs(pathname)}
+          settings={{ href: PARTNER_SETTINGS_PATH, active: pathname.startsWith(PARTNER_SETTINGS_PATH) }}
+        />
         <Outlet />
       </div>
     </PageRowControlsScope>

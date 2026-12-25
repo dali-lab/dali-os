@@ -1,5 +1,7 @@
 import { Notice } from "~/components/ui/Notice";
 import { useMemo } from "react";
+import { Settings } from "lucide-react";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useActionData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { useFeatureFlag } from "~/components/FeatureFlags";
@@ -202,6 +204,9 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     // figure was measured on a narrower shell than this one, and capping here
     // left every uncapped block on the page hanging past the right edge.
     <PageRowControlsScope>
+    <PageBarMenuItems
+      items={[canViewScope && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setTab("settings") }]}
+    />
     <div className={cn("flex flex-col", "gap-6")}>
       <PresenceBar className="self-end" />
 
@@ -222,8 +227,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           active: !settingsOpen && tab === t,
           onClick: () => setTab(t),
         }))}
-        onSettings={canViewScope ? () => setTab("settings") : undefined}
-        settingsActive={settingsOpen}
+        settings={canViewScope && { active: settingsOpen, onClick: () => setTab("settings") }}
       />
 
       {/* Page-level action errors — above the tab content so a failed save

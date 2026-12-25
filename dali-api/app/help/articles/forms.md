@@ -62,7 +62,7 @@ Forms that belong to another feature, such as a hiring cycle or an education off
 
 ### Settings
 
-Open the three-dot menu at the top and choose **Form settings**.
+Select the gear at the right end of the tab row, or choose **Settings** in the three-dot menu.
 
 - **One response per member**, and **Let people edit their response** under it.
 - **Notify on submission** sends you a notification when someone responds.

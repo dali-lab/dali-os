@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { ResultsTabs, type ResultsView } from "~/forms/components/ResultsControls";
+import { ResultsTabs, type FormView } from "~/forms/components/ResultsControls";
 import { PageBarTitle, PageBarMenuItems, PageBarPortal, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
@@ -35,7 +35,7 @@ import { isLayoutOnly } from "~/forms/lib/form-answers";
 import { questionNumbers, ruleDepths, showIfSentence } from "~/forms/lib/form-logic";
 import { FormPreviewModal } from "~/forms/components/FormPreviewModal";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
-import { FormSettingsDialog } from "~/forms/components/FormSettings";
+import { FormSettingsView } from "~/forms/components/FormSettings";
 import { VersionResults } from "~/forms/components/VersionResults";
 import { VersionSummary } from "~/forms/components/VersionSummary";
 import { DocEditor } from "~/components/doc";
@@ -107,7 +107,6 @@ export function FormDetail() {
   const dialog = useDialog();
   const toast = useToast();
   const renameFetcher = useFetcher();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
 
@@ -130,6 +129,7 @@ export function FormDetail() {
   // the loader can fetch that version's responses and links can deep-link.
   const [searchParams, setSearchParams] = useSearchParams();
   const view = searchParams.get("view") === "results" ? "results" : "questions";
+  const settingsOpen = searchParams.get("view") === "settings";
   const showSummary = searchParams.get("show") !== "responses";
 
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
@@ -351,19 +351,13 @@ export function FormDetail() {
         }`
       : "Versions";
 
-  const resultsView: ResultsView = view === "results" ? (showSummary ? "summary" : "responses") : "questions";
-  const lead = selectedVersion ? (
-    <ResultsTabs
-      view={resultsView}
-      versionNumber={selectedVersion.versionNumber}
-      responseCount={selectedVersion.submissionCount}
-      byline={`v${selectedVersion.versionNumber} · published by ${selectedVersion.createdByName}, ${formatInTimeZone(
-        selectedVersion.createdAt,
-        tz,
-        { month: "short", day: "numeric", year: "numeric" },
-      )}`}
-    />
-  ) : null;
+  const formView: FormView = settingsOpen
+    ? "settings"
+    : view === "results" && !isEditing
+      ? showSummary
+        ? "summary"
+        : "responses"
+      : "questions";
 
   const fillUrl =
     form.published && form.publicToken
@@ -494,34 +488,11 @@ export function FormDetail() {
       </PageBarPortal>
       <PageBarMenuItems
         items={[
-          { group: "contents", key: "settings", label: "Form settings", icon: Settings, onSelect: () => setSettingsOpen(true) },
+          { group: "contents", key: "settings", label: "Settings", icon: Settings, to: "?view=settings" },
           fillUrl && !managing && { group: "contents", key: "qr", label: "QR code", icon: QrCode, onSelect: () => setQrOpen(true) },
           hasDraft && { group: "end", key: "discard-draft", label: "Discard draft", icon: Undo2, destructive: true, safety: "asks", onSelect: () => void discardDraft() },
           form.published && !managing && { group: "end", key: "unpublish", label: "Unpublish", icon: Unlink, destructive: true, safety: "asks", onSelect: () => void publishToggle.toggle() },
         ]}
-      />
-      <FormSettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        managing={managing}
-        usages={usages}
-        hiringLinks={hiringLinks}
-        rankedChoices={{
-          questions: form.versions[form.versions.length - 1]?.questions ?? [],
-          blocks: form.rankedChoiceBlocks,
-        }}
-        formId={form.id}
-        oneResponsePerMember={form.oneResponsePerMember}
-        allowResponseEdit={form.allowResponseEdit}
-        remindBeforeClose={form.remindBeforeClose}
-        confirmationMessage={form.confirmationMessage}
-        sendReceipt={form.sendReceipt}
-        audience={form.audience}
-        hasEmailQuestion={hasEmailQuestion}
-        notifyOnSubmission={form.notifyOnSubmission}
-        listed={form.listed}
-        opensAt={form.opensAt}
-        closesAt={form.closesAt}
       />
       {!managing && (
         <ShareDialog
@@ -539,178 +510,220 @@ export function FormDetail() {
         <p className="text-sm text-destructive">{deleteError ?? saveError}</p>
       )}
 
-      {isEditing ? (
-        <FormBuilderTab
-          // Tells the question editor what {{term}} resolves to here, and
-          // warns when the form drives no slot so the token can't resolve.
-          termBinding={staffingBinding}
-          // Remount only on a deliberate re-seed (startEditing bumps
-          // editKey), so a draft save's revalidation doesn't blow away
-          // in-progress edits. FormBuilderTab reads its initial* props
-          // only on mount.
-          key={editKey}
-          formId={form.id}
-          collabToken={collabToken ?? null}
-          initialQuestions={seed.questions}
-          initialDescription={seed.description}
-          terms={terms}
-          projects={projects}
-          mappedQuestions={mappedQuestions}
-          fillers={fillers}
-          allowCheckbox
-          onChange={autosave.schedule}
-          snapshotRef={builderSnapshot}
-        />
-      ) : selectedVersion ? (
-        <div className="space-y-4">
-          {lead}
+      <ResultsTabs
+        view={formView}
+        version={
+          selectedVersion && !isEditing
+            ? {
+                number: selectedVersion.versionNumber,
+                responseCount: selectedVersion.submissionCount,
+                byline: `v${selectedVersion.versionNumber} · published by ${selectedVersion.createdByName}, ${formatInTimeZone(
+                  selectedVersion.createdAt,
+                  tz,
+                  { month: "short", day: "numeric", year: "numeric" },
+                )}`,
+              }
+            : null
+        }
+      />
 
-          {view === "results" && showSummary ? (
-            summary && summary.versionId === selectedVersion.id ? (
-              <VersionSummary
-                key={selectedVersion.id}
-                formId={form.id}
-                versionNumber={selectedVersion.versionNumber}
-                data={summary}
-                tracker={tracker}
-                totalCount={selectedVersion.submissionCount}
-              />
+      {settingsOpen && (
+        <FormSettingsView
+          managing={managing}
+          usages={usages}
+          hiringLinks={hiringLinks}
+          rankedChoices={{
+            questions: form.versions[form.versions.length - 1]?.questions ?? [],
+            blocks: form.rankedChoiceBlocks,
+          }}
+          formId={form.id}
+          oneResponsePerMember={form.oneResponsePerMember}
+          allowResponseEdit={form.allowResponseEdit}
+          remindBeforeClose={form.remindBeforeClose}
+          confirmationMessage={form.confirmationMessage}
+          sendReceipt={form.sendReceipt}
+          audience={form.audience}
+          hasEmailQuestion={hasEmailQuestion}
+          notifyOnSubmission={form.notifyOnSubmission}
+          listed={form.listed}
+          opensAt={form.opensAt}
+          closesAt={form.closesAt}
+        />
+      )}
+
+      {/* Hidden, not unmounted, so edits to the draft survive a look at settings. */}
+      <div hidden={settingsOpen}>
+        {isEditing ? (
+          <FormBuilderTab
+            // Tells the question editor what {{term}} resolves to here, and
+            // warns when the form drives no slot so the token can't resolve.
+            termBinding={staffingBinding}
+            // Remount only on a deliberate re-seed (startEditing bumps
+            // editKey), so a draft save's revalidation doesn't blow away
+            // in-progress edits. FormBuilderTab reads its initial* props
+            // only on mount.
+            key={editKey}
+            formId={form.id}
+            collabToken={collabToken ?? null}
+            initialQuestions={seed.questions}
+            initialDescription={seed.description}
+            terms={terms}
+            projects={projects}
+            mappedQuestions={mappedQuestions}
+            fillers={fillers}
+            allowCheckbox
+            onChange={autosave.schedule}
+            snapshotRef={builderSnapshot}
+          />
+        ) : selectedVersion ? (
+          <div className="space-y-4">
+            {view === "results" && showSummary ? (
+              summary && summary.versionId === selectedVersion.id ? (
+                <VersionSummary
+                  key={selectedVersion.id}
+                  formId={form.id}
+                  versionNumber={selectedVersion.versionNumber}
+                  data={summary}
+                  tracker={tracker}
+                  totalCount={selectedVersion.submissionCount}
+                />
+              ) : (
+                <SkeletonRows rows={6} label="Loading responses" />
+              )
+            ) : view === "results" ? (
+              results && results.versionId === selectedVersion.id ? (
+                <VersionResults
+                  key={selectedVersion.id}
+                  formId={form.id}
+                  versionNumber={selectedVersion.versionNumber}
+                  results={results}
+                  tracker={tracker}
+                />
+              ) : (
+                <SkeletonRows rows={6} label="Loading responses" />
+              )
             ) : (
-              <SkeletonRows rows={6} label="Loading responses" />
-            )
-          ) : view === "results" ? (
-            results && results.versionId === selectedVersion.id ? (
-              <VersionResults
-                key={selectedVersion.id}
-                formId={form.id}
-                versionNumber={selectedVersion.versionNumber}
-                results={results}
-                tracker={tracker}
-              />
-            ) : (
-              <SkeletonRows rows={6} label="Loading responses" />
-            )
-          ) : (
-            <div className="rounded-os-card bg-card p-5 space-y-4 border border-border">
-              {!isEmptyBlocks(selectedVersion.description) && (
-                <div className="px-4 py-3 rounded-os-item bg-popover border border-border">
-                  {/* Keyed per version: DocEditor reads initialContent once,
-                      so switching versions must remount it. */}
-                  <DocEditor
-                    key={selectedVersion.id}
-                    features="notes"
-                    density="compact"
-                    editable={false}
-                    initialContent={selectedVersion.description}
-                  />
-                </div>
-              )}
-              {selectedVersion.questions.map((q, index) => (
-                <Tooltip key={q.key} content={hasDraft ? "Continue editing draft" : "Edit in a new version"}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => startEditing()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        startEditing();
-                      }
-                    }}
-                    className="relative p-4 rounded-os-item border border-border cursor-pointer transition-colors hover:border-os-container-hi hover:bg-os-well/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    style={nestingStyle(selectedVersion.questions, q)}
-                  >
-                    {nestingStyle(selectedVersion.questions, q) && (
-                      <CornerDownRight aria-hidden className="absolute -left-7 top-4 size-icon-lg text-os-accent-ink" />
-                    )}
-                    {q.type === "info" ? (
-                      <div className="text-sm text-muted-foreground">
-                        <InfoBody body={q.data.body} />
-                      </div>
-                    ) : (
-                    <div className="flex items-center gap-3 mb-1 flex-wrap">
-                      {q.type === "pageBreak" ? (
-                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Page break
-                        </span>
-                      ) : (
-                        <span className="text-sm font-medium text-muted-foreground">
-                          Q{selectedVersion.questions.slice(0, index + 1).filter((qq) => !isLayoutOnly(qq.type)).length}
-                        </span>
+              <div className="rounded-os-card bg-card p-5 space-y-4 border border-border">
+                {!isEmptyBlocks(selectedVersion.description) && (
+                  <div className="px-4 py-3 rounded-os-item bg-popover border border-border">
+                    {/* Keyed per version: DocEditor reads initialContent once,
+                        so switching versions must remount it. */}
+                    <DocEditor
+                      key={selectedVersion.id}
+                      features="notes"
+                      density="compact"
+                      editable={false}
+                      initialContent={selectedVersion.description}
+                    />
+                  </div>
+                )}
+                {selectedVersion.questions.map((q, index) => (
+                  <Tooltip key={q.key} content={hasDraft ? "Continue editing draft" : "Edit in a new version"}>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => startEditing()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          startEditing();
+                        }
+                      }}
+                      className="relative p-4 rounded-os-item border border-border cursor-pointer transition-colors hover:border-os-container-hi hover:bg-os-well/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      style={nestingStyle(selectedVersion.questions, q)}
+                    >
+                      {nestingStyle(selectedVersion.questions, q) && (
+                        <CornerDownRight aria-hidden className="absolute -left-7 top-4 size-icon-lg text-os-accent-ink" />
                       )}
-                      <h4 className="text-base font-medium text-foreground">
-                        {q.data.label}
-                      </h4>
-                      {q.required && (
-                        <span className={BADGE.accent}>
-                          Required
-                        </span>
-                      )}
-                    </div>
-                    )}
-                    {q.data.description && (
-                      <p className="text-sm text-muted-foreground mb-2">
-                        {q.data.description}
-                      </p>
-                    )}
-                    {q.data.showIf && (
-                      <p className="text-sm text-os-accent-ink mb-2">
-                        Shown when {showIfSentence(q.data.showIf, questionNumbers(selectedVersion.questions), selectedVersion.questions)}
-                      </p>
-                    )}
-                    <QuestionSourceNote question={q} />
-                    {(q.type === "select" ||
-                      q.type === "radio" ||
-                      q.type === "skills_rating" ||
-                      q.type === "checkbox") &&
-                      q.data.options && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {[...q.data.options, ...(q.data.allowOther ? ["Other"] : [])].map((opt) => (
-                            <span
-                              key={opt}
-                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-muted-foreground border border-border"
-                            >
-                              {opt}
-                            </span>
-                          ))}
+                      {q.type === "info" ? (
+                        <div className="text-sm text-muted-foreground">
+                          <InfoBody body={q.data.body} />
                         </div>
+                      ) : (
+                      <div className="flex items-center gap-3 mb-1 flex-wrap">
+                        {q.type === "pageBreak" ? (
+                          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Page break
+                          </span>
+                        ) : (
+                          <span className="text-sm font-medium text-muted-foreground">
+                            Q{selectedVersion.questions.slice(0, index + 1).filter((qq) => !isLayoutOnly(qq.type)).length}
+                          </span>
+                        )}
+                        <h4 className="text-base font-medium text-foreground">
+                          {q.data.label}
+                        </h4>
+                        {q.required && (
+                          <span className={BADGE.accent}>
+                            Required
+                          </span>
+                        )}
+                      </div>
                       )}
-                    {q.type === "scale" && (q.data.scaleLow || q.data.scaleHigh) && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        1 to 5: {[q.data.scaleLow, q.data.scaleHigh].filter(Boolean).join(" to ")}
-                      </p>
-                    )}
-                    {q.type === "number" &&
-                      (q.data.min !== undefined || q.data.max !== undefined) && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {q.data.min !== undefined && `Min ${q.data.min}`}
-                          {q.data.min !== undefined && q.data.max !== undefined && ", "}
-                          {q.data.max !== undefined && `Max ${q.data.max}`}
+                      {q.data.description && (
+                        <p className="text-sm text-muted-foreground mb-2">
+                          {q.data.description}
                         </p>
                       )}
-                    {q.type === "file" && q.data.accept && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Accepts: {q.data.accept}
-                      </p>
-                    )}
-                  </div>
-                </Tooltip>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="text-center py-12 rounded-os-card bg-card border border-border">
-          <FileText className="mx-auto size-icon-xl text-muted-foreground/70" />
-          <h3 className="mt-2 text-sm font-medium text-foreground">No versions</h3>
-          <div className="mt-6">
-            <Button variant="primary" onClick={() => startEditing()}>
-              <Plus className="size-icon" />
-              Build form
-            </Button>
+                      {q.data.showIf && (
+                        <p className="text-sm text-os-accent-ink mb-2">
+                          Shown when {showIfSentence(q.data.showIf, questionNumbers(selectedVersion.questions), selectedVersion.questions)}
+                        </p>
+                      )}
+                      <QuestionSourceNote question={q} />
+                      {(q.type === "select" ||
+                        q.type === "radio" ||
+                        q.type === "skills_rating" ||
+                        q.type === "checkbox") &&
+                        q.data.options && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {[...q.data.options, ...(q.data.allowOther ? ["Other"] : [])].map((opt) => (
+                              <span
+                                key={opt}
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-muted-foreground border border-border"
+                              >
+                                {opt}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      {q.type === "scale" && (q.data.scaleLow || q.data.scaleHigh) && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          1 to 5: {[q.data.scaleLow, q.data.scaleHigh].filter(Boolean).join(" to ")}
+                        </p>
+                      )}
+                      {q.type === "number" &&
+                        (q.data.min !== undefined || q.data.max !== undefined) && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {q.data.min !== undefined && `Min ${q.data.min}`}
+                            {q.data.min !== undefined && q.data.max !== undefined && ", "}
+                            {q.data.max !== undefined && `Max ${q.data.max}`}
+                          </p>
+                        )}
+                      {q.type === "file" && q.data.accept && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Accepts: {q.data.accept}
+                        </p>
+                      )}
+                    </div>
+                  </Tooltip>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="text-center py-12 rounded-os-card bg-card border border-border">
+            <FileText className="mx-auto size-icon-xl text-muted-foreground/70" />
+            <h3 className="mt-2 text-sm font-medium text-foreground">No versions</h3>
+            <div className="mt-6">
+              <Button variant="primary" onClick={() => startEditing()}>
+                <Plus className="size-icon" />
+                Build form
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
 
       {previewData && (
         <FormPreviewModal

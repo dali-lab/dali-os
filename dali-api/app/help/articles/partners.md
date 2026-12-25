@@ -24,7 +24,7 @@ Drag a card to another column to change its stage, or drag within a column to re
 
 Use the search box and the filters for term, domain, source and activity. Source is how the application arrived: the application form, email, referral, a renewal, or added by Core. An open application with no activity for a while is marked stale. Applications put on hold show as paused. To change how cards are ordered, or whether paused and old rejected cards show, open the ⋯ menu at the top right of the board.
 
-The **Settings** tab sets how many days make an application stale, who is on the interview panel and what each maintenance plan costs. It also picks the forms partners fill out: the application form and the survey they get after a project ends.
+**Settings**, the gear at the right end of the tab row, sets how many days make an application stale, who is on the interview panel and what each maintenance plan costs. It also picks the forms partners fill out: the application form and the survey they get after a project ends.
 
 ## Add an application
 

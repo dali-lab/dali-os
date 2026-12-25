@@ -20,7 +20,7 @@ import { Tabs, type PanelTabItem, type TabItem } from "~/components/ui/Tabs";
 import { cn } from "~/lib/cn";
 
 // The parts a dali.os hub page is built from — the hero's labelled clusters,
-// the page row (the tabs, the open tab's controls and the settings gear) under it, and the hairlined facts card its sections state their
+// the page row (the tabs, the open tab's controls and the settings tab) under it, and the hairlined facts card its sections state their
 // details in. Shared by the project detail page and the member profile so the
 // two read as one page shape rather than two that drift.
 
@@ -544,12 +544,13 @@ function controlsSignature(controls: PageRowControl[]) {
     .join("|");
 }
 
+/** The page's settings, as an icon-only tab at the right end of its row. */
+export type PageRowSettings = { active: boolean; label?: string } & ({ href: string } | { onClick: () => void });
+
 export function PageTabRow({
   label,
+  settings,
   controls = [],
-  onSettings,
-  settingsActive = false,
-  settingsLabel = "Settings",
   className,
   prefetch,
   ...tabs
@@ -558,10 +559,7 @@ export function PageTabRow({
   prefetch?: "intent";
   /** The open tab's own actions; they swap when the tab does. */
   controls?: PageRowControl[];
-  /** Shows the gear, pinned far right on every tab, outside the tablist. */
-  onSettings?: () => void;
-  settingsActive?: boolean;
-  settingsLabel?: string;
+  settings?: PageRowSettings | false | null;
   className?: string;
 } & ({ size?: "md"; tabs: TabItem[] } | { size: "sm"; tabs: PanelTabItem[] })) {
   const [row, setRow] = useState<HTMLDivElement | null>(null);
@@ -569,9 +567,8 @@ export function PageTabRow({
   const [density, setDensity] = useState<PageRowDensity>("full");
   const tabsRef = useRef<HTMLDivElement>(null);
   const clusterRef = useRef<HTMLDivElement>(null);
-  const gearRef = useRef<HTMLDivElement>(null);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const widths = useRef<Partial<Record<PageRowDensity, number>>>({});
-  const gearWidth = useRef(0);
   const measuredFor = useRef("");
   const registered = useContext(RegisteredControlsContext);
   const all = useMemo(() => [...controls, ...registered], [controls, registered]);
@@ -585,24 +582,19 @@ export function PageTabRow({
     return () => observer.disconnect();
   }, [row]);
 
-  const hasGear = !!onSettings;
-  const measureKey = `${signature}|gear:${hasGear}`;
   useLayoutEffect(() => {
-    if (measuredFor.current !== measureKey) {
-      measuredFor.current = measureKey;
+    if (measuredFor.current !== signature) {
+      measuredFor.current = signature;
       widths.current = {};
     }
     if (rowWidth <= 0 || all.length === 0) {
       if (density !== "full") setDensity("full");
       return;
     }
-    if (density !== "stacked") {
-      widths.current[density] = clusterRef.current?.getBoundingClientRect().width ?? 0;
-      // Stacked, the gear loses its divider, so only its one-row width says what fits on one row.
-      gearWidth.current = gearRef.current?.getBoundingClientRect().width ?? 0;
-    }
+    if (density !== "stacked") widths.current[density] = clusterRef.current?.getBoundingClientRect().width ?? 0;
     const tabsWidth = tabsRef.current?.getBoundingClientRect().width ?? 0;
-    const available = rowWidth - tabsWidth - gearWidth.current - ROW_GAP * (hasGear ? 2 : 1);
+    const settingsWidth = settingsRef.current ? settingsRef.current.getBoundingClientRect().width + ROW_GAP : 0;
+    const available = rowWidth - tabsWidth - settingsWidth - ROW_GAP;
     for (const step of DENSITY_ORDER) {
       const width = widths.current[step];
       if (width === undefined || width <= available) {
@@ -611,7 +603,7 @@ export function PageTabRow({
       }
     }
     if (density !== "stacked") setDensity("stacked");
-  }, [rowWidth, measureKey, density, hasGear, all.length]);
+  }, [rowWidth, signature, density, all.length, !!settings]);
 
   const hasTabs = tabs.tabs.length > 0;
   return (
@@ -624,7 +616,7 @@ export function PageTabRow({
         <div
           ref={tabsRef}
           data-slot="tabs"
-          className={cn("shrink-0", onSettings ? "max-w-[calc(100%-4.5rem)]" : "max-w-full")}
+          className={cn("shrink-0", settings ? "max-w-[calc(100%-3.5rem)]" : "max-w-full")}
         >
           {tabs.size === "sm" ? (
             <Tabs size="sm" items={tabs.tabs} label={label} line={false} />
@@ -643,23 +635,17 @@ export function PageTabRow({
       >
         <ControlsCluster controls={all} density={density} />
       </div>
-      {onSettings && (
+      {settings && (
         <div
-          ref={gearRef}
-          data-slot="gear"
-          className={cn("flex items-center gap-1", (density === "stacked" || all.length === 0) && "ml-auto")}
+          ref={settingsRef}
+          data-slot="settings"
+          className={cn("shrink-0", (all.length === 0 || density === "stacked") && "ml-auto")}
         >
-          {hasTabs && all.length > 0 && density !== "stacked" && DIVIDER}
-          <IconButton
-            label={settingsLabel}
-            icon={Settings}
-            onClick={onSettings}
-            aria-pressed={settingsActive}
-            className={cn(
-              "h-7 w-7 p-0 text-muted-foreground hover:bg-os-hover",
-              settingsActive && "bg-os-hover-strong text-foreground",
-            )}
-            iconClassName="h-[15px] w-[15px]"
+          <Tabs
+            label={settings.label ?? "Settings"}
+            line={false}
+            prefetch={prefetch}
+            items={[{ ...settings, label: settings.label ?? "Settings", icon: Settings, iconOnly: true }]}
           />
         </div>
       )}

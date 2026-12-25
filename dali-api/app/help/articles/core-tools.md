@@ -48,7 +48,7 @@ Past saves are kept under version history. Select the eye icon on one to see it 
 
 ## Listserv
 
-[Listserv](/core/communications/listserv) is a queue for campus listserv emails. Anyone on Core can select **Submit an email**. The outreach lead reviews each submission and approves it or requests changes. All emails are in one list, with the ones still to send first and a status on each. Search by subject or person, or use **Filter** to pick a status. Approved emails read **Ready to send**, and a line at the top says how many there are. The lead sends them from the listserv address in Gmail (use **Copy email**) and then selects **Mark as sent**. Only an admin can change who the outreach lead is.
+[Listserv](/core/communications/listserv) is a queue for campus listserv emails. Anyone on Core can select **Submit an email**. The outreach lead reviews each submission and approves it or requests changes. All emails are in one list, with the ones still to send first and a status on each. Search by subject or person, or use **Filter** to pick a status. Approved emails read **Ready to send**, and a line at the top says how many there are. The lead sends them from the listserv address in Gmail (use **Copy email**) and then selects **Mark as sent**. Only an admin can change who the outreach lead is, in **Listserv settings**: the gear at the right end of the tab row.
 
 ## Check the outbox
 

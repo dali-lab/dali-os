@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act } from "react";
 import { Download, List, Plus, Search, LayoutGrid } from "lucide-react";
+import { MemoryRouter } from "react-router";
 import { renderDom, click, typeInto } from "~/test-utils/render";
 import { Modal } from "./Modal";
 import {
@@ -34,7 +35,7 @@ const TABS = [
   { label: "Drive", icon: Download, onClick: () => {} },
 ];
 
-const WIDTHS = { tabs: 200, gear: 28 as number | Record<string, number>, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
+const WIDTHS = { tabs: 200, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
 let spy: ReturnType<typeof vi.spyOn> | null = null;
 
 function mockWidths(widths = WIDTHS) {
@@ -42,7 +43,7 @@ function mockWidths(widths = WIDTHS) {
     const slot = this.dataset.slot;
     const density = this.closest("[data-density]")?.getAttribute("data-density") ?? "full";
     const width =
-      slot === "tabs" ? widths.tabs : slot === "gear" ? (typeof widths.gear === "number" ? widths.gear : widths.gear[density]) : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
+      slot === "tabs" ? widths.tabs : slot === "settings" ? 40 : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
     return { width, height: 28, top: 0, left: 0, right: width, bottom: 28, x: 0, y: 0, toJSON() {} } as DOMRect;
   });
 }
@@ -71,27 +72,17 @@ const densityOf = (c: HTMLElement) => c.firstElementChild!.getAttribute("data-de
 const byText = (c: HTMLElement, text: string) =>
   [...c.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 
-function mountRow(extra: { onSettings?: () => void } = {}) {
-  return renderDom(<PageTabRow label="Sections" tabs={TABS} controls={controls()} {...extra} />);
+function mountRow() {
+  return renderDom(<PageTabRow label="Sections" tabs={TABS} controls={controls()} />);
 }
 
 describe("PageTabRow", () => {
-  it("renders the tabs, the controls and the gear, with the gear outside the tablist", () => {
-    const onSettings = vi.fn();
-    const { container } = mountRow({ onSettings });
+  it("renders the tabs and the controls", () => {
+    const { container } = mountRow();
     const list = container.querySelector('[role="tablist"]')!;
     expect(list.getAttribute("aria-label")).toBe("Sections");
     expect(list.querySelectorAll('[role="tab"]')).toHaveLength(2);
-    const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
-    expect(list.contains(gear)).toBe(false);
-    click(gear);
-    expect(onSettings).toHaveBeenCalledOnce();
     expect(buttonLabels(container)).toEqual(expect.arrayContaining(["Export", "New"]));
-  });
-
-  it("omits the gear without onSettings", () => {
-    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} />);
-    expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
   });
 
   it("caps the tab row at the row width so a long tab strip scrolls instead of running off the page", () => {
@@ -99,39 +90,9 @@ describe("PageTabRow", () => {
     expect(container.querySelector('[data-slot="tabs"]')!.classList).toContain("max-w-full");
   });
 
-  it("leaves room beside the tabs for the gear, so a long strip scrolls and the gear stays on its row", () => {
-    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} />);
-    const tabs = container.querySelector('[data-slot="tabs"]')!;
-    expect(tabs.classList).toContain("max-w-[calc(100%-4.5rem)]");
-    expect(tabs.classList).not.toContain("max-w-full");
-  });
-
-  it("hides an empty controls slot so it takes no gap, and keeps the gear pinned right", () => {
-    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} />);
+  it("hides an empty controls slot so it takes no gap", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} />);
     expect(container.querySelector('[data-slot="controls"]')!.classList).toContain("empty:hidden");
-    expect(container.querySelector('[data-slot="gear"]')!.classList).toContain("ml-auto");
-  });
-
-  it("leaves the gear right after the controls when there are some", () => {
-    mockWidths();
-    const { container } = mountRow({ onSettings: () => {} });
-    resize!(2000);
-    expect(container.querySelector('[data-slot="gear"]')!.classList).not.toContain("ml-auto");
-  });
-
-  it("names the gear with settingsLabel", () => {
-    const { container } = renderDom(
-      <PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} settingsLabel="Partner settings" />,
-    );
-    expect(container.querySelector('button[aria-label="Partner settings"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
-  });
-
-  it("marks the gear pressed when settings are open", () => {
-    const { container } = renderDom(
-      <PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} settingsActive />,
-    );
-    expect(container.querySelector('button[aria-label="Settings"]')!.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows every control with its label when they fit", () => {
@@ -179,9 +140,9 @@ describe("PageTabRow", () => {
     expect(items).toEqual(expect.arrayContaining(["Export", "List view", "Grid view"]));
   });
 
-  it("moves the controls to their own row when even the menu does not fit, leaving the tabs and gear on the first", () => {
+  it("moves the controls to their own row when even the menu does not fit, leaving the tabs on the first", () => {
     mockWidths();
-    const { container } = mountRow({ onSettings: () => {} });
+    const { container } = mountRow();
     resize!(300);
     const row = container.firstElementChild!;
     expect(row.getAttribute("data-density")).toBe("stacked");
@@ -191,48 +152,17 @@ describe("PageTabRow", () => {
     expect(controlsWrap.classList).toContain("order-2");
     expect(controlsWrap.className).toContain("w-full");
     expect(container.querySelector('[role="tablist"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="Settings"]')).not.toBeNull();
-  });
-
-  it("counts the gear against the room, so the same width folds sooner with one", () => {
-    mockWidths();
-    const without = mountRow();
-    resize!(640);
-    expect(densityOf(without.container)).toBe("full");
-    without.unmount();
-    const withGear = mountRow({ onSettings: () => {} });
-    resize!(640);
-    expect(densityOf(withGear.container)).toBe("icons");
   });
 
   it("steps down and back up as the row resizes, settling on the same step each time", () => {
     mockWidths();
-    const { container } = mountRow({ onSettings: () => {} });
+    const { container } = mountRow();
     const seen: (string | null)[] = [];
     for (const width of [900, 600, 400, 300, 400, 600, 900, 900]) {
       resize!(width);
       seen.push(densityOf(container));
     }
     expect(seen).toEqual(["full", "icons", "menu", "stacked", "menu", "icons", "full", "full"]);
-  });
-
-  it("stays on two rows when dropping the gear's divider would seem to make room again", () => {
-    mockWidths({ ...WIDTHS, gear: { full: 40, icons: 40, menu: 40, stacked: 28 } });
-    const { container } = mountRow({ onSettings: () => {} });
-    resize!(380);
-    expect(densityOf(container)).toBe("stacked");
-    resize!(384);
-    expect(densityOf(container)).toBe("menu");
-  });
-
-  it("measures the gear when it appears while the controls are on their own row", () => {
-    mockWidths({ ...WIDTHS, gear: { full: 40, icons: 40, menu: 40, stacked: 28 } });
-    const { container, rerender } = mountRow();
-    resize!(300);
-    expect(densityOf(container)).toBe("stacked");
-    rerender(<PageTabRow label="Sections" tabs={TABS} controls={controls()} onSettings={() => {}} />);
-    resize!(380);
-    expect(densityOf(container)).toBe("stacked");
   });
 
   it("measures again when the controls change", () => {
@@ -252,12 +182,12 @@ describe("PageTabRow", () => {
     expect(buttonLabels(container)).not.toContain("Export");
   });
 
-  it("always renders the primary after the other controls and before the gear", () => {
+  it("always renders the primary after the other controls", () => {
     const { container } = renderDom(
       <PageTabRow
         label="Sections"
         tabs={TABS}
-        onSettings={() => {}}
+       
         controls={[
           { key: "new", label: "New", icon: Plus, primary: true, onClick: () => {} },
           { key: "export", label: "Export", icon: Download, onClick: () => {} },
@@ -268,7 +198,7 @@ describe("PageTabRow", () => {
     const order = [...container.querySelectorAll("button, input")].map(
       (e) => e.textContent?.trim() || e.getAttribute("aria-label"),
     );
-    expect(order.slice(-4)).toEqual(["Export", "Search files", "New", "Settings"]);
+    expect(order.slice(-3)).toEqual(["Export", "Search files", "New"]);
   });
 
   it("renders a menu control labeled when wide, as an icon when narrower, and inside the overflow menu when folded", () => {
@@ -316,6 +246,88 @@ describe("PageTabRow", () => {
     const item = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === "Document")!;
     click(item);
     expect(onSelect).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the settings tab", () => {
+  const settingsTab = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-slot="settings"] [role="tab"]')!;
+
+  it("is an icon with a name, after the controls and outside the scrolling tabs", () => {
+    const onClick = vi.fn();
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} controls={controls()} settings={{ active: false, onClick }} />,
+    );
+    const tab = settingsTab(container);
+    expect(tab.textContent).toBe("");
+    expect(tab.getAttribute("role")).toBe("tab");
+    expect(container.querySelector('[data-slot="tabs"]')!.contains(tab)).toBe(false);
+    const slots = [...container.querySelectorAll("[data-slot]")].map((e) => e.getAttribute("data-slot"));
+    expect(slots.indexOf("settings")).toBeGreaterThan(slots.indexOf("controls"));
+    click(tab);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("shows its name on focus", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={{ active: false, onClick: () => {} }} />);
+    act(() => settingsTab(container).focus());
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Settings");
+  });
+
+  it("looks like any open tab when it is open", () => {
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} settings={{ active: true, onClick: () => {} }} />,
+    );
+    const open = container.querySelector('[data-slot="tabs"] [aria-selected="true"]')!;
+    const tab = settingsTab(container);
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    for (const c of ["bg-os-tab", "after:h-[2px]", "after:bg-[var(--os-accent-ink)]"]) {
+      expect(open.classList).toContain(c);
+      expect(tab.classList).toContain(c);
+    }
+  });
+
+  it("is a link with its own name when given an address", () => {
+    const { container } = renderDom(
+      <MemoryRouter>
+        <PageTabRow label="Sections" tabs={TABS} settings={{ active: true, href: "/x/settings", label: "Listserv settings" }} />
+      </MemoryRouter>,
+    );
+    const link = container.querySelector('a[aria-label="Listserv settings"]')!;
+    expect(link.getAttribute("href")).toBe("/x/settings");
+    expect(link.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("does not open from an arrow key, since it is the only tab in its group", () => {
+    const onClick = vi.fn();
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={{ active: false, onClick }} />);
+    act(() => void settingsTab(container).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("is left out when the page has none", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={false} />);
+    expect(container.querySelector('[data-slot="settings"]')).toBeNull();
+  });
+
+  it("keeps room beside a long tab strip", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={{ active: false, onClick: () => {} }} />);
+    expect(container.querySelector('[data-slot="tabs"]')!.classList).toContain("max-w-[calc(100%-3.5rem)]");
+    expect(container.querySelector('[data-slot="settings"]')!.classList).toContain("ml-auto");
+  });
+
+  it("counts toward what fits, and stays with the tabs when the controls drop to their own row", () => {
+    mockWidths();
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} controls={controls()} settings={{ active: false, onClick: () => {} }} />,
+    );
+    resize!(200 + 400 + 12 + 40 + 12);
+    expect(densityOf(container)).toBe("full");
+    resize!(200 + 400 + 12 + 40);
+    expect(densityOf(container)).toBe("icons");
+    resize!(300);
+    expect(densityOf(container)).toBe("stacked");
+    expect(container.querySelector('[data-slot="controls"]')!.classList).toContain("order-2");
+    expect(container.querySelector('[data-slot="settings"]')!.classList).toContain("ml-auto");
   });
 });
 

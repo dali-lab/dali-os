@@ -78,7 +78,7 @@ describe("staffing usage", () => {
       const usages = await formUsages("form-1", { termForms: true });
 
       expect(managingUsage(usages)?.href).toBe(
-        `/core/term-forms/${slot}?term=term-27w&settings=1`,
+        `/core/term-forms/${slot}?term=term-27w&view=settings`,
       );
     },
   );

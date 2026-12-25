@@ -1,11 +1,15 @@
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Settings } from "lucide-react";
-import { useFetcher, useRevalidator } from "react-router";
-import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
-import { useOsChrome, modalCardClass } from "~/components/os-chrome";
+import { ExternalLink, Server, Settings } from "lucide-react";
+import { useFetcher, useRevalidator, useSearchParams } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
+import { PageTabRow } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { SaveBar } from "~/components/ui/SaveBar";
 import { useToast } from "~/components/ui/toast";
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { cn } from "~/lib/cn";
 import type { InfraPageData } from "~/lib/infra/infra-page-types";
 import type { PageSetup } from "~/lib/infra/setup/page.server";
 import type { SetupRunView } from "~/lib/infra/setup/types";
@@ -21,58 +25,52 @@ import { SetupDialog } from "./setup/SetupDialog";
 import { SetupEmptyState } from "./setup/SetupEmptyState";
 import { SetupProgress } from "./setup/SetupProgress";
 
-const CONFIG_TITLE = "infra-config-title";
-
-function ConfigDialog({ data, open, onClose }: { data: InfraPageData; open: boolean; onClose: () => void }) {
+function InfraSettings({ data }: { data: InfraPageData }) {
+  const os = useOsChrome();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const toast = useToast();
-  const formRef = useRef<HTMLFormElement | null>(null);
-  const busy = fetcher.state !== "idle";
+  const saving = fetcher.state !== "idle";
+  const error = fetcher.data && !fetcher.data.ok ? (fetcher.data.error ?? "The settings couldn't be saved. Try again.") : null;
+  const form = useFormDirty({ saving, failed: error !== null });
   const handled = useRef<unknown>(null);
 
   useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data || handled.current === fetcher.data) return;
     handled.current = fetcher.data;
-    if (fetcher.data.ok) {
-      toast.success("Saved the infrastructure settings");
-      onClose();
-    } else {
-      toast.error(fetcher.data.error ?? "The settings couldn't be saved. Try again.");
-    }
+    if (!fetcher.data.ok) return;
+    toast.success("Saved the infrastructure settings");
+    form.discard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.state, fetcher.data]);
 
   if (!data.config || !data.knownOrgs) return null;
   const { config, knownOrgs } = data;
   return (
-    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} disableEscape={busy} containerClassName={modalCardClass("large")}>
-      <ModalHeader titleId={CONFIG_TITLE} title="Infrastructure settings" subtitle={data.project.name} onClose={onClose} />
-      <fetcher.Form
-        method="post"
-        action="/api/infra/config"
-        ref={formRef}
-        className="os-form flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          fetcher.submit(new FormData(e.currentTarget), { method: "post", action: "/api/infra/config" });
+    <fetcher.Form
+      key={form.formKey}
+      ref={form.formRef}
+      method="post"
+      action="/api/infra/config"
+      aria-label="Infrastructure settings"
+      className={cn("os-form max-w-3xl rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-6")}
+    >
+      <input type="hidden" name="projectId" value={data.project.id} />
+      <InfraConfigFields
+        config={config}
+        knownOrgs={{
+          fly: withOwnOrg(knownOrgs.fly, config.flyOrgSlug, []),
+          neon: withOwnOrg(knownOrgs.neon, config.neonOrgId, []),
+          vaultGroups: knownOrgs.vaultGroups,
         }}
-      >
-        <input type="hidden" name="projectId" value={data.project.id} />
-        <InfraConfigFields
-          config={config}
-          knownOrgs={{
-            fly: withOwnOrg(knownOrgs.fly, config.flyOrgSlug, []),
-            neon: withOwnOrg(knownOrgs.neon, config.neonOrgId, []),
-            vaultGroups: knownOrgs.vaultGroups,
-          }}
-        />
-        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-          <Button type="submit" disabled={busy}>
-            Save
-          </Button>
-        </ModalFooter>
-      </fetcher.Form>
-    </Modal>
+      />
+      <SaveBar
+        className="-mx-5 -mb-5 rounded-b-os-card"
+        dirty={form.dirty}
+        saving={saving}
+        error={error}
+        onDiscard={form.discard}
+      />
+    </fetcher.Form>
   );
 }
 
@@ -87,8 +85,10 @@ export function InfraPage({
   now?: Date;
   today?: string;
 }) {
-  const chrome = useOsChrome();
-  const [dialog, setDialog] = useState<"config" | "manage" | "raise" | "token" | "setup-app" | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const settingsOpen = data.core && searchParams.get("tab") === "settings";
+  const openTab = (tab: "settings" | null) => setSearchParams(tab ? { tab } : {}, { replace: true, preventScrollReset: true });
+  const [dialog, setDialog] = useState<"manage" | "raise" | "token" | "setup-app" | null>(null);
   const revalidator = useRevalidator();
   const [run, setRun] = useState<SetupRunView | null>(setup?.run ?? null);
   const [startedHere, setStartedHere] = useState(false);
@@ -124,15 +124,23 @@ export function InfraPage({
           )}
           {flyUrl && ext(flyUrl, "Open in Fly")}
           {neonUrl && ext(neonUrl, "Open in Neon")}
-          {core && (
-            <button type="button" aria-label="Infrastructure settings" className={chrome.iconBtn} onClick={() => setDialog("config")}>
-              <Settings className="size-icon" />
-            </button>
-          )}
         </div>
       </header>
 
-      {showProgress && run && (
+      <PageBarMenuItems
+        items={[core && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") }]}
+      />
+      {core && (
+        <PageTabRow
+          label="Infrastructure"
+          tabs={[{ label: "Infrastructure", icon: Server, active: !settingsOpen, onClick: () => openTab(null) }]}
+          settings={{ active: settingsOpen, onClick: () => openTab("settings") }}
+        />
+      )}
+
+      {settingsOpen && <InfraSettings data={data} />}
+
+      {!settingsOpen && showProgress && run && (
         <SetupProgress
           projectId={data.project.id}
           initialRun={run}
@@ -145,18 +153,18 @@ export function InfraPage({
         />
       )}
 
-      {!view && showProgress ? null : !view && setup ? (
+      {settingsOpen || (!view && showProgress) ? null : !view && setup ? (
         <SetupEmptyState
           projectId={data.project.id}
           projectName={data.project.name}
           canSetUp
-          onLinkExisting={() => setDialog("config")}
+          onLinkExisting={() => openTab("settings")}
           onStarted={started}
         />
       ) : !view ? (
         <div className="rounded-os-card bg-card p-6 text-sm text-muted-foreground border border-border">
           <p>No cloud infrastructure is linked to this project yet.</p>
-          {core && <p className="mt-1">Use the gear to link a Fly org or a Neon database.</p>}
+          {core && <p className="mt-1">Open settings, the gear on the right, to link a Fly org or a Neon database.</p>}
         </div>
       ) : (
         <>
@@ -194,7 +202,6 @@ export function InfraPage({
         </>
       )}
 
-      {core && <ConfigDialog data={data} open={dialog === "config"} onClose={close} />}
       {setup && (
         <SetupDialog
           open={dialog === "setup-app"}

@@ -77,9 +77,19 @@ describe("Partner CRM layout", () => {
       ["Directory", "/core/partners/directory"],
       ["Referrals", "/core/partners/referrals"],
       ["Reports", "/core/partners/reports"],
-      ["Settings", "/core/partners/settings"],
     ]);
     expect(links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent)).toEqual(["Renewals"]);
+  });
+
+  it("ends the row with a settings tab that is a link, marked when open", async () => {
+    const { container, router } = mount("/core/partners");
+    await settle();
+    const gear = () => container.querySelector('a[aria-label="Settings"]')!;
+    expect(gear().getAttribute("href")).toBe("/core/partners/settings");
+    expect(gear().getAttribute("aria-current")).toBeNull();
+    await act(async () => { await router.navigate("/core/partners/settings"); });
+    expect(gear().getAttribute("aria-current")).toBe("page");
+    expect(container.querySelector('nav[aria-label="Partners"] a[aria-current="page"]')).toBeNull();
   });
 
   it("marks only Applications on the bare route", async () => {
