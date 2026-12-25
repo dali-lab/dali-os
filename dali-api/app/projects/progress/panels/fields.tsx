@@ -10,6 +10,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
+import { CommentBox } from "~/components/CommentBox";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { Select } from "~/components/ui/floating";
@@ -366,7 +367,7 @@ export function CommentThread({
             <Avatar photoUrl={c.author.photoUrl} name={c.author.name} size="compact" />
             <div className="min-w-0 flex-1">
               <p className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{c.author.name}</span> · {relativeTime(c.createdAt)}
+                <span className="font-medium text-foreground">{c.author.name}</span>, {relativeTime(c.createdAt)}
               </p>
               <div className="text-sm text-foreground">
                 <Markdown>{c.body}</Markdown>
@@ -376,23 +377,7 @@ export function CommentThread({
         ))}
       </ul>
       {canPost && (
-        <div className="flex flex-col gap-2">
-          <MentionTextInput
-            multiline
-            rows={2}
-            ariaLabel="Write a comment"
-            value={draft}
-            onChange={setDraft}
-            maxLength={10_000}
-            placeholder="Write a comment. Type @ to mention someone."
-          />
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <div className="flex justify-end">
-            <Button variant="secondary" onClick={() => void post()} disabled={!draft.trim() || posting}>
-              Comment
-            </Button>
-          </div>
-        </div>
+        <CommentBox value={draft} onChange={setDraft} onPost={() => void post()} pending={posting} maxLength={10_000} error={error} />
       )}
     </div>
   );

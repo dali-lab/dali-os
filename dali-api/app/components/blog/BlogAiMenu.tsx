@@ -103,10 +103,10 @@ export function BlogAiMenu({ editor }: { editor: DocEditorInstance | null }) {
         trigger={
           <Button
             pending={busy} disabled={!editor}
-            variant="secondary" size="sm"
+            variant="ghost"
           >
-            <Sparkles className="size-icon-sm" />
-            AI tools
+            <Sparkles className="size-icon" aria-hidden />
+            <span className="max-md:sr-only">AI tools</span>
           </Button>
         }
       >

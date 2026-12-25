@@ -33,20 +33,21 @@ export function EditorBar({
   publish,
   children,
 }: {
-  status: StatusWord;
+  /** Leave out on a page people read, once there is nothing to say. */
+  status?: StatusWord;
   /** Live, with edits nobody sees yet. */
   hasChanges?: boolean;
   save?: SaveState;
   onRetrySave?: () => void;
   preview?: EditorPreview | false | null;
   publish?: EditorPublish | false | null;
-  /** Another button before Preview. */
+  /** Another button before Preview, such as Edit on a story's own page. */
   children?: ReactNode;
 }) {
   const phone = useIsMobile();
   const tags = (
     <>
-      <StatusTag word={status} />
+      {status && <StatusTag word={status} />}
       {hasChanges && <StatusTag word="Changes not published" />}
     </>
   );
@@ -82,7 +83,7 @@ export function EditorBar({
           ]}
         />
       )}
-      {phone && <div className="flex flex-wrap items-center gap-2">{tags}</div>}
+      {phone && (status || hasChanges) && <div className="mb-3 flex flex-wrap items-center gap-2">{tags}</div>}
     </>
   );
 }

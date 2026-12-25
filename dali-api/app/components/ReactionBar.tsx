@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useFetcher } from "react-router";
-import { SmilePlus } from "lucide-react";
+import { Plus, SmilePlus } from "lucide-react";
 import { cn } from "~/lib/cn";
 import {
   MAX_REACTION_EMOJI,
@@ -10,6 +10,7 @@ import {
   type ReactionSummary,
 } from "~/lib/reactions";
 import { EmojiPicker } from "~/components/EmojiPicker";
+import { Button } from "~/components/ui/Button";
 import { Popover, Tooltip } from "~/components/ui/floating";
 import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 
@@ -88,12 +89,15 @@ export function ReactionBar({
   palette,
   onReact,
   className,
+  labelled = false,
 }: {
   reactions: ReactionSummary[];
   /** The picker's quick row. */
   palette: readonly string[];
   onReact: (emoji: string, imageUrl?: string) => void;
   className?: string;
+  /** Spell out "Add reaction" on the button. */
+  labelled?: boolean;
 }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-1", className)}>
@@ -101,7 +105,7 @@ export function ReactionBar({
         <ReactionChip key={r.emoji} reaction={r} onReact={onReact} />
       ))}
       {reactions.length < MAX_REACTION_EMOJI && (
-        <ReactionPicker palette={palette} onReact={onReact} chip />
+        <ReactionPicker palette={palette} onReact={onReact} chip labelled={labelled} />
       )}
     </div>
   );
@@ -132,11 +136,13 @@ export function ReactionPicker({
   palette,
   onReact,
   chip = false,
+  labelled = false,
 }: {
   palette: readonly string[];
   onReact: (emoji: string, imageUrl?: string) => void;
   /** Sit at the end of a chip row, in the chips' shape. */
   chip?: boolean;
+  labelled?: boolean;
 }) {
   return (
     // panelClassName replaces the Popover's surface rather than adding to it,
@@ -145,6 +151,12 @@ export function ReactionPicker({
       ariaLabel="Add reaction"
       panelClassName={cn(OS_PANEL_CLASS, "w-[336px] max-w-[calc(100vw-16px)]")}
       trigger={
+        labelled ? (
+          <Button variant="secondary" size="sm">
+            <Plus className="size-icon-sm" aria-hidden />
+            Add reaction
+          </Button>
+        ) : (
         <button
           type="button"
           aria-label="Add reaction"
@@ -162,6 +174,7 @@ export function ReactionPicker({
         >
           <SmilePlus className={chip ? "size-icon-sm" : "size-icon"} aria-hidden />
         </button>
+        )
       }
     >
       {(close) => (

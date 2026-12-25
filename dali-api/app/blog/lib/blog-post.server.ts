@@ -33,6 +33,27 @@ export async function findBlogPost(viewer: { id: string; core: boolean }, postId
   return { post, canEdit, canApprove: await isAdmin(viewer.id) };
 }
 
+/** What the settings panel and the ⋯ menu need, for someone who can edit the story. */
+export function storySettings(
+  { post, canApprove }: Pick<Awaited<ReturnType<typeof loadBlogPost>>, "post" | "canApprove">,
+  { core }: { core: boolean },
+) {
+  return {
+    id: post.id,
+    title: post.title,
+    summary: post.summary ?? "",
+    derivedExcerpt: post.excerpt,
+    customCoverUrl: post.customCoverUrl,
+    coverImageUrl: blogListing(post).coverImageUrl,
+    isPublic: post.visibility === "Public",
+    status: blogStatus(post),
+    pinned: post.frontPageRank !== null,
+    canPin: core,
+    audienceLocked: !canChangeBlogAudience(post, canApprove),
+  };
+}
+export type StorySettings = ReturnType<typeof storySettings>;
+
 export async function loadBlogPost(request: Request, postId: string) {
   const viewer = await requireStoriesViewer(request);
   const found = await findBlogPost({ id: viewer.user.sub, core: viewer.core }, postId);
