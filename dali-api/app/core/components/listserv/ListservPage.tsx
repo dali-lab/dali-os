@@ -11,6 +11,9 @@ import { Check, Copy, ListChecks, MessageSquareWarning, Pencil, Plus, Settings, 
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Drawer } from "~/components/ui/Drawer";
+import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
+import { panelNav } from "~/components/side-panel/PanelFrame";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
@@ -97,7 +100,7 @@ export function ListservPage({ data }: { data: ListservData }) {
   const leadName = data.lead?.name ?? "The outreach lead";
   const [status, setStatus] = useSearchParamChoice<StatusParam | "">("view", STATUS_PARAMS, "");
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const panel = useRecordPanel("submission");
   const [composer, setComposer] = useState<{ open: boolean; editing: ListservRow | null }>({ open: false, editing: null });
   const [markOpen, setMarkOpen] = useState(false);
   const [searchParams] = useSearchParams();
@@ -109,7 +112,7 @@ export function ListservPage({ data }: { data: ListservData }) {
   const overdue = queue.filter((s) => s.sendBy && urgency(s.sendBy, today) === "overdue");
   const mine = queue.filter((s) => s.submitter.id === viewerId);
   const lastSentOn = sent.map((s) => s.sentOn!).sort().pop();
-  const selected = data.submissions.find((s) => s.id === selectedId) ?? null;
+  const selected = data.submissions.find((s) => s.id === panel.id) ?? null;
 
   const q = query.trim().toLowerCase();
   const visible = useMemo(
@@ -124,7 +127,7 @@ export function ListservPage({ data }: { data: ListservData }) {
 
   const marked = useListservAction((d) => {
     setMarkOpen(false);
-    setSelectedId(null);
+    panel.close();
     const n = d.count ?? 0;
     toast.success(
       `${n} ${n === 1 ? "email" : "emails"} recorded as sent ${d.sentOn === today ? "today" : formatDay(d.sentOn!)}`,
@@ -231,19 +234,22 @@ export function ListservPage({ data }: { data: ListservData }) {
           Nothing fits the search and filter.
         </NoResults>
       ) : (
-        <SubmissionList submissions={visible} isLead={isLead} viewerId={viewerId} today={today} onOpen={setSelectedId} />
+        <SubmissionList submissions={visible} isLead={isLead} viewerId={viewerId} today={today} onOpen={panel.open} />
       )}
 
-      <SubmissionDetail
+      {selected && <SubmissionDetail
+        key={selected.id}
         submission={selected}
+        ids={visible.map((s) => s.id)}
+        onOpen={panel.open}
         data={data}
-        onClose={() => setSelectedId(null)}
+        onClose={panel.close}
         onEdit={(s) => {
-          setSelectedId(null);
+          panel.close();
           setComposer({ open: true, editing: s });
         }}
         onMarkSent={(id) => marked.run({ intent: "mark-sent", ids: [id], sentOn: today })}
-      />
+      />}
 
       <SubmissionComposer
         open={composer.open}
@@ -274,12 +280,16 @@ export function ListservPage({ data }: { data: ListservData }) {
 
 function SubmissionDetail({
   submission: s,
+  ids,
+  onOpen,
   data,
   onClose,
   onEdit,
   onMarkSent,
 }: {
-  submission: ListservRow | null;
+  submission: ListservRow;
+  ids: string[];
+  onOpen: (id: string) => void;
   data: ListservData;
   onClose: () => void;
   onEdit: (s: ListservRow) => void;
@@ -291,29 +301,24 @@ function SubmissionDetail({
   const { isLead, today } = data;
   const [asking, setAsking] = useState(false);
   const [feedback, setFeedback] = useState("");
-  useEffect(() => {
-    setAsking(false);
-    setFeedback("");
-  }, [s?.id]);
-
   const act = useListservAction((d) => {
     const messages: Record<string, string> = {
       approve: "Approved. It moved to Ready to send",
       unapprove: "Approval undone",
-      "request-changes": `Feedback sent to ${s?.submitter.name ?? "the submitter"}`,
+      "request-changes": `Feedback sent to ${s.submitter.name}`,
       "unmark-sent": "Moved back to Ready to send",
       withdraw: "Submission withdrawn",
     };
     toast(messages[d.done] ?? "Done");
     setAsking(false);
+    setFeedback("");
     if (d.done === "withdraw") onClose();
   });
 
-  const isOwn = s?.submitter.id === data.viewerId;
-  const sent = s?.status === "Sent";
+  const isOwn = s.submitter.id === data.viewerId;
+  const sent = s.status === "Sent";
 
   const copy = async () => {
-    if (!s) return;
     try {
       await navigator.clipboard.writeText(toPlainText(s));
       toast.success("Email copied. Paste it into Gmail");
@@ -323,9 +328,8 @@ function SubmissionDetail({
   };
 
   const withdraw = async () => {
-    if (!s) return;
     const ok = await dialog.confirm({
-      title: "Withdraw this submission?",
+      title: `Withdraw “${s.subject}”?`,
       description: "It's removed from the queue. You can submit it again later.",
       confirmLabel: "Withdraw",
       tone: "destructive",
@@ -334,7 +338,7 @@ function SubmissionDetail({
   };
 
   let footer: ReactNode = undefined;
-  if (s && sent) {
+  if (sent) {
     footer = isLead ? (
       <div className="flex justify-end">
         <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={() => act.run({ intent: "unmark-sent", id: s.id })}>
@@ -342,7 +346,7 @@ function SubmissionDetail({
         </button>
       </div>
     ) : undefined;
-  } else if (s && asking) {
+  } else if (asking) {
     footer = (
       <form
         className="flex flex-col gap-2"
@@ -369,7 +373,7 @@ function SubmissionDetail({
         </div>
       </form>
     );
-  } else if (s && (isLead || isOwn)) {
+  } else if (isLead || isOwn) {
     footer = (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
@@ -414,9 +418,20 @@ function SubmissionDetail({
   }
 
   return (
-    <Drawer open={s !== null} onClose={onClose} title="Submission" footer={footer}>
-      {s && (
-        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-6 pb-6">
+    <SidePanelContent
+      type="submission"
+      id={s.id}
+      title={s.subject}
+      crumbs={[
+        { id: "listserv", label: "Listserv", onSelect: onClose },
+        { id: s.id, label: s.subject },
+      ]}
+      nav={panelNav(ids, s.id, onOpen)}
+      isDirty={() => asking && feedback.trim() !== ""}
+      onClose={onClose}
+      footer={footer && <div className="border-t border-border px-2 py-4">{footer}</div>}
+    >
+        <div className="flex flex-col gap-6 px-2 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>
@@ -476,8 +491,7 @@ function SubmissionDetail({
             </div>
           )}
         </div>
-      )}
-    </Drawer>
+    </SidePanelContent>
   );
 }
 

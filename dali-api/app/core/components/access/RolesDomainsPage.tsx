@@ -7,7 +7,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronRight, Plus, Settings2, Trash2, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { Drawer } from "~/components/ui/Drawer";
+import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
+import { panelNav } from "~/components/side-panel/PanelFrame";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { IconButton } from "~/components/ui/IconButton";
 import { Segmented } from "~/components/ui/Segmented";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -64,13 +66,13 @@ export function RolesDomainsPage({ data }: { data: Data }) {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<RoleFilter>("all");
   const [domainId, setDomainId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const panel = useRecordPanel("member");
   const [manageOpen, setManageOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);
 
   const domainName = (id: string) => data.domains.find((d) => d.id === id)?.name ?? "Domain";
   const cards = data.domains.filter((d) => d.active && !d.isSystem);
-  const selected = data.members.find((m) => m.id === selectedId) ?? null;
+  const selected = data.members.find((m) => m.id === panel.id) ?? null;
   const activeDomain = data.domains.find((d) => d.id === domainId) ?? null;
 
   const visible = useMemo(
@@ -89,7 +91,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
   const count = (f: RoleFilter) => data.members.filter(ROLE_FILTERS[f]).length;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <PageTitle hidden>Roles and domains</PageTitle>
 
       <section aria-labelledby="domains-heading" className="flex flex-col gap-3">
@@ -199,7 +201,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
               <tr
                 key={m.id}
                 className="cursor-pointer"
-                onClick={() => setSelectedId(m.id)}
+                onClick={() => panel.open(m.id)}
               >
                 <td>
                   <div className="flex items-center gap-3">
@@ -209,7 +211,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedId(m.id);
+                          panel.open(m.id);
                         }}
                         className="text-left font-semibold text-foreground hover:underline"
                       >
@@ -277,15 +279,18 @@ export function RolesDomainsPage({ data }: { data: Data }) {
         </Table>
       <LoadMore {...pager} />
 
-      <MemberAccessDrawer
+      {selected && <MemberAccessPanel
+        key={selected.id}
         member={selected}
+        ids={visible.map((m) => m.id)}
+        onOpen={panel.open}
         members={data.members}
         domains={data.domains.filter((d) => d.active || selected?.domains.some((x) => x.domainId === d.id))}
         term={data.term}
         viewerIsAdmin={data.viewerIsAdmin}
         domainName={domainName}
-        onClose={() => setSelectedId(null)}
-      />
+        onClose={panel.close}
+      />}
 
       {data.viewerIsAdmin && (
         <ManageDomainsModal
@@ -299,8 +304,10 @@ export function RolesDomainsPage({ data }: { data: Data }) {
   );
 }
 
-function MemberAccessDrawer({
+function MemberAccessPanel({
   member: m,
+  ids,
+  onOpen,
   members,
   domains,
   term,
@@ -308,7 +315,9 @@ function MemberAccessDrawer({
   domainName,
   onClose,
 }: {
-  member: AccessMember | null;
+  member: AccessMember;
+  ids: string[];
+  onOpen: (id: string) => void;
   members: AccessMember[];
   domains: AccessDomain[];
   term: string | null;
@@ -320,15 +329,12 @@ function MemberAccessDrawer({
   const dialog = useDialog();
   const act = useAccessAction();
   const [title, setTitle] = useState("");
-  useEffect(() => setTitle(""), [m?.id]);
 
   // Titles other people already hold, offered as suggestions.
   const knownTitles = useMemo(
     () => [...new Set(members.flatMap((x) => x.coreTitles.map((t) => t.title).filter((t): t is string => !!t)))].sort(),
     [members],
   );
-
-  if (!m) return <Drawer open={false} onClose={onClose} title="Member">{null}</Drawer>;
 
   const first = m.name.split(" ")[0];
   const setAccess = async (to: LabAccess) => {
@@ -374,7 +380,7 @@ function MemberAccessDrawer({
 
   const removeTitle = async (id: string, name: string) => {
     const ok = await dialog.confirm({
-      title: `Remove the "${name}" Core title from ${m.name}?`,
+      title: `Remove the “${name}” Core title from ${m.name}?`,
       description: "This ends their Core assignment, which affects pay. Admins will be notified.",
       confirmLabel: "Remove",
       tone: "destructive",
@@ -402,9 +408,19 @@ function MemberAccessDrawer({
   const help = ACCESS_OPTIONS.find((o) => o.value === m.access)?.help;
 
   return (
-    <Drawer open onClose={onClose} title={m.name}>
-      <div className="flex min-h-0 flex-col gap-8 overflow-y-auto px-6 pb-6">
-        <p className="-mt-2 text-sm text-os-muted">{m.email ?? "No DALI email"} · changes save as you make them</p>
+    <SidePanelContent
+      type="member"
+      id={m.id}
+      title={m.name}
+      crumbs={[
+        { id: "roles", label: "Roles and domains", onSelect: onClose },
+        { id: m.id, label: m.name },
+      ]}
+      nav={panelNav(ids, m.id, onOpen)}
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-8 px-2 py-3">
+        <p className="text-sm text-os-muted">{m.email ?? "No DALI email"} · changes save as you make them</p>
 
         <section className="flex flex-col gap-3" aria-labelledby="lab-access-title">
           <h3 id="lab-access-title" className="text-sm font-semibold text-foreground">
@@ -556,7 +572,7 @@ function MemberAccessDrawer({
           )}
         </section>
       </div>
-    </Drawer>
+    </SidePanelContent>
   );
 }
 
@@ -583,7 +599,7 @@ function ManageDomainsModal({
     const ok = await dialog.confirm({
       title: `Delete ${d.name}?`,
       description: "This removes the domain for good.",
-      confirmLabel: "Delete domain",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) act.run({ intent: "delete-domain", domainId: d.id }, `${d.name} deleted`);
