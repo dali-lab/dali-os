@@ -6,8 +6,9 @@ import { formatDateShort } from "~/lib/display";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
-import { AlertTriangle, Eye, History, Send } from "lucide-react";
+import { AlertTriangle, Eye, Send } from "lucide-react";
 
+import { SectionHeading } from "~/components/SectionHeading";
 import { Modal, ModalClose, MODAL_TITLE_CLASS } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
@@ -108,7 +109,7 @@ export function EmailTemplatesAdmin({
         {areas.length === 0 && <NoResults title="No emails match" onClear={() => setQuery("")} />}
         {areas.map(({ area, keys }) => (
           <div key={area} className="flex flex-col gap-1">
-            <p className="px-3 text-xs font-semibold text-os-muted">{area}</p>
+            <h2 className="px-3 text-xs font-semibold text-os-muted">{area}</h2>
             {keys.map((key) => {
               const active = key === openKey;
               const r = byKey.get(key);
@@ -120,14 +121,14 @@ export function EmailTemplatesAdmin({
                   onClick={() => setSearchParams({ key }, { replace: true, preventScrollReset: true })}
                   className={cn(
                     "flex items-center justify-between gap-2 rounded-os-item px-3 py-2 text-left text-sm transition-colors",
-                    active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
+                    active ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
                   )}
                 >
                   <span className="min-w-0 truncate">{emailTemplateDef(key).label}</span>
                   {r?.edited ? (
-                    <span className={cn("shrink-0 text-xs", active ? "text-muted-foreground" : "text-os-muted")}>Edited</span>
+                    <span className={cn("shrink-0 text-xs", active ? "text-foreground" : "text-os-muted")}>Edited</span>
                   ) : emailTemplateDef(key).whenMissing !== "default" ? (
-                    <AlertTriangle className="size-icon-sm shrink-0 text-os-amber" aria-label="Not written yet" />
+                    <AlertTriangle className={cn("size-icon-sm shrink-0", active ? "text-foreground" : "text-os-amber")} aria-label="Not written yet" />
                   ) : null}
                 </button>
               );
@@ -279,14 +280,14 @@ function TemplatePanel({
             <p className="mt-1 text-sm text-muted-foreground">{def.description}</p>
           </div>
           <div className="flex gap-2">
-            <button
-              type="button"
-              className={buttonClasses("secondary")}
-              disabled={busy || (!subject.trim() && !body.trim())}
+            <Button
+              variant="secondary"
+              disabled={busy}
+              disabledReason={!subject.trim() && !body.trim() ? "Write a subject or body to send a test" : undefined}
               onClick={() => submit("send-test")}
             >
               <Send className={os.actionIcon} /> Send test
-            </button>
+            </Button>
             {onClose && (
               <>
                 <Button disabled={busy || !dirty} onClick={() => submit("save")}>
@@ -345,6 +346,7 @@ function TemplatePanel({
             saving={busy}
             error={saveError}
             leaveOn={["key"]}
+            changed={[def.label]}
             onDiscard={() => {
               clearError();
               setSubject(row?.subject ?? "");
@@ -355,9 +357,7 @@ function TemplatePanel({
       )}
 
       <section ref={previewRef} className="flex scroll-mt-6 flex-col gap-3" aria-label="Preview">
-        <h2 className="text-sm font-semibold text-muted-foreground">
-          {sample ? "Preview with this cycle's dates and sample values" : "Preview with sample values"}
-        </h2>
+        <SectionHeading title={sample ? "Preview with this cycle's dates and sample values" : "Preview with sample values"} />
         {viewing && (
           <div
             role="status"
@@ -366,7 +366,7 @@ function TemplatePanel({
             <p className="min-w-0 text-sm text-foreground">
               Showing v{viewing.versionNumber}{" "}
               <span className="text-os-muted">
-                · {viewing.author} · {formatDate(viewing.createdAt)}
+                by {viewing.author}, {formatDate(viewing.createdAt)}
               </span>
             </p>
             <div className="flex gap-2">
@@ -384,9 +384,7 @@ function TemplatePanel({
       </section>
 
       <section className="flex flex-col gap-3" aria-label="Version history">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-          <History className="size-icon" /> Version history
-        </h2>
+        <SectionHeading title="Version history" />
         <ol className={os.panel}>
           {versions.map((v, i) => {
             const current = i === 0 && !!row?.edited;
@@ -402,7 +400,7 @@ function TemplatePanel({
               >
                 <span className="w-8 text-sm tabular-nums text-os-muted">v{v.versionNumber}</span>
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                  {v.author} <span className="text-os-muted">· {formatDate(v.createdAt)}</span>
+                  {v.author}, <span className="text-os-muted">{formatDate(v.createdAt)}</span>
                 </span>
                 {current ? (
                   <span className="text-xs text-os-muted">Current</span>

@@ -10,7 +10,7 @@ API keys and webhooks let your own code work with DALI OS. A key lets a script o
 
 ## Create a key
 
-1. Open [API keys & webhooks](/settings/developer) in Settings and choose **Create key**.
+1. Open [API keys & webhooks](/settings/developer) in Settings and choose **New key**.
 2. Give it a name you will recognize, like "Standup bot". The name shows in your list and in the activity log.
 3. Choose **Read** or **Read and write**. Read can look things up and can't change anything. Read and write can also create and change things, like moving a task or booking a room. Pick Read unless the script needs to change something.
 4. Choose when it expires: 30 days, 90 days, or the end of the current term. Personal keys can't last longer. You get a notification a week before a key expires.
@@ -20,7 +20,7 @@ The key is shown once. If you lose it, revoke it and create another. Treat it li
 
 A key acts as you and can only reach what you can. It never reaches Core or Admin tools, and it never reaches mail, signatures, expenses or personal notes, even if you can use those yourself. A key also works as an ordinary lab member: it does not carry what you can do as Core, a domain lead, an instructor, a mentor or a hiring reviewer, and it does not see things shared with the Core, Hiring or Mentors groups. You can have up to 10 active keys.
 
-To stop a key, choose **Revoke** next to it. Anything using it stops working right away. Keys also stop working on their own when they expire, or when the person who made them is no longer a member or alum.
+To stop a key, open the **⋯** menu next to it and choose **Revoke**. Anything using it stops working right away. Keys also stop working on their own when they expire, or when the person who made them is no longer a member or alum.
 
 ## Call the API
 
@@ -45,7 +45,7 @@ The tools are the same ones Claude and other MCP clients use, and the list from 
 
 A webhook is a URL on your server. DALI OS sends it a small JSON message each time one of the events you chose happens.
 
-1. Choose **Add webhook** on [API keys & webhooks](/settings/developer).
+1. Choose **New webhook** on [API keys & webhooks](/settings/developer).
 2. Enter a name and the URL. The URL must start with `https`.
 3. Pick the events you want, grouped by area. You only hear about things you can see, and that is checked again for every event.
 4. Choose **Add webhook** and copy the signing secret from the next screen.

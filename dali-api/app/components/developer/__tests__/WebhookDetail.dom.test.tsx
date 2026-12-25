@@ -215,7 +215,8 @@ describe("revoking a key", () => {
       }),
       { revoked: true },
     );
-    await click(button("Revoke"));
+    await click(container.querySelector("button[aria-label='Actions for Standup bot']"));
+    await click(Array.from(document.querySelectorAll('[role="menuitem"]')).find((i) => i.textContent === "Revoke"));
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain("Revoke Standup bot?");
     expect(submitted).toHaveLength(0);
