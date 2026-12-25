@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, Switch, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { format } from 'date-fns';
 import { Calendar, Clock, MapPin, Mic, NotebookPen, NotebookText, PenLine, Timer, Video, type LucideIcon } from 'lucide-react-native';
-import { colors, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { errorMessage } from '../../api/client';
 import { useNotes, type MeetingTarget } from '../../contexts/NotesContext';
 import { useTime } from '../../contexts/TimeContext';
@@ -15,7 +15,9 @@ import { formatTimeRange, toMs } from '../../utils/time';
 import { Avatar } from '../ui/Avatar';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
+import { Choice } from '../ui/Choice';
 import { Eyebrow } from '../ui/Eyebrow';
+import { Switch } from '../ui/Switch';
 import { Text } from '../ui/Text';
 
 const RSVP_OPTIONS: { value: Rsvp; label: string }[] = [
@@ -34,15 +36,17 @@ interface EventDetailSheetProps {
 }
 
 function Detail({ icon: I, children }: { icon: LucideIcon; children: React.ReactNode }) {
+  const { colors, tw } = useTheme();
   return (
     <View style={tw`flex-row items-center gap-2.5`}>
-      <I size={16} color={colors.slate400} />
-      <Text style={tw`flex-1 text-sm text-dark-gray`}>{children}</Text>
+      <I size={18} color={colors.second} />
+      <Text style={tw`flex-1`}>{children}</Text>
     </View>
   );
 }
 
 export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes, onViewNote }: EventDetailSheetProps) {
+  const { colors, tw } = useTheme();
   const { getMember, meId } = useMembers();
   const { active, noteForMeeting } = useNotes();
   const { roles, getRole, meetingEntry, ensurePeriodFor, logMeeting, deleteEntry } = useTime();
@@ -101,10 +105,10 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
       {shown ? (
         <>
           <View style={tw`flex-row items-center gap-2`}>
-            <View style={[tw`h-2.5 w-2.5 rounded-full`, tw.style(CATEGORY_META[shown.category].bar)]} />
+            <View style={[tw`h-2.5 w-2.5 rounded-full`, { backgroundColor: colors[CATEGORY_META[shown.category].color] }]} />
             <Eyebrow>{CATEGORY_META[shown.category].label}</Eyebrow>
           </View>
-          <Text style={tw`mt-1.5 font-heading text-xl leading-snug text-cool-black`}>{shown.title}</Text>
+          <Text style={tw`mt-1 text-heading font-bold`}>{shown.title}</Text>
 
           <View style={tw`mt-4 gap-2.5`}>
             <Detail icon={Calendar}>{format(new Date(shown.start), 'EEEE, MMMM d')}</Detail>
@@ -113,27 +117,27 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
           </View>
 
           {shown.meetingUrl ? (
-            <Button fullWidth size="sm" leftIcon={Video} style={tw`mt-4`} onPress={() => void Linking.openURL(shown.meetingUrl as string)}>
+            <Button fullWidth leftIcon={Video} style={tw`mt-4`} onPress={() => void Linking.openURL(shown.meetingUrl as string)}>
               Join meeting
             </Button>
           ) : null}
 
           {shown.description ? (
-            <View style={tw`mt-4 rounded-xl bg-cool-white p-3`}>
-              <Text style={tw`text-sm text-dark-gray`}>{shown.description}</Text>
+            <View style={tw`mt-4 rounded-lg bg-grey p-3`}>
+              <Text>{shown.description}</Text>
             </View>
           ) : null}
 
           {meeting ? (
             <View style={tw`mt-4 gap-2`}>
               {note ? (
-                <Button fullWidth variant="secondary" color="navy" leftIcon={NotebookText} onPress={() => onViewNote(note.id)}>
+                <Button fullWidth variant="grey" leftIcon={NotebookText} onPress={() => onViewNote(note.id)}>
                   View meeting notes
                 </Button>
               ) : (
                 <Button
                   fullWidth
-                  color="coral"
+                  variant={shown.meetingUrl ? 'grey' : 'main'}
                   leftIcon={Mic}
                   loading={busy === 'record'}
                   disabled={Boolean(active) && !recordingThis}
@@ -141,15 +145,15 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
                   {recordingThis ? 'Return to the recorder' : active ? 'Another recording is in progress' : 'Record meeting notes'}
                 </Button>
               )}
-              <Button fullWidth variant="outline" color="navy" leftIcon={PenLine} loading={busy === 'notes'} disabled={busy !== null} onPress={() => void takeNotes()}>
+              <Button fullWidth variant="grey" leftIcon={PenLine} loading={busy === 'notes'} disabled={busy !== null} onPress={() => void takeNotes()}>
                 {note ? 'Edit meeting notes' : 'Take notes'}
               </Button>
 
-              <View style={tw`flex-row items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5`}>
-                <Timer size={18} color={colors.navy} />
+              <View style={tw`flex-row items-center min-h-12 gap-3 rounded-xl border border-line px-3 py-2.5`}>
+                <Timer size={18} color={colors.text} />
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-sm font-bold text-cool-black`}>Add to timesheet</Text>
-                  <Text style={tw`text-xs text-slate-500`}>
+                  <Text style={tw`font-semibold`}>Add to timesheet</Text>
+                  <Text style={tw`text-detail text-second`}>
                     {logged
                       ? [formatHours(logged.hours), getRole(logged.roleRefId)?.label].filter(Boolean).join(' · ')
                       : roles.length === 0
@@ -164,13 +168,10 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
                   value={Boolean(logged)}
                   disabled={busy === 'log' || (!logged && (!started || roles.length === 0))}
                   onValueChange={() => void toggleTimesheet()}
-                  trackColor={{ true: colors.teal, false: colors.slate300 }}
-                  thumbColor={colors.white}
-                  ios_backgroundColor={colors.slate300}
                 />
               </View>
               {error ? (
-                <Text accessibilityLiveRegion="polite" style={tw`text-xs text-dark-coral`}>
+                <Text accessibilityLiveRegion="polite" style={tw`text-detail text-danger`}>
                   {error}
                 </Text>
               ) : null}
@@ -181,23 +182,11 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
             <View style={tw`mt-5`}>
               <Eyebrow>Going?</Eyebrow>
               <View accessibilityRole="radiogroup" style={tw`mt-2 flex-row gap-2`}>
-                {RSVP_OPTIONS.map((opt) => {
-                  const selected = shown.rsvp === opt.value;
-                  const tone = opt.value === 'declined' ? tw`border-coral bg-coral` : tw`border-teal bg-teal`;
-                  return (
-                    <Pressable
-                      key={opt.value}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: selected }}
-                      onPress={() => onRsvp(shown, opt.value)}
-                      style={({ pressed }) => [
-                        tw`flex-1 items-center rounded-xl border py-2`,
-                        selected ? tone : [tw`border-slate-200`, pressed && tw`bg-slate-50`],
-                      ]}>
-                      <Text style={[tw`text-sm font-bold`, selected ? tw`text-white` : tw`text-dark-gray`]}>{opt.label}</Text>
-                    </Pressable>
-                  );
-                })}
+                {RSVP_OPTIONS.map((opt) => (
+                  <Choice key={opt.value} selected={shown.rsvp === opt.value} onPress={() => onRsvp(shown, opt.value)} style={tw`flex-1 px-1`}>
+                    <Text style={tw`shrink text-center text-detail font-semibold`}>{opt.label}</Text>
+                  </Choice>
+                ))}
               </View>
             </View>
           ) : null}
@@ -209,9 +198,9 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
                 {shown.attendeeIds.map((id) => (
                   <View key={id} style={tw`flex-row items-center gap-2.5`}>
                     <Avatar name={getMember(id)?.name ?? '?'} size="xs" />
-                    <Text style={tw`text-sm text-cool-black`}>
+                    <Text style={tw`shrink`}>
                       {getMember(id)?.name}
-                      {id === meId ? <Text style={tw`text-slate-400`}> (you)</Text> : null}
+                      {id === meId ? <Text style={tw`text-second`}> (you)</Text> : null}
                     </Text>
                   </View>
                 ))}
@@ -219,12 +208,12 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
             </View>
           ) : null}
 
-          <View style={tw`mt-5 flex-row items-start gap-2.5 rounded-xl border border-slate-200 p-3`}>
+          <View style={tw`mt-5 flex-row items-start gap-2.5 rounded-xl border border-line p-3`}>
             <View style={tw`mt-0.5`}>
-              <NotebookPen size={14} color={colors.slate500} />
+              <NotebookPen size={16} color={colors.second} />
             </View>
-            <Text style={tw`flex-1 text-xs text-slate-500`}>
-              From <Text style={tw`font-bold text-dark-gray`}>{shown.calendar}</Text>. Notes, RSVPs and timesheet hours sync with DALI OS.
+            <Text style={tw`flex-1 text-detail text-second`}>
+              From <Text style={tw`font-semibold text-text`}>{shown.calendar}</Text>. Notes, RSVPs and timesheet hours sync with DALI OS.
             </Text>
           </View>
         </>

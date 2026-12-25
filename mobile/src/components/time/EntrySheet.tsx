@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { addDays, addMinutes, eachDayOfInterval, format, set, subHours } from 'date-fns';
+import { Alert, View } from 'react-native';
+import { addDays, addMinutes, eachDayOfInterval, set, subHours } from 'date-fns';
 import { Calendar, Trash2 } from 'lucide-react-native';
-import { colors, fonts, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { errorMessage } from '../../api/client';
 import type { TimeEntry } from '../../api/contract';
 import { useTime } from '../../contexts/TimeContext';
@@ -10,6 +10,9 @@ import { formatHours, fromDateKey, hoursBetween, MAX_NOTE_LENGTH, toDateKey, val
 import { roleColor } from '../../utils/roleColor';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
+import { Choice, DayPicker } from '../ui/Choice';
+import { Eyebrow } from '../ui/Eyebrow';
+import { TextField } from '../ui/TextField';
 import { STEP_MINUTES, TimeStepper } from '../ui/TimeStepper';
 import { Text } from '../ui/Text';
 
@@ -27,6 +30,7 @@ const onDay = (day: string, time: Date) => {
 };
 
 export function EntrySheet({ open, entry, onClose, onSaved }: EntrySheetProps) {
+  const { colors, tw } = useTheme();
   const { data, roles, addEntry, updateEntry, deleteEntry } = useTime();
   const [roleId, setRoleId] = useState<string | null>(null);
   const [day, setDay] = useState('');
@@ -121,7 +125,7 @@ export function EntrySheet({ open, entry, onClose, onSaved }: EntrySheetProps) {
       footer={
         <View style={tw`flex-row gap-2`}>
           {entry ? (
-            <Button variant="ghost" color="coral" leftIcon={Trash2} onPress={remove}>
+            <Button variant="danger" leftIcon={Trash2} onPress={remove}>
               {isMeeting ? 'Remove' : 'Delete'}
             </Button>
           ) : null}
@@ -133,56 +137,35 @@ export function EntrySheet({ open, entry, onClose, onSaved }: EntrySheetProps) {
         </View>
       }>
       {isMeeting ? (
-        <View style={tw`mb-4 flex-row items-center gap-2 rounded-xl bg-cool-white px-3 py-2.5`}>
-          <Calendar size={15} color={colors.navy} />
-          <Text style={tw`flex-1 text-sm text-dark-gray`}>
+        <View style={tw`mb-4 flex-row items-center gap-2 rounded-lg bg-grey px-3 py-2.5`}>
+          <Calendar size={18} color={colors.text} />
+          <Text style={tw`flex-1`}>
             Logged from <Text style={tw`font-bold`}>{entry?.meetingTitle ?? 'a meeting'}</Text>. Its hours follow the meeting.
           </Text>
         </View>
       ) : null}
 
-      <Text style={tw`text-sm font-bold text-cool-black`}>Role</Text>
+      <Eyebrow>Role</Eyebrow>
       <View accessibilityRole="radiogroup" style={tw`mt-2 gap-2`}>
         {roles.map((r) => {
           const selected = r.roleRefId === roleId;
           return (
-            <Pressable
-              key={r.roleRefId}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              onPress={() => setRoleId(r.roleRefId)}
-              style={[tw`flex-row items-center gap-3 rounded-xl border px-3 py-2.5`, selected ? tw`border-teal bg-[#E6F7F7]` : tw`border-slate-200`]}>
-              <View style={[tw`h-2.5 w-2.5 rounded-full`, { backgroundColor: roleColor(roleIds, r.roleRefId) }]} />
+            <Choice key={r.roleRefId} selected={selected} onPress={() => setRoleId(r.roleRefId)} style={tw`justify-start gap-3`}>
+              <View style={[tw`h-2.5 w-2.5 rounded-full`, { backgroundColor: roleColor(colors, roleIds, r.roleRefId) }]} />
               <View style={tw`flex-1`}>
-                <Text style={tw`text-sm font-bold text-cool-black`}>{r.label}</Text>
-                <Text style={tw`text-xs text-slate-500`}>{r.detail}</Text>
+                <Text style={tw`font-semibold`}>{r.label}</Text>
+                <Text style={tw`text-detail text-second`}>{r.detail}</Text>
               </View>
-              <View style={[tw`h-4 w-4 rounded-full`, selected ? tw`border-[5px] border-teal` : tw`border-2 border-slate-300`]} />
-            </Pressable>
+              <View style={[tw`h-5 w-5 rounded-full`, selected ? tw`border-[6px] border-blue` : tw`border-2 border-edge`]} />
+            </Choice>
           );
         })}
       </View>
 
       {!isMeeting ? (
         <>
-          <Text style={tw`mt-4 text-sm font-bold text-cool-black`}>Date</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={tw`-mx-5 mt-2`} contentContainerStyle={tw`gap-2 px-5`}>
-            {days.map((d) => {
-              const selected = d === day;
-              return (
-                <Pressable
-                  key={d}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLabel={format(fromDateKey(d), 'EEEE, MMMM d')}
-                  onPress={() => setDay(d)}
-                  style={[tw`w-12 items-center rounded-xl border py-2`, selected ? tw`border-teal bg-teal` : tw`border-slate-200 bg-white`]}>
-                  <Text style={[tw`text-[11px]`, selected ? tw`text-white` : tw`text-slate-500`]}>{format(fromDateKey(d), 'EEE')}</Text>
-                  <Text style={[tw`text-base font-bold`, selected ? tw`text-white` : tw`text-cool-black`]}>{format(fromDateKey(d), 'd')}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <Eyebrow style={tw`mt-4`}>Date</Eyebrow>
+          <DayPicker days={days.map(fromDateKey)} isSelected={(d) => toDateKey(d) === day} onSelect={(d) => setDay(toDateKey(d))} />
         </>
       ) : null}
 
@@ -190,22 +173,21 @@ export function EntrySheet({ open, entry, onClose, onSaved }: EntrySheetProps) {
         <TimeStepper label="Start" value={start} onChange={setStart} disabled={isMeeting} />
         <TimeStepper label="End" value={end} onChange={setEnd} disabled={isMeeting} />
       </View>
-      <Text accessibilityLiveRegion="polite" style={[tw`mt-2 text-xs`, error ? tw`text-dark-coral` : tw`text-slate-500`]}>
+      <Text accessibilityLiveRegion="polite" style={[tw`mt-2 text-detail`, error ? tw`text-danger` : tw`text-second`]}>
         {error ?? rangeError ?? `Duration ${formatHours(hoursBetween(startAt, endAt))}`}
       </Text>
 
-      <Text style={tw`mt-4 text-sm font-bold text-cool-black`}>Note</Text>
-      <TextInput
+      <Eyebrow style={tw`mt-4`}>Note</Eyebrow>
+      <TextField
         value={note}
         onChangeText={setNote}
         maxLength={MAX_NOTE_LENGTH}
         multiline
         placeholder="What did you work on?"
-        placeholderTextColor={colors.slate400}
         accessibilityLabel="Note"
-        style={[tw`mt-1.5 min-h-20 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-cool-black`, { fontFamily: fonts.body, textAlignVertical: 'top' }]}
+        style={tw`mt-1.5 min-h-20`}
       />
-      <Text style={tw`mt-1 text-right text-[11px] text-slate-400`}>
+      <Text style={tw`mt-1 text-right text-tag text-second`}>
         {note.length}/{MAX_NOTE_LENGTH}
       </Text>
     </BottomSheet>

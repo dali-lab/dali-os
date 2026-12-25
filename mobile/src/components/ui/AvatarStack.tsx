@@ -1,20 +1,22 @@
 import React from 'react';
 import { View } from 'react-native';
-import { tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { Avatar } from './Avatar';
-import { Text } from './Text';
 
-export function AvatarStack({ names, max = 5, overlap = 6, extra }: { names: string[]; max?: number; overlap?: number; extra?: number }) {
+const OVERLAP = 4;
+
+export function AvatarStack({ names, max = 5, extra }: { names: string[]; max?: number; extra?: number }) {
+  const { tw } = useTheme();
   return (
     <View style={tw`flex-row`}>
       {names.slice(0, max).map((name, i) => (
-        <View key={`${name}-${i}`} style={i > 0 ? { marginLeft: -overlap } : undefined}>
-          <Avatar name={name} size="xs" ring />
+        <View key={`${name}-${i}`} style={i > 0 ? { marginLeft: -OVERLAP } : undefined}>
+          <Avatar name={name} size="xs" ring="card" />
         </View>
       ))}
       {extra ? (
-        <View style={[tw`h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-slate-200`, { marginLeft: -overlap }]}>
-          <Text style={tw`text-[10px] font-bold text-dark-gray`}>+{extra}</Text>
+        <View style={{ marginLeft: -OVERLAP }}>
+          <Avatar name={`${extra} more`} label={`+${extra}`} size="xs" ring="card" />
         </View>
       ) : null}
     </View>

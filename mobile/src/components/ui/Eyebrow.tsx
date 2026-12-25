@@ -1,8 +1,10 @@
 import React from 'react';
 import type { TextStyle } from 'react-native';
-import { tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { Text } from './Text';
 
+/** The small label over a section or a field. */
 export function Eyebrow({ children, style }: { children: React.ReactNode; style?: TextStyle }) {
-  return <Text style={[tw`font-eyebrow text-[11px] uppercase tracking-widest text-slate-500`, style]}>{children}</Text>;
+  const { tw } = useTheme();
+  return <Text style={[tw`text-detail font-semibold text-second`, style]}>{children}</Text>;
 }

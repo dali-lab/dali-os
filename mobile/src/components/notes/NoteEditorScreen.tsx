@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
-import { colors, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { api, clientConfig, errorMessage } from '../../api/client';
 import { NavHeader } from '../NavHeader';
 import { ErrorState } from '../ui/StateViews';
@@ -14,6 +14,7 @@ const signedIn = new Set<string>();
 const editorPath = (pageId: string) => `/documents/${encodeURIComponent(pageId)}?embed=1`;
 
 export function NoteEditorScreen({ pageId, title, onBack }: { pageId: string; title: string; onBack: () => void }) {
+  const { colors, tw } = useTheme();
   const base = clientConfig().baseUrl;
   const [uri, setUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function NoteEditorScreen({ pageId, title, onBack }: { pageId: string; ti
   };
 
   return (
-    <View style={tw`flex-1 bg-white`}>
+    <View style={tw`flex-1 bg-page`}>
       <NavHeader title={title} subtitle="Edits save to DALI OS as you type" onBack={onBack} />
       {error ? (
         <ErrorState
@@ -67,18 +68,18 @@ export function NoteEditorScreen({ pageId, title, onBack }: { pageId: string; ti
           thirdPartyCookiesEnabled
           startInLoadingState
           renderLoading={() => (
-            <View style={tw`absolute inset-0 items-center justify-center bg-white`}>
-              <ActivityIndicator color={colors.teal} />
+            <View style={tw`absolute inset-0 items-center justify-center bg-page`}>
+              <ActivityIndicator color={colors.blue} />
             </View>
           )}
           keyboardDisplayRequiresUserAction={false}
           hideKeyboardAccessoryView
           setSupportMultipleWindows={false}
-          style={tw`flex-1`}
+          style={tw`flex-1 bg-page`}
         />
       ) : (
         <View style={tw`flex-1 items-center justify-center`}>
-          <ActivityIndicator color={colors.teal} />
+          <ActivityIndicator color={colors.blue} />
         </View>
       )}
     </View>

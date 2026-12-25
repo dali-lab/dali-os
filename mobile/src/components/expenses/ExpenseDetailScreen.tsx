@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AlertTriangle, CheckCircle2, ChevronDown, Undo2 } from 'lucide-react-native';
-import { colors, fonts, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { api, errorMessage } from '../../api/client';
 import type { ExpenseDetail, ExpensePaidWith } from '../../api/contract';
 import { useExpenses } from '../../contexts/ExpensesContext';
 import { NavHeader } from '../NavHeader';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
+import { Choice } from '../ui/Choice';
 import { Eyebrow } from '../ui/Eyebrow';
 import { ErrorState, LoadingState } from '../ui/StateViews';
+import { TextField } from '../ui/TextField';
 import { Text } from '../ui/Text';
 import { Toast } from '../ui/Toast';
 import { formatMoney, StatusPills } from './StatusPills';
@@ -65,9 +67,8 @@ function missing(f: FormState): string | null {
   return null;
 }
 
-const inputStyle = [tw`mt-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-cool-black`, { fontFamily: fonts.body }];
-
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  const { tw } = useTheme();
   return (
     <View style={tw`mt-4`}>
       <Eyebrow>{label}</Eyebrow>
@@ -77,6 +78,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => void }) {
+  const { colors, tw } = useTheme();
   const insets = useSafeAreaInsets();
   const { options, loadExpenses } = useExpenses();
   const [expense, setExpense] = useState<ExpenseDetail | null>(null);
@@ -110,7 +112,7 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
 
   if (!expense || !form || !saved) {
     return (
-      <View style={tw`flex-1 bg-cool-white`}>
+      <View style={tw`flex-1 bg-page`}>
         <NavHeader title="Expense" onBack={onBack} />
         {error ? <ErrorState message={error} onRetry={() => void load()} /> : <LoadingState />}
       </View>
@@ -190,15 +192,15 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
     ]);
 
   return (
-    <View style={tw`flex-1 bg-cool-white`}>
+    <View style={tw`flex-1 bg-page`}>
       <NavHeader title={expense.merchant ?? 'Expense'} subtitle={formatMoney(expense.total) || undefined} onBack={onBack} />
       <ScrollView contentContainerStyle={[tw`px-4 pb-8 pt-4`]} keyboardShouldPersistTaps="handled">
         <StatusPills expense={expense} />
 
         {expense.status === 'RETURNED' && expense.decisionNote ? (
-          <View style={tw`mt-3 rounded-xl bg-light-yellow/60 px-3 py-2.5`}>
+          <View style={tw`mt-3 rounded-lg bg-grey px-3 py-2.5`}>
             <Eyebrow>Returned with a note</Eyebrow>
-            <Text style={tw`mt-1 text-sm text-cool-black`}>{expense.decisionNote}</Text>
+            <Text style={tw`mt-1`}>{expense.decisionNote}</Text>
           </View>
         ) : null}
 
@@ -207,48 +209,45 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
             {expense.receipts
               .filter((r) => r.contentType.startsWith('image/'))
               .map((r, i) => (
-                <Image key={r.id} source={{ uri: r.url }} accessibilityLabel={`Receipt ${i + 1}`} style={tw`h-28 w-20 rounded-lg bg-slate-100`} />
+                <Image key={r.id} source={{ uri: r.url }} accessibilityLabel={`Receipt ${i + 1}`} style={tw`h-28 w-20 rounded-lg bg-well`} />
               ))}
           </ScrollView>
         ) : null}
 
         <Field label="Merchant">
-          <TextInput
+          <TextField
             value={form.merchant}
             onChangeText={(v) => set('merchant', v)}
             editable={editable}
             accessibilityLabel="Merchant"
-            placeholderTextColor={colors.slate400}
-            style={inputStyle}
+            style={tw`mt-1.5`}
           />
         </Field>
 
         <View style={tw`flex-row gap-3`}>
           <View style={tw`flex-1`}>
             <Field label="Total">
-              <TextInput
+              <TextField
                 value={form.total}
                 onChangeText={(v) => set('total', v)}
                 editable={editable}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Total"
                 placeholder="0.00"
-                placeholderTextColor={colors.slate400}
-                style={inputStyle}
+                style={tw`mt-1.5`}
               />
             </Field>
           </View>
           <View style={tw`flex-1`}>
             <Field label="Date">
-              <TextInput
+              <TextField
                 value={form.date}
                 onChangeText={(v) => set('date', v)}
                 editable={editable}
                 accessibilityLabel="Date"
                 placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.slate400}
                 autoCapitalize="none"
-                style={inputStyle}
+                style={tw`mt-1.5`}
               />
             </Field>
           </View>
@@ -256,11 +255,11 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
 
         {expense.lineItems.length > 0 ? (
           <Field label="Line items">
-            <View style={tw`mt-1.5 rounded-xl border border-slate-200 bg-white`}>
+            <View style={tw`mt-1.5 rounded-xl border border-line bg-card`}>
               {expense.lineItems.map((li, i) => (
-                <View key={i} style={[tw`flex-row gap-3 px-3 py-2`, i > 0 && tw`border-t border-slate-100`]}>
-                  <Text style={tw`flex-1 text-sm text-cool-black`}>{li.description}</Text>
-                  {li.amount ? <Text style={tw`text-sm text-slate-500`}>{formatMoney(li.amount)}</Text> : null}
+                <View key={i} style={[tw`flex-row gap-3 px-3 py-2`, i > 0 && tw`border-t border-line`]}>
+                  <Text style={tw`flex-1`}>{li.description}</Text>
+                  {li.amount ? <Text style={tw`text-second`}>{formatMoney(li.amount)}</Text> : null}
                 </View>
               ))}
             </View>
@@ -268,15 +267,14 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
         ) : null}
 
         <Field label="Purpose">
-          <TextInput
+          <TextField
             value={form.purpose}
             onChangeText={(v) => set('purpose', v)}
             editable={editable}
             multiline
             accessibilityLabel="Purpose"
             placeholder="What was this for?"
-            placeholderTextColor={colors.slate400}
-            style={[...inputStyle, { minHeight: 64, textAlignVertical: 'top' }]}
+            style={tw`mt-1.5 min-h-16`}
           />
         </Field>
 
@@ -286,11 +284,11 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
             accessibilityLabel="Category"
             disabled={!editable}
             onPress={() => setCategoryOpen(true)}
-            style={tw`mt-1.5 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5`}>
-            <Text style={[tw`text-sm`, category ? tw`text-cool-black` : tw`text-slate-400`]}>{category?.label ?? 'Pick a category'}</Text>
-            {editable ? <ChevronDown size={16} color={colors.slate400} /> : null}
+            style={tw`mt-1.5 min-h-12 flex-row items-center justify-between rounded-lg border border-edge bg-field px-3 py-2.5`}>
+            <Text style={[tw`shrink`, !category && tw`text-faint`]}>{category?.label ?? 'Pick a category'}</Text>
+            {editable ? <ChevronDown size={18} color={colors.faint} /> : null}
           </Pressable>
-          {expense.categoryReason ? <Text style={tw`mt-1.5 text-xs text-slate-500`}>{expense.categoryReason}</Text> : null}
+          {expense.categoryReason ? <Text style={tw`mt-1.5 text-detail text-second`}>{expense.categoryReason}</Text> : null}
         </Field>
 
         <Field label="Paid with">
@@ -298,15 +296,13 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
             {payOptions.map((o) => {
               const selected = form.paidWith === o.paidWith && (o.paidWith === 'OWN_CARD' || form.cardId === o.cardId);
               return (
-                <Pressable
+                <Choice
                   key={o.key}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected, disabled: !editable }}
+                  selected={selected}
+                  label={o.label}
                   disabled={!editable}
                   onPress={() => setForm({ ...form, paidWith: o.paidWith, cardId: o.cardId })}
-                  style={[tw`rounded-xl border px-3 py-2.5`, selected ? tw`border-teal bg-[#E6F7F7]` : tw`border-slate-200 bg-white`]}>
-                  <Text style={[tw`text-sm font-bold`, selected ? tw`text-navy` : tw`text-dark-gray`]}>{o.label}</Text>
-                </Pressable>
+                />
               );
             })}
           </View>
@@ -317,34 +313,34 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
             <View style={tw`mt-1.5 gap-2`}>
               {expense.checks.map((c, i) => (
                 <View key={i} style={tw`flex-row items-start gap-2`}>
-                  {c.level === 'ok' ? <CheckCircle2 size={16} color={colors.green} style={tw`mt-0.5`} /> : <AlertTriangle size={16} color={colors.darkCoral} style={tw`mt-0.5`} />}
-                  <Text style={tw`flex-1 text-sm text-cool-black`}>{c.message}</Text>
+                  {c.level === 'ok' ? <CheckCircle2 size={18} color={colors.done} style={tw`mt-0.5`} /> : <AlertTriangle size={18} color={colors.waiting} style={tw`mt-0.5`} />}
+                  <Text style={tw`flex-1`}>{c.message}</Text>
                 </View>
               ))}
             </View>
           </Field>
         ) : null}
 
-        {problem ? <Text style={tw`mt-4 text-sm text-coral`}>{problem}</Text> : null}
+        {problem ? <Text style={tw`mt-4 text-danger`}>{problem}</Text> : null}
 
         <View style={[tw`mt-6 gap-2`, { paddingBottom: insets.bottom }]}>
           {editable ? (
             <>
-              <Button fullWidth size="lg" loading={busy} onPress={onSubmit}>
+              <Button fullWidth loading={busy} onPress={onSubmit}>
                 {expense.status === 'RETURNED' ? 'Resubmit' : 'Submit'}
               </Button>
-              <Button fullWidth variant="outline" color="navy" disabled={!dirty || busy} onPress={() => void onSave()}>
+              <Button fullWidth variant="grey" disabled={!dirty || busy} onPress={() => void onSave()}>
                 Save changes
               </Button>
               {expense.status === 'DRAFT' ? (
-                <Button fullWidth variant="ghost" color="coral" disabled={busy} onPress={onDelete}>
+                <Button fullWidth variant="danger" disabled={busy} onPress={onDelete}>
                   Delete draft
                 </Button>
               ) : null}
             </>
           ) : null}
           {expense.status === 'SUBMITTED' ? (
-            <Button fullWidth variant="outline" color="navy" leftIcon={Undo2} loading={busy} onPress={() => void onWithdraw()}>
+            <Button fullWidth variant="grey" leftIcon={Undo2} loading={busy} onPress={() => void onWithdraw()}>
               Withdraw
             </Button>
           ) : null}
@@ -363,9 +359,9 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
                 set('categoryId', c.id);
                 setCategoryOpen(false);
               }}
-              style={({ pressed }) => [tw`flex-row items-center justify-between border-b border-slate-100 py-3`, pressed && tw`bg-slate-100`]}>
-              <Text style={[tw`text-base`, selected ? tw`font-bold text-navy` : tw`text-cool-black`]}>{c.label}</Text>
-              {selected ? <CheckCircle2 size={18} color={colors.teal} /> : null}
+              style={({ pressed }) => [tw`flex-row items-center justify-between min-h-12 border-b border-line py-3`, pressed && tw`bg-grey`]}>
+              <Text style={[tw`shrink`, selected && tw`font-bold`]}>{c.label}</Text>
+              {selected ? <CheckCircle2 size={20} color={colors.blue} /> : null}
             </Pressable>
           );
         })}

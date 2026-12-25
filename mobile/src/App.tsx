@@ -3,11 +3,14 @@ import { Animated, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as ExpoSplash from 'expo-splash-screen';
+import { LucideProvider } from 'lucide-react-native';
 import { useFonts } from 'expo-font';
-import { Inter_700Bold } from '@expo-google-fonts/inter';
-import { PTSans_400Regular, PTSans_700Bold } from '@expo-google-fonts/pt-sans';
-import { DMMono_400Regular, DMMono_500Medium } from '@expo-google-fonts/dm-mono';
-import { tw } from './theme';
+// One import per weight: the package index would bundle every Mulish file.
+import { Mulish_400Regular } from '@expo-google-fonts/mulish/400Regular';
+import { Mulish_600SemiBold } from '@expo-google-fonts/mulish/600SemiBold';
+import { Mulish_700Bold } from '@expo-google-fonts/mulish/700Bold';
+import { useTheme } from './theme';
+import { useReducedMotion } from './hooks/useReducedMotion';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { DataProvider, useData } from './contexts/DataContext';
 import { NotesProvider, useNotes, type MeetingTarget } from './contexts/NotesContext';
@@ -28,31 +31,37 @@ import { TimeTab } from './components/time/TimeTab';
 
 ExpoSplash.preventAutoHideAsync();
 
+/** Every icon's line weight, whatever its size. */
+const ICON_STROKE = 1.5;
+
 type Stage = 'landing' | 'syncing' | 'app';
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ Inter_700Bold, PTSans_400Regular, PTSans_700Bold, DMMono_400Regular, DMMono_500Medium });
+  const [fontsLoaded] = useFonts({ Mulish_400Regular, Mulish_600SemiBold, Mulish_700Bold });
 
   if (!fontsLoaded) return null;
 
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <DataProvider>
-          <TimeProvider>
-            <NotesProvider>
-              <ExpensesProvider>
-                <Shell />
-              </ExpensesProvider>
-            </NotesProvider>
-          </TimeProvider>
-        </DataProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    <LucideProvider strokeWidth={ICON_STROKE} absoluteStrokeWidth>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <DataProvider>
+            <TimeProvider>
+              <NotesProvider>
+                <ExpensesProvider>
+                  <Shell />
+                </ExpensesProvider>
+              </NotesProvider>
+            </TimeProvider>
+          </DataProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </LucideProvider>
   );
 }
 
 function Shell() {
+  const { dark, tw } = useTheme();
   const auth = useAuth();
   const { reset } = useData();
   const time = useTime();
@@ -124,10 +133,10 @@ function Shell() {
   const panel = (id: TabId) => [tw`absolute inset-0`, tab !== id && { display: 'none' as const }];
 
   return (
-    <View style={tw`flex-1 bg-dark-navy`}>
-      <StatusBar style={stage === 'app' && !(tab === 'notes' && notes.active && notes.recorderVisible) ? 'dark' : 'light'} />
+    <View style={tw`flex-1 bg-brand-dark-navy`}>
+      <StatusBar style={stage === 'app' && !dark ? 'dark' : 'light'} />
       {stage === 'app' ? (
-        <View style={tw`flex-1 bg-cool-white`}>
+        <View style={tw`flex-1 bg-page`}>
           <View style={tw`flex-1`}>
             <View style={panel('time')}>
               <TimeTab onOpenProfile={openProfile} />
@@ -166,9 +175,15 @@ function Shell() {
 }
 
 function FadeIn({ children }: { children: React.ReactNode }) {
+  const { tw } = useTheme();
+  const reduced = useReducedMotion();
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduced) {
+      opacity.setValue(1);
+      return;
+    }
     Animated.timing(opacity, { toValue: 1, duration: 350, useNativeDriver: true }).start();
-  }, [opacity]);
-  return <Animated.View style={[tw`absolute inset-0 bg-dark-navy`, { opacity }]}>{children}</Animated.View>;
+  }, [opacity, reduced]);
+  return <Animated.View style={[tw`absolute inset-0 bg-brand-dark-navy`, { opacity }]}>{children}</Animated.View>;
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, View } from 'react-native';
-import { colors } from '../../theme';
+import { brand } from '../../theme';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { LOGO_ASPECT } from '../ui/Logo';
 
 const LOGO = require('../../assets/logo.png');
@@ -11,18 +12,24 @@ function LogoImage({ tone, width, height, opacity = 1 }: { tone: 'navy' | 'white
     <Image
       source={LOGO}
       resizeMode="contain"
-      style={{ width, height, opacity, tintColor: tone === 'white' ? colors.white : undefined }}
+      style={{ width, height, opacity, tintColor: tone === 'white' ? brand.white : undefined }}
     />
   );
 }
 
-/** Logo revealed left to right, then cleared off to the right, on a loop. */
+/** Logo revealed left to right, then cleared off to the right, on a loop. Holds still when the phone asks for less motion. */
 export function LogoLoader({ tone, size }: { tone: 'navy' | 'white'; size: number }) {
+  const reduced = useReducedMotion();
   const h = Math.round(size / LOGO_ASPECT);
   const reveal = useRef(new Animated.Value(0)).current;
   const clear = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (reduced) {
+      clear.setValue(0);
+      reveal.setValue(1);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.parallel([
@@ -36,7 +43,7 @@ export function LogoLoader({ tone, size }: { tone: 'navy' | 'white'; size: numbe
     );
     loop.start();
     return () => loop.stop();
-  }, [reveal, clear]);
+  }, [reveal, clear, reduced]);
 
   const left = clear.interpolate({ inputRange: [0, 1], outputRange: [0, size] });
   const width = Animated.multiply(reveal, Animated.subtract(size, left));

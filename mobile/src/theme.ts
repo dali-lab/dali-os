@@ -1,45 +1,110 @@
-import { create } from 'twrnc';
+import { useColorScheme } from 'react-native';
+import { create, type TailwindFn } from 'twrnc';
 
-export const tw = create(require('../tailwind.config.js'));
+const buildConfig = require('../tailwind.config.js');
 
-export const colors = {
+const light = {
+  page: '#f1f4f8',
+  card: '#ffffff',
+  sheet: '#ffffff',
+  field: '#ffffff',
+  well: '#e3e9f0',
+  thumb: '#ffffff',
+  line: '#ccd7e2',
+  edge: '#8496a8',
+  text: '#13293a',
+  second: '#4d5c69',
+  faint: '#586a7b',
+  blue: '#2f5fb5',
+  tint: '#cedef6',
+  main: '#b1ccf6',
+  onMain: '#1a3464',
+  grey: 'rgba(19,41,58,0.08)',
+  danger: '#b02e27',
+  dangerFill: 'rgba(19,41,58,0.08)',
+  scrim: 'rgba(19,41,58,0.45)',
+  unset: '#6d7f91',
+  queued: '#7c5ce0',
+  active: '#00908e',
+  waiting: '#a86400',
+  done: '#23875b',
+  stopped: '#c0362f',
+};
+
+type Palette = typeof light;
+
+const dark: Palette = {
+  page: '#1e1e24',
+  card: '#2a2a32',
+  sheet: '#34343e',
+  field: '#1e1e24',
+  well: '#141418',
+  thumb: '#40404c',
+  line: '#3f3f48',
+  edge: '#85858f',
+  text: '#ececf0',
+  second: '#bababa',
+  faint: '#a0a0ac',
+  blue: '#8fb6f2',
+  tint: '#394255',
+  main: '#b1ccf6',
+  onMain: '#1a3464',
+  grey: 'rgba(255,255,255,0.09)',
+  danger: '#ff8f8f',
+  // Lighter than `grey` so red text keeps 4.5:1 on a sheet.
+  dangerFill: 'rgba(255,255,255,0.05)',
+  scrim: 'rgba(0,0,0,0.6)',
+  unset: '#9a9aa8',
+  queued: '#a48bf0',
+  active: '#2fc7c4',
+  waiting: '#f2b84b',
+  done: '#6ccb95',
+  stopped: '#ff6b6b',
+};
+
+export type StatusColor = 'unset' | 'queued' | 'active' | 'waiting' | 'done' | 'stopped';
+
+/** DALI brand colors, the same in both schemes. Only the launch and loading screens, the pass and the tiles use them. */
+export const brand = {
   coolWhite: '#F5F9FF',
   coolBlack: '#0B1C29',
-  darkGray: '#404040',
-  paleBlue: '#D4EDFF',
-  mediumGray: '#A7B5C8',
   navy: '#0C4876',
-  teal: '#24B1B1',
-  coral: '#E45768',
-  yellow: '#FFCF88',
   darkNavy: '#083858',
-  lightTeal: '#4CD5C5',
+  teal: '#24B1B1',
   paleTeal: '#8CE0D6',
-  darkCoral: '#CF4253',
+  coral: '#E45768',
   lightCoral: '#F97979',
   paleCoral: '#FFA89C',
+  yellow: '#FFCF88',
   lightYellow: '#FFF3B5',
-  lightGreen: '#A2D483',
   green: '#64B598',
-  lightPurple: '#E68FBE',
+  lightGreen: '#A2D483',
   purple: '#CA60AC',
+  lightPurple: '#E68FBE',
   white: '#FFFFFF',
-  slate100: '#F1F5F9',
-  slate200: '#E2E8F0',
-  slate300: '#CBD5E1',
-  slate400: '#94A3B8',
-  slate500: '#64748B',
 };
 
 export const fonts = {
-  heading: 'Inter_700Bold',
-  body: 'PTSans_400Regular',
-  bodyBold: 'PTSans_700Bold',
-  mono: 'DMMono_400Regular',
-  monoMedium: 'DMMono_500Medium',
+  regular: 'Mulish_400Regular',
+  semibold: 'Mulish_600SemiBold',
+  bold: 'Mulish_700Bold',
 };
 
-export const shadow = {
-  sm: { shadowColor: '#101828', shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
-  lg: { shadowColor: '#101828', shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
+/** For things that float over a screen, never for cards. */
+export const floatShadow = { shadowColor: '#101828', shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 };
+
+export interface Theme {
+  tw: TailwindFn;
+  colors: Palette;
+  dark: boolean;
+}
+
+const themes: Record<'light' | 'dark', Theme> = {
+  light: { tw: create(buildConfig({ palette: light, brand })), colors: light, dark: false },
+  dark: { tw: create(buildConfig({ palette: dark, brand })), colors: dark, dark: true },
 };
+
+/** The phone's current light or dark theme. */
+export function useTheme(): Theme {
+  return useColorScheme() === 'dark' ? themes.dark : themes.light;
+}

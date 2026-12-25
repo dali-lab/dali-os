@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { differenceInCalendarDays } from 'date-fns';
 import { ChevronDown, FolderOpen } from 'lucide-react-native';
-import { colors, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { useData } from '../../contexts/DataContext';
 import { useMembers } from '../../contexts/useMembers';
 import type { TaskStatus } from '../../types/project';
@@ -10,7 +10,9 @@ import { isClosed, STATUS_META } from '../../utils/taskStatus';
 import { now } from '../../utils/time';
 import { TopBar } from '../TopBar';
 import { Eyebrow } from '../ui/Eyebrow';
-import { ErrorState, LoadingState } from '../ui/StateViews';
+import { Choice } from '../ui/Choice';
+import { Refresh } from '../ui/Refresh';
+import { EmptyState, ErrorState, LoadingState } from '../ui/StateViews';
 import { Text } from '../ui/Text';
 import { FocusTaskCard } from './FocusTaskCard';
 import { ProjectHeader } from './ProjectHeader';
@@ -25,6 +27,7 @@ interface ProjectTabProps {
 }
 
 export function ProjectTab({ onStartTimer, onOpenProfile }: ProjectTabProps) {
+  const { colors, tw } = useTheme();
   const { projects, board, selectedProjectId, loadProjects, selectProject, changeTaskStatus } = useData();
   const { meId } = useMembers();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -44,13 +47,7 @@ export function ProjectTab({ onStartTimer, onOpenProfile }: ProjectTabProps) {
     if (!data && (projects.loading || board.loading)) return <LoadingState />;
     if (!data && (projects.error || board.error)) return <ErrorState message={projects.error ?? board.error ?? ''} onRetry={() => void loadProjects()} />;
     if (!data) {
-      return (
-        <View style={tw`items-center px-8 py-16`}>
-          <FolderOpen size={28} color={colors.teal} />
-          <Text style={tw`mt-2 font-bold text-cool-black`}>No active project</Text>
-          <Text style={tw`text-center text-sm text-slate-500`}>When you’re staffed on a project, it shows up here.</Text>
-        </View>
-      );
+      return <EmptyState icon={FolderOpen} title="No active project" message="When you’re staffed on a project, it shows up here." />;
     }
 
     const { project, tasks, epics } = data;
@@ -75,14 +72,12 @@ export function ProjectTab({ onStartTimer, onOpenProfile }: ProjectTabProps) {
         <View style={tw`px-4 pt-6`}>
           <View style={tw`flex-row items-baseline justify-between`}>
             <Eyebrow>Your other tasks</Eyebrow>
-            <Text style={tw`text-xs text-slate-400`}>{openTasks.length} open</Text>
+            <Text style={tw`text-detail text-second`}>{openTasks.length} open</Text>
           </View>
           {openTasks.length === 0 ? (
-            <View style={tw`mt-2 rounded-xl border border-slate-200 bg-white px-4 py-5`}>
-              <Text style={tw`text-center text-sm text-slate-500`}>Nothing else on your plate this sprint.</Text>
-            </View>
+            <EmptyState card message="Nothing else on your plate this sprint." style={tw`mt-2`} />
           ) : (
-            <View style={tw`mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white`}>
+            <View style={tw`mt-2 overflow-hidden rounded-xl border border-line bg-card`}>
               {GROUP_ORDER.flatMap((s) => openTasks.filter((t) => t.status === s)).map((t, i) => (
                 <TaskRow key={t.id} task={t} first={i === 0} onOpen={() => setSelectedId(t.id)} />
               ))}
@@ -95,15 +90,15 @@ export function ProjectTab({ onStartTimer, onOpenProfile }: ProjectTabProps) {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: showDone }}
                 onPress={() => setShowDone((v) => !v)}
-                style={tw`flex-row items-center gap-1.5 self-start py-1`}>
-                <View style={[tw`h-2 w-2 rounded-full`, tw.style(STATUS_META.Done.dot)]} />
-                <Text style={tw`text-sm font-bold text-navy`}>{doneTasks.length} completed</Text>
+                style={tw`flex-row items-center min-h-11 gap-1.5 self-start`}>
+                <View style={[tw`h-2 w-2 rounded-full`, { backgroundColor: colors[STATUS_META.Done.color] }]} />
+                <Text style={tw`font-semibold`}>{doneTasks.length} completed</Text>
                 <View style={showDone ? { transform: [{ rotate: '180deg' }] } : undefined}>
-                  <ChevronDown size={16} color={colors.navy} />
+                  <ChevronDown size={16} color={colors.text} />
                 </View>
               </Pressable>
               {showDone ? (
-                <View style={tw`mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white`}>
+                <View style={tw`mt-1 overflow-hidden rounded-xl border border-line bg-card`}>
                   {doneTasks.map((t, i) => (
                     <TaskRow key={t.id} task={t} first={i === 0} onOpen={() => setSelectedId(t.id)} />
                   ))}
@@ -117,24 +112,24 @@ export function ProjectTab({ onStartTimer, onOpenProfile }: ProjectTabProps) {
   };
 
   return (
-    <View style={tw`flex-1 bg-cool-white`}>
+    <View style={tw`flex-1 bg-page`}>
       <TopBar title="Project" onOpenProfile={onOpenProfile} />
       <ScrollView
         contentContainerStyle={tw`pb-8`}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.teal} colors={[colors.teal]} />}>
+        refreshControl={<Refresh refreshing={refreshing} onRefresh={refresh} />}>
         {projectList.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={tw`gap-2 px-4 pt-4`}>
             {projectList.map((p) => {
               const active = p.id === selectedProjectId;
               return (
-                <Pressable
+                <Choice
                   key={p.id}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
+                  selected={active}
+                  label={p.name}
                   onPress={() => void selectProject(p.id)}
-                  style={[tw`rounded-full border px-3 py-1.5`, active ? tw`border-navy bg-navy` : tw`border-slate-200 bg-white`]}>
-                  <Text style={[tw`text-sm font-bold`, active ? tw`text-white` : tw`text-navy`]}>{p.name}</Text>
-                </Pressable>
+                />
               );
             })}
           </ScrollView>
