@@ -30,6 +30,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
+import { Pill } from "~/components/ui/Pill";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { cn } from "~/lib/cn";
@@ -167,6 +168,7 @@ function ModuleCard({
   journey,
   mod,
   issues,
+  change,
   onChange,
   dropTarget,
 }: {
@@ -174,6 +176,7 @@ function ModuleCard({
   journey: Journey;
   mod: JourneyModule;
   issues: JourneyIssue[];
+  change?: "Added" | "Edited";
   onChange: (fn: (j: Journey) => Journey) => void;
   dropTarget: boolean;
 }) {
@@ -255,7 +258,8 @@ function ModuleCard({
           onChange={(e) => update((m) => ({ ...m, title: e.target.value }))}
           className="min-w-0 flex-1 text-sm font-semibold"
         />
-        <span className="shrink-0 text-xs text-muted-foreground">
+        {change && <Pill>{change}</Pill>}
+        <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">
           {count} {count === 1 ? "item" : "items"}
         </span>
         {issues.length > 0 && (
@@ -298,14 +302,11 @@ function ModuleCard({
                 {prerequisites.map((p) => (
                   <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-muted py-0.5 pl-2.5 pr-1 text-xs text-foreground">
                     {moduleTitle(p)}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${moduleTitle(p)} as a prerequisite`}
+                    <IconButton
+                      label={`Remove ${moduleTitle(p)} as a prerequisite`}
+                      icon={X}
                       onClick={() => onChange((d) => removeDependency(d, mod.id, p.id))}
-                      className="grid h-4 w-4 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
-                    >
-                      <X className="size-icon-sm" aria-hidden />
-                    </button>
+                    />
                   </span>
                 ))}
                 {candidates.length > 0 && (
@@ -467,10 +468,13 @@ function dragLabel(journey: Journey, id: UniqueIdentifier): string {
 export function EditorModuleList({
   journey,
   issues,
+  changes = {},
   onChange,
 }: {
   journey: Journey;
   issues: JourneyIssue[];
+  /** What a live journey's draft changed, by module. */
+  changes?: Record<string, "Added" | "Edited">;
   onChange: (fn: (j: Journey) => Journey) => void;
 }) {
   const sensors = useSlideSortSensors(4);
@@ -523,6 +527,7 @@ export function EditorModuleList({
               journey={journey}
               mod={mod}
               issues={issues.filter((x) => x.moduleId === mod.id)}
+              change={changes[mod.id]}
               onChange={onChange}
               dropTarget={dropModuleId === mod.id}
             />

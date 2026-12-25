@@ -13,7 +13,7 @@ export interface PendingConflict {
 }
 
 type SaveResponse =
-  | { ok: true; intent: string; version?: string; merged?: JourneyContent }
+  | { ok: true; intent: string; version?: string; merged?: JourneyContent; offered?: number }
   | { ok: false; status: number; error: string; conflict?: PendingConflict };
 
 const SAVE_DELAY_MS = 800;
@@ -39,7 +39,7 @@ export function useDraftAutosave(initial: Journey, initialVersion: string) {
   const sentRef = useRef<Journey | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const [inFlight, setInFlight] = useState<"save" | "publish" | null>(null);
-  const [published, setPublished] = useState(0);
+  const [publishedTo, setPublishedTo] = useState<{ offered: number } | null>(null);
   // The draft as the server last had it: what a stale save is merged against.
   const baseRef = useRef<JourneyContent>(contentOf(initial));
   const [pending, setPending] = useState<PendingConflict | null>(null);
@@ -76,7 +76,7 @@ export function useDraftAutosave(initial: Journey, initialVersion: string) {
     setInFlight(null);
     if (res.ok) {
       if (res.version) version.current = res.version;
-      if (res.intent === "publish") setPublished((n) => n + 1);
+      if (res.intent === "publish") setPublishedTo({ offered: res.offered ?? 0 });
       setError(null);
       if (res.merged) {
         const edited = sentRef.current !== null && sentRef.current !== latest.current;
@@ -128,8 +128,8 @@ export function useDraftAutosave(initial: Journey, initialVersion: string) {
     publish: () => send("publish"),
     retry: () => send("save"),
     publishing: inFlight === "publish",
-    /** Bumps after each successful publish. */
-    published,
+    /** The last successful publish: how many people were offered it. */
+    publishedTo,
     /** Overlapping changes waiting for the editor to choose a side. */
     pending,
     resolve,

@@ -4,15 +4,14 @@ import { domainPath, journeyPath } from "~/journeys/lib/paths";
 import { LISTS } from "~/lib/page-trails";
 
 type JourneyPlace = {
-  domain?: { slug: string; name: string };
+  domain?: { slug: string };
   journey?: { id: string; title: string };
 };
 
-/** Journeys, the domain, the journey, then whatever page of it is open. */
+/** Journeys (back to the domain it came from), the journey, then whatever page of it is open. */
 export function journeyTrail({ domain, journey }: JourneyPlace, leaf?: string): Crumb[] {
   return [
-    LISTS.journeys,
-    ...(domain ? [{ label: domain.name, to: domainPath(domain.slug) }] : []),
+    { ...LISTS.journeys, ...(domain ? { to: domainPath(domain.slug) } : {}) },
     ...(domain && journey ? [{ label: journeyTitle(journey), to: journeyPath(domain.slug, journey.id) }] : []),
     ...(leaf ? [{ label: leaf }] : []),
   ];
