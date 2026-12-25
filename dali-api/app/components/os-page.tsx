@@ -571,6 +571,7 @@ export function PageTabRow({
   const clusterRef = useRef<HTMLDivElement>(null);
   const gearRef = useRef<HTMLDivElement>(null);
   const widths = useRef<Partial<Record<PageRowDensity, number>>>({});
+  const gearWidth = useRef(0);
   const measuredFor = useRef("");
   const registered = useContext(RegisteredControlsContext);
   const all = useMemo(() => [...controls, ...registered], [controls, registered]);
@@ -585,9 +586,10 @@ export function PageTabRow({
   }, [row]);
 
   const hasGear = !!onSettings;
+  const measureKey = `${signature}|gear:${hasGear}`;
   useLayoutEffect(() => {
-    if (measuredFor.current !== signature) {
-      measuredFor.current = signature;
+    if (measuredFor.current !== measureKey) {
+      measuredFor.current = measureKey;
       widths.current = {};
     }
     if (rowWidth <= 0 || all.length === 0) {
@@ -596,10 +598,11 @@ export function PageTabRow({
     }
     if (density !== "stacked") {
       widths.current[density] = clusterRef.current?.getBoundingClientRect().width ?? 0;
+      // Stacked, the gear loses its divider, so only its one-row width says what fits on one row.
+      gearWidth.current = gearRef.current?.getBoundingClientRect().width ?? 0;
     }
     const tabsWidth = tabsRef.current?.getBoundingClientRect().width ?? 0;
-    const gear = hasGear ? (gearRef.current?.getBoundingClientRect().width ?? 0) : 0;
-    const available = rowWidth - tabsWidth - gear - ROW_GAP * (hasGear ? 2 : 1);
+    const available = rowWidth - tabsWidth - gearWidth.current - ROW_GAP * (hasGear ? 2 : 1);
     for (const step of DENSITY_ORDER) {
       const width = widths.current[step];
       if (width === undefined || width <= available) {
@@ -608,7 +611,7 @@ export function PageTabRow({
       }
     }
     if (density !== "stacked") setDensity("stacked");
-  }, [rowWidth, signature, density, hasGear, all.length]);
+  }, [rowWidth, measureKey, density, hasGear, all.length]);
 
   const hasTabs = tabs.tabs.length > 0;
   return (

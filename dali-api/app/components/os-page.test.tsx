@@ -34,7 +34,7 @@ const TABS = [
   { label: "Drive", icon: Download, onClick: () => {} },
 ];
 
-const WIDTHS = { tabs: 200, gear: 28, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
+const WIDTHS = { tabs: 200, gear: 28 as number | Record<string, number>, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
 let spy: ReturnType<typeof vi.spyOn> | null = null;
 
 function mockWidths(widths = WIDTHS) {
@@ -42,7 +42,7 @@ function mockWidths(widths = WIDTHS) {
     const slot = this.dataset.slot;
     const density = this.closest("[data-density]")?.getAttribute("data-density") ?? "full";
     const width =
-      slot === "tabs" ? widths.tabs : slot === "gear" ? widths.gear : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
+      slot === "tabs" ? widths.tabs : slot === "gear" ? (typeof widths.gear === "number" ? widths.gear : widths.gear[density]) : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
     return { width, height: 28, top: 0, left: 0, right: width, bottom: 28, x: 0, y: 0, toJSON() {} } as DOMRect;
   });
 }
@@ -214,6 +214,25 @@ describe("PageTabRow", () => {
       seen.push(densityOf(container));
     }
     expect(seen).toEqual(["full", "icons", "menu", "stacked", "menu", "icons", "full", "full"]);
+  });
+
+  it("stays on two rows when dropping the gear's divider would seem to make room again", () => {
+    mockWidths({ ...WIDTHS, gear: { full: 40, icons: 40, menu: 40, stacked: 28 } });
+    const { container } = mountRow({ onSettings: () => {} });
+    resize!(380);
+    expect(densityOf(container)).toBe("stacked");
+    resize!(384);
+    expect(densityOf(container)).toBe("menu");
+  });
+
+  it("measures the gear when it appears while the controls are on their own row", () => {
+    mockWidths({ ...WIDTHS, gear: { full: 40, icons: 40, menu: 40, stacked: 28 } });
+    const { container, rerender } = mountRow();
+    resize!(300);
+    expect(densityOf(container)).toBe("stacked");
+    rerender(<PageTabRow label="Sections" tabs={TABS} controls={controls()} onSettings={() => {}} />);
+    resize!(380);
+    expect(densityOf(container)).toBe("stacked");
   });
 
   it("measures again when the controls change", () => {
