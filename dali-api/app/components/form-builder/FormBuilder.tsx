@@ -640,7 +640,7 @@ export function FormBuilderTab({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="col-span-2">
             <label className="block text-sm font-medium text-foreground/80 mb-1">
-              Question Label <span className="os-required-mark">*</span>
+              Question label <span className="os-required-mark">*</span>
             </label>
             <TextInput
               value={editForm.data?.label || ''}
@@ -690,7 +690,7 @@ export function FormBuilderTab({
 
           <div>
             <label className="block text-sm font-medium text-foreground/80 mb-1">
-              Question Type
+              Question type
             </label>
             <Select
               value={editForm.type || 'text'}
@@ -740,7 +740,7 @@ export function FormBuilderTab({
 
           <div className="col-span-2">
             <label className="block text-sm font-medium text-foreground/80 mb-1">
-              Description (Optional)
+              Description (optional)
             </label>
             <TextInput
               value={editForm.data?.description || ''}
@@ -815,7 +815,7 @@ export function FormBuilderTab({
             <>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  1 means (Optional)
+                  1 means (optional)
                 </label>
                 <TextInput
                   value={editForm.data?.scaleLow || ''}
@@ -830,7 +830,7 @@ export function FormBuilderTab({
               </div>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  5 means (Optional)
+                  5 means (optional)
                 </label>
                 <TextInput
                   value={editForm.data?.scaleHigh || ''}
@@ -850,7 +850,7 @@ export function FormBuilderTab({
             <>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  Minimum (Optional)
+                  Minimum (optional)
                 </label>
                 <TextInput
                   inputMode="decimal"
@@ -861,7 +861,7 @@ export function FormBuilderTab({
               </div>
               <div>
                 <label className="block text-sm font-medium text-foreground/80 mb-1">
-                  Maximum (Optional)
+                  Maximum (optional)
                 </label>
                 <TextInput
                   inputMode="decimal"

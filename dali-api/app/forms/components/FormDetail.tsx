@@ -404,7 +404,7 @@ export function FormDetail() {
       >
         {!managing && <PageBarShareButton onClick={() => setShareOpen(true)} />}
       </EditorBar>
-      <div ref={versionLineRef} className="-mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <div ref={versionLineRef} className="-mt-3 md:-mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <FormVersionMenu
           formId={form.id}
           versions={form.versions}
