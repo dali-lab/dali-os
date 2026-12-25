@@ -238,7 +238,7 @@ export function SlotRow({
         onClick={() => onSelect(slot)}
         className={cn(
           "flex h-11 min-w-0 flex-1 items-center justify-between rounded-lg px-4 transition-colors",
-          selected ? "guest-day guest-slot--picked" : "border border-border text-os-accent-ink hover:border-os-container-hi hover:bg-os-card-hover",
+          selected ? "guest-day guest-day--picked" : "border border-border text-os-accent-ink hover:border-os-container-hi hover:bg-os-card-hover",
         )}
       >
         <span className="text-base font-semibold">{guestTime}</span>

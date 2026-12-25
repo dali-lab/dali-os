@@ -36,8 +36,8 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
   const base = `/api/book/manage/${token}`;
   const cancelled = booking.status === "Cancelled";
   const past = new Date(booking.end).getTime() <= Date.now();
-  const canMove = booking.canReschedule && outcome === null;
-  const canCancel = !cancelled && !past && outcome === null;
+  const canMove = booking.canReschedule;
+  const canCancel = !cancelled && !past;
 
   const availability = useAvailability({
     load: (from, to) => (canMove ? fetchSlots(base, from, to) : Promise.resolve({ ok: false, error: "invalid" })),
@@ -189,7 +189,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
                     chip.current
                       ? "border border-border bg-background font-normal text-muted-foreground dark:bg-card"
                       : chip.start === picked
-                        ? "guest-day guest-slot--picked"
+                        ? "guest-day guest-day--picked"
                         : "border border-border text-os-accent-ink hover:border-os-container-hi hover:bg-os-card-hover",
                   )}
                 >
