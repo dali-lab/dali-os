@@ -137,9 +137,9 @@ export function ProjectMentorshipTab({
           <div className="flex flex-col gap-7">
             {[...grouped.values()].map(({ domain, mentees }) => (
               <div key={domain.id} className="flex flex-col gap-2">
-                <h3 className="text-sm font-semibold text-muted-foreground">
+                <h2 className="text-sm font-semibold text-muted-foreground">
                   {domain.displayName} ({domain.code})
-                </h3>
+                </h2>
                 <ul className="divide-y divide-border">
                   {[...mentees.values()].map(({ mentee, pairs: menteePairs }) => (
                     <li key={mentee.id}>

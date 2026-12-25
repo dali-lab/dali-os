@@ -46,7 +46,7 @@ export function InterviewSlotPicker({
       <div className="space-y-6">
         {groups.map(({ date, slots }) => (
           <div key={date}>
-            <h4
+            <h3
               className={`text-sm font-bold mb-2 sticky top-0 z-10 py-1 ${
                 variant === "schedule"
                   ? "text-foreground mb-3 bg-background"
@@ -54,7 +54,7 @@ export function InterviewSlotPicker({
               }`}
             >
               {date}
-            </h4>
+            </h3>
             <div
               className={
                 variant === "schedule"

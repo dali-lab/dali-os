@@ -106,10 +106,10 @@ function DelibsSessionView({
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-semibold text-foreground">
+        <h2 className="font-semibold text-foreground">
           {session.domain?.name ?? 'Domain'} · {session.roundLabel}
           {showCycle && <span className="font-normal text-muted-foreground"> · {session.cycleName}</span>}
-        </h3>
+        </h2>
       </div>
       <div
         className={`grid grid-cols-1 gap-4 ${columns.length >= 4 ? 'md:grid-cols-4' : columns.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
@@ -118,11 +118,11 @@ function DelibsSessionView({
           const ids = columnOrder[col] ?? []
           return (
             <div key={col} className={cn(BOARD_COLUMN_CLASS, 'min-h-[160px]')}>
-              <h4 className={BOARD_HEADER_CLASS}>
+              <h3 className={BOARD_HEADER_CLASS}>
                 <ColumnTitle meaning={DELIBS_COLUMN_MEANING[col] ?? 'unset'} count={ids.length}>
                   {delibColumnLabel(col)}
                 </ColumnTitle>
-              </h4>
+              </h3>
               <div className="flex flex-1 flex-col gap-2 p-2">
                 {ids.map((id, i) => {
                   const da = appMap.get(id)

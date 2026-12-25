@@ -97,7 +97,7 @@ export function InterviewNotesCard({ interview }: { interview: InterviewNotesDat
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <h4 className={small}>Interview notes</h4>
+          <h3 className={small}>Interview notes</h3>
           {interview.openInInterviewerHref && (
             <Link to={interview.openInInterviewerHref} className="text-xs font-semibold text-os-accent-ink hover:underline">
               Open your interview page
@@ -116,7 +116,7 @@ export function InterviewNotesCard({ interview }: { interview: InterviewNotesDat
 
       {(interview.recommendation || interview.recommendationNotes?.trim()) && (
         <div className="flex flex-col items-start gap-1">
-          <h4 className={small}>Recommendation from the interviewers</h4>
+          <h3 className={small}>Recommendation from the interviewers</h3>
           {interview.recommendation && <Pill>{recommendationLabel(interview.recommendation)}</Pill>}
           {interview.recommendationNotes?.trim() && (
             <p className="whitespace-pre-wrap text-sm text-foreground">{interview.recommendationNotes}</p>
@@ -126,9 +126,9 @@ export function InterviewNotesCard({ interview }: { interview: InterviewNotesDat
 
       {interviewersWithNotes.map((a) => (
         <div key={a.id} className="flex flex-col gap-1">
-          <h4 className={small}>
+          <h3 className={small}>
             {a.name}&rsquo;s notes{a.role && `, ${interviewerNoteLabel(a)}`}
-          </h4>
+          </h3>
           <p className="whitespace-pre-wrap text-sm text-foreground">{a.notes}</p>
           {a.notesUpdatedAt != null && <p className={small}>Last edit {formatDateTime(a.notesUpdatedAt, tz)}</p>}
         </div>
