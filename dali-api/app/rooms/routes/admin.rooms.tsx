@@ -4,6 +4,7 @@
 // here and typing it into the iPad, which redeems it for its own token (see
 // app/lib/room-display.server.ts).
 
+import { formatTimeOnly } from "~/lib/display";
 import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
@@ -332,7 +333,7 @@ function ActiveScanBanner({ scan }: { scan: NonNullable<Awaited<ReturnType<typeo
     if (ok) fetcher.submit({ intent: "stop-display-scan" }, { method: "post" });
   };
 
-  const endsAt = new Date(scan.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const endsAt = formatTimeOnly(scan.expiresAt);
   return (
     <section className={`${chrome.panel} ${chrome.panelPad} flex flex-wrap items-center justify-between gap-4`}>
       <div className="flex min-w-0 items-start gap-3">
@@ -625,7 +626,7 @@ function SetupCodeModal({ setup, onClose }: { setup: SetupResult | null; onClose
       </p>
       <p className={chrome.bodyText}>
         It works once and expires at{" "}
-        {setup ? new Date(setup.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}.
+        {setup ? formatTimeOnly(setup.expiresAt) : ""}.
       </p>
       <div className="os-modal-footer mt-6">
         <Button variant="primary" type="button" onClick={onClose}>

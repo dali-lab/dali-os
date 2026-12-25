@@ -299,7 +299,7 @@ export function formatInTimeZone(
   );
 }
 
-/** "Mar 5, 2026 at 2:30 PM" in `timezone`. tz-aware twin of display.ts formatDateTime. */
+/** "Mar 5, 2026 at 2:30 PM", always with its year, for text that is stored or sent. Pages use display.ts. */
 export function formatDateTimeInZone(date: string | Date, timezone: string): string {
   const d = new Date(date);
   const datePart = formatInTimeZone(d, timezone, {
@@ -311,7 +311,7 @@ export function formatDateTimeInZone(date: string | Date, timezone: string): str
   return `${datePart} at ${timePart}`;
 }
 
-/** "Mar 5, 2026" in `timezone`. tz-aware twin of display.ts formatDateShort. */
+/** "Mar 5, 2026", always with its year, for text that is stored or sent. Pages use display.ts. */
 export function formatDateShortInZone(date: string | Date, timezone: string): string {
   return formatInTimeZone(date, timezone, {
     month: "short",

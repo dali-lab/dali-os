@@ -9,6 +9,8 @@ import { ToastProvider } from "~/components/ui/toast";
 import type { RosterRow } from "~/alumni/lib/roster-rows";
 import { AlumniPage, type AlumniOutreachData } from "../AlumniPage";
 
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const row = (id: string, over: Partial<RosterRow> = {}): RosterRow => ({
@@ -138,7 +140,7 @@ describe("Alumni page", () => {
   it("shows last sign-in as Never when there is none", async () => {
     await render();
     expect(text()).toContain("Never");
-    expect(text()).toContain("Nov 20, 2026");
+    expect(text()).toContain("Nov 20");
   });
 
   it("sorts by a column header", async () => {

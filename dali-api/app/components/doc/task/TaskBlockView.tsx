@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import type { MouseEvent } from "react";
 import { StatusDot } from "~/projects/progress/PropertyChip";
 import { updateTaskCard, useFreshTaskCard, type CardTask } from "../schema/TaskMentionHoverCard";
@@ -18,7 +19,7 @@ const SETTLED: TaskStatus[] = ["Done", "Cancelled"];
 
 /** "Nov 7", read in UTC because task dates are stored as UTC midnight. */
 export function formatTaskDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatDateShort(iso, "UTC");
 }
 
 export function isTaskOverdue(task: Pick<CardTask, "dueAt" | "status">, now: Date): boolean {
