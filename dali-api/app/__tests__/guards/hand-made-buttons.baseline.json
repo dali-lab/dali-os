@@ -21,7 +21,6 @@
   "hiring/components/domain-lead/ReviewerAssignmentCell.tsx": 1,
   "journeys/routes/journeys.$domain.tsx": 1,
   "members/components/CommunityColumn.tsx": 1,
-  "partners/routes/partner.applications.$id.tsx": 1,
   "projects/components/detail/DetailsSegments.tsx": 2,
   "projects/components/detail/ProjectHeader.tsx": 2,
   "projects/progress/panels/StatusOverride.tsx": 1

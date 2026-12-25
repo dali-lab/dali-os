@@ -60,6 +60,11 @@ describe("buttons", () => {
     expect(stale, "Lower or remove these in hand-made-buttons.baseline.json.").toEqual([]);
   }, 30_000);
 
+  it("keep the button's own centring", () => {
+    const found = files.filter((f) => /buttonClasses\([^)]*["\s](?:inline-)?block["\s]/.test(readAppFile(f)));
+    expect(found, `Leave block and inline-block off a button: they move its label to the top. ${GUIDE}`).toEqual([]);
+  });
+
   it("fill red only to confirm, in a dialog", () => {
     const CONFIRMS = [
       "booking/components/DeleteLinkDialog.tsx",

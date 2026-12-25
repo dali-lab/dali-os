@@ -94,7 +94,7 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
               {error ??
                 "This invitation is invalid, expired, or was revoked. Ask your organization to send a new one."}
             </p>
-            <a href="/partner/login" className={buttonClasses("primary", "md", "inline-block")}>
+            <a href="/partner/login" className={buttonClasses("primary")}>
               Go to partner sign in
             </a>
           </>
