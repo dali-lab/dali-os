@@ -43,7 +43,7 @@ test.describe.serial('journey progress', () => {
     await page.keyboard.press('Escape');
 
     await page.reload();
-    await expect(page.getByText('Completed', { exact: true })).toBeVisible();
+    await expect(page.getByText('Done', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark module complete' })).toHaveCount(0);
 
     await page.goto(`${BASE}/partner-discovery`);
@@ -58,7 +58,7 @@ test.describe.serial('journey progress', () => {
     await page.getByRole('button', { name: 'Mark module complete' }).click();
     expect((await saved).ok()).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(page.getByText('Completed', { exact: true })).toBeVisible();
+    await expect(page.getByText('Done', { exact: true })).toBeVisible();
 
     await page.goto(`${BASE}/writing-tickets?view=quiz`);
     await page.getByText('Split it into smaller tickets').click();

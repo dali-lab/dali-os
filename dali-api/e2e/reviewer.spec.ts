@@ -34,7 +34,7 @@ test.describe.serial('reviewer workflow', () => {
     test('dashboard loads', async ({ page }) => {
       await page.goto('/hiring');
       await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-      await expect(page.getByText(/^Pending$|assigned applications yet/).first()).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText(/^Not started$|assigned applications yet/).first()).toBeVisible({ timeout: 10_000 });
     });
 
   });
@@ -51,8 +51,8 @@ test.describe.serial('reviewer workflow', () => {
     test('dashboard shows review columns', async ({ page }) => {
       await page.goto('/hiring');
       await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
-      await expect(boardColumn(page, 'Pending')).toBeVisible({ timeout: 10_000 });
-      await expect(boardColumn(page, 'Submitted')).toBeVisible();
+      await expect(boardColumn(page, 'Not started')).toBeVisible({ timeout: 10_000 });
+      await expect(boardColumn(page, 'Done')).toBeVisible();
     });
 
     test('shows assigned applicant reviews', async ({ page }) => {
