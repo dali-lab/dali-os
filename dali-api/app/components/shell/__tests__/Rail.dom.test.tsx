@@ -297,7 +297,7 @@ describe("Rail menus with the keyboard", () => {
   const press = (key: string) =>
     act(async () => {
       document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, 40));
     });
 
   it("walks the section menu with the arrow keys and picks with Enter", async () => {

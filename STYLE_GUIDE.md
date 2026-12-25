@@ -55,8 +55,7 @@ Pick the control by what it does. First match wins.
 - 38px tall, 34px in a panel or dialog (`size="sm"`), 40px on touch. The component owns them all.
 - One row per page. A second row that narrows a list is a filter; one that opens more content means
   the page needs splitting.
-- Every page tab is a link with its own URL (`useTabHref`). Arrow keys move along the row,
-  Enter opens.
+- Every page tab is a link with its own URL (`useTabHref`); arrow keys move along the row.
 - Tabs in a page's row have a 16px icon; tabs in a panel or dialog have none.
   No two icons repeat. Labels are one or two words. Aim for seven at most.
 - A count is plain text after the label. Zero is left off.
@@ -191,8 +190,7 @@ wordmark.
 - Icon only: `IconButton` or `IconLink`, 28px or 32px (`md`). Its label names it.
 - A toggle is a grey button with `aria-pressed`; pressed adds a grey ring.
 - While it works, pass `pending`. The words and width stay and a spinner takes
-  the icon's place. Never swap the label for "Saving…".
-- A grey button says why with `disabledReason`, never `title` or a tooltip.
+  the icon's place. Never swap the label. A grey button says why with `disabledReason`.
 
 ### Fields
 
@@ -225,8 +223,7 @@ Ask: does the person need the page behind it while they use it?
   divider lines.
 - Widths go by name, `modalCardClass(size)`: small 420, medium 480, large 640,
   wide 840, full 960. The header and footer stay put and the body scrolls.
-- Closing never throws work away: it autosaves, or asks first. `Modal` asks once something
-  is typed; `ModalCancel` and `ModalClose` go through the same question.
+- Closing never throws work away: it autosaves, or `Modal`, `ModalCancel` and `ModalClose` ask.
 - A record panel uses `useRecordPanel` and `SidePanelContent`, with `j` / `k`.
 - Feedback is `useToast()`.
 
@@ -272,8 +269,7 @@ Ask: does the person need the page behind it while they use it?
 
 - Documents and single settings save by themselves and say so with `SaveStatus`.
 - A page form with several fields has one `SaveBar`, shown for an edit or copied
-  settings not saved yet (`useFormDirty`). It asks before leaving and shows a
-  refused save in `error`. Dialogs keep their footer.
+  settings not saved yet (`useFormDirty`). It asks before leaving and shows a failed save.
 - Don't make a save automatic when it notifies people or goes live.
 - Lists and panels load as `SkeletonRows` or `SkeletonText`. No "Loading…".
 
