@@ -1,9 +1,9 @@
+import { Notice } from "~/components/ui/Notice";
 import { formatDateShort } from "~/lib/display";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import {
   AppWindow,
-  AlertCircle,
   ArrowRight,
   ArrowUp,
   AudioLines,
@@ -245,20 +245,16 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
         </div>
       )}
       {turn.status === "error" && (
-        <div
-          className="flex flex-col gap-3 rounded-os-card border border-destructive/30 bg-destructive/5 px-4 py-3.5"
-          role="alert"
-        >
-          <p className="flex items-center gap-2.5 text-sm font-bold text-foreground">
-            <AlertCircle className="size-icon-lg text-destructive" aria-hidden />
-            {turn.error}
-          </p>
-          <div className="pl-7">
-            <Button onClick={onRetry}>
+        <Notice
+          tone="danger"
+          action={
+            <Button variant="secondary" size="sm" onClick={onRetry}>
               Try again
             </Button>
-          </div>
-        </div>
+          }
+        >
+          {turn.error}
+        </Notice>
       )}
       {turn.sources.length > 0 && <Sources sources={turn.sources} />}
     </section>

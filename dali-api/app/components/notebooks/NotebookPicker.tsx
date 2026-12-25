@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
@@ -108,7 +109,7 @@ export function NotebookPicker({
         </button>
       )}
       {status === "loading" && rows.length === 0 && (
-        <p className="px-3 py-6 text-center text-sm text-muted-foreground">Loading notebooks</p>
+        <SkeletonRows label="Loading notebooks" className="px-3" />
       )}
       {status === "error" && (
         <p className="px-3 py-6 text-center text-sm text-destructive">Couldn't load notebooks. Close this and try again.</p>

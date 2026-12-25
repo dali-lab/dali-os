@@ -272,9 +272,10 @@ function LoginBetterAuth({ next, actionData }: {
             <button
               type="submit"
               disabled={submitting || resent}
+              aria-busy={submittingProvider === "email-code" || undefined}
               className={cn(link, "disabled:text-muted-foreground")}
             >
-              {submittingProvider === "email-code" ? "Sending…" : resent ? "Code sent" : "Resend code"}
+              {resent ? "Code sent" : "Resend code"}
             </button>
           </Form>
         </div>

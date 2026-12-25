@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { useEffect, useState } from "react";
 import { acquireCollabDoc, releaseCollabDoc } from "~/components/doc/collab-doc";
 import { findRemoteRecording, type RecordingAwarenessState } from "./meeting-recorder/awareness";
@@ -43,9 +44,9 @@ export function RecordingPresencePill({
 
   if (!name) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/15 px-3 py-1.5 text-sm font-medium text-destructive">
+    <Pill>
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive" />
       Recording · {name}
-    </span>
+    </Pill>
   );
 }

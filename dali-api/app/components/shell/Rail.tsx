@@ -1,3 +1,4 @@
+import { IconButton } from "~/components/ui/IconButton";
 import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
 import { Bell, Calendar, ChevronsUpDown, LogOut, Mail, PanelLeft, Search, type LucideIcon } from 'lucide-react';
@@ -228,16 +229,7 @@ export function Rail({
   )
 
   const toggleButton = onHideRail ? (
-    <Tooltip content={`Hide sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} placement="top">
-      <button
-        type="button"
-        onClick={onHideRail}
-        aria-label="Hide sidebar"
-        className={cn(ICON_BUTTON, 'h-7 w-7')}
-      >
-        <PanelLeft className="size-icon-lg" />
-      </button>
-    </Tooltip>
+    <IconButton label="Hide sidebar" tooltip={`Hide sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} icon={PanelLeft} iconClassName="size-icon-lg" tooltipSide="top" onClick={onHideRail} />
   ) : null
 
   return (

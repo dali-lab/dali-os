@@ -1,3 +1,4 @@
+import { Skeleton } from "~/components/ui/Skeleton";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
@@ -112,7 +113,7 @@ export function MentionHoverCard({
           )}
           <span className="flex min-w-0 flex-col leading-tight">
             <span className="truncate text-sm font-medium text-foreground">
-              {member?.name ?? "Loading…"}
+              {member ? member.name : <Skeleton className="h-3 w-24" />}
             </span>
             {member?.handle && (
               <span className="truncate text-xs text-os-accent-ink">@{member.handle}</span>

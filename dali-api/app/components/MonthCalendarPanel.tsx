@@ -1,3 +1,4 @@
+import { formatTimeOnly } from "~/lib/display";
 import { buttonClasses } from "~/components/ui/Button";
 import { Link } from "react-router";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
@@ -81,12 +82,7 @@ export function MonthCalendarPanel({
     list.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.startAt.localeCompare(b.startAt));
   }
 
-  const time = (iso: string) =>
-    new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      timeZone,
-    }).format(new Date(iso));
+  const time = (iso: string) => formatTimeOnly(iso, timeZone);
 
   const rows = Math.ceil(days.length / 7);
 

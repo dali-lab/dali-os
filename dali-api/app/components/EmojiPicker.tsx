@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -358,7 +359,7 @@ export function EmojiPicker({
         {sections.length > 0 ? (
           <EmojiGrid sections={sections} onPick={pickTile} onPreview={setPreview} />
         ) : (
-          <p className="p-3 text-center text-sm text-muted-foreground">{data ? "No emoji found." : "Loading"}</p>
+          data ? <p className="p-3 text-center text-sm text-muted-foreground">No emoji found.</p> : <SkeletonRows lines={1} />
         )}
       </div>
       <div className="flex h-9 items-center gap-2 border-t border-border px-1 pt-1 text-xs text-muted-foreground">

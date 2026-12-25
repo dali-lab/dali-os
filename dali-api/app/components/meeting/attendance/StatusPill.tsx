@@ -1,5 +1,5 @@
 import type { StatusMeaning } from "~/lib/status-meaning";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import type { AttendanceStatus } from "~/calendar/lib/attendance-summary";
 
 const DOT: Record<AttendanceStatus, StatusMeaning> = { Here: "done", Absent: "stopped", Excused: "waiting" };
@@ -16,8 +16,6 @@ export function StatusPill({ status, className }: { status: AttendanceStatus; cl
 /** The Late flag on a Here row. */
 export function LatePill({ className }: { className?: string }) {
   return (
-    <Pill dot="waiting" className={className}>
-      Late
-    </Pill>
+    <StatusTag word="Late" className={className} />
   );
 }

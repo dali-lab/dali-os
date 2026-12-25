@@ -116,7 +116,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
       <Shell>
         <h1 className="text-xl font-semibold text-foreground">✅ Device approved</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          Head back to the app you were linking — it'll finish signing in
+          Head back to the app you were linking. It'll finish signing in
           automatically. You can close this tab.
         </p>
       </Shell>

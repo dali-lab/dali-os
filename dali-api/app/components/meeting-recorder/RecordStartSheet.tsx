@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { Mic } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
@@ -40,10 +41,12 @@ export function RecordStartSheet({ rec, consent }: { rec: UseMeetingRecording; c
 
       <div className="flex flex-col gap-4">
         {consent && (
-          <div className="flex flex-col gap-2 rounded-xl bg-os-amber/10 px-3 py-2.5">
-            <p className="text-sm text-foreground">{consent.ask}</p>
-            <Checkbox checked={agreed} onChange={(e) => setAgreed(e.target.checked)} label={consent.confirm} />
-          </div>
+          <Notice tone="warning">
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-foreground">{consent.ask}</p>
+              <Checkbox checked={agreed} onChange={(e) => setAgreed(e.target.checked)} label={consent.confirm} />
+            </div>
+          </Notice>
         )}
         {rec.useDesktopApp && (
           <p className="text-sm text-foreground">Records system audio (everyone on the call) and your mic.</p>

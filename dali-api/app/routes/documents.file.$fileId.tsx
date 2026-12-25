@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { ItemMenu } from "~/components/drive/ItemMenu";
 import { formatDateTime } from "~/lib/display";
@@ -360,14 +361,10 @@ export default function FilePage() {
                 }`}
               >
                 <div className="min-w-0">
-                  <span className="mr-2 text-xs px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground font-medium">
-                    {v.label}
-                  </span>
+                  <Pill className="mr-2">{v.label}</Pill>
                   <span className="text-foreground truncate">{v.fileName}</span>
                   {v.isCurrent && (
-                    <span className="ml-2 text-xs px-1.5 py-0.5 rounded-md bg-os-accent-ink/15 text-os-accent-ink">
-                      Current
-                    </span>
+                    <Pill className="ml-2">Current</Pill>
                   )}
                   <div className="text-xs text-muted-foreground">
                     {formatBytes(v.sizeBytes)} · {v.uploadedBy} ·{" "}
