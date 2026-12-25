@@ -204,7 +204,7 @@ export function ReplaceCoInterviewer({
                 Their calendar doesn't show them free at this time. Replace anyway?
               </Notice>
             )}
-            <ModalFooter onCancel={() => (busy ? undefined : setStep("pick"))} cancelLabel="Back" cancelDisabled={busy}>
+            <ModalFooter onCancel={() => (busy ? undefined : setStep("pick"))} keepsWork cancelLabel="Back" cancelDisabled={busy}>
               <Button pending={busy} onClick={() => submit(needsOverride)}>
                 {needsOverride ? "Replace anyway" : "Replace"}
               </Button>

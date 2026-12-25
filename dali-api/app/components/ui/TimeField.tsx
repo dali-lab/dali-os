@@ -226,9 +226,9 @@ export function TimeField({
           placeholder={placeholder}
           onFocus={(e) => {
             setFocused(true);
-            setOpen(true);
             e.currentTarget.select();
           }}
+          onClick={() => setOpen(true)}
           onBlur={() => {
             setFocused(false);
             commitText();

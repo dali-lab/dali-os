@@ -309,7 +309,7 @@ export default function BlogWritePage() {
         />
       </div>
 
-      <Modal open={detailsOpen} onClose={closeDetails} labelledBy={detailsTitleId}>
+      <Modal open={detailsOpen} isDirty={false} onClose={closeDetails} labelledBy={detailsTitleId}>
         <ModalHeader titleId={detailsTitleId} title="Post details" onClose={closeDetails} />
         <div className={`${chrome.formClass} flex flex-col gap-5`}>
           <div className="flex flex-col gap-1.5">

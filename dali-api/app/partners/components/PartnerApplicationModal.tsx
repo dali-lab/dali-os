@@ -255,6 +255,7 @@ export function PartnerApplicationModal({
       <Modal
         open
         onClose={() => void guardedClose()}
+        isDirty={isCreate ? false : undefined}
         labelledBy="partner-application-modal-title"
         containerClassName={cn(
           // Record mode is wider: content column plus the property sidebar.

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "r
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { EllipsisVertical, FilePlus, FileText, List, MoreHorizontal, PanelLeftClose, Plus } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -343,9 +343,7 @@ function SetTemplateModal({
         options={[{ value: "", label: "Default template" }, ...templates.map((t) => ({ value: t.id, label: t.title }))]}
       />
       <div className="mt-6 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <button
           type="button"
           disabled={saving}
@@ -406,9 +404,7 @@ function SetNoteDateModal({
           Clear date
         </button>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
-            Cancel
-          </button>
+          <ModalCancel onCancel={onClose} />
           <button
             type="button"
             disabled={saving || !value}

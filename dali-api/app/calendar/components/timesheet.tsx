@@ -2,7 +2,7 @@ import { useLocation } from "react-router";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { RoleInstance } from "~/lib/roles";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { DateField } from "~/components/ui/DateField";
 import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -160,13 +160,7 @@ function TimesheetEntryForm({
       </div>
 
       <div className="flex items-center justify-end gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onClose}
-          className={buttonClasses("ghost")}
-        >
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <Button variant="primary"
           type="submit"
           disabled={!canSubmit}
@@ -469,13 +463,7 @@ export function TimesheetEditPopover({
               Delete
             </button>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className={buttonClasses("ghost")}
-              >
-                Cancel
-              </button>
+              <ModalCancel onCancel={onClose} />
               <Button variant="primary"
                 type="submit"
                 disabled={!canSubmit}

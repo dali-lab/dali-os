@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
@@ -112,9 +112,7 @@ export function OpenDialog(props: OpenDialogProps) {
       </div>
       {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
       <div className="mt-6 flex items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={pending} />
         <Button onClick={() => void submit()} pending={pending}>
           {label}
         </Button>
@@ -175,9 +173,7 @@ export function RemindDialog({ slot, termId, formName, closesAt, published, last
         <p className="mt-2 text-sm text-destructive">{error ?? reminderBlockMessage(block!, last, now)}</p>
       )}
       <div className="mt-6 flex items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={pending} />
         <Button pending={pending} onClick={() => void send()} disabled={pending || block !== null || message.trim() === ""}>
           Send reminder
         </Button>

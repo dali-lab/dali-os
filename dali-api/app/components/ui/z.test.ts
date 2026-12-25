@@ -15,7 +15,7 @@ function walk(dir: string, out: string[] = []) {
   return out;
 }
 
-const OVERLAY_Z = /z-\[(?:45|46|60|70|100)\]/;
+const OVERLAY_Z = /z-\[(?:45|46|60|65|70|100)\]/;
 
 const ALLOWED = new Set([
   "components/ui/z.ts",
@@ -32,6 +32,7 @@ describe("z-index scale", () => {
       takeoverTop: "z-[46]",
       modal: "z-50",
       popover: "z-[60]",
+      toast: "z-[65]",
       tooltip: "z-[70]",
       top: "z-[100]",
     });

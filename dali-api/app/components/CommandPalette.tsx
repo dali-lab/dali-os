@@ -531,6 +531,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     <Modal
       open={open}
       onClose={onClose}
+      isDirty={false}
       labelledBy="command-palette-title"
       initialFocusRef={inputRef}
       className={`fixed inset-0 ${Z.modal} flex items-start justify-center bg-os-overlay pb-4 pt-[12vh] max-md:pt-[12dvh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto`}

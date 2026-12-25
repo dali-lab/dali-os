@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 import { Camera, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { FEEDBACK_BODY_MAX, newFeedbackScreenshotKey } from "~/lib/feedback";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -153,6 +153,7 @@ export function useFeedbackComposer({
       <Modal
         open={stage.name === "composing"}
         onClose={reset}
+        isDirty={body.trim() !== ""}
         labelledBy={titleId}
         initialFocusRef={bodyRef}
         disableEscape={posting}
@@ -205,9 +206,7 @@ export function useFeedbackComposer({
               />
             )}
             <div className="ml-auto flex items-center gap-2">
-              <Button variant="ghost" onClick={reset} disabled={posting}>
-                Cancel
-              </Button>
+              <ModalCancel onCancel={reset} disabled={posting} />
               <Button pending={posting} type="submit" disabled={posting || !body.trim()}>
                 Post
               </Button>

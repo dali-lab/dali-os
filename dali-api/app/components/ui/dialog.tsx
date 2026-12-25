@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useContext,
   useId,
@@ -9,6 +8,9 @@ import {
   type ReactNode,
 } from "react";
 import { AlertTriangle } from "lucide-react";
+import { DialogContext } from "./dialog-context";
+import { TextArea } from "./TextArea";
+import { TextInput } from "./TextInput";
 import { MODAL_TITLE_CLASS, Modal, ModalFooter } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
@@ -90,8 +92,6 @@ export interface DialogApi {
    * cancel/dismiss — dismiss is NEVER coerced into an option. */
   choice: (opts: ChoiceOptions) => Promise<string | null>;
 }
-
-const DialogContext = createContext<DialogApi | null>(null);
 
 type ActiveDialog =
   | { kind: "confirm"; opts: ConfirmOptions }
@@ -267,9 +267,6 @@ function ConfirmDialogView({
   );
 }
 
-const PROMPT_FIELD_CLASS =
-  "w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent-ink focus:outline-none";
-
 function PromptDialogView({
   opts,
   onCancel,
@@ -299,7 +296,7 @@ function PromptDialogView({
   };
 
   return (
-    <Modal open onClose={onCancel} labelledBy={titleId} initialFocusRef={inputRef}>
+    <Modal open onClose={onCancel} labelledBy={titleId} initialFocusRef={inputRef} isDirty={false}>
       <form onSubmit={submit} className="os-form">
         <div className="flex items-start gap-3">
           {destructive && warningIcon()}
@@ -321,7 +318,7 @@ function PromptDialogView({
             </span>
           )}
           {opts.multiline ? (
-            <textarea
+            <TextArea
               ref={inputRef}
               rows={4}
               value={value}
@@ -330,23 +327,28 @@ function PromptDialogView({
                 if (error) setError(null);
               }}
               placeholder={opts.placeholder}
-              className={cn(PROMPT_FIELD_CLASS, "resize-y")}
+              invalid={!!error}
+              aria-describedby={error ? `${titleId}-error` : undefined}
             />
           ) : (
-            <input
+            <TextInput
               ref={inputRef}
-              type="text"
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
                 if (error) setError(null);
               }}
               placeholder={opts.placeholder}
-              className={PROMPT_FIELD_CLASS}
+              invalid={!!error}
+              aria-describedby={error ? `${titleId}-error` : undefined}
             />
           )}
         </label>
-        {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
+        {error && (
+          <p id={`${titleId}-error`} role="alert" className="mt-1.5 text-xs text-destructive">
+            {error}
+          </p>
+        )}
         <ModalFooter onCancel={onCancel} cancelLabel={opts.cancelLabel}>
           <button
             type="submit"

@@ -12,7 +12,7 @@ import { LogoBlock } from "~/community/components/opportunities/LogoBlock";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import { useOsChrome } from "~/components/os-chrome";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
@@ -79,9 +79,7 @@ function InterestedDialog({
           placeholder="Anything you want them to know"
         />
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <ModalCancel onCancel={onClose} />
           <Button type="submit">Send</Button>
         </div>
       </form>

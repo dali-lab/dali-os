@@ -1,5 +1,4 @@
-import { Modal } from "~/components/Modal";
-import { Button } from "~/components/ui/Button";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { Pill } from "~/components/ui/Pill";
 import type { WaitlistedApplicationOption } from "~/hiring/lib/continued-interest.server";
@@ -59,9 +58,7 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
         })}
       </ul>
       <div className="flex justify-end pt-5">
-        <Button type="button" variant="ghost" onClick={onClose} disabled={reusing}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={reusing} />
       </div>
     </Modal>
   );

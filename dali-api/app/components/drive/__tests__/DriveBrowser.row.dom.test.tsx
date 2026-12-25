@@ -51,7 +51,7 @@ async function mount(opts: { inRow: boolean; search?: string }) {
     });
     const wrap = (children: ReactNode) =>
       opts.inRow
-        ? createElement(PageRowControlsScope, null, createElement(PageTabRow, { label: "Sections", tabs: [{ label: "Drive", icon: Download, active: true, onClick: () => {} }] }), children)
+        ? createElement(PageRowControlsScope, null, createElement(PageTabRow, { label: "Sections", tabs: [{ label: "Drive", icon: Download, active: true, href: "/" }] }), children)
         : children;
     return createElement(ToastProvider, null, createElement(DialogProvider, null, wrap(browser)));
   }

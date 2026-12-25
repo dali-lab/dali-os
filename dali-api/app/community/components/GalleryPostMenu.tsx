@@ -3,7 +3,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
 import { LayoutGrid, MoreHorizontal } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Menu } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
@@ -151,9 +151,7 @@ export function MoveToAlbumDialog({
         <AlbumCombobox value={album} onChange={setAlbum} autoFocus />
       </div>
       <div className="mt-6 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <Button
           variant="primary"
           disabled={!changed}

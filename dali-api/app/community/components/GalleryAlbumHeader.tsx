@@ -3,7 +3,7 @@ import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Check, Download, MoreHorizontal, Play } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -170,9 +170,7 @@ function ChangeCoverDialog({
         ))}
       </ul>
       <div className="mt-6 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <Button
           variant="primary"
           disabled={!picked || picked === album.coverPostId}

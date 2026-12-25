@@ -1,9 +1,9 @@
 import { noteFacesOfUsers } from "~/calendar/lib/note-suggest-input";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { AlignLeft, CalendarDays, Clock, MapPin, Repeat, UsersRound, X } from "lucide-react";
+import { AlignLeft, CalendarDays, Clock, MapPin, Repeat, UsersRound } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel, ModalClose } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
 import { TimeField as TimeComboField } from "~/components/ui/TimeField";
@@ -627,14 +627,7 @@ export function CreateEventModal({
         {/* ── Right panel: form ──────────────────────────────────────────── */}
         <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
           <div className="flex items-center justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="size-icon" />
-            </button>
+            <ModalClose onClose={onClose} />
           </div>
 
           {/* No writable dest: show empty state */}
@@ -835,13 +828,7 @@ export function CreateEventModal({
 
               {/* Submit */}
               <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-                >
-                  Cancel
-                </button>
+                <ModalCancel onCancel={onClose} />
                 <Button variant="primary"
                   type="submit"
                   pending={eventFetcher.state !== "idle"} disabled={!canSubmitEvent}
@@ -1065,13 +1052,7 @@ export function CreateEventModal({
 
               {/* Submit */}
               <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-                >
-                  Cancel
-                </button>
+                <ModalCancel onCancel={onClose} />
                 <Button pending={submitting} variant="primary"
                   type="submit"
                   disabled={!canSubmitMeeting}

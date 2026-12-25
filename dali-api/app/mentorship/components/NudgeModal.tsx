@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Send, X } from "lucide-react";
-import { Modal } from "~/components/Modal";
+import { Send } from "lucide-react";
+import { Modal, ModalCancel, ModalClose } from "~/components/Modal";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass } from "~/components/os-chrome";
 import { TextArea } from "~/components/ui/TextArea";
@@ -104,14 +104,7 @@ export function NudgeModal({
             unfilled note this term, listing exactly which ones are missing.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="os-icon-btn"
-        >
-          <X className="size-icon-lg" aria-hidden />
-        </button>
+        <ModalClose onClose={onClose} />
       </div>
 
       <div className="flex flex-col gap-4 px-5 sm:px-6 py-4">
@@ -150,9 +143,7 @@ export function NudgeModal({
       </div>
 
       <div className="flex items-center justify-end gap-2 px-5 sm:px-6 py-4 border-t border-border">
-        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <Button variant="primary" type="button"
           onClick={send}
           pending={busy} disabled={recipients.length === 0}

@@ -36,6 +36,7 @@ export function MentorNoteOverlay({
     <Modal
       open={noteId != null}
       onClose={onClose}
+      isDirty={false}
       labelledBy={TITLE_ID}
       containerClassName={modalCardClass("wide")}
     >

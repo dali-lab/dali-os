@@ -1,3 +1,4 @@
+import { useDialogDirty } from "~/components/Modal";
 import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { AlertTriangle, Check as CheckIcon } from "lucide-react";
@@ -56,6 +57,7 @@ export function ExpenseCard({
   const codingEditable = perms.canEdit || perms.canDecide;
   const patch = buildPatch(form, expense, mode);
   const dirty = Object.keys(patch).length > 0;
+  useDialogDirty(dirty);
   const blockers = formBlockers(form, expense);
   const pill = statusPill(expense);
   const busy = actions.busy;

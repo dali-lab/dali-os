@@ -10,7 +10,7 @@ import { ResponsePanel, RESPONSE_PANEL, type PanelResponse } from "~/forms/compo
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { SIDE_PARAM, formatSidePanel } from "~/lib/side-panel";
 import { CsvLink } from "~/forms/components/ResultsControls";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
@@ -113,9 +113,7 @@ function StatusAnswersDialog({
         onChange={setStatusMap}
       />
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} />
         <Button
           variant="primary"
           onClick={() => {

@@ -4,7 +4,7 @@ import { FormField } from "~/components/ui/FormField";
 import { Field } from "~/components/ui/modal-fields";
 import { PersonPicker, personOption } from "~/components/ui/PersonPicker";
 import { MultiSelect, Select } from "~/components/ui/floating";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import type { CardOption, CategoryOption, GroupRow, PersonRow } from "./types";
 
@@ -111,7 +111,7 @@ export function CardFormModal({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <ModalCancel onCancel={onClose} />
           <Button disabled={busy} onClick={() => onSave(cardSaveFields(card?.id ?? null, form))}>
             Save card
           </Button>
@@ -160,7 +160,7 @@ export function CategoryFormModal({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <ModalCancel onCancel={onClose} />
           <Button disabled={busy} onClick={() => onSave(categorySaveFields(category?.id ?? null, form))}>
             Save category
           </Button>

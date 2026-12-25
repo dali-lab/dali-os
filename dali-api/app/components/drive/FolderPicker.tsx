@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { ChevronRight, Folder } from "lucide-react";
 import { FolderGlyph } from "~/components/drive/FolderGlyph";
 import { PINK_FOLDER } from "~/components/drive/glyphs";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
 import { modalCardClass } from "~/components/os-chrome";
@@ -701,9 +701,7 @@ export function FolderPicker(props: FolderPickerProps) {
             "Select a destination"
           )}
         </p>
-        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <button
           type="button"
           disabled={!canConfirm}

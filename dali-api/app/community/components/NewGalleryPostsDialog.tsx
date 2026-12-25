@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
 import { DateField } from "~/components/ui/DateField";
@@ -330,9 +330,7 @@ export function NewGalleryPostsDialog({
               Add photos
             </Button>
           )}
-          <button type="button" onClick={onClose} className={buttonClasses("ghost", "md", "ml-auto")}>
-            Cancel
-          </button>
+          <ModalCancel onCancel={onClose} className="ml-auto" />
           <CoinBadge reason="photo" />
           <Button pending={posting} variant="primary" onClick={post} disabled={!canPost}>
             {ready.length > 1 ? `Post ${ready.length}` : "Post"}

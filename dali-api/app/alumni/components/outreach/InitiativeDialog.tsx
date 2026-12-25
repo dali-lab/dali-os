@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Plus, Trash2 } from "lucide-react";
 import { useRevalidator } from "react-router";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
@@ -171,9 +171,7 @@ export function InitiativeDialog({
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </div>
       <div className="mt-6 flex items-center gap-2">
-        <Button variant="ghost" className="ml-auto" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={busy} className="ml-auto" />
         <Button onClick={() => void save()} disabled={!title.trim() || busy}>
           {initiative ? "Save initiative" : "Create initiative"}
         </Button>

@@ -31,6 +31,7 @@ export function FormPreviewModal({
     <Modal
       open
       onClose={onClose}
+      isDirty={false}
       labelledBy={headingId}
       containerClassName={modalCardClass("large", "max-h-[90vh]")}
     >

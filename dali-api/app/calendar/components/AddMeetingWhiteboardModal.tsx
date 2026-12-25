@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel, ModalClose } from "~/components/Modal";
 import { useFetcher } from "react-router";
-import { Shapes, X } from "lucide-react";
+import { Shapes } from "lucide-react";
 import { Z } from "~/components/ui/z";
 import { Button } from "~/components/ui/Button";
 
@@ -101,14 +101,7 @@ function AddMeetingWhiteboardModal({
     >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 id={titleId} className="text-base font-semibold text-foreground">Add whiteboard</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-icon" />
-          </button>
+          <ModalClose onClose={onClose} />
         </div>
 
         <div className="flex flex-col gap-4 overflow-y-auto p-5">
@@ -121,13 +114,7 @@ function AddMeetingWhiteboardModal({
         </div>
 
         <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-          >
-            Cancel
-          </button>
+          <ModalCancel onCancel={onClose} />
           <Button variant="primary"
             type="button"
             onClick={submit}

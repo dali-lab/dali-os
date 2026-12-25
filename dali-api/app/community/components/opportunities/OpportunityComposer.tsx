@@ -4,7 +4,7 @@ import { CHAT_TOPIC_SUGGESTIONS, OPPORTUNITY_BODY_MAX, OPPORTUNITY_TOPIC_MAX } f
 import { readLogoColor } from "~/community/lib/block-color";
 import { LogoBlock } from "~/community/components/opportunities/LogoBlock";
 import { cn } from "~/lib/cn";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
@@ -222,9 +222,7 @@ export function OpportunityComposer({
         {kind === "Job" && canPostJob ? <JobFields onFields={setFields} /> : <ChatFields onFields={setFields} />}
         <div className="flex items-center justify-end gap-2">
           {kind === "Job" && canPostJob ? <CoinBadge reason="job_post" /> : null}
-          <Button variant="ghost" onClick={onClose} disabled={posting}>
-            Cancel
-          </Button>
+          <ModalCancel onCancel={onClose} disabled={posting} />
           <Button type="submit" pending={posting} disabled={!ready}>
             Post
           </Button>

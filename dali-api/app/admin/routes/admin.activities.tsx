@@ -10,7 +10,7 @@ import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill, type Tone } from "~/admin/components/console-ui";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -142,9 +142,7 @@ function NewActivityModal({
         <p className="text-xs text-os-muted">It starts now and runs for a week. Change the window after.</p>
         {actionData?.error && <p className="text-sm text-destructive">{actionData.error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
-            Cancel
-          </button>
+          <ModalCancel onCancel={onClose} />
           <Button variant="primary" type="submit" pending={submitting}>
             Create
           </Button>

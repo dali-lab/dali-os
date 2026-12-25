@@ -120,6 +120,7 @@ export function TemplatesModal({
     <Modal
       open={open}
       onClose={onClose}
+      isDirty={false}
       labelledBy={TITLE_ID}
       disableEscape={busy}
       containerClassName={modalCardClass("wide", "h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden os-modal-card--flush")}

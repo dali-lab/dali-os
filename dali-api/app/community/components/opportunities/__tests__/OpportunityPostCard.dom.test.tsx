@@ -30,6 +30,9 @@ vi.mock("~/components/ui/floating", () => ({
 }));
 vi.mock("~/components/ui/IconButton", () => ({ IconButton: ({ label }: { label: string }) => <button aria-label={label} /> }));
 vi.mock("~/components/Modal", () => ({
+  ModalCancel: ({ onCancel, children = "Cancel" }: { onCancel: () => void; children?: React.ReactNode }) => (
+    <button type="button" onClick={onCancel}>{children}</button>
+  ),
   Modal: ({ children }: { children: React.ReactNode }) => <div role="dialog">{children}</div>,
 }));
 vi.mock("~/components/os-chrome", () => ({

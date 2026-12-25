@@ -9,6 +9,8 @@ const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: v
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/components/os-chrome", () => ({ modalCardClass: () => "" }));
 vi.mock("~/components/Modal", () => ({
+  ModalCancel: ({ onCancel, children = "Cancel" }: { onCancel: () => void; children?: React.ReactNode }) =>
+    createElement("button", { type: "button", onClick: onCancel }, children),
   Modal: ({ children }: { children: React.ReactNode }) => children,
   ModalHeader: ({ title, subtitle }: { title: string; subtitle?: string }) =>
     createElement("div", null, createElement("h2", null, title), subtitle && createElement("p", null, subtitle)),

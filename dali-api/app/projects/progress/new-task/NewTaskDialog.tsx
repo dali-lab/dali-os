@@ -233,6 +233,7 @@ function NewTaskForm() {
     <Modal
       open
       onClose={() => void requestClose()}
+      isDirty={false}
       labelledBy="new-task-crumb"
       placement="top"
       initialFocusRef={titleRef}

@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { cn } from "~/lib/cn";
 import { Form, useLocation } from "react-router";
 import { Select } from "~/components/ui/floating";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { CheckCircle, X } from "lucide-react";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
@@ -304,9 +304,7 @@ export function ExtensionSection({
               </p>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowConfirm(false)} className={buttonClasses("ghost")}>
-                Cancel
-              </button>
+              <ModalCancel onCancel={() => setShowConfirm(false)} />
               <button
                 type="button"
                 onClick={() => {

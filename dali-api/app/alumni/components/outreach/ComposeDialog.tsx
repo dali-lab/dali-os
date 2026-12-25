@@ -1,7 +1,7 @@
 import { Notice } from "~/components/ui/Notice";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
@@ -114,9 +114,7 @@ export function ComposeDialog({
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </div>
       <div className="mt-6 flex items-center gap-2">
-        <Button variant="ghost" className="ml-auto" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={busy} className="ml-auto" />
         <Button onClick={() => void send()} disabled={!loaded || busy || !subject.trim() || !body.trim()}>
           {bulk ? `Send ${plural(cards.length, "email", "emails")}` : "Send email"}
         </Button>

@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Form } from "react-router";
 import { Repeat } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
@@ -204,9 +204,7 @@ export function SessionDialog({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <ModalCancel onCancel={onClose} />
           <Button type="submit" form={formId} disabled={!draft.date || !draft.start || !draft.end || draft.end <= draft.start}>
             {isNew ? (rule ? "Add sessions" : "Add session") : "Save"}
           </Button>

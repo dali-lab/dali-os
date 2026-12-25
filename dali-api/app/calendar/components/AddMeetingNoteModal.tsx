@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel, ModalClose } from "~/components/Modal";
 import { ModalSidePanelContext } from "~/components/ModalSidePanel";
 import { cn } from "~/lib/cn";
 import { useFetcher } from "react-router";
-import { FileText, Plus, X } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import {
   useMeetingNote,
   meetingNoteValid,
@@ -291,14 +291,7 @@ function AddMeetingNoteModal({
           <h2 id={titleId} className="text-base font-semibold text-foreground">
             {chooserOnly ? "Choose a notebook" : "Add meeting note"}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="size-icon" />
-          </button>
+          <ModalClose onClose={onClose} />
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 pt-4">
@@ -328,13 +321,7 @@ function AddMeetingNoteModal({
 
         {!chooserOnly && (
           <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
-              Cancel
-            </button>
+            <ModalCancel onCancel={onClose} />
             <Button variant="primary"
               type="button"
               onClick={submit}

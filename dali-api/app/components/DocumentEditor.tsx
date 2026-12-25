@@ -1287,7 +1287,7 @@ export function DocumentEditor({
   // Live states (recording/stopping) never render here; the top-bar Popover
   // carries those (specs/archive/meeting-recording-rail.md "Wiring").
   const recordingDrawer = rail && !containerWide && !rail.live && (
-    <Drawer open={rail.open} onClose={rail.onClose} labelledBy={RECORDING_RAIL_TITLE_ID} width={360}>
+    <Drawer open={rail.open} isDirty={false} onClose={rail.onClose} labelledBy={RECORDING_RAIL_TITLE_ID} width={360}>
       {rail.node}
     </Drawer>
   );

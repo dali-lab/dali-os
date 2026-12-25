@@ -1,7 +1,7 @@
 import { ClipboardCheck } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useState } from "react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { MultiSelect } from "~/components/ui/floating";
@@ -127,9 +127,7 @@ export function OtherBidFormsDialog({
       />
       {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
       <div className="mt-6 flex items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={pending} />
         <Button onClick={() => void save()} pending={pending}>
           Save
         </Button>

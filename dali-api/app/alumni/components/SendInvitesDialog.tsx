@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
@@ -125,9 +125,7 @@ export function SendInvitesDialog({
 
       <div className="mt-6 flex items-center gap-2">
         {progress && <span className="text-sm text-muted-foreground">Sending {progress.done} of {progress.total}</span>}
-        <Button variant="ghost" className="ml-auto" onClick={onClose} disabled={sending}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} disabled={sending} className="ml-auto" />
         <Button onClick={send} disabled={!preview || preview.toSend === 0 || sending}>
           {preview ? `Send ${plural(preview.toSend, "invite", "invites")}` : "Send invites"}
         </Button>
