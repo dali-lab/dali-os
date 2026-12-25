@@ -11,11 +11,14 @@ import type { BookingErrorCode, PublicLinkView, Slot } from "~/booking/lib/types
 import { ConfirmedStep } from "./ConfirmedStep";
 import { DetailsStep, type BookedResult } from "./DetailsStep";
 import { GuestFooter, GuestHeading, GuestShell } from "./GuestShell";
-import { DayStrip, MonthGrid, SlotRow, TimezoneBar, yellowButton } from "./pickers";
+import { DayStrip, MonthGrid, SlotRow, TimezoneBar, guestLink } from "./pickers";
 import { errorMessage } from "./messages";
 import { useAvailability } from "./useAvailability";
 import { NoTimes } from "./Unavailable";
 import { cn } from "~/lib/cn";
+import { Button } from "~/components/ui/Button";
+import { Notice } from "~/components/ui/Notice";
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Z } from "~/components/ui/z";
 
 type Step = "pick" | "details" | "done";
@@ -32,7 +35,7 @@ function MembersOnlyGate({ hostName, signInHref, viewer }: { hostName: string; s
         }
       />
       {viewer.signedIn ? null : (
-        <a href={signInHref} className={`${yellowButton} mt-6 w-fit`}>
+        <a href={signInHref} className={`${guestLink} mt-6 w-fit`}>
           Sign in
         </a>
       )}
@@ -136,9 +139,9 @@ export function BookingFlow({
   }
 
   const nextButton = (
-    <button type="button" onClick={goDetails} className={cn(yellowButton, "hidden md:inline-flex")}>
+    <Button onClick={goDetails} className="h-11 px-5 max-md:hidden">
       Next
-    </button>
+    </Button>
   );
 
   return (
@@ -158,9 +161,9 @@ export function BookingFlow({
             }
           />
           {notice ? (
-            <p role="alert" className="mt-4 font-os text-[13px] font-bold text-os-red">
+            <Notice tone="warning" role="alert" className="mt-4 md:max-w-[728px]">
               {notice}
-            </p>
+            </Notice>
           ) : null}
           <div className="mt-6 flex flex-col gap-6 md:mt-9 md:flex-row md:gap-14">
             <div className={cn("flex flex-col gap-3", monthOpen ? "block" : "md:block")}>
@@ -192,25 +195,21 @@ export function BookingFlow({
               <button
                 type="button"
                 onClick={() => setMonthOpen((v) => !v)}
-                className="w-fit font-os text-sm font-bold text-guest-link md:hidden"
+                className={cn(guestLink, "w-fit md:hidden")}
               >
                 {monthOpen ? "Days" : "Month"}
               </button>
             </div>
             <div className="flex flex-col gap-2.5 md:w-[340px] md:shrink-0">
               {availability.activeDay ? (
-                <h3 className="font-heading text-[22px] font-bold leading-7 text-guest-ink">{dayHeading(availability.activeDay)}</h3>
+                <h3 className="text-base font-bold text-foreground">{dayHeading(availability.activeDay)}</h3>
               ) : null}
               <TimezoneBar timezone={timezone} onChange={setTimezone} />
               {!availability.ready ? (
-                <p className="font-os text-sm text-os-grey" role="status">
-                  Loading open times
-                </p>
+                <SkeletonRows rows={5} lines={1} label="Loading open times" />
               ) : null}
               {availability.failed ? (
-                <p role="alert" className="font-os text-sm text-os-red">
-                  Open times could not be loaded. Reloading the page usually fixes this.
-                </p>
+                <Notice tone="danger">Open times could not be loaded. Reloading the page usually fixes this.</Notice>
               ) : null}
               <ul data-testid="slot-list" className="flex flex-col gap-2.5 md:max-h-[308px] md:overflow-y-auto md:pr-1">
                 {daySlots.map((slot: Slot) => (
@@ -238,7 +237,7 @@ export function BookingFlow({
               ) : viewer.signedIn ? null : (
                 <>
                   DALI members who{" "}
-                  <a href={signInHref} className="font-bold text-guest-link">
+                  <a href={signInHref} className={guestLink}>
                     sign in
                   </a>{" "}
                   can book without an email code.
@@ -247,16 +246,16 @@ export function BookingFlow({
             }
           />
           {selected ? (
-            <div className={`fixed inset-x-0 bottom-0 ${Z.sticky} flex items-center justify-between gap-3 border-t border-os-well bg-guest-bg px-5 py-3.5 md:hidden`}>
+            <div className={`fixed inset-x-0 bottom-0 ${Z.sticky} flex items-center justify-between gap-3 border-t border-border bg-card px-5 py-3.5 md:hidden`}>
               <div className="flex flex-col">
-                <span className="font-os text-sm font-bold text-guest-ink">{formatShort(selected.start, timezone)}</span>
-                <span className="font-os text-xs text-os-grey">
+                <span className="text-sm font-bold text-foreground">{formatShort(selected.start, timezone)}</span>
+                <span className="text-xs text-muted-foreground">
                   {duration} min, {zone}
                 </span>
               </div>
-              <button type="button" onClick={goDetails} className={yellowButton}>
+              <Button onClick={goDetails} className="h-10 px-5">
                 Next
-              </button>
+              </Button>
             </div>
           ) : null}
         </>

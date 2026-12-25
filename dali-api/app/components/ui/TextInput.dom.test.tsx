@@ -36,14 +36,6 @@ describe("TextInput", () => {
     expect(area(mount(createElement(TextArea, { variant: "quiet" }))).className).toContain("os-input--quiet");
   });
 
-  it("guest and auth tones add their modifier", () => {
-    expect(input(mount(createElement(TextInput, { tone: "guest" }))).className).toContain("os-input--guest");
-    expect(area(mount(createElement(TextArea, { tone: "guest" }))).className).toContain("os-input--guest");
-    const auth = input(mount(createElement(TextInput, { tone: "auth" })));
-    expect(auth.className).toContain("os-input--auth");
-    expect(auth.className).not.toContain("os-input--md");
-  });
-
   it("sizes the field", () => {
     expect(input(mount(createElement(TextInput, { size: "sm" }))).className).toContain("os-input--sm");
     expect(input(mount(createElement(TextInput, { size: "lg" }))).className).toContain("os-input--lg");

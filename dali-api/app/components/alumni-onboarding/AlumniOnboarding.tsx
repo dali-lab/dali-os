@@ -11,7 +11,6 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { ImportWorkHistoryModal } from "~/members/components/ImportWorkHistoryModal";
 import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
 import { ToggleChip } from "~/components/ui/ToggleChip";
-import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { BasedInField, structuredPlace } from "~/members/components/BasedInField";
 import { cn } from "~/lib/cn";
@@ -80,8 +79,8 @@ function StepHeader({ eyebrow, title, sub }: { eyebrow: string; title: string; s
   return (
     <div className="mb-6 flex flex-col gap-2">
       <div className="text-sm font-bold text-os-muted">{eyebrow}</div>
-      <h1 className="font-os text-[28px] font-extrabold leading-[34px] tracking-tight text-foreground">{title}</h1>
-      <p className="text-[15px] leading-normal text-muted-foreground">{sub}</p>
+      <h1 className="text-2xl font-bold text-foreground">{title}</h1>
+      <p className="text-base leading-normal text-muted-foreground">{sub}</p>
     </div>
   );
 }
@@ -392,7 +391,7 @@ function DetailRow({
         <RowTile id={tileId} />
         <div className={cn(labelWidth, "shrink-0 text-sm text-os-muted")}>{label}</div>
         <div className="flex min-w-0 grow flex-col gap-px">
-          <div className="text-[15px] font-semibold leading-[18px] text-foreground">{value}</div>
+          <div className="text-base font-semibold leading-[18px] text-foreground">{value}</div>
           {detail ? <div className="text-sm text-muted-foreground">{detail}</div> : null}
         </div>
         {editor && !editing ? (
@@ -748,7 +747,7 @@ function OpenToStep({
                 )}
               </div>
               <div className="flex min-w-0 grow flex-col gap-0.5">
-                <div className={cn("text-[15px] font-bold leading-[18px]", on ? "text-foreground" : "text-muted-foreground")}>
+                <div className={cn("text-base font-bold leading-[18px]", on ? "text-foreground" : "text-muted-foreground")}>
                   {c.title}
                 </div>
                 <div className={cn("text-sm", on ? "text-muted-foreground" : "text-os-muted")}>{c.subtitle}</div>

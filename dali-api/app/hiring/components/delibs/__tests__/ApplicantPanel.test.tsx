@@ -133,7 +133,7 @@ describe("InterviewPrepNoteSection", () => {
     });
     expect(html).toContain("Interview Prep Note");
     // DocEditor mounts client-side; SSR shows its DocEditorFallback shell.
-    expect(html).toContain("Loading editor…");
+    expect(html).toContain("Loading editor");
     expect(html).not.toContain("Session expired");
   });
 
@@ -150,7 +150,7 @@ describe("InterviewPrepNoteSection", () => {
     });
     expect(html).toContain("Interview Prep Note");
     expect(html).toContain("Ask about the migration rollback plan.");
-    expect(html).not.toContain("Loading editor…");
+    expect(html).not.toContain("Loading editor");
   });
 
   it("renders nothing when not editable and the note is empty", () => {

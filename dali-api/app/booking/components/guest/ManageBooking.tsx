@@ -12,7 +12,9 @@ import {
 import type { ManageView } from "~/booking/lib/types";
 import { cn } from "~/lib/cn";
 import { GuestHeading, GuestShell } from "./GuestShell";
-import { DayStrip, MonthGrid, TimezoneBar, eyebrow, yellowButton } from "./pickers";
+import { DayStrip, MonthGrid, TimezoneBar, guestLink } from "./pickers";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { Notice } from "~/components/ui/Notice";
 import { errorMessage } from "./messages";
 import { useAvailability } from "./useAvailability";
 import { TextInput } from "~/components/ui/TextInput";
@@ -110,7 +112,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
               : `The ${booking.link.title} booking with ${host} is no longer on the calendar.`
           }
         />
-        <a href={`/book/${booking.link.host.handle ?? booking.link.host.id}`} className="w-fit font-os text-sm font-bold text-guest-link">
+        <a href={`/book/${booking.link.host.handle ?? booking.link.host.id}`} className={cn(guestLink, "w-fit")}>
           {host}&apos;s booking page
         </a>
       </div>,
@@ -130,18 +132,18 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
         sub={`${when}. Moving or cancelling it updates the calendar invite for you and ${host}.`}
       />
       {outcome === "moved" ? (
-        <p role="status" className="rounded-xl bg-guest-open px-4 py-3 font-os text-sm font-bold text-guest-open-ink">
+        <Notice tone="success">
           The booking moved. A new calendar invite was sent to you and {host}.
-        </p>
+        </Notice>
       ) : null}
       {canMove ? (
-        <section className="flex flex-col gap-3.5 rounded-xl border border-os-container p-5" aria-label="New time">
+        <section className="flex flex-col gap-3.5 rounded-os-card border border-border p-5" aria-label="New time">
           <div className="flex items-center justify-between gap-3">
-            <span className={eyebrow}>New time</span>
+            <span className="text-sm font-bold text-foreground">New time</span>
             <TimezoneBar timezone={timezone} onChange={setTimezone} compact />
           </div>
           {availability.empty ? (
-            <p className="font-os text-sm text-os-grey">{host} has no other open times right now.</p>
+            <p className="text-sm text-muted-foreground">{host} has no other open times right now.</p>
           ) : monthOpen ? (
             <MonthGrid
               month={availability.month}
@@ -167,7 +169,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
                 <button
                   type="button"
                   onClick={() => setMonthOpen(true)}
-                  className="flex h-[60px] shrink-0 items-center rounded-lg border border-os-container px-4 font-os text-[13px] font-bold text-guest-ink"
+                  className={buttonClasses("secondary", "md", "h-[60px]")}
                 >
                   Month
                 </button>
@@ -183,12 +185,12 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
                   aria-pressed={chip.start === picked}
                   onClick={() => setPickedStart(chip.start)}
                   className={cn(
-                    "h-[42px] rounded-lg border px-4 font-os text-sm font-bold",
+                    "h-10 rounded-lg px-4 text-sm font-semibold transition-colors",
                     chip.current
-                      ? "border-dashed border-os-container font-normal text-os-muted"
+                      ? "border border-border bg-background font-normal text-muted-foreground dark:bg-card"
                       : chip.start === picked
-                        ? "border-guest-pick bg-guest-pick text-guest-on-pick"
-                        : "border-os-container text-guest-ink hover:border-os-container-hi",
+                        ? "guest-day guest-slot--picked"
+                        : "border border-border text-os-accent-ink hover:border-os-container-hi hover:bg-os-card-hover",
                   )}
                 >
                   {formatTime(chip.start, timezone)}
@@ -199,10 +201,10 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
           </ul>
           {availability.activeDay && picked ? (
             <div className="flex flex-wrap items-center gap-4">
-              <button type="button" onClick={move} disabled={busy} className={yellowButton}>
+              <Button onClick={move} pending={busy} className="h-10 px-5">
                 Move to {formatTime(picked, timezone)}
-              </button>
-              <span className="font-os text-[13px] text-os-grey">
+              </Button>
+              <span className="text-sm text-muted-foreground">
                 {dayHeading(availability.activeDay)}, {formatTime(picked, booking.link.host.timezone)} for {host}.
               </span>
             </div>
@@ -210,10 +212,9 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
         </section>
       ) : null}
       {canCancel ? (
-        <section className="flex flex-col gap-3 rounded-xl bg-os-card p-5" aria-label="Cancel instead">
-          <span className={eyebrow}>Cancel instead</span>
+        <section className="flex flex-col gap-3 rounded-os-card border border-border bg-background p-5 dark:bg-card" aria-label="Cancel instead">
+          <span className="text-sm font-bold text-foreground">Cancel instead</span>
           <TextInput
-            tone="guest"
             size="lg"
             aria-label={`Note for ${host}, optional`}
             placeholder={`Note for ${host} (optional)`}
@@ -221,17 +222,12 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
           />
-          <button
-            type="button"
-            onClick={cancel}
-            disabled={busy}
-            className="h-[42px] w-fit rounded-lg border border-os-red px-[18px] font-os text-sm font-bold text-os-red disabled:opacity-50"
-          >
+          <Button variant="secondary" tone="danger" className="w-fit" onClick={cancel} pending={busy}>
             Cancel booking
-          </button>
+          </Button>
         </section>
       ) : null}
-      <p role="alert" className="font-os text-[13px] font-bold text-os-red empty:hidden">
+      <p role="alert" className="text-sm font-semibold text-destructive empty:hidden">
         {error}
       </p>
     </div>,

@@ -18,8 +18,8 @@ function sources(dir = ""): string[] {
     return name.endsWith(".tsx") ? [rel] : [];
   });
 }
-/** The filter picker swaps its rows for a second step in place; the portal shell has its own. */
-const HAND_MADE_MENUS = ["components/FilterBar.tsx", "components/LayoutPortalOS.tsx"];
+/** The filter picker swaps its rows for a second step in place. */
+const HAND_MADE_MENUS = ["components/FilterBar.tsx"];
 const FILES = sources().map((f) => ({ f, src: readFileSync(join(APP, f), "utf8") }));
 
 describe("notices", () => {

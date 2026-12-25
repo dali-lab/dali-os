@@ -130,8 +130,8 @@ describe("renderEmailDocument content", () => {
 describe("renderEmailDocument dark mode", () => {
   it("darkens the tint in clients that honour dark mode and in Outlook.com", () => {
     const html = render();
-    expect(html).toContain('.mf-tint:not([class^="x_"]) { background:#26262f !important;');
-    expect(html).toContain("[data-ogsc] .mf-tint { background:#26262f !important; }");
+    expect(html).toContain('.mf-tint:not([class^="x_"]) { background:#25252c !important;');
+    expect(html).toContain("[data-ogsc] .mf-tint { background:#25252c !important; }");
   });
 });
 

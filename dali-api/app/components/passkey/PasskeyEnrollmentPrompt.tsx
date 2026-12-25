@@ -101,14 +101,9 @@ export function PasskeyEnrollmentPrompt() {
         >
           Set up a passkey
         </Button>
-        <button
-          type="button"
-          onClick={dismiss}
-          disabled={busy}
-          className="w-full rounded-xl border border-border bg-card text-foreground font-semibold py-3 hover:border-os-accent-ink transition disabled:opacity-50"
-        >
+        <Button variant="secondary" onClick={dismiss} disabled={busy} className="w-full">
           Not now
-        </button>
+        </Button>
       </div>
     </Modal>
   );

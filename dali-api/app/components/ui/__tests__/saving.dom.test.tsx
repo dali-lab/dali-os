@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Button } from "~/components/ui/Button";
 import { SaveBar } from "~/components/ui/SaveBar";
@@ -93,12 +93,21 @@ describe("SaveBar", () => {
 });
 
 describe("useFormDirty", () => {
+  function Zone() {
+    const [zone, setZone] = useState("east");
+    return (
+      <>
+        <input type="hidden" name="zone" value={zone} />
+        <button type="button" onClick={() => setZone("west")}>West</button>
+      </>
+    );
+  }
   function Form({ saved }: { saved: { name: string } }) {
     const { dirty, discard, formRef, formKey } = useFormDirty(saved);
     return (
       <form key={formKey} ref={formRef}>
         <input name="name" defaultValue={saved.name} />
-        <input type="hidden" name="zone" defaultValue="east" />
+        <Zone />
         <SaveBar dirty={dirty} onDiscard={discard} />
       </form>
     );
@@ -123,7 +132,7 @@ describe("useFormDirty", () => {
   it("notices a picker that writes a hidden input", async () => {
     await render(<Form saved={{ name: "Ada" }} />);
     await act(async () => {
-      host.querySelector("input[name=zone]")!.setAttribute("value", "west");
+      button("West")!.click();
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(bar()).not.toBeNull();

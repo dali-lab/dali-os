@@ -1,8 +1,6 @@
 {
   "admin/components/RangeSegmented.tsx": 1,
   "ask/components/AskPanel.tsx": 1,
-  "booking/components/guest/ConfirmedStep.tsx": 1,
-  "booking/components/guest/ManageBooking.tsx": 2,
   "booking/components/guest/Unavailable.tsx": 1,
   "booking/routes/book.$handle.tsx": 1,
   "community/components/GallerySimilarStrip.tsx": 1,

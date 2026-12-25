@@ -18,12 +18,17 @@ import { pixelEnterProps } from '~/components/pixel-transition/PixelTransition'
 type TabClickProps = (req: OpenTabRequest) => Record<string, unknown>
 
 
+export type RailRow = SubTab & { emoji?: string | null }
+
 export type RailProps = {
   userName: string
+  /** A second line under the name, such as a partner's organization. */
+  subtitle?: string | null
   initials: string
   photoUrl?: string | null
   path: string
   navFlags: Partial<FeatureFlagMap>
+  /** One flat list of rows: no quick items and no section switcher. */
   hasAlumniView: boolean
   isNewMember?: boolean
   home: SubTab
@@ -43,7 +48,7 @@ export type RailProps = {
   upcoming?: UpcomingMeeting[]
   areas: NavArea[]
   activeArea: NavArea | undefined
-  activeSubtabs: SubTab[]
+  activeSubtabs: RailRow[]
   activeHref: string | undefined
   subtabCounts?: Partial<Record<string, number>>
   onSelectArea: (area: NavArea, e: ReactMouseEvent) => void
@@ -118,6 +123,7 @@ function RailDivider() {
 
 export function Rail({
   userName,
+  subtitle = null,
   initials,
   photoUrl,
   path,
@@ -262,7 +268,7 @@ export function Rail({
         </button>
 
         {/* No Home quick item: the wordmark is the home button. */}
-        <div className="flex shrink-0 gap-1">
+        <div className="flex shrink-0 gap-1 empty:hidden">
           {!hasAlumniView && (
             <QuickItem
               label="Calendar"
@@ -406,14 +412,20 @@ export function Rail({
                             aria-hidden
                           />
                         )}
-                        <t.icon
-                          className={cn(
-                            'relative size-icon-lg shrink-0 transition-[transform,color]',
-                            active ? 'text-[var(--area)]' : 'group-hover:text-[var(--area)]',
-                            !active && 'motion-safe:group-hover:translate-x-0.5',
-                          )}
-                          aria-hidden
-                        />
+                        {t.emoji ? (
+                          <span className="relative flex size-icon-lg shrink-0 items-center justify-center text-base leading-none" aria-hidden>
+                            {t.emoji}
+                          </span>
+                        ) : (
+                          <t.icon
+                            className={cn(
+                              'relative size-icon-lg shrink-0 transition-[transform,color]',
+                              active ? 'text-[var(--area)]' : 'group-hover:text-[var(--area)]',
+                              !active && 'motion-safe:group-hover:translate-x-0.5',
+                            )}
+                            aria-hidden
+                          />
+                        )}
                         <span className={cn('relative truncate whitespace-nowrap', animated && 'motion-safe:animate-rail-label')}>
                           {t.label}
                         </span>
@@ -456,14 +468,17 @@ export function Rail({
             aria-label={`Account: ${userName}`}
             className={cn(
               'group flex shrink-0 items-center rounded-lg text-left outline-none transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring',
-              'h-9 w-full gap-2.5 pl-[10px] pr-2',
+              'min-h-9 w-full gap-2.5 py-1 pl-[10px] pr-2',
               open && 'bg-os-hover',
             )}
           >
             <span className={cn('relative flex shrink-0', ICON_MOTION, 'motion-safe:group-hover:scale-105')}>
               <AccountAvatar photoUrl={photoUrl} initials={initials} />
             </span>
-            <span className="truncate text-sm font-semibold text-foreground">{userName}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-foreground">{userName}</span>
+              {subtitle && <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>}
+            </span>
             <ChevronsUpDown
               className="ml-auto size-icon-sm shrink-0 text-os-muted transition-colors group-hover:text-foreground"
               aria-hidden

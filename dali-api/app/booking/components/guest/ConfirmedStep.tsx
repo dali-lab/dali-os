@@ -1,7 +1,8 @@
-import { Check, FileText } from "lucide-react";
+import { CalendarPlus, Check, FileText } from "lucide-react";
 import { Link } from "react-router";
 import { formatLong, googleCalendarUrl, whereText } from "~/booking/lib/guest-time";
 import type { ManageView } from "~/booking/lib/types";
+import { buttonClasses } from "~/components/ui/Button";
 import { GuestFooter } from "./GuestShell";
 
 export function ConfirmBurst() {
@@ -10,7 +11,7 @@ export function ConfirmBurst() {
       <div className="absolute left-3.5 top-[14px] h-2.5 w-3 rotate-[20deg] bg-accent-yellow-light" />
       <div className="absolute left-[66px] top-2.5 h-2 w-2 rounded-full bg-accent-teal-light" />
       <div className="absolute left-0 top-11 h-11 w-11 bg-accent-teal" />
-      <div className="absolute left-11 top-11 flex h-11 w-11 items-center justify-center rounded-tr-[22px] bg-guest-pick text-guest-on-pick">
+      <div className="absolute left-11 top-11 flex h-11 w-11 items-center justify-center rounded-tr-[22px] bg-dark-blue text-[#ffffff]">
         <Check className="size-icon" strokeWidth={3} />
       </div>
       <div className="absolute left-[88px] top-11 h-11 w-11 rounded-b-[22px] bg-accent-yellow" />
@@ -43,10 +44,10 @@ export function ConfirmedStep({
     <>
       <div className="flex flex-col gap-6 md:pt-6">
         <ConfirmBurst />
-        <h2 className="font-heading text-[40px] font-bold leading-[44px] tracking-[-0.01em] text-guest-ink">
+        <h2 className="text-3xl font-bold text-foreground">
           You&apos;re booked with {hostFirstName}
         </h2>
-        <p className="max-w-[520px] font-os text-base leading-[26px] text-os-grey">
+        <p className="max-w-[520px] text-base leading-[26px] text-muted-foreground">
           {formatLong(booking.start, booking.end, booking.timezone)}.{" "}
           {booking.link.locationKind === "Meet"
             ? `A calendar invite with the Google Meet link was sent to ${email}.`
@@ -57,28 +58,29 @@ export function ConfirmedStep({
             href={calendarUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-[42px] items-center rounded-lg bg-guest-pick px-[18px] font-os text-sm font-bold text-guest-on-pick"
+            className={buttonClasses("primary")}
           >
+            <CalendarPlus aria-hidden="true" />
             Add to calendar
           </a>
           {manageToken ? (
             <>
               <Link
                 to={`/book/manage/${manageToken}`}
-                className="inline-flex h-[42px] items-center rounded-lg border border-os-container px-[18px] font-os text-sm font-bold text-guest-ink"
+                className={buttonClasses("secondary")}
               >
                 Reschedule
               </Link>
-              <Link to={`/book/manage/${manageToken}`} className="px-3 font-os text-sm font-bold text-os-grey">
+              <Link to={`/book/manage/${manageToken}`} className={buttonClasses("ghost")}>
                 Cancel booking
               </Link>
             </>
           ) : null}
         </div>
         {note ? (
-          <div className="flex max-w-[520px] items-start gap-3 rounded-xl bg-os-card px-[18px] py-4">
-            <FileText className="mt-0.5 size-icon-sm shrink-0 text-accent-teal" aria-hidden="true" />
-            <p className="font-os text-sm leading-[22px] text-os-grey">
+          <div className="flex max-w-[520px] items-start gap-3 rounded-os-card border border-border bg-background px-[18px] py-4 dark:bg-card">
+            <FileText className="mt-0.5 size-icon-sm shrink-0 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">
               Your note for {hostFirstName}: &quot;{note}&quot;
             </p>
           </div>

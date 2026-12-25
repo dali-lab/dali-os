@@ -254,16 +254,6 @@
   /* The week 5 build scene's arcade chrome. Without the pixel face the Press Start button
      silently falls back to a text font and loses the whole look. */
   --font-arcade: "Press Start 2P", ui-monospace, "Courier New", monospace;
-
-  /* Guest booking pages. Light values here; dark ones under html.dark .guest-page. */
-  --color-guest-bg:         #ffffff;
-  --color-guest-ink:        #1E5779;
-  --color-guest-link:       #1E5779;
-  --color-guest-pick:       #1E5779;
-  --color-guest-on-pick:    #ffffff;
-  --color-guest-open:       rgb(128 213 205 / 40%);
-  --color-guest-open-hover: rgb(128 213 205 / 60%);
-  --color-guest-open-ink:   #00807F;
 }
 
 /* Dark mode overrides — toggled via html.dark (see lib/theme.ts + settings Appearance). */
@@ -1539,25 +1529,6 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-bg);
 }
 
-/* The top bar's action cluster — the page Guide and the task bell. They sit
-   side by side and the design gives them one plate, so they share one class:
-   the container fill, the 12px corner, and a 40px height that a 20px glyph and
-   a 24px count badge both have to land on. */
-.os-topbar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 16px;
-  border-radius: var(--radius-os-item);
-  background: var(--color-os-container);
-  color: var(--color-os-fg);
-  transition: background-color var(--dur-press) var(--ease-os);
-}
-.os-topbar-btn:hover {
-  background: var(--color-os-container-hi);
-}
-
 .os-modal-card {
   border-radius: var(--radius-os-card);
   border: 1px solid var(--color-os-container);
@@ -1812,16 +1783,6 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stro
   --tw-ring-color: var(--color-os-focus);
 }
 
-/* The active sub-tab in the os sidebar: a filled well flush to the rail's
-   right edge with the accent stripe standing in for its left border. Drawn
-   here rather than as utilities because the negative inset that lets the fill
-   bleed past the nav's gutter has to pair exactly with the stripe. */
-.os-subtab-active {
-  background: var(--color-os-container);
-  border-left: 2px solid var(--color-os-accent);
-  border-radius: 0 var(--radius-os-item) var(--radius-os-item) 0;
-}
-
 /* ── Print stylesheet: ⌘P / "Print / Save as PDF" ───────────────────────
  * Hides ALL app chrome so only the document paper prints. The BlockNote /
  * doc-canvas-specific print rules live in theme.css (section 7) — this block
@@ -1958,33 +1919,34 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stro
   .opp-block-drop { animation: none; }
 }
 
-/* Guest booking pages sit outside the member shell. The host panel keeps brand navy in
-   both schemes; dark mode swaps the page to a night-navy ground (Paper G1d-G3d). */
+/* Guest booking pages sit outside the member shell and wear dali.os in the lab's
+   blue. The host panel keeps brand navy in light and dark. */
 .guest-page {
   --color-navy: #1E5779;
   --color-dark-blue: #1E5779;
-  color-scheme: light;
 }
-
-html.dark .guest-page {
-  --color-guest-bg:         #0d1a23;
-  --color-guest-ink:        #eef3f6;
-  --color-guest-link:       #80d5cd;
-  --color-guest-pick:       #80d5cd;
-  --color-guest-on-pick:    #082330;
-  --color-guest-open:       rgb(128 213 205 / 16%);
-  --color-guest-open-hover: rgb(128 213 205 / 26%);
-  --color-guest-open-ink:   #80d5cd;
-  --color-os-fg:            #eef3f6;
-  --color-os-grey:          #a7b6c1;
-  --color-os-muted:         #7d8e9c;
-  --color-os-card:          #16283a;
-  --color-os-well:          #1f3240;
-  --color-os-container:     #2a3f4d;
-  --color-os-container-hi:  #3d5566;
-  --color-brand-off:        #16283a;
-  --color-border:           #2a3f4d;
-  color-scheme: dark;
+.guest-day {
+  background-color: color-mix(in srgb, var(--color-os-accent) 60%, var(--color-os-card));
+  color: var(--color-os-fg);
+  font-weight: 700;
+}
+.guest-day:hover {
+  background-color: color-mix(in srgb, var(--color-os-accent) 80%, var(--color-os-card));
+}
+html.dark .guest-day {
+  background-color: color-mix(in srgb, var(--color-os-accent) 24%, var(--color-os-bg));
+}
+html.dark .guest-day:hover {
+  background-color: color-mix(in srgb, var(--color-os-accent) 34%, var(--color-os-bg));
+}
+.guest-day--picked,
+.guest-slot--picked {
+  box-shadow: inset 0 0 0 2px var(--color-os-accent-ink);
+}
+.guest-day--picked,
+html.dark .guest-day--picked {
+  background-color: var(--color-os-accent);
+  color: var(--color-os-on-accent);
 }
 
 /* Picture cards (ui/CoverCard.tsx). */
@@ -2349,52 +2311,6 @@ html.dark .guest-page {
   .os-input--quiet[aria-invalid="true"],
   .os-trigger:has([aria-invalid="true"]) {
     border-color: var(--color-destructive);
-  }
-  .os-input--guest.os-input--field,
-  .os-input--guest.os-input--quiet {
-    font-family: var(--font-os);
-  }
-  .os-input--guest.os-input--field {
-    background-color: var(--color-guest-bg);
-  }
-  .os-input--guest.os-input--field:read-only {
-    background-color: var(--color-os-card);
-  }
-  .os-input--guest.os-input--field:focus,
-  .os-input--guest.os-input--quiet:focus {
-    border-color: var(--color-guest-pick);
-  }
-  .os-input--guest.os-input--field[aria-invalid="true"],
-  .os-input--guest.os-input--quiet[aria-invalid="true"] {
-    border-color: var(--color-destructive);
-  }
-  .os-input--guest.os-input--quiet:focus {
-    background-color: var(--color-guest-bg);
-  }
-
-  .os-input--auth.os-input--field {
-    font-weight: 400;
-    padding: 0 0.75rem;
-    font-size: var(--text-sm, 14px);
-    color: var(--color-foreground);
-  }
-  input.os-input--auth.os-input--field {
-    height: 2.5rem;
-  }
-  .os-input--auth.os-input--field:hover:not(:disabled) {
-    border-color: var(--color-os-container-hi);
-  }
-  .os-input--auth.os-input--field:focus {
-    border-color: var(--color-os-accent);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-os-accent) 25%, transparent);
-  }
-  .os-input--auth.os-input--field[aria-invalid="true"] {
-    border-color: var(--color-destructive);
-  }
-  .os-input--auth.os-input--field:disabled {
-    background-color: color-mix(in srgb, var(--color-os-card) 60%, transparent);
-    color: var(--color-os-grey);
-    opacity: 1;
   }
 }
 

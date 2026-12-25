@@ -237,7 +237,7 @@ function LoginBetterAuth({ next, actionData }: {
             mistyped address gets nothing but sees the same screen. Honest
             phrasing keeps the no-account case from waiting on a code that will
             never arrive. */}
-        <p className="rounded-xl border border-border bg-card p-4 text-sm leading-relaxed text-muted-foreground">
+        <p className="rounded-os-card border border-border bg-card p-4 text-sm leading-relaxed text-muted-foreground">
           If there's a DALI OS account for{" "}
           <span className="font-medium text-foreground">{codeSent.email}</span>,
           we've emailed a 6-digit code. Enter it below. Codes expire in{" "}
@@ -255,7 +255,6 @@ function LoginBetterAuth({ next, actionData }: {
           <AuthButton
             type="submit"
             loading={submittingProvider === "verify-code"}
-            loadingLabel="Verifying…"
             disabled={submitting}
           >
             Verify code
@@ -323,7 +322,6 @@ function LoginBetterAuth({ next, actionData }: {
           type="submit"
           icon={Mail}
           loading={submittingProvider === "email-code"}
-          loadingLabel="Sending…"
           disabled={submitting}
         >
           Email me a 6-digit code
@@ -344,7 +342,6 @@ function LoginBetterAuth({ next, actionData }: {
         icon={KeyRound}
         onClick={() => void signInWithPasskey()}
         loading={passkeyBusy}
-        loadingLabel="Waiting for passkey…"
         disabled={submitting || passkeyBusy}
       >
         Sign in with a passkey

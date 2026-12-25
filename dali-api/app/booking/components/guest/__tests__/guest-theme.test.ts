@@ -26,11 +26,17 @@ describe("guest booking pages follow the color scheme", () => {
     for (const { path, src } of sources) expect(src, path).not.toMatch(/\bbg-white(?![/\w-])/);
   });
 
-  it("give every guest token a dark value", () => {
-    const light = [...css.matchAll(/^\s*(--color-guest-[\w-]+):/gm)].map((m) => m[1]);
-    const dark = block("html.dark .guest-page");
-    expect(light.length).toBeGreaterThan(0);
-    for (const token of new Set(light)) expect(dark, token).toContain(`${token}:`);
-    expect(dark).toContain("color-scheme: dark");
+  it("wear dali.os, with no colors or fonts of their own on the right side", () => {
+    for (const { path, src } of sources) {
+      expect(src, path).not.toMatch(/(?:text|bg|border)-guest-|font-heading/);
+      if (/"[^"]*guest-page[^"/]*"/.test(src) && !/guest-page\.server/.test(src)) expect(src, path).toMatch(/os-shell guest-page/);
+    }
+    expect(css).not.toMatch(/--color-guest-/);
+  });
+
+  it("mark an open day in a tint and a picked one with a 2px edge, in light and dark", () => {
+    expect(block(".guest-day")).toContain("var(--color-os-accent)");
+    expect(block("html.dark .guest-day")).toContain("var(--color-os-accent)");
+    expect(css).toMatch(/\.guest-day--picked,\s*\.guest-slot--picked \{\s*box-shadow: inset 0 0 0 2px var\(--color-os-accent-ink\)/);
   });
 });

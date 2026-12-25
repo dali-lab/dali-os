@@ -180,7 +180,7 @@ function DoorPicker({ next }: { next: string | null }) {
               key={door}
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
               style={{ animationDelay: `${60 * i}ms` }}
-              className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-os-container-hi hover:bg-os-card-hover motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:animate-auth-rise"
+              className="group flex w-full items-center gap-3 rounded-os-card border border-border bg-card p-3.5 text-left transition-colors hover:border-os-container-hi hover:bg-os-card-hover motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:animate-auth-rise"
             >
               <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", className)}>
                 <Icon className="size-icon-lg" aria-hidden />
@@ -235,7 +235,7 @@ function DoorSignup({ door, next, actionData }: {
       {sent ? (
         <div
           key="step-sent"
-          className="rounded-xl border border-border bg-card p-5 motion-safe:animate-auth-step"
+          className="rounded-os-card border border-border bg-card p-5 motion-safe:animate-auth-step"
         >
           <p className="mb-1 font-semibold text-foreground">Check your email</p>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -281,7 +281,6 @@ function DoorSignup({ door, next, actionData }: {
               type="submit"
               icon={Mail}
               loading={submitting}
-              loadingLabel="Sending…"
             >
               Continue with email
             </AuthButton>

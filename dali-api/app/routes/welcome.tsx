@@ -204,7 +204,7 @@ function SetupStep({
         {/* Continue → the passkey offer. Passkeys are the only credential; there
             is no password to set here. */}
         <div className="flex flex-col gap-2 mt-2">
-          <AuthButton type="submit" loading={submitting} loadingLabel="Saving…" disabled={submitting}>
+          <AuthButton type="submit" loading={submitting} disabled={submitting}>
             Continue
           </AuthButton>
         </div>
@@ -261,7 +261,7 @@ function PasskeyStep({ destination }: { destination: string }) {
         your device — no code or password to type.
       </p>
       <div className="flex flex-col gap-2">
-        <AuthButton type="button" onClick={() => void setUpPasskey()} loading={busy} loadingLabel="Waiting for passkey…" disabled={busy}>
+        <AuthButton type="button" onClick={() => void setUpPasskey()} loading={busy} disabled={busy}>
           Set up a passkey
         </AuthButton>
         <Form method="post">

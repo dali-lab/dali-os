@@ -140,10 +140,10 @@ export function InviteLanding({
           <div className="text-sm font-bold text-os-muted">
             {history.classYear ? `Class of ${history.classYear} · Alumni` : "Alumni"}
           </div>
-          <h1 className="font-os text-[28px] font-extrabold leading-[34px] tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold text-foreground">
             Welcome back to DALI, {firstName}.
           </h1>
-          <p className="text-[15px] leading-normal text-muted-foreground">
+          <p className="text-base leading-normal text-muted-foreground">
             Your alumni profile starts from the projects and roles DALI has on record.
           </p>
         </div>

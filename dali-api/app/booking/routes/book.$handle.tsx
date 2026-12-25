@@ -3,7 +3,7 @@ import type { Route } from "./+types/book.$handle";
 import { loadHostPage } from "~/booking/lib/guest-page.server";
 import { GuestNotFound } from "~/booking/components/guest/GuestNotFound";
 import { ArtTiles } from "~/booking/components/guest/ArtTiles";
-import { HostAvatar } from "~/booking/components/guest/GuestShell";
+import { GuestPage, HostAvatar } from "~/booking/components/guest/GuestShell";
 import { linkArt } from "~/lib/link-art";
 import { linkSummary } from "~/booking/lib/guest-time";
 
@@ -22,28 +22,28 @@ export const meta: Route.MetaFunction = ({ data }) => [
 export default function HostBookingPage() {
   const { host, links, handle } = useLoaderData<typeof loader>();
   return (
-    <div className="guest-page min-h-screen bg-guest-bg font-os text-os-fg">
+    <GuestPage>
       <div className="mx-auto flex max-w-[640px] flex-col gap-8 px-5 py-14">
         <img src="/logo-blue.svg" alt="DALI Lab" className="h-[42px] w-[112px] object-contain object-left dark:hidden" />
         <img src="/logo-white.svg" alt="DALI Lab" className="hidden h-[42px] w-[112px] object-contain object-left dark:block" />
         <div className="flex items-center gap-3">
           <HostAvatar name={host.name} photoUrl={host.photoUrl} />
-          <h1 className="font-heading text-[32px] font-bold leading-9 text-guest-ink">{host.name}</h1>
+          <h1 className="text-2xl font-bold text-foreground">{host.name}</h1>
         </div>
         {links.length === 0 ? (
-          <p className="text-sm text-os-grey">{host.name.split(" ")[0]} has no open booking links right now.</p>
+          <p className="text-sm text-muted-foreground">{host.name.split(" ")[0]} has no open booking links right now.</p>
         ) : (
           <ul className="flex flex-col gap-3">
             {links.map((link) => (
               <li key={link.id}>
                 <Link
                   to={`/book/${handle}/${link.slug}`}
-                  className="flex items-center gap-3.5 rounded-xl border border-os-container px-4 py-3.5 hover:border-os-container-hi"
+                  className="flex items-center gap-3.5 rounded-os-card border border-border px-4 py-3.5 transition-colors hover:border-os-container-hi hover:bg-os-card-hover"
                 >
                   <ArtTiles tiles={linkArt(link.id, link.artSalt).icon} cols={2} rows={2} cell={18} className="rounded-lg" />
                   <span className="flex min-w-0 flex-col">
-                    <span className="text-[15px] font-bold leading-5 text-guest-ink">{link.title}</span>
-                    <span className="text-[13px] leading-[18px] text-os-grey">{linkSummary(link)}</span>
+                    <span className="text-base font-semibold text-foreground">{link.title}</span>
+                    <span className="text-sm text-muted-foreground">{linkSummary(link)}</span>
                   </span>
                 </Link>
               </li>
@@ -51,7 +51,7 @@ export default function HostBookingPage() {
           </ul>
         )}
       </div>
-    </div>
+    </GuestPage>
   );
 }
 

@@ -14,7 +14,7 @@ describe("field and control primitives", () => {
     },
   );
 
-  it.each(["DateField.tsx", "IconButton.tsx", "ToggleChip.tsx", "CodeInput.tsx"])(
+  it.each(["DateField.tsx", "IconButton.tsx", "ToggleChip.tsx"])(
     "%s draws focus with the focus-ring token",
     (file) => {
       const code = src(file);

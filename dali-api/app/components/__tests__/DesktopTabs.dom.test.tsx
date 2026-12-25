@@ -359,8 +359,8 @@ describe("DesktopTabStrip", () => {
     await mountStrip({ enabled: false, initial: withEmoji });
     const [first, second] = tabButtons();
     expect(first.textContent).toContain("🌲");
-    expect(first.querySelector("svg.h-4")).toBeNull();
-    expect(second.querySelector("svg.h-4")).not.toBeNull();
+    expect(first.querySelector("svg.size-icon")).toBeNull();
+    expect(second.querySelector("svg.size-icon")).not.toBeNull();
   });
 
   describe("the tab of a note being recorded", () => {

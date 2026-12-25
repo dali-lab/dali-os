@@ -6,7 +6,7 @@ import { OverflowMenu } from '~/components/shell/OverflowMenu'
 import { cn } from '~/lib/cn'
 import { COPY_LINK_SHORTCUT, FAVORITE_SHORTCUT } from '~/lib/shortcuts'
 import { HelpButton } from '~/components/help/HelpButton'
-import { PageBarTrail, useDocumentTitle, usePageTrail } from '~/components/Breadcrumbs'
+import { type Crumb, PageBarTrail, useDocumentTitle, usePageTrail } from '~/components/Breadcrumbs'
 import { TablessHistoryNav } from '~/components/TablessHistoryNav'
 import { usePageBarTargetSetters } from '~/components/shell/page-bar-slot'
 import { pageBarCrumbs } from '~/components/shell/page-bar-model'
@@ -81,6 +81,7 @@ export function PageBar({
   star,
   onCopyLink,
   nav,
+  crumbs,
 }: {
   tabs: boolean
   leading?: ReactNode
@@ -88,12 +89,15 @@ export function PageBar({
   areaKey?: string
   /** Overrides the area's glyph; with no areaKey the tile wears the default tone. */
   icon?: LucideIcon
-  star: PageStar
-  onCopyLink: () => void
+  /** Left out for people outside the lab, who have no favorites, Help panel or Ask. */
+  star?: PageStar
+  onCopyLink?: () => void
   nav?: PageBarNav
+  /** The trail itself, where the member nav doesn't apply. */
+  crumbs?: Crumb[]
 }) {
   const { statusRef, actionsRef, presenceRef } = usePageBarTargetSetters()
-  const labels = starLabels(star)
+  const labels = star && starLabels(star)
   const browserDesktop = useIsBrowserDesktopCandidate()
   const openInApp = useOpenCurrentPageInDesktop()
   const narrow = useIsMobile()
@@ -119,15 +123,17 @@ export function PageBar({
         </div>
         {(areaKey || icon) && <AreaTile areaKey={areaKey ?? 'default'} size={22} icon={icon} />}
         <DisplayedPage>
-          <PageBarCrumbs nav={nav} />
+          {crumbs ? <PageBarTrail crumbs={crumbs} /> : <PageBarCrumbs nav={nav} />}
         </DisplayedPage>
         <div ref={statusRef} className="flex min-w-0 items-center empty:hidden" />
       </div>
       <div className="flex shrink-0 items-center gap-0.5 max-md:min-w-0 max-md:shrink">
         <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto no-scrollbar md:contents">
-          <RecordingPill />
+          {star && <RecordingPill />}
           <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
           <div ref={presenceRef} className="flex items-center empty:hidden" />
+          {star && labels && (
+            <>
           <DisplayedPage>
             <PageBarTrailAction />
             <HelpButton />
@@ -145,11 +151,13 @@ export function PageBar({
               <Star className={cn('size-icon-lg', star.favorited && 'fill-current')} />
             </button>
           </Tooltip>
+            </>
+          )}
         </div>
         <OverflowMenu
-          shellItems={
+          shellItems={onCopyLink && (
             <>
-              {narrow && star.canToggle && (
+              {narrow && star?.canToggle && (
                 <Menu.Item
                   icon={<Star className={cn('size-icon-sm', star.favorited && 'fill-current')} />}
                   onSelect={() => void star.toggle()}
@@ -170,7 +178,7 @@ export function PageBar({
                 Copy link
               </Menu.Item>
             </>
-          }
+          )}
         />
       </div>
     </div>
