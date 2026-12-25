@@ -1,4 +1,4 @@
-import { buttonClasses } from "~/components/ui/Button";
+import { buttonClasses, Button } from "~/components/ui/Button";
 import { useState, useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 import { Shield, ChevronDown, X, Check, Plus, Briefcase, LogIn } from "lucide-react";
@@ -223,25 +223,18 @@ export function AdminToggle({ member, disabled }: { member: Member; disabled?: b
   }
 
   return (
-    <Tooltip
-      content={disabled ? "Only Admins can grant or revoke Admin." : isAdminMember ? "Remove Admin role" : "Grant Admin role"}
-      variant="rich"
-    >
-      <span>
-        <button
-          type="button"
-          disabled={disabled || fetcher.state !== "idle"}
-          onClick={() => void handleClick()}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-            isAdminMember
-              ? "border border-os-accent-ink/30 bg-os-accent-ink/10 text-os-accent-ink hover:bg-os-accent-ink/20"
-              : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
-          } disabled:opacity-60 disabled:cursor-not-allowed`}
-        >
-          {isAdminMember ? <Check className="size-icon-sm" /> : <Shield className="size-icon-sm" />}
-          {isAdminMember ? "Admin" : "Set Admin"}
-        </button>
-      </span>
+    <Tooltip content={disabled ? undefined : isAdminMember ? "Remove Admin role" : "Grant Admin role"} variant="rich">
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-pressed={isAdminMember}
+        pending={fetcher.state !== "idle"}
+        disabledReason={disabled && "Only Admins can grant or revoke Admin."}
+        onClick={() => void handleClick()}
+      >
+        {isAdminMember ? <Check className="size-icon-sm" /> : <Shield className="size-icon-sm" />}
+        {isAdminMember ? "Admin" : "Set Admin"}
+      </Button>
     </Tooltip>
   );
 }
@@ -277,25 +270,18 @@ export function StaffToggle({ member, disabled }: { member: Member; disabled?: b
   }
 
   return (
-    <Tooltip
-      content={disabled ? "Only Admins can mark Staff." : "Staff are exempt from student checklist items and gain full Admin access."}
-      variant="rich"
-    >
-      <span>
-        <button
-          type="button"
-          disabled={disabled || fetcher.state !== "idle"}
-          onClick={() => void handleClick()}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-            isStaffMember
-              ? "border border-os-accent-ink/30 bg-os-accent-ink/10 text-os-accent-ink hover:bg-os-accent-ink/20"
-              : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
-          } disabled:opacity-60 disabled:cursor-not-allowed`}
-        >
-          {isStaffMember ? <Check className="size-icon-sm" /> : <Briefcase className="size-icon-sm" />}
-          {isStaffMember ? "Staff" : "Set Staff"}
-        </button>
-      </span>
+    <Tooltip content={disabled ? undefined : "Staff are exempt from student checklist items and gain full Admin access."} variant="rich">
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-pressed={isStaffMember}
+        pending={fetcher.state !== "idle"}
+        disabledReason={disabled && "Only Admins can mark Staff."}
+        onClick={() => void handleClick()}
+      >
+        {isStaffMember ? <Check className="size-icon-sm" /> : <Briefcase className="size-icon-sm" />}
+        {isStaffMember ? "Staff" : "Set Staff"}
+      </Button>
     </Tooltip>
   );
 }

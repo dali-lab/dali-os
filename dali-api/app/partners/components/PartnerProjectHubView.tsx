@@ -560,7 +560,7 @@ function SharedFilePreviewModal({
             className="w-full h-[70vh] rounded-lg border border-border bg-white"
           />
         ) : (
-          <div className="rounded-lg border border-border bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">
+          <div className="rounded-lg border border-border bg-os-well px-4 py-10 text-center text-sm text-muted-foreground">
             <p>
               No inline preview for this file type
               {file.contentType ? ` (${file.contentType})` : ""}.

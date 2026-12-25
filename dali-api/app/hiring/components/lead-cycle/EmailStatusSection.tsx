@@ -24,7 +24,7 @@ export function RubricPreviewModal({ rv, onClose }: {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 id={headingId} className="text-lg font-bold text-foreground">
-            {rv.rubric?.name ?? 'Rubric'} — v{rv.versionNumber}
+            {rv.rubric?.name ?? 'Rubric'}, version {rv.versionNumber}
           </h2>
           <IconButton label="Close" icon={X} onClick={onClose} />
         </div>
@@ -35,7 +35,7 @@ export function RubricPreviewModal({ rv, onClose }: {
             {criteria.map((c) => (
               <div key={c.key} className="border border-border rounded-lg p-3">
                 <div className="flex items-center justify-between mb-1">
-                  <h4 className="text-sm font-semibold text-foreground">{c.label}</h4>
+                  <h3 className="text-sm font-semibold text-foreground">{c.label}</h3>
                   <span className="text-xs text-muted-foreground">Max: {c.maxScore}</span>
                 </div>
                 {c.description && (

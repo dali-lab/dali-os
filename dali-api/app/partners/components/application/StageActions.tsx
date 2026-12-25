@@ -213,7 +213,7 @@ export function useStageActions({ application, canEdit, onOpenSchedule, onChange
       )}
 
       {showing === "learn-more" && (
-        <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
+        <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-os-well p-3">
           <label className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-muted-foreground">What do we need from them? *</span>
             <TextArea

@@ -196,7 +196,7 @@ export function InterviewPrepNoteSection({
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       </div>
       <div className="p-4">
-        <p className="text-sm text-foreground bg-muted/50 rounded-lg p-3 whitespace-pre-wrap">
+        <p className="text-sm text-foreground bg-os-well rounded-lg p-3 whitespace-pre-wrap">
           {note}
         </p>
       </div>
@@ -215,7 +215,7 @@ export function AnswerSection({ title, rows }: { title: string; rows: FormAnswer
         {rows.map((r) => (
           <div key={r.key}>
             <div className="text-xs font-medium text-muted-foreground mb-1">{r.label}</div>
-            <div className="text-sm text-foreground bg-muted/50 rounded-lg p-3 whitespace-pre-wrap">
+            <div className="text-sm text-foreground bg-os-well rounded-lg p-3 whitespace-pre-wrap">
               <AnswerValue value={r.value} files={r.files} kind={r.kind} />
             </div>
           </div>
@@ -289,7 +289,7 @@ function ReviewAnnotations({
                   ? answer.slice(Math.max(0, a.start), Math.max(a.start, a.end))
                   : "";
                 return (
-                  <li key={a.id} className="bg-os-amber/10 border-l-2 border-os-amber/40 rounded-r-lg p-2">
+                  <li key={a.id} className="rounded-lg bg-os-well p-2">
                     {excerpt && (
                       <div className="italic text-muted-foreground mb-1 whitespace-pre-wrap">
                         “{excerpt}”
@@ -373,7 +373,7 @@ export function ReviewsSection({
                     Feedback for the team
                   </div>
                   {review.feedback ? (
-                    <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-2 whitespace-pre-wrap">
+                    <p className="text-xs text-muted-foreground bg-os-well rounded-lg p-2 whitespace-pre-wrap">
                       {review.feedback}
                     </p>
                   ) : (
@@ -432,7 +432,7 @@ function InterviewSection({ interview }: { interview: any | null }) {
           </div>
         )}
         {interview.recommendationNotes && (
-          <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg p-2 whitespace-pre-wrap">
+          <p className="text-xs text-muted-foreground bg-os-well rounded-lg p-2 whitespace-pre-wrap">
             {interview.recommendationNotes}
           </p>
         )}
@@ -513,7 +513,7 @@ function DecisionsSection({ decisions }: { decisions: any[] }) {
               </span>
             </div>
             {d.notes && (
-              <p className="mt-1 text-xs text-muted-foreground bg-muted/50 rounded-lg p-2 whitespace-pre-wrap">
+              <p className="mt-1 text-xs text-muted-foreground bg-os-well rounded-lg p-2 whitespace-pre-wrap">
                 {d.notes}
               </p>
             )}

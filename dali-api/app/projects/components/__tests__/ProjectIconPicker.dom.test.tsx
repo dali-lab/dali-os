@@ -62,7 +62,7 @@ describe("ProjectIconPicker", () => {
 
   it("gives the empty chip a full-size tap target on touch screens", () => {
     mount({ iconEmoji: null, editing: true, onChange: vi.fn() });
-    expect(byText("Add icon")!.className.split(" ")).toContain("touch:min-h-[40px]");
+    expect(byText("Add icon")!.className.split(" ")).toContain("dali-btn");
   });
 
   it("offers the same choices in a dialog, which closes on a pick", () => {

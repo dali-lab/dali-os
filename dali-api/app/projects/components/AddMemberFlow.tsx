@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { ChevronLeft, X } from "lucide-react";
@@ -395,13 +396,6 @@ export function AddMemberFlow({
 
 function BoardBadge({ onBoard }: { onBoard: boolean }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center px-1.5 py-0.5 text-xs font-medium rounded-md",
-        onBoard ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-muted text-muted-foreground",
-      )}
-    >
-      {onBoard ? "On board" : "Not on board"}
-    </span>
+    <Pill>{onBoard ? "On board" : "Not on board"}</Pill>
   );
 }

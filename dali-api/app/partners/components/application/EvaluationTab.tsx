@@ -62,7 +62,7 @@ export function EvaluationTab({
         Score each criterion 1 (low) – 5 (high) after the discovery meeting.
       </p>
 
-      <div className="mb-4 rounded-lg bg-muted/30 p-3">
+      <div className="mb-4 rounded-lg bg-os-well p-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">Discovery meeting prompts</p>
         <ol className="list-inside list-decimal space-y-1">
           {FIRST_MEETING_PROMPTS.map((p, i) => (

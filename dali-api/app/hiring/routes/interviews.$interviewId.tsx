@@ -39,7 +39,7 @@ import type { Route } from './+types/interviews.$interviewId'
 import type { Question } from '~/types'
 import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS, recommendationLabel } from '~/hiring/lib/labels'
 import { viewerAssignment } from '~/hiring/lib/interview-status'
-import { Pill } from '~/components/ui/Pill'
+import { Pill, StatusTag } from '~/components/ui/Pill'
 import { InterviewPrepNote } from '~/hiring/components/InterviewPrepNote'
 import { RecommendationPicker } from '~/hiring/components/ReviewForm'
 import { PANEL_CARD, PANEL_TITLE } from '~/components/ApplicantPanel'
@@ -495,9 +495,11 @@ export default function InterviewDetailPage() {
           </>
         }
         status={
-          <Pill dot={isCompleted ? 'done' : INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>
-            {isCompleted ? 'Done' : INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}
-          </Pill>
+          isCompleted ? (
+            <StatusTag word="Done" />
+          ) : (
+            <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>{INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}</Pill>
+          )
         }
         actions={<PresenceBar />}
       />

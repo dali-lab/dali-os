@@ -1,3 +1,6 @@
+import { buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { STATUS_DOT as STATUS_DOT_CLASS } from "~/lib/status-meaning";
 import { PROJECT_STATUSES } from "~/projects/lib/project-lifecycle";
 import { useRef, useState } from "react";
@@ -73,7 +76,7 @@ export function DescriptionSegment({
             />
           </Form>
         ) : (
-          <div className="rounded-os-card bg-muted/40 p-5">
+          <div className="rounded-os-card bg-os-well p-5">
             {description ? (
               <Markdown>{description}</Markdown>
             ) : (
@@ -357,19 +360,9 @@ function DomainsChipsEditor({
         {allDomains.map((d) => {
           const isOn = selected.has(d.id);
           return (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() => toggle(d.id)}
-              aria-pressed={isOn}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
-                isOn
-                  ? "bg-os-accent-ink/15 border-os-accent-ink/40 text-foreground"
-                  : "bg-popover border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
+            <ToggleChip key={d.id} on={isOn} onToggle={() => toggle(d.id)}>
               {d.name}
-            </button>
+            </ToggleChip>
           );
         })}
       </div>
@@ -423,12 +416,7 @@ export function TermsSegment({
         ) : selected.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {selected.map((t) => (
-              <span
-                key={t.id}
-                className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-os-accent-ink/10 text-os-accent-ink border border-os-accent-ink/30"
-              >
-                {t.code}
-              </span>
+              <Pill key={t.id}>{t.code}</Pill>
             ))}
             {selected.length !== expected && (
               <span className="text-xs text-muted-foreground self-center">
@@ -477,19 +465,9 @@ function TermsChipsEditor({
         {allTerms.map((t) => {
           const isOn = selected.has(t.id);
           return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => toggle(t.id)}
-              aria-pressed={isOn}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
-                isOn
-                  ? "bg-os-accent-ink/15 border-os-accent-ink/40 text-foreground"
-                  : "bg-popover border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
+            <ToggleChip key={t.id} on={isOn} onToggle={() => toggle(t.id)}>
               {t.code}
-            </button>
+            </ToggleChip>
           );
         })}
       </div>
@@ -575,7 +553,7 @@ function DetailsReadOs({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent-ink"
+                className={buttonClasses("secondary", "sm")}
               >
                 {repoName(url)}
               </a>
@@ -595,7 +573,7 @@ function DetailsReadOs({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent-ink"
+                className={buttonClasses("secondary", "sm")}
               >
                 {figmaName(url)}
               </a>
