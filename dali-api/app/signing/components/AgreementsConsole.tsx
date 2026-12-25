@@ -193,7 +193,7 @@ export function AgreementsConsole() {
                         )}
                       </div>
                     </div>
-                    <ChevronRight className="size-icon text-muted-foreground/40 group-hover:text-os-accent-ink transition-colors shrink-0" />
+                    <ChevronRight className="size-icon text-os-muted group-hover:text-os-accent-ink transition-colors shrink-0" />
                   </Link>
                 </li>
               ))}
@@ -319,7 +319,7 @@ function BindingRow({
           </p>
         ) : (
           <>
-            <ProgressBar pct={pct} tone={pct === 100 ? "success" : "accent"} className="flex-1" />
+            <ProgressBar label="Signed" pct={pct} tone={pct === 100 ? "success" : "accent"} className="flex-1" />
             <p className="text-sm text-foreground/80 shrink-0 tabular-nums">
               {binding.signedCount}/{binding.total}{" "}
               <span className="text-muted-foreground">({pct}%)</span>

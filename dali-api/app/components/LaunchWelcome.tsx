@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Modal } from "./Modal";
 import { Button } from "./ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 const DONE_KEY = "dalios-launch-welcome-seen-v1";
 const STEP_KEY = "dalios-launch-tour-step-v1";
@@ -615,14 +616,7 @@ export function LaunchWelcome({
                   ? "You're here"
                   : current!.eyebrow}
             </span>
-            <button
-              type="button"
-              onClick={finishTour}
-              className="text-muted-foreground hover:text-foreground -mt-1 -mr-1 p-1"
-              aria-label="Dismiss tour"
-            >
-              <XIcon className="size-icon" />
-            </button>
+            <IconButton label="Dismiss tour" icon={XIcon} className="-mt-1 -mr-1" onClick={finishTour} />
           </div>
 
           <div className="text-sm text-foreground leading-relaxed">

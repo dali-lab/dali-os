@@ -70,7 +70,7 @@ export function AttendanceDrawer({
         </div>
       )}
 
-      <div className="os-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1">
         <AttendancePanel data={data} att={att} renderRequest={renderRequest} />
       </div>
     </aside>

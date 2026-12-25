@@ -221,7 +221,7 @@ export function RosterMatrix({
                             </Tooltip>
                           ) : (
                             <Tooltip content="Not yet marked for this session">
-                              <span className="text-muted-foreground/50">
+                              <span className="text-os-muted">
                                 ·
                               </span>
                             </Tooltip>

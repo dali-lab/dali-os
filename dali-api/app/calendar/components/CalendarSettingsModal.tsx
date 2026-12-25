@@ -9,6 +9,7 @@ import { CalendarsPanel } from "~/calendar/components/CalendarsPanel";
 import { ClassesManagerBody } from "~/calendar/components/ClassesManager";
 import { WorkingHoursCard } from "~/calendar/components/settings-cards";
 import type { LoaderData } from "~/calendar/lib/types";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Everything that configures the Calendar page, behind the toolbar's one
 // Settings pill. Calendars and Availability used to be two pills opening two
@@ -73,9 +74,7 @@ export function CalendarSettingsModal({
         <h2 id={TITLE_ID} className="text-lg font-medium text-foreground">
           Calendar settings
         </h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
-          <X className="size-icon-lg" aria-hidden />
-        </button>
+        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
       </div>
 
       <div className="flex min-h-0 flex-1">

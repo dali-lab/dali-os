@@ -98,7 +98,7 @@ export function GalleryAlbumHeader({
           <Menu
             align="right"
             ariaLabel="Album actions"
-            trigger={<IconButton label="Album actions" icon={MoreHorizontal} className="h-9 w-9" />}
+            trigger={<IconButton label="Album actions" icon={MoreHorizontal} size="md" />}
           >
             <Menu.Item onSelect={rename}>Rename</Menu.Item>
             <Menu.Item onSelect={() => setChoosingCover(true)}>Change cover</Menu.Item>

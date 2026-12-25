@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import { Form } from "react-router";
 import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 
 // Every "add X" on the manage page opens one of these instead of expanding a
 // form under the list. Inline composers pushed the content you were reading out

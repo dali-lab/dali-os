@@ -835,7 +835,7 @@ function LabelCell({
         </span>
       )}
       {!plan && canEdit && row.kind === "epic" && !compact && (
-        <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100">
+        <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
           <IconButton label="Add story" icon={Plus} onClick={() => onAddStory?.(row.id)} />
           <Menu
             ariaLabel={`${row.title} actions`}

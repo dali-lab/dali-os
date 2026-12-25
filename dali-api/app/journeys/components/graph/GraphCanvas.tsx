@@ -296,9 +296,9 @@ export function GraphCanvas({
         data-graph-controls
         className="absolute bottom-4 left-4 flex flex-col overflow-hidden os-glass rounded-os-item"
       >
-        <IconButton label="Zoom in" icon={Plus} tooltipSide="top" className="rounded-none p-2" onClick={() => zoomBy(BUTTON_ZOOM)} />
-        <IconButton label="Zoom out" icon={Minus} tooltipSide="top" className="rounded-none p-2" onClick={() => zoomBy(1 / BUTTON_ZOOM)} />
-        <IconButton label="Fit to view" icon={Maximize} tooltipSide="top" className="rounded-none p-2" onClick={fit} />
+        <IconButton label="Zoom in" icon={Plus} tooltipSide="top" size="md" className="rounded-none" onClick={() => zoomBy(BUTTON_ZOOM)} />
+        <IconButton label="Zoom out" icon={Minus} tooltipSide="top" size="md" className="rounded-none" onClick={() => zoomBy(1 / BUTTON_ZOOM)} />
+        <IconButton label="Fit to view" icon={Maximize} tooltipSide="top" size="md" className="rounded-none" onClick={fit} />
       </div>
     </div>
   );

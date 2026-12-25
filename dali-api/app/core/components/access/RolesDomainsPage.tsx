@@ -36,6 +36,7 @@ import {
   type RoleFilter,
 } from "~/core/lib/access";
 import { TextInput } from "~/components/ui/TextInput";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
 type Data = { members: AccessMember[]; domains: AccessDomain[]; term: string | null; viewerIsAdmin: boolean };
 
@@ -214,7 +215,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                           e.stopPropagation();
                           setSelectedId(m.id);
                         }}
-                        className="text-left font-semibold text-foreground hover:underline"
+                        className={cn("text-left font-semibold text-foreground hover:underline", TOUCH_HIT_AREA)}
                       >
                         {m.name}
                       </button>

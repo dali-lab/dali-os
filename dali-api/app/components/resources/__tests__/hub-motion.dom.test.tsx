@@ -34,7 +34,7 @@ describe("hub card", () => {
   it("doesn't name its parts for a view transition while resting", async () => {
     await mount(cardEl);
     expect(host.querySelector("article")!.style.viewTransitionName).toBe("");
-    expect(host.querySelector("h3")!.style.viewTransitionName).toBe("");
+    expect(host.querySelector("h2")!.style.viewTransitionName).toBe("");
     expect(host.querySelector("article")!.className).not.toContain("hub-card-launching");
   });
 

@@ -4,7 +4,7 @@ import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { useMemo, useState, type ComponentProps } from "react";
+import { useMemo, type ComponentProps } from "react";
 import { Link, useNavigate } from "react-router";
 import { CalendarDays, Check, Shapes } from "lucide-react";
 import type { OfferingType } from "~/education/lib/offering-type";

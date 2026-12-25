@@ -15,7 +15,7 @@ export function ComingSoon({ title, description }: ComingSoonProps) {
       {description && (
         <p className="text-muted-foreground max-w-md">{description}</p>
       )}
-      <p className="mt-6 text-xs font-medium text-muted-foreground/70 uppercase tracking-wider">
+      <p className="mt-6 text-xs font-medium text-os-muted uppercase tracking-wider">
         Coming soon
       </p>
     </div>

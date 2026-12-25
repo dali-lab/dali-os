@@ -1,6 +1,5 @@
 import { Table } from "~/components/ui/Table";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
-import { useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import { ChevronDown, ChevronUp, Gavel } from "lucide-react";
 import { useToast } from "~/components/ui/toast";

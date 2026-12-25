@@ -21,9 +21,9 @@ import { useIsBrowserDesktopCandidate } from '~/lib/desktop-candidate'
 import { useOpenCurrentPageInDesktop } from '~/components/shell/useOpenCurrentPageInDesktop'
 import { RecordingPill } from '~/components/meeting-recorder/RecordingPill'
 import { useIsMobile } from '~/hooks/useIsMobile'
+import { iconButtonClass } from '~/components/ui/IconButton'
 
-export const PAGE_BAR_BUTTON =
-  'flex h-os-pagebar-btn w-os-pagebar-btn shrink-0 items-center justify-center rounded-lg text-muted-foreground touch:min-h-[40px] touch:min-w-[40px] transition-[background-color,color,transform] hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.98] disabled:opacity-40'
+export const PAGE_BAR_BUTTON = iconButtonClass('md')
 
 export type PageStar = {
   favorited: boolean

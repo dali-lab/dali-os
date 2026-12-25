@@ -155,7 +155,7 @@ export function InviteLanding({
         <section className="mb-7 flex flex-col gap-3" ref={stripRef}>
           <div className="flex flex-col gap-0.5">
             <h2 className="text-sm font-bold text-os-muted">Your time at DALI</h2>
-            <p className="text-md font-bold text-foreground">
+            <p className="text-base font-bold text-foreground">
               {pluralize(history.projectCount, "project")}
               {range ? ` · ${range}` : ""}
             </p>

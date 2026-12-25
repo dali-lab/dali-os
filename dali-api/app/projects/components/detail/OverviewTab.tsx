@@ -160,7 +160,7 @@ export function OverviewTab({
               <li key={a.id} className="text-xs text-muted-foreground">
                 <span className="text-foreground font-medium">{a.actorName}</span>{" "}
                 {ACTIVITY_LABELS[a.action] ?? a.action}
-                <span className="text-muted-foreground/70">
+                <span className="text-os-muted">
                   {" "}
                   · {relativeTime(a.createdAt)}
                 </span>

@@ -18,6 +18,7 @@ import {
   PANEL_HEADER as CARD_HEADER,
   PANEL_TITLE as CARD_TITLE,
 } from '~/components/ApplicantPanel'
+import { IconButton } from "~/components/ui/IconButton";
 
 const NON_ANNOTATABLE_TYPES: ReadonlyArray<Question['type']> = [
   'reference',
@@ -334,9 +335,7 @@ function AnnotatableField({
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 {readOnly ? 'Annotation' : popover.annotationId ? 'Edit annotation' : 'Add annotation'}
               </span>
-              <button type="button" aria-label="Close" onClick={() => setPopover(null)} className="text-muted-foreground/70 hover:text-muted-foreground">
-                <X className="size-icon-sm" />
-              </button>
+              <IconButton label="Close" icon={X} onClick={() => setPopover(null)} />
             </div>
             {readOnly ? (
               pendingComment ? (
@@ -365,7 +364,7 @@ function AnnotatableField({
                     <button onClick={() => void handleDelete()} className="text-xs font-medium text-destructive hover:text-destructive/80 px-2">Remove</button>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground/70 mt-1.5 text-center">⌘↵ to save · Esc to cancel</p>
+                <p className="text-xs text-os-muted mt-1.5 text-center">⌘↵ to save · Esc to cancel</p>
               </>
             )}
           </div>

@@ -6,7 +6,7 @@ import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
 import { DateField } from "~/components/ui/DateField";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { InfoTip } from "~/components/ui/floating";
 import { AlbumCombobox, type AlbumSelection } from "./AlbumCombobox";

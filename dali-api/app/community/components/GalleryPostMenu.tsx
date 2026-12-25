@@ -1,5 +1,5 @@
 import { Download, Eye, EyeOff, Flag, FolderInput, FolderMinus, Link as LinkIcon, Trash2 } from "lucide-react";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
 import { LayoutGrid, MoreHorizontal } from "lucide-react";
@@ -87,7 +87,7 @@ export function GalleryPostMenu({
     <Menu
       align="right"
       ariaLabel="Post actions"
-      trigger={<IconButton label="More" icon={MoreHorizontal} className="h-8 w-8 rounded-full" />}
+      trigger={<IconButton label="More" icon={MoreHorizontal} size="md" className="rounded-full" />}
     >
       {similar && (
         <Menu.LinkItem to={`${href}#similar`} icon={<LayoutGrid className="size-icon" aria-hidden />}>

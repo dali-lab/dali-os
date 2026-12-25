@@ -48,6 +48,7 @@ import type { LoaderData, SchedulingData } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // ── Props ──────────────────────────────────────────────────────────────────
 

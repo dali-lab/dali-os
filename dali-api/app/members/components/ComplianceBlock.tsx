@@ -199,7 +199,7 @@ export function ComplianceBlock({
           >
             <Shield className="size-icon" />
           </span>
-          <h3 className="text-base font-bold text-foreground flex-1">Standing</h3>
+          <h2 className="text-base font-bold text-foreground flex-1">Standing</h2>
           {ce?.termCode && (
             <span className="text-xs text-os-muted">{ce.termCode}</span>
           )}

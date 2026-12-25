@@ -239,6 +239,10 @@
   --spacing-os-pagebar: 44px;
   --spacing-os-pagebar-btn: 32px;
   --spacing-os-touch: 44px;
+  /* Controls: a button or toolbar field, one inside a row or card, and a form field. Fixed, since h-8 is 30px on a 15px root. */
+  --spacing-control: 32px;
+  --spacing-control-sm: 28px;
+  --spacing-control-field: 34px;
 
   --font-os: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-os-logo: "Plus Jakarta Sans", "Mulish", ui-sans-serif, system-ui, sans-serif;
@@ -726,6 +730,37 @@ select:not(:disabled) {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+}
+
+@keyframes reading-sweep {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(96px);
+  }
+}
+
+@keyframes reading-page-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes reading-job-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -1561,9 +1596,10 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-empty-art svg * {
   stroke-width: 1.5px;
 }
-/* Every icon has the same line, whatever its size. A check inside a checkbox sets its own, heavier one. */
-svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stroke-width="2.5"], [stroke-width="3"]),
-svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stroke-width="2.5"], [stroke-width="3"]) > * {
+/* Every icon has the same line, whatever its size. A check inside a checkbox sets its own, heavier one,
+   and a filled icon (stroke-width 0, as the document editor's are) has none. */
+svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-width="2.25"], [stroke-width="2.5"], [stroke-width="3"]),
+svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-width="2.25"], [stroke-width="2.5"], [stroke-width="3"]) > * {
   stroke-width: 1.25px;
   vector-effect: non-scaling-stroke;
 }
@@ -1591,6 +1627,16 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stro
     --animate-panel-in: none;
     --animate-fade-rise: none;
   }
+}
+/* Calendar events: a pale wash, a full-strength left strip and tinted ink, all set by eventSkin. */
+.event-pastel {
+  background-color: var(--event-pastel-bg);
+  color: var(--event-pastel-ink);
+  border-left: 3px solid var(--event-pastel-edge);
+}
+:where(.dark) .event-pastel {
+  background-color: var(--event-pastel-bg-dark);
+  color: var(--event-pastel-ink-dark);
 }
 .os-surface {
   border: 1px solid var(--color-os-container);
@@ -1631,21 +1677,6 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stro
   color: var(--os-partner-ink);
 }
 
-/* A 32px square icon button — the modal's close and edit affordances. */
-.os-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: var(--color-os-grey);
-  transition: background-color var(--dur-press) var(--ease-os), color var(--dur-press) var(--ease-os);
-}
-.os-icon-btn:hover {
-  background: var(--color-os-container);
-  color: var(--color-os-fg);
-}
 
 /* `.os-form` lays out a form's captions. Fields draw their own look. */
 .os-shell .os-form dl {
@@ -1932,13 +1963,13 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="2.25"], [stro
   color: var(--color-os-fg);
   font-weight: 700;
 }
-.guest-day:hover {
+.guest-day:not(.guest-day--picked):hover {
   background-color: color-mix(in srgb, var(--mode-accent, #8fb6f2) 56%, var(--color-os-card));
 }
 html.dark .guest-day {
   background-color: color-mix(in srgb, var(--color-os-accent) 24%, var(--color-os-bg));
 }
-html.dark .guest-day:hover {
+html.dark .guest-day:not(.guest-day--picked):hover {
   background-color: color-mix(in srgb, var(--color-os-accent) 34%, var(--color-os-bg));
 }
 .guest-day--picked,
@@ -1979,11 +2010,11 @@ html.dark .guest-day--picked {
 
 /* Menus (ui/floating/Menu.tsx): what deletes sits after a line. */
 @layer components {
-  [role^="menuitem"] + .os-menu-danger:not(.os-menu-danger + *) {
+  :is([role^="menuitem"], :has(> [aria-haspopup="menu"])) + .os-menu-danger:not(.os-menu-danger + *) {
     position: relative;
     margin-top: 9px;
   }
-  [role^="menuitem"] + .os-menu-danger:not(.os-menu-danger + *)::before {
+  :is([role^="menuitem"], :has(> [aria-haspopup="menu"])) + .os-menu-danger:not(.os-menu-danger + *)::before {
     content: "";
     position: absolute;
     inset: -5px 0 auto;
@@ -2119,7 +2150,7 @@ html.dark .guest-day--picked {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 32px;
+    height: var(--spacing-control);
     padding-inline: 12px;
     border-radius: 8px;
     font-size: 13px;
@@ -2128,7 +2159,7 @@ html.dark .guest-day--picked {
     transition: background-color var(--dur-press) var(--ease-os), color var(--dur-press) var(--ease-os), scale var(--dur-press) var(--ease-os);
   }
   .dali-btn--sm {
-    height: 28px;
+    height: var(--spacing-control-sm);
     padding-inline: 10px;
     border-radius: 6px;
     font-size: 12px;
@@ -2164,6 +2195,9 @@ html.dark .guest-day--picked {
   .dali-btn--secondary[aria-expanded="true"] {
     background: var(--color-os-btn-hover);
   }
+  .dali-btn[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--color-os-grey);
+  }
   .dali-btn--ghost {
     color: var(--color-os-fg);
   }
@@ -2172,6 +2206,9 @@ html.dark .guest-day--picked {
   }
   .dali-btn--danger {
     color: var(--color-os-danger);
+  }
+  .dali-btn--danger:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-os-danger) 10%, transparent);
   }
   .dali-btn--destructive {
     background: var(--color-os-danger-fill);
@@ -2265,17 +2302,18 @@ html.dark .guest-day--picked {
 
   .os-input--field,
   .os-input--quiet {
-    height: 34px;
+    height: var(--spacing-control-field);
     padding: 0 10px;
     border: 1px solid var(--color-os-field-edge);
     border-radius: 8px;
     background-color: var(--color-os-field);
     font-size: 13px;
+    font-weight: 400;
     color: var(--color-os-fg);
     transition: border-color var(--dur-press) var(--ease-os), box-shadow var(--dur-press) var(--ease-os);
   }
   .os-input--sm:not(.os-input--bare) {
-    height: 32px;
+    height: var(--spacing-control);
   }
   .os-input--lg:not(.os-input--bare) {
     height: var(--spacing-os-touch);
@@ -2287,10 +2325,13 @@ html.dark .guest-day--picked {
       font-size: 15px;
     }
   }
-  textarea.os-input--field,
-  textarea.os-input--quiet {
+  textarea.os-input.os-input--field,
+  textarea.os-input.os-input--quiet {
     height: auto;
     padding: 7px 10px;
+  }
+  textarea.os-input.os-input--lg:not(.os-input--bare) {
+    padding: 10px 0.875rem;
   }
   /* A picker's button, or a box around a bare input: the same field, as wide
      as its place asks. */
@@ -2300,8 +2341,13 @@ html.dark .guest-day--picked {
   .os-trigger:hover:not(:disabled):not(:focus-within) {
     border-color: var(--color-os-grey);
   }
-  .os-input--field:read-only:not(button, div, label),
-  .os-input--quiet:read-only:not(button, div, label) {
+  /* A field nobody can change here: a well, with no edge to click into. */
+  .os-input--field:is(input, textarea):read-only {
+    border-color: transparent;
+    background-color: var(--color-os-well);
+    color: var(--color-os-grey);
+  }
+  .os-input--quiet:is(input, textarea):read-only {
     color: var(--color-os-grey);
   }
   .os-input--quiet {
@@ -2324,6 +2370,60 @@ html.dark .guest-day--picked {
   .os-trigger:has([aria-invalid="true"]) {
     border-color: var(--color-destructive);
   }
+  @media (hover: none) {
+    .os-input:not(.os-input--bare, textarea),
+    .os-trigger {
+      min-height: 40px;
+    }
+  }
+}
+
+/* Icon-only buttons (ui/IconButton.tsx). In @layer components so a caller's utility wins. */
+@layer components {
+  .os-icon-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--spacing-control-sm);
+    height: var(--spacing-control-sm);
+    border-radius: 8px;
+    color: var(--color-os-grey);
+    transition: background-color var(--dur-press) var(--ease-os), color var(--dur-press) var(--ease-os), scale var(--dur-press) var(--ease-os);
+  }
+  .os-icon-btn--md {
+    width: var(--spacing-control);
+    height: var(--spacing-control);
+  }
+  .os-icon-btn:hover,
+  .os-icon-btn[aria-pressed="true"],
+  .os-icon-btn[aria-expanded="true"] {
+    background: var(--color-os-hover-strong);
+    color: var(--color-os-fg);
+  }
+  .os-icon-btn--danger:hover {
+    background: color-mix(in srgb, var(--color-destructive) 10%, transparent);
+    color: var(--color-destructive);
+  }
+  .os-icon-btn:focus-visible {
+    outline: 2px solid var(--color-os-focus);
+    outline-offset: 1px;
+  }
+  .os-icon-btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .os-icon-btn:active {
+      scale: 0.98;
+    }
+  }
+  @media (hover: none) {
+    .os-icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+    }
+  }
 }
 
 /* iOS zooms the page when a focused field is under 16px. */
@@ -2337,12 +2437,6 @@ html.dark .guest-day--picked {
   }
 }
 
-@media (hover: none) {
-  .os-icon-btn {
-    min-width: 40px;
-    min-height: 40px;
-  }
-}
 
 /* Glass, only for a toolbar that floats over a canvas scrolling underneath.
    Solid where blur is off or unsupported. */

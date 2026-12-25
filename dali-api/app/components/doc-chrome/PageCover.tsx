@@ -48,7 +48,7 @@ export function PageCover({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={uploading}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-muted-foreground/70 hover:bg-muted hover:text-foreground disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-os-muted hover:bg-muted hover:text-foreground disabled:opacity-50"
         >
           <ImagePlus className="size-icon-sm" /> {uploading ? "Uploading…" : "Add cover"}
         </button>

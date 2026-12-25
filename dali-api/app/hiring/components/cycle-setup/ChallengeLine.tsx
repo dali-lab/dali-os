@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Plus, X } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { formatVersionName, type VersionLabelInput } from "~/lib/formatVersion";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "./DomainSubRow";
@@ -63,7 +64,6 @@ export function ChallengeLine({
   const dialog = useDialog();
   const busy = fetcher.state !== "idle";
   const [picking, setPicking] = useState(false);
-  const small = buttonClasses("secondary");
   const tried = useRef<string | null>(null);
   const add = (formId?: string, allowMove?: boolean) => {
     setPicking(false);
@@ -113,17 +113,7 @@ export function ChallengeLine({
                 {formatVersionName(f)}
               </Link>
               {editable && (
-                <Tooltip content="Remove">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`Remove ${f.name}`}
-                    onClick={() => void removeForm(f.id, formatVersionName(f))}
-                    className="rounded-os-item p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="size-icon-sm" />
-                  </button>
-                </Tooltip>
+                <IconButton label={`Remove ${f.name}`} icon={X} disabled={busy} onClick={() => void removeForm(f.id, formatVersionName(f))} />
               )}
             </SubRowVersion>
           ))
@@ -132,9 +122,9 @@ export function ChallengeLine({
       action={
         editable &&
         !picking && (
-          <button type="button" disabled={busy} onClick={() => setPicking(true)} className={small}>
+          <Button variant="secondary" pending={busy} onClick={() => setPicking(true)}>
             <Plus className="size-icon-sm" aria-hidden /> Add challenge
-          </button>
+          </Button>
         )
       }
       editor={

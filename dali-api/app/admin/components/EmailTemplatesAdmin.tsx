@@ -7,7 +7,6 @@ import { useFetcher, useSearchParams } from "react-router";
 import { AlertTriangle, Eye, History, Send } from "lucide-react";
 
 import { Modal, ModalClose, MODAL_TITLE_CLASS } from "~/components/Modal";
-import { Tooltip } from "~/components/ui/floating";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
@@ -29,6 +28,7 @@ import { MailBody } from "~/email/components/MailBody";
 import { renderTemplateMailAt } from "~/email/lib/template-mail";
 import { extractPlaceholders, TEMPLATE_VARIABLES_REGISTRY } from "~/lib/template-variables";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 const TITLE_ID = "admin-email-editor-title";
 
@@ -123,7 +123,7 @@ export function EmailTemplatesAdmin({
                 >
                   <span className="min-w-0 truncate">{emailTemplateDef(key).label}</span>
                   {r?.edited ? (
-                    <span className="shrink-0 text-xs text-os-muted">Edited</span>
+                    <span className={cn("shrink-0 text-xs", active ? "text-muted-foreground" : "text-os-muted")}>Edited</span>
                   ) : emailTemplateDef(key).whenMissing !== "default" ? (
                     <AlertTriangle className="size-icon-sm shrink-0 text-os-amber" aria-label="Not written yet" />
                   ) : null}
@@ -407,17 +407,14 @@ function TemplatePanel({
                   <span className="text-xs text-os-muted">Current</span>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <Tooltip content={shown ? "Back to current" : "Preview this version"}>
-                      <button
-                        type="button"
-                        aria-label={`Preview v${v.versionNumber}`}
-                        aria-pressed={shown}
-                        className={cn("os-icon-btn", shown && "bg-muted text-foreground")}
-                        onClick={() => view(shown ? null : v.id)}
-                      >
-                        <Eye className="size-icon" aria-hidden />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      label={`Preview v${v.versionNumber}`}
+                      tooltip={shown ? "Back to current" : "Preview this version"}
+                      icon={Eye}
+                      size="md"
+                      aria-pressed={shown}
+                      onClick={() => view(shown ? null : v.id)}
+                    />
                     {restoreForm(v, "Restore")}
                   </div>
                 )}

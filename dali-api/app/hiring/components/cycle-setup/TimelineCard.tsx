@@ -35,6 +35,7 @@ import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import { AlertIcon, SetupCard } from "./SetupCard";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Setup and Review always open the timeline (validateTimeline); only what
 // follows them, up to Decisions, can move.
@@ -174,7 +175,7 @@ export function TimelineCard({
       value={b.weeks[end]}
       onChange={(e) => setWeek(i, end, Number(e.target.value))}
       aria-label={`${blockLabel(b)} ${end ? "end" : "start"} week`}
-      className="h-9 w-16"
+      className="w-16"
     />
   );
 
@@ -207,7 +208,7 @@ export function TimelineCard({
               value={b.label}
               onChange={(e) => update(i, { label: e.target.value })}
               aria-label="Round name"
-              className="h-9 w-40 font-semibold"
+              className="w-40 font-semibold"
             />
           ) : (
             <span className="min-w-[6.5rem] text-sm font-semibold text-foreground">{blockLabel(b)}</span>
@@ -217,15 +218,12 @@ export function TimelineCard({
           Week {weekInput(i, 0, b)} to {weekInput(i, 1, b)}
           <Tooltip content={blocked}>
             <span>
-              <button
-                type="button"
+              <IconButton
+                label={`Remove ${blockLabel(b)}`}
+                icon={X}
                 disabled={blocked !== null}
                 onClick={() => setDraft((t) => t.filter((x) => x !== b))}
-                aria-label={`Remove ${blockLabel(b)}`}
-                className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-20 disabled:hover:bg-transparent"
-              >
-                <X className="size-icon" />
-              </button>
+              />
             </span>
           </Tooltip>
         </span>

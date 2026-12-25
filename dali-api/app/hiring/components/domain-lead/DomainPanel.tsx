@@ -559,7 +559,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                       Finalize
                                     </button>
                                   ) : (
-                                    <span className="text-xs text-muted-foreground/60">—</span>
+                                    <span className="text-xs text-os-muted">—</span>
                                   )}
                                 </td>
                               </tr>

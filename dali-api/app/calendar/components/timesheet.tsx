@@ -14,8 +14,9 @@ import { EventDetailBody } from "~/calendar/components/WeekGrid";
 import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
 import { useSubmitBackground } from "~/calendar/lib/background-submissions";
 import { TextArea } from "~/components/ui/TextArea";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Shown wherever time can be logged but the user holds no paid role. Every
 // entry must attribute to one, so there's nothing valid to submit.
@@ -200,14 +201,7 @@ export function TimesheetDragPopover({
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-[1]">
         <h2 className="font-semibold text-sm text-foreground">New timesheet entry</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted"
-        >
-          <X className="size-icon" />
-        </button>
+        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
       </div>
 
       <TimesheetEntryForm
@@ -374,14 +368,7 @@ export function TimesheetEditPopover({
       <div className="w-80 shrink-0 sm:overflow-y-auto">
         <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-[1]">
           <h2 className="font-semibold text-sm text-foreground">Edit timesheet entry</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted"
-          >
-            <X className="size-icon" />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         <form onSubmit={submit} className={cn("p-3 space-y-3", formClass)}>

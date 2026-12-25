@@ -10,6 +10,7 @@ import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import type { NoteSummary } from "~/members/lib/personal-notes.server";
 import { modalCardClass } from "~/components/os-chrome";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Everything about a note's audience, in one place: who can see it at all,
 // who it's shared with by name, and whether it's been put forward for the
@@ -176,20 +177,18 @@ export function NoteShareModal({
                 <span className="text-xs text-muted-foreground">
                   {s.principalType === "Group" ? "Group" : "Member"}
                 </span>
-                <button
-                  type="button"
+                <IconButton
+                  label={`Stop sharing with ${s.label}`}
+                  icon={X}
+                  tone="destructive"
                   disabled={busy}
-                  aria-label={`Stop sharing with ${s.label}`}
                   onClick={() =>
                     void run(
                       { intent: "share-remove", pageId: note.id, shareId: s.id },
                       refreshShares,
                     )
                   }
-                  className="text-muted-foreground hover:text-destructive transition-colors"
-                >
-                  <X className="size-icon-sm" />
-                </button>
+                />
               </li>
             ))}
           </ul>

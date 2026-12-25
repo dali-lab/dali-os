@@ -25,6 +25,7 @@ import { effectiveStartTermId, eligibleStartTerms, type StartTermOption } from "
 import { extractPlaceholders } from "~/lib/template-variables";
 import { AcceptAfterCycleSection } from "~/hiring/components/lead-cycle/AcceptAfterCycleSection";
 import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";
+import { IconButton } from "~/components/ui/IconButton";
 
 async function postRelease(id: string): Promise<string | null> {
   try {
@@ -262,11 +263,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
     const noTerm = missingStartTerm(d);
     return (
       <>
-        <Tooltip content="Preview email">
-          <button type="button" onClick={() => setPreviewDecisionId(d.id)} className="os-icon-btn" aria-label="Preview email">
-            <Eye className="size-icon" />
-          </button>
-        </Tooltip>
+        <IconButton label="Preview email" icon={Eye} size="md" onClick={() => setPreviewDecisionId(d.id)} />
         <Button
           onClick={() => confirmReleaseOne(d)}
           pending={releasing === d.id}

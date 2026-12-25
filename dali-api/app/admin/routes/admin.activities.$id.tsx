@@ -44,6 +44,7 @@ import {
 } from "~/lib/activities.server";
 import { fullName } from "~/lib/display";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
@@ -248,7 +249,6 @@ export default function AdminActivityEditor() {
     bodyText,
     formClass,
     fieldLabel,
-        iconBtn,
  } = useOsChrome();
 
   const mech = mechanicClient(activity.kind);
@@ -296,33 +296,24 @@ export default function AdminActivityEditor() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Tooltip content="Clone">
-              <button type="submit" form={FORM_ID} name="intent" value="clone" aria-label="Clone" className={iconBtn}>
-                <Copy className="size-icon" />
-              </button>
-            </Tooltip>
+            <IconButton label="Clone" icon={Copy} type="submit" form={FORM_ID} name="intent" value="clone" />
             {activity.status !== "Archived" && (
-              <Tooltip content="Archive">
-                <button type="submit" form={FORM_ID} name="intent" value="archive" aria-label="Archive" className={iconBtn}>
-                  <Archive className="size-icon" />
-                </button>
-              </Tooltip>
+              <IconButton label="Archive" icon={Archive} type="submit" form={FORM_ID} name="intent" value="archive" />
             )}
             <Tooltip
               content={canDelete ? "Delete" : "Only a draft with no events can be deleted. Archive it instead."}
             >
               <span tabIndex={canDelete ? -1 : 0} className="inline-flex">
-                <button
+                <IconButton
+                  label="Delete"
+                  icon={Trash2}
+                  tone="destructive"
                   type="submit"
                   form={FORM_ID}
                   name="intent"
                   value="delete"
                   disabled={!canDelete}
-                  aria-label="Delete"
-                  className={cn(iconBtn, "hover:text-destructive disabled:pointer-events-none disabled:opacity-40")}
-                >
-                  <Trash2 className="size-icon" />
-                </button>
+                />
               </span>
             </Tooltip>
             {activity.status !== "Published" ? (

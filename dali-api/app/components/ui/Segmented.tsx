@@ -139,7 +139,7 @@ export function Segmented<T extends string>({
                 cn(
                   "h-7 w-7 rounded-lg border text-xs touch:h-[40px] touch:w-[40px]",
                   checked
-                    ? "border-os-accent-ink bg-os-accent text-os-on-accent"
+                    ? "border-foreground bg-foreground text-background"
                     : "border-border text-muted-foreground enabled:hover:bg-muted",
                 ),
               track &&
@@ -158,7 +158,7 @@ export function Segmented<T extends string>({
           >
             {o.icon && <o.icon className={cn("shrink-0", o.tone ? "size-icon-sm" : "size-icon-sm", !iconOnly && (o.tone ? "mr-0.5" : "mr-1.5"))} aria-hidden />}
             {!iconOnly && o.label}
-            {o.count != null && <span className="ml-1.5 tabular-nums opacity-60">{o.count}</span>}
+            {o.count != null && <span className="ml-1.5 font-normal tabular-nums">{o.count}</span>}
           </button>
         );
       })}

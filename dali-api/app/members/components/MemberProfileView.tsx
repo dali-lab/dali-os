@@ -458,7 +458,7 @@ function CardHeader({
       >
         {icon}
       </span>
-      <h3 className="text-base font-bold text-foreground flex-1">{title}</h3>
+      <h2 className="text-base font-bold text-foreground flex-1">{title}</h2>
       {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
   );
@@ -488,7 +488,7 @@ function CardEditControls({
         >
           Cancel
         </button>
-        <Button variant="primary" onClick={onSave} disabled={busy}>
+        <Button variant="primary" onClick={onSave} pending={busy}>
           Save
         </Button>
       </div>
@@ -1368,7 +1368,7 @@ function WorkExperienceModal({
 
         <div className="flex justify-end gap-2">
           <ModalCancel onCancel={onClose} disabled={busy} />
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" pending={busy}>
             Save
           </Button>
         </div>
@@ -1450,13 +1450,9 @@ function WalletCard() {
             })}
           >
             <input type="hidden" name="intent" value="revoke-wallet-pass" />
-            <button
-              type="submit"
-              disabled={revoking}
-              className="text-sm text-destructive hover:underline disabled:opacity-50"
-            >
+            <Button type="submit" variant="ghost" size="sm" tone="danger" pending={revoking}>
               Revoke wallet pass
-            </button>
+            </Button>
           </revokeFetcher.Form>
           {revokeFetcher.data?.error && (
             <p className="text-xs text-destructive mt-2">
@@ -1851,13 +1847,7 @@ function EligibilityRow({
               name="eligibilityId"
               value={eligibility.id}
             />
-            <button
-              type="submit"
-              aria-label={`Remove ${eligibility.domain.displayName}`}
-              className="text-muted-foreground hover:text-destructive p-1"
-            >
-              <X className="size-icon" />
-            </button>
+            <IconButton label={`Remove ${eligibility.domain.displayName}`} icon={X} tone="destructive" type="submit" />
           </removeFetcher.Form>
         )}
       </div>
@@ -1927,7 +1917,7 @@ function AddEligibility({
           options={allowedLevels.map((l) => ({ value: l, label: l }))}
         />
       </label>
-      <Button type="submit" disabled={submitting} disabledReason={!domainId && "Select a domain first."}>
+      <Button type="submit" pending={submitting} disabledReason={!domainId && "Select a domain first."}>
         Add
       </Button>
       <button
@@ -2030,14 +2020,7 @@ function EmailListEdit({
             value={email}
             onChange={(e) => update(i, e.target.value)}
           />
-          <button
-            type="button"
-            onClick={() => remove(i)}
-            aria-label="Remove email"
-            className="shrink-0 text-os-muted hover:text-destructive transition-colors"
-          >
-            <X className="size-icon" />
-          </button>
+          <IconButton label="Remove email" icon={X} tone="destructive" onClick={() => remove(i)} />
         </div>
       ))}
       <button

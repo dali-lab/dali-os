@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { CalendarPlus, Copy, Download, Mail, MoreHorizontal } from "lucide-react";
-import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
+import { Menu, MenuItem } from "~/components/ui/floating";
 import type { MemberCardData } from "~/members/components/GroupRoster";
 import { BulkModal } from "~/members/components/MembersBulkModals";
 import { useMemberListActions } from "~/members/components/useMemberListActions";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function GroupActionsMenu({
   groupName,
@@ -24,15 +25,7 @@ export function GroupActionsMenu({
         align="right"
         ariaLabel={`Actions for ${groupName}`}
         trigger={
-          <Tooltip content="Group actions">
-            <button
-              type="button"
-              aria-label={`Actions for ${groupName}`}
-              className="p-1 text-muted-foreground hover:text-foreground"
-            >
-              <MoreHorizontal className="size-icon" aria-hidden />
-            </button>
-          </Tooltip>
+          <IconButton label={`Actions for ${groupName}`} tooltip="Group actions" icon={MoreHorizontal} />
         }
       >
         <MenuItem disabled={disabled} onSelect={() => setEmailing(true)}>

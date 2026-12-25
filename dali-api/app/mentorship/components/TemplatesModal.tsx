@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, FileText, Plus, Star, Trash2, X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { useDialog } from "~/components/ui/dialog";
-import { Tooltip } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Template management, moved out of the (removed) Templates subtab into a modal
 // launched from the Mentorship notes subtab. Core-only — the caller gates the
@@ -141,14 +141,7 @@ export function TemplatesModal({
             automatically.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="os-icon-btn"
-        >
-          <X className="size-icon-lg" aria-hidden />
-        </button>
+        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
       </div>
 
       <div className="flex-1 min-h-0 flex">
@@ -227,7 +220,7 @@ export function TemplatesModal({
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center gap-2 p-6 text-center">
               <FileText
-               className="size-icon-xl text-muted-foreground/50"
+               className="size-icon-xl text-os-muted"
                 aria-hidden
               />
               <p className="text-sm text-muted-foreground">
@@ -263,7 +256,6 @@ function TemplateDetail({
   onMakeDefault: () => void;
   onDelete: () => void;
 }) {
-  const { iconBtn } = useOsChrome();
   const dialog = useDialog();
   const [name, setName] = useState("");
   const [content, setContent] = useState<unknown>(null);
@@ -340,17 +332,7 @@ function TemplateDetail({
   return (
     <div className="flex-1 min-h-0 flex flex-col">
       <div className="flex items-center gap-2 px-4 sm:px-5 py-3 border-b border-border">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back to templates"
-          className={cn(
-            "sm:hidden",
-            "os-icon-btn",
-          )}
-        >
-          <ChevronLeft className="size-icon-lg" aria-hidden />
-        </button>
+        <IconButton label="Back to templates" icon={ChevronLeft} size="md" className="sm:hidden" onClick={onBack} />
         <TextInput
           variant="bare"
           value={name}
@@ -418,20 +400,7 @@ function TemplateDetail({
           </button>
         )}
 
-        <Tooltip content="Delete template">
-          <button
-            type="button"
-            onClick={() => void confirmDelete()}
-            disabled={busy}
-            aria-label="Delete template"
-            className={cn(
-              "inline-flex items-center justify-center disabled:opacity-50",
-              iconBtn,
-            )}
-          >
-            <Trash2 className="size-icon" aria-hidden />
-          </button>
-        </Tooltip>
+        <IconButton label="Delete template" icon={Trash2} onClick={() => void confirmDelete()} disabled={busy} />
       </div>
     </div>
   );

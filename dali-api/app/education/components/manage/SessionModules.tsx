@@ -1,6 +1,7 @@
 import { useFetcher } from "react-router";
 import { X } from "lucide-react";
 import { Select } from "~/components/ui/floating";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function SessionModules({
   sessionId,
@@ -40,14 +41,12 @@ export function SessionModules({
               {finishedCount(m.id)}/{studentCount} done
             </span>
           )}
-          <button
-            type="button"
+          <IconButton
+            label={`Unlink ${m.title} from this session`}
+            icon={X}
+            tone="destructive"
             onClick={() => save(current.filter((id) => id !== m.id))}
-            aria-label={`Unlink ${m.title} from this session`}
-            className="text-muted-foreground transition-colors hover:text-destructive"
-          >
-            <X className="size-icon-sm" />
-          </button>
+          />
         </span>
       ))}
       {linked.length === 0 && <span className="text-muted-foreground">None linked.</span>}

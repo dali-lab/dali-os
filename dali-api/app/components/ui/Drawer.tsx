@@ -34,7 +34,7 @@ export interface DrawerProps {
 
 function DrawerClose({ onClose }: { onClose: () => void }) {
   const guard = useCloseGuard();
-  return <IconButton label="Close" icon={X} onClick={() => guard(onClose)} className="h-9 w-9" iconClassName="h-5 w-5 [stroke-width:1.5]" />;
+  return <IconButton label="Close" icon={X} size="md" onClick={() => guard(onClose)} />;
 }
 
 export function Drawer({ open, onClose, isDirty, title, headerActions, labelledBy, children, footer, width = 480, side = "right" }: DrawerProps) {

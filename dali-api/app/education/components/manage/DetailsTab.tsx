@@ -19,6 +19,7 @@ import { setupChecklist, type SetupItem, type StudioSection } from "~/education/
 
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton } from "~/components/ui/IconButton";
 
 function certificateSummary(offering: ManageOfferingLoaderData["offering"]): string {
   return offering.completionMinSessions
@@ -147,9 +148,7 @@ export function OverviewTab({
                     >
                       <input type="hidden" name="intent" value="remove-external-instructor" />
                       <input type="hidden" name="userId" value={x.userId} />
-                      <button type="submit" aria-label={`Remove ${x.name}`} className="os-icon-btn hover:text-destructive">
-                        <X className="size-icon" />
-                      </button>
+                      <IconButton label={`Remove ${x.name}`} icon={X} size="md" tone="destructive" type="submit" />
                     </Form>
                   </li>
                 ))}

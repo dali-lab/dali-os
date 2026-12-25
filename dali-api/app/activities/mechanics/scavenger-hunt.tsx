@@ -141,7 +141,7 @@ function Surface({
       <section className="rounded-xl border border-border bg-card p-5">
         {p.team && (
           <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-muted-foreground">
-            <Users className="size-icon-sm shrink-0 text-accent-coral" />
+            <Users className="size-icon-sm shrink-0 text-os-accent-ink" />
             <span>
               You're hunting with{" "}
               <span className="font-medium text-foreground">{p.team.name}</span>
@@ -166,7 +166,7 @@ function Surface({
             {p.team ? "Your team's progress" : "Your progress"}
           </h2>
           {p.complete ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent-coral/10 px-2.5 py-1 text-xs font-medium text-accent-coral">
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent-coral/10 px-2.5 py-1 text-xs font-medium text-os-accent-ink">
               <CheckCircle2 className="size-icon-sm" /> All found!
             </span>
           ) : (
@@ -195,7 +195,7 @@ function Surface({
             href={p.instructionsUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 text-sm text-accent-coral hover:underline"
+            className="mt-3 inline-flex items-center gap-1.5 text-sm text-os-accent-ink hover:underline"
           >
             <ExternalLink className="size-icon-sm" /> Open the instructions
           </a>
@@ -206,7 +206,7 @@ function Surface({
       {board && board.rows.length > 0 && (
         <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Trophy className="size-icon text-accent-coral" />{" "}
+            <Trophy className="size-icon text-os-accent-ink" />{" "}
             {board.mode === "team" ? "Team leaderboard" : "Leaderboard"}
           </h2>
           <ol className="flex flex-col divide-y divide-border">
@@ -221,7 +221,7 @@ function Surface({
                   key={r.id}
                   className={cn(
                     "flex items-start justify-between gap-3 py-2 text-sm",
-                    isMe && "font-semibold text-accent-coral",
+                    isMe && "font-semibold text-os-accent-ink",
                   )}
                 >
                   <span className="flex min-w-0 items-start gap-3">
@@ -339,7 +339,7 @@ function ClueRow({
       <div className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 items-start gap-2">
           {clue.found ? (
-            <CheckCircle2 className="mt-0.5 size-icon-sm shrink-0 text-accent-coral" />
+            <CheckCircle2 className="mt-0.5 size-icon-sm shrink-0 text-os-accent-ink" />
           ) : (
             <Circle className="mt-0.5 size-icon-sm shrink-0 text-muted-foreground" />
           )}
@@ -373,7 +373,7 @@ function ClueRow({
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="shrink-0 text-xs font-medium text-accent-coral hover:underline"
+            className="shrink-0 text-xs font-medium text-os-accent-ink hover:underline"
           >
             {open ? "Hide hint" : "Show hint"}
           </button>
@@ -384,19 +384,15 @@ function ClueRow({
         ) : clue.cost != null ? (
           <fetcher.Form method="post" action={submitAction} className="shrink-0">
             <input type="hidden" name="reveal" value={clue.id} />
-            <button
-              type="submit"
-              disabled={busy || !active}
-              className="text-xs font-medium text-accent-coral hover:underline disabled:opacity-50"
-            >
+            <Button type="submit" variant="ghost" size="sm" pending={busy} disabled={busy || !active}>
               {clue.cost > 0 ? `Reveal hint (−${clue.cost} pts)` : "Reveal hint"}
-            </button>
+            </Button>
           </fetcher.Form>
         ) : null}
       </div>
       {!clue.found && open && text && (
         <p className="mt-1 ml-5 flex items-start gap-1.5 text-muted-foreground">
-          <Lightbulb className="mt-0.5 size-icon-sm shrink-0 text-accent-coral" />
+          <Lightbulb className="mt-0.5 size-icon-sm shrink-0 text-os-accent-ink" />
           {text}
         </p>
       )}
@@ -472,7 +468,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
       {/* Hint policy — configurable per activity */}
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-popover p-4">
         <div className="flex items-center gap-2">
-          <Lightbulb className="size-icon text-accent-coral" />
+          <Lightbulb className="size-icon text-os-accent-ink" />
           <h3 className="text-sm font-semibold text-foreground">Hints</h3>
         </div>
         <p className="text-xs text-muted-foreground">

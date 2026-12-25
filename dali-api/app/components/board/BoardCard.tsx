@@ -13,6 +13,7 @@ export function BoardCard({
   isDragging,
   onOpen,
   testId,
+  hasControls,
   attention = false,
   children,
 }: {
@@ -22,6 +23,8 @@ export function BoardCard({
   isDragging: boolean;
   onOpen: () => void;
   testId?: string;
+  /** The card holds buttons of its own, so its body is a group and not one big button. */
+  hasControls?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -43,7 +46,7 @@ export function BoardCard({
       )}
     >
       <div
-        role="button"
+        role={hasControls ? "group" : "button"}
         tabIndex={0}
         onClick={onOpen}
         onKeyDown={(e) => {

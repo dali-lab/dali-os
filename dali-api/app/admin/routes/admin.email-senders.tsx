@@ -31,6 +31,7 @@ import {
 } from "~/email/lib/categories.server";
 import { EMAIL_PURPOSES, EMAIL_PURPOSE_KEYS } from "~/lib/email-identities";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 export const handle = adminHandle("senders");
 
@@ -232,7 +233,6 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher();
   const dialog = useDialog();
-  const { iconBtn } = useOsChrome();
   const state = senderState(s);
 
   const disable = async () => {
@@ -311,17 +311,13 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
           </a>
         )}
         {s.integrationId && (
-          <Tooltip content="Disable">
-            <button
-              type="button"
-              onClick={disable}
-              disabled={fetcher.state !== "idle"}
-              aria-label={`Disable ${s.label} sender`}
-              className={cn(iconBtn, "ml-1 disabled:opacity-50")}
-            >
-              <PowerOff className="size-icon" />
-            </button>
-          </Tooltip>
+          <IconButton
+            label={`Disable ${s.label} sender`}
+            icon={PowerOff}
+            className="ml-1"
+            onClick={disable}
+            disabled={fetcher.state !== "idle"}
+          />
         )}
       </div>
     </li>

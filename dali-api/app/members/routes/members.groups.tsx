@@ -6,7 +6,7 @@ import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { Pill } from "~/components/ui/Pill";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useMemo, useState } from "react";
-import { Link, redirect, useLoaderData, useFetcher } from "react-router";
+import { redirect, useLoaderData, useFetcher } from "react-router";
 import { MultiSelect, Tooltip } from "~/components/ui/floating";
 import type { Route } from "./+types/members.groups";
 import { prisma } from "~/lib/db.server";
@@ -33,7 +33,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
 import { GroupRoster, type MemberCardData } from "~/members/components/GroupRoster";
 import { Plus, Trash2, ChevronRight, ChevronDown, Archive, ArchiveRestore, ExternalLink } from "lucide-react";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
 import { PersonPicker } from "~/components/ui/PersonPicker";
@@ -45,6 +45,7 @@ import {
 } from "~/lib/group-kind";
 import { modalCardClass } from "~/components/os-chrome";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export const meta: Route.MetaFunction = () => [{ title: "Groups · Members · DALI OS" }];
 
@@ -658,15 +659,7 @@ function GroupCard({
               people={group.memberIds.flatMap((id) => membersById.get(id) ?? [])}
             />
             {isSystem && group.directoryHref && (
-              <Tooltip content="Open in People directory">
-                <Link
-                  to={group.directoryHref}
-                  aria-label="Open in People directory"
-                  className="text-muted-foreground hover:text-foreground p-1"
-                >
-                  <ExternalLink className="size-icon" />
-                </Link>
-              </Tooltip>
+              <IconLink label="Open in People directory" icon={ExternalLink} to={group.directoryHref} />
             )}
             {editable && (
               <>
@@ -706,13 +699,7 @@ function GroupCard({
                 >
                   <input type="hidden" name="intent" value="delete-group" />
                   <input type="hidden" name="groupId" value={group.id} />
-                  <button
-                    type="submit"
-                    aria-label="Delete group"
-                    className="text-muted-foreground hover:text-destructive p-1"
-                  >
-                    <Trash2 className="size-icon" />
-                  </button>
+                  <IconButton label="Delete group" icon={Trash2} tone="destructive" type="submit" />
                 </fetcher.Form>
               </>
             )}

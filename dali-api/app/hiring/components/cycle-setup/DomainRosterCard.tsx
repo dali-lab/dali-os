@@ -2,11 +2,12 @@ import { useState, type ReactNode } from "react";
 import { Form } from "react-router";
 import { Users, X } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { SetupCard } from "./SetupCard";
+import { IconButton } from "~/components/ui/IconButton";
 
 export type RosterPerson = {
   id: string;
@@ -104,16 +105,7 @@ export function DomainRosterCard({
             <span className="text-sm font-semibold text-foreground">{p.name}</span>
             <span className="flex items-center gap-3 text-sm">
               {p.detail}
-              <Tooltip content="Remove">
-                <button
-                  type="button"
-                  onClick={() => onRemove(p)}
-                  aria-label={`Remove ${p.name}`}
-                  className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <X className="size-icon" />
-                </button>
-              </Tooltip>
+              <IconButton label={`Remove ${p.name}`} icon={X} onClick={() => onRemove(p)} />
             </span>
           </div>
         ))}

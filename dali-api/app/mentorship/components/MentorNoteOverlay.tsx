@@ -44,8 +44,9 @@ export function MentorNoteOverlay({
         <IconButton
           label="Close notes"
           icon={X}
+          size="md"
           onClick={onClose}
-          className="absolute right-0 top-0 z-[1] p-1.5 rounded-full"
+          className="absolute right-0 top-0 z-[1]"
         />
         {data ? (
           <MentorNoteView data={data} variant="overlay" titleId={TITLE_ID} />

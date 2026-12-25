@@ -7,6 +7,7 @@ import type { ProjectFleet } from "~/lib/infra/dashboard.server";
 import type { ProjectRow, ProjectRowIcon } from "~/lib/infra/console-model";
 import { fmtUsd, Sparkline } from "./format";
 import { ManageProject, type ManageContext } from "./ManageProject";
+import { IconLink } from "~/components/ui/IconButton";
 
 const COLS =
   "grid grid-cols-[1.5rem_minmax(0,1fr)_auto_1.5rem] items-center gap-3 md:grid-cols-[1.5rem_minmax(0,1fr)_7rem_9rem_6.5rem_6rem_1.5rem] md:gap-4";
@@ -54,9 +55,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
         <span className="hidden md:contents">
           <Sparkline points={row.spark} />
         </span>
-        <Link to={`/projects/${row.projectId}/infrastructure`} aria-label={`Open ${row.name}`} className="text-os-muted hover:text-foreground">
-          <ChevronRight className="size-icon" aria-hidden />
-        </Link>
+        <IconLink label={`Open ${row.name}`} icon={ChevronRight} to={`/projects/${row.projectId}/infrastructure`} />
       </div>
       {open && fleet && (
         <div className="border-t border-border px-5 py-5">

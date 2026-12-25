@@ -20,6 +20,7 @@ import type { NoteFace } from "~/calendar/components/NoteFaces";
 import { Z } from "~/components/ui/z";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Post-hoc counterpart to the create modal's meeting-note fields: adds a notes
 // doc to a meeting that was created without one. The note config (which

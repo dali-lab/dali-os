@@ -309,7 +309,7 @@ export function FilterBar({
 
 function FilterChip({ column }: { column: FilterBarColumn }) {
   return (
-    <div className="flex h-[32px] items-center overflow-hidden rounded-lg border border-os-container-hi text-sm transition-colors touch:h-[42px]">
+    <div className="flex h-control items-center overflow-hidden rounded-lg border border-os-container-hi text-sm transition-colors touch:h-[42px]">
       <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-muted-foreground">
         {column.icon && <column.icon className="size-icon-sm" aria-hidden />}
         {column.label}

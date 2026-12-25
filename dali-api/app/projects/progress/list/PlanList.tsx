@@ -53,7 +53,7 @@ function DoneCell({ counts }: { counts: PlanCounts }) {
   if (counts.total === 0) return DASH;
   return (
     <span className="flex items-center gap-2 whitespace-nowrap">
-      <ProgressBar pct={(counts.done / counts.total) * 100} tone="success" className="w-16" />
+      <ProgressBar label="Tasks done" pct={(counts.done / counts.total) * 100} tone="success" className="w-16" />
       <span className="tabular-nums text-xs text-muted-foreground">
         {counts.done}/{counts.total}
       </span>
@@ -374,7 +374,7 @@ function PlanEpicRows({
               icon={epic.collapsed ? ChevronRight : ChevronDown}
               aria-expanded={!epic.collapsed}
               onClick={onToggle}
-              className="p-0.5"
+              className="h-5 w-5"
             />
             <TitleCell
               title={epic.title}

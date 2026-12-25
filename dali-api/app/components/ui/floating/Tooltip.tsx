@@ -217,7 +217,7 @@ export function InfoTip({
         type="button"
         aria-label={label}
         className={cn(
-          "inline-flex shrink-0 items-center justify-center align-middle text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none",
+          "inline-flex shrink-0 items-center justify-center rounded-md align-middle text-os-muted transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           TOUCH_HIT_AREA,
           className,
         )}

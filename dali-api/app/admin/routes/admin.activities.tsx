@@ -11,7 +11,7 @@ import { Pill, type Tone } from "~/admin/components/console-ui";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { Modal, ModalCancel } from "~/components/Modal";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isCore } from "~/lib/roles";
@@ -28,7 +28,8 @@ import {
   createActivity,
   listActivitiesForAdmin,
 } from "~/lib/activities.server";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export const handle = adminHandle("onboarding");
 
@@ -155,7 +156,7 @@ function NewActivityModal({
 export default function AdminActivities() {
   const { activities, terms } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>() as { error?: string } | undefined;
-  const { panel, sectionTitle, iconBtn } = useOsChrome();
+  const { panel, sectionTitle } = useOsChrome();
   const [creating, setCreating] = useState(false);
   useEffect(() => {
     if (actionData?.error) setCreating(true);
@@ -209,17 +210,9 @@ export default function AdminActivities() {
                   <Form method="post">
                     <input type="hidden" name="intent" value="clone" />
                     <input type="hidden" name="id" value={a.id} />
-                    <Tooltip content="Clone">
-                      <button type="submit" aria-label={`Clone ${a.name}`} className={iconBtn}>
-                        <Copy className="size-icon" />
-                      </button>
-                    </Tooltip>
+                    <IconButton label={`Clone ${a.name}`} icon={Copy} type="submit" />
                   </Form>
-                  <Tooltip content="Edit">
-                    <Link to={`/admin/onboarding/${a.id}`} aria-label={`Edit ${a.name}`} className={iconBtn}>
-                      <Pencil className="size-icon" />
-                    </Link>
-                  </Tooltip>
+                  <IconLink label={`Edit ${a.name}`} icon={Pencil} to={`/admin/onboarding/${a.id}`} />
                 </div>
               </li>
             ))}

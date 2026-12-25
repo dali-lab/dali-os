@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "~/lib/cn";
 import type { CalendarView } from "~/calendar/lib/types";
+import { IconButton } from "~/components/ui/IconButton";
 
 const WEEKDAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -88,22 +89,8 @@ export function MiniMonth({
       <div className="mb-1 flex items-center justify-between px-1">
         <span className="min-w-0 truncate text-sm font-semibold text-foreground">{monthLabel}</span>
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => step(-1)}
-            aria-label="Previous month"
-            className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ChevronLeft className="size-icon" />
-          </button>
-          <button
-            type="button"
-            onClick={() => step(1)}
-            aria-label="Next month"
-            className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <ChevronRight className="size-icon" />
-          </button>
+          <IconButton label="Previous month" icon={ChevronLeft} onClick={() => step(-1)} />
+          <IconButton label="Next month" icon={ChevronRight} onClick={() => step(1)} />
         </div>
       </div>
       <div ref={gridRef} className="grid grid-cols-7">

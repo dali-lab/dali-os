@@ -4,6 +4,7 @@ import { useFetcher } from "react-router";
 import { Shapes } from "lucide-react";
 import { Z } from "~/components/ui/z";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Post-hoc counterpart to the create modal's whiteboard toggle: adds a whiteboard
 // to a meeting that doesn't have one, posting the `add-meeting-whiteboard`

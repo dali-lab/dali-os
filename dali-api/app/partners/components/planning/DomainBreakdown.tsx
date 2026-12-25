@@ -26,7 +26,7 @@ export function DomainBreakdown({
     cn(
       PLANNING_GRID,
       "py-1.5 text-left text-sm transition-colors hover:bg-os-hover",
-      !counted && "opacity-45",
+      !counted && "[&_span]:text-os-muted",
     );
   return (
     <div className="bg-os-well py-1">

@@ -94,7 +94,7 @@ export function DescriptionField({ value, onChange, onImagesChange, onUploadingC
                   icon={X}
                   iconClassName="h-3 w-3"
                   onClick={() => commitImages(joinDescription(text, images.filter((_, j) => j !== i)))}
-                  className="absolute right-1 top-1 bg-card !p-0.5"
+                  className="absolute right-1 top-1 bg-card"
                 />
               )}
             </li>

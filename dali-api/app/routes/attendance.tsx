@@ -49,6 +49,7 @@ import {
   lockedLine,
   summaryLine,
 } from "~/components/meeting/attendance/attendance-copy";
+import { IconButton } from "~/components/ui/IconButton";
 
 export const UPCOMING_FOOTER = "Statuses show here once the meeting starts.";
 
@@ -231,7 +232,7 @@ function EventSection({
     <section className="flex flex-col gap-2" aria-label={title}>
       <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
         <CalendarClock className="size-icon-sm" aria-hidden /> {title}
-        <span className="tabular-nums text-muted-foreground/70">· {events.length}</span>
+        <span className="tabular-nums text-os-muted">· {events.length}</span>
       </h2>
       <ul className="flex flex-col gap-3">
         {events.map((event) => (
@@ -366,7 +367,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
             <p className="text-xs text-muted-foreground mt-1">{subtitle.join(" · ")}</p>
             {event.started || event.isPast ? (
               <div className="mt-2.5 flex flex-wrap items-center gap-3">
-                <ProgressBar pct={pct} className="w-full max-w-xs flex-1" />
+                <ProgressBar label="Checked in" pct={pct} className="w-full max-w-xs flex-1" />
                 <span className="text-xs tabular-nums text-muted-foreground" data-testid="attendance-card-summary">
                   <span className="text-foreground">
                     {summary.here} of {summary.denominator} here
@@ -406,14 +407,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
             <Menu
               align="right"
               trigger={
-                <button
-                  type="button"
-                  aria-label="Event options"
-                  disabled={cancelFetcher.state !== "idle"}
-                  className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                >
-                  <MoreHorizontal className="size-icon" />
-                </button>
+                <IconButton label="Event options" icon={MoreHorizontal} disabled={cancelFetcher.state !== "idle"} />
               }
             >
               <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => setEditing(true)}>

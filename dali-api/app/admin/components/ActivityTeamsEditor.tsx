@@ -11,7 +11,7 @@
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useMemo } from "react";
 import { Shuffle, Trash2, UserPlus, Users, X } from "lucide-react";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -29,6 +29,7 @@ import {
   type ActivityTeamView,
   type RosterMember,
 } from "~/lib/activities";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Teams the editor invents locally carry a `new:` id so saveActivityTeams can
 // tell them from rows that already exist (whose ids it must preserve).
@@ -57,7 +58,7 @@ export function ActivityTeamsEditor({
   nameByUserId: Record<string, string>;
 }) {
   const dialog = useDialog();
-  const { panel, sectionShell, sectionTitle, bodyText, fieldLabel, formClass, iconBtn } =
+  const { panel, sectionShell, sectionTitle, bodyText, fieldLabel, formClass } =
     useOsChrome();
 
   const assigned = useMemo(
@@ -230,16 +231,13 @@ export function ActivityTeamsEditor({
                     >
                       {team.memberIds.length}/{teamSize}
                     </span>
-                    <Tooltip content="Remove team">
-                      <button
-                        type="button"
-                        onClick={() => onTeamsChange(teams.filter((_, idx) => idx !== i))}
-                        aria-label={`Remove ${team.name || `team ${i + 1}`}`}
-                        className={cn(iconBtn, "hover:text-destructive")}
-                      >
-                        <Trash2 className="size-icon" />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      label={`Remove ${team.name || `team ${i + 1}`}`}
+                      tooltip="Remove team"
+                      icon={Trash2}
+                      tone="destructive"
+                      onClick={() => onTeamsChange(teams.filter((_, idx) => idx !== i))}
+                    />
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {team.memberIds.map((id) => (

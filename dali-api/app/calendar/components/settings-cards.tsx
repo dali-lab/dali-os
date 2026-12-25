@@ -5,7 +5,6 @@ import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
-import { Tooltip } from "~/components/ui/floating";
 import {
   defaultWorkingHours,
   DEFAULT_WORK_START_MIN,
@@ -16,6 +15,7 @@ import { DAY_LABELS } from "~/calendar/lib/event-block";
 import type { CalendarLinkDTO, WhDay } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 /* ------------------------------------------------------------------ */
 /* SectionHeader                                                       */
@@ -154,7 +154,7 @@ export function WorkingHoursCard({
    *  add context here rather than stacking a second heading above it. */
   hint?: string;
 }) {
-  const { card, cardPad, iconBtn } = useOsChrome();
+  const { card, cardPad } = useOsChrome();
   const { confirm } = useDialog();
   const resetFetcher = useFetcher();
   const toggleFetcher = useFetcher();
@@ -246,16 +246,7 @@ export function WorkingHoursCard({
                   void reset();
                 }}
               >
-                <Tooltip content="Reset working hours to defaults">
-                  <button
-                    type="submit"
-                    aria-label="Reset working hours to defaults"
-                    disabled={toggleBusy}
-                    className={iconBtn}
-                  >
-                    <RotateCcw className="size-icon-sm" />
-                  </button>
-                </Tooltip>
+                <IconButton label="Reset working hours to defaults" icon={RotateCcw} type="submit" disabled={toggleBusy} />
               </resetFetcher.Form>
             </>
           )}
@@ -425,16 +416,14 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
                   (un-checking clears the day), so the delete button only
                   appears when there are multiple segments to pick from. */}
               {segments.length > 1 && (
-                <Tooltip content="Remove segment">
-                  <button
-                    type="button"
-                    onClick={() => removeSegment(idx)}
-                    aria-label={`Remove ${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1}`}
-                    className="p-1 mr-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors"
-                  >
-                    <X className="size-icon-sm" />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={`Remove ${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1}`}
+                  tooltip="Remove segment"
+                  icon={X}
+                  tone="destructive"
+                  className="mr-2"
+                  onClick={() => removeSegment(idx)}
+                />
               )}
             </div>
           ))}

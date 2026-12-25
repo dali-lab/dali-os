@@ -4,6 +4,7 @@ import { modalCardClass } from "~/components/os-chrome";
 import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
 import { Pill } from "~/components/ui/Pill";
 import type { DomainAppReview, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function ReviewModal({ review, rubricCriteria, onClose }: {
   review: DomainAppReview;
@@ -56,14 +57,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted-foreground/70 hover:text-foreground rounded-md p-1 hover:bg-muted"
-            aria-label="Close"
-          >
-            <X className="size-icon-lg" aria-hidden />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         <div className="pt-5 space-y-5">

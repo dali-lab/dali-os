@@ -9,6 +9,7 @@ import { DialogContext, DISCARD_CHANGES } from "~/components/ui/dialog-context";
 import { FLOATING_LAYER_SELECTOR, isInFloatingLayer } from "~/components/ui/floating/outside";
 import { useTypedWork } from "~/components/ui/typed-work";
 import { PageRowControlsBoundary } from "~/components/os-page";
+import { IconButton } from "~/components/ui/IconButton";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -307,11 +308,7 @@ export const MODAL_TITLE_CLASS = "font-os text-lg font-bold leading-6 text-foreg
 /** The dialog's X, asking first when typed work would go. For a header of its own. */
 export function ModalClose({ onClose, label = "Close" }: { onClose: () => void; label?: string }) {
   const guard = useCloseGuard();
-  return (
-    <button type="button" onClick={() => guard(onClose)} aria-label={label} className="os-icon-btn">
-      <X className="size-icon-lg" aria-hidden />
-    </button>
-  );
+  return <IconButton label={label} icon={X} size="md" onClick={() => guard(onClose)} />;
 }
 
 export interface ModalHeaderProps {

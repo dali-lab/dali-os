@@ -17,6 +17,7 @@ import { Modal } from "~/components/Modal";
 import { Z } from "~/components/ui/z";
 import { isPreviewable, kindLabel } from "./browser-items";
 import { itemIcon } from "./item-icons";
+import { IconButton } from "~/components/ui/IconButton";
 
 type Signed = { state: "loading" } | { state: "failed" } | { state: "ready"; url: string; kind: "image" | "pdf" };
 
@@ -69,14 +70,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
                 <FolderOpen className="size-icon-sm" /> Open
               </a>
             )}
-            <button
-              type="button"
-              aria-label="Close preview"
-              onClick={onClose}
-              className="rounded-md p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-            >
-              <X className="size-icon" />
-            </button>
+            <IconButton label="Close preview" icon={X} onClick={onClose} />
           </div>
         </div>
         <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto bg-muted/30 p-4">

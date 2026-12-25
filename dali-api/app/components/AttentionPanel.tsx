@@ -23,8 +23,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
 import { Drawer } from "~/components/ui/Drawer";
-import { IconButton } from "~/components/ui/IconButton";
-import { Tooltip } from "~/components/ui/floating";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { Tabs } from "~/components/ui/Tabs";
 import { RsvpButtons, notifyTasksChanged } from "~/components/RsvpButtons";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -719,19 +718,15 @@ function CornerLink({
   onBeforeOpen?: () => void;
 }) {
   return (
-    <Tooltip content={label} placement="bottom">
-      <a
-        href={href}
-        aria-label={label}
-        onClick={(e) => {
+    <IconLink
+      label={label}
+      icon={ExternalLink}
+      href={href}
+      onClick={(e) => {
           onBeforeOpen?.();
           openTarget(e, href, label, onOpen);
         }}
-        className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
-      >
-        <ExternalLink className="size-icon" aria-hidden />
-      </a>
-    </Tooltip>
+    />
   );
 }
 
