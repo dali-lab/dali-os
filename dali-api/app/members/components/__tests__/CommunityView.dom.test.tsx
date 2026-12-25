@@ -491,6 +491,29 @@ describe("events tab", () => {
     expect(button("Cancel event")).toBeDefined();
   });
 
+  it("lets someone who is going withdraw from the list, and spins only while saving", async () => {
+    let finish!: () => void;
+    const sent: unknown[] = [];
+    await mount(
+      { events: [event("ev1", { viewerGoing: true })] },
+      {
+        action: (async ({ request }: { request: Request }) => {
+          sent.push(Object.fromEntries(await request.formData()));
+          await new Promise<void>((resolve) => { finish = resolve; });
+          return { ok: true };
+        }) as never,
+      },
+    );
+    await click(tab("Events"));
+    const going = button("Going") as HTMLButtonElement;
+    expect(going.disabled).toBe(false);
+    await act(async () => going.click());
+    await vi.waitFor(() => expect(sent).toEqual([{ intent: "rsvp", eventId: "ev1", going: "false" }]));
+    expect((button("RSVP") as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => finish());
+    await vi.waitFor(() => expect((button("Going") as HTMLButtonElement).disabled).toBe(false));
+  });
+
   it("offers Going to someone who has not RSVPed, and no manage buttons", async () => {
     await mount({}, { entry: "/community?event=ev1" });
     expect(button("Going")).toBeDefined();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { CalendarSidebar, BookingLinksSection } from "~/calendar/components/CalendarSidebar";
 import { DEFAULT_LAYER_VISIBILITY } from "~/calendar/lib/layers";
 import type { LoaderData } from "~/calendar/lib/types";
@@ -75,7 +75,7 @@ describe("CalendarSidebar", () => {
     bookingLinks: links,
   } as unknown as LoaderData;
 
-  const sidebar = (logged: boolean) => (
+  const sidebar = (logged: boolean, myRoles: ComponentProps<typeof CalendarSidebar>["myRoles"] = []) => (
     <CalendarSidebar
       data={data}
       focusDate={new Date("2026-12-01T12:00:00Z")}
@@ -85,7 +85,7 @@ describe("CalendarSidebar", () => {
       layers={{ ...DEFAULT_LAYER_VISIBILITY, logged }}
       view="week"
       onChangeView={() => {}}
-      myRoles={[]}
+      myRoles={myRoles}
       roleColors={{}}
       roleHours={{}}
       hoursScope="week"
@@ -124,5 +124,13 @@ describe("CalendarSidebar", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
     expect(document.body.querySelector("[role='dialog']")).toBeNull();
+  });
+
+  it("opens a role's colors on a raised surface over the rows below", async () => {
+    await mountPage(sidebar(true, [{ assignmentType: "Custom", roleRefId: "r1", label: "Barista" }] as never));
+    await act(async () => {
+      document.body.querySelector<HTMLElement>("button[aria-label='Change colour for Barista']")!.click();
+    });
+    expect(document.body.querySelector("button[aria-label='#7fb3e0']")!.parentElement!.classList).toContain("os-surface");
   });
 });

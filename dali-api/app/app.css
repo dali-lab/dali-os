@@ -2066,6 +2066,12 @@ html.dark .guest-day--picked {
   .os-table > tbody > tr:hover {
     background-color: var(--color-os-hover);
   }
+  .os-table .sticky {
+    background-color: var(--color-card);
+  }
+  .os-table > tbody > tr:hover > .sticky {
+    background-image: linear-gradient(var(--color-os-hover), var(--color-os-hover));
+  }
   .os-table > tbody > tr[data-selected="true"] {
     background-color: color-mix(in srgb, var(--os-accent-ink) 10%, transparent);
   }

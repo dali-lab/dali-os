@@ -68,6 +68,12 @@ describe("MeetWith", () => {
     expect(rows()).toEqual(["Core1 member", "Ada Lovelace", "Grace Hopper"]);
   });
 
+  it("lists matches on a raised surface, so they don't print over the calendar list", async () => {
+    await mount();
+    await type("ada");
+    expect(container.querySelector("button")!.parentElement!.classList).toContain("os-surface");
+  });
+
   it("picking a group reports it and clears the box", async () => {
     await mount();
     await type("26f");

@@ -22,7 +22,7 @@ export function MentorshipGridEmpty({
   if (hasMentors) {
     return (
       <NoResults title="No pairs match" onClear={onClear}>
-        {`No mentors or mentees match "${query.trim()}".`}
+        {query.trim() && `No mentors or mentees match "${query.trim()}".`}
       </NoResults>
     );
   }

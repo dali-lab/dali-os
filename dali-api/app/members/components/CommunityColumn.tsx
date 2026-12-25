@@ -228,8 +228,8 @@ function RsvpButton({ event }: { event: CommunityEvent }) {
       <input type="hidden" name="intent" value="rsvp" />
       <input type="hidden" name="eventId" value={event.id} />
       <input type="hidden" name="going" value={String(!going)} />
-      <Button pending={going} type="submit" variant={going ? "secondary" : "primary"}>
-        RSVP
+      <Button pending={fetcher.state !== "idle"} type="submit" variant={going ? "secondary" : "primary"}>
+        {going ? "Going" : "RSVP"}
       </Button>
     </fetcher.Form>
   );
