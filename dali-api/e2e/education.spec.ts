@@ -15,7 +15,7 @@ test.describe('education catalog', () => {
     page,
     loginAs,
   }) => {
-    await loginAs({ daliEmail: 'jordan.taylor@dali.dartmouth.edu' });
+    await loginAs({ daliEmail: 'priya.raman@dali.dartmouth.edu' });
     await page.goto('/education');
     await expect(page.getByRole('heading', { name: 'Education' })).toBeVisible();
 
@@ -46,9 +46,10 @@ test.describe('education catalog', () => {
     await page.goto(`/education/manage/${WORKSHOP_ID}?tab=roster`);
     await expect(page).toHaveURL(new RegExp(`/education/${WORKSHOP_ID}\\?`));
     const tabs = page.getByRole('navigation', { name: 'Course' });
-    for (const tab of ['Overview', 'Sessions', 'Discussions', 'People', 'Curriculum', 'Applications', 'Wrap up', 'Settings']) {
+    for (const tab of ['Overview', 'Sessions', 'Discussions', 'People', 'Curriculum', 'Applications', 'Wrap up']) {
       await expect(tabs.getByRole('link', { name: tab })).toBeVisible();
     }
+    await expect(page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Settings' })).toBeVisible();
 
     await page.goto(`/education/${WORKSHOP_ID}?as=student`);
     await expect(tabs.getByRole('link', { name: 'People' })).toBeVisible();
