@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { TermFilter } from "../TermFilter";
 import type { TermOption } from "~/lib/terms.shared";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -119,5 +120,52 @@ describe("TermFilter", () => {
     expect(params().has("domain")).toBe(false);
     expect(params().has("termId")).toBe(false);
     expect(params().get("q")).toBe("ada");
+  });
+
+  describe("next to a search that is still on its way to the URL", () => {
+    let search: (next: string) => void;
+
+    async function mountWithSearch() {
+      let release = () => {};
+      const loaded = new Promise<void>((resolve) => { release = resolve; });
+      let first = true;
+      const Page = () => {
+        search = useSearchParamState("q")[1];
+        return createElement(TermFilter, { terms: TERMS, selected: "t-26f", replace: true });
+      };
+      await mount();
+      act(() => root.unmount());
+      router = createMemoryRouter([
+        {
+          path: "/",
+          Component: Page,
+          HydrateFallback: () => null,
+          loader: async () => {
+            if (!first) await loaded;
+            first = false;
+            return null;
+          },
+        },
+      ]);
+      root = createRoot(container);
+      await act(async () => root.render(createElement(RouterProvider, { router })));
+      return () => act(async () => release());
+    }
+
+    it("keeps the search when the term changes while it loads", async () => {
+      const finishLoading = await mountWithSearch();
+      await act(async () => search("maya"));
+      await pick("27W");
+      await finishLoading();
+      expect(Object.fromEntries(params())).toEqual({ q: "maya", term: "t-27w" });
+    });
+
+    it("keeps the term when the search is written while it loads", async () => {
+      const finishLoading = await mountWithSearch();
+      await pick("27W");
+      await act(async () => search("maya"));
+      await finishLoading();
+      expect(Object.fromEntries(params())).toEqual({ q: "maya", term: "t-27w" });
+    });
   });
 });

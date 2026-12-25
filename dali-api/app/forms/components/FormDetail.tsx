@@ -488,7 +488,7 @@ export function FormDetail() {
       </PageBarPortal>
       <PageBarMenuItems
         items={[
-          { group: "contents", key: "settings", label: "Settings", icon: Settings, to: "?view=settings" },
+          { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setSearchParams({ view: "settings" }) },
           fillUrl && !managing && { group: "contents", key: "qr", label: "QR code", icon: QrCode, onSelect: () => setQrOpen(true) },
           hasDraft && { group: "end", key: "discard-draft", label: "Discard draft", icon: Undo2, destructive: true, safety: "asks", onSelect: () => void discardDraft() },
           form.published && !managing && { group: "end", key: "unpublish", label: "Unpublish", icon: Unlink, destructive: true, safety: "asks", onSelect: () => void publishToggle.toggle() },

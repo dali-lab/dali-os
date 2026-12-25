@@ -24,20 +24,26 @@ const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)
 const byText = (selector: string, text: string) =>
   [...document.querySelectorAll<HTMLElement>(selector)].find((e) => e.textContent?.trim() === text);
 let view: ReturnType<typeof renderDom>;
+let router: ReturnType<typeof createMemoryRouter>;
 
-async function mount(Page: () => React.ReactElement | null, data: () => object) {
+async function mount(
+  Page: () => React.ReactElement | null,
+  data: () => object,
+  { path = "/", respond = () => ({ ok: true }) }: { path?: string; respond?: () => unknown } = {},
+) {
   const posts: Record<string, string>[] = [];
-  const router = createMemoryRouter([
+  router = createMemoryRouter([
+    { path: "/elsewhere", Component: () => <p>Another page</p> },
     {
-      path: "/",
+      path,
       Component: Page,
       loader: data,
       action: async ({ request }) => {
         posts.push(Object.fromEntries(await request.formData()) as Record<string, string>);
-        return { ok: true };
+        return respond();
       },
     },
-  ]);
+  ], { initialEntries: [path] });
   view = renderDom(
     <ToastProvider>
       <DialogProvider>
@@ -106,30 +112,70 @@ describe("a referral", () => {
       status: "New",
       createdAt: "2026-11-01T00:00:00Z",
       reachedOutAt,
-      reachedOutBy: null,
+      reachedOutBy: reachedOutAt ? { id: "alex", firstName: "Alex", lastName: "Kim" } : null,
       coreNotes: null,
       partnerApplicationId: null,
       referredBy: { firstName: "Grace", lastName: "Hopper", daliEmail: null },
     },
     applications: [],
   });
+  const path = "/core/partners/referrals/r1";
+  const takeBack = async () => {
+    await openMenu();
+    click(byText('[role="menuitem"]', "Mark as not reached out")!);
+    await settle();
+  };
 
   it("has its next step by the name until it is done", async () => {
-    const posts = await mount(Referral as never, data(null));
+    const posts = await mount(Referral as never, data(null), { path });
     expect(document.querySelector('button[aria-label="More actions"]')).toBeNull();
     click(byText("header button", "Mark as reached out")!);
     await settle();
     expect(posts).toEqual([{ intent: "toggle-reached-out", reached: "1" }]);
   });
 
-  it("takes it back from the menu and offers Undo", async () => {
-    const posts = await mount(Referral as never, data("2026-11-02T00:00:00Z"));
+  it("takes it back from the menu, and Undo sends the original date and person", async () => {
+    const posts = await mount(Referral as never, data("2026-11-02T00:00:00Z"), { path });
     expect(byText("button", "Mark as reached out")).toBeUndefined();
-    expect(await openMenu()).toEqual(["Mark as not reached out"]);
-    click(byText('[role="menuitem"]', "Mark as not reached out")!);
-    await settle();
+    await takeBack();
+    expect(document.body.textContent).toContain("Marked as not reached out");
     click(byText("button", "Undo")!);
     await settle();
-    expect(posts.map((p) => p.reached)).toEqual(["0", "1"]);
+    expect(posts).toEqual([
+      { intent: "toggle-reached-out", reached: "0" },
+      { intent: "restore-reached-out", reachedOutAt: "2026-11-02T00:00:00Z", reachedOutByUserId: "alex" },
+    ]);
+  });
+
+  it("undoes on the referral after leaving its page", async () => {
+    const posts = await mount(Referral as never, data("2026-11-02T00:00:00Z"), { path });
+    await takeBack();
+    await act(() => router.navigate("/elsewhere"));
+    click(byText("button", "Undo")!);
+    await settle();
+    expect(posts.at(-1)).toMatchObject({ intent: "restore-reached-out" });
+    expect(router.state.errors).toBeNull();
+    expect(document.body.textContent).toContain("Another page");
+  });
+
+  it("says why when taking it back is refused", async () => {
+    await mount(Referral as never, data("2026-11-02T00:00:00Z"), {
+      path,
+      respond: () => Response.json({ error: "Forbidden" }, { status: 403 }),
+    });
+    await takeBack();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Forbidden");
+    expect(document.body.textContent).not.toContain("Marked as not reached out");
+    expect(byText("button", "Undo")).toBeUndefined();
+  });
+
+  it("says why when marking it is refused", async () => {
+    await mount(Referral as never, data(null), {
+      path,
+      respond: () => Response.json({ error: "Forbidden" }, { status: 403 }),
+    });
+    click(byText("header button", "Mark as reached out")!);
+    await settle();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Forbidden");
   });
 });
