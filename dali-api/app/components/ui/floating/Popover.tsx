@@ -32,6 +32,8 @@ import { usePanelClass } from "./os-styles";
 // `children` may be a render-prop receiving `close()` so the panel content can
 // dismiss itself after an action (e.g. picking an emoji).
 
+const FIELD_PICKER_SELECTOR = "[data-field-popover], [data-calendar-popover]";
+
 export function Popover({
   trigger,
   children,
@@ -70,7 +72,9 @@ export function Popover({
   });
 
   const click = useClick(context);
-  const dismiss = useDismiss(context);
+  const dismiss = useDismiss(context, {
+    outsidePress: (e) => !(e.target as Element | null)?.closest?.(FIELD_PICKER_SELECTOR),
+  });
   const role = useRole(context, { role: "dialog" });
   const { getReferenceProps, getFloatingProps } = useInteractions([click, dismiss, role]);
 

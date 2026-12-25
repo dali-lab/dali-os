@@ -75,10 +75,10 @@ const click = (el: Element | null | undefined) => {
 };
 const byText = (selector: string, text: string) =>
   [...document.body.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent?.trim().includes(text));
-const openMenu = () => click(container!.querySelector("button[aria-haspopup='menu']"));
+const openMenu = () => click(container!.querySelector("button[aria-haspopup='dialog']"));
 const openQuestion = async (label: string) => {
   await openMenu();
-  await click(byText("[role='menuitem']", label));
+  await click(byText("[data-column]", label));
 };
 const type = (input: Element | null | undefined, value: string) =>
   act(async () => {
@@ -87,7 +87,7 @@ const type = (input: Element | null | undefined, value: string) =>
     input!.dispatchEvent(new Event("input", { bubbles: true }));
   });
 const field = (label: string) =>
-  [...container!.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.querySelector("input");
+  [...document.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.querySelector("input");
 
 const BASE = "/forms/edit/f1?view=results&version=2";
 
@@ -116,9 +116,9 @@ describe("ResultsFilterBar", () => {
 
   it("lists the filterable questions prefixed with their number, with no badge and the count line", async () => {
     await mount(BASE, { count: "49 responses" });
-    expect(container!.querySelector("button[aria-haspopup='menu']")!.textContent).toBe("Filter");
+    expect(container!.querySelector("button[aria-haspopup='dialog']")!.textContent).toBe("Filter");
     await openMenu();
-    const items = [...document.querySelectorAll("[role='menuitem']")].map((i) => i.textContent);
+    const items = [...document.querySelectorAll("[data-column]")].map((i) => i.textContent);
     expect(items).toEqual(["Q1Role", "Q2Bio", "Q3Age", "Q4Start date"]);
     expect(container!.textContent).toContain("49 responses");
   });
@@ -132,14 +132,14 @@ describe("ResultsFilterBar", () => {
     expect(params().get("page")).toBeNull();
     expect(params().get("version")).toBe("2");
     expect(container!.querySelector("button[aria-label='Role: Developer, Designer. Edit']")).not.toBeNull();
-    expect(container!.querySelector("button[aria-haspopup='menu']")!.textContent).toContain("2");
+    expect(container!.querySelector("button[aria-haspopup='dialog']")!.textContent).toContain("2");
   });
 
   it("goes back from a question to the list", async () => {
     await mount(BASE);
     await openQuestion("Role");
     await click(byText("button", "Filters /"));
-    expect(document.querySelector("[role='menu']")).not.toBeNull();
+    expect(document.querySelector("[data-column]")).not.toBeNull();
   });
 
   it("writes a contains filter after a pause", async () => {

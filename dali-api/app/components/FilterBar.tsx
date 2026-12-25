@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Z } from "~/components/ui/z";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ListFilter, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { MultiSelectList, Popover, type MultiSelectOption, type SelectOption } from "~/components/ui/floating";
-import { isInFloatingLayer } from "~/components/ui/floating/outside";
-import { OS_PANEL_CLASS, OS_MENU_ITEM_CLASS, OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { OS_PANEL_CLASS, OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { cn } from "~/lib/cn";
 
@@ -142,31 +140,88 @@ export function filterCountText(shown: number, total: number, [one, many]: reado
   return `${number} ${total === 1 ? one : many}`;
 }
 
-function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !isInFloatingLayer(e.target)) {
-        onClose();
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose, ref]);
-}
+const PANEL_CLASS = cn(OS_PANEL_CLASS, "flex max-w-[22rem] flex-col");
+const FOCUSABLE = "button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
 
-const MENU_CLASS = cn(
-  "absolute left-0 top-full mt-1.5 origin-top-left motion-safe:animate-area-menu",
-  Z.popover,
-  OS_SURFACE_CLASS,
-);
+/** Two steps in one panel: which column, then its picker. */
+function FilterPanel({ columns }: { columns: FilterBarColumn[] }) {
+  const [stageKey, setStageKey] = useState<string | null>(null);
+  const cameFrom = useRef<string | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const stage = columns.find((c) => c.key === stageKey) ?? null;
+
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    if (stageKey) {
+      if (!el.contains(document.activeElement)) el.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    } else if (!cameFrom.current) {
+      el.querySelector<HTMLElement>("[data-column]")?.focus({ preventScroll: true });
+    } else {
+      [...el.querySelectorAll<HTMLElement>("[data-column]")].find((row) => row.dataset.column === cameFrom.current)?.focus();
+    }
+    cameFrom.current = stageKey;
+  }, [stageKey]);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const rows = [...(body.current?.querySelectorAll<HTMLElement>("[data-column]") ?? [])];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const next =
+      e.key === "ArrowDown"
+        ? (at + 1) % rows.length
+        : e.key === "ArrowUp"
+          ? (Math.max(at, 0) - 1 + rows.length) % rows.length
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? rows.length - 1
+              : null;
+    if (next === null) return;
+    e.preventDefault();
+    rows[next].focus();
+  };
+
+  if (!stage) {
+    return (
+      <div ref={body} role="group" aria-label="Filter by" onKeyDown={onKeyDown} className="w-52">
+        <p className="px-2.5 pb-1 pt-1 text-xs font-semibold text-os-muted">Filter by</p>
+        {columns.map((col) => (
+          <button
+            key={col.key}
+            type="button"
+            data-column={col.key}
+            onClick={() => setStageKey(col.key)}
+            className={cn(OS_MENU_ITEM_CLASS, "text-foreground hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none")}
+          >
+            {col.icon && <col.icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />}
+            {col.prefix && <span className="shrink-0 text-xs text-os-muted">{col.prefix}</span>}
+            <span className="truncate">{col.label}</span>
+            <span className="ml-auto flex items-center gap-1.5">
+              {!col.scope && col.count > 0 && <span className="text-xs font-semibold text-foreground">{col.count}</span>}
+              <ChevronRight className="size-icon-sm text-os-muted" aria-hidden />
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="w-60">
+      <div className="flex items-center justify-between px-1.5 pb-1 pt-1">
+        <span className="text-xs font-semibold text-os-muted">
+          <button type="button" onClick={() => setStageKey(null)} className="mr-1 text-muted-foreground hover:text-foreground">
+            Filters /
+          </button>
+          {stage.label}
+        </span>
+        {stage.count > 0 && (
+          <span className="text-xs font-semibold text-foreground">{stage.status ?? `${stage.count} selected`}</span>
+        )}
+      </div>
+      <div ref={body}>{stage.renderPicker({ autoFocus: true })}</div>
+    </div>
+  );
+}
 
 /** The row above a list: search, Filter and what it applies, then the count and `end`. */
 export function FilterBar({
@@ -188,18 +243,8 @@ export function FilterBar({
   /** After the count: a list or board switch, exports, the page's action when it has no tabs. */
   end?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const [stageKey, setStageKey] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => {
-    setOpen(false);
-    setStageKey(null);
-  }, []);
-  useDismiss(ref, open, close);
-
-  const stage = columns.find((c) => c.key === stageKey) ?? null;
   const active = columns.filter((c) => c.count > 0);
-  const activeCount = active.reduce((n, c) => n + c.count, 0);
+  const activeCount = active.reduce((n, c) => (c.scope ? n : n + c.count), 0);
   const clearable = active.some((c) => !c.scope) || !!search?.value;
   const clear = () => {
     if (onClearAll) onClearAll();
@@ -216,73 +261,27 @@ export function FilterBar({
           onChange={(e) => search.onChange(e.target.value)}
           placeholder={search.placeholder}
           aria-label={search.label ?? search.placeholder}
-          containerClassName="min-w-[160px] flex-1 sm:w-[280px] sm:flex-none"
+          containerClassName="min-w-[160px] max-w-full flex-1 sm:shrink sm:grow-0 sm:basis-[280px]"
         />
       )}
       {columns.length > 0 && (
-      <div ref={ref} className="relative">
-        <Button
-          variant="secondary"
-          onClick={() => (open ? close() : setOpen(true))}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          className={open ? "bg-os-btn-hover" : undefined}
-        >
-          <ListFilter className="size-icon" aria-hidden />
-          Filter
-          {activeCount > 0 && (
-            <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-bold text-foreground">
-              {activeCount}
-            </span>
-          )}
-        </Button>
-        {open && !stage && (
-          <div role="menu" className={cn(MENU_CLASS, "w-56 p-1.5")}>
-            <p className="px-2.5 pb-1 pt-1 text-xs font-semibold text-os-muted">Filter by</p>
-            {columns.map((col) => (
-              <button
-                key={col.key}
-                type="button"
-                role="menuitem"
-                onClick={() => setStageKey(col.key)}
-                className={cn(OS_MENU_ITEM_CLASS, "text-foreground hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none")}
-              >
-                {col.icon && <col.icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />}
-                {col.prefix && <span className="shrink-0 text-xs text-os-muted">{col.prefix}</span>}
-                <span className="truncate">{col.label}</span>
-                <span className="ml-auto flex items-center gap-1.5">
-                  {col.count > 0 && <span className="text-xs font-semibold text-foreground">{col.count}</span>}
-                  <ChevronRight className="size-icon-sm text-os-muted" aria-hidden />
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-        {open && stage && (
-          <div className={cn(MENU_CLASS, "w-64")}>
-            <div className="flex items-center justify-between px-3 pb-1 pt-2.5">
-              <span className="text-xs font-semibold text-os-muted">
-                <button
-                  type="button"
-                  onClick={() => setStageKey(null)}
-                  className="mr-1 text-muted-foreground hover:text-foreground"
-                >
-                  Filters /
-                </button>
-                {stage.label}
-              </span>
-              {stage.count > 0 && (
-                <span className="text-xs font-semibold text-foreground">
-                  {stage.status ?? `${stage.count} selected`}
+        <Popover
+          ariaLabel="Filter"
+          panelClassName={PANEL_CLASS}
+          trigger={(open) => (
+            <Button variant="secondary" className={open ? "bg-os-btn-hover" : undefined}>
+              <ListFilter className="size-icon" aria-hidden />
+              Filter
+              {activeCount > 0 && (
+                <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-bold text-foreground">
+                  {activeCount}
                 </span>
               )}
-            </div>
-            <div className="max-h-72 overflow-y-auto px-1.5 pb-1.5">
-              {stage.renderPicker({ autoFocus: true })}
-            </div>
-          </div>
-        )}
-      </div>
+            </Button>
+          )}
+        >
+          <FilterPanel columns={columns} />
+        </Popover>
       )}
 
       {active.map((col) => (
@@ -310,13 +309,13 @@ export function FilterBar({
 
 function FilterChip({ column }: { column: FilterBarColumn }) {
   return (
-    <div className="flex h-8 items-center overflow-hidden rounded-lg border border-os-container-hi text-sm transition-colors touch:h-[42px]">
+    <div className="flex h-[32px] items-center overflow-hidden rounded-lg border border-os-container-hi text-sm transition-colors touch:h-[42px]">
       <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-muted-foreground">
         {column.icon && <column.icon className="size-icon-sm" aria-hidden />}
         {column.label}
       </span>
       <Popover
-        panelClassName={cn(OS_PANEL_CLASS, "flex w-64 max-w-[22rem] flex-col pt-0")}
+        panelClassName={cn(PANEL_CLASS, "w-64 pt-0")}
         trigger={(open) => (
           <button
             type="button"
@@ -333,14 +332,16 @@ function FilterChip({ column }: { column: FilterBarColumn }) {
       >
         {column.renderPicker({ autoFocus: false })}
       </Popover>
-      <button
-        type="button"
-        onClick={column.onClear}
-        aria-label={`Remove ${column.label} filter`}
-        className="flex h-full w-7 items-center justify-center border-l border-border touch:w-[40px] text-os-muted transition-colors hover:bg-os-hover hover:text-foreground focus-visible:bg-os-hover focus-visible:outline-none"
-      >
-        <X className="size-icon-sm" />
-      </button>
+      {!column.scope && (
+        <button
+          type="button"
+          onClick={column.onClear}
+          aria-label={`Remove ${column.label} filter`}
+          className="flex h-full w-7 items-center justify-center border-l border-border touch:w-[40px] text-os-muted transition-colors hover:bg-os-hover hover:text-foreground focus-visible:bg-os-hover focus-visible:outline-none"
+        >
+          <X className="size-icon-sm" aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

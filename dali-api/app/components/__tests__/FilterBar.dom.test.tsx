@@ -2,11 +2,13 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Modal } from "../Modal";
 import { FilterBar, choiceFilter, dateRangeFilter, filterCountText, listFilter } from "../FilterBar";
 
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
@@ -57,7 +59,7 @@ function Page({ initial }: { initial: Partial<State> }) {
 }
 const mount = (initial: Partial<State> = {}) => act(() => root.render(<Page initial={initial} />));
 const button = (name: string) =>
-  [...document.querySelectorAll("button, [role=option], [role=menuitem]")].find(
+  [...document.querySelectorAll("[role=option]"), ...document.querySelectorAll("button")].find(
     (b) => b.getAttribute("aria-label") === name || b.textContent === name,
   ) as HTMLElement | undefined;
 const click = (name: string) => act(() => button(name)!.click());
@@ -115,10 +117,74 @@ describe("FilterBar", () => {
   });
 });
 
-describe("dateRangeFilter", () => {
-  beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }));
-  afterEach(() => vi.unstubAllGlobals());
+describe("the Filter panel from the keyboard", () => {
+  const press = async (key: string) => {
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    await settle();
+  };
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+  const focused = () => document.activeElement?.textContent;
+  const open = async () => {
+    act(() => button("Filter")!.focus());
+    click("Filter");
+    await settle();
+  };
 
+  it("moves through the columns, into one, back to its row, and out to the button", async () => {
+    mount();
+    await open();
+    expect(focused()).toBe("Status");
+    await press("ArrowDown");
+    expect(focused()).toBe("Domain");
+    await press("End");
+    expect(focused()).toBe("Term");
+    await press("ArrowDown");
+    expect(focused()).toBe("Status");
+    await press("ArrowUp");
+    await press("ArrowUp");
+    click("Domain");
+    await settle();
+    expect(document.activeElement?.getAttribute("role")).toBe("combobox");
+    click("Filters /");
+    await settle();
+    expect(focused()).toBe("Domain");
+    await press("Escape");
+    expect(document.querySelector("[data-column]")).toBeNull();
+    expect(focused()).toBe("Filter");
+  });
+
+  it("closes on a press outside inside a dialog, and Escape leaves the dialog open", async () => {
+    const onClose = vi.fn();
+    act(() =>
+      root.render(
+        <Modal open onClose={onClose} labelledBy="t">
+          <h2 id="t">Trash</h2>
+          <Page initial={{}} />
+        </Modal>,
+      ),
+    );
+    await settle();
+    await open();
+    await press("Escape");
+    expect(document.querySelector("[data-column]")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await open();
+    act(() => void document.querySelector("#t")!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+    await settle();
+    expect(document.querySelector("[data-column]")).toBeNull();
+  });
+});
+
+describe("a term", () => {
+  it("has no x, since it can't be cleared, and isn't counted as a filter", () => {
+    mount({ term: "26F", status: "open" });
+    expect(button("Remove Term filter")).toBeUndefined();
+    expect(button("Remove Status filter")).toBeTruthy();
+    expect(button("Filter1")).toBeTruthy();
+  });
+});
+
+describe("dateRangeFilter", () => {
   it("reports only the day that was picked, so it can't undo one still loading", () => {
     const onChange = vi.fn();
     const column = dateRangeFilter({ key: "date", label: "Date", from: "", to: "2026-01-09", onChange });

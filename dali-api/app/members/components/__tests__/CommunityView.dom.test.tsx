@@ -164,7 +164,7 @@ const type = async (el: Element, value: string) =>
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 const tab = (label: string) =>
-  [...document.querySelectorAll('[role="tab"]')].find((r) => r.textContent?.includes(label)) as HTMLElement;
+  [...document.querySelectorAll('nav[aria-label="Show"] a')].find((r) => r.textContent?.includes(label)) as HTMLElement;
 const chip = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="Clear ${name}"]`);
 const searchBox = () => document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
 const key = async (el: Element, k: string) =>
@@ -180,7 +180,7 @@ describe("people list", () => {
     expect(names()).toHaveLength(5);
     expect(text()).toContain("5 in this view");
     expect(text()).not.toContain("on the map");
-    expect(tab("People").getAttribute("aria-selected")).toBe("true");
+    expect(tab("People").getAttribute("aria-current")).toBe("page");
     expect(tab("People").textContent).toContain("5");
   });
 

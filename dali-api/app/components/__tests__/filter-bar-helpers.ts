@@ -5,7 +5,7 @@ const press = (el: HTMLElement | undefined, name: string) => {
   if (!el) throw new Error(`No filter control "${name}"`);
   return act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
 };
-const filterButton = () => all("button[aria-haspopup=menu]").find((b) => /^Filter\d*$/.test(b.textContent ?? ""));
+const filterButton = () => all("button[aria-haspopup=dialog]").find((b) => /^Filter\d*$/.test(b.textContent ?? ""));
 
 /** The rows of the open picker, as "label" plus its count when it has one. */
 export const filterOptions = () => all("[role=option]").map((o) => o.textContent);
@@ -15,7 +15,7 @@ export async function openFilter(column: string) {
   const button = filterButton();
   if (button?.getAttribute("aria-expanded") === "true") await press(button, "Filter");
   await press(filterButton(), "Filter");
-  await press(all("[role=menuitem]").find((m) => m.textContent?.replace(/\d+$/, "") === column), column);
+  await press(all("[data-column]").find((m) => m.textContent?.replace(/\d+$/, "") === column), column);
 }
 
 export async function pickFilter(column: string, option: string) {
@@ -30,7 +30,7 @@ export async function pickFilter(column: string, option: string) {
 /** Every filter in the menu. */
 export async function filterColumns() {
   await press(filterButton(), "Filter");
-  const names = all("[role=menuitem]").map((m) => m.textContent?.replace(/\d+$/, ""));
+  const names = all("[data-column]").map((m) => m.textContent?.replace(/\d+$/, ""));
   await press(filterButton(), "Filter");
   return names;
 }

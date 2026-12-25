@@ -5,10 +5,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
@@ -29,6 +31,7 @@ import {
   useListNavigation,
   useMergeRefs,
   useRole,
+  useTypeahead,
   FloatingFocusManager,
   FloatingList,
   FloatingPortal,
@@ -39,6 +42,21 @@ import { usePanelClass } from "./os-styles";
 // Action menu (the ⋯ / profile / breadcrumb menus, split-button popups). Items
 // are callbacks or links. Shared with ContextMenu.tsx via MenuContext so both
 // reuse the same Item components and keyboard/ARIA wiring.
+
+/** A plain letter, not a shortcut: it looks for a row, and must not reach the page's own shortcuts. */
+const isTyping = (e: KeyboardEvent) => e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey;
+
+/** Keys an open menu keeps to itself. Tab closes it, back to its button. */
+export function menuKeyDown(close: () => void) {
+  return (e: KeyboardEvent) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      close();
+    } else if (isTyping(e)) {
+      e.stopPropagation();
+    }
+  };
+}
 
 type MenuContextValue = {
   activeIndex: number | null;
@@ -117,11 +135,13 @@ function MenuRoot({
     onNavigate: setActiveIndex,
     loop: true,
   });
+  const typeahead = useTypeahead(context, { listRef: labelsRef, activeIndex, onMatch: open ? setActiveIndex : undefined });
   const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([
     click,
     dismiss,
     role,
     listNav,
+    typeahead,
   ]);
 
   useEffect(() => {
@@ -162,7 +182,7 @@ function MenuRoot({
               style={floatingStyles}
               aria-label={ariaLabel}
               className={`${panelClass} min-w-[10rem]`}
-              {...getFloatingProps()}
+              {...getFloatingProps({ onKeyDown: menuKeyDown(close) })}
             >
               <MenuContext.Provider value={menuValue}>
                 <FloatingList elementsRef={listRef} labelsRef={labelsRef}>
@@ -346,12 +366,21 @@ export function MenuSub({
     [menu.close],
   );
   const setTrigger = useMergeRefs([item.ref, refs.setReference, triggerRef]);
-  const focusRow = (dir: 1 | -1 | "first") => {
-    const rows = [...(panelRef.current?.querySelectorAll<HTMLElement>("[role^='menuitem']:not(:disabled)") ?? [])];
-    if (rows.length === 0) return;
-    const at = rows.indexOf(document.activeElement as HTMLElement);
-    const next = dir === "first" ? 0 : (at + dir + rows.length) % rows.length;
-    rows[next].focus();
+  const panelId = useId();
+  const rows = () => [...(panelRef.current?.querySelectorAll<HTMLElement>("[role^='menuitem']:not(:disabled)") ?? [])];
+  const focusRow = (dir: 1 | -1 | "first" | "last") => {
+    const all = rows();
+    if (all.length === 0) return;
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const next = dir === "first" ? 0 : dir === "last" ? all.length - 1 : (at + dir + all.length) % all.length;
+    all[next].focus();
+  };
+  const focusMatch = (letter: string) => {
+    const all = rows();
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    [...all.slice(at + 1), ...all.slice(0, at + 1)]
+      .find((row) => row.textContent?.trim().toLowerCase().startsWith(letter.toLowerCase()))
+      ?.focus();
   };
   return (
     <div onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}>
@@ -360,6 +389,7 @@ export function MenuSub({
         role="menuitem"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
         ref={setTrigger}
         disabled={disabled}
         tabIndex={active ? 0 : -1}
@@ -389,6 +419,7 @@ export function MenuSub({
               panelRef.current = node;
             }}
             data-menu-sub
+            id={panelId}
             role="menu"
             aria-label={label}
             style={floatingStyles}
@@ -399,6 +430,13 @@ export function MenuSub({
                 e.preventDefault();
                 e.stopPropagation();
                 focusRow(e.key === "ArrowDown" ? 1 : -1);
+              } else if (e.key === "Home" || e.key === "End") {
+                e.preventDefault();
+                e.stopPropagation();
+                focusRow(e.key === "Home" ? "first" : "last");
+              } else if (isTyping(e) && e.key !== " ") {
+                e.stopPropagation();
+                focusMatch(e.key);
               } else if (e.key === "ArrowLeft") {
                 e.preventDefault();
                 e.stopPropagation();

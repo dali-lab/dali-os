@@ -82,8 +82,8 @@ describe("AllExpensesFilters", () => {
 
   it("changes only the picked column", () => {
     const { container, onChange } = mount("status=RETURNED");
-    click(container.querySelector("button[aria-haspopup='menu']")!);
-    click(byText("[role='menuitem']", "Category"));
+    click(container.querySelector("button[aria-haspopup='dialog']")!);
+    click(byText("[data-column]", "Category"));
     click(byText("[role='option']", "Food"));
     expect(onChange).toHaveBeenCalledExactlyOnceWith({ categoryId: "cat1" });
   });

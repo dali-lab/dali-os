@@ -63,8 +63,8 @@ describe("DriveFilters", () => {
 
   it("changes only the type when a type is picked", async () => {
     const h = await mount();
-    await click(container.querySelector("button[aria-haspopup='menu']"));
-    await click(byText("[role='menuitem']", "Type"));
+    await click(container.querySelector("button[aria-haspopup='dialog']"));
+    await click(byText("[data-column]", "Type"));
     await click(byText("[role='option']", "Files"));
     expect(h.onTypeChange).toHaveBeenCalledExactlyOnceWith("file");
     expect(h.onTermChange).not.toHaveBeenCalled();
@@ -73,8 +73,8 @@ describe("DriveFilters", () => {
 
   it("changes only the term when another term is picked", async () => {
     const h = await mount();
-    await click(container.querySelector("button[aria-haspopup='menu']"));
-    await click(byText("[role='menuitem']", "Term"));
+    await click(container.querySelector("button[aria-haspopup='dialog']"));
+    await click(byText("[data-column]", "Term"));
     await click(byText("[role='option']", "25F"));
     expect(h.onTermChange).toHaveBeenCalledExactlyOnceWith("t25f");
     expect(h.onTypeChange).not.toHaveBeenCalled();
@@ -83,8 +83,8 @@ describe("DriveFilters", () => {
 
   it("changes only the tags when a tag is picked", async () => {
     const h = await mount();
-    await click(container.querySelector("button[aria-haspopup='menu']"));
-    await click(byText("[role='menuitem']", "Tags"));
+    await click(container.querySelector("button[aria-haspopup='dialog']"));
+    await click(byText("[data-column]", "Tags"));
     await click(byText("[role='option']", "Finance"));
     expect(h.onTagsChange).toHaveBeenCalledExactlyOnceWith(["tg1"]);
     expect(h.onTypeChange).not.toHaveBeenCalled();
