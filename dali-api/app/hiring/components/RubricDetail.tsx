@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useState } from 'react'
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Form, useLoaderData } from 'react-router'
 import {
   Plus,
@@ -104,7 +104,7 @@ export function RubricDetail() {
   // Collab substrate: backed by a Hocuspocus Y.Array room when collabToken is
   // provided. Always called (stable hook call count); only active when drafting.
   // We pass collabToken only while isCreatingVersion so the room activates on
-  // "New Version" and disconnects when the user cancels / saves.
+  // "New version" and disconnects when the user cancels / saves.
   const collabActive = isCreatingVersion && !!collabToken
   const roomName = rubricDraftName(rubric.id)
   const {
@@ -268,16 +268,13 @@ export function RubricDetail() {
     <ManagedEditorShell
       name={rubric.name}
       isDrafting={isCreatingVersion}
-      headerActions={
-        !isCreatingVersion ? (
-          <button
-            onClick={handleStartCreate}
-            className={buttonClasses("primary")}
-          >
+      primaryAction={
+        !isCreatingVersion && (
+          <Button onClick={handleStartCreate}>
             <Plus className="size-icon" />
-            New Version
-          </button>
-        ) : null
+            New version
+          </Button>
+        )
       }
       versionSidebar={versionSidebar}
     >

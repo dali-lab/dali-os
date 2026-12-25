@@ -86,15 +86,24 @@ test.describe('project hub on phones @mobile', () => {
     }
   });
 
-  test('Help and Ask show as icons so the breadcrumb keeps room for the project name', async ({ page }) => {
+  test('Ask shows as an icon and Help is in the page menu, so the breadcrumb keeps room for the project name', async ({ page }) => {
     await openHub(page);
     const ask = page.getByRole('button', { name: 'Ask', exact: true });
     await expectTouchTarget(ask, 40, 'Ask');
     await expect(ask.locator('span.max-md\\:sr-only')).toHaveCSS('position', 'absolute');
+    await expect(page.locator('[data-page-bar]').getByRole('button', { name: 'Help', exact: true })).toHaveCount(0);
     const crumb = page.locator('[data-page-bar] span.truncate', { hasText: 'DALI OS' }).first();
     await expect(crumb).toBeVisible();
     const fits = await crumb.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(fits, 'project crumb shows the whole name').toBe(true);
+  });
+
+  test('a long title in the trail gives way before the page buttons do', async ({ page }) => {
+    await page.goto('/documents/agreement/ca-fall-2026');
+    const ask = page.locator('[data-page-bar]').getByRole('button', { name: 'Ask', exact: true });
+    await expectTouchTarget(ask, 40, 'Ask');
+    const strip = page.locator('[data-page-bar] .overflow-x-auto');
+    expect(await strip.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   });
 
   test('empty board columns stay short and the page, not each column, scrolls', async ({ page }) => {

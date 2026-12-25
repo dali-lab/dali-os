@@ -25,7 +25,7 @@ vi.mock("~/components/Modal", () => ({
     createElement("div", null, createElement("h2", null, title), subtitle && createElement("p", null, subtitle)),
 }));
 vi.mock("~/components/shell/page-bar-slot", () => ({
-  PageBarPortal: ({ children }: { children: React.ReactNode }) => children,
+  PageBarPortal: ({ children }: { children: React.ReactNode }) => createElement("div", { "data-testid": "page-bar" }, children),
   PageBarMenuItems: ({ items }: { items: ({ key: string; label: string; onSelect?: () => void } | false | null)[] }) =>
     items.map((i) => i && createElement("button", { key: i.key, type: "button", "data-menu-row": i.key, onClick: i.onSelect }, i.label)),
 }));
@@ -151,11 +151,38 @@ describe("a closed intent to work form", () => {
     expect(button("Add response")).toBeUndefined();
   });
 
+  it("puts its buttons in the tab row, not the page bar", async () => {
+    const el = await mount(data());
+    const inRow = [...el.querySelectorAll("[data-slot='controls'] button")].map((b) => b.textContent);
+    expect(inRow).toEqual(["Reopen", "Add response"]);
+    expect(el.querySelector("[data-testid='page-bar']")).toBeNull();
+  });
+
   it("does not offer Reopen on a term a newer form replaced", async () => {
     const d = data();
     d.row.collecting = false;
     await mount(d);
     expect(button("Reopen")).toBeUndefined();
+  });
+});
+
+describe("a term with no form yet", () => {
+  const unopened = (over = {}) => {
+    const d = data({ board: null, ...over });
+    d.row.binding = null as never;
+    d.row.state = "not-open" as never;
+    return d;
+  };
+
+  it("opens it from the card that says it isn't open", async () => {
+    const el = await mount(unopened());
+    const card = [...el.querySelectorAll("section")].find((s) => s.textContent?.includes("isn't open for"))!;
+    expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toContain("Open for winter");
+  });
+
+  it("has no Open button for a member who can only view", async () => {
+    await mount(unopened({ canManage: false }));
+    expect(button("Open for winter")).toBeUndefined();
   });
 });
 

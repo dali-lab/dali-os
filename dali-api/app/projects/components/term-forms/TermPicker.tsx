@@ -2,6 +2,7 @@ import { useNavigate } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { Menu } from "~/components/ui/floating";
 import { fieldTriggerClass } from "~/components/ui/field-styles";
+import { cn } from "~/lib/cn";
 import {
   pickerCount,
   termFormHref,
@@ -34,7 +35,7 @@ export function TermPicker({ slot, selected, picker }: { slot: TermFormSlot; sel
   const go = (termId: string) => navigate(termFormHref(slot, termId));
   const recent = picker.collected.slice(0, VISIBLE_COLLECTED);
   const older = picker.collected.slice(VISIBLE_COLLECTED);
-  const triggerClass = fieldTriggerClass("sm");
+  const triggerClass = cn(fieldTriggerClass("sm"), "inline-flex items-center gap-1.5 whitespace-nowrap");
 
   return (
     <Menu
@@ -43,7 +44,7 @@ export function TermPicker({ slot, selected, picker }: { slot: TermFormSlot; sel
         <button type="button" className={triggerClass}>
           {selected ? `For ${termLabel(selected.code)}` : "Pick a term"}
           <ChevronDown
-            className={`size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open  ${open ? "rotate-180" : ""}`}
+            className={`size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open ${open ? "rotate-180" : ""}`}
             aria-hidden
           />
         </button>

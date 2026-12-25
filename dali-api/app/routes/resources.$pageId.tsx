@@ -20,6 +20,7 @@ import { loadHubShell } from "~/resources/lib/resources.server";
 import { extractHubDocIds, rewriteHubDocLinks } from "~/resources/lib/hub-doc-links";
 import { HubDocLinkScope } from "~/components/resources/HubDocLinks";
 import { PageRowControls, type PageRowControl } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 
@@ -115,7 +116,6 @@ export default function ResourcesPage() {
             setPreview((on) => !on);
           },
         },
-        { key: "delete", label: "Delete", icon: Trash2, onClick: () => void remove() },
         ...(page.published
           ? []
           : [
@@ -152,6 +152,11 @@ export default function ResourcesPage() {
   return (
     <div onClick={focusEnd} style={{ "--hub-delay": "200ms" } as CSSProperties} className={`hub-rise flex-1 ${editing ? "pb-[55vh]" : ""}`}>
       <PageRowControls controls={controls} />
+      <PageBarMenuItems
+        items={[
+          canEdit && { group: "end", key: "delete", label: "Delete hub", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void remove() },
+        ]}
+      />
       <HubDocLinkScope hubId={page.id} docIds={docIds} editing={editing}>
       {editing ? (
         <DocEditor

@@ -65,6 +65,15 @@ describe("tab bars", () => {
   });
 });
 
+describe("buttons on a page with tabs", () => {
+  it("sit in the tab row, not beside the title", () => {
+    const offenders = matching(/<PageTabRow\b/).filter((f) =>
+      (readAppFile(f).match(/<header\b[\s\S]*?<\/header>/g) ?? []).some((h) => h.includes("<PageTitle") && /<Button\b|buttonClasses\(/.test(h)),
+    );
+    expect(offenders, "See STYLE_GUIDE.md section 4.").toEqual([]);
+  });
+});
+
 describe("a switch with an All option is a filter", () => {
   function allSwitches(file: string) {
     const source = readAppFile(file);

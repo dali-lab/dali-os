@@ -12,6 +12,7 @@
 //
 // Styled with os tokens (os-accent, muted, card, border).
 
+import { cn } from "~/lib/cn";
 import {
   type ReactNode,
   useEffect,
@@ -20,6 +21,7 @@ import { useSubmit } from "react-router";
 import { RotateCcw } from "lucide-react";
 import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
 import { useDialog } from "~/components/ui/dialog";
+import { PageTitle } from "~/components/PageTitle";
 import { PageBarMenuItems, PageBarPortal, PageBarTitle } from "~/components/shell/page-bar-slot";
 import type { PageMenuItem } from "~/components/shell/page-menu";
 
@@ -113,12 +115,15 @@ export interface ManagedEditorShellProps {
   rename?: RenameProps;
   /** Current save state (shown as a badge in the header). */
   saveState?: SaveState;
-  /** Metadata badges rendered under the title (kind, scope, audience…). */
-  metaBadges?: ReactNode;
   /** Page-bar status after the title crumb, e.g. "v4 · In force". */
   status?: ReactNode;
-  /** Page-bar buttons: type buttons first, then the one filled primary. */
+  /** Page-bar buttons for the page itself, such as Preview. */
   headerActions?: ReactNode;
+  /** The button that moves the work forward, beside the title. With a tab row it goes there instead. */
+  primaryAction?: ReactNode;
+  tabRow?: ReactNode;
+  /** Another tab's content. The editor stays mounted behind it, so a draft survives. */
+  panel?: ReactNode;
   /** Rows for the page's ⋯ menu. */
   menuItems?: PageMenuItem[];
   /** Full version sidebar — the caller owns version selection, listing, and restore. */
@@ -127,22 +132,21 @@ export interface ManagedEditorShellProps {
   children: ReactNode;
   /** When true, the beforeunload guard fires to warn about unsaved version drafts. */
   isDrafting?: boolean;
-  /** Additional bindings/info panel rendered below the editor section. */
-  footer?: ReactNode;
 }
 
 export function ManagedEditorShell({
   name,
   rename,
   saveState,
-  metaBadges,
   status,
   headerActions,
+  primaryAction,
+  tabRow,
+  panel,
   menuItems,
   versionSidebar,
   children,
   isDrafting = false,
-  footer,
 }: ManagedEditorShellProps) {
   // Wire the beforeunload guard so navigating away while drafting prompts.
   useUnsavedGuard(isDrafting);
@@ -151,8 +155,8 @@ export function ManagedEditorShell({
     <div className="space-y-6">
       {(status || saveState) && (
         <PageBarPortal slot="status">
-          <span className="flex items-center gap-2 text-sm text-os-muted">
-            {status}
+          <span className="flex min-w-0 items-center gap-2 text-sm text-os-muted">
+            {status && <span className={cn("truncate", !isDrafting && "max-md:hidden")}>{status}</span>}
             {saveState && <SaveStatus state={saveState} />}
           </span>
         </PageBarPortal>
@@ -161,20 +165,19 @@ export function ManagedEditorShell({
       {rename && <RenameRegistration {...rename} name={rename.name ?? name} />}
       {menuItems && <PageBarMenuItems items={menuItems} />}
       {rename?.renameError && <p className="text-sm text-destructive">{rename.renameError}</p>}
-      {metaBadges && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{metaBadges}</div>
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle>{name}</PageTitle>
+        {primaryAction}
+      </div>
+      {tabRow}
+      {panel}
 
-      {/* ── Body: version sidebar + editor ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-[16rem_1fr] gap-6">
+      <div hidden={!!panel} className="grid grid-cols-1 lg:grid-cols-[16rem_1fr] gap-6">
         {versionSidebar && (
           <aside className="space-y-2">{versionSidebar}</aside>
         )}
         <section className="space-y-6">{children}</section>
       </div>
-
-      {/* ── Footer (bindings, in-force info, etc.) ── */}
-      {footer}
     </div>
   );
 }

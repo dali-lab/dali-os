@@ -11,9 +11,9 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { Menu, Popover } from "~/components/ui/floating";
+import { Menu, Popover, Tooltip } from "~/components/ui/floating";
 import { Segmented } from "~/components/ui/Segmented";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Tabs, type PanelTabItem, type TabItem } from "~/components/ui/Tabs";
@@ -110,6 +110,12 @@ export type PageTabControl = {
   primary?: boolean;
   disabled?: boolean;
   pressed?: boolean;
+  /** The action is running. */
+  pending?: boolean;
+  /** Red, and always with its words. */
+  tone?: "danger";
+  /** A tooltip on a primary button: what it does, or why it is off. */
+  hint?: string | null;
   /** Key that does the same thing, shown on the button. */
   shortcut?: string;
   /** Other things the button can make, in a menu on its end. */
@@ -244,19 +250,19 @@ export function PageRowButton({
   if (control.primary) {
     const segment = buttonClasses("primary", "md", "shrink-0");
     const main = (
-      <button
-        type="button"
+      <Button
         onClick={control.onClick}
         disabled={control.disabled}
+        pending={control.pending}
         aria-keyshortcuts={control.shortcut}
-        className={cn(segment, control.more && "rounded-r-none!")}
+        className={cn("shrink-0", control.more && "rounded-r-none!")}
       >
         <Icon className="size-icon-sm" aria-hidden />
         {control.label}
         {control.shortcut && <kbd className={KBD_CLASS}>{control.shortcut}</kbd>}
-      </button>
+      </Button>
     );
-    if (!control.more) return main;
+    if (!control.more) return control.hint ? <Tooltip content={control.hint} variant="rich"><span className="inline-flex shrink-0">{main}</span></Tooltip> : main;
     return (
       <div className="inline-flex shrink-0 items-center" data-new-split>
         {main}
@@ -283,13 +289,13 @@ export function PageRowButton({
     );
   }
   const pressed = control.pressed ? "bg-os-hover-strong text-foreground" : "text-muted-foreground hover:bg-os-hover";
-  if (iconOnly) {
+  if (iconOnly && control.tone !== "danger") {
     return (
       <IconButton
         label={control.label}
         icon={control.icon}
         onClick={control.onClick}
-        disabled={control.disabled}
+        disabled={control.disabled || control.pending}
         aria-pressed={control.pressed}
         className={cn("h-7 w-7 p-0", pressed)}
         iconClassName="h-[15px] w-[15px]"
@@ -297,16 +303,17 @@ export function PageRowButton({
     );
   }
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
+      tone={control.tone}
       onClick={control.onClick}
       disabled={control.disabled}
+      pending={control.pending}
       aria-pressed={control.pressed}
-      className={buttonClasses("secondary")}
     >
       <Icon className="size-icon-sm" aria-hidden />
       {control.label}
-    </button>
+    </Button>
   );
 }
 
@@ -616,7 +623,7 @@ export function PageTabRow({
         <div
           ref={tabsRef}
           data-slot="tabs"
-          className={cn("shrink-0", settings ? "max-w-[calc(100%-3.5rem)]" : "max-w-full")}
+          className={cn("shrink-0 self-end", settings ? "max-w-[calc(100%-3.5rem)]" : "max-w-full")}
         >
           {tabs.size === "sm" ? (
             <Tabs size="sm" items={tabs.tabs} label={label} line={false} />
@@ -631,6 +638,7 @@ export function PageTabRow({
         className={cn(
           "flex items-center gap-2 empty:hidden",
           density === "stacked" ? "order-2 mt-3 w-full flex-wrap justify-start" : "ml-auto shrink-0",
+          hasTabs && density !== "stacked" && "mb-2",
         )}
       >
         <ControlsCluster controls={all} density={density} />
@@ -639,7 +647,7 @@ export function PageTabRow({
         <div
           ref={settingsRef}
           data-slot="settings"
-          className={cn("shrink-0", (all.length === 0 || density === "stacked") && "ml-auto")}
+          className={cn("shrink-0 self-end", (all.length === 0 || density === "stacked") && "ml-auto")}
         >
           <Tabs
             label={settings.label ?? "Settings"}

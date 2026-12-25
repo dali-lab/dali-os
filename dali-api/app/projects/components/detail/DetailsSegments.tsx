@@ -104,7 +104,7 @@ export function StatusSegment({
     <EditableSection
       title="Status"
       canEdit={canEdit}
-      description="Active, Paused, or Archived — the lifecycle state shown as the pill beside the project name."
+      description="Active, paused or archived. It shows beside the project name."
       onSave={() => {
         if (formRef.current) submit(formRef.current);
       }}

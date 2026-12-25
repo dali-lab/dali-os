@@ -28,6 +28,8 @@ vi.mock("~/components/collab/useSharedCollection", async () => {
     },
   };
 });
+const phone = vi.hoisted(() => ({ on: false }));
+vi.mock("~/hooks/useIsMobile", async (original) => ({ ...(await original<object>()), useIsMobile: () => phone.on }));
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
 
 import { FormDetail } from "../FormDetail";
@@ -445,6 +447,8 @@ describe("FormDetail", () => {
     // Icon-only buttons (Share) are named by their aria-label.
     const actionLabels = () =>
       [...actions().querySelectorAll("button")].map((b) => b.textContent?.trim() || b.getAttribute("aria-label"));
+    const rowControls = () => container.querySelector("[data-slot=controls]")!;
+    const rowLabels = () => [...rowControls().querySelectorAll("button")].map((b) => b.textContent?.trim());
     const status = () => container.querySelector("[data-testid=status]")!.textContent;
     const overflow = async () => {
       await click(container.querySelector("[aria-label='More actions']"));
@@ -478,22 +482,25 @@ describe("FormDetail", () => {
       expect(status()).toContain("Editing v2 draft");
     });
 
-    it("viewing a published version: Preview, Copy link, Share, then a filled New version", async () => {
+    it("viewing a published version: Preview, Copy link, Share, and a filled New version in the tab row", async () => {
       await mount(published());
-      expect(actionLabels()).toEqual(["Preview", "Copy form link", "Share", "New version"]);
-      expect(actions().querySelector("button:last-child")!.className).toContain("dali-btn--primary");
+      expect(actionLabels()).toEqual(["Preview", "Copy form link", "Share"]);
+      expect(rowLabels()).toEqual(["New version"]);
+      expect(rowControls().querySelector("button")!.className).toContain("dali-btn--primary");
     });
 
     it("drafting: the primary is Publish, not New version", async () => {
       const data = published();
       data.form.draft = { questions: [question], description: null } as never;
       await mount(data);
-      expect(actionLabels()).toEqual(["Preview", "Copy form link", "Share", "Publish"]);
+      expect(actionLabels()).toEqual(["Preview", "Copy form link", "Share"]);
+      expect(rowLabels()).toEqual(["Publish"]);
     });
 
     it("viewing an unpublished version: the primary is Publish", async () => {
       await mount(loaderData());
-      expect(actionLabels()).toEqual(["Preview", "Copy form link", "Share", "Publish"]);
+      expect(actionLabels()).toEqual(["Preview", "Copy form link", "Share"]);
+      expect(rowLabels()).toEqual(["Publish"]);
     });
 
     it("disables Copy form link until the form is published", async () => {
@@ -613,11 +620,28 @@ describe("FormDetail", () => {
       expect(await overflow()).not.toContain("Rename");
     });
 
+    it("copies the form link from the menu on a phone, and only there", async () => {
+      await mount(published());
+      expect(await overflow()).not.toContain("Copy form link");
+      act(() => root.unmount());
+      container.remove();
+      phone.on = true;
+      try {
+        await mount(published());
+        expect(await overflow()).toContain("Copy form link");
+      } finally {
+        phone.on = false;
+      }
+    });
+
     it("hides Copy form link and Share for a managed form and offers Publish only while drafting", async () => {
       const data = loaderData({ managing: { label: "Fall hiring" } });
       await mount(data);
       expect(actionLabels()).toEqual(["Preview"]);
+      expect(rowLabels()).toEqual([]);
       expect(actions().textContent).toContain("Managed by Fall hiring");
+      const labels = [...actions().querySelectorAll("span")].filter((el) => /^(Preview|Managed by Fall hiring)$/.test(el.textContent ?? "") && el.children.length === 0);
+      expect(labels.map((el) => el.className)).toEqual(["max-md:sr-only", "max-md:sr-only"]);
       expect(actions().querySelector("[aria-label='Share']")).toBeNull();
     });
 
@@ -625,7 +649,8 @@ describe("FormDetail", () => {
       const data = loaderData({ managing: { label: "Fall hiring" } });
       data.form.draft = { questions: [question], description: null } as never;
       await mount(data);
-      expect(actionLabels()).toEqual(["Preview", "Save version"]);
+      expect(actionLabels()).toEqual(["Preview"]);
+      expect(rowLabels()).toEqual(["Save version"]);
     });
 
     it("leaves the results view with the answer filters cleared", async () => {

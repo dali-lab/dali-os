@@ -47,7 +47,7 @@ The bar across the top of each page shows where you are.
 - **Back and forward arrows** move through pages you have visited. They appear in the desktop app only. A browser has its own.
 - The section icon and breadcrumb show the section and page. Click a crumb to open it.
 - Page-specific buttons, such as presence avatars, appear on the right.
-- **Help** opens the help article for the page you are on beside the page. **Open in Help** in the panel opens it full page.
+- **Help** opens the help article for the page you are on beside the page. **Open in Help** in the panel opens it full page. On a phone, **Help** is in **More actions**.
 - The star adds the page to your favorites.
 - **More actions** (the three dots) is on every page, and its rows are always in the same order: other views, **Copy link**, naming and moving the page, what you can do with its contents, then anything that archives or removes it. Press ⌘⇧C to copy the link without opening the menu. In a browser on a computer, it also holds **Open in desktop app**. Press ⌘K to find the same rows under **On this page**.
 

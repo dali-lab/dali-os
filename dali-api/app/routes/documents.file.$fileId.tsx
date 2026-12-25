@@ -5,7 +5,8 @@ import { Download, Upload } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
-import { PageBarMenuItems, PageBarPortal, PageBarTitle, pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { cn } from "~/lib/cn";
+import { PAGE_BAR_ICON_ON_PHONE, PageBarMenuItems, PageBarPortal, PageBarTitle, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import type { Route } from "./+types/documents.file.$fileId";
 import { prisma } from "~/lib/db.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
@@ -265,9 +266,9 @@ export default function FilePage() {
         <PageBarPortal slot="actions">
           {canShare && <PageBarShareButton onClick={() => setShareOpen(true)} />}
           {selected && (
-            <a href={selected.downloadUrl} className={pageBarTextButton()}>
-              <Download className="size-icon" />
-              Download
+            <a href={selected.downloadUrl} className={cn(pageBarTextButton(), PAGE_BAR_ICON_ON_PHONE)}>
+              <Download className="size-icon" aria-hidden />
+              <span className="max-md:sr-only">Download</span>
             </a>
           )}
         </PageBarPortal>

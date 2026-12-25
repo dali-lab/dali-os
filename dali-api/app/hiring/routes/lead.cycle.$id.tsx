@@ -20,7 +20,7 @@ import { LEAD_CYCLE_ACTIONS, cycleRedirect } from "~/hiring/lib/lead-cycle-actio
 import { useDialog } from "~/components/ui/dialog";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
-import { PageTabRow } from "~/components/os-page";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { Button } from "~/components/ui/Button";
 import { openApplicationsConfirm } from "~/hiring/components/cycle-setup/open-applications-confirm";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
@@ -182,22 +182,20 @@ export default function HiringLeadCycleDetails() {
   }
   const nextStatusLabel =
     cycleStatus === 'Draft' ? 'Open applications' : cycleStatus === 'Open' ? 'Close applications' : 'Complete cycle'
-  const statusAction = !atTerminal && (
-    <Tooltip
-      content={!draftChecklistMet ? 'Set the close date, get every domain ready, and add the application form first.' : null}
-      variant="rich"
-    >
-      <span>
-        <Button
-          onClick={runNextStatus}
-          pending={statusUpdating} disabled={!draftChecklistMet}
-        >
-          {nextStatusLabel}
-          <ArrowRight className="size-icon" aria-hidden />
-        </Button>
-      </span>
-    </Tooltip>
-  )
+  const controls: PageRowControl[] = atTerminal
+    ? []
+    : [
+        {
+          key: 'next-status',
+          label: nextStatusLabel,
+          icon: ArrowRight,
+          primary: true,
+          pending: statusUpdating,
+          disabled: !draftChecklistMet,
+          hint: draftChecklistMet ? null : 'Set the close date, get every domain ready, and add the application form first.',
+          onClick: runNextStatus,
+        },
+      ]
   const phaseLooks = phaseTabLook(phaseTabs)
 
   const page = (
@@ -205,10 +203,7 @@ export default function HiringLeadCycleDetails() {
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <PageTitle>{cycle?.name ?? 'Cycle'}</PageTitle>
         <Pill dot={STATUS_TONES[cycleStatus] ?? 'unset'}>{STATUS_LABELS[cycleStatus] ?? cycleStatus}</Pill>
-        <div className="ml-auto flex items-center gap-3">
-          <PresenceBar />
-          {statusAction}
-        </div>
+        <PresenceBar className="ml-auto" />
       </header>
 
       <CloseDateNotice />
@@ -245,6 +240,7 @@ export default function HiringLeadCycleDetails() {
 
       <PageTabRow
         label="Phases"
+        controls={controls}
         tabs={phaseTabs.map((p, i) => ({
           label: p.label,
           ...phaseLooks[i],

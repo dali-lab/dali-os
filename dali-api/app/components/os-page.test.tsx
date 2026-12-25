@@ -8,7 +8,7 @@ import { Modal } from "./Modal";
 import {
   PageRowControls,
   PageRowControlsScope,
-  PageTabRow,
+  PageRowButton, PageTabRow,
   usePageRowScoped,
   type PageRowControl,
 } from "./os-page";
@@ -180,6 +180,51 @@ describe("PageTabRow", () => {
     expect(buttonLabels(container)).toContain("Export");
     rerender(<PageTabRow label="Sections" tabs={TABS} controls={[]} />);
     expect(buttonLabels(container)).not.toContain("Export");
+  });
+
+  it("shows a running primary as busy, with its words kept", () => {
+    const run = vi.fn();
+    const { container } = renderDom(
+      <MemoryRouter>
+        <PageTabRow label="Form" tabs={TABS} controls={[{ key: "publish", label: "Publish", icon: Plus, primary: true, pending: true, hint: "Makes it live.", onClick: run }]} />
+      </MemoryRouter>,
+    );
+    const button = byText(container, "Publish")!;
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    click(button);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("keeps buttons off the tab line, and adds no space without tabs", () => {
+    const space = (tabs: typeof TABS) =>
+      renderDom(<MemoryRouter><PageTabRow label="Form" tabs={tabs} controls={controls()} /></MemoryRouter>)
+        .container.querySelector("[data-slot='controls']")!.classList.contains("mb-2");
+    expect(space(TABS)).toBe(true);
+    expect(space([])).toBe(false);
+  });
+
+  it("shows a rejecting secondary in red and a running one as busy", () => {
+    const { container } = renderDom(
+      <MemoryRouter>
+        <PageTabRow
+          label="Application"
+          tabs={TABS}
+          controls={[
+            { key: "reject", label: "Reject", icon: Plus, tone: "danger", onClick: () => {} },
+            { key: "move", label: "Move", icon: Plus, pending: true, onClick: () => {} },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+    expect(byText(container, "Reject")!.className).toContain("dali-btn--danger");
+    expect(byText(container, "Move")!.getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("keeps the words on a red button when the rest shrink to icons", () => {
+    const words = (tone?: "danger") =>
+      renderDom(<PageRowButton iconOnly control={{ key: "x", label: "Reject", icon: Plus, tone, onClick: () => {} }} />).container.textContent;
+    expect(words("danger")).toBe("Reject");
+    expect(words()).toBe("");
   });
 
   it("always renders the primary after the other controls", () => {

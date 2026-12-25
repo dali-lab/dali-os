@@ -183,12 +183,14 @@ export const NAMED: Record<string, string> = {
   "signing/routes/documents.agreement.$id.signature.$sigId.tsx": "signing/routes/core.agreements.$id.signature.$sigId.tsx",
   "signing/routes/hiring.cycles.$cycleId.confidentiality.tsx": "signing/routes/hiring.cycles.$cycleId.confidentiality.tsx",
   "signing/routes/sign.$bindingId.tsx": "signing/routes/sign.$bindingId.tsx",
+  "hiring/routes/rubrics.$id.tsx": "components/editor/ManagedEditorShell.tsx",
+  "signing/routes/core.agreements.$id.tsx": "components/editor/ManagedEditorShell.tsx",
+  "signing/routes/documents.agreement.$id.tsx": "components/editor/ManagedEditorShell.tsx",
 };
 
 /** Pages that name themselves another way, and how. */
 export const OTHER: Record<string, string> = {
   "forms/routes/forms.edit.$formId.tsx": "the form's name is in the page bar",
-  "hiring/routes/rubrics.$id.tsx": "the rubric's name is in the page bar",
   "projects/routes/projects.$id.tsx": "the project's name is click-to-rename, in ProjectHeader",
   "routes/docs.$.tsx": "the article's title, in DocsArticle",
   "routes/documents.$pageId.public.tsx": "the document's title",
@@ -205,6 +207,4 @@ export const OTHER: Record<string, string> = {
   "routes/slides.$pageId.tsx": "the deck's name is in the page bar",
   "routes/stories.$postId.tsx": "the story's headline",
   "routes/whiteboard.$pageId.tsx": "the whiteboard's name is in the page bar",
-  "signing/routes/core.agreements.$id.tsx": "the agreement's name is in the page bar",
-  "signing/routes/documents.agreement.$id.tsx": "the agreement's name is in the page bar",
 };

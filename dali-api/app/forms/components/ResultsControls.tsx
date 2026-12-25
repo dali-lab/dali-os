@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router";
 import { ChartColumn, ClipboardList, Download, Inbox, type LucideIcon } from "lucide-react";
-import { PageTabRow } from "~/components/os-page";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { buttonClasses } from "~/components/ui/Button";
 import { Tooltip } from "~/components/ui/floating";
 
@@ -25,10 +25,12 @@ export function resultsViewParams(
 export function ResultsTabs({
   view,
   version,
+  controls,
 }: {
   view: FormView;
   /** The published version whose results the tabs open; none while a draft is open. */
   version: { number: number; responseCount: number; byline: string } | null;
+  controls?: PageRowControl[];
 }) {
   const [searchParams] = useSearchParams();
   const tab = (to: ResultsView, label: string, icon: LucideIcon, count?: number) => ({
@@ -48,6 +50,7 @@ export function ResultsTabs({
             ? [tab("summary", "Summary", ChartColumn), tab("responses", "Responses", Inbox, version.responseCount)]
             : []),
         ]}
+        controls={controls}
         settings={{ active: view === "settings", href: "?view=settings" }}
       />
       {version && view !== "settings" && <p className="text-xs text-os-muted">{version.byline}</p>}

@@ -128,7 +128,7 @@ export function PageBar({
         tabs ? 'h-os-pagebar' : 'h-[54px]',
       )}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2.5 max-md:min-w-[40%] max-md:shrink-[999]">
         {leading}
         {/* Pull the ‹ › group toward the edge so its slack (the icons sit
             inset inside 32px hit areas) doesn't read as extra left padding;

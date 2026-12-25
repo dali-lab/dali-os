@@ -39,7 +39,7 @@ A form that is still open once its term has started shows **Still open** with a 
 
 ## Responses and missing members
 
-On a form's page, **Responded** shows the table, with search, domain and column filters, **Export CSV** and **Add response**. For intent to work and project bids, **Missing** lists the active members who aren't staff and haven't responded. Level up has no Missing tab, because nobody is expected to submit.
+On a form's page, **Responded** shows the table, with search, domain and column filters, and **Export CSV**. **Add response** is at the right end of the tab row. For intent to work and project bids, **Missing** lists the active members who aren't staff and haven't responded. Level up has no Missing tab, because nobody is expected to submit.
 
 For a closed term, the totals come from who was expected when it closed. Terms closed before this page existed show how many responded, with no total.
 

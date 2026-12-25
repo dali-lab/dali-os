@@ -290,7 +290,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
 
       {settingsOpen && (
         <div className="flex flex-col gap-6 motion-safe:animate-fade-rise">
-          <h2 className="text-base font-semibold text-foreground">Project settings</h2>
+          <h2 className="sr-only">Project settings</h2>
           <ScopeTab
             project={project}
             allDomainOptions={allDomainOptions}
