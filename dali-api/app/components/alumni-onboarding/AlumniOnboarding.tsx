@@ -170,7 +170,7 @@ function AddChip({
           }
           if (e.key === "Escape") setAdding(false);
         }}
-        className="h-8 w-44"
+        className="w-44"
       />
       <Button type="button" onClick={commit}>
         Add

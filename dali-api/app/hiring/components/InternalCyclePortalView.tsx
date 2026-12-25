@@ -358,14 +358,9 @@ function SubmittedView({ submittedBody, portalPath }: { submittedBody: string; p
         <p className="text-sm text-muted-foreground">{submittedBody}</p>
       </div>
       <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => void withdraw()}
-          disabled={busy}
-          className="text-sm text-muted-foreground hover:text-destructive hover:underline disabled:opacity-50"
-        >
+        <Button variant="ghost" tone="danger" onClick={() => void withdraw()} pending={busy}>
           Withdraw application
-        </button>
+        </Button>
       </div>
     </div>
   );

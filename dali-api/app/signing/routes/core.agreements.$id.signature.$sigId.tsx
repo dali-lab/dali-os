@@ -100,7 +100,7 @@ export default function SignatureViewPage() {
             {formatDateTime(data.signedAt, tz)} · v{data.versionNumber}
           </p>
           {data.ip && (
-            <p className="text-xs text-muted-foreground/70">
+            <p className="text-xs text-os-muted">
               IP {data.ip}
               {data.userAgent ? ` · ${data.userAgent}` : ""}
             </p>

@@ -1074,7 +1074,7 @@ export function DocumentEditor({
                   onKeyDown={onTitleKeyDown}
                   className={cn(
                     pageTitle,
-                    "doc-title doc-title-editable min-w-0 leading-tight outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground/50",
+                    "doc-title doc-title-editable min-w-0 leading-tight outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-os-muted",
                   )}
                 />
               ) : (
@@ -1206,7 +1206,7 @@ export function DocumentEditor({
                 Word count starts at 0 before the collab doc loads, so we also
                 wait for a mounted collab connection (collabToken present). */}
             {!canEdit && collabToken && wordCount === 0 && (
-              <p className="mt-12 text-center text-sm text-muted-foreground/60 italic select-none">
+              <p className="mt-12 text-center text-sm text-os-muted italic select-none">
                 This page is empty.
               </p>
             )}

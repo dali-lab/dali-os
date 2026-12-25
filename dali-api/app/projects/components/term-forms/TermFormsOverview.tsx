@@ -91,14 +91,14 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
                 >
                   {row.state === "closed" ? <Check className="size-icon-sm" aria-hidden /> : i + 1}
                 </span>
-                <Link to={termFormHref(row.slot, row.term?.id)} className="min-w-0">
+                <Link to={termFormHref(row.slot, row.term?.id)} className="min-w-0 touch:min-h-[40px]">
                   <div className="truncate text-sm font-semibold text-foreground">{TERM_SLOT_CONFIG[row.slot].label}</div>
                   <div className="truncate text-xs text-muted-foreground">{rowDetail(row, { reusesFrom })}</div>
                 </Link>
                 <div className="min-w-0 text-xs text-muted-foreground max-md:col-span-2 max-md:col-start-2">
                   <div className="truncate">{progress.text}</div>
                   {progress.pct !== null && (
-                    <ProgressBar pct={progress.pct} tone={row.state === "closed" ? "success" : "accent"} className="mt-1" />
+                    <ProgressBar label={`${TERM_SLOT_CONFIG[row.slot].label} answered`} pct={progress.pct} tone={row.state === "closed" ? "success" : "accent"} className="mt-1" />
                   )}
                 </div>
                 <div className="max-md:col-start-3 max-md:row-start-1">{row.term && <Pill dot={chip.tone}>{chip.label}</Pill>}</div>

@@ -76,13 +76,13 @@ export function ItemChecklist({
                 label={`Remove ${item.title}`}
                 icon={X}
                 onClick={() => onRemove(item.id)}
-                className="!h-6 !w-6 opacity-0 transition-opacity group-hover/item:opacity-100 focus-visible:opacity-100"
+                className="opacity-0 transition-opacity group-hover/item:opacity-100 focus-visible:opacity-100 touch:opacity-100"
               />
             </li>
           ))}
         </ul>
         <div className="flex items-center gap-1">
-          <Circle aria-hidden className={cn("shrink-0 text-muted-foreground/50", onToggle ? "size-icon" : "size-icon-sm")} />
+          <Circle aria-hidden className={cn("shrink-0 text-os-muted", onToggle ? "size-icon" : "size-icon-sm")} />
           <TextInput
             variant="quiet"
             size="sm"

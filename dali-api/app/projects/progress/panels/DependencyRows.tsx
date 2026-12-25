@@ -39,7 +39,7 @@ function DependencyChip({
           label={`Remove ${item.label}`}
           icon={X}
           onClick={onRemove}
-          className="-ml-1 mr-0.5 p-0.5"
+          className="-ml-1 mr-0.5 h-5 w-5"
           iconClassName="h-3 w-3"
         />
       )}

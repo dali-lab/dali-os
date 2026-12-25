@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
 export type SortDir = "asc" | "desc";
 
@@ -25,6 +26,7 @@ export function SortableTh<K extends string>({
         onClick={() => onSort(sortKey)}
         className={cn(
           "group/sort inline-flex items-center gap-1 transition-colors",
+          TOUCH_HIT_AREA,
           active ? "text-foreground" : "hover:text-foreground",
         )}
       >

@@ -41,7 +41,7 @@ const POPUP = "!max-w-[320px] !rounded-xl !border-border !bg-card !p-4 !text-sm 
 const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
 
 // An unfilled week (no note, or a note with no rating): the upcoming-week ring, but solid.
-const UNFILLED = "border border-border text-muted-foreground/70";
+const UNFILLED = "border border-border text-os-muted";
 function fullName(u: GridPerson) {
   return `${u.firstName} ${u.lastName}`.trim();
 }
@@ -499,7 +499,7 @@ function GridCellView({
   const style =
     // The earlier look, with the two empty states swapped: a missed (due, no
     // note) week is the filled grey "–" dot; an upcoming week is the dashed outline.
-    missing ? UNFILLED : "border border-dashed border-border text-muted-foreground/50";
+    missing ? UNFILLED : "border border-dashed border-border text-os-muted";
   const hover =
     "hover:bg-muted/60";
 

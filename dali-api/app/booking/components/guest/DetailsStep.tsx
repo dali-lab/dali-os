@@ -164,13 +164,13 @@ export function DetailsStep({
           </label>
           <TextArea
             id="booking-note"
+            size="lg"
             rows={3}
             maxLength={MAX_NOTE_LENGTH}
             value={note}
             readOnly={held !== null}
             onChange={(e) => setNote(e.target.value)}
             resize="none"
-            className="h-auto"
           />
           <p className="text-xs text-muted-foreground">A few words about the topic help {host} prepare.</p>
         </div>

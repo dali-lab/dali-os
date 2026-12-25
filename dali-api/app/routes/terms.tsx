@@ -25,7 +25,7 @@ export default function TermsOfService() {
           DALI OS is an internal application operated by the{" "}
           <a
             href="https://dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             DALI Lab
           </a>{" "}
@@ -78,7 +78,7 @@ export default function TermsOfService() {
       <Section title="Privacy">
         <p>
           Use of DALI OS is also governed by our{" "}
-          <a href="/privacy" className="text-accent-coral underline">
+          <a href="/privacy" className="text-os-accent-ink underline">
             Privacy Policy
           </a>
           , which describes what data the application collects and how it is
@@ -140,7 +140,7 @@ export default function TermsOfService() {
           Questions about these terms:{" "}
           <a
             href="mailto:staff@dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             staff@dali.dartmouth.edu
           </a>

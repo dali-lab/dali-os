@@ -155,7 +155,7 @@ export function BoardTaskCard({
           <BoardCardMeta
             icon={<CalendarDays aria-hidden className="size-icon-sm" />}
             className={cn(
-              deadline.tone === "late" && "text-destructive",
+              deadline.tone === "late" && "text-os-danger",
               deadline.tone === "soon" && "text-os-amber",
             )}
           >

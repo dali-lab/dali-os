@@ -254,7 +254,7 @@ export function OfferingSignUpPage({
                 {sessions.map((s) => (
                   <li
                     key={s.id}
-                    className={cn("flex items-center gap-3 py-3", isSessionPast(s, now) && "opacity-60")}
+                    className={cn("flex items-center gap-3 py-3", isSessionPast(s, now) && "[&_span]:text-os-muted")}
                   >
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-popover text-xs font-semibold text-muted-foreground">
                       {s.sequence}

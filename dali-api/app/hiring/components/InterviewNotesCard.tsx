@@ -191,7 +191,7 @@ export function InterviewNotesCard({
               <JointNotesBody interviewId={interview.id} blocks={joint.blocks} />
             </div>
             {joint.updatedAt != null && (
-              <p className="mt-1 text-xs text-muted-foreground/80">
+              <p className="mt-1 text-xs text-os-muted">
                 Last edit{" "}
                 {new Date(joint.updatedAt).toLocaleString(undefined, {
                   month: "short",
@@ -240,7 +240,7 @@ export function InterviewNotesCard({
               </div>
               <p className="mt-2 text-sm text-foreground whitespace-pre-wrap">{a.notes}</p>
               {a.notesUpdatedAt != null && (
-                <p className="mt-1 text-xs text-muted-foreground/80">
+                <p className="mt-1 text-xs text-os-muted">
                   Last edit{" "}
                   {new Date(a.notesUpdatedAt).toLocaleString(undefined, {
                     month: "short",

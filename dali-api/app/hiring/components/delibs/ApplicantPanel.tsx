@@ -276,7 +276,7 @@ function ReviewAnnotations({
   }
   return (
     <div className="mt-2 space-y-2">
-      <div className="text-xs uppercase tracking-wide font-semibold text-muted-foreground/70">
+      <div className="text-xs uppercase tracking-wide font-semibold text-os-muted">
         Notes
       </div>
       {Array.from(byField.entries()).map(([fieldKey, anns]) => {
@@ -329,7 +329,7 @@ export function ReviewsSection({
         </h3>
       </div>
       {reviews.length === 0 ? (
-        <div className="px-4 py-6 text-center text-sm text-muted-foreground/70">
+        <div className="px-4 py-6 text-center text-sm text-os-muted">
           No reviewers assigned yet.
         </div>
       ) : (
@@ -378,7 +378,7 @@ export function ReviewsSection({
                 )}
 
                 <div className="mt-2">
-                  <div className="text-xs uppercase tracking-wide font-semibold text-muted-foreground/70 mb-1">
+                  <div className="text-xs uppercase tracking-wide font-semibold text-os-muted mb-1">
                     Internal Feedback
                   </div>
                   {review.feedback ? (
@@ -386,13 +386,13 @@ export function ReviewsSection({
                       {review.feedback}
                     </p>
                   ) : (
-                    <p className="text-xs text-muted-foreground/70 italic">
+                    <p className="text-xs text-os-muted italic">
                       No internal feedback provided
                     </p>
                   )}
                 </div>
                 <div className="mt-2">
-                  <div className="text-xs uppercase tracking-wide font-semibold text-muted-foreground/70 mb-1">
+                  <div className="text-xs uppercase tracking-wide font-semibold text-os-muted mb-1">
                     Rejection Rationale
                   </div>
                   {review.rejectionRationale ? (
@@ -400,7 +400,7 @@ export function ReviewsSection({
                       {review.rejectionRationale}
                     </p>
                   ) : (
-                    <p className="text-xs text-muted-foreground/70 italic">
+                    <p className="text-xs text-os-muted italic">
                       No rejection rationale provided
                     </p>
                   )}
@@ -459,7 +459,7 @@ function InterviewSection({ interview }: { interview: any | null }) {
 
         {/* Joint interview notes (shared by interviewers). */}
         <div className="pt-2 border-t border-border">
-          <div className="text-xs uppercase tracking-wide font-semibold text-muted-foreground/70 mb-1">
+          <div className="text-xs uppercase tracking-wide font-semibold text-os-muted mb-1">
             Interview notes
           </div>
           {interview.jointNotes ? (
@@ -512,12 +512,12 @@ function DecisionsSection({ decisions }: { decisions: any[] }) {
                   {STAGE_LABELS[d.stage] ?? d.stage}
                 </span>
                 {d.madeBy && (
-                  <span className="text-xs text-muted-foreground/70">
+                  <span className="text-xs text-os-muted">
                     by {d.madeBy.firstName} {d.madeBy.lastName}
                   </span>
                 )}
               </div>
-              <span className="text-xs text-muted-foreground/70">
+              <span className="text-xs text-os-muted">
                 {new Date(d.createdAt).toLocaleDateString(undefined, {
                   month: "short",
                   day: "numeric",

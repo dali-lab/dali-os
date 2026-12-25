@@ -115,7 +115,7 @@ export function SigningFillView({
         <div className={cn("pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4", Z.chromeTop)}>
           <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-border bg-popover/95 px-4 py-2 shadow-lg backdrop-blur">
             <div className="flex items-center gap-2">
-              <ProgressBar pct={pct} className="w-24" />
+              <ProgressBar label="Required fields filled" pct={pct} className="w-24" />
               <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">
                 {filledCount}/{totalRequired}
               </span>

@@ -412,7 +412,7 @@ function SearchableList<T extends string>({
 
   return (
     <>
-      <div className="sticky top-0 z-10 bg-os-card pb-1.5 pt-1.5">
+      <div className="sticky top-0 z-10 bg-os-raised pb-1.5 pt-1.5">
         <SearchInput
           size="sm"
           autoFocus

@@ -492,7 +492,7 @@ function DelibsCard({
     >
       <div className="flex items-start gap-2">
         {!isClosed && (
-          <GripVertical className="size-icon text-muted-foreground/50 mt-0.5 flex-shrink-0" />
+          <GripVertical className="size-icon text-os-muted mt-0.5 flex-shrink-0" />
         )}
         <div className="flex-1 min-w-0">
           <h4 className="font-bold text-foreground text-sm truncate">

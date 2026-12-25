@@ -430,7 +430,7 @@ export default function EmailPage() {
                   <IconButton
                     label="Clear search"
                     icon={X}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2"
                     onClick={() => {
                       setSearch("");
                       if (data.query) navigate(withParams({ q: null, ask: null, in: null, t: null }));

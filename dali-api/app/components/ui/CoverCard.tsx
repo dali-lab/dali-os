@@ -50,7 +50,7 @@ export function CoverCard({
         {cover}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-4">
-        <h3 className="flex min-w-0 items-start gap-1.5 text-base font-bold text-foreground" style={titleStyle}>
+        <h2 className="flex min-w-0 items-start gap-1.5 text-base font-bold text-foreground" style={titleStyle}>
           {icon && <span className="flex h-[1lh] shrink-0 items-center">{icon}</span>}
           {to ? (
             <Link to={to} viewTransition={viewTransition} onClick={onClick} className={hit}>
@@ -61,7 +61,7 @@ export function CoverCard({
               {title}
             </button>
           )}
-        </h3>
+        </h2>
         {facts && (
           <p className="truncate text-sm text-muted-foreground" title={typeof facts === "string" ? facts : undefined}>
             {facts}

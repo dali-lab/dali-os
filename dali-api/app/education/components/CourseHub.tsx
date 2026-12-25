@@ -342,7 +342,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
         </span>
       )}
       <ChevronRight
-       className="size-icon shrink-0 text-muted-foreground/60 group-hover:text-[color:var(--area,var(--color-os-accent))]"
+       className="size-icon shrink-0 text-os-muted group-hover:text-[color:var(--area,var(--color-os-accent))]"
         aria-hidden
       />
     </>
@@ -521,9 +521,11 @@ function PostBody({
         )}
         {formatDateTime(post.createdAt, tz)}
         {(post.authorId === currentUserId || isManager) && (
-          <button
-            type="button"
-            disabled={pending}
+          <Button
+            variant="ghost"
+            size="sm"
+            tone="danger"
+            pending={pending}
             onClick={async () => {
               const ok = await confirm({
                 title: "Delete this post?",
@@ -533,10 +535,9 @@ function PostBody({
               });
               if (ok) fetcher.submit({ intent: "delete-discussion", postId: post.id }, { method: "post" });
             }}
-            className="text-xs text-muted-foreground hover:text-destructive underline disabled:opacity-60"
           >
             Delete
-          </button>
+          </Button>
         )}
       </div>
       <p className="text-sm text-foreground whitespace-pre-wrap mt-1">{post.body}</p>
@@ -745,7 +746,7 @@ function SessionTimeline({
             {s.location ? ` · ${s.location}` : ""}
           </p>
           {s.notes && (
-            <p className="mt-1 text-xs text-muted-foreground/90 whitespace-pre-line">
+            <p className="mt-1 text-xs text-os-muted whitespace-pre-line">
               {s.notes}
             </p>
           )}

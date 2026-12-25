@@ -74,7 +74,7 @@ export type UrlCheckState = {
 export function UrlCheckIndicator({ state }: { state: UrlCheckState }) {
   if (state.status === "checking") {
     return (
-      <span className="text-xs text-muted-foreground/70 flex items-center gap-1 mt-1">
+      <span className="text-xs text-os-muted flex items-center gap-1 mt-1">
         <span className="inline-block w-3 h-3 border-2 border-border border-t-os-accent-ink rounded-full animate-spin" />
         Checking URL...
       </span>

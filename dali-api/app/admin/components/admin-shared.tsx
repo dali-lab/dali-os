@@ -438,7 +438,7 @@ export function CorePicker({ member }: { member: Member }) {
   return (
     <div className="flex flex-wrap gap-1.5 items-center">
       {member.coreAssignments.length === 0 && !open && (
-        <span className="text-xs text-muted-foreground/70 italic mr-1">Not Core</span>
+        <span className="text-xs text-os-muted italic mr-1">Not Core</span>
       )}
       {member.coreAssignments.map((a) => (
         <span

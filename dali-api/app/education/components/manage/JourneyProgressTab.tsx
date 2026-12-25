@@ -62,7 +62,7 @@ export function JourneyProgressTab({ data }: { data: ManageOfferingLoaderData })
                           ) : cell.state === "in-progress" ? (
                             <CircleDot className="mx-auto size-icon text-os-amber" />
                           ) : (
-                            <span className="text-muted-foreground/50">·</span>
+                            <span className="text-os-muted">·</span>
                           )}
                           <span className="sr-only">{cell.detail}</span>
                         </span>

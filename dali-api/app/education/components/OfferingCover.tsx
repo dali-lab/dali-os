@@ -58,7 +58,7 @@ export function OfferingCoverField({
             label="Edit cover"
             icon={Pencil}
             onClick={() => setOpen(true)}
-            className="absolute right-1.5 top-1.5 h-7 w-7 rounded-full bg-popover/90 text-foreground hover:bg-popover"
+            className="absolute right-1.5 top-1.5 rounded-full bg-popover/90 text-foreground hover:bg-popover"
           />
         </>
       ) : (

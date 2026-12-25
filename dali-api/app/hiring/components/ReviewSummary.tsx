@@ -123,7 +123,7 @@ export function ReviewSummary({
       )}
 
       {footerNote && (
-        <p className="text-xs text-muted-foreground/70 pt-2 border-t border-border">
+        <p className="text-xs text-os-muted pt-2 border-t border-border">
           {footerNote}
         </p>
       )}

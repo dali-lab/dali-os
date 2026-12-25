@@ -238,7 +238,7 @@ function ToastItem({
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Dismiss"
-        className={cn("-m-1 shrink-0 rounded-md p-1 text-muted-foreground/70 hover:bg-muted hover:text-foreground", TOUCH_HIT_AREA)}
+        className={cn("-m-1 shrink-0 rounded-md p-1 text-os-muted hover:bg-muted hover:text-foreground", TOUCH_HIT_AREA)}
       >
         <X className="size-icon" aria-hidden />
       </button>
