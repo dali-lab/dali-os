@@ -1,0 +1,51 @@
+import pg from 'pg';
+import { test, expect } from './fixtures';
+
+const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://dali:dali@localhost:5432/dali';
+
+async function handbookId(): Promise<string> {
+  const client = new pg.Client(DATABASE_URL);
+  await client.connect();
+  try {
+    const res = await client.query(`SELECT id FROM "Page" WHERE title = 'Lab Handbook' AND "workspaceType" = 'Lab' LIMIT 1`);
+    return res.rows[0].id;
+  } finally {
+    await client.end();
+  }
+}
+
+test('a document renames from its menu and from the palette', async ({ page, loginAs }) => {
+  await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
+  await page.goto(`/documents/${await handbookId()}`);
+  const more = page.getByRole('button', { name: 'More actions' });
+  const rename = page.getByRole('menuitem', { name: 'Rename' });
+  await expect(async () => {
+    await more.click();
+    await expect(rename).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.getByRole('menuitem', { name: 'Page style' }).hover();
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Serif font' })).toBeVisible();
+  await rename.click();
+  const name = page.getByRole('textbox', { name: 'Page name' });
+  await expect(name).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByText('On this page')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Search and commands' }).fill('rename');
+  await page.getByRole('dialog').getByRole('button', { name: 'Rename' }).click();
+  await expect(name).toBeFocused();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('the applicant portal has the page menu too', async ({ page, loginAs }) => {
+    await loginAs({ netId: 'f007ke1' });
+    await page.goto('/portal');
+    await expect(async () => {
+      await page.getByRole('button', { name: 'More actions' }).tap();
+      await expect(page.getByRole('menuitem', { name: /^Copy link/ })).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  });
+});

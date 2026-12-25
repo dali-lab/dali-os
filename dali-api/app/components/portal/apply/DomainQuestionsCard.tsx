@@ -71,7 +71,7 @@ export function DomainQuestionsCard({
   // continued interest form.
   if (waitlistedCycle) {
     return (
-      <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
+      <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24 max-md:scroll-mt-32`}>
         <div className="flex items-center justify-between gap-3">
           <h3 className={`text-sm font-bold uppercase tracking-wider ${color.text}`}>
             {domain.name} questions
@@ -142,7 +142,7 @@ export function DomainQuestionsCard({
 
   if (frozen) {
     return (
-      <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
+      <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24 max-md:scroll-mt-32`}>
         <h3 className={`text-sm font-bold uppercase tracking-wider ${color.text}`}>
           {domain.name} questions
         </h3>
@@ -162,7 +162,7 @@ export function DomainQuestionsCard({
   }
 
   return (
-    <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
+    <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24 max-md:scroll-mt-32`}>
       <div className="flex items-center justify-between">
         <h3 className={`text-sm font-bold uppercase tracking-wider ${color.text}`}>
           {domain.name} questions

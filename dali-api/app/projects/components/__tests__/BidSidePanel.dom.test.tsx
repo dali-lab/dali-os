@@ -230,7 +230,7 @@ describe("BidSidePanel", () => {
     expect(text).not.toContain("Project Pref #1");
     expect(text).toContain("Alpha essay");
     expect(text).not.toContain("Beta essay");
-    const toggles = [...panel()!.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+    const toggles = [...panel()!.querySelectorAll<HTMLButtonElement>("button[aria-expanded]:not([aria-haspopup])")];
     expect(toggles.map((t) => t.getAttribute("aria-expanded"))).toEqual(["true", "false"]);
     expect(toggles[1].textContent).toContain("1 answer");
     await click(toggles[1]);

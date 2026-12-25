@@ -12,7 +12,6 @@ import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
 import { DeckPdfMenuItems } from "./PdfMenuItems";
 import { deckPdfUrl } from "~/components/slides/live/urls";
 import { Upload } from "lucide-react";
-import { Menu } from "~/components/ui/floating";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
 import { Button } from "~/components/ui/Button";
@@ -548,20 +547,21 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
       <DeckPdfMenuItems pageId={pageId} canExportNotes={canEdit} />
       <DeckDownloadItems pageId={pageId} />
       {editable && (
-        <PageBarMenuItems>
-          <Menu.Item icon={<Upload className="size-icon-sm" />} disabled={pptx.busy} onSelect={pptx.pick}>
-            Import slides
-          </Menu.Item>
-          <Menu.Item icon={<BookmarkPlus className="size-icon-sm" />} disabled={snap.slides.length === 0} onSelect={() => setSaving({ kind: "Deck", slides: snap.slides })}>
-            Save as template
-          </Menu.Item>
-          <Menu.Item icon={<Search className="size-icon-sm" />} onSelect={() => find.show()}>
-            Find and replace
-          </Menu.Item>
-          <Menu.Item icon={<Keyboard className="size-icon-sm" />} onSelect={() => setHelpOpen(true)}>
-            Keyboard shortcuts
-          </Menu.Item>
-        </PageBarMenuItems>
+        <PageBarMenuItems
+          items={[
+            { group: "contents", key: "find", label: "Find and replace", icon: Search, onSelect: () => find.show() },
+            { group: "contents", key: "import", label: "Import slides", icon: Upload, disabled: pptx.busy, onSelect: pptx.pick },
+            {
+              group: "contents",
+              key: "save-template",
+              label: "Save as template",
+              icon: BookmarkPlus,
+              disabled: snap.slides.length === 0,
+              onSelect: () => setSaving({ kind: "Deck", slides: snap.slides }),
+            },
+            { group: "contents", key: "shortcuts", label: "Keyboard shortcuts", icon: Keyboard, onSelect: () => setHelpOpen(true) },
+          ]}
+        />
       )}
       <PageBarPortal slot="status">
         <SaveStatus state={syncState} title={syncState === "offline" ? "Changes will sync when you reconnect." : undefined} />

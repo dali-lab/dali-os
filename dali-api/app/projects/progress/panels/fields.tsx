@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, Plus, X } from "lucide-react";
+import { Archive, ArchiveRestore, Plus, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -8,10 +8,11 @@ import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
-import { Combobox, MenuItem } from "~/components/ui/floating";
+import { Combobox } from "~/components/ui/floating";
 import type { BoardStoryOwner } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { Markdown } from "~/components/Markdown";
+import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { CHECKLIST_MAX_ITEMS, CHECKLIST_MAX_TEXT, type ChecklistItem } from "~/projects/lib/task-checklist";
 import { DescriptionField } from "../DescriptionField";
@@ -453,12 +454,32 @@ export function ArchivedBanner({
   );
 }
 
-export function ArchiveMenuItem({ archived, onSet }: { archived: boolean; onSet: (archived: boolean) => void }) {
+export function ArchiveMenuItem({
+  kind,
+  archived,
+  onSet,
+}: {
+  kind: "epic" | "story";
+  archived: boolean;
+  onSet: (archived: boolean) => Promise<boolean>;
+}) {
+  const toast = useToast();
+  const toggle = async () => {
+    if (!(await onSet(!archived)) || archived) return;
+    toast.success(`Archived this ${kind}`, { actions: [{ label: "Undo", onClick: () => void onSet(false) }] });
+  };
   return (
-    <PageBarMenuItems>
-      <MenuItem icon={<Archive className="size-icon-sm" />} onSelect={() => onSet(!archived)}>
-        {archived ? "Restore" : "Archive"}
-      </MenuItem>
-    </PageBarMenuItems>
+    <PageBarMenuItems
+      items={[
+        {
+          group: "end",
+          key: "archive",
+          label: archived ? "Restore" : "Archive",
+          icon: archived ? ArchiveRestore : Archive,
+          safety: "undo",
+          onSelect: () => void toggle(),
+        },
+      ]}
+    />
   );
 }

@@ -2,7 +2,7 @@ import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import { Download, Upload } from "lucide-react";
-import { Menu, Tooltip } from "~/components/ui/floating";
+import { Tooltip } from "~/components/ui/floating";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
 import { PageBarMenuItems, PageBarPortal, PageBarTitle, pageBarTextButton } from "~/components/shell/page-bar-slot";
@@ -282,15 +282,18 @@ export default function FilePage() {
       {canEdit && (
         <>
           <input ref={fileInputRef} type="file" className="hidden" onChange={onPick} />
-          <PageBarMenuItems>
-            <Menu.Item
-              icon={<Upload className="size-icon-sm" />}
-              disabled={uploading}
-              onSelect={() => fileInputRef.current?.click()}
-            >
-              {uploading ? "Uploading…" : "Upload new version"}
-            </Menu.Item>
-          </PageBarMenuItems>
+          <PageBarMenuItems
+            items={[
+              {
+                group: "contents",
+                key: "upload-version",
+                label: uploading ? "Uploading…" : "Upload new version",
+                icon: Upload,
+                disabled: uploading,
+                onSelect: () => fileInputRef.current?.click(),
+              },
+            ]}
+          />
         </>
       )}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">

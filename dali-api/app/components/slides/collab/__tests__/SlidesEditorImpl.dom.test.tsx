@@ -18,14 +18,13 @@ vi.mock("../PdfMenuItems", () => ({
 vi.mock("~/components/shell/page-bar-slot", () => ({
   pageBarTextButton: () => "",
   PageBarTitle: () => null,
-  PageBarMenuItems: ({ children }: { children: React.ReactNode }) => createElement("div", { "data-menu-items": "" }, children),
+  PageBarMenuItems: ({ items }: { items: PageMenuItems }) =>
+    createElement(
+      "div",
+      { "data-menu-items": "" },
+      items.map((i) => i && "onSelect" in i && createElement("button", { key: i.key, type: "button", disabled: i.disabled, onClick: i.onSelect }, i.label)),
+    ),
   PageBarPortal: ({ slot, children }: { slot: string; children: React.ReactNode }) => createElement("div", { "data-slot-name": slot }, children),
-}));
-vi.mock("~/components/ui/floating", () => ({
-  Menu: {
-    Item: (p: { children: React.ReactNode; onSelect: () => void; disabled?: boolean }) =>
-      createElement("button", { type: "button", disabled: p.disabled, onClick: p.onSelect }, p.children),
-  },
 }));
 vi.mock("~/components/doc-chrome/PageTitleHeader", () => ({ PageTitleHeader: (p: NonNullable<typeof h.titleHeader>) => ((h.titleHeader = p), null) }));
 vi.mock("~/components/shell/PageBarShareButton", () => ({ PageBarShareButton: () => null }));
@@ -62,6 +61,7 @@ vi.mock("../useDeckDoc", () => ({
 vi.mock("~/components/slides/deck/deck-undo", () => ({ deckUndoExtension: () => ({}) }));
 vi.mock("~/components/slides/deck/deck-ops", async (orig) => ({ ...(await orig<object>()), notesFragment: () => null }));
 
+import type { PageMenuItems } from "~/components/shell/page-menu";
 import SlidesEditorImpl from "../SlidesEditorImpl";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -141,7 +141,7 @@ describe("SlidesEditorImpl", () => {
   it("offers PowerPoint download to everyone and import only to editors", () => {
     h.snap = snap(1);
     const menu = (el: HTMLElement) => [...el.querySelectorAll("[data-menu-items] button")].map((b) => b.textContent);
-    expect(menu(render(true))).toEqual(["Download PowerPoint", "Import slides", "Save as template", "Find and replace", "Keyboard shortcuts"]);
+    expect(menu(render(true))).toEqual(["Download PowerPoint", "Find and replace", "Import slides", "Save as template", "Keyboard shortcuts"]);
     act(() => root.unmount());
     root = createRoot(container);
     expect(menu(render(false))).toEqual(["Download PowerPoint"]);

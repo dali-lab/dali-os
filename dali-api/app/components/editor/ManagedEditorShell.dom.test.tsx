@@ -7,7 +7,6 @@ import { ManagedEditorShell } from "./ManagedEditorShell";
 import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
 import { OverflowMenu } from "~/components/shell/OverflowMenu";
 import { DialogProvider } from "~/components/ui/dialog";
-import { Menu } from "~/components/ui/floating";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,7 +48,7 @@ async function mount(props: Record<string, unknown> = {}) {
                   name: "Mentor agreement",
                   status: "v4 · In force",
                   headerActions: createElement("button", { type: "button" }, "New version"),
-                  menuItems: createElement(Menu.Item, null, "Archive"),
+                  menuItems: [{ group: "end", key: "archive", label: "Archive", safety: "asks", onSelect: () => {} }],
                   rename: { name: "Mentor agreement", renameIntent: "rename" },
                   metaBadges: createElement("span", null, "slug: mentor"),
                   ...props,

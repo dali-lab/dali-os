@@ -21,6 +21,7 @@ import { RotateCcw } from "lucide-react";
 import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
 import { useDialog } from "~/components/ui/dialog";
 import { PageBarMenuItems, PageBarPortal, PageBarTitle } from "~/components/shell/page-bar-slot";
+import type { PageMenuItem } from "~/components/shell/page-menu";
 
 // ─── Rename ──────────────────────────────────────────────────────────────────
 
@@ -118,8 +119,8 @@ export interface ManagedEditorShellProps {
   status?: ReactNode;
   /** Page-bar buttons: type buttons first, then the one filled primary. */
   headerActions?: ReactNode;
-  /** Extra rows for the page bar's overflow menu, after Rename. */
-  menuItems?: ReactNode;
+  /** Rows for the page's ⋯ menu. */
+  menuItems?: PageMenuItem[];
   /** Full version sidebar — the caller owns version selection, listing, and restore. */
   versionSidebar?: ReactNode;
   /** Editor body + insert controls — rendered in the main column. */
@@ -158,7 +159,7 @@ export function ManagedEditorShell({
       )}
       {headerActions && <PageBarPortal slot="actions">{headerActions}</PageBarPortal>}
       {rename && <RenameRegistration {...rename} name={rename.name ?? name} />}
-      {menuItems && <PageBarMenuItems>{menuItems}</PageBarMenuItems>}
+      {menuItems && <PageBarMenuItems items={menuItems} />}
       {rename?.renameError && <p className="text-sm text-destructive">{rename.renameError}</p>}
       {metaBadges && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{metaBadges}</div>

@@ -64,17 +64,21 @@ Choosing **Backlog** hides the sprint and the due date. Once added, the task sho
 
 ## Menu actions
 
-The three-dot menu on a document also has:
+The three-dot menu on a document has:
 
-- **Duplicate**, **Reveal in Drive** and **Move to…** (if you manage the document's sharing).
-- **Mark as template** and **Unmark as template** (if you can edit).
-- **Import Markdown** and **Import template** (if you can edit). **Import Markdown** accepts a .md file or a .zip.
-- **Page style** (if you can edit): choose Default, Serif or Mono, and turn on small text or full width.
+- **Copy link**, and **Rename** (if you can edit).
+- **Duplicate**, **Move to…** (if you manage the document's sharing) and **Show in Drive**.
+- **Find and replace** and **Version history**.
+- **Page style** (if you can edit): choose the default, serif or mono font, and turn on small text, full width or nesting guides.
+- **Download** and **Import** (if you can edit).
+- **Turn into** (if you can edit): make the document a template, or a notebook where that's possible. A template has **Unmark as template** instead.
+
+The bottom of the menu shows the word count and when the document was last edited.
 
 ## Export and print
 
-In the document's three-dot menu, choose **Download PDF**, **Download Word** or **Download Markdown**. Where the page shows a **Download** button instead, it offers PDF, Word and Markdown. **Print / Save as PDF** uses your browser's print dialog. A document with images or other uploads downloads as a .zip with the Markdown file and a folder of its files, so the images show up in other apps. Without uploads it downloads as a single .md file. Exports include only what you can already open.
+In the document's three-dot menu, open **Download** and choose **PDF**, **Word** or **Markdown**. **Print or save as PDF** uses your browser's print dialog. A document with images or other uploads downloads as a .zip with the Markdown file and a folder of its files, so the images show up in other apps. Without uploads it downloads as a single .md file. Exports include only what you can already open.
 
 ## Import Markdown
 
-Choose **Import Markdown** in the three-dot menu and pick a .md, .markdown or .txt file, or a .zip like the one **Download Markdown** makes. The content is added to the document. Images are copied into DALI from the .zip, from other sites and from Google Docs downloads. An image inside a sentence or a table moves to its own line after it. If an image can't be copied, it stays as a link and you see how many.
+Open **Import** in the three-dot menu, choose **Markdown** and pick a .md, .markdown or .txt file, or a .zip like the one downloading as Markdown makes. The content is added to the document. Images are copied into DALI from the .zip, from other sites and from Google Docs downloads. An image inside a sentence or a table moves to its own line after it. If an image can't be copied, it stays as a link and you see how many.

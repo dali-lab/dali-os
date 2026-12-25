@@ -509,9 +509,9 @@ function ControlsCluster({ controls, density }: { controls: PageRowControl[]; de
       <Menu
         key="more"
         align="right"
-        ariaLabel="More actions"
+        ariaLabel="More options"
         trigger={
-          <button type="button" aria-label="More actions" className={GLYPH_CLASS}>
+          <button type="button" aria-label="More options" className={GLYPH_CLASS}>
             <MoreHorizontal className="size-icon" aria-hidden />
           </button>
         }

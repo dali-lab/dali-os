@@ -93,7 +93,9 @@ export function StoryPanel({ id }: StoryPanelProps) {
   const patch = async (body: Record<string, unknown>, local: Partial<StoryDetail>) => {
     const previous = detail ? previousFields(detail, local) : {};
     setDetail((d) => (d ? { ...d, ...local } : d));
-    if (!(await save(`/api/stories/${id}`, "POST", body))) setDetail((d) => (d ? { ...d, ...previous } : d));
+    const saved = await save(`/api/stories/${id}`, "POST", body);
+    if (!saved) setDetail((d) => (d ? { ...d, ...previous } : d));
+    return saved;
   };
   const progress = taskProgress(own);
   const span = sprintSpan(own, sprints);
@@ -104,7 +106,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
   const archivedParent =
     !!story.archived || !!detail?.archivedAt || !!options.epics.find((e) => e.id === epicId)?.archived;
   const setArchived = (archived: boolean) =>
-    void patch(
+    patch(
       { archived },
       {
         archivedAt: archived ? new Date().toISOString() : null,
@@ -114,9 +116,9 @@ export function StoryPanel({ id }: StoryPanelProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="story">
-      {managed && canEdit && detail && <ArchiveMenuItem archived={!!detail.archivedAt} onSet={setArchived} />}
+      {managed && canEdit && detail && <ArchiveMenuItem kind="story" archived={!!detail.archivedAt} onSet={setArchived} />}
       {managed && detail?.archivedAt && (
-        <ArchivedBanner kind="story" archivedAt={detail.archivedAt} archivedBy={detail.archivedBy} canRestore={canEdit} onRestore={() => setArchived(false)} />
+        <ArchivedBanner kind="story" archivedAt={detail.archivedAt} archivedBy={detail.archivedBy} canRestore={canEdit} onRestore={() => void setArchived(false)} />
       )}
       {managed && (
         <PanelRow label="Epic">

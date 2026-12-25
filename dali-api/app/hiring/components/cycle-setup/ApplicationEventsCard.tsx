@@ -332,9 +332,9 @@ function EventRow({
           </button>
           <Menu
             align="right"
-            ariaLabel="Event actions"
+            ariaLabel={`Actions for ${event.title}`}
             trigger={
-              <button type="button" className={buttonClasses("secondary")} aria-label="More actions">
+              <button type="button" className={buttonClasses("secondary")} aria-label={`Actions for ${event.title}`}>
                 <MoreHorizontal className="size-icon" aria-hidden />
               </button>
             }

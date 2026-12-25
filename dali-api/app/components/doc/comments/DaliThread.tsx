@@ -125,8 +125,8 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
           {(canEdit || canDelete) && (
             <Menu
               align="right"
-              ariaLabel="Comment actions"
-              trigger={<IconButton label="More actions" icon={MoreHorizontal} iconClassName="size-4" />}
+              ariaLabel="Actions for this comment"
+              trigger={<IconButton label="Actions for this comment" icon={MoreHorizontal} iconClassName="size-4" />}
             >
               {canEdit && (
                 <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => setEditing(true)}>

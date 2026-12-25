@@ -65,12 +65,12 @@ afterEach(() => {
 });
 
 describe("PageBar open in desktop app", () => {
-  it("is a menu item in a desktop browser, before Copy link", async () => {
+  it("is a menu item in a desktop browser, after Copy link", async () => {
     await mount();
     await openMenu();
     const labels = [...document.body.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent);
     expect(labels.findIndex((l) => l?.includes("Open in desktop app"))).toBe(
-      labels.findIndex((l) => l?.includes("Copy link")) - 1,
+      labels.findIndex((l) => l?.includes("Copy link")) + 1,
     );
     expect(container.querySelector('button[aria-label="Open in desktop app"]')).toBeNull();
   });

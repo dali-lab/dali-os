@@ -21,8 +21,3 @@ export function labMeetingNoteDefaultOptions(
     ...(current === "Partner" ? [{ value: "Partner" as const, label: MEETING_NOTE_DEFAULT_LABEL.Partner }] : []),
   ];
 }
-
-export function templateToggleLabel(marked: boolean, workspaceType: string): string {
-  if (marked) return "Unmark as template";
-  return workspaceType === "Member" ? "Mark as private template" : "Mark as template";
-}
