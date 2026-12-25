@@ -854,7 +854,7 @@ describe("DriveBrowser bulk bar", () => {
       await click(button()!);
 
       expect((button() as HTMLButtonElement).disabled).toBe(true);
-      expect(button()!.textContent).toContain("Preparing");
+      expect(button()!.getAttribute("aria-busy")).toBe("true");
       await act(async () => {
         finish(Response.json({ error: "No" }, { status: 413 }));
         await new Promise((r) => setTimeout(r, 0));

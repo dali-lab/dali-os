@@ -28,4 +28,11 @@ describe("Notice", () => {
     expect(onClose).toHaveBeenCalledOnce();
     expect(mount(<Notice>Stays</Notice>).querySelector("button")).toBeNull();
   });
+
+  it("drops its action to its own row on a phone, after the close button", () => {
+    const el = mount(<Notice onClose={() => {}} action={<button type="button">Download</button>}>Get the app</Notice>);
+    expect(el.className).toContain("max-sm:flex-wrap");
+    const action = [...el.querySelectorAll("button")].find((b) => b.textContent === "Download")!.parentElement!;
+    expect(action.className).toMatch(/max-sm:order-last.*max-sm:basis-full/);
+  });
 });

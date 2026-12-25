@@ -40,13 +40,13 @@ export function Notice({
       {...rest}
       data-notice={tone}
       className={cn(
-        "flex min-h-[44px] items-center gap-3 rounded-os-card border border-border bg-card px-4 py-2.5 text-left text-sm text-foreground",
+        "flex min-h-[44px] items-center gap-3 max-sm:flex-wrap rounded-os-card border border-border bg-card px-4 py-2.5 text-left text-sm text-foreground",
         className,
       )}
     >
       <Icon className={cn("size-icon shrink-0", TONE[tone].ink)} aria-hidden />
-      <div className="min-w-0 flex-1">{children}</div>
-      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+      <div className="min-w-0 flex-1 max-sm:min-w-[60%]">{children}</div>
+      {action && <div className="flex shrink-0 items-center gap-2 max-sm:order-last max-sm:basis-full max-sm:pl-7">{action}</div>}
       {onClose && (
         <button type="button" onClick={onClose} aria-label="Dismiss" className="os-icon-btn -mr-2 shrink-0">
           <X className="size-icon" aria-hidden />
