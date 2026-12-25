@@ -117,12 +117,12 @@ describe("InfraPage for Core", () => {
 describe("InfraPage tab row", () => {
   const tabs = () => [...document.body.querySelectorAll("[role='tab']")].map((t) => t.getAttribute("aria-label") ?? t.textContent);
 
-  it("is Resources and settings for Core, and Resources leads back", async () => {
+  it("is Infrastructure and settings for Core, and Infrastructure leads back", async () => {
     await mount(pageData(trailsFleet(), { core: true }));
-    expect(tabs()).toEqual(["Resources", "Settings"]);
+    expect(tabs()).toEqual(["Infrastructure", "Settings"]);
     await click(document.body.querySelector("[role='tab'][aria-label='Settings']")!);
     expect(text()).not.toContain("Everything is running");
-    await click([...document.body.querySelectorAll("[role='tab']")].find((t) => t.textContent === "Resources")!);
+    await click([...document.body.querySelectorAll("[role='tab']")].find((t) => t.textContent === "Infrastructure")!);
     expect(text()).toContain("Everything is running");
   });
 

@@ -133,7 +133,7 @@ export function InfraPage({
       {core && (
         <PageTabRow
           label="Infrastructure"
-          tabs={[{ label: "Resources", icon: Server, active: !settingsOpen, onClick: () => openTab(null) }]}
+          tabs={[{ label: "Infrastructure", icon: Server, active: !settingsOpen, onClick: () => openTab(null) }]}
           settings={{ active: settingsOpen, onClick: () => openTab("settings") }}
         />
       )}
