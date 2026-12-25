@@ -23,7 +23,7 @@ const Thumb = memo(function Thumb({ slide, themeId }: { slide: RenderSlide; them
 function PresenceDots({ peers }: { peers: SlidePeer[] }) {
   if (peers.length === 0) return null;
   return (
-    <span className="absolute right-1 top-1 flex -space-x-1.5" data-testid="slide-presence">
+    <span className="absolute right-1 top-1 flex -space-x-1" data-testid="slide-presence">
       {peers.slice(0, 3).map((p) =>
         p.agent ? (
           <span key={p.clientId} className="h-5 w-5 rounded-full ring-2 ring-card" aria-label={p.name}>
