@@ -19,7 +19,7 @@ On [Welcome back](/alumni/welcome), build your avatar in the DALI store. Pick a 
 
 You can wear several accessories at once, such as glasses, a clown nose, a halo, wings and a staff. Two accessories that sit in the same spot, like glasses and sunglasses or a crown and a clown hat, swap for each other. Select a worn accessory and press **Take off** to remove it, or equip **Nothing** to take them all off. Turn on the **Owned** filter to see only what you have.
 
-Your character also stands at the top right of your profile, for anyone who can open the lab. It always shows what you have on now. On your own profile, the buttons under it open your closet, the DALI store and the pixel lab.
+Your character also stands at the top right of your profile, for anyone who can open the lab. It always shows what you have on now. On your own profile, the buttons beside it open your closet, the DALI store and the pixel lab.
 
 ## Your closet
 

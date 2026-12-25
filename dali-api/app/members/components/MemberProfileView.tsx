@@ -360,7 +360,7 @@ function MemberHeader({
   showBirthday: boolean;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4 sm:flex-nowrap sm:gap-7">
+    <header className="flex flex-wrap items-center justify-between gap-4 sm:gap-7 lg:flex-nowrap">
       <ProfilePhotoAvatar
         userId={member.id}
         name={`${member.firstName} ${member.lastName}`}
@@ -436,12 +436,8 @@ function MemberHeader({
         )}
 
       </div>
-      {pixelCharacter && (
-        <div className="flex shrink-0 flex-col items-center gap-1">
-          <PixelCharacter config={pixelCharacter} name={member.firstName} />
-          {isSelf && <PixelLinks />}
-        </div>
-      )}
+      {pixelCharacter && isSelf && <PixelLinks />}
+      {pixelCharacter && <PixelCharacter config={pixelCharacter} name={member.firstName} />}
     </header>
   );
 }

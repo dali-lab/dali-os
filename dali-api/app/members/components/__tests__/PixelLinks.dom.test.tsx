@@ -13,7 +13,7 @@ import { PixelLinks } from "../PixelLinks";
 
 let host: HTMLDivElement;
 let root: Root;
-const link = (label: string) => host.querySelector<HTMLAnchorElement>(`a[aria-label="${label}"]`)!;
+const link = (label: string) => [...host.querySelectorAll("a")].find((a) => a.textContent === label)!;
 
 beforeEach(async () => {
   go.mockClear();
@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe("PixelLinks", () => {
   it("links to the closet, the DALI store and the pixel lab, in that order", () => {
-    expect([...host.querySelectorAll("a")].map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
+    expect([...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
       ["My closet", "/alumni/closet"],
       ["DALI store", "/alumni/welcome"],
       ["Pixel lab", "/alumni/lab"],

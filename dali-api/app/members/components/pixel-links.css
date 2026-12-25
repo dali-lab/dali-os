@@ -1,0 +1,30 @@
+/* The game's cream button at native art size, without loading all of alumni-game.css. */
+.pixel-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  font-family: var(--font-arcade);
+  font-size: 10px;
+  white-space: nowrap;
+  color: #0c2d48;
+  border-style: solid;
+  border-width: 4px 4px 12px;
+  border-image: url("../../assets/alumni-lab/ui/frame-btn-cream.png") 4 4 12 fill / 4px 4px 12px;
+  image-rendering: pixelated;
+}
+
+.pixel-link:hover {
+  border-image-source: url("../../assets/alumni-lab/ui/frame-btn-cream-hover.png");
+}
+
+.pixel-link:active {
+  border-image-source: url("../../assets/alumni-lab/ui/frame-btn-cream-down.png");
+  transform: translateY(5px);
+}
+
+@media (max-width: 639px) {
+  .pixel-link {
+    font-size: 9px;
+  }
+}
