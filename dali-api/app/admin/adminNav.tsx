@@ -200,8 +200,8 @@ export function useViewerIsAdmin(): boolean {
 }
 
 /**
- * A section page's head: title, description, an actions slot, and the
- * section's tabs. Every admin page but the Overview opens with one.
+ * Opens every admin page but the Overview: the section's tabs with the page's
+ * actions beside them. Only a detail page shows a title, its record's name.
  */
 export function AdminSectionHeader({
   section: sectionKey,
@@ -211,8 +211,8 @@ export function AdminSectionHeader({
 }: {
   section: string;
   actions?: ReactNode;
-  /** Overrides the section label, for a detail page inside a section. */
   title?: ReactNode;
+  /** Shown under `title`. */
   description?: ReactNode;
 }) {
   const { pageTitle, bodyText } = useOsChrome();
@@ -221,36 +221,56 @@ export function AdminSectionHeader({
   const section = sectionByKey(sectionKey);
   if (!section) return null;
   const tabs = visibleTabs(section, isAdmin, flags);
+  const actionRow = actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>;
+  const tabRow = tabs.length > 1 && (
+    <nav
+      aria-label={`${section.label} tools`}
+      className="flex min-w-0 flex-1 gap-7 overflow-x-auto border-b border-os-container"
+    >
+      {tabs.map((t) => (
+        <NavLink
+          key={t.key}
+          to={t.to}
+          prefetch="intent"
+          className={({ isActive }) =>
+            cn(
+              "-mb-px whitespace-nowrap border-b-2 pb-3 text-[15px] transition-colors",
+              isActive
+                ? "border-os-accent font-semibold text-foreground"
+                : "border-transparent text-os-grey hover:text-foreground",
+            )
+          }
+        >
+          {t.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+
+  if (title) {
+    return (
+      <div className="flex flex-col gap-6">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className={pageTitle}>{title}</h1>
+            {description && <p className={cn(bodyText, "mt-1.5 max-w-2xl")}>{description}</p>}
+          </div>
+          {actionRow}
+        </header>
+        {tabRow}
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className={pageTitle}>{title ?? section.label}</h1>
-          <p className={cn(bodyText, "mt-1.5 max-w-2xl")}>{description ?? section.description}</p>
+    <>
+      <h1 className="sr-only">{section.label}</h1>
+      {(tabRow || actionRow) && (
+        <div className={cn("flex gap-4", tabRow ? "flex-col-reverse md:flex-row md:items-end" : "justify-end")}>
+          {tabRow}
+          {actionRow}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </header>
-      {tabs.length > 1 && (
-        <nav aria-label={`${section.label} tools`} className="flex gap-7 overflow-x-auto border-b border-os-container">
-          {tabs.map((t) => (
-            <NavLink
-              key={t.key}
-              to={t.to}
-              prefetch="intent"
-              className={({ isActive }) =>
-                cn(
-                  "-mb-px whitespace-nowrap border-b-2 pb-3 text-[15px] transition-colors",
-                  isActive
-                    ? "border-os-accent font-semibold text-foreground"
-                    : "border-transparent text-os-grey hover:text-foreground",
-                )
-              }
-            >
-              {t.label}
-            </NavLink>
-          ))}
-        </nav>
       )}
-    </div>
+    </>
   );
 }

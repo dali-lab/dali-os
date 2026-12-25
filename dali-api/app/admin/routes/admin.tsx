@@ -8,7 +8,6 @@ import { prisma } from "~/lib/db.server";
 import { cn } from "~/lib/cn";
 import { listSenderIntegrations } from "~/lib/gmail-integration.server";
 import { EMAIL_PURPOSE_KEYS, EMAIL_PURPOSES } from "~/lib/email-identities";
-import { ADMIN_OVERVIEW } from "~/admin/adminNav";
 import { loadAdminAttention } from "~/admin/lib/attention.server";
 import { StatusDot, UsageGauge, type Tone } from "~/admin/components/console-ui";
 import { useOsChrome } from "~/components/os-chrome";
@@ -174,16 +173,11 @@ function HealthTile({
 
 export default function AdminOverview() {
   const { health, senders, recent, attention } = useLoaderData<typeof loader>();
-  const { pageTitle, bodyText, panel, sectionTitle, actionBtn } = useOsChrome();
+  const { panel, sectionTitle, actionBtn } = useOsChrome();
 
   return (
     <div className="flex flex-col gap-10">
-      <header>
-        <h1 className={pageTitle}>Admin</h1>
-        <p className={cn(bodyText, "mt-1.5 max-w-2xl")}>
-          {ADMIN_OVERVIEW.description} Every tool lives in the sidebar.
-        </p>
-      </header>
+      <h1 className="sr-only">Admin</h1>
 
       <section
         aria-label="System health"
