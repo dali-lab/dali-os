@@ -575,8 +575,8 @@ function ReplyForm({ parentId }: { parentId: string }) {
       />
       <FormError error={error} />
       <div className="flex gap-2">
-        <Button type="submit" variant="secondary" disabled={pending}>
-          {pending ? "Replying…" : "Reply"}
+        <Button type="submit" variant="secondary" pending={pending}>
+          Reply
         </Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
           Cancel

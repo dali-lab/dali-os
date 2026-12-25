@@ -891,15 +891,12 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         )}
 
         <div className="flex items-center gap-3 pt-2">
-          <Button onClick={() => openReviewIfValid()} pending={submitting} disabled={checkingUrls}>
-            {checkingUrls && <Spinner label="Checking links" size="sm" className="text-current" />}
-            {checkingUrls
-                ? "Checking links..."
-                : isAlreadySubmitted
-                  ? notSubmittedDomainNames.length > 0
-                    ? "Submit changes"
-                    : "Review updates"
-                  : "Review application"}
+          <Button onClick={() => openReviewIfValid()} pending={submitting || checkingUrls}>
+            {isAlreadySubmitted
+              ? notSubmittedDomainNames.length > 0
+                ? "Submit changes"
+                : "Review updates"
+              : "Review application"}
           </Button>
           <span role="status" className="text-xs text-muted-foreground flex items-center gap-1.5">
             {autosave.status === "saving" ? (

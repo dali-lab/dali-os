@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { DomainRoundSummary } from "~/hiring/lib/domain-lead-types";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import type { DelibsSession } from "~/hiring/components/domain-lead/table-shared";
 
 // One row per delib round, in timeline order.
@@ -45,14 +45,14 @@ export function DelibsSection({ cycleId, domainId, sessions, rounds }: {
     }
     const reopen = session?.status === "Closed";
     return (
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         onClick={() => openDelibs(round.id)}
-        disabled={loading === round.id || count === 0}
-        className={buttonClasses("secondary")}
+        pending={loading === round.id}
+        disabled={count === 0}
       >
-        {loading === round.id ? (reopen ? "Reopening…" : "Starting…") : `${reopen ? "Reopen" : "Start"}${countLabel}`}
-      </button>
+        {`${reopen ? "Reopen" : "Start"}${countLabel}`}
+      </Button>
     );
   }
 

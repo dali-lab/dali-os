@@ -265,8 +265,8 @@ function NeedsAttentionCard({
                   content="Puts this version in force: sends a sign request to everyone in the agreement's audience and starts tracking completion."
                   variant="rich"
                 >
-                  <Button type="submit" disabled={activating}>
-                    <Zap className="size-icon-sm" /> {activating ? "Activating…" : "Put in force"}
+                  <Button type="submit" pending={activating}>
+                    <Zap className="size-icon-sm" /> Put in force
                   </Button>
                 </Tooltip>
               </fetcher.Form>

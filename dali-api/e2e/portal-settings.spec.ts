@@ -6,7 +6,7 @@ test('applicant edits settings via the account menu', async ({ page, loginAs }) 
   await loginAs({ netId: 'f007ke1' });
   await page.goto('/portal');
 
-  await page.getByRole('button', { name: /account menu/i }).click();
+  await page.getByRole('button', { name: /^Account: / }).click();
   await page.getByRole('menuitem', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/portal\/settings/);
 

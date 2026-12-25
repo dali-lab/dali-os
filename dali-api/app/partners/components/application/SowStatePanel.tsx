@@ -56,8 +56,8 @@ export function SowStatePanel({
           <p className="text-sm text-muted-foreground">{STATE_HINT[sowState]}</p>
         </div>
         {canEdit && sowState === "Draft" && (
-          <Button variant="primary" onClick={() => void move("Shared")} disabled={moving}>
-            {moving ? "Sharing…" : "Share with partner"}
+          <Button variant="primary" onClick={() => void move("Shared")} pending={moving}>
+            Share with partner
           </Button>
         )}
         {canEdit && sowState === "Shared" && (

@@ -54,11 +54,11 @@ export function DriveBulkBar({
       {hasDownloadable(selectedItems) && (
         <Button
           variant="secondary"
-          disabled={downloading}
+          pending={downloading}
           data-testid="drive-bulk-download"
           onClick={onBulkDownload}
         >
-          <Download className="size-icon-sm" /> <span className="max-md:sr-only">{downloading ? "Preparing…" : "Download"}</span>
+          <Download className="size-icon-sm" /> <span className="max-md:sr-only">Download</span>
         </Button>
       )}
       {onBulkMove && (

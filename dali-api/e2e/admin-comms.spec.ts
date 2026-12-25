@@ -76,10 +76,8 @@ test.describe.serial('Core announcements', () => {
     const adminTab = bell.getByRole('tab', { name: /^General/ });
     if (await adminTab.count()) await adminTab.click();
     const card = bell
-      .locator('div')
-      .filter({ hasText: title })
-      .filter({ has: member.page.getByRole('button', { name: 'Confirm' }) })
-      .last();
+      .getByRole('article')
+      .filter({ hasText: title });
     await expect(card).toBeVisible();
     const read = member.page.waitForResponse(
       (r) => r.url().includes(`/api/notifications/${rows[0].id}/read`) && r.request().method() === 'POST',

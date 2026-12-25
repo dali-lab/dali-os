@@ -389,7 +389,7 @@ function ClueRow({
               disabled={busy || !active}
               className="text-xs font-medium text-accent-coral hover:underline disabled:opacity-50"
             >
-              {busy ? "Revealing…" : clue.cost > 0 ? `Reveal hint (−${clue.cost} pts)` : "Reveal hint"}
+              {clue.cost > 0 ? `Reveal hint (−${clue.cost} pts)` : "Reveal hint"}
             </button>
           </fetcher.Form>
         ) : null}

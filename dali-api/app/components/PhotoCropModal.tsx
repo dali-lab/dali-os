@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import Cropper, { type Area } from "react-easy-crop";
 import { Modal, ModalHeader } from "./Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -211,14 +211,12 @@ export function PhotoCropModal({
         >
           Cancel
         </button>
-        <button
-          type="button"
+        <Button
           onClick={handleConfirm}
-          disabled={processing || !area}
-          className={buttonClasses("primary")}
+          pending={processing} disabled={!area}
         >
-          {processing ? "Processing…" : "Confirm"}
-        </button>
+          Confirm
+        </Button>
       </div>
     </Modal>
   );

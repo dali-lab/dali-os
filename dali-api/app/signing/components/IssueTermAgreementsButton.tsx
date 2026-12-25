@@ -109,10 +109,10 @@ export function IssueTermAgreementsButton({
     <Button
       variant={variant}
       onClick={() => void onClick()}
-      disabled={busy}
+      pending={busy}
       className={className}
     >
-      <FileSignature className="size-icon" /> {busy ? "Issuing…" : label}
+      <FileSignature className="size-icon" /> {label}
     </Button>
   );
 }

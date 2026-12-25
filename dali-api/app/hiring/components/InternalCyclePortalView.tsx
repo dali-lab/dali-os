@@ -364,7 +364,7 @@ function SubmittedView({ submittedBody, portalPath }: { submittedBody: string; p
           disabled={busy}
           className="text-sm text-muted-foreground hover:text-destructive hover:underline disabled:opacity-50"
         >
-          {busy ? "Withdrawing…" : "Withdraw application"}
+          Withdraw application
         </button>
       </div>
     </div>

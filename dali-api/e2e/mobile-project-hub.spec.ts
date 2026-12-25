@@ -179,7 +179,7 @@ test.describe('project hub on phones @mobile', () => {
     const remove = page.getByRole('button', { name: /^Remove .* filter$/ }).first();
     await hydrated(remove);
     await expectTouchTarget(remove, 40, 'Remove filter');
-    const cover = page.locator('a[href^="/projects/"] img, a[href^="/projects/"] [class*="h-[120px]"]').first();
+    const cover = page.locator('article.os-cover-card > div').first();
     const box = (await cover.boundingBox())!;
     expect(box.height).toBeLessThanOrEqual(121);
   });

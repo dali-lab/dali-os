@@ -430,15 +430,14 @@ export function Composer({
           disabled={aiBusy}
         />
         {aiEnabled && (
-          <button
-            type="button"
-            disabled={aiBusy}
+          <Button
+            pending={aiBusy}
             onClick={() => runAi("draft")}
-            className={buttonClasses("secondary", "sm")}
+            variant="secondary" size="sm"
           >
             <PenLine className="size-icon-sm" />
-            {aiBusy ? "Writing…" : "Write with AI"}
-          </button>
+            Write with AI
+          </Button>
         )}
         {aiEnabled && (
           <Menu

@@ -46,7 +46,7 @@ export function CoverCard({
   const hit = "min-w-0 truncate rounded-md text-left after:absolute after:inset-0 after:rounded-os-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring";
   return (
     <article className={cn("os-cover-card group", fill && "h-full", className)} style={style} {...data}>
-      <div className={cn("relative overflow-hidden bg-os-well", fill ? "min-h-24 flex-1" : "h-[156px] shrink-0")} style={coverStyle}>
+      <div className={cn("relative overflow-hidden bg-os-well", fill ? "min-h-24 flex-1" : "h-[156px] shrink-0 max-md:h-[120px]")} style={coverStyle}>
         {cover}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-4">

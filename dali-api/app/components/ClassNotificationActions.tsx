@@ -68,7 +68,7 @@ export function ClassNotificationActions({
       <>
         <button type="button" className={cta(true)} disabled={busy !== null} onClick={() => run("update")}>
           <RefreshCw className={busy === "update" ? `${icon} animate-spin` : icon} aria-hidden />
-          {busy === "update" ? "Updating…" : "Update calendar"}
+          Update calendar
         </button>
         <button type="button" className={cta(false)} disabled={busy !== null} onClick={() => run("keep")}>
           <Check className={icon} aria-hidden />
@@ -81,7 +81,7 @@ export function ClassNotificationActions({
   return (
     <button type="button" className={cta(false)} disabled={busy !== null} onClick={() => run("not-taking")}>
       <X className={icon} aria-hidden />
-      {busy === "not-taking" ? "Saving…" : "Not taking classes this term"}
+      Not taking classes this term
     </button>
   );
 }

@@ -20,7 +20,7 @@ describe("saving", () => {
   it("a button keeps its words while it works", () => {
     const swapped = FILES.flatMap(({ f, src }) =>
       [...src.matchAll(/<Button\b(?:[^<]|<(?!\/Button>))*?<\/Button>/g)]
-        .filter(([b]) => /\? ?["'`](Saving|Sending|Creating|Adding|Deleting|Removing|Submitting|Uploading|Posting|Publishing|Updating|Moving|Exporting)\b/.test(b))
+        .filter(([b]) => /\? ?["'`](?!Stopping)[A-Z][a-z]+ing\b[^"'`]*["'`]/.test(b))
         .map(() => f),
     );
     expect(swapped).toEqual([]);

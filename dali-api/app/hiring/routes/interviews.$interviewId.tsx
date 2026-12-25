@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { Notice } from "~/components/ui/Notice";
 import { useState, useCallback } from 'react'
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
@@ -39,7 +40,6 @@ import { viewerAssignment } from '~/hiring/lib/interview-status'
 import { Pill } from '~/components/ui/Pill'
 import { Select, InfoTip } from "~/components/ui/floating";
 import { useOsChrome } from '~/components/os-chrome'
-import { buttonClasses } from '~/components/ui/Button'
 import { ReopenButton } from '~/hiring/components/ReopenButton'
 import { cn } from '~/lib/cn'
 import { getUserRoles } from '~/lib/roles'
@@ -665,13 +665,12 @@ export default function InterviewDetailPage() {
                     buttonClassName="w-full"
                   />
                 </div>
-                <button
+                <Button
                   onClick={handleMarkComplete}
-                  disabled={!recommendation || completing}
-                  className={buttonClasses('primary')}
+                  pending={completing} disabled={!recommendation}
                 >
-                  {completing ? 'Completing…' : 'Mark complete'}
-                </button>
+                  Mark complete
+                </Button>
               </div>
             )}
           </div>

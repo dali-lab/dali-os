@@ -7,7 +7,7 @@ import type { RoomHoldConflict, RoomHoldConflictItem } from "~/hiring/lib/lead-c
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { type DecisionEmailDates } from "~/hiring/lib/decision-email-vars";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { formatInTimeZone } from "~/lib/timezone";
 import { decisionEmailVars } from "~/hiring/lib/decision-email-vars";
 import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
@@ -192,14 +192,13 @@ export function RoomHoldConflictModal({ conflicts, timezone, saving, onKeep, onO
         ))}
       </div>
       <ModalFooter onCancel={onKeep} cancelLabel="Keep their bookings">
-        <button
-          type="button"
+        <Button
           onClick={onOverride}
-          disabled={saving}
-          className={buttonClasses('destructive')}
+          pending={saving}
+          variant="destructive"
         >
-          {saving ? 'Releasing…' : 'Release them and hold the rooms'}
-        </button>
+          Release them and hold the rooms
+        </Button>
       </ModalFooter>
     </Modal>
   )
@@ -298,13 +297,9 @@ export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }:
               >
                 Go back
               </button>
-              <button
-                onClick={forceComplete}
-                disabled={submitting}
-                className={buttonClasses("secondary", "md", undefined, false, "danger")}
-              >
-                {submitting ? 'Closing...' : 'Force Close'}
-              </button>
+              <Button variant="secondary" tone="danger" onClick={forceComplete} pending={submitting}>
+                Force Close
+              </Button>
             </div>
           </>
         ) : null}

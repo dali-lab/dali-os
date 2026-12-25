@@ -1457,7 +1457,7 @@ function WalletCard() {
               disabled={revoking}
               className="text-sm text-destructive hover:underline disabled:opacity-50"
             >
-              {revoking ? "Revoking…" : "Revoke wallet pass"}
+              Revoke wallet pass
             </button>
           </revokeFetcher.Form>
           {revokeFetcher.data?.error && (

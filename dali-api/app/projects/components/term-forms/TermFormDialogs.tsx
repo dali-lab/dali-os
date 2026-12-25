@@ -115,8 +115,8 @@ export function OpenDialog(props: OpenDialogProps) {
         <Button variant="ghost" onClick={onClose} disabled={pending}>
           Cancel
         </Button>
-        <Button onClick={() => void submit()} disabled={pending}>
-          {pending ? `${label === "Open" ? "Opening" : "Reopening"}…` : label}
+        <Button onClick={() => void submit()} pending={pending}>
+          {label}
         </Button>
       </div>
     </Modal>

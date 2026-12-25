@@ -28,7 +28,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { outboxSearchWhere, subjectForViewer } from "~/lib/outbound-keys.server";
 import { formatMonthDayTime, fullName } from "~/lib/display";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("outbox");
 
@@ -311,15 +311,15 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
                     Retry
                   </Button>
                 )}
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  pending={pendingIntent === "cancel"}
                   disabled={busy}
                   onClick={() => void cancel()}
-                  className={cn(buttonClasses("secondary"), "disabled:opacity-50")}
                 >
-                  <X className="size-icon" />
-                  {pendingIntent === "cancel" ? "Canceling…" : "Cancel send"}
-                </button>
+                  <X className="size-icon" aria-hidden />
+                  Cancel send
+                </Button>
               </div>
             )}
           </div>

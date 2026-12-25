@@ -33,14 +33,14 @@ test.describe('shell on a phone @mobile', () => {
 
   test('text fields are at least 16px on touch and keep their size on desktop', async ({ page, browser, baseURL }) => {
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
-    const email = page.locator('input.os-input--auth').first();
+    const email = page.locator('input.os-input--field').first();
     await expect(email).toBeVisible({ timeout: 60_000 });
     expect(await computedFontSizePx(email)).toBeGreaterThanOrEqual(16);
 
     const desktop = await desktopPage(browser, baseURL);
     try {
       await desktop.goto('/login', { waitUntil: 'domcontentloaded' });
-      const desktopEmail = desktop.locator('input.os-input--auth').first();
+      const desktopEmail = desktop.locator('input.os-input--field').first();
       await expect(desktopEmail).toBeVisible({ timeout: 60_000 });
       expect(await computedFontSizePx(desktopEmail)).toBeLessThan(16);
     } finally {

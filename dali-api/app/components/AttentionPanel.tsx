@@ -27,7 +27,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Tooltip } from "~/components/ui/floating";
 import { Tabs } from "~/components/ui/Tabs";
 import { RsvpButtons, notifyTasksChanged } from "~/components/RsvpButtons";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { LoadMore, type LoadMoreProps } from "~/components/ui/Pager";
 import { cn } from "~/lib/cn";
 import { projectWorkMeta, type ProjectWorkItem } from "~/lib/project-work";
@@ -811,7 +811,7 @@ function TaskCard({
       <CtaLink href={t.link} label={t.title} onOpen={onOpen} icon={ArrowRight} primary>
         Open form
       </CtaLink>,
-      <IconButton label="Dismiss" icon={X} onClick={dismissForm} disabled={dismissing} />,
+      <IconButton label="Dismiss" icon={X} onClick={dismissForm} disabled={dismissing} aria-busy={dismissing || undefined} />,
     );
   }
 
@@ -844,10 +844,10 @@ function TaskCard({
   }
 
   return shell(
-    <button type="button" onClick={confirm} disabled={confirming} className={ctaClass(true)}>
+    <Button size="sm" onClick={confirm} pending={confirming}>
       <Check className={ctaIcon} aria-hidden />
-      {confirming ? "Confirming…" : "Confirm"}
-    </button>,
+      Confirm
+    </Button>,
     t.link ? <CornerLink href={t.link} label="Open" onOpen={onOpen} /> : undefined,
   );
 }
@@ -907,7 +907,7 @@ function NotificationCard({
   // link it stays the card's one visible (text) action.
   const cornerDismiss =
     !isInvite && !isCoffeeChatAnswer && !!notification.link ? (
-      <IconButton label="Dismiss" icon={Check} onClick={dismiss} disabled={dismissing} />
+      <IconButton label="Dismiss" icon={Check} onClick={dismiss} disabled={dismissing} aria-busy={dismissing || undefined} />
     ) : undefined;
 
   return (
@@ -970,15 +970,10 @@ function NotificationCard({
             </CtaLink>
           )}
           {!isInvite && !notification.link && (
-            <button
-              type="button"
-              onClick={dismiss}
-              disabled={dismissing}
-              className={ctaClass(true)}
-            >
+            <Button size="sm" onClick={dismiss} pending={dismissing}>
               <Check className={ctaIcon} aria-hidden />
-              {dismissing ? "Dismissing…" : "Dismiss"}
-            </button>
+              Dismiss
+            </Button>
           )}
         </>
       )}

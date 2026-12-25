@@ -1054,7 +1054,7 @@ export default function CalendarMeetingPage() {
                 className={cn(actionBtnClass, "disabled:opacity-50")}
               >
                 <QrCode className="size-icon" />
-                {selfCheckInFetcher.state !== "idle" ? "Turning off…" : "Turn off self check-in"}
+                Turn off self check-in
               </button>
             )}
             {d.canEnableSelfCheckIn && (
@@ -1066,7 +1066,7 @@ export default function CalendarMeetingPage() {
                   className={cn(actionBtnClass, "disabled:opacity-50")}
                 >
                   <QrCode className="size-icon" />
-                  {selfCheckInFetcher.state !== "idle" ? "Turning on…" : "Turn on self check-in"}
+                  Turn on self check-in
                 </button>
               </selfCheckInFetcher.Form>
             )}

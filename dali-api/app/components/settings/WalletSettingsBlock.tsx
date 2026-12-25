@@ -91,7 +91,7 @@ export function WalletSettingsBlock({
         >
           <input type="hidden" name="intent" value="revoke-wallet-pass" />
           <button type="submit" disabled={revoking} className={settingsDangerBtn}>
-            <RotateCcw className="size-icon" aria-hidden /> {revoking ? "Resetting…" : "Reset pass"}
+            <RotateCcw className="size-icon" aria-hidden /> Reset pass
           </button>
         </revokeFetcher.Form>
       </div>

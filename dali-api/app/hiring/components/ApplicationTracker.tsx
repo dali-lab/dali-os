@@ -413,8 +413,8 @@ export function RejectedView({
             Feedback requested on {formatDay(requestedAt)}
           </p>
         ) : (
-          <Button variant="secondary" onClick={requestFeedback} disabled={submitting}>
-            {submitting ? "Requesting…" : "Request feedback"}
+          <Button variant="secondary" onClick={requestFeedback} pending={submitting}>
+            Request feedback
           </Button>
         )}
       </div>

@@ -57,6 +57,7 @@ describe("buttons", () => {
       "booking/components/DeleteLinkDialog.tsx",
       "components/infra/ConsoleDialogs.tsx",
       "hiring/components/lead-cycle/AddApplicantModal.tsx",
+      "hiring/components/lead-cycle/LeadCycleModals.tsx",
       "partners/components/application/RejectForm.tsx",
     ];
     const users = files.filter((f) => /variant="destructive"|buttonClasses\("destructive"/.test(readAppFile(f)));

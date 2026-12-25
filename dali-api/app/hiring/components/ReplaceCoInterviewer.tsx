@@ -205,8 +205,8 @@ export function ReplaceCoInterviewer({
               </Notice>
             )}
             <ModalFooter onCancel={() => (busy ? undefined : setStep("pick"))} cancelLabel="Back" cancelDisabled={busy}>
-              <Button disabled={busy} onClick={() => submit(needsOverride)}>
-                {busy ? "Replacing…" : needsOverride ? "Replace anyway" : "Replace"}
+              <Button pending={busy} onClick={() => submit(needsOverride)}>
+                {needsOverride ? "Replace anyway" : "Replace"}
               </Button>
             </ModalFooter>
           </div>

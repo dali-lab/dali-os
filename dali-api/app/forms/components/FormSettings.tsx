@@ -440,7 +440,7 @@ function HiringLinkRow({
             disabled={isSubmitting}
             className="text-xs font-medium text-destructive hover:text-destructive/80 disabled:opacity-50 flex-shrink-0"
           >
-            {isSubmitting ? "Unlinking…" : "Unlink"}
+            Unlink
           </button>
         </fetcher.Form>
       )}

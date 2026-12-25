@@ -37,7 +37,7 @@ test.describe('Staffing board and finalize', () => {
     await loginAs({ daliEmail: MANAGER });
     await page.goto('/core/staffing', { waitUntil: 'domcontentloaded' });
 
-    await page.getByRole('button', { name: `View ${f.fullName}'s bid` }).click();
+    await page.getByRole('button', { name: `View ${f.fullName}'s bid` }).getByText(f.fullName).click();
     const dialog = page.locator('[data-side-panel=bid]');
     await expect(dialog).toBeVisible();
     const assign = page.waitForResponse(

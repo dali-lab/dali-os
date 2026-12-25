@@ -55,9 +55,9 @@ export function ApplicantErrorBoundary({
         <Button
           variant="primary"
           onClick={() => revalidator.revalidate()}
-          disabled={trying}
+          pending={trying}
         >
-          {trying ? "Trying..." : "Try again"}
+          Try again
         </Button>
       )}
       {showHome && (

@@ -275,14 +275,12 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
           variant="rich"
         >
           <span>
-            <button
-              type="button"
+            <Button
               onClick={() => confirmReleaseOne(d)}
-              disabled={releasing === d.id || releasingAll || !hasBinding || noTerm}
-              className={buttonClasses("primary")}
+              pending={releasing === d.id} disabled={releasingAll || !hasBinding || noTerm}
             >
-              {releasing === d.id ? "Releasing…" : "Release"}
-            </button>
+              Release
+            </Button>
           </span>
         </Tooltip>
       </>
@@ -316,14 +314,12 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
             {finals.length > 0 && (
               <Tooltip content={skippedNote || null}>
                 <span>
-                  <button
-                    type="button"
+                  <Button
                     onClick={releaseAll}
-                    disabled={releasable.length === 0 || releasingAll}
-                    className={buttonClasses("primary")}
+                    pending={releasingAll} disabled={releasable.length === 0}
                   >
-                    {releasingAll ? "Releasing…" : `Release ${filtersActive ? "shown" : "all"} (${releasable.length})`}
-                  </button>
+                    {`Release ${filtersActive ? "shown" : "all"} (${releasable.length})`}
+                  </Button>
                 </span>
               </Tooltip>
             )}
