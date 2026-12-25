@@ -829,7 +829,7 @@ function LabelCell({
       {plan && !compact && !plan.renaming && (
         <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
           {row.kind === "epic" && <IconButton label="Add story" icon={Plus} onClick={plan.onAddStory} />}
-          <Menu ariaLabel={`${row.title} actions`} trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+          <Menu ariaLabel={`Actions for ${row.title}`} trigger={<IconButton label={`Actions for ${row.title}`} icon={MoreHorizontal} />}>
             {plan.items}
           </Menu>
         </span>
@@ -838,8 +838,8 @@ function LabelCell({
         <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
           <IconButton label="Add story" icon={Plus} onClick={() => onAddStory?.(row.id)} />
           <Menu
-            ariaLabel={`${row.title} actions`}
-            trigger={<IconButton label="More" icon={MoreHorizontal} />}
+            ariaLabel={`Actions for ${row.title}`}
+            trigger={<IconButton label={`Actions for ${row.title}`} icon={MoreHorizontal} />}
           >
             <MenuItem onSelect={onOpen}>Open epic</MenuItem>
             <MenuItem onSelect={() => onAddStory?.(row.id)}>Add story</MenuItem>
@@ -850,7 +850,7 @@ function LabelCell({
   );
   if (!plan) return cell;
   return (
-    <ContextMenu ariaLabel={`${row.title} actions`} items={plan.items}>
+    <ContextMenu ariaLabel={`Actions for ${row.title}`} items={plan.items}>
       {cell}
     </ContextMenu>
   );

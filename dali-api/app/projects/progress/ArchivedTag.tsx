@@ -1,9 +1,7 @@
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 
 export function ArchivedTag() {
   return (
-    <Pill className="shrink-0">
-      Archived
-    </Pill>
+    <StatusTag word="Archived" className="shrink-0" />
   );
 }

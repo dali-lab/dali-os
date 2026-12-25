@@ -7,7 +7,7 @@ import { DeveloperPanels } from "~/components/developer/DeveloperPanels";
 import { RecordHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { requireAuth } from "~/lib/auth";
 import { errorResponse, runDeveloperIntent } from "~/lib/developer-intents.server";
 import { loadDeveloperPanel } from "~/lib/developer-panel.server";
@@ -96,9 +96,7 @@ export default function AdminServiceAccount() {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {account.name}
-            <Pill dot={account.disabled ? "unset" : "active"}>
-              {account.disabled ? "Turned off" : "Active"}
-            </Pill>
+            <StatusTag word={account.disabled ? "Turned off" : "Active"} />
           </span>
         }
         description={

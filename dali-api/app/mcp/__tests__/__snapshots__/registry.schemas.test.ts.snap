@@ -1758,7 +1758,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "dueAt": {
         "type": "string",
-        "description": "ISO datetime, or empty string for no due date."
+        "description": "ISO datetime, or empty string for no due date. Without an offset it is read as Eastern time."
       },
       "submissionType": {
         "type": "string",

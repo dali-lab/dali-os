@@ -697,8 +697,8 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
         <div className="order-2 sm:order-3">
           <Menu
             align="right"
-            ariaLabel="Item actions"
-            trigger={<IconButton label="More" icon={MoreHorizontal} className="mt-0.5" />}
+            ariaLabel="Actions for this item"
+            trigger={<IconButton label="Actions for this item" icon={MoreHorizontal} className="mt-0.5" />}
           >
             <MenuItem onSelect={moveToWeek}>Move to week…</MenuItem>
             {showNotes ? (

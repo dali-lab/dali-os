@@ -11,7 +11,7 @@ export type LocationNotebook = { id: string; title: string; href: string };
 
 const CRUMB =
   "inline-flex min-w-0 max-w-full items-center gap-1 truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline";
-const GLYPH = "h-3.5 w-3.5";
+const GLYPH = "size-icon-sm";
 
 function FolderCrumbGlyph({ folder }: { folder: LocationFolder }) {
   const glyph = pickGlyph({

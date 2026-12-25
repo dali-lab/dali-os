@@ -45,7 +45,7 @@ describe("InterviewSlotPicker", () => {
     expect(html).toBe("");
   });
 
-  it("shows 'Booking...' for the loading slot in schedule variant", () => {
+  it("keeps the time on the slot being booked and marks it busy", () => {
     const html = renderToStaticMarkup(
       createElement(InterviewSlotPicker, {
         groups: sampleGroups,
@@ -54,11 +54,9 @@ describe("InterviewSlotPicker", () => {
         loadingSlotId: "slot-0",
       }),
     );
-    expect(html).toContain("Booking...");
-    // The non-loading slot should still show its time
+    expect(html).toMatch(/<button[^>]*aria-busy="true"[^>]*>(?:(?!<\/button>).)*9:00 AM - 9:30 AM/);
+    expect(html.match(/aria-busy="true"/g)).toHaveLength(1);
     expect(html).toContain("10:00 AM - 10:30 AM");
-    // The loading slot's time label should NOT appear
-    expect(html).not.toContain("9:00 AM - 9:30 AM");
   });
 
   it("applies selected styling in selectable variant", () => {

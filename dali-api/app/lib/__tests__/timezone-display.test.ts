@@ -185,6 +185,13 @@ describe("zonedDateTimeLocalToUtc", () => {
     );
   });
 
+  it.each(["2026-07-01T14:00:00Z", "2026-07-01T10:00-04:00", "2026-07-01T14:00:00.000+0000"])(
+    "keeps the offset a string names: %s",
+    (value) => {
+      expect(zonedDateTimeLocalToUtc(value, "America/New_York")!.toISOString()).toBe("2026-07-01T14:00:00.000Z");
+    },
+  );
+
   it("returns null for empty or malformed input", () => {
     expect(zonedDateTimeLocalToUtc("", APPLICATION_TZ)).toBeNull();
     expect(zonedDateTimeLocalToUtc(null, APPLICATION_TZ)).toBeNull();

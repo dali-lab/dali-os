@@ -1,4 +1,4 @@
-import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection } from "~/components/SectionNav";
 import { ReviewerPoolCard } from "~/hiring/components/cycle-setup/ReviewerPoolCard";
 import { DomainRosterCard } from "~/hiring/components/cycle-setup/DomainRosterCard";
 import { DomainStatusList } from "~/hiring/components/cycle-setup/DomainStatusList";

@@ -64,7 +64,7 @@ export function FormField({
     return (
       <div
         id={id}
-        className="rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground"
+        className="rounded-lg border border-border bg-os-well px-4 py-3 text-sm text-muted-foreground"
       >
         <InfoBody body={question.data.body} />
       </div>

@@ -105,9 +105,9 @@ export function RecordPromptBanner({
         {canDontSuggest && (
           <Menu
             align="right"
-            ariaLabel="More options"
+            ariaLabel="Actions for this recording prompt"
             trigger={
-              <IconButton label="More options" icon={MoreHorizontal} size="md" />
+              <IconButton label="Actions for this recording prompt" icon={MoreHorizontal} size="md" />
             }
           >
             <Menu.Item

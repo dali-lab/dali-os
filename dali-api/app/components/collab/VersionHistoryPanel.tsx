@@ -392,7 +392,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                 </div>
                 {canEdit && (
                 <Tooltip
-                  content={restoring ? "Restore in progress — please wait." : undefined}
+                  content={restoring ? "Restoring. Wait until it finishes." : undefined}
                   variant="rich"
                 >
                   <span>

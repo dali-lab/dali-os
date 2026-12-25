@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Trash2, LoaderCircle } from "lucide-react";
 import { uploadEditorImage, IMAGE_UPLOAD_ACCEPT } from "~/components/doc";
 import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
@@ -65,9 +65,10 @@ export function PageCover({
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
+            aria-busy={uploading || undefined}
             className="inline-flex items-center gap-1 rounded-md bg-[var(--os-on-art-chip)] px-2 py-1 text-xs text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)] disabled:opacity-50 touch:min-h-10 touch:px-3"
           >
-            <ImagePlus className="size-icon-sm" /> {uploading ? "Uploading…" : "Change"}
+            {uploading ? <LoaderCircle className="size-icon-sm animate-spin" aria-hidden /> : <ImagePlus className="size-icon-sm" />} Change
           </button>
           <button
             type="button"

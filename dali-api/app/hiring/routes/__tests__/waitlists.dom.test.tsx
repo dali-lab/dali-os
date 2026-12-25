@@ -61,6 +61,7 @@ describe("waitlists page", () => {
   it("keeps row buttons grey and makes Remove all red", async () => {
     const container = await open([{ ...entry, rank: 1 }]);
     expect(container.querySelector(".dali-btn--primary")).toBeNull();
+    expect(button(container, "Remove from waitlist")!.className).toContain("dali-btn--secondary");
     await act(async () => button(container, "Remove all from waitlist")!.click());
     expect(button(document.body, "Remove all")!.className).toContain("dali-btn--destructive");
   });

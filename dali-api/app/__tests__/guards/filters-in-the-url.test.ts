@@ -13,7 +13,8 @@ const STATE = /const \[(\w+), \w+\] = useState\b/g;
 export function filtersKeptInState(source: string): string[] {
   const held = [...source.matchAll(STATE)].map((m) => m[1]!);
   const bars = [...source.matchAll(/<(?:FilterBar|ColumnFilters)\b[\s\S]*?\n\s*\/>/g)].map((m) => m[0]).join("\n");
-  const names = held.filter((name) => new RegExp(`\\bvalues?: ${name}\\b`).test(bars));
+  const defined = [...source.matchAll(/\b(?:choiceFilter|listFilter)\(\{[\s\S]*?\}\)/g)].map((m) => m[0]).join("\n");
+  const names = held.filter((name) => new RegExp(`\\bvalues?: (?:\\[?\\.{0,3})?${name}\\b`).test(`${bars}\n${defined}`));
   const local = [...source.matchAll(/useColumnFilters\(([^;]*)\);/g)].filter((m) => !m[1]!.includes("inUrl")).map(() => "useColumnFilters");
   return [...names, ...local];
 }
@@ -33,5 +34,8 @@ describe("filters", () => {
   it("are caught when a page holds them in state", () => {
     const page = 'const [query, setQuery] = useState("");\n<FilterBar\n  search={{ value: query, onChange: setQuery }}\n/>';
     expect(filtersKeptInState(page)).toEqual(["query"]);
+    const apart = 'const [kind, setKind] = useState("");\nconst filters = [\n  choiceFilter({ key: "kind", label: "Kind", value: kind, options, onChange: setKind }),\n];';
+    expect(filtersKeptInState(apart)).toEqual(["kind"]);
+    expect(filtersKeptInState(apart.replace('useState("")', 'useSearchParamState("kind")'))).toEqual([]);
   });
 });

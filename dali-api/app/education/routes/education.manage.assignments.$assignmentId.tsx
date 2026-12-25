@@ -237,7 +237,7 @@ export default function GradeAssignment() {
                 <input type="hidden" name="intent" value="grade-submission" />
                 <input type="hidden" name="submissionId" value={s.id} />
                 {assignment.points != null && (
-                  <label className="block">
+                  <label className="flex flex-col gap-1">
                     <span className="text-xs font-semibold text-muted-foreground">
                       Score (out of {assignment.points})
                     </span>
@@ -247,13 +247,13 @@ export default function GradeAssignment() {
                       min={0}
                       max={assignment.points}
                       defaultValue={s.score ?? ""}
-                      className="mt-1 w-24"
+                      className="w-24"
                     />
                   </label>
                 )}
-                <label className="block">
+                <label className="flex flex-col gap-1">
                   <span className="text-xs font-semibold text-muted-foreground">Grade</span>
-                  <TextInput name="grade" defaultValue={s.grade ?? ""} placeholder="Complete" className="mt-1 w-40" />
+                  <TextInput name="grade" defaultValue={s.grade ?? ""} placeholder="Complete" className="w-40" />
                 </label>
                 <Button type="submit" variant="secondary">
                   {s.gradedAt ? "Update grade" : "Release grade"}

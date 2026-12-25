@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { fieldTriggerClass } from "~/components/ui/field-styles";
+import { fieldTriggerClass, fieldClass } from "~/components/ui/field-styles";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
@@ -155,7 +155,7 @@ function TimePart({
           onCommit(value <= min ? max : value - 1);
         }
       }}
-      className="w-12 min-w-0 rounded-md border border-border bg-os-field px-1.5 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+      className={cn(fieldClass({ variant: "field", size: "sm" }), "!w-12 min-w-0 !px-1.5 text-center tabular-nums")}
     />
   );
 }

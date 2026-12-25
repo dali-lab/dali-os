@@ -60,7 +60,7 @@ describe("sow page loader", () => {
 
   it("describes a shared statement of work with who shared it", async () => {
     const data = await call(loader);
-    expect(data.metaLine).toBe("In review · Shared Nov 3 by Ada Lovelace");
+    expect(data.metaLine).toBe("Shared Nov 3 by Ada Lovelace");
     expect(data.session.collabToken).toBe("tok");
     expect(data).toMatchObject({ isApplicant: true, submittedBy: "Pat Example" });
     expect(data.application).not.toHaveProperty("applicantContactId");
@@ -88,7 +88,7 @@ describe("sow page loader", () => {
       approvedByName: "Pat Example",
       editedSinceApproval: true,
     });
-    expect((await call(loader)).metaLine).toBe("Changed since approval · Approved by Pat Example on Nov 5");
+    expect((await call(loader)).metaLine).toBe("Approved by Pat Example on Nov 5");
   });
 });
 

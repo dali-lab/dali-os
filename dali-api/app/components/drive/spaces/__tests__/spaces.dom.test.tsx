@@ -9,6 +9,7 @@ import { HomePanel, recentMeta } from "../HomePanel";
 import { PastPanel } from "../PastPanel";
 import { SpaceEnd, SpaceLine, spaceTitle, useSpaceFacts, type HeaderSpace } from "../SpaceHeader";
 import { SpaceTile } from "../SpaceTile";
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
 import type { HomeData, PastSpace, SpacesColumnData } from "~/drive/lib/space-ui";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

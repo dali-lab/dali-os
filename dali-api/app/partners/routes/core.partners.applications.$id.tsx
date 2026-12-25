@@ -31,6 +31,7 @@ import { updatePartnerApplication } from "../lib/partner-application-update.serv
 import { BadRequestError, NotFoundError } from "~/lib/http-error";
 import { promotePartnerApplication } from "../lib/partner-promote.server";
 import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import { debriefPartnerMeeting, logPartnerMeeting } from "../lib/partner-meetings.server";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -74,6 +75,7 @@ import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { listActiveCoreMembers, resolveApplicationIcon } from "~/lib/core-members.server";
 import { STAGE_TONE } from "../lib/partner-home";
 import { DetailsLayout, RailGroup } from "../components/application/rail";
+import { SummarySection } from "../components/application/SummarySection";
 import { APPLICATION_TABS, RECORD_TABS, type RecordTab } from "../lib/record-tab";
 import { EvaluationTab } from "../components/application/EvaluationTab";
 import { ActivityTab } from "../components/application/ActivityTab";
@@ -667,8 +669,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     } else if (intent === "meeting-create") {
       const dateRaw = (form.get("meetingDate") as string | null)?.trim() ?? "";
       if (!dateRaw) return { error: "Meeting date is required." };
-      const scheduledAt = new Date(dateRaw);
-      if (isNaN(scheduledAt.getTime())) return { error: "Invalid meeting date." };
+      const scheduledAt = zonedDateTimeLocalToUtc(dateRaw, APPLICATION_TZ);
+      if (!scheduledAt || isNaN(scheduledAt.getTime())) return { error: "Invalid meeting date." };
       const attendeeUserIds = form
         .getAll("attendeeUserIds")
         .map((v) => String(v).trim())
@@ -694,10 +696,10 @@ export async function action({ request, params }: Route.ActionArgs) {
 
       const notifyPartner = form.get("notifyPartner") === "on";
       if (notifyPartner && app?.applicantContact?.email) {
-        const when = scheduledAt.toLocaleString("en-US", {
+        const when = `${formatInTimeZone(scheduledAt, APPLICATION_TZ, {
           dateStyle: "long",
           timeStyle: "short",
-        });
+        })} ${APPLICATION_TZ_LABEL}`;
         await sendMeetingInviteEmail(
           app.applicantContact.email,
           app.applicantContact.name,
@@ -813,7 +815,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   } else {
     return { error: "Unknown action." };
   }
-  return redirect(`/core/partners/applications/${params.id}`);
+  return redirect(`/core/partners/applications/${params.id}${new URL(request.url).search}`);
 }
 
 // loader returns redirect() (a Response) on auth-fail branches; the component
@@ -854,7 +856,7 @@ export default function PartnerApplicationDetail() {
 
   const header = <Header application={application} canEdit={canEdit} />;
   const details = (
-    <DetailsSection application={application} canEdit={canEdit} />
+    <SummarySection application={application} canEdit={canEdit} />
   );
   const stageActions = useStageActions({
     application,
@@ -1077,10 +1079,10 @@ function Header({
           application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
         )}
         <PageTitle>{application.title}</PageTitle>
+        <Pill dot={STAGE_TONE[application.stage]} className="ml-1">{STAGE_LABEL[application.stage]}</Pill>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        <Pill dot={STAGE_TONE[application.stage]}>{STAGE_LABEL[application.stage]}</Pill>
         <span className="min-w-0">
           {application.applicant?.name ?? "Unknown applicant"}
           {application.partner && (
@@ -1094,55 +1096,6 @@ function Header({
         </span>
       </div>
     </header>
-  );
-}
-
-function DetailsSection({
-  application,
-  canEdit,
-}: {
-  application: LoaderData["application"];
-  canEdit: boolean;
-}) {
-  return (
-    <RailGroup title="Summary">
-    <Form method="post" className="flex flex-col gap-3">
-      <input type="hidden" name="intent" value="details" />
-      {/* The details intent replaces the term set wholesale, so the terms the
-          rail owns ride along unchanged or saving the summary would clear them. */}
-      {application.targetTerms.map((t) => (
-        <input key={t.termId} type="hidden" name="targetTermId" value={t.termId} />
-      ))}
-
-      {/* Core-written synopsis — partners never see or set this (their prose
-          lives in the application answers). Hidden in read mode when empty
-          so partner-submitted applications don't render a blank row. */}
-      {(canEdit || application.summary !== null) && (
-        canEdit ? (
-          <TextArea
-            name="summary"
-            rows={3}
-            defaultValue={application.summary ?? ""}
-            aria-label="Internal summary"
-            placeholder="A short synopsis for the lab. Partners don't see this."
-          />
-        ) : (
-          <p className="whitespace-pre-wrap text-sm text-foreground">{application.summary}</p>
-        )
-      )}
-
-      {canEdit && (
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            className={buttonClasses("primary")}
-          >
-            Save changes
-          </button>
-        </div>
-      )}
-    </Form>
-    </RailGroup>
   );
 }
 

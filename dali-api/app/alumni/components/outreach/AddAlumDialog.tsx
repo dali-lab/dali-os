@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { useRevalidator } from "react-router";
@@ -119,11 +120,13 @@ export function AddAlumDialog({
           </label>
         )}
         {warnings.length > 0 && (
-          <ul role="status" className="flex flex-col gap-1 rounded-os-item bg-os-amber/10 p-2.5 text-sm text-os-amber">
+          <Notice tone="warning">
+            <ul className="flex flex-col gap-1">
             {warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}
           </ul>
+          </Notice>
         )}
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
           Owner

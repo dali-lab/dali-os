@@ -1,4 +1,4 @@
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { Tooltip } from "~/components/ui/floating";
 
 /** Small "New" pill in the design's accent, shown on recently-joined active members. */
@@ -9,7 +9,7 @@ export function NewBadge() {
       variant="rich"
     >
       <span className="inline-flex shrink-0">
-        <Pill dot="active">New</Pill>
+        <StatusTag word="New" />
       </span>
     </Tooltip>
   );

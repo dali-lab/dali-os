@@ -112,8 +112,8 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          Anything waiting on you — assigned tasks, forms to fill out, meeting
-          invites to RSVP — lands here. The badge shows how many are open.
+          Anything waiting on you (assigned tasks, forms to fill out, meeting
+          invites to RSVP) lands here. The badge shows how many are open.
         </>
       ),
       matches: (p) => p.startsWith("/notifications"),
@@ -130,7 +130,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       arrived: opts.hasCalendarLink ? (
         <>
           Set your availability, schedule meetings with other members, and log
-          hours on your timesheet — all from here.
+          hours on your timesheet, all from here.
         </>
       ) : (
         <>
@@ -160,7 +160,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          Every lab project lives here — teams, sprints, and tasks. Once
+          Every lab project lives here: teams, sprints, and tasks. Once
           you&apos;re staffed, your project&apos;s workspace is where your
           term&apos;s work happens.
         </>
@@ -178,7 +178,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          The lab directory — look up anyone, see their roles and domains, and
+          The lab directory. Look up anyone, see their roles and domains, and
           find who to ask about what.
         </>
       ),
@@ -197,7 +197,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          Miniseries and workshops — browse the catalog, sign up, and keep
+          Miniseries and workshops. Browse the catalog, sign up, and keep
           track of anything you&apos;re enrolled in.
         </>
       ),
@@ -214,7 +214,7 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       ),
       arrived: (
         <>
-          Review your details and add anything that&apos;s missing — you can
+          Review your details and add anything that&apos;s missing. You can
           come back here anytime to edit.
         </>
       ),
@@ -232,8 +232,8 @@ function buildSteps(opts: { hasCalendarLink: boolean }): TourStep[] {
       cta: (
         <>
           One more thing: press <strong>⌘K</strong> (<strong>Ctrl&nbsp;K</strong>{" "}
-          on Windows) anytime — or click <strong>Search</strong> at the top of the
-          sidebar — to jump to any person, project, or doc, or run a quick command.
+          on Windows) anytime, or click <strong>Search</strong> at the top of the
+          sidebar, to jump to any person, project, or doc, or run a quick command.
         </>
       ),
     },
@@ -551,7 +551,7 @@ export function LaunchWelcome({
               Welcome to DALI OS
             </h2>
             <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-              Hi {firstName}. DALI OS is the home of everything DALI — projects,
+              Hi {firstName}. DALI OS is the home of everything DALI: projects,
               education, people, and more. Want a quick tour of the main areas?
             </p>
           </div>
@@ -622,7 +622,7 @@ export function LaunchWelcome({
           <div className="text-sm text-foreground leading-relaxed">
             {isFinal ? (
               <>
-                That&apos;s the tour! <strong>Home</strong> ties it together —
+                That&apos;s the tour! <strong>Home</strong> ties it together:
                 your week, open tasks, and lab events. Re-run this anytime from{" "}
                 <strong>Help</strong>.
               </>

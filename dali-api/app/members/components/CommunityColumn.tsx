@@ -253,7 +253,7 @@ export function EventRow({
           <span className="block truncate text-xs text-muted-foreground">{eventWhenShort(event, tz)}</span>
           <span className="mt-1 flex items-center gap-1.5 text-xs text-os-muted">
             {event.attendees.length > 0 && (
-              <span className="flex -space-x-1.5">
+              <span className="flex -space-x-1">
                 {event.attendees.slice(0, 3).map((a) => (
                   <Avatar key={a.id} photoUrl={a.photoUrl} name={a.name} size="xs" className="ring-2 ring-card" />
                 ))}

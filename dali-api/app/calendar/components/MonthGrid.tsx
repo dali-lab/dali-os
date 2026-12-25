@@ -140,7 +140,7 @@ export function MonthGrid({
                   <MonthChip key={i} block={b} onOpen={() => onSelectDay(day.dateUtc)} />
                 ))}
                 {overflow > 0 && (
-                  <span className="px-1.5 text-[11px] font-medium text-muted-foreground">+{overflow} more</span>
+                  <span className="whitespace-nowrap px-1.5 text-[11px] font-medium text-muted-foreground">+{overflow}<span className="max-md:sr-only"> more</span></span>
                 )}
               </div>
             </div>

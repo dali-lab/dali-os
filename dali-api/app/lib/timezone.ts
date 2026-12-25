@@ -250,7 +250,7 @@ export function ymdDayStartUtc(ymd: string, timezone: string): Date | null {
  * Inverse of a `datetime-local` / `date` input: read the literal wall-clock
  * string ("YYYY-MM-DDTHH:mm", or "YYYY-MM-DD" → local midnight) as a wall time
  * in `timezone` and return the matching UTC instant. Returns null for empty or
- * malformed input. The write-side twin of getZonedParts/formatInTimeZone — use
+ * malformed input. A string that names its own offset ("...Z") keeps it. The write-side twin of getZonedParts/formatInTimeZone — use
  * it instead of `new Date(str)`, which reads the string in the host zone (UTC on
  * Fly) and silently shifts the stored instant.
  */
@@ -261,6 +261,10 @@ export function zonedDateTimeLocalToUtc(
   if (typeof value !== "string") return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(value.trim());
   if (!m) return null;
+  if (/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value.trim())) {
+    const instant = new Date(value.trim());
+    return Number.isNaN(instant.getTime()) ? null : instant;
+  }
   return zonedWallTimeUtc(
     +m[1]!,
     +m[2]!,

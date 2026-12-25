@@ -12,7 +12,7 @@ import { TargetDomainsCard } from "~/hiring/components/cycle-setup/TargetDomains
 import { TermDatesCard } from "~/hiring/components/cycle-setup/TermDatesCard";
 import { ApplicationEventsCard } from "~/hiring/components/cycle-setup/ApplicationEventsCard";
 import { AudienceCard } from "~/hiring/components/cycle-setup/AudienceCard";
-import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection } from "~/components/SectionNav";
 import { type DomainChallenge } from "~/hiring/components/cycle-setup/ChallengeLine";
 import { TimelineCard } from "~/hiring/components/cycle-setup/TimelineCard";
 import { SetupSaveBar } from "~/hiring/components/cycle-setup/SetupSaveBar";

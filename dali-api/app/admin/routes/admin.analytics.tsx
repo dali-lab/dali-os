@@ -1,3 +1,4 @@
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateTime } from "~/lib/display";
 import { Table } from "~/components/ui/Table";
@@ -6,7 +7,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { Route } from "./+types/admin.analytics";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Figure, MiniBar } from "~/admin/components/console-ui";
+import { Figure } from "~/admin/components/console-ui";
 import { AnalyticsEmpty } from "~/admin/components/AdminEmptyStates";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { ALL_TIME, resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
@@ -391,7 +392,7 @@ export default function AdminConsoleAnalytics() {
                     </td>
                     <td>
                       <div className="flex items-center gap-3">
-                        <MiniBar fraction={r.views / maxTopViews} className="h-1.5 flex-1" />
+                        <ProgressBar pct={(r.views / maxTopViews) * 100} label="Views beside the most viewed page" className="flex-1" />
                         <span className="w-14 text-right text-foreground">
                           {r.views.toLocaleString()}
                         </span>

@@ -182,14 +182,20 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
         </>
       )}
 
-      {data.tab === "approvals" && (
+      {data.tab === "approvals" && data.rows.length === 0 && !card && (
+        <EmptyState art="receipt" title="Nothing is waiting on you">
+          Expenses you review show up here.
+        </EmptyState>
+      )}
+
+      {data.tab === "approvals" && (data.rows.length > 0 || card) && (
         <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <section className={cn(panel, "self-start overflow-hidden")} aria-label="In review">
             <ExpenseQueue
               rows={data.rows}
               onOpen={open}
               selectedId={data.expense?.id}
-              empty={<EmptyState title="Nothing is waiting on you">Expenses you review show up here.</EmptyState>}
+              empty={null}
             />
           </section>
           <section className={cn(panel, "p-5")}>{card ?? <p className="text-sm text-muted-foreground">Pick an expense to review.</p>}</section>

@@ -258,7 +258,7 @@ function PasskeyStep({ destination }: { destination: string }) {
     <AuthShellV2 title="Sign in faster next time" error={error} stepKey="passkey">
       <p className="mb-6 -mt-2 text-sm text-muted-foreground">
         Set up a passkey and next time you can sign in with Face ID, Touch ID, or
-        your device — no code or password to type.
+        your device. No code or password to type.
       </p>
       <div className="flex flex-col gap-2">
         <AuthButton type="button" onClick={() => void setUpPasskey()} loading={busy} disabled={busy}>

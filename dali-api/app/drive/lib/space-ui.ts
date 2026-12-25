@@ -1,3 +1,5 @@
+import { formatTimeOnly } from "~/lib/display";
+import { formatInTimeZone, ymdFromDate } from "~/lib/timezone";
 import type { Audience } from "~/drive/lib/page-audience";
 
 export type SpaceKind = "mine" | "lab" | "core" | "project" | "course";
@@ -172,16 +174,17 @@ export type HomeActivity = "edited" | "opened" | "added";
 export type HomeSearchRow = HomeItem & { spaceKey: string; ownerId: string | null; ownerName: string | null; snippet: string };
 export type HomeData = { meetings: HomeMeeting[]; recents: HomeItem[]; starred: HomeItem[] };
 
-const SAME_DAY = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-
 /** "Today, 2:00 PM", "Tomorrow, 9:30 AM", "Wed, 2:00 PM". */
-export function meetingWhen(startsAt: string | Date, now = new Date()): { text: string; today: boolean } {
-  const start = new Date(startsAt);
-  const time = start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  const tomorrow = new Date(now.getTime() + 86_400_000);
-  if (SAME_DAY(start, now)) return { text: `Today, ${time}`, today: true };
-  if (SAME_DAY(start, tomorrow)) return { text: `Tomorrow, ${time}`, today: false };
-  return { text: `${start.toLocaleDateString("en-US", { weekday: "short" })}, ${time}`, today: false };
+export function meetingWhen(
+  startsAt: string | Date,
+  timeZone: string,
+  now = new Date(),
+): { text: string; today: boolean } {
+  const time = formatTimeOnly(startsAt, timeZone);
+  const day = ymdFromDate(new Date(startsAt), timeZone);
+  if (day === ymdFromDate(now, timeZone)) return { text: `Today, ${time}`, today: true };
+  if (day === ymdFromDate(new Date(now.getTime() + 86_400_000), timeZone)) return { text: `Tomorrow, ${time}`, today: false };
+  return { text: `${formatInTimeZone(startsAt, timeZone, { weekday: "short" })}, ${time}`, today: false };
 }
 
 export type HomeSearchFilters = { type: string; space: string; owner: string; modified: string };

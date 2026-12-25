@@ -16,7 +16,8 @@ import {
   type OrgTab,
 } from "../components/org/org-tabs";
 import { runPartnerOrgAction } from "../lib/org-actions.server";
-import { Link, useActionData, useLoaderData, useSearchParams, useSubmit } from "react-router";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { Link, useActionData, useLoaderData, useSearchParams, useSubmit, type ShouldRevalidateFunctionArgs } from "react-router";
 import { FolderKanban, History, Kanban, Settings, Trash2, Users, Wallet } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
@@ -58,6 +59,10 @@ export const handle = {
   ...partnerRecordHandle("/core/partners/directory", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   return loadPartnerOrgDetail(request, params.orgId);
@@ -151,9 +156,10 @@ export default function PartnerOrgDetail() {
         <div className="min-w-0 flex flex-1 flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex flex-col gap-1">
-              <PageTitle className="truncate">
-                {org.name}
-              </PageTitle>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <PageTitle>{org.name}</PageTitle>
+                <OrgStatusPill status={status as PartnerRelationshipStatus} />
+              </div>
               <span className="text-sm text-muted-foreground">
                 {org.isIndividual ? "Individual partner" : "Partner organization"}
                 {websiteHost && (
@@ -173,7 +179,6 @@ export default function PartnerOrgDetail() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <OrgStatusPill status={status as PartnerRelationshipStatus} />
             <OrgTypePill type={org.type} />
             {org.tags.map((t) => (
               <Pill key={t} className="font-normal text-muted-foreground">

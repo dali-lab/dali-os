@@ -1,3 +1,4 @@
+import { Spinner } from "~/components/ui/Spinner";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { LayoutTemplate } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useId } from "react";
@@ -173,7 +174,7 @@ export function TemplateGroup({
                 {t.title || "Untitled template"}
               </span>
               {creating === t.id && (
-                <span className="ml-auto text-xs text-muted-foreground shrink-0">Creating…</span>
+                <span className="ml-auto shrink-0"><Spinner size="sm" label="Creating" /></span>
               )}
             </button>
           </li>

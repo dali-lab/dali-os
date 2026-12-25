@@ -1,3 +1,4 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { CoverCard } from "~/components/ui/CoverCard";
 import { PageTitle } from "~/components/PageTitle";
 import { SectionHeading } from "~/components/SectionHeading";
@@ -64,7 +65,7 @@ function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) =
 }
 
 function MeetingCard({ meeting, onOpen }: { meeting: HomeMeeting; onOpen: (href: string) => void }) {
-  const when = meetingWhen(meeting.startsAt);
+  const when = meetingWhen(meeting.startsAt, useUserTimeZone());
   const space: SpaceLink | null = meeting.space;
   return (
     <div data-testid={`home-meeting-${meeting.id}`} className="flex min-w-0 flex-col gap-3 rounded-os-card border border-border bg-card p-4">

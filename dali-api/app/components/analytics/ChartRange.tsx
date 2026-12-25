@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { DEFAULT_RANGE, RANGE_OPTIONS, resolveRange, type RangeKey } from "~/admin/lib/insights-range";
@@ -35,15 +36,14 @@ export function ChartRangeControls({ range }: { range: ChartRange }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {zoom && (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           onClick={() => range.setZoom(null)}
-          className="inline-flex h-6 items-center gap-1.5 rounded-lg border border-os-accent-ink/40 bg-os-accent-ink/10 px-2.5 text-xs font-medium text-foreground hover:bg-os-accent-ink/15"
           aria-label={`Clear range ${rangeLabel(zoom.from, zoom.to)}`}
         >
           {rangeLabel(zoom.from, zoom.to)}
           <X className="size-icon-sm text-os-muted" />
-        </button>
+        </Button>
       )}
       <Segmented<RangeKey>
         ariaLabel="Date range"

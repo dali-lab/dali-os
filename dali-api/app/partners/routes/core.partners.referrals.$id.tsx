@@ -291,7 +291,7 @@ export default function ReferralDetail() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={5}
-              placeholder="Internal notes — what Core has done, what to do next."
+              placeholder="Internal notes: what Core has done, what to do next."
             />
           </label>
           <div className="flex items-center justify-end">

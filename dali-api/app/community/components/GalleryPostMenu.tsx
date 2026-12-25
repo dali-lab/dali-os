@@ -86,8 +86,8 @@ export function GalleryPostMenu({
     <>
     <Menu
       align="right"
-      ariaLabel="Post actions"
-      trigger={<IconButton label="More" icon={MoreHorizontal} size="md" className="rounded-full" />}
+      ariaLabel="Actions for this photo"
+      trigger={<IconButton label="Actions for this photo" icon={MoreHorizontal} size="md" className="rounded-full" />}
     >
       {similar && (
         <Menu.LinkItem to={`${href}#similar`} icon={<LayoutGrid className="size-icon" aria-hidden />}>

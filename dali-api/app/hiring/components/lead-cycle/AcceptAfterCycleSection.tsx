@@ -3,7 +3,7 @@ import { Link, useRevalidator } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
-import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection } from "~/components/SectionNav";
 import { AddApplicantModal } from "~/hiring/components/lead-cycle/AddApplicantModal";
 import type { DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
 import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";

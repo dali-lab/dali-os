@@ -31,7 +31,7 @@ export function AcceptForm({
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
+    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-os-well p-3">
       <p className="text-xs text-muted-foreground">
         This marks the application Accepted and emails the partner.
       </p>

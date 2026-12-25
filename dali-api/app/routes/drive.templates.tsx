@@ -1,3 +1,5 @@
+import { Pill } from "~/components/ui/Pill";
+import { Spinner } from "~/components/ui/Spinner";
 import { PageTitle } from "~/components/PageTitle";
 import { SectionHeading } from "~/components/SectionHeading";
 import { useLoaderData, useNavigate } from "react-router";
@@ -153,9 +155,9 @@ function TemplateCard({
           <span className="block text-xs text-muted-foreground truncate">{item.description}</span>
         )}
         {item.meetingNoteBadge && (
-          <span className="mt-0.5 inline-flex items-center rounded-full bg-os-accent-ink/10 px-1.5 py-0.5 text-xs font-medium text-os-accent-ink">
+          <Pill className="mt-0.5">
             {item.meetingNoteBadge}
-          </span>
+          </Pill>
         )}
       </span>
     </span>
@@ -169,7 +171,7 @@ function TemplateCard({
     <button type="button" onClick={onUse} disabled={disabled} className={cardClass}>
       {inner}
       <span className="text-xs text-muted-foreground shrink-0">
-        {creating ? "Creating…" : cta}
+        {creating ? <Spinner size="sm" label="Creating" /> : cta}
       </span>
     </button>
   );

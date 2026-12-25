@@ -163,7 +163,7 @@ export function ComplianceBlock({
         // it's absent, so its absence doesn't read as "you're fine".
         <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <GraduationCap className="size-icon-sm shrink-0" aria-hidden />
-          No CE credit required — not staffed on a project this term.
+          No CE credit required. Not staffed on a project this term.
         </p>
       )}
     </>

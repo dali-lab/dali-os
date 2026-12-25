@@ -6,6 +6,7 @@ import { Tabs } from "~/components/ui/Tabs";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Pill, StatusTag } from "~/components/ui/Pill";
+import { Notice } from "~/components/ui/Notice";
 import { cn } from "~/lib/cn";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { evaluateCriteria, KIND_LABELS, needsMentor, readyForReview } from "~/journeys/lib/studio";
@@ -184,13 +185,13 @@ export function StudioLabView({
 
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-5">
             {showFeedback && (
-              <div className={cn("mb-6 rounded-os-item p-4 text-sm", status === "approved" ? "bg-os-green/10" : "bg-destructive/10")}>
-                <p className={cn("font-medium", status === "approved" ? "text-os-green" : "text-destructive")}>
+              <Notice tone={status === "approved" ? "success" : "warning"} className="mb-6">
+                <p className="font-medium">
                   {status === "approved" ? "Approved" : "Needs changes"}
                   {reviewerName && <span className="font-normal text-muted-foreground"> by {reviewerName}</span>}
                 </p>
                 {mentorNote && <p className="mt-1.5 whitespace-pre-line leading-6 text-foreground/85">{mentorNote}</p>}
-              </div>
+              </Notice>
             )}
             {panel === "brief" ? (
               <div>

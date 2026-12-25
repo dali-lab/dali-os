@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
 import { PIPELINE_STAGE_ORDER } from "~/hiring/lib/pipeline-stage";
-import { StatusPie, stageColor } from "./StatusPie";
+import { StatusPie, legendWithCount, stageColor } from "./StatusPie";
 
 describe("slice colors", () => {
   const src = readFileSync(join(import.meta.dirname, "StatusPie.tsx"), "utf8");
@@ -24,7 +24,15 @@ describe("slice colors", () => {
   });
 
   it("stay off the legend's words, which use the text color", () => {
-    expect(src).toContain('<span className="text-foreground">{label}</span>');
+    expect(src).toContain('<span className="text-foreground">{phone ?');
+  });
+});
+
+describe("legend on a phone", () => {
+  it("carries the count the outside label would have shown", () => {
+    const data = [{ status: "InReview", label: "In review", count: 6 }];
+    expect(legendWithCount("In review", data)).toBe("In review: 6");
+    expect(legendWithCount("Accepted", data)).toBe("Accepted: 0");
   });
 });
 

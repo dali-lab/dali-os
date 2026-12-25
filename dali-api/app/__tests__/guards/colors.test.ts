@@ -1,20 +1,9 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { AREA_TONES, areaFill, areaToneVars } from "~/lib/nav-areas";
 import { APP_CSS, contrast, over, rgb, token, type Mode, type Rgb } from "./lib/contrast";
+import { appFilesWithText, readAppFile } from "./lib/source";
 
-const APP = resolve(__dirname, "../..");
-
-function sources(dir = ""): string[] {
-  return readdirSync(join(APP, dir)).flatMap((name) => {
-    const rel = join(dir, name);
-    if (name === "__tests__" || name === "generated" || /\.test\.tsx?$/.test(name)) return [];
-    if (statSync(join(APP, rel)).isDirectory()) return sources(rel);
-    return /\.tsx?$/.test(name) ? [rel] : [];
-  });
-}
-const FILES = sources().map((f) => ({ f, src: readFileSync(join(APP, f), "utf8") }));
+const FILES = appFilesWithText();
 const offenders = (re: RegExp, skip = /^$/) => FILES.filter(({ f, src }) => !skip.test(f) && re.test(src)).map(({ f }) => f);
 
 describe("the accent", () => {
@@ -47,6 +36,32 @@ describe("one name per color", () => {
       foreground: "fg", "muted-foreground": "grey", destructive: "red", ring: "focus",
     }))
       expect(shell).toContain(`--color-${name}: var(--color-os-${os});`);
+  });
+});
+
+describe("raw colors", () => {
+  const HUES = "red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone";
+  /** Tailwind's own palette, as a class or as a name held for one. */
+  const PALETTE = new RegExp(`["'\`\\s:-](?:${HUES})-(?:50|[1-9]00|950)(?![\\w-])`);
+  const HEX_CLASS = /-\[#[0-9a-f]{3,8}\b/i;
+
+  it("are not used: every color is a token", () => {
+    expect(offenders(PALETTE, /^education\/components\/manage\/manage-ui\.tsx$/)).toEqual([]);
+    expect(offenders(HEX_CLASS), "Use a token from app.css.").toEqual([
+      "booking/components/guest/ConfirmedStep.tsx",
+      "booking/components/guest/GuestShell.tsx",
+      "components/settings/AppearanceSettingsBlock.tsx",
+      "components/settings/CalendarSettingsBlock.tsx",
+      "email/components/MailBody.tsx",
+      "journeys/components/studio/canvas/CanvasBoard.tsx",
+    ]);
+  });
+
+  it.each(['"bg-emerald-500"', '"hover:text-red-600"', 'const TONE = { ok: "green-500" };'])("are caught as %s", (source) => expect(source).toMatch(PALETTE));
+
+  it("are caught as a hex in a class", () => {
+    expect('"bg-[#c0362f]"').toMatch(HEX_CLASS);
+    expect('"bg-os-green"').not.toMatch(PALETTE);
   });
 });
 
@@ -115,7 +130,7 @@ describe("the section fill", () => {
 
 describe("the accent fill's label", () => {
   it("is always the on-accent color, and that color sits on nothing else", () => {
-    const src = (f: string) => readFileSync(join(APP, f), "utf8");
+    const src = (f: string) => readAppFile(f);
     expect(src("hiring/lib/apply-sections.ts")).toContain('bg: "bg-os-accent", pillText: "text-os-on-accent"');
     expect(src("members/components/CommunityMap.tsx")).toContain("background:var(--color-os-accent);color:var(--color-os-on-accent)");
     expect(src("projects/progress/panels/SprintsField.tsx")).not.toContain("text-os-on-accent");
@@ -124,7 +139,7 @@ describe("the accent fill's label", () => {
 
 describe("the current week on Milestones", () => {
   it.each(["light", "dark"] as Mode[])("is a plain card, and keeps its muted text at 4.5:1 on it in %s", (mode) => {
-    const src = readFileSync(join(APP, "core/components/milestones/MilestonesPage.tsx"), "utf8");
+    const src = readAppFile("core/components/milestones/MilestonesPage.tsx");
     expect(src).not.toMatch(/bg-\[color-mix|--area-tint/);
     expect(contrast(token("os-grey", mode), token("os-card", mode))).toBeGreaterThanOrEqual(4.5);
     expect(src).not.toContain('text-os-muted">No goal yet');
@@ -140,7 +155,7 @@ describe("the greys", () => {
 
 describe("a navy band", () => {
   it("never holds page text colors", () => {
-    expect(readFileSync(join(APP, "core/components/taskboard/WeekBanner.tsx"), "utf8")).not.toMatch(/text-(muted-foreground|foreground|os-muted)/);
-    expect(readFileSync(join(APP, "components/resources/HubHeader.tsx"), "utf8")).not.toMatch(/text-(muted-foreground|foreground|os-muted)/);
+    expect(readAppFile("core/components/taskboard/WeekBanner.tsx")).not.toMatch(/text-(muted-foreground|foreground|os-muted)/);
+    expect(readAppFile("components/resources/HubHeader.tsx")).not.toMatch(/text-(muted-foreground|foreground|os-muted)/);
   });
 });

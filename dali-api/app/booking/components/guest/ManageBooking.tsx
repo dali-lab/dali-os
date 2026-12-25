@@ -14,6 +14,7 @@ import { cn } from "~/lib/cn";
 import { GuestHeading, GuestShell } from "./GuestShell";
 import { DayStrip, MonthGrid, TimezoneBar, guestLink } from "./pickers";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { useDialog } from "~/components/ui/dialog";
 import { Notice } from "~/components/ui/Notice";
 import { errorMessage } from "./messages";
 import { useAvailability } from "./useAvailability";
@@ -34,6 +35,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
   const [error, setError] = useState<string | null>(null);
 
   const base = `/api/book/manage/${token}`;
+  const dialog = useDialog();
   const cancelled = booking.status === "Cancelled";
   const past = new Date(booking.end).getTime() <= Date.now();
   const canMove = booking.canReschedule;
@@ -77,6 +79,14 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
   };
 
   const cancel = async () => {
+    const ok = await dialog.confirm({
+      title: `Cancel your booking with ${host}?`,
+      description: "The time opens up again and the calendar invite is cancelled for you both.",
+      confirmLabel: "Cancel booking",
+      cancelLabel: "Keep booking",
+      tone: "destructive",
+    });
+    if (!ok) return;
     setBusy(true);
     setError(null);
     const res = await cancelBooking(token, note);

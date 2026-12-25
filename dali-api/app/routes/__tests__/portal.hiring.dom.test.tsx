@@ -153,14 +153,14 @@ describe("portal.hiring page", () => {
 
   it("picks the cycle from a select, showing the open one", () => {
     const doc = render({ cycleChoices: [{ id: "c1", name: "Winter 2027" }, { id: "c0", name: "Fall 2026" }] });
-    const trigger = doc.querySelector('button[aria-label="Cycle"]')!;
+    const trigger = doc.querySelector('button[aria-label="Hiring cycle"]')!;
     expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
     expect(trigger.textContent).toContain("Winter 2027");
   });
 
   it("offers no cycle select when there is only one", () => {
     const doc = render({ cycleChoices: [{ id: "c1", name: "Winter 2027" }] });
-    expect(doc.querySelector('button[aria-label="Cycle"]')).toBeNull();
+    expect(doc.querySelector('button[aria-label="Hiring cycle"]')).toBeNull();
   });
 
   it("points to courses and past applications when no cycle is open", () => {

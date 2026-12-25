@@ -23,6 +23,7 @@ import {
   type IntentStatusValue,
 } from "~/projects/lib/intent-status";
 import { useFetcher } from "react-router";
+import { TriangleAlert } from "lucide-react";
 import {
   DndContext,
   MouseSensor,
@@ -623,12 +624,9 @@ export function SlotColumnMapper({
             {saveStatus && (
               <span
                 role="status"
-                className={
-                  saveStatus.tone === "warn"
-                    ? "text-xs text-os-amber"
-                    : "text-xs text-muted-foreground"
-                }
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
               >
+                {saveStatus.tone === "warn" && <TriangleAlert className="size-icon-sm shrink-0 text-os-amber" aria-hidden />}
                 {saveStatus.text}
               </span>
             )}
@@ -720,7 +718,7 @@ export function StatusAnswerMap({
     onChange(next);
   };
   return (
-    <div className="lg:col-span-full flex flex-col gap-1.5 rounded-lg bg-muted/40 px-3 py-2">
+    <div className="lg:col-span-full flex flex-col gap-1.5 rounded-lg bg-os-well px-3 py-2">
       <div className="text-xs text-muted-foreground">What each answer means</div>
       {options.map((o) => (
         <div key={o} className="grid grid-cols-[minmax(0,1fr)_11rem] items-center gap-2">

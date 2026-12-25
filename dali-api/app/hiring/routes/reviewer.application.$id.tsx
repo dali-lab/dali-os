@@ -72,7 +72,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request)
 
   const [applicationBase, reviewer, collabToken] = await Promise.all([
-    prisma.application.findUniqueOrThrow({
+    prisma.application.findUnique({
       where: { id: params.id },
       include: {
         user: { select: HIRING_APPLICANT_USER_SELECT },
@@ -94,6 +94,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     prisma.user.findUniqueOrThrow({ where: { id: auth.user.sub }, select: HIRING_STAFF_USER_SELECT }),
     getCollabToken(request),
   ])
+  if (!applicationBase) throw new Response('Not found', { status: 404 })
   const cycleId = applicationBase.applicationCycleId
 
   const [hasAccess, confRedirect] = await Promise.all([

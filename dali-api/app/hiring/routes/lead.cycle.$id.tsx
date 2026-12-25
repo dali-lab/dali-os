@@ -24,7 +24,7 @@ import { Notice } from "~/components/ui/Notice";
 import { ArrowRight } from "lucide-react";
 import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { openApplicationsConfirm } from "~/hiring/components/cycle-setup/open-applications-confirm";
-import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection, SectionNavLayout } from "~/components/SectionNav";
 import { Pill } from "~/components/ui/Pill";
 import { DomainStatusList } from "~/hiring/components/cycle-setup/DomainStatusList";
 import { STATUS_TONES, STATUS_LABELS } from "~/hiring/lib/labels";

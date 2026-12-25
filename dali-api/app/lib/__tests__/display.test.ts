@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   formatDateRange,
-  formatDateRangeText,
   formatDateShort,
   formatDateTime,
   formatDay,
@@ -146,10 +145,6 @@ describe("dates", () => {
     expect(formatDateRange("2028-01-04T17:00:00Z", "2028-03-08T17:00:00Z", ET, at)).toBe("Jan 4 – Mar 8, 2028");
     expect(formatDateRange("2027-12-28T17:00:00Z", "2028-01-08T17:00:00Z", ET, at)).toBe("Dec 28, 2027 – Jan 8, 2028");
     expect(formatDateRange("2026-12-28T17:00:00Z", "2027-01-08T17:00:00Z", ET, at)).toBe("Dec 28 – Jan 8");
-  });
-
-  it("writes a range as words in a sentence", () => {
-    expect(formatDateRangeText("2027-01-04T17:00:00Z", "2027-01-08T17:00:00Z", ET, at)).toBe("Jan 4 to Jan 8");
   });
 
   it("puts a session's day and hours on one line", () => {

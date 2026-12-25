@@ -89,7 +89,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const targetDomain = domainApp.domain ?? null;
   if (!targetDomain) {
     return Response.json(
-      { error: "Domain application has no linked domain — cannot release." },
+      { error: "Domain application has no linked domain, so it can't be released." },
       { status: 409 },
     );
   }

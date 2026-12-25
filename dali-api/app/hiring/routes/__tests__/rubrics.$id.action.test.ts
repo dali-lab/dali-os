@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     user: { findUnique: vi.fn() },
+    rubric: { findUnique: vi.fn() },
     rubricVersion: { findFirst: vi.fn(), create: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -20,7 +21,7 @@ vi.mock("~/hiring/components/RubricDetail", () => ({ RubricDetail: () => null })
 import { prisma } from "~/lib/db.server";
 import { requireCoreOrDomainLead } from "~/lib/auth";
 import { emit } from "~/lib/events/emit.server";
-import { action } from "~/hiring/routes/rubrics.$id";
+import { action, loader } from "~/hiring/routes/rubrics.$id";
 
 function submit(fields: Record<string, string>) {
   const body = new FormData();
@@ -39,6 +40,15 @@ beforeEach(() => {
   vi.mocked(prisma.rubricVersion.findFirst).mockResolvedValue({ versionNumber: 2 } as never);
   vi.mocked(prisma.rubricVersion.create).mockResolvedValue({ id: "rv3" } as never);
   vi.mocked(prisma.$transaction).mockImplementation(((fn: (tx: unknown) => unknown) => fn(prisma)) as never);
+});
+
+describe("rubrics.$id loader", () => {
+  it("is not found for a rubric that does not exist", async () => {
+    vi.mocked(prisma.rubric.findUnique).mockResolvedValue(null);
+    await expect(
+      loader({ request: new Request("http://localhost/hiring/rubrics/gone"), params: { id: "gone" }, context: {} } as never),
+    ).rejects.toMatchObject({ status: 404 });
+  });
 });
 
 describe("rubrics.$id action", () => {

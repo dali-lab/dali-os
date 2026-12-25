@@ -1,0 +1,36 @@
+{
+  "button by hand": {
+    "components/drive/AudienceSignal.tsx": 1,
+    "components/drive/ProcessLinkPill.tsx": 1,
+    "components/notebooks/NotebookRail.tsx": 1,
+    "components/portal/apply/SectionNav.tsx": 1,
+    "core/components/banners/BannerEditor.tsx": 1,
+    "email/components/ThreadView.tsx": 1,
+    "mentorship/components/MentorNoteView.tsx": 1,
+    "routes/portal.apply.tsx": 3
+  },
+  "icon button by hand": {
+    "components/drive/beside.tsx": 1,
+    "components/portal/apply/SectionNav.tsx": 1,
+    "components/whiteboard/WhiteboardImpl.tsx": 1,
+    "journeys/components/studio/canvas/CanvasToolbar.tsx": 1
+  },
+  "control with its own height": {
+    "core/components/milestones/ItemChecklist.tsx": 1
+  },
+  "save status in the page": {
+    "mentorship/components/MentorNoteView.tsx": 1
+  },
+  "editor bar by hand": {
+    "signing/components/SigningDocumentDetail.tsx": 1
+  },
+  "floating over the page": {
+    "components/portal/apply/SectionNav.tsx": 1
+  },
+  "shadow on a card": {
+    "components/whiteboard/WhiteboardImpl.tsx": 1
+  },
+  "icon in its own size": {
+    "hiring/components/ApplicationSteps.tsx": 1
+  }
+}

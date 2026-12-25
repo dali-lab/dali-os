@@ -495,7 +495,7 @@ function SubmissionDetail({
           </dl>
 
           {s.note && (
-            <div className="rounded-os-item bg-muted/50 px-4 py-3 text-sm">
+            <div className="rounded-os-item bg-os-well px-4 py-3 text-sm">
               <p className="text-xs text-os-muted">Note for the outreach lead</p>
               <p className="mt-0.5 whitespace-pre-line text-foreground">{s.note}</p>
             </div>

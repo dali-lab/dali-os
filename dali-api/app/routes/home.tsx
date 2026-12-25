@@ -10,7 +10,7 @@ import { timed } from "~/lib/server-timing";
 import { prisma } from "~/lib/db.server";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { fullName } from "~/lib/display";
+import { fullName, formatDateShort, formatDateRange } from "~/lib/display";
 import MilestoneHero from "~/components/home/MilestoneHero";
 import BakerHero from "~/components/home/baker/BakerHero";
 import { AlumniProfileCard } from "~/components/home/AlumniProfileCard";
@@ -118,7 +118,7 @@ async function loadTimeline(
         ? {
             index,
             term: term.code,
-            startLabel: new Date(startMs).toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+            startLabel: formatDateShort(new Date(startMs), "UTC"),
             projects,
           }
         : null,
@@ -199,11 +199,7 @@ async function loadTermWeek(day: string, request: Request) {
   const number = week.week;
   const first = new Date(week.startMs);
   const last = new Date(first.getTime() + 4 * DAY_MS);
-  const month = (d: Date) => d.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
-  const dates =
-    month(first) === month(last)
-      ? `${month(first)} ${first.getUTCDate()} – ${last.getUTCDate()}`
-      : `${month(first)} ${first.getUTCDate()} – ${month(last)} ${last.getUTCDate()}`;
+  const dates = formatDateRange(first, last, "UTC");
   return { index: number, dates, term: term.code };
 }
 

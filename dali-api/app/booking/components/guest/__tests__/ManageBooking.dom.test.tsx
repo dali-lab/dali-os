@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("~/booking/lib/guest-api", () => api);
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 vi.mock("~/components/ui/floating", () => ({ Select: () => null }));
 vi.mock("~/booking/lib/guest-time", async (orig) => ({
   ...(await orig<typeof import("~/booking/lib/guest-time")>()),
@@ -40,6 +42,7 @@ beforeEach(() => {
 let booking = manageView();
 beforeEach(() => {
   booking = manageView();
+  confirm.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -85,6 +88,16 @@ describe("a confirmed booking", () => {
     await flush();
     expect(el.querySelector('[role="alert"]')!.textContent).toContain("That time was just taken.");
     expect(el.textContent).toContain("Your booking with Ada");
+  });
+
+  it("asks before cancelling, and keeps the booking on no", async () => {
+    confirm.mockResolvedValue(false);
+    const el = mount(<ManageBooking token="tok" initial={booking} />);
+    await flush();
+    click(buttons(el, "Cancel booking")[0]);
+    await flush();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Cancel your booking with Ada?", tone: "destructive" }));
+    expect(api.cancelBooking).not.toHaveBeenCalled();
   });
 
   it("cancels with the optional note and then shows a read-only state", async () => {

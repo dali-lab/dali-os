@@ -121,6 +121,16 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("domain lead delibs header", () => {
+  it("says a round is closed beside its title, with no Close button", async () => {
+    loaderData.session.status = "Closed";
+    await mount();
+    loaderData.session.status = "Active";
+    expect(container.querySelector("h1")!.parentElement!.textContent).toBe("Round 1 · EngineeringClosed");
+    expect(container.textContent).not.toContain("Close delibs");
+  });
+});
+
 describe("domain lead delibs board applicant panel", () => {
   it("opens a side panel from a card, not a modal", async () => {
     await mount();

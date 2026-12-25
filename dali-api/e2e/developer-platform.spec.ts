@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test, expect } from './fixtures';
+import { openDialog } from './helpers';
 
 const MEMBER = 'jordan.taylor@dali.dartmouth.edu';
 const ADMIN = 'admin@dali.dartmouth.edu';
@@ -42,7 +43,7 @@ test.describe('API keys', () => {
     await expect(page.getByRole('heading', { name: 'API keys' })).toBeVisible();
     await expect(page.getByText('API keys & webhooks', { exact: true })).toHaveCount(2);
 
-    await page.getByRole('button', { name: 'New key' }).click();
+    await openDialog(page, 'New key');
     const create = page.getByRole('dialog');
     await create.getByLabel('Name').fill('E2E standup bot');
     await create.getByRole('button', { name: 'Create key' }).click();
@@ -87,7 +88,7 @@ test.describe('Webhooks', () => {
     try {
       await loginAs({ daliEmail: MEMBER });
       await page.goto('/settings/developer');
-      await page.getByRole('button', { name: 'New webhook' }).click();
+      await openDialog(page, 'New webhook');
       const add = page.getByRole('dialog');
       await add.getByLabel('Name').fill('E2E receiver');
       await add.getByLabel(/URL/).fill(receiver.url);
@@ -124,7 +125,7 @@ test.describe('Service accounts', () => {
   }) => {
     await loginAs({ daliEmail: ADMIN });
     await page.goto('/admin/accounts/service-accounts');
-    await page.getByRole('button', { name: 'New service account' }).first().click();
+    await openDialog(page, 'New service account');
     const form = page.getByRole('dialog');
     await form.getByLabel('Name').fill('E2E website');
     await form.getByLabel('What it does').fill('Reads the public projection');
@@ -134,7 +135,7 @@ test.describe('Service accounts', () => {
     await form.getByRole('button', { name: 'Create service account' }).click();
     await expect(page).toHaveURL(/\/admin\/accounts\/service-accounts\/[^/]+$/);
 
-    await page.getByRole('button', { name: 'New key' }).click();
+    await openDialog(page, 'New key');
     const create = page.getByRole('dialog');
     await create.getByLabel('Name').fill('E2E website key');
     await create.getByRole('button', { name: 'Create key' }).click();

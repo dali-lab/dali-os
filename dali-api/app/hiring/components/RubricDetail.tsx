@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { quoted } from "~/lib/confirm-copy";
 import { type CSSProperties, type ReactNode, useState } from 'react'
 import { Button } from "~/components/ui/Button";
@@ -64,6 +65,8 @@ function SortableCriterionRow({
     </div>
   )
 }
+
+const criteriaCount = (n: number) => `${n} ${n === 1 ? "criterion" : "criteria"}`;
 
 export function RubricDetail() {
   const { rubric, collabToken } = useLoaderData<typeof loader>()
@@ -268,7 +271,7 @@ export function RubricDetail() {
                     >
                       {(dragHandleProps, isDragging) =>
                         editingKey === c.key ? (
-                          <div className="bg-os-accent-ink/5 border border-os-accent-ink/30 rounded-lg p-4 space-y-3">
+                          <div className="rounded-lg bg-os-well p-4 space-y-3">
                             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                               <div className="col-span-3">
                                 <label className="block text-xs font-medium text-foreground/70 mb-1">Label</label>
@@ -324,10 +327,8 @@ export function RubricDetail() {
                             </div>
                             <div className="flex-1">
                               <div className="flex justify-between items-start">
-                                <h4 className="text-sm font-semibold text-foreground">{c.label}</h4>
-                                <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-1 rounded-md">
-                                  Max {c.maxScore}
-                                </span>
+                                <h3 className="text-sm font-semibold text-foreground">{c.label}</h3>
+                                <Pill>Max {c.maxScore}</Pill>
                               </div>
                               {c.description && (
                                 <p className="text-sm text-muted-foreground mt-1">{c.description}</p>
@@ -401,9 +402,9 @@ export function RubricDetail() {
           </div>
         </div>
       ) : selectedVersion ? (
-        <div className="bg-card rounded-xl border border-border overflow-hidden min-h-[500px]">
+        <div className="bg-card rounded-xl border border-border overflow-hidden">
           <div className="p-6 border-b border-border">
-            <SectionHeading title={`Version ${selectedVersion.versionNumber}`} count={(selectedVersion.criteria as unknown as RubricCriterion[]).length} />
+            <SectionHeading title={`Version ${selectedVersion.versionNumber}`} hint={criteriaCount((selectedVersion.criteria as unknown as RubricCriterion[]).length)} />
             <p className="text-sm text-muted-foreground">
               Saved {formatDateTime(selectedVersion.createdAt, tz)} by {fullName(selectedVersion.createdBy)}
             </p>
@@ -413,10 +414,8 @@ export function RubricDetail() {
               {(selectedVersion.criteria as unknown as RubricCriterion[]).map((c) => (
                 <div key={c.key} className="bg-card border border-border rounded-lg p-4">
                   <div className="flex justify-between items-start">
-                    <h4 className="text-sm font-semibold text-foreground">{c.label}</h4>
-                    <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-1 rounded-md">
-                      Max {c.maxScore}
-                    </span>
+                    <h3 className="text-sm font-semibold text-foreground">{c.label}</h3>
+                    <Pill>Max {c.maxScore}</Pill>
                   </div>
                   {c.description && (
                     <p className="text-sm text-muted-foreground mt-1">{c.description}</p>

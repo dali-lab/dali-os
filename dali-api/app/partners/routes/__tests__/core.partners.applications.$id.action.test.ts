@@ -32,13 +32,13 @@ import { action, shouldRevalidate } from "~/partners/routes/core.partners.applic
 const db = prisma as unknown as Record<string, any>;
 const APP_ID = "app-1";
 
-function callAction(fields: Record<string, string | string[]>) {
+function callAction(fields: Record<string, string | string[]>, search = "") {
   const form = new URLSearchParams();
   for (const [k, v] of Object.entries(fields)) {
     if (Array.isArray(v)) v.forEach((x) => form.append(k, x));
     else form.append(k, v);
   }
-  const request = new Request(`http://localhost/core/partners/applications/${APP_ID}`, {
+  const request = new Request(`http://localhost/core/partners/applications/${APP_ID}${search}`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: form.toString(),
@@ -209,6 +209,21 @@ describe("meeting intents", () => {
     );
   });
 
+  it.each([
+    ["2026-07-01T15:00", "2026-07-01T19:00:00.000Z", "July 1, 2026 at 3:00 PM ET"],
+    ["2026-12-01T15:00", "2026-12-01T20:00:00.000Z", "December 1, 2026 at 3:00 PM ET"],
+  ])("meeting-create reads %s as Eastern time, in the record and the email", async (typed, stored, emailed) => {
+    await callAction({ intent: "meeting-create", meetingDate: typed, notifyPartner: "on" });
+    expect(db.partnerMeeting.create.mock.calls[0][0].data.scheduledAt.toISOString()).toBe(stored);
+    expect(vi.mocked(sendMeetingInviteEmail).mock.calls[0]![2]).toBe(emailed);
+  });
+
+  it("meeting-create refuses a date it can't read", async () => {
+    const res = await callAction({ intent: "meeting-create", meetingDate: "tomorrow" });
+    expect(res).toMatchObject({ error: "Invalid meeting date." });
+    expect(db.partnerMeeting.create).not.toHaveBeenCalled();
+  });
+
   it("meeting-create requires a date", async () => {
     const res = await callAction({ intent: "meeting-create", meetingDate: "" });
     expect(res).toMatchObject({ error: expect.stringContaining("date") });
@@ -260,6 +275,11 @@ describe("details preserve term planning", () => {
 });
 
 describe("summary intent", () => {
+  it("comes back to the tab it was saved on", async () => {
+    const res = (await callAction({ intent: "summary", summary: "New" }, "?tab=details")) as Response;
+    expect(res.headers.get("location")).toBe(`/core/partners/applications/${APP_ID}?tab=details`);
+  });
+
   it("updates only the summary, leaving target terms untouched", async () => {
     db.partnerApplicationTargetTerm = { deleteMany: vi.fn(), createMany: vi.fn() };
     await callAction({ intent: "summary", summary: "A fresh synopsis" });

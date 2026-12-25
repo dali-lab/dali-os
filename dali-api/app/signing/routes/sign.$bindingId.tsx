@@ -214,7 +214,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   try {
     fieldValues = JSON.parse((formData.get("fieldValues") as string) || "{}");
   } catch {
-    return { error: "Could not read your inputs — please try again." };
+    return { error: "Could not read your inputs. Please try again." };
   }
 
   // Re-derive the role server-side (never trust a client-posted role): the same

@@ -99,7 +99,7 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
             return (
               <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:flex-nowrap">
                 <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 basis-[calc(100%-2rem)] truncate text-sm font-semibold text-foreground sm:basis-auto">{row.title}</span>
+                <span className="min-w-0 flex-1 basis-[calc(100%-3rem)] truncate text-sm font-semibold text-foreground sm:basis-auto">{row.title}</span>
                 <span className="hidden w-44 shrink-0 text-sm text-muted-foreground sm:block">{row.detail}</span>
                 <span className="ml-8 shrink-0 sm:ml-0 sm:w-24">
                   <Pill dot={status.tone}>

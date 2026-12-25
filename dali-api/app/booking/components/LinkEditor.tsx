@@ -21,6 +21,7 @@ import { Z } from "~/components/ui/z";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { StatusMark } from "~/components/ui/Pill";
 import { formatInTimeZone } from "~/lib/timezone";
 import { BOOKING_LINKS_PATH, editLinkPath, useLinkActions } from "~/booking/components/use-link-actions";
 import { createLinkRequest, updateLinkRequest } from "~/booking/lib/host-client";
@@ -363,10 +364,7 @@ export function LinkEditor(props: LinkEditorProps) {
         {link && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
             <div className="flex min-w-0 items-start gap-3">
-              <span
-                aria-hidden
-                className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", paused ? "bg-os-muted" : "bg-os-green")}
-              />
+              <StatusMark meaning={paused ? "waiting" : "active"} className="mt-1.5" />
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground">
                   {paused ? "Paused" : "Taking bookings"} · {upcoming} upcoming

@@ -10,7 +10,7 @@ import { readDismissedTimeZone } from "~/lib/tz-prompt";
 import { TimeZonePrompt } from "~/components/TimeZonePrompt";
 import { resolveFeatureFlags } from "~/lib/feature-flags.server";
 import { FeatureFlagsProvider } from "~/components/FeatureFlags";
-import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
+import { ApplicantErrorBoundary, applicantErrorCopy } from "~/components/ApplicantErrorBoundary";
 import { LayoutPortalOS } from "~/components/LayoutPortalOS";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -81,6 +81,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         photoUrl={shell.avatarUrl}
         impersonating={shell.impersonating}
         impersonationAllowsWrites={shell.impersonationWrites}
+        fallbackTitle={applicantErrorCopy(error).heading}
       >
         <ApplicantErrorBoundary error={error} />
       </LayoutPortalOS>

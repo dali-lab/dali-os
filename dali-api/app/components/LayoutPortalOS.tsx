@@ -1,3 +1,4 @@
+import { IconButton } from "~/components/ui/IconButton";
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Bell, Home, Menu, PanelLeft, Search, Settings, X } from 'lucide-react'
@@ -50,6 +51,8 @@ interface LayoutPortalOSProps {
   /** A second identity line under the user's name in the rail foot — the
    *  partner's org name. Applicant portal has none. */
   subtitle?: string | null
+  /** What the bar says when no page names itself, such as an error. */
+  fallbackTitle?: string
   children: React.ReactNode
 }
 
@@ -63,6 +66,7 @@ export function LayoutPortalOS({
   homeHref = '/portal',
   settingsHref = '/portal/settings',
   subtitle = null,
+  fallbackTitle,
   children,
 }: LayoutPortalOSProps) {
   const location = useLocation()
@@ -105,7 +109,7 @@ export function LayoutPortalOS({
   const closeBellPanel = useCallback(() => setBellOpen(false), [])
 
   const activeItem = nav.find((item) => isPortalNavActive(path, item, homeHref))
-  const pageLabel = activeItem?.label ?? (location.pathname === settingsHref ? 'Settings' : null)
+  const pageLabel = fallbackTitle ?? activeItem?.label ?? (location.pathname === settingsHref ? 'Settings' : null)
   const crumbTrail = handleTrail ?? (pageLabel ? [{ label: pageLabel }] : [])
   const area: NavArea = { key: PORTAL_AREA, label: 'Portal', icon: Home, hubPath: homeHref, subtabs: [] }
 
@@ -141,16 +145,7 @@ export function LayoutPortalOS({
   )
 
   const railToggle = (
-    <Tooltip content={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`}>
-      <button
-        type="button"
-        onClick={toggleRail}
-        aria-label="Show sidebar"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
-      >
-        <PanelLeft className="size-icon-lg" aria-hidden />
-      </button>
-    </Tooltip>
+    <IconButton label="Show sidebar" tooltip={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} icon={PanelLeft} iconClassName="size-icon-lg" onClick={toggleRail} />
   )
 
   return (

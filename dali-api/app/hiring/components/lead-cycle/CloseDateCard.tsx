@@ -8,7 +8,7 @@ import { Modal, ModalCancel } from "~/components/Modal";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { TextInput } from "~/components/ui/TextInput";
 
@@ -106,7 +106,7 @@ export function CloseDateCard({ cycle, cycleStatus }: { cycle: CloseDateCycle; c
     <SetupCard
       title="Deadline extension"
       description="Adds time after the close date. Applicants see a deadline-extended notice."
-      action={extensionActive ? <Pill dot="active">Active</Pill> : null}
+      action={extensionActive ? <StatusTag word="Active" /> : null}
     >
       <ExtensionSection
         cycleId={cycle.id}
@@ -255,7 +255,7 @@ export function ExtensionSection({
               {extensionActive ? "Update" : "Set"} extension to {amount} {unit}?
             </h2>
             <div className="text-sm text-muted-foreground space-y-3">
-              <div className="bg-muted/40 rounded-lg p-3 text-xs space-y-1">
+              <div className="bg-os-well rounded-lg p-3 text-xs space-y-1">
                 <div>
                   <span className="font-medium text-foreground/80">Original close: </span>
                   <span>{formatCloseInstant(anchor)}</span>

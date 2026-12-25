@@ -17,6 +17,8 @@ vi.mock("~/components/slides/pptx/DeckDownloadItems", () => ({
   pptxDownloadHref: () => "",
   DeckDownloadItems: (p: { pageId: string; canExportNotes: boolean }) => createElement("i", { "data-pdf-menu": `${p.pageId}|${p.canExportNotes}` }),
 }));
+const phone = vi.hoisted(() => ({ value: false }));
+vi.mock("~/hooks/useIsMobile", async (orig) => ({ ...(await orig<object>()), useIsMobile: () => phone.value }));
 vi.mock("~/components/shell/page-bar-slot", () => ({
   pageBarTextButton: () => "",
   PageBarTitle: () => null,
@@ -109,6 +111,15 @@ const render = (canEdit: boolean, extra: Record<string, unknown> = {}) => {
 };
 
 describe("SlidesEditorImpl", () => {
+  it("says it saved with the icon alone on a phone, so the deck's name keeps its room", () => {
+    h.snap = snap(1);
+    phone.value = true;
+    const saved = render(true).querySelector("[data-save-state]")!;
+    phone.value = false;
+    expect(saved.closest("[data-slot-name]")!.getAttribute("data-slot-name")).toBe("actions");
+    expect(saved.querySelector("span")!.className).toContain("sr-only");
+  });
+
   it("gives an editor the full editor", () => {
     h.snap = snap(1);
     const el = render(true);

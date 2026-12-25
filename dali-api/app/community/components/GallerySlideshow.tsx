@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Z } from "~/components/ui/z";
@@ -194,16 +195,7 @@ export function GallerySlideshow({
             Play again
           </Button>
         )}
-        <div
-          className="h-1 w-48 shrink-0 overflow-hidden rounded-full bg-muted"
-          role="progressbar"
-          aria-label="Position in album"
-          aria-valuemin={1}
-          aria-valuemax={of}
-          aria-valuenow={shown}
-        >
-          <div className="h-full bg-foreground" style={{ width: `${(shown / of) * 100}%` }} />
-        </div>
+        <ProgressBar pct={(shown / of) * 100} label="Position in album" className="w-48 shrink-0" />
       </div>
     </div>,
     document.body,

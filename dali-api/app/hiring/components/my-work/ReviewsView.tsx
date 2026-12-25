@@ -132,9 +132,9 @@ function ReviewCard({
     <div className={cn(BOARD_CARD_CLASS, "flex flex-col gap-2 p-3")}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="truncate font-medium text-foreground">
+          <h2 className="truncate font-medium text-foreground">
             {user?.firstName ?? '?'} {user?.lastName ?? ''}
-          </h4>
+          </h2>
           <p className="text-xs text-muted-foreground">
             {domain?.name ?? 'Unknown domain'}
             {cycleName && <> · {cycleName}</>}

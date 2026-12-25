@@ -63,12 +63,13 @@ describe("GroupsBulkBar", () => {
     expect(buttons.every((b) => !b.disabled)).toBe(true);
   });
 
-  it("disables the actions when the selected groups have no people", async () => {
+  it("greys the actions, still reachable to say why, when the selected groups have no people", async () => {
     await mount({ groupCount: 1, memberIds: [] });
     const buttons = [...container.querySelectorAll<HTMLButtonElement>("[data-testid='groups-bulk-bar'] button")].filter(
       (b) => b.textContent?.trim(),
     );
-    expect(buttons.every((b) => b.disabled)).toBe(true);
+    expect(buttons).toHaveLength(4);
+    expect(buttons.every((b) => b.getAttribute("aria-disabled") === "true")).toBe(true);
   });
 
   it("clears the selection from the close button", async () => {

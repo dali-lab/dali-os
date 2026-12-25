@@ -3,24 +3,31 @@ import { useState, useEffect, useRef } from "react";
 import { Download, Monitor } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { isBrowserDesktopCandidate } from "~/lib/desktop-candidate";
+import { turnOffDesktopBanner } from "~/lib/desktop-banner-pref";
 import { currentPagePath, openInDesktopApp } from "~/lib/open-in-desktop";
 
-const DISMISS_KEY = "dali:desktop-banner:dismissed";
+// Where a dismissal was kept before the cookie.
+const OLD_DISMISS_KEY = "dali:desktop-banner:dismissed";
 
 type State = "hidden" | "visible" | "trying" | "fallback";
 
-export function DesktopBanner() {
-  const [state, setState] = useState<State>("hidden");
+function dismissedBefore(): boolean {
+  try {
+    return window.localStorage.getItem(OLD_DISMISS_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function DesktopBanner({ shown }: { shown: boolean }) {
+  const [state, setState] = useState<State>(shown ? "visible" : "hidden");
   const cancelRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!isBrowserDesktopCandidate()) return;
-    try {
-      if (window.localStorage.getItem(DISMISS_KEY)) return;
-    } catch {
-      return;
+    if (shown && (!isBrowserDesktopCandidate() || dismissedBefore())) {
+      turnOffDesktopBanner();
+      setState("hidden");
     }
-    setState("visible");
     return () => {
       cancelRef.current?.();
     };
@@ -36,11 +43,7 @@ export function DesktopBanner() {
 
   function dismiss() {
     cancelRef.current?.();
-    try {
-      window.localStorage.setItem(DISMISS_KEY, "1");
-    } catch {
-      // ignore
-    }
+    turnOffDesktopBanner();
     setState("hidden");
   }
 

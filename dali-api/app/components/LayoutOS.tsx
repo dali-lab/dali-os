@@ -1,3 +1,4 @@
+import { IconButton } from "~/components/ui/IconButton";
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
@@ -92,6 +93,8 @@ interface LayoutOSProps {
   impersonating?: boolean
   impersonationAllowsWrites?: boolean
   focusMode?: boolean
+  /** Sent with the page, so it is there from the first paint. */
+  desktopBanner?: boolean
   desktopHintDismissed?: boolean
   /** The routed page fills the shell's main column instead of growing past it
    *  (see `handle.fitViewport`) — the shell is then bounded to the window and
@@ -128,6 +131,7 @@ export function LayoutOS({
   impersonating = false,
   impersonationAllowsWrites = false,
   focusMode = false,
+  desktopBanner = false,
   desktopHintDismissed = false,
   fitViewport = false,
   tabStripHint = false,
@@ -315,16 +319,7 @@ export function LayoutOS({
   )
 
   const railToggle = (
-    <Tooltip content={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`}>
-      <button
-        type="button"
-        onClick={toggleRail}
-        aria-label="Show sidebar"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
-      >
-        <PanelLeft className="size-icon-lg" />
-      </button>
-    </Tooltip>
+    <IconButton label="Show sidebar" tooltip={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} icon={PanelLeft} iconClassName="size-icon-lg" onClick={toggleRail} />
   )
 
   const renderRail = (hideable: boolean) => (
@@ -505,7 +500,7 @@ export function LayoutOS({
           {showTabs && <DockedNavigationProgress />}
         </div>
         {tasksDrawer}
-        <DesktopBanner />
+        <DesktopBanner shown={desktopBanner} />
         <ActivityLauncher />
         <div
           className="flex min-h-0 flex-1 flex-col"

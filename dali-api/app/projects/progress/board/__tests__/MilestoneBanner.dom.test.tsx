@@ -48,10 +48,9 @@ describe("MilestoneBanner", () => {
     expect(banner().getAttribute("data-state")).toBe("none");
   });
 
-  it("uses the light blue accent, not amber", () => {
+  it("is a plain card", () => {
     render(base);
-    expect(banner().className).toContain("bg-os-accent-ink/15");
-    expect(banner().className).not.toContain("amber");
+    expect(banner().className).toContain("bg-card");
   });
 
   it("lists the checklist with progress and an open circle until everything is ticked", () => {

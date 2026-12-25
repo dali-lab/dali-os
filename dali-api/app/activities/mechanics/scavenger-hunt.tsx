@@ -157,7 +157,7 @@ function Surface({
         )}
         {p.teamless && (
           <p className="mb-3 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-muted-foreground">
-            This hunt is scored by team and you're not on one yet — ask Core to
+            This hunt is scored by team and you're not on one yet. Ask Core to
             pair you up. Codes you enter now still count once you are.
           </p>
         )}
@@ -445,7 +445,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
             value={cfg.leaderboard}
             onChange={(leaderboard) => update({ leaderboard })}
             options={[
-              { value: "public", label: "Public — everyone sees it" },
+              { value: "public", label: "Public, everyone sees it" },
               { value: "core", label: "Core only" },
               { value: "off", label: "Off" },
             ]}
@@ -482,7 +482,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
               value={policy.mode}
               onChange={(mode) => updatePolicy({ mode })}
               options={[
-                { value: "free", label: "Free — reveal anytime" },
+                { value: "free", label: "Free, reveal anytime" },
                 { value: "points", label: "Costs points" },
                 { value: "delay", label: "Unlock after a delay" },
               ]}

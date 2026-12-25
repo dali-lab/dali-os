@@ -188,9 +188,12 @@ export function InterviewsView({
       ) : (
         <>
           {upcoming.length > 0 && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {upcoming.map((assignment: any) => renderCard(assignment, false))}
-            </div>
+            <section aria-labelledby="upcoming-interviews">
+              <h2 id="upcoming-interviews" className="sr-only">Upcoming interviews</h2>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {upcoming.map((assignment: any) => renderCard(assignment, false))}
+              </div>
+            </section>
           )}
           {past.length > 0 && (
             <section className="flex flex-col gap-3">

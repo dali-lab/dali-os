@@ -1,3 +1,4 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
@@ -138,7 +139,7 @@ export function NeedsYou({
 
   return (
     <section aria-label="Needs you" className="flex flex-col gap-3">
-      <h2 className="px-1 text-base font-semibold text-foreground">Needs you</h2>
+      <SectionHeading title="Needs you" />
       <div className="rounded-os-card bg-card border border-border">
         {items.length === 0 ? (
           <p className="px-5 py-4 text-sm text-os-muted">Nothing needs attention right now.</p>

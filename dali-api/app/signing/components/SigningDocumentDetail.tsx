@@ -6,8 +6,9 @@ import { Button } from "~/components/ui/Button";
 import { StatusTag } from "~/components/ui/Pill";
 import { NoVersions, NotInForce } from "./SigningEmptyStates";
 import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
+import { SectionHeading } from "~/components/SectionHeading";
 import { useOsChrome } from "~/components/os-chrome";
-import { Form, Link, useLoaderData, useActionData, useSubmit } from "react-router";
+import { Form, Link, useLoaderData, useActionData, useNavigation, useSubmit } from "react-router";
 import { Menu, Popover, Select, Tooltip } from "~/components/ui/floating";
 import { nextTermCode } from "~/lib/terms.shared";
 import {
@@ -15,7 +16,6 @@ import {
   Clock,
   ChevronDown,
   User as UserIcon,
-  CheckCircle2,
   Zap,
   Archive,
   Undo2,
@@ -254,6 +254,7 @@ export function SigningDocumentDetail() {
   const tz = useUserTimeZone();
   const confirmSubmit = useConfirmSubmit();
   const submit = useSubmit();
+  const navigation = useNavigation();
   const dialog = useDialog();
   const liveBindings = document.bindings.filter((b) => !b.rescindedAt);
   const boundCount = liveBindings.length;
@@ -327,7 +328,7 @@ export function SigningDocumentDetail() {
 
   const versionSidebar = (
     <>
-      <h2 className={chrome.heading}>Versions</h2>
+      <SectionHeading title="Version history" />
       {document.versions.length === 0 && (
         <p className="text-sm text-muted-foreground">No versions yet.</p>
       )}
@@ -437,6 +438,15 @@ export function SigningDocumentDetail() {
     </button>
   );
 
+  const publishButton = !isCreating && view === "document" && selectedVersion && !selectedVersion.publishedAt && (
+    <Button
+      pending={navigation.formData?.get("intent") === "publish"}
+      onClick={() => submit({ intent: "publish", versionId: selectedVersion.id }, { method: "post" })}
+    >
+      Publish
+    </Button>
+  );
+
   const nextStep = selectedVersion && (!selectedVersion.publishedAt || !inForceVersionIds.has(selectedVersion.id));
   const controls: PageRowControl[] = isCreating
     ? []
@@ -479,7 +489,7 @@ export function SigningDocumentDetail() {
         onRename: setDraftName,
       }}
       status={status}
-      headerActions={previewButton}
+      headerActions={previewButton || publishButton}
       tabRow={tabRow}
       panel={
         view === "signatures" ? (
@@ -578,15 +588,6 @@ export function SigningDocumentDetail() {
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-foreground">Version {selectedVersion.versionNumber}</h2>
               <div className="flex items-center gap-2">
-                {!selectedVersion.publishedAt && (
-                  <Form method="post">
-                    <input type="hidden" name="intent" value="publish" />
-                    <input type="hidden" name="versionId" value={selectedVersion.id} />
-                    <Button type="submit">
-                      <CheckCircle2 className="size-icon" /> Publish
-                    </Button>
-                  </Form>
-                )}
                 {selectedVersion.publishedAt && (() => {
                   const alreadyInForce = inForceVersionIds.has(selectedVersion.id);
                   if (alreadyInForce) {

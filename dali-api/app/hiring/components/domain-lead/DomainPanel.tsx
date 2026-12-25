@@ -19,7 +19,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useFinalizeDecisions } from "~/hiring/components/domain-lead/use-finalize-decisions";
 import { useOsChrome } from "~/components/os-chrome";
-import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection, SectionNavLayout } from "~/components/SectionNav";
 import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
 import { Pill } from "~/components/ui/Pill";
 import { AlertIcon, SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
@@ -587,8 +587,8 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                        className="ml-2 text-os-accent-ink hover:text-os-accent-hover">Join Google meet</a>
                                   )}
                                 </div>
-                                <div className="text-xs text-muted-foreground"><span className="font-medium">In-Domain:</span> {row.inDomain}</div>
-                                <div className="text-xs text-muted-foreground"><span className="font-medium">Cross-Domain:</span> {row.crossDomain}</div>
+                                <div className="text-xs text-muted-foreground"><span className="font-medium">In-domain:</span> {row.inDomain}</div>
+                                <div className="text-xs text-muted-foreground"><span className="font-medium">Cross-domain:</span> {row.crossDomain}</div>
                               </>
                             )}
                             <div>

@@ -42,12 +42,12 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
             <h2 id="reviewer-detail-title" className="text-lg font-semibold text-foreground">{reviewerName}</h2>
             <div className="mt-1 flex items-center gap-2 text-xs">
               {isSubmitted ? (
-                <Pill dot="done">
+                <StatusTag word="Done">
                   Done
                   {review.submittedAt && (
                     <> · {formatDateShort(review.submittedAt)}</>
                   )}
-                </Pill>
+                </StatusTag>
               ) : (
                 <StatusTag word="In progress" />
               )}
@@ -83,7 +83,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                     {scoreEntries.map(([key, score]) => {
                       const criterion = criteriaByKey[key];
                       return (
-                        <div key={key} className="bg-muted/50 rounded-lg px-3 py-2">
+                        <div key={key} className="bg-os-well rounded-lg px-3 py-2">
                           <div className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-foreground/80">
                               {criterion?.label ?? key}
@@ -109,7 +109,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                   <h3 className="text-sm font-semibold text-foreground mb-2">
                     Feedback
                   </h3>
-                  <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded-lg p-3">
+                  <p className="text-sm text-foreground whitespace-pre-wrap bg-os-well rounded-lg p-3">
                     {review.feedback}
                   </p>
                 </div>
@@ -119,7 +119,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                   <h3 className="text-sm font-semibold text-foreground mb-2">
                     Reason, if we say no
                   </h3>
-                  <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded-lg p-3">
+                  <p className="text-sm text-foreground whitespace-pre-wrap bg-os-well rounded-lg p-3">
                     {review.rejectionRationale}
                   </p>
                 </div>

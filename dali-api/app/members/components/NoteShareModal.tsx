@@ -140,7 +140,7 @@ export function NoteShareModal({
             className={`items-start rounded-md border px-3 py-2 transition-colors ${
               isPublic === value
                 ? "border-os-accent-ink bg-os-accent-ink/5"
-                : "border-border hover:bg-muted/30"
+                : "border-border hover:bg-os-well"
             }`}
             label={
               <>
@@ -170,7 +170,7 @@ export function NoteShareModal({
             {shares.map((s) => (
               <li
                 key={s.id}
-                className="flex items-center gap-2 text-sm px-2 py-1 rounded-md bg-muted/30"
+                className="flex items-center gap-2 text-sm px-2 py-1 rounded-md bg-os-well"
               >
                 <Users className="size-icon-sm text-muted-foreground shrink-0" />
                 <span className="flex-1 min-w-0 truncate text-foreground">{s.label}</span>
@@ -255,7 +255,7 @@ export function NoteShareModal({
         </h3>
         {listing === "Listed" ? (
           <p className="text-sm text-foreground">
-            Listed — anyone in the lab can find this on the Documents page.
+            Listed. Anyone in the lab can find this on the Documents page.
           </p>
         ) : listing === "Proposed" ? (
           <div className="flex items-center justify-between gap-2">
@@ -273,7 +273,7 @@ export function NoteShareModal({
           </div>
         ) : !isPublic ? (
           <p className="text-sm text-muted-foreground">
-            Make the page public first — Core can't list something the lab can't read.
+            Make the page public first. Core can't list something the lab can't read.
           </p>
         ) : (
           <div className="flex items-center justify-between gap-2">

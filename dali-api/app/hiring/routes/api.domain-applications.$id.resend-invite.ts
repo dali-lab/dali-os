@@ -155,7 +155,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   } catch (err) {
     console.error("Failed to send invite reminder:", err);
     return Response.json(
-      { error: "Failed to send email — try again." },
+      { error: "Couldn't send the email. Try again." },
       { status: 502 },
     );
   }

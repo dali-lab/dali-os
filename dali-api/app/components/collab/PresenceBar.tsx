@@ -87,7 +87,7 @@ export function PresenceBar({ className, max }: PresenceBarProps) {
           />
         </Tooltip>
       )}
-      <div className="flex items-center -space-x-1.5">
+      <div className="flex items-center -space-x-1">
         {shown.map((p) => (
           <PresenceChip
             key={p.clientId}

@@ -58,7 +58,7 @@ function ghost(onClick: () => void, label: string) {
 function BarMenu({ rec, enhanceAgain }: { rec: UseMeetingRecording; enhanceAgain: () => void }) {
   if (!rec.canEdit) return null;
   return (
-    <Menu align="right" ariaLabel="More" trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+    <Menu align="right" ariaLabel="Actions for these notes" trigger={<IconButton label="Actions for these notes" icon={MoreHorizontal} />}>
       <MenuItem onSelect={enhanceAgain} label="Enhance again">
         <span className="flex flex-col text-left">
           <span>Enhance again</span>

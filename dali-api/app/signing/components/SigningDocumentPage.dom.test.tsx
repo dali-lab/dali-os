@@ -10,10 +10,12 @@ vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(),
 vi.mock("~/signing/routes/core.agreements.$id", () => ({}));
 
 import { OverflowMenu } from "~/components/shell/OverflowMenu";
-import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
+import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
 import { SigningDocumentDetail } from "./SigningDocumentDetail";
 
 const version = (over: object = {}) => ({ id: "v1", versionNumber: 1, publishedAt: "2026-01-02T00:00:00Z", createdAt: "2026-01-01T00:00:00Z", createdBy: null, body: [], ...over });
+const sent = vi.fn();
+const Bar = () => <div id="bar" ref={usePageBarTargetSetters().actionsRef} />;
 const inForce = { id: "b1", version: { id: "v1", versionNumber: 1 }, scopeKey: "app", rescindedAt: null, cycle: null, term: null, signatures: [] };
 
 async function mount({ versions = [version()], bindings = [] as object[], url = "/a", locked = [] as string[] } = {}) {
@@ -23,7 +25,7 @@ async function mount({ versions = [version()], bindings = [] as object[], url = 
     variablePreview: {}, currentTermCode: null, activateScopeKey: "app", lockedVersionIds: locked, pendingRecipients: [], collabToken: null,
   };
   const router = createMemoryRouter(
-    [{ path: "/a", loader: () => data, element: <PageBarSlotProvider><OverflowMenu /><SigningDocumentDetail /></PageBarSlotProvider> }],
+    [{ path: "/a", loader: () => data, action: async ({ request }) => { sent(Object.fromEntries(await request.formData())); return null; }, element: <PageBarSlotProvider><Bar /><OverflowMenu /><SigningDocumentDetail /></PageBarSlotProvider> }],
     { initialEntries: [url] },
   );
   const { container } = renderDom(<RouterProvider router={router} />);
@@ -45,6 +47,15 @@ describe("the agreement page", () => {
     ["no versions", { versions: [] }, ["New version"]],
   ])("has one main button for %s", async (_, over, expected) => {
     expect(primaries(await mount(over))).toEqual(expected);
+  });
+
+  it("publishes the version on screen from the page bar, and only from its document", async () => {
+    const versions = [version({ id: "v7", publishedAt: null })];
+    const c = await mount({ versions });
+    await go(c.querySelector<HTMLElement>("#bar button")!);
+    expect(sent).toHaveBeenCalledWith({ intent: "publish", versionId: "v7" });
+    await go(tab(c, "Settings"));
+    expect(c.querySelector("#bar button")).toBeNull();
   });
 
   it("shows its name, and opens signatures and settings from the tab row", async () => {

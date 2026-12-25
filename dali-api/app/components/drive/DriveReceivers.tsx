@@ -1,4 +1,4 @@
-import { SkeletonRows } from "~/components/ui/Skeleton";
+import { Skeleton, SkeletonRows } from "~/components/ui/Skeleton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Folder, HardDrive } from "lucide-react";
 import { FolderPicker, type Destination } from "~/components/drive/FolderPicker";
@@ -141,7 +141,11 @@ export function DriveReceivers({
         <HardDrive className="size-icon shrink-0 text-muted-foreground" aria-hidden />
         <div className="min-w-0 flex-1 basis-40">
           <p className="text-sm font-medium text-foreground">{rowTitle}</p>
-          <p className="truncate text-xs text-muted-foreground">{slot ? place(slot) : failed ? "Couldn't load the folder." : "Loading"}</p>
+          {slot || failed ? (
+            <p className="truncate text-xs text-muted-foreground">{slot ? place(slot) : "Couldn't load the folder."}</p>
+          ) : (
+            <Skeleton className="mt-1 h-3 w-40" />
+          )}
         </div>
         {slot && actions(slot, "Change folder")}
         {picker}

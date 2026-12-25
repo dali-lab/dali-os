@@ -51,7 +51,6 @@ const card = (page: Page, title: string) =>
 
 test.describe('Blocked work (flag on)', () => {
   test.beforeEach(async ({ page, loginAs }) => {
-    await page.addInitScript(() => window.localStorage.setItem('dali:desktop-banner:dismissed', '1'));
     await loginAs({ daliEmail: MEMBER_A.email });
   });
 

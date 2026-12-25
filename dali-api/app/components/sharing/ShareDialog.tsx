@@ -83,8 +83,8 @@ const FILE_AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
 
 const AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
   { value: "Restricted", label: "Restricted", description: "Only the people and groups above, and anyone who already has access through the space or a folder." },
-  { value: "LabMembers", label: "Anyone in the lab", description: "Any lab member with the link — not partners or applicants." },
-  { value: "Public", label: "Anyone with the link", description: "Anyone on the internet — read-only, no account." },
+  { value: "LabMembers", label: "Anyone in the lab", description: "Any lab member with the link, not partners or applicants." },
+  { value: "Public", label: "Anyone with the link", description: "Anyone on the internet can read it without an account." },
 ];
 
 // Lab docs live on the lab's shared shelf, so the audience wording is the doc's
@@ -94,7 +94,7 @@ const AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
 const LAB_AUDIENCE_OPTIONS: SelectOption<LinkAccess>[] = [
   { value: "Restricted", label: "Only people you add", description: "Only you, the people and groups above, and anyone who already has access through a folder." },
   { value: "LabMembers", label: "Everyone in the lab", description: "Any lab member can open it." },
-  { value: "Public", label: "Anyone with the link", description: "Anyone on the internet — read-only, no account." },
+  { value: "Public", label: "Anyone with the link", description: "Anyone on the internet can read it without an account." },
 ];
 
 // General access on a form is who may fill it, so every tier is lab wording.
@@ -327,7 +327,7 @@ export function ShareDialog({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError("Couldn't copy the link — copy it from the address bar.");
+      setError("Couldn't copy the link. Copy it from the address bar.");
     }
   }
 
@@ -408,7 +408,7 @@ export function ShareDialog({
                     className="w-full text-left px-2 py-1.5 text-sm rounded-md hover:bg-muted/40 disabled:opacity-50 disabled:hover:bg-transparent"
                   >
                     {m.label}
-                    {shared && <span className="text-xs text-muted-foreground"> — already added</span>}
+                    {shared && <span className="text-xs text-muted-foreground">, already added</span>}
                   </button>
                 </li>
               );
@@ -575,6 +575,7 @@ export function ShareDialog({
                         title: `Remove ${s.label}?`,
                         description: `They lose the access this ${noun} gave them. You can add them again.`,
                         confirmLabel: "Remove",
+                        tone: "destructive",
                       });
                       if (ok) void run({ intent: "share-remove", shareId: s.id }, refresh);
                     }}

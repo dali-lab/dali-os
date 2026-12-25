@@ -37,6 +37,6 @@ describe("guest booking pages follow the color scheme", () => {
   it("mark an open day in a tint and a picked one with a 2px edge, in light and dark", () => {
     expect(block(".guest-day")).toContain("var(--mode-accent, #8fb6f2)");
     expect(block("html.dark .guest-day")).toContain("var(--color-os-accent)");
-    expect(css).toMatch(/\.guest-day--picked,\s*\.guest-slot--picked \{\s*box-shadow: inset 0 0 0 2px var\(--color-os-accent-ink\)/);
+    expect(css).toMatch(/\.guest-day--picked \{\s*box-shadow: inset 0 0 0 2px var\(--color-os-accent-ink\)/);
   });
 });

@@ -1,9 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { APP_CSS } from "./lib/contrast";
+import { appFilesWithText } from "./lib/source";
 
-const APP = resolve(__dirname, "../..");
 
 /** Screens with a dress of their own: sign-in and welcome, guest booking, certificates, games, landing scenes, authored slides, emails, legal pages. */
 const OWN_DRESS =
@@ -13,19 +11,9 @@ const OWN_DRESS =
 const DENSE =
   /(WeekGrid|scheduling|MonthGrid|MiniMonth|MonthCalendarPanel|SessionCalendar|PlanTimeline|OfferingTimeline|MilestoneChip|MentorGrid|InterviewCoverage|RosterMatrix|ModuleNode|CanvasNodes)\.tsx$/;
 
-function sources(dir = ""): string[] {
-  return readdirSync(join(APP, dir)).flatMap((name) => {
-    const rel = join(dir, name);
-    if (name === "__tests__" || /\.test\.tsx?$/.test(name) || OWN_DRESS.test(rel)) return [];
-    if (statSync(join(APP, rel)).isDirectory()) return sources(rel);
-    return /\.tsx$/.test(name) || /(chrome|styles|text)\.ts$/.test(name) ? [rel] : [];
-  });
-}
-
 const STRINGS = /"[^"\n]*"|'[^'\n]*'|`[^`]*`/g;
-const LITERALS = sources().flatMap((file) =>
-  (readFileSync(join(APP, file), "utf8").match(STRINGS) ?? []).filter((s) => s.includes("-")).map((s) => ({ file, s })),
-);
+const FILES = appFilesWithText(/\.tsx$|(chrome|styles|text)\.ts$/, OWN_DRESS);
+const LITERALS = FILES.flatMap(({ f: file, src }) => (src.match(STRINGS) ?? []).filter((s) => s.includes("-")).map((s) => ({ file, s })));
 const uses = (re: RegExp, keep: (l: { file: string; s: string }) => boolean = () => false) =>
   LITERALS.filter((l) => re.test(l.s) && !keep(l)).map(({ file, s }) => `${file}: ${s.slice(0, 90)}`);
 
@@ -53,8 +41,7 @@ describe("type scale", () => {
   });
 
   it("keeps the wordmark face for the wordmark", () => {
-    const files = sources().filter((f) => /font-os-logo/.test(readFileSync(join(APP, f), "utf8")));
-    expect(files.filter((f) => !/dali/.test(readFileSync(join(APP, f), "utf8")))).toEqual([]);
+    expect(FILES.filter(({ src }) => /font-os-logo/.test(src) && !/dali/.test(src)).map(({ f }) => f)).toEqual([]);
   });
 });
 

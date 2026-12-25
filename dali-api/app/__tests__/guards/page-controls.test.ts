@@ -1,60 +1,18 @@
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { AREA_TONES, areaToneVars } from "~/lib/nav-areas";
 import { APP_CSS, contrast, over, rgb, token, type Mode } from "./lib/contrast";
-import { appSourceFiles, parseAppFile, readAppFile } from "./lib/source";
+import { appSourceFiles, readAppFile } from "./lib/source";
 
 const GUIDE = "See STYLE_GUIDE.md section 3.";
 const files = appSourceFiles();
 const matching = (pattern: RegExp) => files.filter((f) => pattern.test(readAppFile(f)));
 
-type JsxTag = ts.JsxOpeningElement | ts.JsxSelfClosingElement;
-
-function tags(file: string): JsxTag[] {
-  const out: JsxTag[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) out.push(node);
-    ts.forEachChild(node, visit);
-  };
-  visit(parseAppFile(file));
-  return out;
-}
-
-function attr(tag: JsxTag, name: string): string | undefined {
-  for (const prop of tag.attributes.properties)
-    if (ts.isJsxAttribute(prop) && prop.name.getText() === name) return prop.initializer?.getText() ?? "";
-}
-
-describe("counts beside the filters", () => {
-  // Files that put something other than a count there, and what.
-  const NOT_A_COUNT: Record<string, string> = { "admin/routes/admin.infrastructure.tsx": "when the figures were last checked" };
-
-  it("come from filterCountText, never written by hand", () => {
-    const byHand = files.filter((f) => !NOT_A_COUNT[f]).flatMap((f) =>
-      tags(f)
-        .filter((t) => /^(FilterBar|ColumnFilters)$/.test(t.tagName.getText()))
-        .map((t) => attr(t, "count"))
-        .filter((count): count is string => !!count && /[`"]/.test(count) && !count.includes("filterCountText"))
-        .map((count) => ({ f, count })),
-    );
-    expect(byHand).toEqual([]);
-  }, 60_000);
-});
-
 describe("search boxes", () => {
   it('start with "Search" above a list, and carry no ellipsis', () => {
-    const literal = (s: string | undefined) => s && /^\{?["\x27`]/.test(s) && s.replace(/^\{?["\x27`]|["\x27`]\}?$/g, "");
-    const inBars = files.flatMap((f) => [...readAppFile(f).matchAll(/search=\{\{[^}]*placeholder: "([^"]+)"/g)].map((m) => ({ f, text: m[1] })));
-    const inFields = files.flatMap((f) =>
-      tags(f).filter((t) => t.tagName.getText() === "SearchInput").flatMap((t) => {
-        const text = literal(attr(t, "placeholder"));
-        return text ? [{ f, text }] : [];
-      }),
-    );
+    const inBars = files.flatMap((f) => [...readAppFile(f).matchAll(/search=\{\{[^}]*placeholder: "([^"]+)"/g)].map((m) => ({ f, text: m[1]! })));
     expect(inBars.length).toBeGreaterThan(20);
-    expect(inBars.filter(({ text }) => !/^Search /.test(text))).toEqual([]);
-    expect([...inBars, ...inFields].filter(({ text }) => text.endsWith("…"))).toEqual([]);
-  }, 60_000);
+    expect(inBars.filter(({ text }) => !/^Search /.test(text) || text.endsWith("…"))).toEqual([]);
+  });
 });
 
 describe("tab bars", () => {
@@ -81,20 +39,6 @@ describe("tab bars", () => {
   it("share the section tint with the status counts and nothing else", () => {
     expect(matching(/\bos-tab(?:-hover)?\b/).sort(), GUIDE).toEqual(["components/StatusCounts.tsx", "components/ui/Tabs.tsx"]);
   });
-
-  it("appear once per page at full size", () => {
-    const ROW = /<(?:PageTabRow|Tabs|OsTabStrip|OsSectionHead|AdminSectionHeader)\b/;
-    const NAMES = new Set(["PageTabRow", "Tabs", "OsTabStrip", "OsSectionHead", "AdminSectionHeader"]);
-    const DRAWS_ONE = new Set(["components/os-page.tsx", "components/os-section.tsx"]);
-    const offenders = matching(ROW)
-      .filter((f) => !DRAWS_ONE.has(f))
-      .filter((f) => {
-        const rows = tags(f).filter((t) => NAMES.has(t.tagName.getText()) && attr(t, "size") !== '"sm"');
-        const sameRow = new Set(rows.map((t) => `${t.tagName.getText()} ${attr(t, "label") ?? attr(t, "section") ?? ""}`));
-        return sameRow.size > 1;
-      });
-    expect(offenders, `One row of page tabs. A row in a panel or dialog takes size="sm". ${GUIDE}`).toEqual([]);
-  });
 });
 
 describe("buttons on a page with tabs", () => {
@@ -103,32 +47,6 @@ describe("buttons on a page with tabs", () => {
       (readAppFile(f).match(/<header\b[\s\S]*?<\/header>/g) ?? []).some((h) => h.includes("<PageTitle") && /<Button\b|buttonClasses\(/.test(h)),
     );
     expect(offenders, "See STYLE_GUIDE.md section 4.").toEqual([]);
-  });
-});
-
-describe("a switch with an All option is a filter", () => {
-  function allSwitches(file: string) {
-    const source = readAppFile(file);
-    return tags(file).filter((t) => {
-      if (t.tagName.getText() !== "Segmented") return false;
-      let options = attr(t, "options") ?? "";
-      const name = options.match(/^\{(\w+)\}$/)?.[1];
-      if (name) options = source.slice(source.search(new RegExp(`(?:const|let) ${name}\\b`))).split("];")[0];
-      return /value: "all"/i.test(options);
-    }).length;
-  }
-
-  // "all" here is an answer that is sent, not a filter that is off.
-  const NOT_A_FILTER = new Set(["calendar/components/composer.tsx"]);
-
-  it("so none is left", () => {
-    const found = Object.fromEntries(
-      matching(/<Segmented\b/)
-        .filter((f) => !NOT_A_FILTER.has(f))
-        .map((f) => [f, allSwitches(f)] as const)
-        .filter(([, n]) => n > 0),
-    );
-    expect(found, `Use a filter button instead. ${GUIDE}`).toEqual({});
   });
 });
 

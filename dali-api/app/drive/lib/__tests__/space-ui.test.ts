@@ -131,13 +131,18 @@ describe("itemSecondLine for a project or course row", () => {
 });
 
 describe("meetingWhen", () => {
-  const now = new Date("2026-12-07T10:00:00");
+  const now = new Date("2026-12-07T15:00:00Z");
+  const eastern = "America/New_York";
   it("flags a meeting today so it can take the accent", () => {
-    expect(meetingWhen(new Date("2026-12-07T14:00:00"), now)).toEqual({ text: "Today, 2:00 PM", today: true });
+    expect(meetingWhen("2026-12-07T19:00:00Z", eastern, now)).toEqual({ text: "Today, 2:00 PM", today: true });
   });
   it("says Tomorrow, then the weekday", () => {
-    expect(meetingWhen(new Date("2026-12-08T09:30:00"), now)).toEqual({ text: "Tomorrow, 9:30 AM", today: false });
-    expect(meetingWhen(new Date("2026-12-10T09:30:00"), now).text).toBe("Thu, 9:30 AM");
+    expect(meetingWhen("2026-12-08T14:30:00Z", eastern, now)).toEqual({ text: "Tomorrow, 9:30 AM", today: false });
+    expect(meetingWhen("2026-12-10T14:30:00Z", eastern, now).text).toBe("Thu, 9:30 AM");
+  });
+  it("reads the day and the time in the member's own zone", () => {
+    expect(meetingWhen("2026-12-08T04:30:00Z", eastern, now).text).toBe("Today, 11:30 PM");
+    expect(meetingWhen("2026-12-08T04:30:00Z", "UTC", now).text).toBe("Tomorrow, 4:30 AM");
   });
 });
 

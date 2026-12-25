@@ -66,7 +66,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return redirect(`/documents/agreement/${params.id}`);
   }
 
-  const document = await prisma.signingDocument.findUniqueOrThrow({
+  const document = await prisma.signingDocument.findUnique({
     where: { id: params.id },
     include: {
       versions: {
@@ -87,6 +87,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     },
   });
+  if (!document) throw new Response("Not found", { status: 404 });
 
   const rosterFor = makeAudienceRosterCache();
   const rosters: Record<string, BindingRoster> = Object.fromEntries(

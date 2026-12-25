@@ -193,7 +193,7 @@ export function AddApplicantModal({
             <div className="flex justify-center py-10"><Spinner label="Loading the application form" /></div>
           ) : (
             <div className="flex flex-col gap-4">
-              {form.emailProblem && <p className="rounded-lg bg-muted/40 p-3 text-sm text-destructive">{form.emailProblem}</p>}
+              {form.emailProblem && <p className="rounded-lg bg-os-well p-3 text-sm text-destructive">{form.emailProblem}</p>}
               <Field
                 label="Dartmouth email"
                 hint={

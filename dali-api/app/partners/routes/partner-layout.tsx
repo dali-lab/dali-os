@@ -6,7 +6,7 @@ import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { impersonationAllowsWrites, isImpersonating } from "~/lib/auth";
 import { partnerProjectsWhereForOrgs } from "~/partners/lib/partner-access";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
+import { ApplicantErrorBoundary, applicantErrorCopy } from "~/components/ApplicantErrorBoundary";
 import { LayoutPortalOS } from "~/components/LayoutPortalOS";
 import { buildPartnerNav } from "~/partners/lib/partner-nav";
 
@@ -82,7 +82,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 type ShellData = Exclude<Awaited<ReturnType<typeof loader>>, Response>;
 
-function PartnerShell({ shell, children }: { shell: ShellData; children: ReactNode }) {
+function PartnerShell({ shell, fallbackTitle, children }: { shell: ShellData; fallbackTitle?: string; children: ReactNode }) {
   const { user, orgName, orgGroups, avatarUrl, impersonating, impersonationWrites } = shell;
   return (
     <LayoutPortalOS
@@ -94,6 +94,7 @@ function PartnerShell({ shell, children }: { shell: ShellData; children: ReactNo
       subtitle={orgName}
       impersonating={impersonating}
       impersonationAllowsWrites={impersonationWrites}
+      fallbackTitle={fallbackTitle}
     >
       {children}
     </LayoutPortalOS>
@@ -115,7 +116,7 @@ export function ErrorBoundary() {
   const shell = useRouteLoaderData<typeof loader>("partners/routes/partner-layout");
   if (shell) {
     return (
-      <PartnerShell shell={shell}>
+      <PartnerShell shell={shell} fallbackTitle={applicantErrorCopy(error).heading}>
         <ApplicantErrorBoundary error={error} homeHref="/partner" />
       </PartnerShell>
     );

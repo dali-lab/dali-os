@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useFetcher } from "react-router";
 import { FormBindingRow } from "~/forms/components/FormBindingRow";
-import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection, SectionNavLayout } from "~/components/SectionNav";
 import { SectionHeading } from "~/components/SectionHeading";
 import { Select } from "~/components/ui/floating";
 import { SaveBar } from "~/components/ui/SaveBar";

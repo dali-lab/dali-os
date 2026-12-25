@@ -83,7 +83,8 @@ describe("an address that isn't a page", () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(container.textContent).toContain("Page not found");
+    expect(container.querySelector('nav[aria-label="Breadcrumb"]')?.textContent).toBe("Page not found");
+    expect(container.textContent).toContain("We couldn't find that page.");
     expect(container.textContent).toContain("Documents");
     expect([...container.querySelectorAll("a")].find((a) => a.textContent === "Back to home")?.getAttribute("href")).toBe("/partner");
   });

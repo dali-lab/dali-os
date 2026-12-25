@@ -5,7 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { getReviewStatus } from "~/hiring/lib/review-status";
 import { useToast } from "~/components/ui/toast";
 import { Select, Tooltip } from "~/components/ui/floating";
-import { buttonClasses } from "~/components/ui/Button";
+import { buttonClasses, Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Pill } from "~/components/ui/Pill";
 import { ReviewModal } from "~/hiring/components/domain-lead/ReviewModal";
@@ -199,13 +199,9 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
           </button>
         </div>
       ) : editable ? (
-        <button
-          onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-os-accent-ink hover:text-os-accent-ink"
-          title="Add reviewer"
-        >
-          <Plus className="size-icon-sm" /> Add
-        </button>
+        <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
+          <Plus className="size-icon-sm" /> Add reviewer
+        </Button>
       ) : null}
       {openReview && (
         <ReviewModal

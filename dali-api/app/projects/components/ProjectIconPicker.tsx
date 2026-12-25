@@ -32,18 +32,13 @@ export function ProjectIconPicker({
     <Popover
       ariaLabel="Project icon"
       trigger={
-        <button
-          type="button"
-          title={iconEmoji ? "Change icon" : "Add icon"}
-          className={cn(
-            iconEmoji
-              ? "text-2xl leading-none hover:opacity-80"
-              : "rounded-lg border border-dashed px-2 py-1 text-xs touch:min-h-[40px]",
-            !iconEmoji && "border-border text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {iconEmoji ?? "Add icon"}
-        </button>
+        iconEmoji ? (
+          <button type="button" title="Change icon" className="text-2xl leading-none hover:opacity-80">
+            {iconEmoji}
+          </button>
+        ) : (
+          <Button variant="secondary" size="sm">Add icon</Button>
+        )
       }
       panelClassName="w-max p-2"
     >
