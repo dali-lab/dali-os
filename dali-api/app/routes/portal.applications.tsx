@@ -71,8 +71,8 @@ async function loadHiringSummaries(userId: string) {
       .slice()
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.newStatus;
     const applicationStatus =
-      latest === "Withdrawn"
-        ? "Withdrawn"
+      latest === "Withdrawn" || latest === "Draft"
+        ? latest
         : application.statusUpdates.some((u) => u.newStatus === "Submitted")
           ? "Submitted"
           : "Draft";

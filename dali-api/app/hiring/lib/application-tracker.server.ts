@@ -62,8 +62,8 @@ export async function loadApplicationTracker(
   const latestStatus = application?.statusUpdates
     .slice()
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.newStatus;
-  const applicationStatus = latestStatus === "Withdrawn"
-    ? "Withdrawn"
+  const applicationStatus = latestStatus === "Withdrawn" || latestStatus === "Draft"
+    ? latestStatus
     : application?.statusUpdates.some((u) => u.newStatus === "Submitted")
       ? "Submitted"
       : application
@@ -130,7 +130,7 @@ export async function loadApplicationTracker(
       inferredStatus,
       closed: isClosed(da.domainId),
       open: cycleStatus === "Open" && !isClosed(da.domainId),
-      missing: da.submittedAt ? null : missingFor(da),
+      missing: da.submittedAt && applicationStatus !== "Draft" ? null : missingFor(da),
       hasInterviews: cycle?.hasInterviews ?? true,
       invitedAt: invited?.createdAt?.toISOString() ?? null,
       interviewedAt: completed?.startTime?.toISOString() ?? null,

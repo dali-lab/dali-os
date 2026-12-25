@@ -72,6 +72,28 @@ describe("loadApplicationTracker", () => {
     });
   });
 
+  it("reads a reopened application as a draft and says what it still misses", async () => {
+    mockPrisma.application.findFirst.mockResolvedValue({
+      id: "app-1",
+      answers: {},
+      statusUpdates: [
+        { newStatus: "Submitted", createdAt: new Date("2026-10-15") },
+        { newStatus: "Withdrawn", createdAt: new Date("2026-10-16") },
+        { newStatus: "Draft", createdAt: new Date("2026-10-17") },
+      ],
+      domainApplications: [
+        {
+          ...da({ submittedAt: new Date("2026-10-15") }),
+          answers: {},
+          challengeFormVersion: { questions: [{ key: "q1", type: "text", required: true, data: { label: "Portfolio link" } }] },
+        },
+      ],
+    });
+    const { applicationStatus, domainApplications } = await loadApplicationTracker(USER_ID, CYCLE_ID, "Open");
+    expect(applicationStatus).toBe("Draft");
+    expect(domainApplications[0]).toMatchObject({ inferredStatus: "ApplicationOpen", missing: "Portfolio link is missing" });
+  });
+
   it("has no deadline and treats having no ready domains as closed (nothing to apply to)", async () => {
     const result = await loadApplicationTracker(USER_ID, CYCLE_ID, "Open");
     expect(result.deadline).toBeNull();

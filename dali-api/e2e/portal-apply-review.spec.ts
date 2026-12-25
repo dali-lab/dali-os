@@ -125,6 +125,7 @@ test.describe('portal: pre-submit review modal', () => {
     // After Confirm, the action redirects to the /portal/hiring tracker (with
     // a transient ?just-submitted=1 flag the client strips after confetti).
     await page.waitForURL(/\/portal\/hiring(?:\?|$)/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Your application is in, Carol' })).toBeVisible();
 
     // Verify a Submitted status update was actually created.
     const result = await withClient(async client => {

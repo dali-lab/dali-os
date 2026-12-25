@@ -410,7 +410,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     openDomainIds.map(id => ({
       id,
       name: (domains as DomainShape[]).find(d => d.id === id)?.name ?? "",
-      submitted: isSubmittedDomain(id),
+      submitted: isAlreadySubmitted && isSubmittedDomain(id),
     })),
   );
   const issues = [...check.shared, ...openDomainIds.flatMap(id => check.byDomain[id] ?? [])];

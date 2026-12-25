@@ -210,3 +210,20 @@ describe("applicantCancelledInterview", () => {
     expect(applicantCancelledInterview([], "interviews")).toBe(false);
   });
 });
+
+describe("a withdrawn application that was reopened", () => {
+  const at = (newStatus: string, day: number) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 9, day)) });
+  const status = (updates: { newStatus: string; createdAt: Date }[]) =>
+    inferDomainApplicationStatus(
+      { closureReason: null, submittedAt: new Date(Date.UTC(2026, 9, 1)), decisions: [], interviews: [], application: { statusUpdates: updates } },
+      "Open",
+    );
+  const withdrawn = [at("Submitted", 1), at("Withdrawn", 2)];
+
+  it("is withdrawn, then not submitted, then in review once sent again", () => {
+    expect(status(withdrawn)).toBe("Withdrawn");
+    expect(status([...withdrawn, at("Draft", 3)])).toBe("ApplicationOpen");
+    expect(status([at("Submitted", 4), at("Draft", 3), ...withdrawn])).toBe("Pending");
+    expect(status([...withdrawn, at("Draft", 3), at("Submitted", 4), at("Withdrawn", 5)])).toBe("Withdrawn");
+  });
+});
