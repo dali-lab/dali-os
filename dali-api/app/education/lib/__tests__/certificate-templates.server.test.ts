@@ -13,7 +13,8 @@ vi.mock("~/lib/db.server", () => {
       projectFile: model("findFirst", "create", "update"),
       projectFileVersion: model("create"),
       certificateTemplate: model("findFirst", "findMany", "create", "update", "updateMany", "updateManyAndReturn"),
-      educationCertificateBinding: model("findUnique", "deleteMany", "upsert"),
+      educationCertificateBinding: model("findUnique", "findMany", "deleteMany", "upsert"),
+      educationOffering: model("findMany"),
       $transaction: vi.fn(),
     },
   };
@@ -34,6 +35,7 @@ import { getObjectBytes, getDownloadUrl } from "~/lib/s3.server";
 import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import {
   getCertificateTemplateBackground,
+  listCertificateTemplateCards,
   listCertificateTemplates,
   getCertificateTemplate,
   createCertificateTemplate,
@@ -120,6 +122,24 @@ describe("listCertificateTemplates", () => {
     expect(q.where).toEqual({ archivedAt: null });
     expect(q.orderBy).toEqual([{ isDefault: "desc" }, { createdAt: "desc" }]);
     expect(out).toEqual([{ id: "t1", name: "Main", isDefault: true, fieldCount: 2, createdAt }]);
+  });
+});
+
+describe("listCertificateTemplateCards", () => {
+  const row = (id: string, isDefault = false) => ({ id, name: id, isDefault, fields: [], bgWidth: 800, bgHeight: 600, backgroundFileId: `f-${id}` });
+
+  it("counts the courses on each template, with courses that picked none on the default", async () => {
+    mockPrisma.certificateTemplate.findMany.mockResolvedValue([row("main", true), row("mini"), row("spare")]);
+    mockPrisma.educationOffering.findMany.mockResolvedValue([{ id: "o1" }, { id: "o2" }, { id: "o3" }]);
+    mockPrisma.educationCertificateBinding.findMany.mockResolvedValue([{ offeringId: "o3", templateId: "mini" }]);
+    mockPrisma.projectFile.findFirst.mockResolvedValue(null);
+    const cards = await listCertificateTemplateCards();
+    expect(cards.map((c) => [c.id, c.usedBy, c.bgUrl])).toEqual([
+      ["main", 2, null],
+      ["mini", 1, null],
+      ["spare", 0, null],
+    ]);
+    expect(mockPrisma.educationOffering.findMany.mock.calls[0][0].where).toEqual({ type: { not: "Workshop" } });
   });
 });
 

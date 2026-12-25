@@ -115,6 +115,13 @@ export type NavArea = {
 
 // Admin's sections as sub-tabs, derived (not duplicated) from ADMIN_SECTIONS.
 // Payroll is Admin-only; every other section is Core-visible.
+const OFFERINGS_NAV_ITEM: SubTab = {
+  label: "Offerings",
+  href: "/education/offerings",
+  icon: BookOpen,
+  claims: ["/education/certificate-templates", "/education/manage/new"],
+};
+
 const CE_CREDIT_NAV_ITEM: SubTab = {
   label: "CE credit",
   href: "/education/ce-credit",
@@ -213,7 +220,7 @@ export const NAV_AREAS: NavArea[] = [
     hubPath: "/education",
     subtabs: [
       { label: "Hub", href: "/education", icon: LayoutGrid },
-      { label: "Offerings", href: "/education/offerings", icon: BookOpen },
+      OFFERINGS_NAV_ITEM,
       CE_CREDIT_NAV_ITEM,
       {
         label: "CE compliance",
@@ -429,7 +436,7 @@ const REGROUPED_AREAS: NavArea[] = [
         gate: (r) => r.isCore || r.isInstructor,
       },
       { label: "Hub", href: "/education", icon: LayoutGrid },
-      { label: "Offerings", href: "/education/offerings", icon: BookOpen },
+      OFFERINGS_NAV_ITEM,
       ONBOARDING_NAV_ITEM,
       {
         label: "Teaching",

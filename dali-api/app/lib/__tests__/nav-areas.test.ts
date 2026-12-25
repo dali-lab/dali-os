@@ -57,6 +57,11 @@ describe("areaForPath", () => {
 });
 
 describe("activeSubtabHref", () => {
+  it.each(["/education/certificate-templates", "/education/certificate-templates/t1", "/education/manage/new"])("lights Offerings on %s", (path) => {
+    const education = NAV_AREAS.find((a) => a.key === "education")!;
+    expect(activeSubtabHref(education, path)).toBe("/education/offerings");
+  });
+
   it("highlights the sub-tab owning the path", () => {
     expect(activeSubtabHref(projects, "/projects")).toBe("/projects");
     expect(activeSubtabHref(projects, "/core/staffing")).toBe("/core/staffing");
