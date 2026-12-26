@@ -1,6 +1,7 @@
 import { formatDateShort } from "~/lib/display";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
+import { SectionHeading } from "~/components/SectionHeading";
 import { PageRowControls } from "~/components/os-page";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { SaveBar } from "~/components/ui/SaveBar";
@@ -67,10 +68,33 @@ const STATUS_BY_PARAM = {
 type StatusParam = keyof typeof STATUS_BY_PARAM;
 const STATUS_PARAMS = Object.keys(STATUS_BY_PARAM) as StatusParam[];
 
-/** Unsent emails first, then sent ones, each newest first. */
-export function sortSubmissions<T extends { status: ListservStatus; submittedAt: string; sentOn: string | null }>(rows: readonly T[]): T[] {
-  const when = (s: T) => s.sentOn ?? s.submittedAt;
-  return [...rows].sort((a, b) => Number(a.status === "Sent") - Number(b.status === "Sent") || when(b).localeCompare(when(a)));
+const LEAD_GROUPS: [ListservStatus, string][] = [
+  ["Submitted", "Needs review"],
+  ["ChangesRequested", "Waiting on the submitter"],
+  ["Approved", "Ready to send"],
+  ["Sent", "Sent"],
+];
+const MEMBER_GROUPS: [ListservStatus, string][] = [
+  ["ChangesRequested", "Changes requested"],
+  ["Submitted", "In review"],
+  ["Approved", "Approved, going out soon"],
+  ["Sent", "Sent"],
+];
+
+/** What needs someone first, each group by send-by date and sent mail newest first. A member's own come first. */
+export function groupSubmissions<T extends Pick<ListservRow, "status" | "sendBy" | "sentOn"> & { submitter: { id: string } }>(
+  rows: readonly T[],
+  { isLead, viewerId }: { isLead: boolean; viewerId: string },
+): { title: string; items: T[] }[] {
+  const mine = (s: T) => Number(!isLead && s.submitter.id === viewerId);
+  return (isLead ? LEAD_GROUPS : MEMBER_GROUPS)
+    .map(([status, title]) => ({
+      title,
+      items: rows
+        .filter((s) => s.status === status)
+        .sort((a, b) => (status === "Sent" ? (b.sentOn ?? "").localeCompare(a.sentOn ?? "") : mine(b) - mine(a) || bySendBy(a, b))),
+    }))
+    .filter((g) => g.items.length > 0);
 }
 
 /** Runs one listserv action and toasts its outcome once. */
@@ -118,15 +142,19 @@ export function ListservPage({ data }: { data: ListservData }) {
   const selected = data.submissions.find((s) => s.id === panel.id) ?? null;
 
   const q = query.trim().toLowerCase();
-  const visible = useMemo(
+  const groups = useMemo(
     () =>
-      sortSubmissions(data.submissions).filter(
-        (s) =>
-          (!status || s.status === STATUS_BY_PARAM[status]) &&
-          (!q || s.subject.toLowerCase().includes(q) || s.submitter.name.toLowerCase().includes(q)),
+      groupSubmissions(
+        data.submissions.filter(
+          (s) =>
+            (!status || s.status === STATUS_BY_PARAM[status]) &&
+            (!q || s.subject.toLowerCase().includes(q) || s.submitter.name.toLowerCase().includes(q)),
+        ),
+        { isLead, viewerId },
       ),
-    [data.submissions, status, q],
+    [data.submissions, status, q, isLead, viewerId],
   );
+  const visible = groups.flatMap((g) => g.items);
 
   const marked = useListservAction((d) => {
     setMarkOpen(false);
@@ -216,7 +244,7 @@ export function ListservPage({ data }: { data: ListservData }) {
               </div>
               {isLead && (
                 <Button
-                  variant="secondary"
+                  variant={ready.length > 0 ? "primary" : "secondary"}
                   className="self-start"
                   disabled={ready.length === 0}
                   disabledReason={ready.length === 0 && "No emails are ready to send"}
@@ -240,7 +268,12 @@ export function ListservPage({ data }: { data: ListservData }) {
           Nothing fits the search and filter.
         </NoResults>
       ) : (
-        <SubmissionList submissions={visible} isLead={isLead} viewerId={viewerId} today={today} onOpen={panel.open} />
+        groups.map((g) => (
+          <section key={g.title} className="flex flex-col gap-3" aria-label={g.title}>
+            <SectionHeading title={g.title} count={g.items.length} />
+            <SubmissionList submissions={g.items} isLead={isLead} viewerId={viewerId} today={today} onOpen={panel.open} />
+          </section>
+        ))
       )}
 
       {selected && <SubmissionDetail

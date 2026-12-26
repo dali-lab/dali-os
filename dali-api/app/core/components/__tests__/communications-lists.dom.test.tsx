@@ -11,6 +11,8 @@ import { ToastProvider } from "~/components/ui/toast";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/components/doc", () => ({ DocEditor: () => null }));
+const zone = vi.hoisted(() => ({ current: "America/New_York" }));
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => zone.current }));
 vi.mock("../listserv/parts", async (original) => ({
   ...(await original<typeof import("../listserv/parts")>()),
   EmailBodyEditor: ({ onChange }: { onChange: (blocks: unknown[]) => void }) => (
@@ -22,7 +24,7 @@ vi.mock("../listserv/parts", async (original) => ({
 
 import { AnnouncementsPage, type AnnouncementItem, type AnnouncementsData } from "../AnnouncementsPage";
 import { BannersList, sortBanners } from "../banners/BannersList";
-import { ListservPage, sortSubmissions } from "../listserv/ListservPage";
+import { groupSubmissions, ListservPage } from "../listserv/ListservPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -109,9 +111,27 @@ describe("Announcements", () => {
     expect(text()).toContain("3 announcements");
   });
 
+  it("gives a send time in the reader's own zone, and names the zone", async () => {
+    zone.current = "America/Chicago";
+    const data = announcements({ pending: [item("p", { status: "scheduled", sendAt: "2027-01-03T03:30:00Z" })] });
+    await mount(() => <AnnouncementsPage data={data} />);
+    expect(rows()[0]).toContain("9:30 PM CT");
+    zone.current = "America/New_York";
+  });
+
+  it("says which zone the send time is typed in", async () => {
+    vi.stubEnv("TZ", "America/Denver");
+    const data = announcements();
+    await mount(() => <AnnouncementsPage data={data} />);
+    await press("New announcement");
+    await act(async () => document.querySelector<HTMLElement>("[aria-label='Schedule for later']")!.click());
+    expect(document.body.textContent).toContain("In your time zone, MT");
+    vi.unstubAllEnvs();
+  });
+
   it("puts the status beside the subject, before who sent it", async () => {
     await mount(Listserv);
-    expect(rows()[0]).toMatch(/Subject ready\s*Ready to send.*Grace/);
+    expect(rows()[1]).toMatch(/Subject ready\s*Ready to send.*Grace/);
   });
 
   it("opens an old ?view=sent link on that filter", async () => {
@@ -193,11 +213,12 @@ const Listserv = () => (
 );
 
 describe("Listserv", () => {
-  it("lists everything, unsent first and newest first, and keeps the ready to send summary", async () => {
+  it("groups the emails by what a lead does next, and keeps the ready to send summary", async () => {
     await mount(Listserv);
     expect(text()).toContain("1 email ready to send");
-    expect(rows().map((r) => r.match(/Subject (ready|old|sent)/)?.[1])).toEqual(["ready", "old", "sent"]);
-    expect(rows().map((r) => r.match(/Ready to send|In review|Sent/)?.[0])).toEqual(["Ready to send", "In review", "Sent"]);
+    expect(rows().map((r) => r.match(/Subject (ready|old|sent)/)?.[1])).toEqual(["old", "ready", "sent"]);
+    expect([...host.querySelectorAll("section h2")].map((h) => h.textContent)).toEqual(["Needs review", "Ready to send", "Sent"]);
+    expect(rows().map((r) => r.match(/Ready to send|In review|Sent/)?.[0])).toEqual(["In review", "Ready to send", "Sent"]);
   });
 
   it("opens an old ?view=sent link on that filter, and ?view=queue on everything", async () => {
@@ -214,7 +235,7 @@ describe("Listserv", () => {
     await act(async () => [...host.querySelectorAll("li button")].find((b) => b.textContent?.includes("Subject old"))!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(search()).toBe("?side=submission%3Aold");
     const panel = host.querySelector('[data-side-panel="submission"]');
-    expect(panel?.textContent).toContain("2 of 3");
+    expect(panel?.textContent).toContain("1 of 3");
     expect(panel?.textContent).toContain("Approve");
   });
 
@@ -263,12 +284,31 @@ describe("Listserv", () => {
     expect(rows()).toHaveLength(3);
   });
 
-  it("sorts sent emails by the day they went out", () => {
-    const sorted = sortSubmissions([
-      { id: 1, status: "Sent" as const, submittedAt: "2026-05-01", sentOn: "2026-05-02" },
-      { id: 2, status: "Sent" as const, submittedAt: "2026-04-01", sentOn: "2026-05-09" },
-    ]);
-    expect(sorted.map((s) => s.id)).toEqual([2, 1]);
+  const markSent = () => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Mark as sent")!;
+  it("only makes Mark as sent the main button when something is ready", async () => {
+    await mount(Listserv);
+    expect(markSent().className).toContain("dali-btn--primary");
+    act(() => root.unmount());
+    root = createRoot(host);
+    await mount(() => <ListservPage data={{ ...listserv, submissions: [submission("old", "Submitted")] } as never} />);
+    expect(markSent().className).not.toContain("dali-btn--primary");
+  });
+
+  it("orders each group by send-by date, and sent emails by the day they went out", () => {
+    const row = (id: number, status: "Submitted" | "Sent" | "ChangesRequested", sendBy: string | null, sentOn: string | null = null, by = "u1") => ({
+      id, status, sendBy, sentOn, submitter: { id: by },
+    });
+    const rows = [
+      row(1, "Sent", null, "2026-05-02"),
+      row(2, "Sent", null, "2026-05-09"),
+      row(3, "Submitted", null),
+      row(4, "Submitted", "2026-05-20", null, "me"),
+      row(5, "Submitted", "2026-05-12"),
+      row(6, "ChangesRequested", "2026-05-01"),
+    ];
+    const ids = (isLead: boolean) => groupSubmissions(rows, { isLead, viewerId: "me" }).map((g) => [g.title, g.items.map((s) => s.id)]);
+    expect(ids(true)).toEqual([["Needs review", [5, 4, 3]], ["Waiting on the submitter", [6]], ["Sent", [2, 1]]]);
+    expect(ids(false)).toEqual([["Changes requested", [6]], ["In review", [4, 5, 3]], ["Sent", [2, 1]]]);
   });
 });
 
