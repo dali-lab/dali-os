@@ -31,15 +31,15 @@ function Row({
   children?: ReactNode;
 }) {
   return (
-    <li data-testid={testId} className="flex h-10 items-center gap-3 rounded-lg bg-popover pr-2 text-sm">
-      <span aria-hidden className={cn("h-full w-[3px] shrink-0 rounded-l-lg", edge && "bg-[var(--os-epic-edge)]")} />
+    <li data-testid={testId} className="relative flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-popover py-2 pl-3 pr-2 text-sm sm:h-10 sm:flex-nowrap sm:py-0">
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px] rounded-l-lg", edge && "bg-[var(--os-epic-edge)]")} />
       <span
-        className={cn("w-60 shrink-0 truncate", bold ? "font-bold text-[var(--os-epic-title)]" : "text-foreground")}
+        className={cn("w-full truncate sm:w-60 sm:shrink-0", bold ? "font-bold text-[var(--os-epic-title)]" : "text-foreground")}
         title={title}
       >
         {title}
       </span>
-      <span className="min-w-0 flex-1 truncate text-os-amber">{reason}</span>
+      <span className="min-w-0 flex-auto text-os-amber sm:flex-1 sm:truncate">{reason}</span>
       <span className="flex shrink-0 items-center gap-1.5">{children}</span>
     </li>
   );

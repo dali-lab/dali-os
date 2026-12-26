@@ -69,6 +69,7 @@ describe("MilestoneChip", () => {
     expect(icon().getAttribute("class")).toContain("lucide-circle-check");
     expect(icon().getAttribute("class")).toContain("text-os-green");
     expect(document.querySelector("[data-milestone-due]")!.textContent).toBe("Due Dec 4 · 2 of 2 done");
+    expect(document.querySelector("[data-milestone-due]")!.className).toContain("truncate");
   });
 
   it("opens the checklist and ticks items for the team", () => {

@@ -334,6 +334,14 @@ describe("flag off", () => {
 });
 
 describe("check-in", () => {
+  it("wraps each row on a phone so its buttons stay on the screen", async () => {
+    await mount({ boardData: { attention: attention() } });
+    const row = rowFor("Queue reports offline");
+    expect(row.className).toMatch(/(^| )flex-wrap( |$)/);
+    expect(row.className).toContain("sm:flex-nowrap");
+    expect(row.className).not.toMatch(/(^| )h-10( |$)/);
+  });
+
   it("replaces the wrap-up with counts and one row per flagged task", async () => {
     await mount({ boardData: { attention: attention() } });
     expect(container.querySelector('[data-testid="wrap-up"]')).toBeNull();

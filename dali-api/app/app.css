@@ -1643,7 +1643,7 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-
   *,
   ::before,
   ::after {
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
   :root {
     --animate-area-menu: none;

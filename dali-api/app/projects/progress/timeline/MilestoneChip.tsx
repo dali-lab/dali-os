@@ -79,7 +79,7 @@ export function MilestoneChip({
         {m.more > 0 && <span className="text-muted-foreground"> +{m.more}</span>}
       </span>
       {(m.due || progress) && (
-        <span data-milestone-due className="text-[10px] font-normal text-muted-foreground">
+        <span data-milestone-due className="truncate text-[10px] font-normal text-muted-foreground">
           {[m.due, progress].filter(Boolean).join(" · ")}
         </span>
       )}

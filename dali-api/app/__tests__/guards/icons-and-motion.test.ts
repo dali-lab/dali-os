@@ -35,7 +35,7 @@ describe("motion", () => {
 
   it("stops under reduced motion", () => {
     const reduced = APP_CSS.slice(APP_CSS.indexOf("Nothing slides, lifts or shrinks"));
-    expect(reduced).toMatch(/transition-duration: 0\.01ms !important;/);
+    expect(reduced).toMatch(/transition-duration: 0s !important;/);
     for (const name of ["area-menu", "panel-in", "side-panel-in", "detail-panel", "bar-pop", "fade-rise"])
       expect(reduced).toContain(`--animate-${name}: none;`);
   });
