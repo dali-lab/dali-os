@@ -109,6 +109,22 @@ describe("Cards tab charges", () => {
     expect(m.submit).toHaveBeenCalledWith("request-receipt", { chargeId: "ch1" });
   });
 
+  it("says no holder matches in words only, so the popover stays small", () => {
+    const holders = Array.from({ length: 7 }, (_, i) => ({ id: `h${i}`, name: `Holder ${i}` }));
+    mount(data({ charges: [charge()], holders }));
+    click(buttonIn(container, "Ask for receipt"));
+    const search = document.body.querySelector<HTMLInputElement>('input[aria-label="Search card holders"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "zzz");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const none = document.body.querySelector("[data-no-results]")!;
+    expect(none.textContent).toContain("No card holders match");
+    expect(none.querySelector("[data-empty-state-art]")).toBeNull();
+    click(buttonIn(document.body, "Clear filters"));
+    expect(document.body.querySelector("[data-no-results]")).toBeNull();
+  });
+
   it("keeps Send off until someone is chosen", () => {
     mount(data({ charges: [charge()] }));
     click(buttonIn(container, "Ask for receipt"));

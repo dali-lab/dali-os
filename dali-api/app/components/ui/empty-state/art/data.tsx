@@ -1,4 +1,17 @@
-import { Tile } from "../parts";
+import { FRAME, Row, Tile } from "../parts";
+
+function SearchArt() {
+  return (
+    <div data-empty-state-art="search" className={`relative flex h-14 w-24 flex-col gap-1.5 p-2.5 ${FRAME}`} aria-hidden>
+      <Row className="" width="w-12" />
+      <Row className="" width="w-8" />
+      <svg viewBox="0 0 32 32" fill="none" className="absolute -bottom-3 -right-3 h-8 w-8">
+        <circle cx="13" cy="13" r="9" className="fill-card stroke-os-accent-ink" />
+        <path d="M20 20l7 7" className="stroke-os-accent-ink" strokeLinecap="round" />
+      </svg>
+    </div>
+  );
+}
 
 function BarChartArt() {
   return (
@@ -68,6 +81,7 @@ function ShieldCheckArt() {
 }
 
 export const dataArt = {
+  search: SearchArt,
   "bar-chart": BarChartArt,
   "repeat-loop": RepeatLoopArt,
   toggles: TogglesArt,

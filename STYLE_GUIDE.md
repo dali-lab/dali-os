@@ -277,7 +277,9 @@ Ask: does the person need the page behind it while they use it?
 - First use, on every page, list, board and folder: `EmptyState` with an `art`,
   a title saying what is missing, one line on what shows up there, and the
   page's create action. Dash a line in a drawing only where something gets added.
-- Search or filters that match nothing: `NoResults`, which clears both.
+- Search or filters that match nothing: `NoResults`. It has the search drawing, what
+  didn't match, and Clear filters, which clears both. In a menu or popover, where the
+  drawing would crowd the list, use `compact`.
 - Inside a card: one 13px grey line.
 
 ### Saving and loading

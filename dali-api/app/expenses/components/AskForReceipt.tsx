@@ -77,7 +77,7 @@ function AskPanel({
         {shown.map((h) => (
           <Radio key={h.id} name={`ask-${charge.id}`} label={h.name} checked={choice === h.id} onChange={() => setChoice(h.id)} />
         ))}
-        {shown.length === 0 && holders.length > 0 && <NoResults title="No card holders match" onClear={() => setQuery("")} className="py-3" />}
+        {shown.length === 0 && holders.length > 0 && <NoResults compact title="No card holders match" onClear={() => setQuery("")} className="py-3" />}
         <Radio
           name={`ask-${charge.id}`}
           label={`Not sure who, ask all ${holders.length} holder${holders.length === 1 ? "" : "s"}`}

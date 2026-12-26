@@ -15,6 +15,7 @@ describe("ProjectsEmpty", () => {
   it("offers to clear a search with no matches", () => {
     const html = render({ searching: true, filtered: false });
     expect(html).toContain("data-no-results");
+    expect(html).toContain('data-empty-state-art="search"');
     expect(html).toContain("No projects match");
     expect(html).toContain("Clear filters");
   });
