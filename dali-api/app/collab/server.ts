@@ -4,6 +4,7 @@ import IORedis from "ioredis";
 import { verifyCollabToken } from "./auth";
 import { loadDocument, maybeSnapshot, storeDocument } from "./persistence";
 import { isPresenceRoom } from "./roomName";
+import { createSaveQueue } from "./save-queue";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { notifyCollabDocMentions } from "./mentions.server";
 import { reconcilePageLinks } from "./page-links.server";
@@ -196,6 +197,7 @@ export function startCollabServer() {
     },
   }, { maxPayload: WS_MAX_PAYLOAD_BYTES });
 
+  server.hocuspocus.debouncer = createSaveQueue();
   attachAgentPresence(server.hocuspocus);
 
   live.__daliCollabServer = server;
