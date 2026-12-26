@@ -535,6 +535,13 @@ export const RULES = {
     breaks: ['<CoverCard className="bg-os-green/10" title="Ada" cover={art} />', '<CoverCard variant="color" color="plum" style={{ backgroundColor: hue }} title="Ada" cover={art} />'],
     allows: ['<CoverCard className="h-full" title="Ada" cover={art} />'],
   },
+  "glow by hand": {
+    use: "JourneyGround, on the pages someone learns on.",
+    find: each((e) => /\bos-journey-g/.test(e.cls) || /(?<![\w:-])bg-(?:radial|\[radial-gradient)/.test(e.cls)),
+    except: { "journeys/components/JourneyGround.tsx": "the part itself" },
+    breaks: ['<div className="os-journey-glow" />', '<main className="bg-[radial-gradient(circle,var(--color-os-accent),transparent)]" />'],
+    allows: ['<JourneyGround className="flex">{lesson}</JourneyGround>'],
+  },
   "result restyled": {
     use: "tone, align and fill. className is for layout.",
     find: each((e) => (e.name === "ResultMoment" && /(?<![\w:-])(?:bg-|text-|font-|border|shadow|rounded)/.test(e.cls)) || (e.name !== "ResultMoment" && /\bos-moment/.test(e.cls))),

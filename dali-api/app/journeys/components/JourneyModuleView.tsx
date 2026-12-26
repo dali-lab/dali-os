@@ -6,6 +6,7 @@ import { CheckCircle2, Lock } from "lucide-react";
 import { useToast } from "~/components/ui/toast";
 import { Z } from "~/components/ui/z";
 import { CompletionDialog } from "~/journeys/components/CompletionDialog";
+import { JourneyGround } from "~/journeys/components/JourneyGround";
 import { LessonView } from "~/journeys/components/LessonView";
 import { ModuleOutline, type ModuleView } from "~/journeys/components/ModuleOutline";
 import { StatusChip } from "~/journeys/components/StatusChip";
@@ -176,7 +177,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
+    <JourneyGround className="flex min-h-0 flex-1 flex-col gap-6">
       {preview && links.edit && <PreviewBanner editHref={links.edit} />}
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -279,6 +280,6 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
           document.body,
         )}
       {dialog}
-    </div>
+    </JourneyGround>
   );
 }

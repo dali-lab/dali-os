@@ -388,6 +388,14 @@ so the page still belongs here.
   shows a face in place of the icon. `align="start"` in a dialog or a card. `fill` covers its box in
   color, for a screen read from across a room.
 
+### Learner pages: `JourneyGround`
+
+- **For**: a journey's lesson, slides and quiz. A soft glow sits behind the page so learning has a
+  mood of its own.
+- **Not for**: the map, editors, reviews or any other page. A lab fills the screen with its own
+  panels, so it has none.
+- It draws only the ground. Panels on it are solid `Card`s, never glass, and nothing moves.
+
 ## 12. Values
 
 <!-- generated: npm run docs:style -->
