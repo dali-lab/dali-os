@@ -245,6 +245,11 @@ function JourneyEditor({
   const starts = draft.modules.filter((m) => m.dependsOn.length === 0).length;
   const settled = state === "saved" && lifecycle.state === "idle";
 
+  // The reason a publish failed shows on the page, which the dialog would cover.
+  useEffect(() => {
+    if (state === "conflict" || state === "error") setOpen((o) => (o === "publish" ? null : o));
+  }, [state]);
+
   const handleAddModule = () => {
     const mod = createModule(draft, selectedId);
     edit((j) => ({ ...j, modules: [...j.modules, mod] }));
