@@ -206,11 +206,11 @@ export default function Currently() {
   ];
 
   return (
-    <div className="flex flex-col gap-8 md:min-h-0 md:flex-1 md:gap-4">
+    <div className="flex flex-col gap-8 md:-mx-2 md:min-h-0 md:flex-1 md:gap-4 md:overflow-y-auto md:px-2">
       <PageTitle hidden>Currently</PageTitle>
       <StatBand tiles={tiles} />
 
-      <Section id="stories-h" grow={1.1}>
+      <Section id="stories-h" grow={1.1} floor="195px">
         <SectionHeader
           id="stories-h"
           title="Stories"
@@ -229,7 +229,7 @@ export default function Currently() {
         )}
       </Section>
 
-      <Section id="gallery-h" grow={1} divider>
+      <Section id="gallery-h" grow={1} floor="165px" divider>
         <SectionHeader
           id="gallery-h"
           title="Gallery"
@@ -261,7 +261,7 @@ export default function Currently() {
         )}
       </Section>
 
-      <Section id="projects-h" grow={1.3} divider>
+      <Section id="projects-h" grow={1.3} floor="235px" divider>
         <SectionHeader
           id="projects-h"
           title="Projects"
@@ -380,19 +380,22 @@ function CountUp({ value }: { value: number }) {
 function Section({
   id,
   grow,
+  floor,
   divider = false,
   children,
 }: {
   id: string;
   grow: number;
+  /** The shortest it gets on a short window, so its cards keep all their words and the page scrolls instead. */
+  floor: string;
   divider?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <section
-      style={{ "--grow": grow } as React.CSSProperties}
+      style={{ "--grow": grow, "--floor": floor } as React.CSSProperties}
       className={cn(
-        "flex flex-col gap-4 md:min-h-0 md:flex-[var(--grow)]",
+        "flex flex-col gap-4 md:min-h-[var(--floor)] md:flex-[var(--grow)]",
         divider && "border-t border-border pt-6 md:pt-4",
       )}
       aria-labelledby={id}

@@ -49,10 +49,10 @@ export function CoverCard({
   const hit = "min-w-0 line-clamp-2 [overflow-wrap:anywhere] rounded-md text-left after:absolute after:inset-0 after:rounded-os-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring";
   return (
     <article className={cn("os-cover-card group", fill && "h-full", className)} style={style} {...data}>
-      <div className={cn("relative overflow-hidden bg-os-well", fill ? "min-h-24 flex-1" : "h-[156px] shrink-0 max-md:h-[120px]")} style={coverStyle}>
+      <div className={cn("relative overflow-hidden bg-os-well", fill ? "min-h-0 flex-1" : "h-[156px] shrink-0 max-md:h-[120px]")} style={coverStyle}>
         {cover}
       </div>
-      <div className={cn("relative flex flex-1 flex-col gap-1 p-4", menu ? "pr-14" : undefined)}>
+      <div className={cn("relative flex flex-col gap-1 p-4", fill ? "shrink-0" : "flex-1", menu ? "pr-14" : undefined)}>
         <h2 className="flex min-w-0 items-start gap-1.5 text-base font-bold text-foreground" style={titleStyle}>
           {icon && <span className="flex h-[1lh] shrink-0 items-center">{icon}</span>}
           {to ? (
