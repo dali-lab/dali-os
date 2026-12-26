@@ -35,6 +35,9 @@ A page about one named thing shows its name. A place you go to find things doesn
 - Write the trail once, in the route's `handle.breadcrumbTrail`, with parents from
   `app/lib/page-trails.ts`. The section is added for you.
 - Add a new route and its trail to `app/__tests__/guards/page-titles.table.ts`.
+- **Calendar, Rooms and Timesheet** share `CalendarHeader`: the date, the tabs and the actions on one
+  row, with the view switch above the small month. The grid is a sheet that runs to the right and
+  bottom of the window (`CALENDAR_SHEET_CLASS`), and a card on a phone. Its corner names the time zone.
 - **Width**: lists and boards are full. Settings, forms and record text are `max-w-reading` (720px)
   from the page's left edge. Only one-piece reading, like a document to sign, sits in the center.
 - **Section headings** are `SectionHeading`, 15px bold, above a card people read and inside one they

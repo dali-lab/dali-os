@@ -25,13 +25,14 @@ afterEach(() => vi.useRealTimers());
 
 describe("useCalendarView", () => {
   it.each([
-    ["?view=day", "Fri, Dec 25"],
-    ["?view=week", "Dec 20 – 26"],
-    ["?view=month", "December 2026"],
-    ["?view=agenda", "December 2026"],
-  ])("names the dates in view for %s", (at, label) => {
+    ["?view=day", "Fri, Dec 25", "Fri, Dec 25, 2026"],
+    ["?view=week", "Dec 20 – 26", "Dec 20 – 26, 2026"],
+    ["?view=month", "December 2026", "December 2026"],
+    ["?view=agenda", "December 2026", "December 2026"],
+  ])("names the dates in view for %s", (at, label, title) => {
     open(at);
     expect(state.rangeLabel).toBe(label);
+    expect(state.rangeTitle).toBe(title);
     expect(state.onTodayNow).toBe(true);
   });
 

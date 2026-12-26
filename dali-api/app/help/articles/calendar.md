@@ -66,7 +66,7 @@ DALI OS does not edit events on calendars you cannot write to.
 
 ## Views and buttons
 
-- **Month**, **Week**, **Day** and **Agenda** switch the view.
+- **Month**, **Week**, **Day** and **Agenda** switch the view. They sit above the small month, or above the grid on a phone or tablet.
 - **Today**, the arrows and the small month move you through dates.
 - The **Calendar** and **Timesheet** tabs switch the grid between your events and your logged hours. On **Timesheet**, in the Week or Day view, the main button reads **Log hours**.
 - **Add event** creates an event. Add guests and it becomes a meeting. See [Meetings](/help/articles/meetings).

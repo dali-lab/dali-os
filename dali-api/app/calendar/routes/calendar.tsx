@@ -24,10 +24,7 @@ import type { Route } from "./+types/calendar";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Notice } from "~/components/ui/Notice";
-import { Segmented } from "~/components/ui/Segmented";
-import { CalendarTabs } from "~/calendar/components/CalendarTabs";
-import { DateNav } from "~/calendar/components/DateNav";
-import { useOsChrome } from "~/components/os-chrome";
+import { CALENDAR_SHEET_CLASS, CalendarHeader } from "~/calendar/components/CalendarHeader";
 import { cn } from "~/lib/cn";
 import { calendarAccess, calendarLinkErrorMessage, calendarTab } from "~/calendar/lib/calendar-access";
 import type { CalendarView, TimeEntryDTO, ExternalEventDTO, LoaderData, EventBlock, TimesheetHoursScope } from "~/calendar/lib/types";
@@ -45,7 +42,7 @@ import { MonthGrid } from "~/calendar/components/MonthGrid";
 import { AgendaView } from "~/calendar/components/AgendaView";
 import { TimesheetEditPopover, TimesheetDragPopover, LogHoursDialog } from "~/calendar/components/timesheet";
 import { settingsSectionParam } from "~/calendar/lib/settings-section";
-import { CalendarSidebar } from "~/calendar/components/CalendarSidebar";
+import { CalendarSidebar, ViewSwitcher } from "~/calendar/components/CalendarSidebar";
 import { SearchEventsButton } from "~/calendar/components/SearchEventsButton";
 import { fetchParticipantOptions, useParticipantOptions } from "~/calendar/lib/participant-options";
 import { useIsMobile } from "~/hooks/useIsMobile";
@@ -62,6 +59,7 @@ import {
 export const handle = {
   areaSubnav: true,
   fitViewport: true,
+  flushPane: true,
 };
 
 export const meta: Route.MetaFunction = () => [{ title: "Calendar · DALI OS" }];
@@ -140,13 +138,6 @@ export default function CalendarPage() {
   );
 }
 
-const VIEW_OPTIONS = [
-  { value: "day", label: "Day" },
-  { value: "week", label: "Week" },
-  { value: "month", label: "Month" },
-  { value: "agenda", label: "Agenda" },
-] satisfies { value: CalendarView; label: string }[];
-
 /* ------------------------------------------------------------------ */
 /* Calendar.                                                           */
 /* ------------------------------------------------------------------ */
@@ -157,7 +148,6 @@ const VIEW_OPTIONS = [
 // UIs); day-to-day browsing is the layered grid.
 
 function CalendarScreen({ data }: { data: LoaderData }) {
-  const chrome = useOsChrome();
   const { pathname } = useLocation();
   const revalidator = useRevalidator();
   const refresh = () => revalidator.revalidate();
@@ -413,6 +403,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     focusDate,
     anchorMonth,
     rangeLabel,
+    rangeTitle,
     changeView,
     navigate,
     goToday,
@@ -723,53 +714,60 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   };
 
   return (
-    <div className="flex w-full min-h-0 flex-1 flex-col gap-4">
+    <div className="flex w-full min-h-0 flex-1 flex-col gap-3">
       <PageTitle hidden>Calendar</PageTitle>
-      <CalendarTabs open={openTab} access={access} home={pathname} settingsOpen={linkedSettingsSection !== null} />
       {data.googleHidden && (
         <Notice icon={Eye} className="shrink-0">
           Google calendar events are hidden while you are impersonating this member. Meetings,
           attendance and logged time are shown as normal.
         </Notice>
       )}
-      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <DateNav step={view === "agenda" ? "month" : view} onStep={navigate} onToday={goToday} onTodayNow={onTodayNow}>
-          <p aria-live="polite" className="ml-1 text-base font-semibold text-foreground">{rangeLabel}</p>
-          {rangeLoading && (
-            <Loader2
-              role="status"
-              aria-label="Loading calendar"
-              className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none"
+      <CalendarHeader
+        tabs={{ open: openTab, access, home: pathname, settingsOpen: linkedSettingsSection !== null }}
+        nav={{
+          step: view === "agenda" ? "month" : view,
+          onStep: navigate,
+          onToday: goToday,
+          onTodayNow,
+          children: (
+            <>
+              <p aria-live="polite" className="ml-1 text-base font-semibold text-foreground xl:text-2xl">
+                <span className="xl:hidden">{rangeLabel}</span>
+                <span className="max-xl:hidden">{rangeTitle}</span>
+              </p>
+              {rangeLoading && (
+                <Loader2
+                  role="status"
+                  aria-label="Loading calendar"
+                  className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none"
+                />
+              )}
+            </>
+          ),
+        }}
+        actions={
+          <div data-testid="calendar-toolbar" className="flex items-center gap-2 max-xl:ml-auto max-md:contents">
+            <IconButton
+              size="md"
+              label="Open calendars panel"
+              icon={PanelLeft}
+              className="max-md:order-3 lg:hidden"
+              onClick={() => setRailOpen(true)}
             />
-          )}
-        </DateNav>
-        <div data-testid="calendar-toolbar" className="ml-auto flex items-center gap-2 max-md:contents">
-          <IconButton
-            size="md"
-            label="Open calendars panel"
-            icon={PanelLeft}
-            className="max-md:order-3 lg:hidden"
-            onClick={() => setRailOpen(true)}
-          />
-          <Segmented
-            value={view}
-            onChange={(v) => changeView(v)}
-            ariaLabel="Calendar view"
-            className="max-md:order-2"
-            options={VIEW_OPTIONS}
-          />
-          <SearchEventsButton
-            className="max-md:order-4"
-            open={Boolean(searchAnchor)}
-            onToggle={setSearchAnchor}
-            shortcutEnabled={!anyModalOpen && !editMeetingId}
-          />
-          <Button onClick={() => startCreate()} className="max-md:order-1 max-md:ml-auto">
-            <Plus className="size-icon" />
-            {timesheetCreateMode ? "Log hours" : "Add event"}
-          </Button>
-        </div>
-      </div>
+            <ViewSwitcher view={view} onChangeView={changeView} className="max-md:order-2 lg:hidden" />
+            <SearchEventsButton
+              className="max-md:order-4"
+              open={Boolean(searchAnchor)}
+              onToggle={setSearchAnchor}
+              shortcutEnabled={!anyModalOpen && !editMeetingId}
+            />
+            <Button onClick={() => startCreate()} className="max-md:order-1 max-md:ml-auto">
+              <Plus className="size-icon" />
+              {timesheetCreateMode ? "Log hours" : "Add event"}
+            </Button>
+          </div>
+        }
+      />
 
       <div className="flex min-h-0 min-w-0 flex-1 gap-5 max-md:min-h-[22rem]">
           <CalendarSidebar
@@ -780,6 +778,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
             toggleHiddenCal={toggleHiddenCal}
             layers={layers}
             view={view}
+            onChangeView={changeView}
             drawerOpen={railOpen}
             onCloseDrawer={() => setRailOpen(false)}
             myRoles={data.myRoles}
@@ -799,7 +798,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
             ref={gridSectionRef}
             aria-busy={rangeLoading}
             className={cn(
-              chrome.panel,
+              CALENDAR_SHEET_CLASS,
               "flex min-w-0 flex-1 flex-col overflow-x-auto transition-opacity md:min-h-0",
               rangeLoading && "opacity-60",
             )}
@@ -824,7 +823,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 <WeekGrid
                   fillAndScroll
                   clean
-                  cornerClassName="lg:hidden"
                   fitWidth={isMobile && view === "day"}
                   days={days}
                   timezone={data.timezone}

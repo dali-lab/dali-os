@@ -147,6 +147,14 @@ describe("dates", () => {
     expect(formatDateRange("2026-12-28T17:00:00Z", "2027-01-08T17:00:00Z", ET, at)).toBe("Dec 28 – Jan 8");
   });
 
+  it("names the year once, at the end, when a heading asks for it", () => {
+    const heading = { ...at, withYear: true };
+    expect(formatDateRange("2026-12-21T17:00:00Z", "2026-12-27T17:00:00Z", ET, heading)).toBe("Dec 21 – 27, 2026");
+    expect(formatDateRange("2026-11-30T17:00:00Z", "2026-12-05T17:00:00Z", ET, heading)).toBe("Nov 30 – Dec 5, 2026");
+    expect(formatDateRange("2026-12-27T17:00:00Z", "2027-01-02T17:00:00Z", ET, heading)).toBe("Dec 27 – Jan 2, 2027");
+    expect(formatDay("2026-12-25T17:00:00Z", ET, heading)).toBe("Fri, Dec 25, 2026");
+  });
+
   it("puts a session's day and hours on one line", () => {
     expect(formatSessionWhen("2026-12-25T18:00:00Z", "2026-12-25T19:00:00Z", ET, at)).toBe("Fri, Dec 25, 1:00 – 2:00 PM");
     expect(formatSessionWhen("2026-12-25T18:00:00Z", null, ET, at)).toBe("Fri, Dec 25, 1:00 PM");

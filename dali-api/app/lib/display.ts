@@ -79,9 +79,11 @@ export function displayEmail(user: {
 // string. Client callers pass useUserTimeZone(); a day with no time (stored at
 // midnight UTC) passes "UTC".
 type When = string | Date;
-type DateOptions = { now?: Date };
+/** `withYear` always names the year, once, for a heading. */
+type DateOptions = { now?: Date; withYear?: boolean };
 
-function yearPart(date: Date, timeZone: string, now: Date): Intl.DateTimeFormatOptions {
+function yearPart(date: Date, timeZone: string, { now = new Date(), withYear }: DateOptions): Intl.DateTimeFormatOptions {
+  if (withYear) return { year: "numeric" };
   const a = getZonedYMD(date, timeZone);
   const b = getZonedYMD(now, timeZone);
   if (a.year === b.year) return {};
@@ -90,15 +92,15 @@ function yearPart(date: Date, timeZone: string, now: Date): Intl.DateTimeFormatO
 }
 
 /** "Dec 25", with the year once it's another year and another term: "Jan 24, 2028". */
-export function formatDateShort(date: When, timeZone: string = APPLICATION_TZ, { now = new Date() }: DateOptions = {}): string {
+export function formatDateShort(date: When, timeZone: string = APPLICATION_TZ, options: DateOptions = {}): string {
   const d = new Date(date);
-  return formatInTimeZone(d, timeZone, { month: "short", day: "numeric", ...yearPart(d, timeZone, now) });
+  return formatInTimeZone(d, timeZone, { month: "short", day: "numeric", ...yearPart(d, timeZone, options) });
 }
 
 /** "Sun, Dec 27", for a day someone plans around. */
-export function formatDay(date: When, timeZone: string = APPLICATION_TZ, { now = new Date() }: DateOptions = {}): string {
+export function formatDay(date: When, timeZone: string = APPLICATION_TZ, options: DateOptions = {}): string {
   const d = new Date(date);
-  return formatInTimeZone(d, timeZone, { weekday: "short", month: "short", day: "numeric", ...yearPart(d, timeZone, now) });
+  return formatInTimeZone(d, timeZone, { weekday: "short", month: "short", day: "numeric", ...yearPart(d, timeZone, options) });
 }
 
 /** "10:58 AM". */
@@ -133,13 +135,13 @@ export function formatDateRange(
   start: When,
   end: When,
   timeZone: string = APPLICATION_TZ,
-  { now = new Date() }: DateOptions = {},
+  options: DateOptions = {},
 ): string {
   const a = getZonedYMD(new Date(start), timeZone);
   const b = getZonedYMD(new Date(end), timeZone);
-  const from = formatDateShort(start, timeZone, { now });
-  const to = formatDateShort(end, timeZone, { now });
-  if (a.year !== b.year) return `${from} – ${to}`;
+  const from = formatDateShort(start, timeZone, options);
+  const to = formatDateShort(end, timeZone, options);
+  if (a.year !== b.year && !options.withYear) return `${from} – ${to}`;
   if (a.month === b.month && a.day === b.day) return to;
   const fromNoYear = from.split(",")[0]!;
   return `${fromNoYear} – ${a.month === b.month ? to.slice(to.indexOf(" ") + 1) : to}`;

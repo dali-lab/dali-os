@@ -1380,7 +1380,6 @@ export function WeekGrid({
   allDayByDay,
   clickDurationHours,
   fitWidth = false,
-  cornerClassName,
 }: {
   days: { dayOfWeek: number; num: number; dateUtc: Date }[];
   eventsByDay: Record<number, EventBlock[]>;
@@ -1405,8 +1404,6 @@ export function WeekGrid({
   // Google/Notion-style calm grid: light single-weight hour lines and no
   // 10-minute sub-hour lines, for a less busy read. Overrides showSubHourGrid.
   clean?: boolean;
-  /** For the zone in the corner, on a page that says it elsewhere. */
-  cornerClassName?: string;
   // When set, the column matching "today" in this timezone is highlighted and a
   // horizontal current-time line is drawn in it.
   timezone?: string;
@@ -1755,7 +1752,7 @@ export function WeekGrid({
         className={`sticky left-0 z-[5] bg-card w-14 shrink-0 border-r border-border flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
       >
         {timezone && (
-          <span className={cn("text-[10px] font-semibold text-muted-foreground leading-none", cornerClassName)}>
+          <span className="text-[10px] font-semibold text-muted-foreground leading-none">
             {tzAbbrev(timezone)}
           </span>
         )}
@@ -1769,15 +1766,23 @@ export function WeekGrid({
             key={idx}
             aria-current={isToday ? "date" : undefined}
             className={cn(
-              "flex min-w-0 flex-1 flex-col justify-center border-border px-2",
-              showProviderRow ? "h-20" : "h-11",
+              "flex min-w-0 flex-1 flex-col items-center justify-center border-border",
+              showProviderRow ? "h-20" : "h-12",
               periodEnd ? "border-r-2 border-r-os-accent-ink" : "border-r last:border-r-0",
               periodStart && "border-l-2 border-l-os-accent-ink",
-              isToday ? "bg-os-accent-ink/15" : (periodStart || periodEnd) && "bg-os-accent-ink/10",
+              (periodStart || periodEnd) && "bg-os-accent-ink/10",
             )}
           >
-            <span className="truncate text-sm font-semibold text-foreground">
-              {DAY_LABELS[d.dayOfWeek]} {d.num}
+            <span className={cn("text-[10px] font-semibold", isToday ? "text-os-accent-ink" : "text-muted-foreground")}>
+              {DAY_LABELS[d.dayOfWeek]}
+            </span>{" "}
+            <span
+              className={cn(
+                "flex h-6 min-w-6 items-center justify-center text-sm font-bold",
+                isToday ? "rounded-full bg-os-accent text-os-on-accent" : "text-foreground",
+              )}
+            >
+              {d.num}
             </span>
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">

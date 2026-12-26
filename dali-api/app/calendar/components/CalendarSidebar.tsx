@@ -348,6 +348,28 @@ function RoleRow({
   );
 }
 
+const VIEW_OPTIONS = [
+  { value: "month", label: "Month" },
+  { value: "week", label: "Week" },
+  { value: "day", label: "Day" },
+  { value: "agenda", label: "Agenda" },
+] satisfies { value: CalendarView; label: string }[];
+
+export function ViewSwitcher({
+  view,
+  onChangeView,
+  ...rest
+}: {
+  view: CalendarView;
+  onChangeView: (v: CalendarView) => void;
+  fullWidth?: boolean;
+  className?: string;
+}) {
+  return (
+    <Segmented value={view} onChange={(v) => onChangeView(v)} ariaLabel="Calendar view" options={VIEW_OPTIONS} {...rest} />
+  );
+}
+
 type CalendarSidebarProps = {
   data: LoaderData;
   focusDate: Date;
@@ -356,6 +378,7 @@ type CalendarSidebarProps = {
   toggleHiddenCal: (id: string) => void;
   layers: LayerVisibility;
   view: CalendarView;
+  onChangeView: (v: CalendarView) => void;
   drawerOpen: boolean;
   onCloseDrawer: () => void;
   myRoles: RoleInstance[];
@@ -400,7 +423,7 @@ function CalendarSidebarContent({
   groups,
   onMeetWith,
   onMeetWithGroup,
-}: Omit<CalendarSidebarProps, "drawerOpen" | "onCloseDrawer">) {
+}: Omit<CalendarSidebarProps, "drawerOpen" | "onCloseDrawer" | "onChangeView">) {
   const revalidator = useRevalidator();
   const dialog = useDialog();
   const toast = useToast();
@@ -550,16 +573,19 @@ function CalendarSidebarContent({
           />
         </div>
       )}
-      <p className="text-xs text-muted-foreground">Times are in {zoneName(data.timezone)}</p>
+      {(view === "month" || view === "agenda") && (
+        <p className="text-xs text-muted-foreground">Times are in {zoneName(data.timezone)}</p>
+      )}
     </>
   );
 }
 
-export function CalendarSidebar({ drawerOpen, onCloseDrawer, ...props }: CalendarSidebarProps) {
+export function CalendarSidebar({ drawerOpen, onCloseDrawer, onChangeView, ...props }: CalendarSidebarProps) {
   return (
     <>
       {/* -ml-1 pl-1 leaves room for a focused field's ring, which the scroller would clip. */}
       <aside className="hidden w-[14.5rem] min-h-0 min-w-0 shrink-0 flex-col gap-6 overflow-x-hidden overflow-y-auto -ml-1 pl-1 pr-2 lg:flex">
+        <ViewSwitcher view={props.view} onChangeView={onChangeView} fullWidth className="-mb-3 shrink-0" />
         <CalendarSidebarContent {...props} />
       </aside>
 

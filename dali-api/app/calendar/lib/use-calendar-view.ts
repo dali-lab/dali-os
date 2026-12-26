@@ -50,7 +50,10 @@ export type CalendarViewState = {
   focusDate: Date;
   /** 1-based month the view sits in; days outside it are dimmed in month view. */
   anchorMonth: { year: number; month: number };
+  /** The dates in view, short enough for a phone. */
   rangeLabel: string;
+  /** The same dates, always with their year. */
+  rangeTitle: string;
   changeView: (v: CalendarView, options?: { replace?: boolean }) => void;
   /** Page by one day / week / month, in the direction of `delta`. */
   navigate: (delta: number) => void;
@@ -89,11 +92,11 @@ export function useCalendarView(timezone: string): CalendarViewState {
       { preventScrollReset: true, replace },
     );
 
-  const rangeLabel =
+  const rangeText = (options?: { withYear: boolean }) =>
     view === "day"
-      ? formatDay(focusDate, "UTC")
+      ? formatDay(focusDate, "UTC", options)
       : view === "week"
-        ? formatDateRange(days[0].dateUtc, days[days.length - 1].dateUtc, "UTC")
+        ? formatDateRange(days[0].dateUtc, days[days.length - 1].dateUtc, "UTC", options)
         : new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" }).format(focusDate);
 
   return {
@@ -104,7 +107,8 @@ export function useCalendarView(timezone: string): CalendarViewState {
     days,
     focusDate,
     anchorMonth,
-    rangeLabel,
+    rangeLabel: rangeText(),
+    rangeTitle: rangeText({ withYear: true }),
     // Touches `view` and nothing else. An absent anchor already means "today",
     // which every view resolves correctly on its own — and leaving the rest of
     // the query identical is what lets shouldRevalidate skip the loader.

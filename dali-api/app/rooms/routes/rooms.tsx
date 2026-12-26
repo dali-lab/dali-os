@@ -9,7 +9,6 @@ import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
-import { useOsChrome } from "~/components/os-chrome";
 import { DateField } from "~/components/ui/DateField";
 import { Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -22,7 +21,7 @@ import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { requestCancel, withoutCancelled, type CancelScope } from "~/rooms/lib/optimistic-cancel";
 import { Button } from "~/components/ui/Button";
 import { CalendarTabs } from "~/calendar/components/CalendarTabs";
-import { DateNav } from "~/calendar/components/DateNav";
+import { CALENDAR_SHEET_CLASS, CalendarHeader } from "~/calendar/components/CalendarHeader";
 import { NowLine } from "~/calendar/components/NowLine";
 import { formatHour, HOUR_PX } from "~/calendar/lib/event-block";
 import { formatDay, formatTimeRange } from "~/lib/display";
@@ -48,6 +47,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Rooms · DALI OS" }];
 export const handle = {
   breadcrumb: () => "Rooms",
   fitViewport: true,
+  flushPane: true,
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -90,7 +90,6 @@ const organizerName = (item: ScheduleItem) => `${item.organizer.firstName} ${ite
 
 export default function RoomsPage() {
   const { rooms, userId, core, repeatTerms } = useLoaderData<typeof loader>();
-  const chrome = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
   const [params, setParams] = useSearchParams();
@@ -228,7 +227,7 @@ export default function RoomsPage() {
 
   if (rooms.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         <PageTitle hidden>Rooms</PageTitle>
         <CalendarTabs open="rooms" access={MEMBER_ACCESS} />
         <NoRoomsState />
@@ -237,45 +236,49 @@ export default function RoomsPage() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <PageTitle hidden>Rooms</PageTitle>
-      <CalendarTabs open="rooms" access={MEMBER_ACCESS} />
-
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <DateNav
-          step="day"
-          onStep={(delta) => setDate(shiftDay(dateKey, delta))}
-          onToday={() => setDate(todayKey)}
-          onTodayNow={dateKey === todayKey}
-        >
-          <DateField
-            mode="date"
-            size="sm"
-            ariaLabel="Day"
-            value={dateKey}
-            onChange={(v) => v && setDate(v)}
-            formatValue={(v) => formatDay(v, "UTC")}
-            className="w-36 md:w-44"
-            buttonClassName="w-full"
-          />
-          {itemsByRoom === null && (
-            <Loader2
-              role="status"
-              aria-label="Loading bookings"
-              className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none"
-            />
-          )}
-        </DateNav>
-        <Button className="ml-auto" onClick={openDraftNext}>
-          <Plus className="size-icon" />
-          Book room
-        </Button>
-      </div>
+      <CalendarHeader
+        tabs={{ open: "rooms", access: MEMBER_ACCESS }}
+        nav={{
+          step: "day",
+          onStep: (delta) => setDate(shiftDay(dateKey, delta)),
+          onToday: () => setDate(todayKey),
+          onTodayNow: dateKey === todayKey,
+          children: (
+            <>
+              <DateField
+                mode="date"
+                size="sm"
+                ariaLabel="Day"
+                value={dateKey}
+                onChange={(v) => v && setDate(v)}
+                formatValue={(v) => formatDay(v, "UTC")}
+                className="w-36 md:w-44"
+                buttonClassName="w-full"
+              />
+              {itemsByRoom === null && (
+                <Loader2
+                  role="status"
+                  aria-label="Loading bookings"
+                  className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none"
+                />
+              )}
+            </>
+          ),
+        }}
+        actions={
+          <Button className="max-xl:ml-auto" onClick={openDraftNext}>
+            <Plus className="size-icon" />
+            Book room
+          </Button>
+        }
+      />
 
       <section
         aria-busy={itemsByRoom === null}
         className={cn(
-          chrome.panel,
+          CALENDAR_SHEET_CLASS,
           "flex flex-col overflow-hidden transition-opacity md:min-h-0 md:flex-1",
           itemsByRoom === null && "opacity-60",
         )}

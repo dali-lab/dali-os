@@ -78,7 +78,7 @@ describe("CalendarSidebar", () => {
   const sidebar = (
     logged: boolean,
     myRoles: ComponentProps<typeof CalendarSidebar>["myRoles"] = [],
-    drawer: { drawerOpen: boolean; onCloseDrawer: () => void } = { drawerOpen: false, onCloseDrawer: () => {} },
+    over: Partial<ComponentProps<typeof CalendarSidebar>> = {},
   ) => (
     <CalendarSidebar
       data={data}
@@ -88,7 +88,9 @@ describe("CalendarSidebar", () => {
       toggleHiddenCal={() => {}}
       layers={{ ...DEFAULT_LAYER_VISIBILITY, logged }}
       view="week"
-      {...drawer}
+      onChangeView={() => {}}
+      drawerOpen={false}
+      onCloseDrawer={() => {}}
       myRoles={myRoles}
       roleColors={{}}
       roleHours={{}}
@@ -101,6 +103,7 @@ describe("CalendarSidebar", () => {
       groups={[]}
       onMeetWith={() => {}}
       onMeetWithGroup={() => {}}
+      {...over}
     />
   );
 
@@ -116,9 +119,22 @@ describe("CalendarSidebar", () => {
     expect(bodyText()).not.toContain("Meet with");
   });
 
-  it("says which time zone the grid is in", async () => {
-    await mountPage(sidebar(false));
-    expect(bodyText()).toContain("Times are in Eastern time");
+  it.each([
+    ["week", false],
+    ["day", false],
+    ["month", true],
+    ["agenda", true],
+  ] as const)("says the time zone beside the %s view only when its grid has no corner for it: %s", async (view, said) => {
+    await mountPage(sidebar(false, [], { view }));
+    expect(bodyText().includes("Times are in Eastern time")).toBe(said);
+  });
+
+  it("switches the view from the rail", async () => {
+    const onChangeView = vi.fn();
+    await mountPage(sidebar(false, [], { onChangeView }));
+    const month = [...document.body.querySelectorAll<HTMLElement>("aside [role='radio']")].find((r) => r.textContent === "Month")!;
+    await act(async () => month.click());
+    expect(onChangeView).toHaveBeenCalledWith("month");
   });
 
   it("shows the calendars in a drawer on a phone, and closes it on Escape", async () => {
