@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateTime } from "~/lib/display";
 import { useTabHref } from "~/hooks/useTabHref";
@@ -217,7 +218,6 @@ type LoaderContact = LoaderData["contact"];
 function ContactDetailsFields({ contact, editing }: { contact: LoaderContact; editing: boolean }) {
   const { formClass } = useOsChrome();
   const ic = OS_DETAIL_ICON;
-  const dash = <span className="text-os-muted">—</span>;
 
   if (editing) {
     return (
@@ -282,13 +282,13 @@ function ContactDetailsFields({ contact, editing }: { contact: LoaderContact; ed
         {contact.name}
       </DetailRow>
       <DetailRow icon={<AtSign className={ic} />} label="Email">
-        {contact.email ?? dash}
+        {contact.email ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<Briefcase className={ic} />} label="Title">
-        {contact.title ?? dash}
+        {contact.title ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<Phone className={ic} />} label="Phone">
-        {contact.phone ?? dash}
+        {contact.phone ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<Linkedin className={ic} />} label="LinkedIn">
         {contact.linkedinUrl ? (
@@ -301,21 +301,21 @@ function ContactDetailsFields({ contact, editing }: { contact: LoaderContact; ed
             {contact.linkedinUrl}
           </a>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
       <DetailRow icon={<Landmark className={ic} />} label="Affiliation">
-        {contact.affiliation ?? dash}
+        {contact.affiliation ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<MessageSquare className={ic} />} label="Preferred channel">
-        {contact.preferredChannel ? PARTNER_CHANNEL_LABELS[contact.preferredChannel] : dash}
+        {contact.preferredChannel ? PARTNER_CHANNEL_LABELS[contact.preferredChannel] : EMPTY_VALUE}
       </DetailRow>
       <div className="flex flex-col gap-2 py-3">
         <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
           <Pencil className={ic} />
           Notes
         </span>
-        <p className="whitespace-pre-wrap text-sm text-foreground">{contact.notes ?? "—"}</p>
+        <p className="whitespace-pre-wrap text-sm text-foreground">{contact.notes ?? EMPTY_VALUE}</p>
       </div>
     </div>
   );

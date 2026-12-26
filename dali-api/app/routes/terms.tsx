@@ -6,7 +6,7 @@ import type { Route } from "./+types/terms";
 import { useOsShellRoot } from "~/lib/os-shell";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Terms of Service · DALI OS" },
+  { title: "Terms of service · DALI OS" },
 ];
 
 const LAST_UPDATED = "May 20, 2026";
@@ -15,7 +15,7 @@ export default function TermsOfService() {
   useOsShellRoot(true);
   return (
     <main className="os-shell min-h-screen bg-background mx-auto max-w-reading px-6 py-12 text-foreground">
-      <h1 className="font-heading text-3xl font-bold">Terms of Service</h1>
+      <h1 className="font-heading text-3xl font-bold">Terms of service</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Last updated: {LAST_UPDATED}
       </p>

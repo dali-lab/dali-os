@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Check, ChevronRight, HelpCircle } from "lucide-react";
@@ -181,13 +182,13 @@ export function ReviewForm({
             {criteria.map((c) => (
               <div key={c.key} className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">{c.label}</dt>
-                <dd className="font-semibold tabular-nums text-foreground">{scores[c.key] ?? "Not scored"}</dd>
+                <dd className="font-semibold tabular-nums text-foreground">{scores[c.key] ?? EMPTY_VALUE}</dd>
               </div>
             ))}
             <div className={cn("flex justify-between gap-4", criteria.length > 0 && "border-t border-border pt-3")}>
               <dt className="text-muted-foreground">Recommendation</dt>
               <dd className="font-semibold text-foreground">
-                {recommendation ? recommendationLabel(recommendation) : "None"}
+                {recommendation ? recommendationLabel(recommendation) : EMPTY_VALUE}
               </dd>
             </div>
           </dl>

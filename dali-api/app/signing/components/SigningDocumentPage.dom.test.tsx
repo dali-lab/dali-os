@@ -58,6 +58,15 @@ describe("the agreement page", () => {
     expect(c.querySelector("#bar button")).toBeNull();
   });
 
+  it("says which version is on screen and whether it is a draft, and previews it", async () => {
+    const c = await mount({ versions: [version({ versionNumber: 3, publishedAt: null })] });
+    expect(c.textContent).toContain("Draft");
+    expect(c.textContent).toContain("Version 3");
+    await go([...c.querySelectorAll("button")].find((b) => /^(Edit draft|New version)$/.test(b.textContent?.trim() ?? ""))!);
+    await go([...c.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Preview")!);
+    expect([...c.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Keep editing")).toBe(true);
+  });
+
   it("shows its name, and opens signatures and settings from the tab row", async () => {
     const c = await mount({ bindings: [inForce] });
     expect(c.querySelector("h1")?.textContent).toBe("Mentor agreement");

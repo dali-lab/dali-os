@@ -106,10 +106,10 @@ export function AuthShellV2({
               DALI Lab, Dartmouth College
             </a>
             <a href="/privacy" className={FOOTER_LINK}>
-              Privacy Policy
+              Privacy policy
             </a>
             <a href="/terms" className={FOOTER_LINK}>
-              Terms of Service
+              Terms of service
             </a>
           </footer>
         </div>

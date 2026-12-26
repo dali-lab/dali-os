@@ -4,6 +4,7 @@
 // the application detail route's action (unchanged by this feature) — this
 // panel is just a reusable, consistently-styled editor for those same fields.
 
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useState } from "react";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
@@ -131,8 +132,8 @@ export function FinancePanel({
         </>
       ) : (
         <>
-          <RailFact label="Funding type">{fundingType ? PROJECT_FUNDING_TYPE_LABELS[fundingType] : "Not set"}</RailFact>
-          <RailFact label="Fee">{feeCents != null ? formatUsd(feeCents / 100) : "Not set"}</RailFact>
+          <RailFact label="Funding type">{fundingType ? PROJECT_FUNDING_TYPE_LABELS[fundingType] : EMPTY_VALUE}</RailFact>
+          <RailFact label="Fee">{feeCents != null ? formatUsd(feeCents / 100) : EMPTY_VALUE}</RailFact>
         </>
       )}
     </div>

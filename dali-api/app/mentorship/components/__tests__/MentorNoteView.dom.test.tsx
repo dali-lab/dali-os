@@ -13,14 +13,14 @@ const Bar = () => <div id="bar" ref={usePageBarTargetSetters().statusRef} />;
 const save = vi.fn();
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 
-async function mount(variant: "page" | "overlay") {
+async function mount(variant: "page" | "overlay", over: Partial<MentorNoteData> = {}, onClose?: () => void) {
   const data = {
     id: "n1", vibe: null, canEdit: true, pageId: "p1", collabToken: null, userName: "Ada", contentJson: null,
     mentor: { firstName: "Ada", lastName: "L", photoUrl: null }, mentee: { firstName: "Bo", lastName: "M", photoUrl: null },
-    weekOfIso: "2026-04-06", weekNumber: 2, projectName: "Hood", termCode: "26S", domainDisplay: "Design",
+    weekOfIso: "2026-04-06", weekNumber: 2, projectName: "Hood", termCode: "26S", domainDisplay: "Design", ...over,
   } as unknown as MentorNoteData;
   const { container } = renderDom(
-    <MemoryRouter><PageBarSlotProvider><Bar /><MentorNoteView data={data} variant={variant} /></PageBarSlotProvider></MemoryRouter>,
+    <MemoryRouter><PageBarSlotProvider><Bar /><MentorNoteView data={data} variant={variant} onClose={onClose} /></PageBarSlotProvider></MemoryRouter>,
   );
   await settle();
   return container;
@@ -42,7 +42,24 @@ it("says a rating is saved in the page bar, not beside the note", async () => {
 it("keeps it inside the dialog when the note opens over the grid", async () => {
   const c = await mount("overlay");
   expect(c.querySelector("#bar [data-save-state]")).toBeNull();
-  expect(c.querySelectorAll("[data-save-state]")).toHaveLength(1);
+  expect(c.querySelectorAll("[data-modal-header] [data-save-state]")).toHaveLength(1);
+});
+
+it("closes the dialog from its header", async () => {
+  const onClose = vi.fn();
+  const c = await mount("overlay", {}, onClose);
+  click(c.querySelector("[data-modal-header] [aria-label^='Close']")!);
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("shows the rating to a reader who can't change it", async () => {
+  const c = await mount("page", { canEdit: false, vibe: "Good" });
+  const [good, other] = ["Excellent", "Concerning"].map((name) => getButton(c, name));
+  expect(good.getAttribute("aria-pressed")).toBe("true");
+  click(other);
+  await settle();
+  expect(save).not.toHaveBeenCalled();
+  expect(other.getAttribute("aria-pressed")).toBe("false");
 });
 
 it("offers to try a failed rating again", async () => {

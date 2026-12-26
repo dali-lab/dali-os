@@ -248,9 +248,9 @@ describe("ProjectOverview", () => {
     expect(container.querySelector('a[href="mailto:kay@example.org"]')).not.toBeNull();
   });
 
-  it("lists the project's details, saying None for what is missing, with the rest one click away", () => {
+  it("lists the project's details, with a dash for what is missing, with the rest one click away", () => {
     const { container } = mount({ project: { ...base.project, calendarEmail: null, githubTeamSlug: "atlas", teamGroupEmail: "atlas@example.org", termCount: 2 } });
-    expect(text(container)).toContain("Calendar emailNone");
+    expect(text(container)).toContain("Calendar email—");
     expect(text(container)).toContain("GitHub teamatlas");
     expect(text(container)).not.toContain("Terms required");
     click(button(container, "Additional details")!);

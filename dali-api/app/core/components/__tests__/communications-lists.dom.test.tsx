@@ -109,6 +109,11 @@ describe("Announcements", () => {
     expect(text()).toContain("3 announcements");
   });
 
+  it("puts the status beside the subject, before who sent it", async () => {
+    await mount(Listserv);
+    expect(rows()[0]).toMatch(/Subject ready\s*Ready to send.*Grace/);
+  });
+
   it("opens an old ?view=sent link on that filter", async () => {
     const data = announcements({ pending: [], matching: 1 });
     await mount(() => <AnnouncementsPage data={data} />, "/?view=sent");
@@ -191,8 +196,8 @@ describe("Listserv", () => {
   it("lists everything, unsent first and newest first, and keeps the ready to send summary", async () => {
     await mount(Listserv);
     expect(text()).toContain("1 email ready to send");
-    expect(rows().map((r) => r.match(/Subject (\w+?)(?=Grace)/)?.[1])).toEqual(["ready", "old", "sent"]);
-    expect(rows().map((r) => r.match(/Ready to send|In review|Sent$/)?.[0])).toEqual(["Ready to send", "In review", "Sent"]);
+    expect(rows().map((r) => r.match(/Subject (ready|old|sent)/)?.[1])).toEqual(["ready", "old", "sent"]);
+    expect(rows().map((r) => r.match(/Ready to send|In review|Sent/)?.[0])).toEqual(["Ready to send", "In review", "Sent"]);
   });
 
   it("opens an old ?view=sent link on that filter, and ?view=queue on everything", async () => {

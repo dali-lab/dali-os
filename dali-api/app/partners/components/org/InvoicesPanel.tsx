@@ -1,9 +1,9 @@
 import { formatDateShort } from "~/lib/display";
 import { useEffect, useState } from "react";
-import { Form, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import { Plus } from "lucide-react";
 import { Select } from "~/components/ui/floating";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useOsChrome } from "~/components/os-chrome";
 import { useToast } from "~/components/ui/toast";
@@ -12,8 +12,8 @@ import { StatusMark } from "~/components/ui/Pill";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { formatUsd } from "~/lib/money";
 import type { PartnerInvoiceStatus } from "~/generated/prisma/enums";
-import { TextArea } from "~/components/ui/TextArea";
-import { TextInput } from "~/components/ui/TextInput";
+import { FormDialog } from "~/components/ui/FormDialog";
+import { FormField } from "~/components/ui/FormField";
 
 const STATUS_OPTIONS: { value: PartnerInvoiceStatus; label: string }[] = [
   { value: "Draft", label: "Draft" },
@@ -89,7 +89,7 @@ export function InvoicesPanel({
     <section className={os.sectionShell}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={os.sectionTitle}>Invoices</h2>
-        {canEdit && !adding && (
+        {canEdit && (
           <button type="button" onClick={() => setAdding(true)} className={buttonClasses("secondary", "sm")}>
             <Plus className="size-icon-sm" aria-hidden />
             Add invoice
@@ -97,54 +97,25 @@ export function InvoicesPanel({
         )}
       </div>
 
-      <div className="rounded-os-card bg-card px-5 border border-border">
-        {adding && canEdit && (
-          <Form
-            method="post"
-            onSubmit={() => setAdding(false)}
-            className={cn(os.formClass, "flex flex-col gap-3 border-b border-border py-4")}
-          >
-            <input type="hidden" name="intent" value="invoice-save" />
-            <div className="grid grid-cols-2 gap-3">
-              <label className={os.fieldLabel}>
-                <span>Amount *</span>
-                <TextInput
-                  type="number"
-                  name="amount"
-                  min="0"
-                  step="0.01"
-                  required
-                  placeholder="0.00"
-                />
-              </label>
-              <label className={os.fieldLabel}>
-                <span>Reference</span>
-                <TextInput name="reference" type="text" placeholder="INV-001" />
-              </label>
-              <label className={os.fieldLabel}>
-                <span>Issued</span>
-                <DateField mode="date" name="issuedAt" ariaLabel="Issued date" />
-              </label>
-              <label className={os.fieldLabel}>
-                <span>Due</span>
-                <DateField mode="date" name="dueAt" ariaLabel="Due date" />
-              </label>
-            </div>
+      {adding && canEdit && (
+        <FormDialog title="Add invoice" intent="invoice-save" submitLabel="Save invoice" onClose={() => setAdding(false)}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Amount" name="amount" type="number" min="0" step="0.01" required placeholder="0.00" autoFocus />
+            <FormField label="Reference" optional name="reference" placeholder="INV-001" />
             <label className={os.fieldLabel}>
-              <span>Note</span>
-              <TextArea resize="none" name="note" rows={2} placeholder="Internal note…" />
+              <span>Issued</span>
+              <DateField mode="date" name="issuedAt" ariaLabel="Issued date" buttonClassName="w-full" />
             </label>
-            <div className="flex gap-2">
-              <Button type="submit" variant="primary">
-                Save invoice
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-            </div>
-          </Form>
-        )}
+            <label className={os.fieldLabel}>
+              <span>Due</span>
+              <DateField mode="date" name="dueAt" ariaLabel="Due date" buttonClassName="w-full" />
+            </label>
+          </div>
+          <FormField label="Note" optional name="note" multiline rows={2} hint="Only Core sees this." />
+        </FormDialog>
+      )}
 
+      <div className="rounded-os-card bg-card px-5 border border-border">
         {invoices.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">No invoices yet.</p>
         ) : (

@@ -1,4 +1,4 @@
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import "@excalidraw/excalidraw/index.css";
 import { Z } from "~/components/ui/z";
 import "./whiteboard.css";
@@ -29,11 +29,6 @@ import { bindExcalidrawToYjs, type WhiteboardBinding } from "./whiteboard-yjs";
 import { uploadWhiteboardImage } from "./upload";
 import { MermaidDialog, type DiagramInsert } from "./MermaidDialog";
 import type { WhiteboardEditorProps } from "./WhiteboardEditor";
-
-// Shared style for our custom top-right buttons so they read like Excalidraw's
-// own islands in light and dark.
-const TOP_BTN_CLASS =
-  "flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-os-hover";
 
 export default function WhiteboardImpl(props: WhiteboardEditorProps) {
   const { pageId, title, canEdit, collabToken, userName, photoUrl, meeting, canManageAccess, workspaceType } = props;
@@ -213,15 +208,10 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
         isCollaborating
         renderTopRightUI={() =>
           isFullscreen ? (
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(false)}
-              title="Exit full screen"
-              aria-label="Exit full screen"
-              className={TOP_BTN_CLASS}
-            >
-              <Minimize2 className="size-icon" />
-            </button>
+            <Button variant="secondary" onClick={() => setIsFullscreen(false)}>
+              <Minimize2 className="size-icon" aria-hidden />
+              <span className="max-md:sr-only">Exit full screen</span>
+            </Button>
           ) : null
         }
         onChange={(elements, appState, files) =>

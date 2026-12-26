@@ -63,6 +63,17 @@ describe("CanvasBoard", () => {
     expect(latest.items[0]).toMatchObject({ type: "sticky", color: "yellow" });
   });
 
+  it("marks the tool in use, whether it was clicked or typed", () => {
+    render({ mode: "editor", initial: [] });
+    const pressed = () => [...container.querySelectorAll('[aria-label="Board tools"] [aria-pressed="true"]')].map((b) => b.getAttribute("aria-label"));
+    press("s");
+    const sticky = pressed();
+    expect(sticky).toHaveLength(1);
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Board tools"] [aria-pressed="false"]')!.click());
+    expect(pressed()).toHaveLength(1);
+    expect(pressed()).not.toEqual(sticky);
+  });
+
   it("hides editor-only tools from learners", () => {
     render({ mode: "learner", initial: [] });
     expect(container.querySelector('[aria-label="Image (I)"]')).toBeNull();

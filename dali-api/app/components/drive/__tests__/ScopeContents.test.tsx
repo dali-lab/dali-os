@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DndContext } from "@dnd-kit/core";
@@ -193,8 +194,8 @@ describe("ScopeContents on touch and narrow screens", () => {
     const cls = classOf(out, "drive-item-actions-d1");
     expect(cls).toContain("group-hover:opacity-100");
     expect(cls).toContain("touch:opacity-100");
-    expect(cls).toContain("touch:min-h-[40px]");
-    expect(cls).toContain("touch:min-w-[40px]");
+    expect(cls).toContain("os-icon-btn");
+    expect(readFileSync("app/app.css", "utf8")).toMatch(/@media \(hover: none\) \{\s*\.os-icon-btn \{\s*min-width: 40px;\s*min-height: 40px;/);
   });
 
   it("shows Open to the side on touch tablets and leaves it to the menu on phones", () => {

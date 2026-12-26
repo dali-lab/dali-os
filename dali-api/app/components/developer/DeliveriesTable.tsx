@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { Table } from "~/components/ui/Table";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { StatusMark } from "~/components/ui/Pill";
@@ -123,7 +124,7 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
                       </div>
                     </td>
                     <td className={cn("font-mono", tone === "stopped" ? "font-semibold text-destructive" : "text-muted-foreground")}>
-                      {d.lastStatusCode ?? "None"}
+                      {d.lastStatusCode ?? EMPTY_VALUE}
                     </td>
                     <td className="whitespace-nowrap text-right text-muted-foreground">{relativeTime(d.createdAt)}</td>
                     <td className="text-right">

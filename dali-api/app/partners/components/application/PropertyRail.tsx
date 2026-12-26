@@ -6,6 +6,7 @@
 // status endpoint, and Domains, which go through their own existing API
 // routes.
 
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Link } from "react-router";
@@ -187,7 +188,7 @@ export function PropertyRail({
               {application.partner.name}
             </Link>
           ) : (
-            <PanelFact empty="None yet" />
+            <PanelFact />
           )}
         </PanelRow>
         {!application.resultingProjectId && (
@@ -365,7 +366,7 @@ function PausedUntilField({
   if (!canEdit) {
     return (
       <PanelRow label="Paused until">
-        <PanelFact empty="Not paused">{application.holdUntil && formatDateShort(application.holdUntil, "UTC")}</PanelFact>
+        <PanelFact>{application.holdUntil && formatDateShort(application.holdUntil, "UTC")}</PanelFact>
       </PanelRow>
     );
   }
@@ -496,7 +497,7 @@ export function DomainsField({
     <RailField label="Domains and team size">
       <div className="flex flex-col gap-2">
         {error && <p className="text-xs text-destructive">{error}</p>}
-        {domains.length === 0 && <p className="text-muted-foreground">None yet</p>}
+        {domains.length === 0 && <p>{EMPTY_VALUE}</p>}
         {domains.map((d) => (
           <div key={d.id} className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{d.domainName}</span>

@@ -51,7 +51,9 @@ export default function SettingsLayout() {
     <main className="flex flex-col gap-6">
       <PageTitle hidden>Settings</PageTitle>
       <OsTabStrip label="Settings" tabs={visibleSettingsTabs(data.canUseDeveloper)} />
-      <Outlet context={data} />
+      <div className="max-w-reading">
+        <Outlet context={data} />
+      </div>
       {desktopVersion && (
         <p className="text-xs text-os-muted">DALI OS Desktop v{desktopVersion}</p>
       )}

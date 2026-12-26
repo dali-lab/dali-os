@@ -1,24 +1,20 @@
 import { CoverCard } from "~/components/ui/CoverCard";
 import { StatusTag } from "~/components/ui/Pill";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useViewTransitionState } from "react-router";
 import { CoverTile, cardColorHex, coverGround, isPatternCover, parseCover } from "~/components/cover/CoverPattern";
+import { InitialCover } from "~/components/cover/InitialCover";
 import { cn } from "~/lib/cn";
 
-function CoverArt({ cover }: { cover: string | null }) {
+function CoverArt({ cover, title }: { cover: string | null; title: string }) {
   if (isPatternCover(cover))
     return (
       <div className="h-full w-full" style={{ background: coverGround(cover) }}>
         <CoverTile url={cover} />
       </div>
     );
-  return (
-    <div
-      className="h-full w-full bg-os-well bg-cover bg-center"
-      style={{ backgroundImage: cover ? `url(${cover})` : undefined }}
-      aria-hidden
-    />
-  );
+  if (!cover) return <InitialCover name={title} />;
+  return <div className="h-full w-full bg-os-well bg-cover bg-center" style={{ backgroundImage: `url(${cover})` }} aria-hidden />;
 }
 
 export const HUB_TRANSITION = { band: "hub-band", cover: "hub-cover", title: "hub-title" } as const;
@@ -31,7 +27,7 @@ function HubCardLink({
   draft,
 }: {
   cover: string | null;
-  title: ReactNode;
+  title: string;
   description?: string | null;
   href: string;
   draft?: boolean;
@@ -49,7 +45,7 @@ function HubCardLink({
       data-launching={launching || undefined}
       className={cn("h-full", launching && "hub-card-launching")}
       style={name(HUB_TRANSITION.band)}
-      cover={<CoverArt cover={cover} />}
+      cover={<CoverArt cover={cover} title={title} />}
       coverStyle={name(HUB_TRANSITION.cover)}
       title={title}
       titleStyle={name(HUB_TRANSITION.title)}
@@ -67,7 +63,7 @@ export function HubCard({
   draft,
 }: {
   cover: string | null;
-  title: ReactNode;
+  title: string;
   description?: string | null;
   href?: string;
   draft?: boolean;

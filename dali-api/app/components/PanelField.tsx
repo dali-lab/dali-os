@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import type { ReactNode } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -56,11 +57,7 @@ export function PanelFieldValue({
   );
 }
 
-/** A value that comes from somewhere else, so it never looks like a button. `empty` is what it says with nothing in it. */
-export function PanelFact({ children, empty = "None" }: { children?: ReactNode; empty?: string }) {
-  return children ? (
-    <span className="min-w-0 text-sm text-foreground">{children}</span>
-  ) : (
-    <span className="text-sm text-muted-foreground">{empty}</span>
-  );
+/** A value that comes from somewhere else, so it never looks like a button. */
+export function PanelFact({ children }: { children?: ReactNode }) {
+  return <span className="min-w-0 text-sm text-foreground">{children || EMPTY_VALUE}</span>;
 }

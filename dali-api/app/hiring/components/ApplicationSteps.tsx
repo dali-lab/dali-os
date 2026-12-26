@@ -37,7 +37,7 @@ export function ApplicationSteps({ steps, label }: { steps: ApplicationStep[]; l
                 step.state === "upcoming" && "border-2 border-border bg-card",
               )}
             >
-              {step.state === "done" && <Check className="size-[12px]" />}
+              {step.state === "done" && <Check className="size-icon-sm" />}
             </span>
             <span className="flex min-w-0 flex-1 justify-between gap-3 text-sm sm:flex-col sm:gap-0.5 sm:pr-3">
               <span

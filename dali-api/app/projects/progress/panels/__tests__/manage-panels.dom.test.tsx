@@ -226,13 +226,13 @@ describe("EpicPanel with epic management", () => {
     expect(q("[data-panel-body=epic]")!.textContent).toContain("Sprints 2 – 5");
   });
 
-  it("offers Set sprints for an epic without dates, and says Not scheduled to viewers", async () => {
+  it("offers Set sprints for an epic without dates, and shows viewers a dash", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, startsAt: null, endsAt: null } });
     await render({ url: "/?side=epic:e1", options, timeline, flags, data: thursdayTermData() });
     expect(q("[aria-label='Sprints: Not scheduled']")!.textContent).toBe("Set sprints");
     cleanup();
     await render({ url: "/?side=epic:e1", options, timeline, flags, canEdit: false });
-    expect(q("[data-panel-body=epic]")!.textContent).toContain("SprintsNot scheduled");
+    expect(q("[data-panel-body=epic]")!.textContent).toContain("Sprints—");
   });
 
   it("offers the project team, mentors included, as owners and saves or clears the owner", async () => {
@@ -536,12 +536,12 @@ describe("Blocked by with epic management", () => {
   const row = (label: string) =>
     [...document.querySelectorAll("[data-panel-body] span")].find((s) => s.textContent === label)!.parentElement!;
 
-  it("names what an epic waits on, and says None when nothing waits on it", async () => {
+  it("names what an epic waits on, and shows a dash when nothing waits on it", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: ["e2"], blocks: [] } });
     await render({ url: "/?side=epic:e1", options, timeline, flags });
     expect(blockers()).toEqual(["Billing"]);
     expect(q("[data-panel-body=epic]")!.textContent).not.toContain("Depends on");
-    expect(row("Blocks").textContent).toBe("BlocksNone");
+    expect(row("Blocks").textContent).toBe("Blocks—");
   });
 
   it("adds a blocking epic, leaving archived epics and itself out", async () => {
@@ -586,10 +586,10 @@ describe("Blocked by with epic management", () => {
     expect(byLabel("Open Billing")).not.toBeNull();
   });
 
-  it("says None to viewers when nothing blocks an epic", async () => {
+  it("shows viewers a dash when nothing blocks an epic", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: [], blocks: [] } });
     await render({ url: "/?side=epic:e1", options, timeline, flags, canEdit: false });
-    expect(row("Blocked by").textContent).toBe("Blocked byNone");
+    expect(row("Blocked by").textContent).toBe("Blocked by—");
   });
 
   it("offers a story only the live stories in its epic", async () => {

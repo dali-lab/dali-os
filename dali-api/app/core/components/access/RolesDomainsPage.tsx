@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
@@ -244,12 +245,12 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                   {m.coreTitles.length ? (
                     <span className="text-foreground">{coreLabel(m.coreTitles)}</span>
                   ) : (
-                    <span className="text-os-muted">None</span>
+                    EMPTY_VALUE
                   )}
                 </td>
                 <td>
                   {m.domains.length === 0 ? (
-                    <span className="text-sm text-os-muted">None</span>
+                    EMPTY_VALUE
                   ) : (
                     <span className="flex flex-wrap gap-1.5">
                       {m.domains.map((d) => (

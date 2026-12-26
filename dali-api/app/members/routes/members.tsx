@@ -1,13 +1,10 @@
 import { NoResults } from "~/components/ui/empty-state/NoResults";
-import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canEditGroup } from "~/members/lib/group-access";
 import {
-  Form,
   redirect,
-  useActionData,
   useLoaderData,
   useSearchParams,
 } from "react-router";
@@ -56,7 +53,7 @@ import {
 } from "~/members/components/MembersTable";
 import { MembersBulkBar } from "~/members/components/MembersBulkBar";
 import { rangeIds, selectedRows } from "~/members/lib/bulk-export";
-import { TextInput } from "~/components/ui/TextInput";
+import { NewMemberDialog } from "~/members/components/NewMemberDialog";
 export const meta: Route.MetaFunction = () => [{ title: "Directory · People · DALI OS" }];
 
 
@@ -287,7 +284,6 @@ export default function MembersList() {
     groups,
     domains,
   } = useLoaderData<typeof loader>();
-  const actionData = useActionData<typeof action>();
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
 
@@ -346,61 +342,7 @@ export default function MembersList() {
     <div className="flex flex-col gap-4">
       <PageTitle hidden>People</PageTitle>
 
-      {actionData?.error && (
-        <Notice tone="danger">
-          {actionData.error}
-        </Notice>
-      )}
-
-      {creating && canEdit && (
-        <Form
-          method="post"
-          onSubmit={() => setCreating(false)}
-          className="bg-card border border-border rounded-lg p-4 flex flex-col gap-3"
-        >
-          <h2 className="text-sm font-semibold text-foreground">New member</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <CreateField name="firstName" label="First name" required autoFocus />
-            <CreateField name="lastName" label="Last name" required />
-            <CreateField
-              name="email"
-              label="Email"
-              type="email"
-              required
-              placeholder="name@dali.dartmouth.edu"
-            />
-            <CreateField
-              name="dartmouthEmail"
-              label="Dartmouth email (optional)"
-              type="email"
-              placeholder="name@dartmouth.edu"
-            />
-            <CreateField
-              name="classYear"
-              label="Class year"
-              type="number"
-              placeholder="2026"
-            />
-            <CreateField name="pronouns" label="Pronouns" />
-            <CreateField name="major" label="Majors" placeholder="Separate with commas" />
-            <CreateField name="hometown" label="Hometown" />
-            <CreateField name="linkedinUrl" label="LinkedIn URL" />
-            <CreateField name="personalSite" label="Personal site" />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className={buttonClasses("ghost")}
-            >
-              Cancel
-            </button>
-            <Button type="submit" variant="primary">
-              Create
-            </Button>
-          </div>
-        </Form>
-      )}
+      {creating && canEdit && <NewMemberDialog onClose={() => setCreating(false)} />}
 
       <ColumnFilters
         lead={<StatusTabs status={status} />}
@@ -416,8 +358,7 @@ export default function MembersList() {
         shownCount={filtered.length}
         noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
         end={
-          canEdit &&
-          !creating && (
+          canEdit && (
             <Button variant="primary" onClick={() => setCreating(true)}>
               <Plus className="size-icon" aria-hidden />
               New member
@@ -482,31 +423,5 @@ function StatusTabs({ status }: { status: MemberStatus }) {
         { value: "alumni", label: "Alumni" },
       ]}
     />
-  );
-}
-
-function CreateField({
-  name,
-  label,
-  type = "text",
-  required = false,
-  autoFocus = false,
-  placeholder,
-}: {
-  name: string;
-  label: string;
-  type?: string;
-  required?: boolean;
-  autoFocus?: boolean;
-  placeholder?: string;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-xs">
-      <span className="text-muted-foreground">
-        {label}
-        {required && <span className="text-destructive"> *</span>}
-      </span>
-      <TextInput name={name} type={type} required={required} autoFocus={autoFocus} placeholder={placeholder} />
-    </label>
   );
 }

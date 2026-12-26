@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { formatDateShort } from "~/lib/display";
 import { useTabHref } from "~/hooks/useTabHref";
 import { Notice } from "~/components/ui/Notice";
@@ -568,7 +569,6 @@ function AboutCard({
   const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
   const ic = OS_DETAIL_ICON;
-  const dash = <span className="text-os-muted">—</span>;
 
   function cancel() {
     setResetKey((k) => k + 1);
@@ -679,37 +679,37 @@ function AboutCard({
           ) : (
             <>
               <DetailRow icon={<UserIcon className={ic} />} label="Pronouns">
-                {member.pronouns ?? dash}
+                {member.pronouns ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<AtSign className={ic} />} label="Handle">
-                {member.handle ? `@${member.handle}` : dash}
+                {member.handle ? `@${member.handle}` : EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Fingerprint className={ic} />} label="NetID">
-                {member.netId ?? dash}
+                {member.netId ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<GraduationCap className={ic} />} label="Majors">
-                {member.majors.join(", ") || dash}
+                {member.majors.join(", ") || EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<GraduationCap className={ic} />} label="Minors">
-                {member.minors.join(", ") || dash}
+                {member.minors.join(", ") || EMPTY_VALUE}
               </DetailRow>
               <DetailRow
                 icon={<GraduationCap className={ic} />}
                 label="Class year"
               >
-                {member.classYear?.toString() ?? dash}
+                {member.classYear?.toString() ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<MapPin className={ic} />} label="Hometown">
-                {member.hometown ?? dash}
+                {member.hometown ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<MapPinned className={ic} />} label="Based in">
-                {structuredPlace(member) ?? dash}
+                {structuredPlace(member) ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Cake className={ic} />} label="Birthday">
-                {formatBirthday(member.birthday) ?? dash}
+                {formatBirthday(member.birthday) ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Utensils className={ic} />} label="Dietary">
-                {member.dietaryRestrictions ?? dash}
+                {member.dietaryRestrictions ?? EMPTY_VALUE}
               </DetailRow>
             </>
           )}
@@ -740,7 +740,6 @@ function AlumniDetailsCard({
   const submit = useSubmit();
   const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
-  const dash = <span className="text-os-muted">—</span>;
   const isOn = (key: (typeof OPEN_TO_CHOICES)[number]["key"]) =>
     key === "resumeReviews" ? openTo.resumeReviews || openTo.portfolioReviews : openTo[key];
   const openList = OPEN_TO_CHOICES.filter((c) => isOn(c.key)).map((c) => c.title);
@@ -811,19 +810,19 @@ function AlumniDetailsCard({
           ) : (
             <>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Ask me about">
-                {member.askMeAbout.length > 0 ? member.askMeAbout.join(", ") : dash}
+                {member.askMeAbout.length > 0 ? member.askMeAbout.join(", ") : EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Fun fact">
-                {member.funFact ?? dash}
+                {member.funFact ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Outside of work">
-                {member.outsideOfWork ?? dash}
+                {member.outsideOfWork ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Lab greeting">
-                {member.labGreeting ?? dash}
+                {member.labGreeting ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Open to">
-                {openList.length > 0 ? openList.join(", ") : dash}
+                {openList.length > 0 ? openList.join(", ") : EMPTY_VALUE}
               </DetailRow>
             </>
           )}
@@ -858,7 +857,6 @@ function ContactCard({
   const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
   const ic = OS_DETAIL_ICON;
-  const dash = <span className="text-os-muted">—</span>;
   const emails = memberEmails(member);
 
   function cancel() {
@@ -953,7 +951,7 @@ function ContactCard({
             <>
               <DetailRow icon={<Mail className={ic} />} label="Email">
                 {emails.length === 0 ? (
-                  dash
+                  EMPTY_VALUE
                 ) : (
                   <span className="flex flex-col items-end gap-0.5">
                     {emails.map((e) => (
@@ -968,7 +966,7 @@ function ContactCard({
                 )}
               </DetailRow>
               <DetailRow icon={<Phone className={ic} />} label="Phone">
-                {member.phoneNumber ?? dash}
+                {member.phoneNumber ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Globe className={ic} />} label="Personal site">
                 {member.personalSite ? (
@@ -983,11 +981,11 @@ function ContactCard({
                       .replace(/\/$/, "")}
                   </a>
                 ) : (
-                  dash
+                  EMPTY_VALUE
                 )}
               </DetailRow>
               <DetailRow icon={<Clock className={ic} />} label="Time zone">
-                {member.timeZone ? formatZoneLabel(member.timeZone) : dash}
+                {member.timeZone ? formatZoneLabel(member.timeZone) : EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Github className={ic} />} label="GitHub">
                 {member.githubUsername ? (
@@ -1000,7 +998,7 @@ function ContactCard({
                     {member.githubUsername}
                   </a>
                 ) : (
-                  dash
+                  EMPTY_VALUE
                 )}
               </DetailRow>
               <DetailRow icon={<Linkedin className={ic} />} label="LinkedIn">
@@ -1016,7 +1014,7 @@ function ContactCard({
                       .replace(/\/$/, "")}
                   </a>
                 ) : (
-                  dash
+                  EMPTY_VALUE
                 )}
               </DetailRow>
             </>

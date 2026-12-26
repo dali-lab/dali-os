@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useRef, useState } from "react";
 import { Form, useSubmit } from "react-router";
 import { Select, Combobox } from "~/components/ui/floating";
@@ -37,7 +38,6 @@ function DetailsFields({
   );
   const soleContact = org.memberships[0]?.contact ?? null;
   const ic = OS_DETAIL_ICON;
-  const dash = <span className="text-os-muted">—</span>;
 
   if (editing) {
     return (
@@ -163,31 +163,31 @@ function DetailsFields({
       </DetailRow>
       {org.isIndividual ? (
         <DetailRow icon={<AtSign className={ic} />} label="Email">
-          {soleContact?.email ?? dash}
+          {soleContact?.email ?? EMPTY_VALUE}
         </DetailRow>
       ) : (
         <>
           <DetailRow icon={<Globe className={ic} />} label="Website">
-            {org.website ?? dash}
+            {org.website ?? EMPTY_VALUE}
           </DetailRow>
           <DetailRow icon={<ImageIcon className={ic} />} label="Logo URL">
-            {org.logoUrl ? <span className="break-all">{org.logoUrl}</span> : dash}
+            {org.logoUrl ? <span className="break-all">{org.logoUrl}</span> : EMPTY_VALUE}
           </DetailRow>
           <DetailRow icon={<Star className={ic} />} label="Primary contact">
             {org.memberships.find((m) => m.id === org.primaryContactId)
               ? memberName(org.memberships.find((m) => m.id === org.primaryContactId)!.contact)
-              : dash}
+              : EMPTY_VALUE}
           </DetailRow>
         </>
       )}
       <DetailRow icon={<Tag className={ic} />} label="Type">
-        {org.type ? PARTNER_ORG_TYPE_LABELS[org.type] : dash}
+        {org.type ? PARTNER_ORG_TYPE_LABELS[org.type] : EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<Landmark className={ic} />} label="Legal entity name">
-        {org.legalEntityName ?? dash}
+        {org.legalEntityName ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<MapPin className={ic} />} label="Address">
-        {org.address ?? dash}
+        {org.address ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<Tags className={ic} />} label="Tags">
         {org.tags.length > 0 ? (
@@ -197,11 +197,11 @@ function DetailsFields({
             ))}
           </span>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
       <DetailRow icon={<UserPlus className={ic} />} label="Referred by">
-        {allContacts.find((c) => c.id === org.referredByContactId)?.name ?? dash}
+        {allContacts.find((c) => c.id === org.referredByContactId)?.name ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<User className={ic} />} label="Individual">
         {org.isIndividual ? "Yes" : "No"}
@@ -214,7 +214,7 @@ function DetailsFields({
           <Pencil className={ic} />
           Notes
         </span>
-        <p className="whitespace-pre-wrap text-sm text-foreground">{org.notes ?? "—"}</p>
+        <p className="whitespace-pre-wrap text-sm text-foreground">{org.notes ?? EMPTY_VALUE}</p>
       </div>
     </div>
   );

@@ -33,7 +33,7 @@ export function SprintsField({
   const endMs = endsAt ? Date.parse(endsAt) : null;
   const set = startMs !== null || endMs !== null;
   const label = set ? sprintSpanLabel(startMs, endMs, sprints) : fallback;
-  if (disabled) return <PanelFact empty="Not scheduled">{label}</PanelFact>;
+  if (disabled) return <PanelFact>{label}</PanelFact>;
   return (
     <Popover
       ariaLabel="Sprints"

@@ -19,7 +19,6 @@ import {
   Zap,
   Archive,
   Undo2,
-  Eye,
   PenLine,
   Trash2,
   Send,
@@ -36,7 +35,8 @@ import {
 } from "~/components/doc";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
-import { PAGE_BAR_ICON_ON_PHONE, pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { EditorBar } from "~/components/shell/EditorBar";
+import type { StatusWord } from "~/lib/status-meaning";
 import {
   ManagedEditorShell,
   RestoreVersionButton,
@@ -390,12 +390,10 @@ export function SigningDocumentDetail() {
   );
 
   const shownVersion = selectedVersion ?? document.versions[0] ?? null;
-  const status = isCreating
-    ? "Editing draft"
+  const statusWord: StatusWord | undefined = isCreating
+    ? "Draft"
     : shownVersion
-      ? `v${shownVersion.versionNumber} · ${
-          inForceVersionIds.has(shownVersion.id) ? "In force" : shownVersion.publishedAt ? "Not in force" : "Draft"
-        }`
+      ? inForceVersionIds.has(shownVersion.id) ? "In force" : shownVersion.publishedAt ? "Not in force" : "Draft"
       : undefined;
 
   const replacedBinding = document.bindings.find((b) => b.scopeKey === activateScopeKey);
@@ -431,22 +429,6 @@ export function SigningDocumentDetail() {
     if (ok) submit({ intent: "archive" }, { method: "post" });
   }
 
-  const previewButton = isCreating && view === "document" && (
-    <button type="button" onClick={() => setPreviewing((p) => !p)} className={cn(pageBarTextButton(previewing), PAGE_BAR_ICON_ON_PHONE)}>
-      <Eye className="size-icon" aria-hidden />
-      <span className="max-md:sr-only">{previewing ? "Back to editing" : "Preview as signer"}</span>
-    </button>
-  );
-
-  const publishButton = !isCreating && view === "document" && selectedVersion && !selectedVersion.publishedAt && (
-    <Button
-      pending={navigation.formData?.get("intent") === "publish"}
-      onClick={() => submit({ intent: "publish", versionId: selectedVersion.id }, { method: "post" })}
-    >
-      Publish
-    </Button>
-  );
-
   const nextStep = selectedVersion && (!selectedVersion.publishedAt || !inForceVersionIds.has(selectedVersion.id));
   const controls: PageRowControl[] = isCreating
     ? []
@@ -479,180 +461,194 @@ export function SigningDocumentDetail() {
     { group: "end", key: "archive", label: "Archive", icon: Archive, destructive: true, safety: "asks", onSelect: () => void archiveAgreement() },
   ];
 
+  const publishable = !isCreating && view === "document" && selectedVersion && !selectedVersion.publishedAt;
+
   return (
-    <ManagedEditorShell
-      name={document.name}
-      rename={{
-        name: draftName,
-        renameIntent: "rename",
-        renameError: actionData?.error,
-        onRename: setDraftName,
-      }}
-      status={status}
-      headerActions={previewButton || publishButton}
-      tabRow={tabRow}
-      panel={
-        view === "signatures" ? (
-          <BindingsPanel />
-        ) : view === "settings" ? (
-          <AgreementSettings agreement={{ ...document, kind: document.kind ?? "General", requiresMenteeCountersign: !!document.requiresMenteeCountersign }} inForceCount={boundCount} />
-        ) : null
-      }
-      menuItems={menuItems}
-      versionSidebar={versionSidebar}
-      isDrafting={isCreating}
-    >
-      <div className={`${chrome.card} ${chrome.panelPad}`}>
-        {isCreating ? (
-          <Form method="post" className="space-y-4" onSubmit={() => setIsCreating(false)}>
-            <input type="hidden" name="intent" value="save-version" />
-            <input
-              type="hidden"
-              name="roles"
-              value={document.requiresMenteeCountersign ? "member,mentee" : "member"}
-            />
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <label className="block text-sm font-medium text-foreground/80">Body</label>
-                <div className="flex items-center gap-3 text-xs">
-                  {termOptions.length > 0 && (
-                    <>
-                      <span className="text-muted-foreground">Preview term</span>
-                      <Select
-                        size="sm"
-                        align="right"
-                        ariaLabel="Preview term"
-                        value={previewTermCode}
-                        options={termOptions}
-                        onChange={setPreviewTermCode}
-                      />
-                    </>
-                  )}
+    <>
+      <EditorBar
+        status={statusWord}
+        savedNote={isCreating || !shownVersion ? null : `Version ${shownVersion.versionNumber}`}
+        preview={isCreating && view === "document" && { onClick: () => setPreviewing((p) => !p), on: previewing }}
+        publish={
+          publishable && {
+            label: "Publish",
+            pending: navigation.formData?.get("intent") === "publish",
+            onClick: () => submit({ intent: "publish", versionId: selectedVersion.id }, { method: "post" }),
+          }
+        }
+      />
+      <ManagedEditorShell
+        name={document.name}
+        rename={{
+          name: draftName,
+          renameIntent: "rename",
+          renameError: actionData?.error,
+          onRename: setDraftName,
+        }}
+        tabRow={tabRow}
+        panel={
+          view === "signatures" ? (
+            <BindingsPanel />
+          ) : view === "settings" ? (
+            <AgreementSettings agreement={{ ...document, kind: document.kind ?? "General", requiresMenteeCountersign: !!document.requiresMenteeCountersign }} inForceCount={boundCount} />
+          ) : null
+        }
+        menuItems={menuItems}
+        versionSidebar={versionSidebar}
+        isDrafting={isCreating}
+      >
+        <div className={`${chrome.card} ${chrome.panelPad}`}>
+          {isCreating ? (
+            <Form method="post" className="space-y-4" onSubmit={() => setIsCreating(false)}>
+              <input type="hidden" name="intent" value="save-version" />
+              <input
+                type="hidden"
+                name="roles"
+                value={document.requiresMenteeCountersign ? "member,mentee" : "member"}
+              />
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="block text-sm font-medium text-foreground/80">Body</label>
+                  <div className="flex items-center gap-3 text-xs">
+                    {termOptions.length > 0 && (
+                      <>
+                        <span className="text-muted-foreground">Preview term</span>
+                        <Select
+                          size="sm"
+                          align="right"
+                          ariaLabel="Preview term"
+                          value={previewTermCode}
+                          options={termOptions}
+                          onChange={setPreviewTermCode}
+                        />
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-              {previewing ? (
-                <div className="rounded-lg border border-border bg-card p-6">
-                  <DocEditor
-                    features="agreement"
-                    editable={false}
-                    initialContent={
-                      editorInstance
-                        ? editorInstance.document
-                        : (selectedVersion?.body ?? [])
-                    }
-                    signing={{ mode: "view", variables: previewVariables }}
-                  />
-                  <p className="mt-4 text-xs text-muted-foreground italic">
-                    Preview with sample values. {"{{term}}"} resolves to{" "}
-                    {previewTermCode || "the selected term"} (the term you issue for) and dates to
-                    today. Signature, initials, text and checkbox fields show as labeled
-                    placeholders (the date auto-fills) and become fillable for the signer.
-                  </p>
-                </div>
-              ) : (
-                <div className="rounded-lg border border-border bg-card">
-                  <SigningInsertControls
-                    editor={editorInstance}
-                    examples={previewVariables}
-                    allowMentee={!!document.requiresMenteeCountersign}
-                  />
-                  {collabConfig ? (
+                {previewing ? (
+                  <div className="rounded-lg border border-border bg-card p-6">
                     <DocEditor
                       features="agreement"
-                      signing={{ mode: "author" }}
-                      collab={collabConfig}
-                      onEditorReady={setEditorInstance}
-                      placeholder="Write the agreement. Use the insert controls to place signature, date and checkbox fields and {{term}} variables."
-                      className="py-2"
+                      editable={false}
+                      initialContent={
+                        editorInstance
+                          ? editorInstance.document
+                          : (selectedVersion?.body ?? [])
+                      }
+                      signing={{ mode: "view", variables: previewVariables }}
                     />
-                  ) : (
-                    <p className="px-4 py-6 text-sm text-muted-foreground">
-                      The editor is unavailable. Refresh the page to restore your session.
+                    <p className="mt-4 text-xs text-muted-foreground italic">
+                      Preview with sample values. {"{{term}}"} resolves to{" "}
+                      {previewTermCode || "the selected term"} (the term you issue for) and dates to
+                      today. Signature, initials, text and checkbox fields show as labeled
+                      placeholders (the date auto-fills) and become fillable for the signer.
                     </p>
-                  )}
-                </div>
-              )}
-            </div>
-            {actionData?.error && (
-              <p className="text-xs text-destructive">{actionData.error}</p>
-            )}
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" onClick={() => setIsCreating(false)}>
-                Cancel
-              </Button>
-              <Button type="submit">{tailDraftEditable ? "Save draft" : "Save version"}</Button>
-            </div>
-          </Form>
-        ) : selectedVersion ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-foreground">Version {selectedVersion.versionNumber}</h2>
-              <div className="flex items-center gap-2">
-                {selectedVersion.publishedAt && (() => {
-                  const alreadyInForce = inForceVersionIds.has(selectedVersion.id);
-                  if (alreadyInForce) {
-                    return (
-                        <Form
-                          method="post"
-                          onSubmit={confirmSubmit({
-                            title: "Re-send sign requests to unsigned members?",
-                            description: "A sign request will be sent to everyone in the configured audience who has not yet signed this version.",
-                            confirmLabel: "Re-send",
-                          })}
-                        >
-                          <input type="hidden" name="intent" value="activate" />
-                          <input type="hidden" name="versionId" value={selectedVersion.id} />
-                          <Tooltip content="Send a sign request to everyone in the audience who hasn't signed yet. Members who already signed are skipped." variant="rich">
-                            <Button type="submit" variant="secondary">
-                              <Send className="size-icon" /> Re-send to unsigned
-                            </Button>
-                          </Tooltip>
-                        </Form>
-                    );
-                  }
-                  return (
-                    <Tooltip content="Put this version in force: send sign requests to everyone in the configured audience and start tracking completion." variant="rich">
-                      <Button onClick={() => void putInForce(selectedVersion.id)}>
-                        <Zap className="size-icon" /> Put in force
-                      </Button>
-                    </Tooltip>
-                  );
-                })()}
-                {isEditableDraft(selectedVersion) && (
-                  <Form
-                    method="post"
-                    onSubmit={confirmSubmit({
-                      title: `Delete the draft of ${quoted(document.name, "this agreement")}?`,
-                      description: "This draft has never been published or signed, so it can be removed.",
-                      tone: "destructive",
-                      confirmLabel: "Delete",
-                    })}
-                  >
-                    <input type="hidden" name="intent" value="delete-version" />
-                    <input type="hidden" name="versionId" value={selectedVersion.id} />
-                    <Button type="submit" variant="secondary" tone="danger">
-                      <Trash2 className="size-icon" /> Delete
-                    </Button>
-                  </Form>
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-border bg-card">
+                    <SigningInsertControls
+                      editor={editorInstance}
+                      examples={previewVariables}
+                      allowMentee={!!document.requiresMenteeCountersign}
+                    />
+                    {collabConfig ? (
+                      <DocEditor
+                        features="agreement"
+                        signing={{ mode: "author" }}
+                        collab={collabConfig}
+                        onEditorReady={setEditorInstance}
+                        placeholder="Write the agreement. Use the insert controls to place signature, date and checkbox fields and {{term}} variables."
+                        className="py-2"
+                      />
+                    ) : (
+                      <p className="px-4 py-6 text-sm text-muted-foreground">
+                        The editor is unavailable. Refresh the page to restore your session.
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
+              {actionData?.error && (
+                <p className="text-xs text-destructive">{actionData.error}</p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => setIsCreating(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">{tailDraftEditable ? "Save draft" : "Save version"}</Button>
+              </div>
+            </Form>
+          ) : selectedVersion ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-base font-semibold text-foreground">Version {selectedVersion.versionNumber}</h2>
+                <div className="flex items-center gap-2">
+                  {selectedVersion.publishedAt && (() => {
+                    const alreadyInForce = inForceVersionIds.has(selectedVersion.id);
+                    if (alreadyInForce) {
+                      return (
+                          <Form
+                            method="post"
+                            onSubmit={confirmSubmit({
+                              title: "Re-send sign requests to unsigned members?",
+                              description: "A sign request will be sent to everyone in the configured audience who has not yet signed this version.",
+                              confirmLabel: "Re-send",
+                            })}
+                          >
+                            <input type="hidden" name="intent" value="activate" />
+                            <input type="hidden" name="versionId" value={selectedVersion.id} />
+                            <Tooltip content="Send a sign request to everyone in the audience who hasn't signed yet. Members who already signed are skipped." variant="rich">
+                              <Button type="submit" variant="secondary">
+                                <Send className="size-icon" /> Re-send to unsigned
+                              </Button>
+                            </Tooltip>
+                          </Form>
+                      );
+                    }
+                    return (
+                      <Tooltip content="Put this version in force: send sign requests to everyone in the configured audience and start tracking completion." variant="rich">
+                        <Button onClick={() => void putInForce(selectedVersion.id)}>
+                          <Zap className="size-icon" /> Put in force
+                        </Button>
+                      </Tooltip>
+                    );
+                  })()}
+                  {isEditableDraft(selectedVersion) && (
+                    <Form
+                      method="post"
+                      onSubmit={confirmSubmit({
+                        title: `Delete the draft of ${quoted(document.name, "this agreement")}?`,
+                        description: "This draft has never been published or signed, so it can be removed.",
+                        tone: "destructive",
+                        confirmLabel: "Delete",
+                      })}
+                    >
+                      <input type="hidden" name="intent" value="delete-version" />
+                      <input type="hidden" name="versionId" value={selectedVersion.id} />
+                      <Button type="submit" variant="secondary" tone="danger">
+                        <Trash2 className="size-icon" /> Delete
+                      </Button>
+                    </Form>
+                  )}
+                </div>
+              </div>
+              <DocEditor
+                key={selectedVersion.id}
+                features="agreement"
+                editable={false}
+                initialContent={selectedVersion.body}
+                signing={{ mode: "view" }}
+              />
+              {isEmptyBody(selectedVersion.body) && (
+                <p className="text-sm text-muted-foreground">This version has no content.</p>
+              )}
             </div>
-            <DocEditor
-              key={selectedVersion.id}
-              features="agreement"
-              editable={false}
-              initialContent={selectedVersion.body}
-              signing={{ mode: "view" }}
-            />
-            {isEmptyBody(selectedVersion.body) && (
-              <p className="text-sm text-muted-foreground">This version has no content.</p>
-            )}
-          </div>
-        ) : (
-          <NoVersions />
-        )}
-      </div>
-    </ManagedEditorShell>
+          ) : (
+            <NoVersions />
+          )}
+        </div>
+      </ManagedEditorShell>
+    </>
   );
 }
 

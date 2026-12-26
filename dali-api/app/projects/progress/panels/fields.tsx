@@ -81,20 +81,18 @@ export function PanelEyebrow({ children }: { children: ReactNode }) {
   return <span className="text-xs font-semibold text-muted-foreground">{children}</span>;
 }
 
-/** What a field's button shows: a viewer sees the value, or "None", with nothing to press. */
+/** What a field's button shows. A viewer sees the value with nothing to press. */
 export function PanelTrigger({
   editable,
   add,
-  empty,
   children,
 }: {
   editable: boolean;
   add: string;
-  empty?: string;
   children?: ReactNode;
 }) {
   if (editable) return <PanelFieldValue add={add}>{children}</PanelFieldValue>;
-  return <PanelFact empty={empty}>{children && <span className="flex min-w-0 items-center gap-1.5">{children}</span>}</PanelFact>;
+  return <PanelFact>{children && <span className="flex min-w-0 items-center gap-1.5">{children}</span>}</PanelFact>;
 }
 
 /** A "+ Add task" under a list in a panel. */
@@ -411,7 +409,7 @@ export function OwnerField({
     </>
   );
   if (disabled) {
-    return <PanelFact empty="No owner">{name && <span className="flex min-w-0 items-center gap-1.5">{name}</span>}</PanelFact>;
+    return <PanelFact>{name && <span className="flex min-w-0 items-center gap-1.5">{name}</span>}</PanelFact>;
   }
   return (
     <Select
@@ -455,7 +453,7 @@ export function MetricField({
 }
 
 export function ProgressFact({ done, total, label }: { done: number; total: number; label: string }) {
-  if (total === 0) return <PanelFact empty="No tasks yet" />;
+  if (total === 0) return <PanelFact />;
   return (
     <>
       <ProgressBar label="Tasks done" pct={(done / total) * 100} className="w-24 shrink-0" />

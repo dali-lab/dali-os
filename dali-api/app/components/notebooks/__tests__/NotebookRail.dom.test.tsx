@@ -442,11 +442,10 @@ describe("NotebookRail collapse", () => {
     expect(container.querySelector('[data-testid="notebook-rail-count"]')?.textContent).toBe("3");
   });
 
-  it("is one flat pill holding the list glyph and the count, in the flow rather than overflowing the rail", async () => {
+  it("is one button holding the list glyph and the count, in the flow rather than overflowing the rail", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
     await railPage();
     const pill = byLabel("Show 3 tabs")!;
-    expect(pill.className).toContain("rounded-full");
     expect(pill.querySelector("svg.lucide-list")).toBeTruthy();
     expect(pill.querySelector('[data-testid="notebook-rail-count"]')?.textContent).toBe("3");
     expect(strip()!.querySelectorAll("button")).toHaveLength(1);

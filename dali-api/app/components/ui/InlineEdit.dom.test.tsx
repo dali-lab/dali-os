@@ -90,6 +90,12 @@ describe("InlineEdit", () => {
     expect(el.size).toBe(19);
   });
 
+  it("takes the small field's height on request", () => {
+    const usual = setup({ variant: "quiet" }).el.className;
+    unmount();
+    expect(setup({ variant: "quiet", size: "sm" }).el.className).not.toBe(usual);
+  });
+
   it("passes id to the input", () => {
     expect(setup({ id: "title-field" }).el.id).toBe("title-field");
   });

@@ -13,7 +13,8 @@ import { createContext, useContext } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { PanelRight } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { Menu, Tooltip } from "~/components/ui/floating";
+import { Menu } from "~/components/ui/floating";
+import { IconButton } from "~/components/ui/IconButton";
 import { sidePanelForUrl } from "~/lib/side-panel";
 import { isGroupScope } from "./item-icons";
 import { SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
@@ -42,28 +43,25 @@ export function useBeside(item: DriveItem) {
   return { openBeside: target && open ? () => open(item) : null, active: !!target && activeId === target.id };
 }
 
-export const ROW_ACTION_BUTTON =
-  "shrink-0 rounded-lg p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center touch:opacity-100";
+/** A row's action shows on hover, on focus, and always on touch. */
+export const ROW_ACTION_REVEAL = "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100";
 
 export function OpenBesideButton({ item }: { item: DriveItem }) {
   const { openBeside } = useBeside(item);
   if (!openBeside) return null;
   return (
-    <Tooltip content="Open to the side · ⌥ click">
-      <button
-        type="button"
-        aria-label="Open to the side"
-        data-testid={`drive-item-beside-${item.id}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          openBeside();
-        }}
-        onPointerDown={(e) => e.stopPropagation()}
-        className={`${ROW_ACTION_BUTTON} max-md:touch:hidden`}
-      >
-        <PanelRight className="size-icon" />
-      </button>
-    </Tooltip>
+    <IconButton
+      label="Open to the side"
+      shortcut="⌥ click"
+      icon={PanelRight}
+      data-testid={`drive-item-beside-${item.id}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        openBeside();
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={`${ROW_ACTION_REVEAL} max-md:touch:hidden`}
+    />
   );
 }
 
