@@ -81,7 +81,7 @@ describe("New task dialog", () => {
     expect(byLabel("Status")!.textContent).toBe("To do");
     expect(byLabel("Status")!.querySelector("svg")).toBeNull();
     expect(q("[role=dialog] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint \d+$/);
-    expect(byLabel("Assignee")!.textContent).toBe("AL" + "Ada (you)");
+    expect(byLabel("Assignee")!.textContent).toBe("A" + "Ada (you)");
     expect(byLabel("Part of")!.textContent).toBe("Part of");
     expect(byLabel("Part of")!.querySelector("svg")).toBeNull();
     expect(dialog()!.textContent).toContain("Create task");
@@ -113,7 +113,7 @@ describe("New task dialog", () => {
     await openDialog();
     await click(byLabel("Assignee"));
     const option = [...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes("Ada Lovelace (you)"));
-    expect(option!.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("AL");
+    expect(option!.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("A");
   });
 
   it("keeps the title and description free of the global field background", async () => {

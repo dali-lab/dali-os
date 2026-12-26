@@ -65,7 +65,7 @@ export function Avatar({ photoUrl, name, size = "md", className, userId }: Avata
       )}
       aria-label={name}
     >
-      {initialsFromName(name)}
+      {size === "xs" || size === "compact" ? initialsFromName(name).slice(0, 1) : initialsFromName(name)}
     </div>
   );
 
