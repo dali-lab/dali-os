@@ -34,7 +34,7 @@ Click **Issue all** at the top of the console (or **Issue term agreements** in t
    - **Cadence**: one time, each term, or each hiring cycle.
    - **Mentee countersign** appears when the audience is mentors. Turn it on and add a mentee signature field to the text with **+ Mentee field**. Countersign requests go to mentees only when enforcement is set to hard-gate the app.
 3. Click **New version** at the right end of the tab row (it reads **Edit draft** when a draft exists) and write the agreement. The **Insert** row places fields: signature, date, initials, checkbox, text field. **Supervisor signature** puts in a pre-signed signature for a named person, which is added when the agreement is issued. The merge menu inserts values such as the term and the signer's name.
-4. Click **Preview as signer** in the top bar to check how it looks. Pick a term in the preview picker to see the term filled in.
+4. Click **Preview** in the top bar to check how it looks. Pick a term in the preview picker to see the term filled in.
 5. Click **Save version** (it reads **Save draft** when you are editing an existing draft). A draft can be edited again with **Edit draft** or removed with **Delete**.
 6. Click **Publish** when it is final. Published versions can't be edited. Make a new version instead.
 7. Click **Put in force**, confirm, and sign requests go out to the audience.

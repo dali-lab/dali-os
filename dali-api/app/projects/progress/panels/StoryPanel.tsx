@@ -159,7 +159,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
         )}
         <PanelRow label="Sprints">
           {!managed ? (
-            <PanelFact empty="Not planned">{span}</PanelFact>
+            <PanelFact>{span}</PanelFact>
           ) : detail ? (
             <SprintsField
               startsAt={detail.startsAt ?? null}

@@ -5,7 +5,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useActionData, useNavigation, useSubmit } from "react-router";
 import { Image as ImageIcon, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
-import { Segmented } from "~/components/ui/Segmented";
+import { Segmented, type SegmentedOption } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { Radio } from "~/components/ui/Radio";
 import { DateField } from "~/components/ui/DateField";
@@ -104,10 +104,12 @@ const FORMATS: { value: BannerKind; label: string; help: string; icon: typeof Im
   { value: "Text", label: "Text", help: "A bold block of words", icon: Type },
 ];
 
-const TONES: { value: BannerTone; label: string; swatch: string }[] = [
-  { value: "Accent", label: "Blue", swatch: "bg-os-accent" },
-  { value: "Amber", label: "Amber", swatch: "bg-os-amber" },
-  { value: "Card", label: "Neutral", swatch: "bg-muted" },
+const swatch = (fill: string) => ({ className }: { className?: string }) => <span aria-hidden className={cn("rounded-full", fill, className)} />;
+
+const TONES: SegmentedOption<BannerTone>[] = [
+  { value: "Accent", label: "Blue", icon: swatch("bg-os-accent") },
+  { value: "Amber", label: "Amber", icon: swatch("bg-os-amber") },
+  { value: "Card", label: "Neutral", icon: swatch("bg-muted") },
 ];
 
 export function BannerEditor({ data }: { data: EditorData }) {
@@ -270,24 +272,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
             ) : (
               <div className="flex flex-col gap-2">
                 <span className="text-sm text-muted-foreground">Color</span>
-                <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2">
-                  {TONES.map((t) => (
-                    <button
-                      key={t.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={draft.tone === t.value}
-                      onClick={() => patch({ tone: t.value })}
-                      className={cn(
-                        "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
-                        draft.tone === t.value ? "border-os-accent-ink text-foreground" : "border-border text-muted-foreground hover:border-os-container-hi",
-                      )}
-                    >
-                      <span className={cn("h-3.5 w-3.5 rounded-full", t.swatch)} />
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
+                <Segmented ariaLabel="Color" value={draft.tone} onChange={(tone) => patch({ tone })} options={TONES} className="self-start" />
               </div>
             )}
 

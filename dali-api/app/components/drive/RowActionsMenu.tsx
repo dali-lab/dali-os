@@ -13,9 +13,10 @@ import { type ReactNode } from "react";
 import { Copy, Handshake, MoreHorizontal, Pencil, Trash2, Download, FolderInput, Star, FolderOpen, Share2, SlidersHorizontal } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { Menu, Tooltip } from "~/components/ui/floating";
+import { iconButtonClass } from "~/components/ui/IconButton";
 import { entryDisabledReason, menuEntries, type MenuEntry } from "~/components/drive/item-menu";
 import { isPageFolder } from "~/components/drive/receiver-options";
-import { OpenBesideButton, OpenBesideMenuItem, ROW_ACTION_BUTTON } from "./beside";
+import { OpenBesideButton, OpenBesideMenuItem, ROW_ACTION_REVEAL } from "./beside";
 import type { RowActions } from "./row-types";
 
 // Menu.Item nodes shared by the row "⋯" dropdown and the right-click menu.
@@ -162,7 +163,7 @@ export function RowActionsMenu({
           data-testid={`drive-item-actions-${item.id}`}
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className={ROW_ACTION_BUTTON}
+          className={iconButtonClass("sm", ROW_ACTION_REVEAL)}
         >
           <MoreHorizontal className="size-icon" />
         </button>

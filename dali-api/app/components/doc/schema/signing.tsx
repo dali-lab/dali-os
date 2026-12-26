@@ -134,7 +134,7 @@ function SigningFieldRenderer({ type, ...props }: FieldProps & { type: SigningFi
     );
   }
 
-  // view mode (incl. the author's "Preview as signer"), or another role's field
+  // view mode (incl. the author's preview), or another role's field
   // while someone else fills. Render a faithful, typed placeholder that mirrors
   // what the signer sees — never an anonymous blank line.
   const text = fieldDisplayText(type, seeded ?? baked);

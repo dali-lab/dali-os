@@ -5,7 +5,7 @@ import { Link, useNavigate, useRevalidator } from "react-router";
 import { EllipsisVertical, FilePlus, FileText, List, MoreHorizontal, PanelLeftClose, Plus } from "lucide-react";
 import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton, iconButtonClass } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Combobox, InfoTip, Menu, Select, Tooltip } from "~/components/ui/floating";
@@ -782,17 +782,16 @@ export function NotebookRailToggle({ count, rail }: { count: number; rail: Noteb
   if (!rail.collapsed) return null;
   return (
     <div data-testid="notebook-rail-strip" className="hidden lg:flex">
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
         onClick={rail.expand}
-        className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-2 text-foreground transition-[background-color,transform] hover:bg-os-container-hi motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <List className="size-icon" aria-hidden />
-        <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">
+        <span data-testid="notebook-rail-count" className="tabular-nums">
           {count}
         </span>
-      </button>
+      </Button>
     </div>
   );
 }

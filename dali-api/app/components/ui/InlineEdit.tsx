@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
 import { TextInput } from "./TextInput";
 import { TextArea } from "./TextArea";
+import type { FieldSize } from "./field-styles";
 
 /** A text field that looks like text (`bare`, or `quiet` to show a border on hover and focus) that saves on Enter or blur and puts the old value back on Escape. */
 export function InlineEdit({
   id,
   variant = "bare",
+  size,
   value,
   onSave,
   onCancel,
@@ -24,6 +26,8 @@ export function InlineEdit({
 }: {
   id?: string;
   variant?: "bare" | "quiet";
+  /** For the quiet look: "sm" beside small controls. */
+  size?: FieldSize;
   value: string;
   onSave: (value: string) => void;
   onCancel?: () => void;
@@ -85,6 +89,7 @@ export function InlineEdit({
       <TextArea
         id={id}
         variant={variant}
+        size={size}
         aria-label={ariaLabel}
         value={draft}
         placeholder={placeholder}
@@ -106,6 +111,7 @@ export function InlineEdit({
     <TextInput
       id={id}
       variant={variant}
+      size={size}
       aria-label={ariaLabel}
       value={draft}
       placeholder={placeholder}

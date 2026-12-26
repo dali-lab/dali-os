@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { ToggleChip } from "~/components/ui/ToggleChip";
@@ -257,7 +258,7 @@ export function MeetingNoteTemplateSegment({
               {meetingNoteTemplate.title}
             </Link>
           ) : (
-            "None"
+            EMPTY_VALUE
           )}
           <span className="block text-xs text-muted-foreground">
             Seeds every new meeting note for this project. Set from a template page's own ⋯ menu
@@ -504,7 +505,6 @@ function DetailsReadOs({
       return "Figma";
     }
   };
-  const dash = <span className="text-os-muted">—</span>;
   const ic = OS_DETAIL_ICON;
 
   return (
@@ -518,12 +518,12 @@ function DetailsReadOs({
             {project.calendarEmail}
           </a>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
 
       <DetailRow icon={<Github className={ic} />} label="GitHub team">
-        {project.githubTeamSlug ?? dash}
+        {project.githubTeamSlug ?? EMPTY_VALUE}
       </DetailRow>
 
       <DetailRow icon={<Slack className={ic} />} label="Slack channel">
@@ -540,7 +540,7 @@ function DetailsReadOs({
         ) : project.slackChannelName ? (
           `#${project.slackChannelName}`
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
 
@@ -560,7 +560,7 @@ function DetailsReadOs({
             ))}
           </div>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
 
@@ -580,7 +580,7 @@ function DetailsReadOs({
             ))}
           </div>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
 
@@ -596,7 +596,7 @@ function DetailsReadOs({
             <ExternalLink className="size-icon-sm flex-shrink-0" />
           </a>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
         {project.deploymentUrl && project.deploymentUrlPartnerVisible && (
           <span className="block text-xs text-muted-foreground">Partners can open this link</span>
@@ -650,7 +650,7 @@ export function DetailsEditOs({
 }) {
   const ic = OS_DETAIL_ICON;
   const fixed = (value: string | null) => (
-    <p className="text-sm text-foreground sm:text-right break-all">{value || <span className="text-os-muted">Not set</span>}</p>
+    <p className="text-sm text-foreground sm:text-right break-all">{value || EMPTY_VALUE}</p>
   );
 
   return (

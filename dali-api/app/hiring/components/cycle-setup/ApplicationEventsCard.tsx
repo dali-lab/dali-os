@@ -7,7 +7,8 @@ import { DateField } from "~/components/ui/DateField";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
+import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { USER_SEARCH_MIN_CHARS, useUserSearch } from "~/hooks/useUserSearch";
 import { formatDateShort, formatSessionWhen } from "~/lib/display";
@@ -109,18 +110,19 @@ export function ApplicationEventsCard({
       title="Application events"
       description="Help hours, socials and info sessions for this cycle."
       action={
-        !creating && (
-          <button type="button" onClick={() => setCreating(true)} className={buttonClasses("secondary")}>
-            <Plus className="size-icon-sm" aria-hidden />
-            New event
-          </button>
-        )
+        <button type="button" onClick={() => setCreating(true)} className={buttonClasses("secondary")}>
+          <Plus className="size-icon-sm" aria-hidden />
+          New event
+        </button>
       }
     >
       {creating && (
-        <EventForm mode="create" cycleId={cycleId} onClose={() => setCreating(false)} />
+        <Modal open onClose={() => setCreating(false)} labelledBy="new-event-title" containerClassName={modalCardClass("large")}>
+          <ModalHeader titleId="new-event-title" title="New event" onClose={() => setCreating(false)} />
+          <EventForm mode="create" cycleId={cycleId} onClose={() => setCreating(false)} />
+        </Modal>
       )}
-      {events.length === 0 && !creating && (
+      {events.length === 0 && (
         <p className="text-sm text-muted-foreground">
           No events yet. Create a help hour or social and email everyone who started an application.
         </p>
@@ -468,7 +470,7 @@ function EventForm({
   }
 
   return (
-    <form onSubmit={submit} className={cn(formClass, "flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border")}>
+    <form onSubmit={submit} className={cn(formClass, "flex flex-col gap-3", mode === "edit" && "rounded-os-item border border-border bg-popover p-4")}>
       <div className="flex flex-wrap gap-3">
         <label className={cn(fieldLabel, "min-w-[12rem] flex-1")}>
           Title

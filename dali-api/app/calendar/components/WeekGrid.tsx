@@ -38,7 +38,7 @@ import type {
   EventBlock, EventAttendeeDTO, EventLinkDTO, EventRsvpTarget, RsvpStatus, WhDay,
 } from "~/calendar/lib/types";
 import {
-  HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
+  HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, PHONE_DAY_START_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
   DAY_LABELS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
   formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
 } from "~/calendar/lib/event-block";
@@ -1358,6 +1358,8 @@ function tzAbbrev(timezone: string): string {
   }
 }
 
+const PHONE_DAY_CLASS = "max-md:h-[calc(100dvh-20rem)] max-md:min-h-[320px] max-md:items-start max-md:overflow-y-auto";
+
 export function WeekGrid({
   days,
   eventsByDay,
@@ -1526,6 +1528,8 @@ export function WeekGrid({
   // scroll isn't yanked back). Assigning scrollTop in the ref callback runs on
   // the client before paint — no midnight-then-jump flash, no SSR effect.
   const didInitScroll = useRef(false);
+  const didInitPhoneScroll = useRef(false);
+  const phoneDay = fillAndScroll && fitWidth;
   const scrollElRef = useRef<HTMLDivElement | null>(null);
 
   // Width of the scrollable grid's vertical scrollbar, measured live. The header
@@ -1549,7 +1553,10 @@ export function WeekGrid({
   const scrollRef = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElRef.current = el;
-      if (fillAndScroll && el && !didInitScroll.current) {
+      if (phoneDay && el) {
+        if (!didInitPhoneScroll.current) el.scrollTop = PHONE_DAY_START_HOUR * HOUR_PX;
+        didInitPhoneScroll.current = true;
+      } else if (fillAndScroll && el && !didInitScroll.current) {
         // Centre midday in whatever height the grid actually got, rather than
         // parking a fixed hour at the top: on a short window that put the whole
         // afternoon below the fold. Reading clientHeight here forces layout, so
@@ -1560,7 +1567,7 @@ export function WeekGrid({
       }
       if (el) measureScrollbar();
     },
-    [fillAndScroll, measureScrollbar],
+    [fillAndScroll, phoneDay, measureScrollbar],
   );
 
   // Re-measure on any width change (viewport resize, breakpoint crossing, the
@@ -1886,7 +1893,7 @@ export function WeekGrid({
         // the scrollbar toggles; the all-day band above matches its columns to
         // ours by measuring our real scrollbar width (see measureScrollbar).
         fillAndScroll ? "md:flex-1 md:min-h-0 md:items-start md:overflow-y-auto md:overflow-x-hidden md:[scrollbar-gutter:stable]" : ""
-      }`}
+      } ${phoneDay ? PHONE_DAY_CLASS : ""}`}
     >
       {/* Hour axis */}
       <div className="sticky left-0 z-[5] flex flex-col w-14 shrink-0 border-r border-border bg-card text-[11px] text-muted-foreground">

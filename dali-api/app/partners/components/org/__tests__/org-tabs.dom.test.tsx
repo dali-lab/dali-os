@@ -62,16 +62,19 @@ describe("ContactsTab", () => {
     for (const label of ["Add existing contact", "Invite member", "Move", "Remove"]) expect(button(label)).toBeUndefined();
   });
 
-  it("opens the invite form and the add-contact form on demand", async () => {
-    await mount(createElement(ContactsTab, contactsProps()));
-    expect(intents()).not.toContain("invite");
-    expect(intents()).not.toContain("member-add");
+  it("invites and adds a contact in a dialog, over the member list", async () => {
+    const page = await mount(createElement(ContactsTab, contactsProps()));
+    const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
+    expect(dialog()).toBeNull();
     press(button("Invite member")!);
-    expect(intents()).toContain("invite");
+    expect(dialog()!.querySelector<HTMLInputElement>("input[name=intent]")!.value).toBe("invite");
+    expect([...dialog()!.querySelectorAll<HTMLInputElement>("input:not([type=hidden])")].map((f) => [f.name, f.required])).toEqual([["email", true], ["displayRole", false]]);
+    expect(page.querySelector("form input[name=email]")).toBeNull();
+    press(button("Cancel")!);
+    expect(dialog()).toBeNull();
     press(button("Add existing contact")!);
-    expect(intents()).toContain("member-add");
-    press(button("Invite member")!);
-    expect(intents()).not.toContain("invite");
+    expect(dialog()!.querySelector<HTMLInputElement>("input[name=intent]")!.value).toBe("member-add");
+    expect(button("Add")!.disabled).toBe(true);
   });
 
   it("opens the move form for one member at a time", async () => {

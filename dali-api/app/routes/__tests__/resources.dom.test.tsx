@@ -27,7 +27,11 @@ async function mount(data: { cards: unknown[]; domains: unknown[] }) {
   const { container } = renderDom(<RouterProvider router={router} />);
   return { container, router };
 }
-const titles = (el: Element) => [...el.querySelectorAll("li")].map((li) => li.textContent);
+const titles = (el: Element) => [...el.querySelectorAll("li")].map((li) => {
+    const read = li.cloneNode(true) as HTMLElement;
+    read.querySelectorAll("[aria-hidden]").forEach((art) => art.remove());
+    return read.textContent;
+  });
 
 beforeEach(() => vi.useRealTimers());
 

@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { SectionHeading } from "~/components/SectionHeading";
 import { formatDay, formatDateShort } from "~/lib/display";
 import { Fragment, useState, type ReactNode } from "react";
@@ -266,7 +267,7 @@ function ForCore({
         <div className="min-w-0">
           <div className="text-sm font-medium text-foreground">Payroll chart string</div>
           {current && <div className="break-all font-mono text-sm text-foreground">{current.normalized}</div>}
-          <div className="text-xs text-muted-foreground">{detail || "None"}</div>
+          <div className="text-xs text-muted-foreground">{detail || EMPTY_VALUE}</div>
         </div>
         <Button variant="secondary" size="sm" onClick={onManage}>
           Manage
@@ -354,7 +355,7 @@ function Facts({ facts }: { facts: Fact[] }) {
       {facts.map((f) => (
         <Fragment key={f.label}>
           <dt className="text-muted-foreground">{f.label}</dt>
-          <dd className="min-w-0 break-words text-foreground">{f.value || "None"}</dd>
+          <dd className="min-w-0 break-words text-foreground">{f.value || EMPTY_VALUE}</dd>
         </Fragment>
       ))}
     </dl>

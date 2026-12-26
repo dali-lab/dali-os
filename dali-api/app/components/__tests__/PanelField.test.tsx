@@ -30,10 +30,9 @@ describe("PanelFieldValue", () => {
 });
 
 describe("PanelFact", () => {
-  it("is plain text with no arrow, and says None when empty", () => {
+  it("is plain text with no arrow, and a dash when empty", () => {
     expect(renderToStaticMarkup(<PanelFact>2 of 6 tasks done</PanelFact>)).toContain("2 of 6 tasks done");
-    expect(renderToStaticMarkup(<PanelFact />)).toContain("None");
-    expect(renderToStaticMarkup(<PanelFact empty="No tasks yet" />)).toContain("No tasks yet");
+    expect(renderToStaticMarkup(<PanelFact />)).toContain("—");
     expect(renderToStaticMarkup(<PanelFact>x</PanelFact>)).not.toMatch(/button|svg/);
   });
 });

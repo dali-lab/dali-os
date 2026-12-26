@@ -162,7 +162,7 @@ describe("WhiteboardImpl page bar", () => {
     await mount();
     await act(async () => actions().querySelector<HTMLElement>("[aria-label='Full screen']")!.click());
     expect(actions().querySelector("[aria-label='Exit full screen']")).not.toBeNull();
-    expect(container.querySelector("[data-testid=canvas] [aria-label='Exit full screen']")).not.toBeNull();
+    expect([...container.querySelectorAll("[data-testid=canvas] button")].map((b) => b.textContent)).toContain("Exit full screen");
     expect(container.querySelector(".dali-whiteboard")!.className).toContain("fixed");
   });
 });

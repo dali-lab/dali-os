@@ -6,6 +6,7 @@ import { Globe, Lock, Users } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { Avatar } from "~/components/ui/Avatar";
 import { buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { AUDIENCE_PERMISSION_LABEL, type Audience } from "~/drive/lib/page-audience";
 
@@ -70,7 +71,7 @@ function Glyph({ audience }: { audience: Audience }) {
         </>
       );
     case "group":
-      return <span className="max-w-[7rem] truncate text-xs font-medium">{audience.label}</span>;
+      return <Pill><span className="max-w-[7rem] truncate">{audience.label}</span></Pill>;
     case "project":
       return (
         <>
@@ -98,7 +99,6 @@ export function AudienceSignal({
 }) {
   const className = cn(
     "inline-flex shrink-0 items-center gap-1 rounded-full text-muted-foreground",
-    audience.kind === "group" && "border border-border bg-muted/60 px-2 py-0.5",
     onOpenShare && "hover:text-foreground transition-colors",
   );
   const ariaLabel = `Who can see this: ${audience.label}`;

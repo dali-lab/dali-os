@@ -70,3 +70,13 @@ it("deletes only after asking", async () => {
   await act(async () => getButton(document.querySelector("[role=dialog]")!, "Delete").click());
   expect(action).toHaveBeenCalledWith({ intent: "delete" });
 });
+
+it("picks the banner's color from one switch", async () => {
+  await mount(banner);
+  const colors = [...document.querySelectorAll<HTMLElement>('[role=radiogroup][aria-label="Color"] [role=radio]')];
+  expect(colors.length).toBeGreaterThan(1);
+  expect(colors.filter((c) => c.getAttribute("aria-checked") === "true")).toHaveLength(1);
+  const other = colors.find((c) => c.getAttribute("aria-checked") !== "true")!;
+  await act(async () => other.click());
+  expect(other.getAttribute("aria-checked")).toBe("true");
+});

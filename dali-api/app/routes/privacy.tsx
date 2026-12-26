@@ -10,7 +10,7 @@ import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { useOsShellRoot } from "~/lib/os-shell";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Privacy Policy · DALI OS" },
+  { title: "Privacy policy · DALI OS" },
 ];
 
 const LAST_UPDATED = "December 14, 2026";
@@ -19,7 +19,7 @@ export default function PrivacyPolicy() {
   useOsShellRoot(true);
   return (
     <main className="os-shell min-h-screen bg-background mx-auto max-w-reading px-6 py-12 text-foreground">
-      <h1 className="font-heading text-3xl font-bold">Privacy Policy</h1>
+      <h1 className="font-heading text-3xl font-bold">Privacy policy</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         Last updated: {LAST_UPDATED}
       </p>

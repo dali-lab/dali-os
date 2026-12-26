@@ -19,7 +19,7 @@ Each hub is a page you read like any document. You can edit it if you are Core, 
 
 - A new hub starts as a draft. Select **Publish** to let all members see it.
 - Once a hub is published, your changes save as you type and show to members as you edit.
-- Select **Preview** to see the page as members see it, and **Back to editing** to return.
+- Select **Preview** to see the page as members see it, and **Keep editing** to return.
 - To remove the whole hub, open the page menu (⋯) and select **Delete hub**.
 - To reuse a block from a document or another hub, open its handle menu, select **Copy**, then paste it where you want it in this hub.
 

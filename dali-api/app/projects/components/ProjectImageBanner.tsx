@@ -7,6 +7,7 @@ import {
   MAX_UPLOAD_LABEL,
   fileMatchesAccept,
 } from "~/lib/file-validation";
+import { InitialCover } from "~/components/cover/InitialCover";
 import { CoverThumb } from "~/components/cover/CoverThumb";
 import { PhotoCropModal } from "~/components/PhotoCropModal";
 import { useDialog } from "~/components/ui/dialog";
@@ -188,7 +189,6 @@ export function ProjectImageBanner({
   }
 
   const busy = uploading || fetcher.state !== "idle";
-  const initial = projectName.trim().charAt(0).toUpperCase() || "?";
 
   const clickable = canEdit && !busy;
 
@@ -211,12 +211,7 @@ export function ProjectImageBanner({
           ) : fallbackCover ? (
             <CoverThumb url={fallbackCover} className="h-full w-full" />
           ) : (
-            // Default banner: deterministic gradient + project initial.
-            <div className="w-full h-full bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center">
-              <span className="font-bold text-3xl text-os-accent-ink/70">
-                {initial}
-              </span>
-            </div>
+            <InitialCover name={projectName} />
           )}
 
           {busy && (

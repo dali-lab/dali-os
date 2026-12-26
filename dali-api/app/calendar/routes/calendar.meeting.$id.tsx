@@ -1,3 +1,4 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
@@ -941,7 +942,7 @@ export default function CalendarMeetingPage() {
                 {notebook.title}
               </Link>
             ) : (
-              <span className="text-muted-foreground">None</span>
+              EMPTY_VALUE
             )}
             {d.canAddNote && (
               <>

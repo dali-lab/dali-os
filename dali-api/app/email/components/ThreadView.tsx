@@ -3,7 +3,8 @@ import { Z } from "~/components/ui/z";
 import { useFetcher } from "react-router";
 import { Archive, ChevronDown, Lock, MailOpen, Paperclip, Reply, Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { MentionTextInput } from "~/components/MentionTextInput";
@@ -140,8 +141,6 @@ export function ThreadView({
                             {att.size > 0 && <span className="shrink-0 text-os-muted">{formatBytes(att.size)}</span>}
                           </>
                         );
-                        const chipClass =
-                          "inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground";
                         // A part whose bytes came inline (no attachmentId) can't be
                         // fetched from Gmail, so it stays a plain, non-clickable chip.
                         return att.attachmentId ? (
@@ -149,14 +148,14 @@ export function ThreadView({
                             key={`${att.attachmentId}-${index}`}
                             href={`/api/email/attachment?account=${encodeURIComponent(accountId)}&thread=${encodeURIComponent(threadId)}&message=${encodeURIComponent(m.id)}&index=${index}`}
                             download={att.filename}
-                            className={cn(chipClass, "hover:bg-os-container-hi")}
+                            className={buttonClasses("secondary", "sm", "max-w-full")}
                           >
                             {chip}
                           </a>
                         ) : (
-                          <span key={`${att.filename}-${index}`} className={chipClass}>
+                          <Pill key={`${att.filename}-${index}`} className="max-w-full">
                             {chip}
-                          </span>
+                          </Pill>
                         );
                       })}
                     </div>

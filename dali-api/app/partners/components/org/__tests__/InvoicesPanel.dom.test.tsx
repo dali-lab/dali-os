@@ -97,3 +97,30 @@ describe("InvoicesPanel status change", () => {
     expect(container.textContent).toContain("Unpaid");
   });
 });
+
+describe("InvoicesPanel add invoice", () => {
+  it("adds an invoice in a dialog with every field, and shows what the server refuses there", async () => {
+    const seen: Record<string, unknown>[] = [];
+    await mount(true, async ({ request }) => {
+      seen.push(Object.fromEntries(await request.formData()));
+      return { error: "Enter a valid invoice amount." };
+    });
+    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Add invoice")!.click());
+    const dialog = document.querySelector<HTMLElement>("[role=dialog]")!;
+    const amount = dialog.querySelector<HTMLInputElement>("input[name=amount]")!;
+    expect(amount.required).toBe(true);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(amount, "12.50");
+      amount.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => [...dialog.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save invoice")!.click());
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(seen).toEqual([{ intent: "invoice-save", amount: "12.50", reference: "", issuedAt: "", dueAt: "", note: "" }]);
+    expect(dialog.textContent).toContain("Enter a valid invoice amount.");
+  });
+
+  it("offers nothing to a reader", async () => {
+    await mount(false, async () => ({ ok: true }));
+    expect(container.textContent).not.toContain("Add invoice");
+  });
+});

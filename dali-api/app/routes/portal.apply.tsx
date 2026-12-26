@@ -656,48 +656,15 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
             const isClosed = !!d.closed;
             const closeLabel = d.closeDate ? formatShortDate(d.closeDate) : null;
             const showSecondaryDate = !!closeLabel && d.closeDate !== cycleCloseDate;
-            const pillClasses = `px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-              isSelected
-                ? `${color.bg} ${color.pillText} border-transparent`
-                : isClosed
-                  ? "bg-muted text-muted-foreground border-border cursor-not-allowed opacity-70"
-                  : "bg-card text-foreground border-border hover:border-os-accent-ink"
-            }`;
-            const label = (
-              <span className="flex items-center gap-1.5">
-                {d.name}
-                {showSecondaryDate && (
-                  <span className={isSelected ? "text-xs opacity-80" : "text-xs text-muted-foreground"}>
-                    · closes {closeLabel}
-                  </span>
-                )}
-              </span>
-            );
-            if (isSelected && lastSelectedLocked) {
-              return (
-                <Tooltip key={d.id} content="Add another domain before removing this one.">
-                  <button type="button" aria-disabled="true" className={`${pillClasses} cursor-default`}>
-                    {label}
-                  </button>
-                </Tooltip>
-              );
-            }
-            if (isClosed) {
-              return (
-                <Tooltip
-                  key={d.id}
-                  content={`Closed ${closeLabel}.${isSelected ? " In review." : ""}`}
-                >
-                  <button type="button" aria-disabled="true" aria-pressed={isSelected} className={`${pillClasses} cursor-default`}>
-                    {label}
-                  </button>
-                </Tooltip>
-              );
-            }
+            const why = isClosed
+              ? `Closed ${closeLabel}.${isSelected ? " In review." : ""}`
+              : isSelected && lastSelectedLocked && "Add another domain before removing this one.";
             return (
-              <button key={d.id} type="button" aria-pressed={isSelected} onClick={() => toggleDomain(d.id)} className={pillClasses}>
-                {label}
-              </button>
+              <ToggleChip key={d.id} on={isSelected} disabledReason={why} onToggle={() => toggleDomain(d.id)}>
+                <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", color.bg)} />
+                {d.name}
+                {showSecondaryDate && <span className="text-xs">· closes {closeLabel}</span>}
+              </ToggleChip>
             );
           })}
         </div>
@@ -906,13 +873,14 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
               </SubmitCheckCard>
             )}
             <FormPagerNav pager={pager} noun="Page" />
+            <div className="flex justify-center">
+              <BackToTopButton />
+            </div>
           </div>
         </div>
 
         <SectionNavDesktop sections={sections} activeSection={activeSection} onJump={jumpToSection} />
       </div>
-
-      <BackToTopButton />
 
       <ApplyReviewModal
         open={showReviewModal}

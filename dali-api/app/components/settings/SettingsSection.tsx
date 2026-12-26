@@ -2,8 +2,6 @@ import { useOsChrome } from "~/components/os-chrome";
 import type { ReactNode } from "react";
 import { cn } from "~/lib/cn";
 
-// A settings group: title and explanation in a left column on desktop, the
-// controls on a surface beside it.
 export function SettingsSection({
   id,
   title,
@@ -22,14 +20,16 @@ export function SettingsSection({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="grid scroll-mt-6 gap-4 border-t border-border pt-8 first:border-t-0 first:pt-0 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10"
+      className="flex scroll-mt-6 flex-col gap-4 border-t border-border pt-8 first:border-t-0 first:pt-0"
     >
-      <div className="flex flex-col gap-1">
-        <h2 id={`${id}-title`} className={sectionTitle}>
-          {title}
-        </h2>
-        <p className="text-sm text-muted-foreground">{description}</p>
-        {action && <div className="mt-3">{action}</div>}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-[260px] flex-col gap-1">
+          <h2 id={`${id}-title`} className={sectionTitle}>
+            {title}
+          </h2>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+        {action}
       </div>
       <div className="min-w-0">{children}</div>
     </section>

@@ -33,7 +33,7 @@ it("writes the day it was given, whatever the time zone, for someone who can onl
   const text = mount(false).textContent!;
   expect(text).toContain("Call back, due Mar 4, 2020");
   expect(text).toContain("May 6, 2020");
-  expect(text).toContain("None yet");
+  expect(text).toContain("—");
 });
 
 it("shows the value itself as the control, and saves a pick", async () => {

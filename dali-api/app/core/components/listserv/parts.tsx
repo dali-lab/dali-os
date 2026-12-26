@@ -73,6 +73,7 @@ export function SubmissionList({
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-semibold text-foreground">{s.subject}</span>
+                  <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status)}</Pill>
                   {s.submitter.id === viewerId && <Pill>Yours</Pill>}
                 </span>
                 <span className="mt-0.5 flex items-center gap-3 truncate text-sm text-muted-foreground">
@@ -102,7 +103,6 @@ export function SubmissionList({
                   {formatDay(s.sentOn)} · {daysAgo(s.sentOn, today)}
                 </span>
               )}
-              <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status)}</Pill>
               <ChevronRight className="size-icon shrink-0 text-os-muted" />
             </button>
           </li>

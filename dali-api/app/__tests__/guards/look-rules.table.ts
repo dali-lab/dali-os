@@ -124,6 +124,12 @@ export const RULES = {
     breaks: ["<Button pending={busy}><span>{busy && <Spinner />}</span> Save</Button>"],
     allows: ["<Button pending={busy}><Plus /> Save</Button>"],
   },
+  "an empty value in words": {
+    use: "EMPTY_VALUE, the dash every facts list shows where there is nothing.",
+    find: each((e) => /^(dd|PanelFact|PanelFieldValue)$/.test(e.name) && words(e).some((t) => /^(None|None yet|Not set|Not given|Not provided|Not scored|N\/A)$/.test(t))),
+    breaks: ['<dd>{name || "Not set"}</dd>', '<dd><span className="text-os-muted">None</span></dd>', "<PanelFact>None yet</PanelFact>"],
+    allows: ["<dd>{name || EMPTY_VALUE}</dd>", '<dd>{name}</dd>', "<p>None</p>"],
+  },
   "blocks inside a button": {
     use: "ROW_CLASS on a linked row, or spans. A button centers one line.",
     find: each((e) => (e.name === "Button" || /buttonClasses\(/.test(e.attr("className") ?? "")) && within(e).some((c) => /^(div|p|h[1-6]|ul|li|section)$/.test(c.name))),

@@ -1,7 +1,5 @@
-import { useState, useEffect } from "react";
 import { Check, ChevronUp } from "lucide-react";
-import { cn } from "~/lib/cn";
-import { Z } from "~/components/ui/z";
+import { Button } from "~/components/ui/Button";
 
 import type { Section } from "~/hiring/lib/apply-sections";
 
@@ -22,29 +20,26 @@ export function SectionNavMobile({
         const isComplete = s.requiredCount > 0 && s.answeredRequiredCount === s.requiredCount;
         const dotColor = s.color?.bg ?? "bg-os-accent";
         return (
-          <button
+          <Button
             key={s.id}
-            type="button"
+            variant={isActive ? "secondary" : "ghost"}
+            size="sm"
             onClick={() => onJump(s.id)}
             aria-current={isActive ? "location" : undefined}
-            className={`shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-              isActive
-                ? "bg-os-accent text-os-on-accent border-os-accent-ink"
-                : "bg-card text-foreground border-border hover:border-os-accent-ink"
-            }`}
+            className="shrink-0"
           >
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
             <span>{s.label}</span>
             {s.requiredCount > 0 && (
               isComplete ? (
-                <Check className={cn("size-icon-sm", !isActive && "text-os-green")} aria-label="Finished" />
+                <Check className="size-icon-sm text-os-green" aria-label="Finished" />
               ) : (
-                <span className={isActive ? "opacity-80" : "text-muted-foreground"}>
+                <span className="font-normal tabular-nums text-muted-foreground">
                   {s.answeredRequiredCount}/{s.requiredCount}
                 </span>
               )
             )}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -102,28 +97,12 @@ export function SectionNavDesktop({
   );
 }
 
+/** Ends the form, so the way back up never covers an answer. */
 export function BackToTopButton() {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    function onScroll() {
-      setVisible(window.scrollY > 600);
-    }
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  if (!visible) return null;
-
   return (
-    <button
-      type="button"
-      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-      aria-label="Back to top"
-      className={cn("fixed bottom-6 right-6 flex h-11 w-11 items-center justify-center rounded-full bg-os-accent text-os-on-accent shadow-lg transition hover:bg-os-accent-hover", Z.chrome)}
-    >
-      <ChevronUp className="size-icon-lg" aria-hidden />
-    </button>
+    <Button variant="ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+      <ChevronUp className="size-icon" aria-hidden />
+      Back to top
+    </Button>
   );
 }

@@ -309,7 +309,7 @@ describe("TaskPanel autosave", () => {
     expect(byLabel("Write a comment")).toBeNull();
     await click(taskMenu());
     expect(menuItem("Delete task")).toBeUndefined();
-    expect(byLabel("Assignees")!.textContent).toBe("None");
+    expect(byLabel("Assignees")!.textContent).toBe("—");
   });
 
   it("deletes the task from its menu, once asked", async () => {
