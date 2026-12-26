@@ -425,6 +425,9 @@ export function shouldOfferZoneChange(
   return dismissed === null || !zonesKeepSameTime(detected, dismissed, from);
 }
 
+/** The zone this browser is in. Only for what renders after a click, since a server would answer with its own. */
+export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** "Eastern time", for a sentence. */
 export function zoneName(timezone: string): string {
   const generic = new Intl.DateTimeFormat("en-US", { timeZone: timezone, timeZoneName: "longGeneric" })
