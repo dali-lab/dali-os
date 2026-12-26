@@ -26,7 +26,6 @@ import {
   setMilestoneCheck,
 } from "../timeline/actions";
 import { planEmptyBody, useCarryoverPreview } from "../timeline/carryover-preview";
-import { useCreateRequest } from "../timeline/planning";
 import { isWeekZoom } from "../timeline/layout";
 import { applyWeekToBoardParams } from "../timeline/params";
 import { useTimelineParams } from "../timeline/TimelineControls";
@@ -59,7 +58,6 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
 } {
   const { timeline, projectId, options, tasks } = useProgress();
   const enabled = useEpicManagement();
-  const [request, clearRequest] = useCreateRequest(projectId);
   const [bringOver, setBringOver] = useState(false);
   const [reloadPreview, setReloadPreview] = useState(0);
   const preview = useCarryoverPreview(projectId, enabled && bringOverHere, reloadPreview);
@@ -73,7 +71,7 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
   const fail = (fallback: string) => (e: unknown) => toast.error(e instanceof Error ? e.message : fallback);
   const run = (work: Promise<void>, fallback: string) =>
     work.then(() => revalidator.revalidate()).catch(fail(fallback));
-  const create = async (work: Promise<void>, fallback: string) => {
+  const create = async (work: Promise<unknown>, fallback: string) => {
     try {
       await work;
       await revalidator.revalidate();
@@ -90,8 +88,6 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
     tasks,
     emptyTitle: zoom === "term" ? "No epics this term" : "No epics yet",
     emptyBody: planEmptyBody(preview),
-    request,
-    onRequestHandled: clearRequest,
     onCreateEpic: (title) => create(createEpic(projectId, title), "The epic could not be added."),
     onCreateStory: (epicId, title) => create(createStory(epicId, title), "The story could not be added."),
     onRename: (kind, id, title) => run(renameItem(kind, id, title), "That name could not be saved."),

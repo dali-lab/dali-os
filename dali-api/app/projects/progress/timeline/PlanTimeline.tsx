@@ -42,8 +42,6 @@ import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 import { movedOrder, type PlanKind } from "./actions";
 import { NameField } from "./NameField";
-import { NewStoryRow } from "./NewStoryRow";
-import { storyTargetEpic } from "./planning";
 import {
   PlanRowMenuItems,
   deleteCounts,
@@ -59,8 +57,6 @@ export type TimelinePlanning = {
   tasks: PlanTaskRef[];
   emptyTitle: string;
   emptyBody: string;
-  request: { kind: "epic" | "story"; nonce: number } | null;
-  onRequestHandled: () => void;
   onCreateEpic: (title: string) => Promise<boolean>;
   onCreateStory: (epicId: string, title: string) => Promise<boolean>;
   onRename: (kind: PlanKind, id: string, title: string) => void;
@@ -75,7 +71,10 @@ export type TimelinePlanning = {
 
 export const NEW_EPIC_HINT = "Press Enter to add it. It starts this sprint and runs for two sprints.";
 
-type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string } | { type: "pick-story" } | { type: "group"; label: string };
+const INLINE_ADD =
+  "flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]";
+
+type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string } | { type: "group"; label: string };
 
 export type TimelineOverrun = {
   weeksOver: number;
@@ -173,7 +172,6 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const planEdit = !!plan && editable && audience === "team";
   const [addingEpic, setAddingEpic] = useState(false);
   const [addingStory, setAddingStory] = useState<string | null>(null);
-  const [pickingStory, setPickingStory] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [focusNonce, setFocusNonce] = useState(0);
 
@@ -211,14 +209,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
   }, [columnsKey, scrolls, gridPx, columns, todayFrac]);
 
   const firstUnscheduled = props.groupUnscheduled ? rows.findIndex(isUnscheduled) : -1;
-  const rowLines: Line[] = rows.flatMap((r, i): Line[] => [
+  const lines: Line[] = rows.flatMap((r, i): Line[] => [
     ...(i === firstUnscheduled ? [{ type: "group" as const, label: "Not scheduled" }] : []),
     { type: "row", row: r, epic: null },
     ...(isOpen(r.id) ? r.children.map((c): Line => ({ type: "row", row: c, epic: r })) : []),
-    ...(planEdit && addingStory === r.id ? [{ type: "add-story" as const, epicId: r.id }] : []),
+    ...(planEdit && (addingStory === r.id || (isOpen(r.id) && r.children.length > 0)) ? [{ type: "add-story" as const, epicId: r.id }] : []),
   ]);
-
-  const lines: Line[] = planEdit && pickingStory ? [{ type: "pick-story" }, ...rowLines] : rowLines;
 
   const blockersFor = (id: string): DependencyNode[] => {
     const node = props.dependencies?.get(id);
@@ -254,15 +250,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
   }
 
   function startStory(epicId: string) {
-    setPickingStory(false);
     openEpic(epicId);
     setAddingStory(epicId);
-    setFocusNonce((n) => n + 1);
-  }
-
-  function startStoryPicker() {
-    setAddingStory(null);
-    setPickingStory(true);
     setFocusNonce((n) => n + 1);
   }
 
@@ -270,23 +259,6 @@ export function PlanTimeline(props: PlanTimelineProps) {
     setAddingEpic(true);
     setFocusNonce((n) => n + 1);
   }
-
-  const answerRequest = useRef<(kind: "epic" | "story") => void>(() => {});
-  answerRequest.current = (kind) => {
-    plan?.onRequestHandled();
-    if (!planEdit) return;
-    if (kind === "story" && rows.length > 0) {
-      const target = storyTargetEpic(selected, rows, plan?.tasks ?? []);
-      if (target) startStory(target);
-      else startStoryPicker();
-    } else startEpic();
-  };
-  const requestNonce = plan?.request?.nonce;
-  const requestKind = plan?.request?.kind;
-  useEffect(() => {
-    if (requestNonce === undefined || !requestKind) return;
-    answerRequest.current(requestKind);
-  }, [requestNonce, requestKind]);
 
   function menuFor(row: TimelineRow, epic: TimelineRow | null): ReactNode {
     if (!plan) return null;
@@ -430,31 +402,22 @@ export function PlanTimeline(props: PlanTimelineProps) {
             <div key="group-unscheduled" data-group="unscheduled" style={{ height: GROUP_H }} className="flex items-end border-t border-border pb-1 text-xs font-medium text-muted-foreground">
               {line.label}
             </div>
-          ) : line.type === "pick-story" ? (
-            <div key="pick-story" data-pick-story style={{ height: STORY_ROW_H }} className="flex items-center gap-1 pl-5 pr-1">
-              <NewStoryRow
-                key={`pick-${focusNonce}`}
-                epics={rows.map((r) => ({ id: r.id, title: r.title }))}
-                onCreate={async (epicId, title) => {
-                  const ok = await plan!.onCreateStory(epicId, title);
-                  if (ok) {
-                    openEpic(epicId);
-                    setPickingStory(false);
-                  }
-                  return ok;
-                }}
-                onClose={() => setPickingStory(false)}
-              />
-            </div>
           ) : line.type === "add-story" ? (
             <div key={`add-${line.epicId}`} data-add-story={line.epicId} style={{ height: STORY_ROW_H }} className="flex items-center border-t border-border pl-5 pr-1">
-              <NameField
-                key={`story-${focusNonce}`}
-                label="New story"
-                placeholder="Story name"
-                onSubmit={(title) => plan!.onCreateStory(line.epicId, title)}
-                onClose={() => setAddingStory(null)}
-              />
+              {addingStory === line.epicId ? (
+                <NameField
+                  key={`story-${focusNonce}`}
+                  label="New story"
+                  placeholder="Story name"
+                  onSubmit={(title) => plan!.onCreateStory(line.epicId, title)}
+                  onClose={() => setAddingStory(null)}
+                />
+              ) : (
+                <button type="button" onClick={() => startStory(line.epicId)} className={INLINE_ADD}>
+                  <Plus className="size-icon-sm" aria-hidden />
+                  Add story
+                </button>
+              )}
             </div>
           ) : (
             <LabelCell
@@ -489,7 +452,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               <button
                 type="button"
                 onClick={startEpic}
-                className="flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
+                className={INLINE_ADD}
               >
                 <Plus className="size-icon-sm" aria-hidden />
                 New epic
@@ -557,9 +520,6 @@ export function PlanTimeline(props: PlanTimelineProps) {
           {lines.map((line) => {
             if (line.type === "group") {
               return <div key="group-unscheduled" style={{ height: GROUP_H }} className="relative border-t border-border" />;
-            }
-            if (line.type === "pick-story") {
-              return <div key="pick-story" style={{ height: STORY_ROW_H }} className="relative" />;
             }
             if (line.type === "add-story") {
               return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border" />;

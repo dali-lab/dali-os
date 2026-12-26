@@ -9,6 +9,7 @@ import { ProgressToolbar } from "./ProgressToolbar";
 import { ProgressSidePanel } from "./ProgressSidePanel";
 import { TaskOrderProvider } from "./task-order";
 import { NewTaskProvider } from "./new-task";
+import { NewPlanDialog } from "./new-task/NewPlanDialog";
 import { NewTaskDialog } from "./new-task/NewTaskDialog";
 import { useDependencyIndex } from "./dependencies";
 import { useAttention } from "./attention";
@@ -68,6 +69,7 @@ function ProgressBody() {
         </div>
         <ProgressSidePanel />
         {outreach ? <AddAlumHost /> : <NewTaskDialog />}
+        <NewPlanDialog />
       </div>
     </div>
   );

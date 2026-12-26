@@ -7,7 +7,7 @@ import { useEpicManagement, useProgress } from "./context";
 import { useProgressView } from "./hooks";
 import { newMenuOrder, type NewMenuItem } from "./toolbar-options";
 import { useNewTask } from "./new-task";
-import { isPlanShortcut, requestCreate } from "./timeline/planning";
+import { isPlanShortcut } from "./timeline/planning";
 
 const MENU_ITEMS: Record<NewMenuItem, { label: string; shortcut?: string }> = {
   task: { label: "Task", shortcut: "C" },
@@ -17,15 +17,15 @@ const MENU_ITEMS: Record<NewMenuItem, { label: string; shortcut?: string }> = {
 
 /** The board's main action: in the page's tab row when it has one, else where it is placed. */
 export function NewTaskButton() {
-  const { canEdit, boardKind, projectId } = useProgress();
+  const { canEdit, boardKind, options } = useProgress();
   const newTask = useNewTask();
   const outreach = useOutreachOptional();
   const planning = useEpicManagement();
   const scoped = usePageRowScoped();
-  const { side, setSide } = useProgressView();
+  const { side } = useProgressView();
   const create = (kind: "epic" | "story") => {
-    if (side !== "plan") setSide("plan");
-    requestCreate(kind, projectId);
+    const noEpics = options.epics.every((e) => e.archived);
+    newTask.openPlan(noEpics ? "epic" : kind);
   };
   const createRef = useRef(create);
   createRef.current = create;

@@ -10,11 +10,12 @@ Epics and stories are how a project team plans the term on the **Progress** tab.
 
 ## Add an epic or a story
 
-- Open the arrow next to **New task** and pick **Epic** or **Story**. On Plan the menu lists Epic, Story, Task, and on Tasks it lists Task, Story, Epic. Picking Epic or Story from Tasks opens Plan in the layout you used last and adds the row there. You can also press **Shift+E** for an epic or **Shift+S** for a story while the Progress tab is open. **C** still adds a task.
-- A new story goes under the epic you have open, or the epic of the story or task you have open. With nothing open, pick its epic next to the name. The epic menu has a search box, so you can type to find one. In the Outline, new epics and stories are added right there.
-- A new story's empty description suggests "As a …, I want … so that …" to get you started, and you are its owner if you are on the project team.
-- On the **Timeline**, select **New epic** at the bottom, type a name and press **Enter**. A new epic starts this sprint and runs for two sprints, and you are its owner if you are on the project team. Open it to change its sprints.
-- To add a story, hover an epic's row and select **+**, or pick **Add story** from the epic's **…** menu. Type a name and press **Enter**.
+There are two ways: the dialog, for filling in details as you go, and the rows on Plan, for adding several names quickly.
+
+- For the dialog, open the arrow next to **New task** and pick **Epic** or **Story**, or press **Shift+E** for an epic or **Shift+S** for a story while the Progress tab is open. **C** still adds a task. Type a name, add a description or outcome and sprints if you want, then select **Create**. Turn on **Create more** to keep the dialog open for the next one. After you create one, **Open** in the message takes you to it.
+- A new story's epic is filled in when you have an epic, story or task open, or when the project has one epic. Otherwise select **Pick an epic**. The epic menu has a search box. If the project has no epics yet, picking Story starts an epic instead.
+- On Plan, both the Timeline and the Outline have rows for this: select **Add story** under the last story of an open epic, or **New epic** under all the epics. Type a name and press **Enter**. The field stays open so you can type the next one, and **Esc** closes it. On the Timeline you can also hover an epic's row and select **+**, or pick **Add story** from its **…** menu, which is how you add the first story to an epic.
+- A new epic starts this sprint and runs for two sprints unless you pick other sprints. A new story has no sprints until you set them. You are the owner of what you add if you are on the project team.
 
 When a term has no epics yet, the Timeline shows **New epic** and **Bring over unfinished epics**.
 

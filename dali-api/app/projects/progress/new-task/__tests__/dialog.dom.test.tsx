@@ -5,7 +5,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boardData, byLabel, click, cleanup, defaultOptions, flush, mockFetch, pick, q, render, task, type, type FetchCall } from "../../__tests__/harness";
 import { NEW_TASK_ANYWHERE_EVENT, requestNewTask } from "../events";
-import { CREATE_MORE_KEY } from "../NewTaskDialog";
+import { createMoreKey } from "../CreateDialog";
 import { NewTaskAnywhere, hrefForChoice, pickerOptions } from "../NewTaskAnywhere";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -195,7 +195,7 @@ describe("New task dialog", () => {
     await openDialog();
     const toggle = q<HTMLInputElement>("[role=dialog] input[role=switch]")!;
     await click(toggle);
-    expect(window.localStorage.getItem(CREATE_MORE_KEY)).toBe("1");
+    expect(window.localStorage.getItem(createMoreKey("task"))).toBe("1");
     await pick(byLabel("Status"), "In progress");
     await type(title(), "One");
     await press(title(), { key: "Enter" });
@@ -207,7 +207,7 @@ describe("New task dialog", () => {
   });
 
   it("remembers Create more tasks for the next time", async () => {
-    window.localStorage.setItem(CREATE_MORE_KEY, "1");
+    window.localStorage.setItem(createMoreKey("task"), "1");
     await render({});
     await openDialog();
     expect(q<HTMLInputElement>("[role=dialog] input[role=switch]")!.checked).toBe(true);

@@ -63,15 +63,18 @@ test.describe('Epic and story management (flag on)', () => {
 
     await page.getByRole('button', { name: 'More to create' }).click();
     await page.getByRole('menuitem', { name: /^Epic/ }).click();
-    const epicName = page.getByRole('textbox', { name: 'New epic' });
+    const dialog = page.getByRole('dialog');
+    const epicName = dialog.getByRole('textbox', { name: 'Epic name' });
     await expect(epicName).toBeFocused();
 
     let created = posted(page, new RegExp(`^/api/projects/${PROJECT_ID}/epics$`));
     await epicName.fill(EPIC_ONE);
-    await epicName.press('Enter');
+    await dialog.getByRole('button', { name: /^Create epic/ }).click();
     expect((await created).ok()).toBe(true);
+    await expect(dialog).toHaveCount(0);
     await expect(labelRow(page, EPIC_ONE)).toBeVisible();
 
+    await page.locator('[data-new-epic]').getByRole('button', { name: 'New epic' }).click();
     const secondName = page.getByRole('textbox', { name: 'New epic' });
     await expect(secondName).toBeFocused();
     created = posted(page, new RegExp(`^/api/projects/${PROJECT_ID}/epics$`));

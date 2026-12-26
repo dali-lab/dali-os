@@ -11,6 +11,12 @@ async function post(url: string, body: unknown): Promise<void> {
   await sendOrThrow(url, "POST", body);
 }
 
+async function postNew(url: string, body: unknown): Promise<string> {
+  return String((await sendOrThrow(url, "POST", body)).id);
+}
+
+type NewDates = { startsAt?: string | null; endsAt?: string | null };
+
 function itemUrl(kind: PlanKind, id: string): string {
   return kind === "epic" ? `/api/epics/${id}` : `/api/stories/${id}`;
 }
@@ -19,12 +25,12 @@ export function rescheduleEpic(id: string, span: Span): Promise<void> {
   return post(`/api/epics/${id}`, epicDatesBody(span));
 }
 
-export function createStory(epicId: string, title: string): Promise<void> {
-  return post(`/api/epics/${epicId}/stories`, { title });
+export function createStory(epicId: string, title: string, fields: NewDates & { notes?: string } = {}): Promise<string> {
+  return postNew(`/api/epics/${epicId}/stories`, { title, ...fields });
 }
 
-export function createEpic(projectId: string, title: string): Promise<void> {
-  return post(`/api/projects/${projectId}/epics`, { title });
+export function createEpic(projectId: string, title: string, fields: NewDates & { description?: string } = {}): Promise<string> {
+  return postNew(`/api/projects/${projectId}/epics`, { title, ...fields });
 }
 
 export function renameItem(kind: PlanKind, id: string, title: string): Promise<void> {
