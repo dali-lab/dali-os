@@ -46,5 +46,5 @@ it("puts interview cards under an upcoming and a past heading", async () => {
 
 it("puts interview days one heading below the domain they are picked for", async () => {
   const groups = [{ date: "Monday, October 5", slots: [] }];
-  expect(await headings(<InterviewSlotPicker groups={groups} selectedSlotId={null} onSelect={() => {}} variant="schedule" />)).toEqual(["H3 Monday, October 5"]);
+  expect(await headings(<InterviewSlotPicker groups={groups} selectedSlotId={null} onSelect={() => {}} />)).toEqual(["H3 Monday, October 5"]);
 });

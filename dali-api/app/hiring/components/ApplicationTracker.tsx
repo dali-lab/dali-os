@@ -274,7 +274,6 @@ export function InvitedToInterviewView({
           <div className="mb-4">
             <InterviewSlotPicker
               groups={grouped}
-              variant="selectable"
               selectedSlotId={selectedSlot}
               onSelect={(s) => setSelectedSlot(s.id)}
             />
@@ -431,7 +430,6 @@ export function InterviewScheduledView({
             <div className="mb-4">
               <InterviewSlotPicker
                 groups={grouped}
-                variant="selectable"
                 selectedSlotId={selectedRescheduleSlotId}
                 onSelect={(s) => setSelectedRescheduleSlotId(s.id)}
               />

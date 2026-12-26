@@ -180,7 +180,7 @@ function itemHtml(r: DigestRow, base: string, now: Date): string {
   const detail = r.body
     ? `<div class="mf-grey" style="font-size:14px;line-height:21px;color:${MEMBER_COLORS.grey};">${escapeHtml(r.body.slice(0, 120))}</div>`
     : "";
-  return `<tr><td style="padding:8px 0;border-top:1px solid ${MEMBER_COLORS.well};"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td valign="top"><div class="mf-fg" style="font-size:15px;line-height:22px;font-weight:700;color:${MEMBER_COLORS.fg};">${title}</div>${detail}</td><td valign="top" align="right" width="72" class="mf-muted" style="width:72px;padding-left:12px;font-size:12px;line-height:22px;color:${MEMBER_COLORS.muted};white-space:nowrap;">${relativeTime(r.createdAt, now)}</td></tr></table></td></tr>`;
+  return `<tr><td class="mf-outline" style="padding:8px 0;border-top:1px solid ${MEMBER_COLORS.well};"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td valign="top"><div class="mf-fg" style="font-size:15px;line-height:22px;font-weight:700;color:${MEMBER_COLORS.fg};">${title}</div>${detail}</td><td valign="top" align="right" width="72" class="mf-muted" style="width:72px;padding-left:12px;font-size:12px;line-height:22px;color:${MEMBER_COLORS.muted};white-space:nowrap;">${relativeTime(r.createdAt, now)}</td></tr></table></td></tr>`;
 }
 
 // Titles and bodies carry user-authored text (task titles, comment snippets, partner names), so they are escaped.
@@ -188,7 +188,7 @@ function sectionsHtml(args: DigestArgs, base: string): string {
   return [...groupByArea(args.rows).entries()]
     .map(([area, rows], i) => {
       const dot = AREA_DOT_COLORS[i % AREA_DOT_COLORS.length];
-      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;border:1px solid ${MEMBER_COLORS.border};border-radius:10px;"><tr><td style="padding:12px 16px;"><div style="margin:0 0 4px;"><span style="color:${dot};font-size:14px;">&#9679;</span>&nbsp;${smallLabel(area, MEMBER_COLORS.muted, "span")}</div><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${rows.map((r) => itemHtml(r, base, args.now)).join("\n")}</table></td></tr></table>`;
+      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" class="mf-outline" style="margin:0 0 16px;border:1px solid ${MEMBER_COLORS.border};border-radius:10px;"><tr><td style="padding:12px 16px;"><div style="margin:0 0 4px;"><span style="color:${dot};font-size:14px;">&#9679;</span>&nbsp;${smallLabel(area, MEMBER_COLORS.muted, "span")}</div><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${rows.map((r) => itemHtml(r, base, args.now)).join("\n")}</table></td></tr></table>`;
     })
     .join("\n");
 }

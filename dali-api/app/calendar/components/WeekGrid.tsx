@@ -1358,7 +1358,7 @@ function tzAbbrev(timezone: string): string {
   }
 }
 
-const PHONE_DAY_CLASS = "max-md:h-[calc(100dvh-20rem)] max-md:min-h-[320px] max-md:items-start max-md:overflow-y-auto";
+const PHONE_DAY_CLASS = "max-md:h-[calc(100dvh-23rem)] max-md:min-h-[320px] max-md:items-start max-md:overflow-y-auto";
 
 export function WeekGrid({
   days,
