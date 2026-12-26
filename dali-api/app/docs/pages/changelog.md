@@ -25,6 +25,8 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_agreement` has a `rescind` action that takes an agreement out of force and tells the people asked to sign (`documentId`, `bindingId`, optional `note`).
 - Events `signing.binding.rescinded` and `partner.contract.withdrawn`.
 - `get_activity` reads one activity in full. For a scavenger hunt that includes every code and the site spots a code can show on. Core only.
+- The `timesheet.extension.connected` event fires the first time a member's JobX extension reads their hours. Only that member sees it.
+- `manage_activity` accepts two more scavenger hunt spots: `timesheet-entry` (logging hours) and `jobx-extension` (connecting the JobX extension).
 
 ### Changed
 

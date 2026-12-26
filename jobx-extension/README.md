@@ -50,6 +50,10 @@ timesheet — nothing reaches payroll until you submit the period in JobX.
 
 `GET /api/timesheets/export` (`dali-api/app/routes/api.timesheets.export.ts`)
 
+The first successful request from the extension also records a
+`timesheet.extension.connected` event for the member, which unlocks the
+`jobx-extension` scavenger hunt code. Opening the popup is enough.
+
 | Param | Meaning |
 |---|---|
 | `hire` | `roleRefId` of a paid role, or `unassigned`. Default: a role with hours. |

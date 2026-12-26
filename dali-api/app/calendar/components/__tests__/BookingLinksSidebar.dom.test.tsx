@@ -6,6 +6,10 @@ import { DEFAULT_LAYER_VISIBILITY } from "~/calendar/lib/layers";
 import type { LoaderData } from "~/calendar/lib/types";
 import { bodyText, mockClipboard, mountPage } from "~/booking/components/__tests__/harness";
 
+vi.mock("~/components/activities/HuntSpot", () => ({
+  HuntSpot: ({ spot }: { spot: string }) => <span data-spot={spot} />,
+}));
+
 const links: NonNullable<LoaderData["bookingLinks"]> = [
   { id: "l1", title: "General meeting", artSalt: null, paused: false, url: "https://os.example.edu/book/ada/chat" },
   { id: "l2", title: "Design office hours", artSalt: null, paused: false, url: "https://os.example.edu/book/ada/oh" },
@@ -104,6 +108,14 @@ describe("CalendarSidebar", () => {
     await mountPage(sidebar(false));
     const headings = [...document.body.querySelectorAll("aside h2")].map((h) => h.textContent);
     expect(headings).toEqual(["Meet with", "Booking links", "My calendars"]);
+  });
+
+  it("puts the timesheet hunt codes in timesheet mode only", async () => {
+    await mountPage(sidebar(false));
+    expect(document.body.querySelector("[data-spot]")).toBeNull();
+    await mountPage(sidebar(true));
+    const spots = [...document.body.querySelectorAll("aside [data-spot]")].map((s) => s.getAttribute("data-spot"));
+    expect(spots).toEqual(["timesheet-entry", "jobx-extension"]);
   });
 
   it("hides it in timesheet mode, like Meet with", async () => {

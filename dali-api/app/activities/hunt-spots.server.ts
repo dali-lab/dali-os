@@ -6,7 +6,7 @@ type TaskCheck = (userId: string, since: Date, targetId?: string) => Promise<boo
 const exists = (n: number) => n > 0;
 
 // Each check reads the records the feature already writes. One-time setup
-// (classes, inboxes) counts even if done before the hunt; repeatable actions
+// (classes, inboxes, the JobX extension) counts even if done before the hunt; repeatable actions
 // must happen during it.
 export const TASK_CHECKS: Partial<Record<HuntSpotKey, TaskCheck>> = {
   "gallery-react": (userId, since) =>
@@ -24,6 +24,15 @@ export const TASK_CHECKS: Partial<Record<HuntSpotKey, TaskCheck>> = {
       })
       .then(exists),
   "calendar-classes": (userId) => prisma.memberClass.count({ where: { userId } }).then(exists),
+  // Attendance adds entries with no role or note, so those alone don't count.
+  "timesheet-entry": (userId, since) =>
+    prisma.timeEntry
+      .count({
+        where: { userId, createdAt: { gte: since }, roleRefId: { not: null }, note: { not: null } },
+      })
+      .then(exists),
+  "jobx-extension": (userId) =>
+    prisma.event.count({ where: { type: "timesheet.extension.connected", actorId: userId } }).then(exists),
   "drive-star": (userId, since) =>
     prisma.userFavorite.count({ where: { userId, favoritedAt: { gte: since } } }).then(exists),
   "recording-start": (userId, since) =>

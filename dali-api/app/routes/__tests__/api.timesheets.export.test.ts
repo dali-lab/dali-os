@@ -9,6 +9,7 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/roles", () => ({ describeRole: vi.fn(), getUserRoleInstances: vi.fn(), currentTerm: vi.fn() }));
+vi.mock("~/calendar/lib/jobx-extension.server", () => ({ recordExtensionConnected: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: vi.fn((_req: Request, res: Response) => res),
   handlePreflight: vi.fn(() => null),
@@ -17,6 +18,7 @@ vi.mock("~/lib/cors", () => ({
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { currentTerm, describeRole, getUserRoleInstances } from "~/lib/roles";
+import { recordExtensionConnected } from "~/calendar/lib/jobx-extension.server";
 import { loader } from "~/routes/api.timesheets.export";
 
 const findEntries = prisma.timeEntry.findMany as unknown as ReturnType<typeof vi.fn>;
@@ -81,6 +83,18 @@ afterEach(() => {
 });
 
 describe("GET /api/timesheets/export", () => {
+  it("records that the member's extension connected, even with no hours yet", async () => {
+    findEntries.mockResolvedValue([]);
+    expect((await get()).status).toBe(200);
+    expect(recordExtensionConnected).toHaveBeenCalledWith("u1", expect.any(Request));
+  });
+
+  it("records nothing for someone signed out", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: Response.json({}, { status: 401 }) } as never);
+    expect((await get()).status).toBe(401);
+    expect(recordExtensionConnected).not.toHaveBeenCalled();
+  });
+
   it("lists the role's pay periods newest first and exports the latest", async () => {
     findEntries.mockResolvedValue([
       // Aug 16 – Aug 29 period

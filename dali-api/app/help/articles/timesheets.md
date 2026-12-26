@@ -66,4 +66,4 @@ DALI OS sends a **Timesheet reminders** notification about a day before each pay
 
 ## Submit in JobX
 
-DALI OS is where you log hours, and nothing here sends them to payroll. You submit your timesheet in Dartmouth's JobX. A Chrome extension adds a **Fill from DALI** button on the JobX timesheet page. You choose a role and a pay period, review the entries, and it fills JobX one day at a time. It never submits for you, so you still submit the period in JobX yourself. Entries that cross midnight are split by day.
+DALI OS is where you log hours, and nothing here sends them to payroll. You submit your timesheet in Dartmouth's JobX. A Chrome extension adds a **Fill from DALI** button on the JobX timesheet page. To check it is set up, sign in to DALI OS in the same browser and click the extension's icon. It says **Connected**. You choose a role and a pay period, review the entries, and it fills JobX one day at a time. It never submits for you, so you still submit the period in JobX yourself. Entries that cross midnight are split by day.

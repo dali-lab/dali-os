@@ -17,6 +17,8 @@ export const HUNT_SPOTS = [
     target: "Meeting (id or link). Anyone marked here for it gets the code, whenever they checked in.",
   },
   { key: "calendar-classes", kind: "task", label: "Calendar settings: after adding a class" },
+  { key: "timesheet-entry", kind: "task", label: "Timesheet: after logging hours with a role and note" },
+  { key: "jobx-extension", kind: "task", label: "Timesheet: after connecting the JobX Chrome extension" },
   { key: "resources-hub", kind: "hidden", label: "Resources: inside a hub's header" },
   { key: "drive-star", kind: "task", label: "Drive: after starring something" },
   { key: "recording-start", kind: "task", label: "Meeting notes: after starting a recording" },

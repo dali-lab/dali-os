@@ -6,6 +6,7 @@ vi.mock("~/lib/db.server", () => ({
     pixelBoardItem: { count: vi.fn() },
     meetingAttendance: { count: vi.fn() },
     memberClass: { count: vi.fn() },
+    timeEntry: { count: vi.fn() },
     userFavorite: { count: vi.fn() },
     meetingRecording: { count: vi.fn() },
     mailSubscription: { count: vi.fn() },
@@ -121,6 +122,12 @@ describe("hunt spots: task checks", () => {
     ["calendar-checkin", "meetingAttendance", { userId: "u1", checkedInAt: { gte: STARTS } }],
 
     ["calendar-classes", "memberClass", { userId: "u1" }],
+    [
+      "timesheet-entry",
+      "timeEntry",
+      { userId: "u1", createdAt: { gte: STARTS }, roleRefId: { not: null }, note: { not: null } },
+    ],
+    ["jobx-extension", "event", { type: "timesheet.extension.connected", actorId: "u1" }],
     ["drive-star", "userFavorite", { userId: "u1", favoritedAt: { gte: STARTS } }],
     ["recording-start", "meetingRecording", { userId: "u1", createdAt: { gte: STARTS } }],
     ["email-inbox", "mailSubscription", { userId: "u1" }],
