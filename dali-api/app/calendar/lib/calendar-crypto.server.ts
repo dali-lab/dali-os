@@ -33,6 +33,10 @@ export function encrypt(plaintext: string): string {
   return `${VERSION}:${iv.toString("base64")}:${tag.toString("base64")}:${ct.toString("base64")}`;
 }
 
+export function isEncrypted(value: string): boolean {
+  return value.startsWith(`${VERSION}:`);
+}
+
 export function decrypt(payload: string): string {
   const parts = payload.split(":");
   if (parts.length !== 4 || parts[0] !== VERSION) {
