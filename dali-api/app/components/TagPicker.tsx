@@ -25,6 +25,7 @@ export function TagPicker({
   allTags: allTagsProp,
   canEdit,
   canCreate,
+  addClassName,
   onChange,
 }: {
   targetType: "doc" | "file";
@@ -34,6 +35,7 @@ export function TagPicker({
   canEdit: boolean;
   // Core-only: may create brand-new lab tags from the popover.
   canCreate: boolean;
+  addClassName?: string;
   onChange?: () => void;
 }) {
   const [applied, setApplied] = useState<DocTag[]>(appliedProp);
@@ -138,7 +140,7 @@ export function TagPicker({
           trigger={
             <button
               type="button"
-              className={buttonClasses("secondary", "sm")}
+              className={buttonClasses("secondary", "sm", addClassName)}
             >
               <Plus className="size-icon-sm" /> Tag
             </button>

@@ -52,6 +52,11 @@ async function openEpics() {
 }
 
 describe("NewStoryRow epic picker", () => {
+  it("keeps the epic picker inside its slot however long the epic's name is", () => {
+    setup();
+    expect(host!.querySelector('[aria-label="Epic"]')!.className).toContain("w-full");
+  });
+
   it("searches the epics as you type and creates the story under the pick", async () => {
     const { onCreate } = setup();
     await openEpics();

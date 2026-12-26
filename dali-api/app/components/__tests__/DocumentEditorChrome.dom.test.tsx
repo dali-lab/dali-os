@@ -155,6 +155,33 @@ describe.each(["pageBar", "panel"] as const)("DocumentEditor in the %s", (chrome
   });
 });
 
+describe("DocumentEditor title actions", () => {
+  const revealed = ["opacity-0", "group-hover/header:opacity-100", "group-focus-within/meta:opacity-100", "touch:opacity-100"];
+  const holder = (label: string) =>
+    [...container.querySelectorAll<HTMLElement>("[data-doc-meta] button")].find((b) => b.textContent?.trim() === label)!.closest(".opacity-0");
+
+  it("shows Tag, Add icon and Add cover only on hover, focus or touch", async () => {
+    await mount("pageBar", { isCore: true, workspaceType: "Lab" });
+    for (const label of ["Tag", "Add icon", "Add cover"]) {
+      for (const cls of revealed) expect(holder(label)!.classList).toContain(cls);
+    }
+  });
+
+  it("keeps them while a picker is open or a cover uploads", async () => {
+    await mount("pageBar", { isCore: true, workspaceType: "Lab" });
+    const keep = "group-has-[[aria-expanded=true],[aria-busy=true]]/meta:opacity-100";
+    expect(holder("Add icon")!.classList).toContain(keep);
+    await act(async () => [...container.querySelectorAll<HTMLElement>("[data-doc-meta] button")].find((b) => b.textContent === "Add icon")!.click());
+    expect(container.querySelector("[data-doc-meta] [aria-expanded=true]")).not.toBeNull();
+  });
+
+  it("leaves tags already on the document in view", async () => {
+    await mount("pageBar", { isCore: true, workspaceType: "Lab", tags: [{ id: "t1", label: "Onboarding", slug: "onboarding", color: null }] });
+    const chip = [...container.querySelectorAll<HTMLElement>("[data-doc-meta] span")].find((s) => s.textContent === "Onboarding")!;
+    expect(chip.closest(".opacity-0")).toBeNull();
+  });
+});
+
 describe("DocumentEditor menu settings", () => {
   const stubFetch = () => {
     const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => new Response("{}", { status: /\/(typography|template)$/.test(url) ? 200 : 404 }));

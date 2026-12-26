@@ -74,6 +74,9 @@ export type BacklinkPage = {
   iconEmoji?: string | null;
 };
 
+const REVEAL_ON_HOVER =
+  "opacity-0 transition-opacity group-hover/header:opacity-100 group-focus-within/meta:opacity-100 group-has-[[aria-expanded=true],[aria-busy=true]]/meta:opacity-100 touch:opacity-100";
+
 const DOWNLOAD_FORMATS = [
   { format: "pdf", label: "PDF" },
   { format: "docx", label: "Word" },
@@ -995,8 +998,9 @@ export function DocumentEditor({
               )}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-1">
+            <div data-doc-meta className="group/meta mt-3 flex flex-wrap items-center gap-1">
               <TagPicker
+                addClassName={REVEAL_ON_HOVER}
                 targetType="doc"
                 targetId={pageId}
                 applied={tags}
@@ -1005,11 +1009,15 @@ export function DocumentEditor({
                 canCreate={canManageDocTags(isCore, workspaceType)}
                 onChange={() => revalidator.revalidate()}
               />
-              {canEdit && !iconEmoji && (
-                <PageIconPicker iconEmoji={null} canEdit onChange={(e) => savePageMeta({ iconEmoji: e })} />
-              )}
-              {canEdit && !coverImageUrl && (
-                <PageCover coverImageUrl={null} canEdit onChange={(url) => savePageMeta({ coverImageUrl: url })} />
+              {canEdit && (!iconEmoji || !coverImageUrl) && (
+                <span className={cn("flex items-center gap-1", REVEAL_ON_HOVER)}>
+                  {!iconEmoji && (
+                    <PageIconPicker iconEmoji={null} canEdit onChange={(e) => savePageMeta({ iconEmoji: e })} />
+                  )}
+                  {!coverImageUrl && (
+                    <PageCover coverImageUrl={null} canEdit onChange={(url) => savePageMeta({ coverImageUrl: url })} />
+                  )}
+                </span>
               )}
             </div>
 
