@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Question } from "~/types";
-import { blindAnswers, HIDDEN_ANSWER, identityMask, isIdentifyingQuestion, linkAnswer, maskProse } from "~/hiring/lib/blind-answers";
+import { blindAnswers, HIDDEN_ANSWER, identityMask, isIdentifyingQuestion, linkAnswer, maskProse, proseLinks } from "~/hiring/lib/blind-answers";
 
 const q = (type: Question["type"], label: string, data: Partial<Question["data"]> = {}): Question =>
   ({ key: label, required: false, type, data: { label, ...data } }) as Question;
@@ -63,8 +63,34 @@ describe("identityMask", () => {
     expect(mask("I will be willing. Goodwill matters.")).toBe("I will be willing. Goodwill matters.");
   });
 
-  it("leaves links whole so they still open", () => {
-    expect(mask("See https://willod.dev/Will for Will")).toBe("See https://willod.dev/Will for ••••");
+  it.each([
+    "My work is at https://zorawhitfield.com and more.",
+    "Find me: linkedin.com/in/zora-whitfield, or ask.",
+    "See www.zw.design/about. Thanks",
+    "(zorawhitfield.com)",
+    "Site: zora.example/work",
+    "I post as Zora_Whitfield and zorawhitfield",
+  ])("hides a link or joined-up name inside a sentence: %s", (text) => {
+    const masked = identityMask({ firstName: "Zora", lastName: "Whitfield" })(text);
+    expect(masked).toHaveLength(text.length);
+    expect(masked).not.toMatch(/zora|whitfield|linkedin|zw\./i);
+  });
+
+  it("keeps the words around a hidden link where they were", () => {
+    expect(mask("See https://willod.dev/Will, for Will")).toBe("See Link•••••••••••••••••••, for ••••");
+  });
+
+  it("does not take product names, file names or a missing space for a link", () => {
+    const text = "I used Node.js, ASP.NET and Socket.io in main.py.Then I love design.Me too, and/or v1.2/3.";
+    expect(mask(text)).toBe(text);
+  });
+
+  it("masks a name in lower case, unless it is also an ordinary word", () => {
+    const zora = identityMask({ firstName: "Zora", lastName: "Young" });
+    expect(zora("zora to my friends, a young designer named Zora Young")).toBe(
+      "•••• to my friends, a young designer named ••••••••••",
+    );
+    expect(mask("my name is will and i will write. call me will")).toBe("my name is •••• and i will write. call me ••••");
   });
 
   it("does nothing but hide emails when we know nothing about the applicant", () => {
@@ -117,6 +143,16 @@ describe("blindAnswers", () => {
     const out = run([q("select", "Pick"), hidden], { Pick: "No", "Follow up": "Will", gone: "Will O'Dell" });
     expect(out.answers).toEqual({ Pick: "No" });
     expect(out.questions.map((x) => x.key)).toEqual(["Pick"]);
+  });
+
+  it("lists the links a written answer held after it, on our own addresses", () => {
+    const why = q("textarea", "Why?");
+    const text = "See https://willod.dev/a and willod.dev.";
+    const out = run([why, q("text", "Next")], { "Why?": text, Next: "x" });
+    expect(out.questions.map((x) => [x.key, x.type])).toEqual([["Why?", "textarea"], ["Why?~links", "file"], ["Next", "text"]]);
+    expect(JSON.parse(out.answers["Why?~links"])).toEqual(["/a/Why?/0/Link-1", "/a/Why?/1/Link-2"]);
+    expect(JSON.stringify(out)).not.toContain("willod");
+    expect(proseLinks("textarea", text)).toEqual(["https://willod.dev/a", "https://willod.dev"]);
   });
 
   it("copes with an application that has no answers", () => {

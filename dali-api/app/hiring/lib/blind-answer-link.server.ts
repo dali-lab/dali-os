@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { parseFileAnswer } from "~/forms/lib/form-answers";
-import { linkAnswer, neutralFileName } from "./blind-answers";
+import { linkAnswer, neutralFileName, proseLinks } from "./blind-answers";
 import { applicationState } from "./application-pipeline-filter";
 import { seesAllCycleDomains } from "./cycle-access.server";
 import type { Question } from "~/types";
@@ -71,8 +71,8 @@ export async function openBlindAnswer(args: {
     const key = parseFileAnswer(raw)[index];
     return key ? { kind: "file", key, name: neutralFileName(key, index) } : null;
   }
-  const url = linkAnswer(question.type, raw);
-  return url ? { kind: "link", url } : null;
+  const url = linkAnswer(question.type, raw) ?? proseLinks(question.type, raw)[index];
+  return url && URL.canParse(url) ? { kind: "link", url: new URL(url).href } : null;
 }
 
 async function readsDomain(viewerId: string, cycleId: string, domainId: string, request?: Request): Promise<boolean> {
