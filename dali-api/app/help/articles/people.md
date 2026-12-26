@@ -34,7 +34,7 @@ Tick the box at the start of a row to select someone. Hold Shift and tick anothe
 
 Click a row, or go to your own profile at [My profile](/profile), which takes you to your member page. A profile has up to three tabs, **Profile**, **Activity** and **Mentorship**.
 
-At the top you see the photo, name, @handle, and badges such as **Staff**, **Alumni**, a graduate program, **New**, and a birthday badge on the day. A small dot and line show when the person was last active ("Active now" if seen in the last minute). People can hide it with the **Appear away** switch in their settings.
+At the top you see the photo, name, @handle, and badges such as **Staff**, **Alumni**, a graduate program, **New**, and a birthday badge on the day. If the person made a pixel self and the [pixel lab](/help/articles/alumni-game) is open to you, their character stands at the right end of the header. A small dot and line show when the person was last active ("Active now" if seen in the last minute). People can hide it with the **Appear away** switch in their settings.
 
 ### Profile tab
 

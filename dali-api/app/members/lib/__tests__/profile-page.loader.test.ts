@@ -179,6 +179,24 @@ describe("loadProfilePage", () => {
     expect((await run()).hasPixelBoard).toBe(false);
   });
 
+  const LOOK = { skinTone: "tan", eyeColor: "green", hairColor: "blonde", hairstyle: "wavy", outfit: "dali", bottom: "pants", shoes: "sneakers", face: "default", item: "none", items: ["glasses"] };
+
+  it("sends the member's pixel character to a viewer who can get into the lab", async () => {
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, pixelAvatar: LOOK });
+    const { item: _legacy, ...worn } = LOOK;
+    expect((await run()).pixelCharacter).toEqual(worn);
+  });
+
+  it("sends no pixel character without one, with an unreadable one, or to a viewer who can't get into the lab", async () => {
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, pixelAvatar: null });
+    expect((await run()).pixelCharacter).toBeNull();
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, pixelAvatar: { ...LOOK, hairstyle: "gone" } });
+    expect((await run()).pixelCharacter).toBeNull();
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, pixelAvatar: LOOK });
+    vi.mocked(canEnterPixelLab).mockResolvedValueOnce(false);
+    expect((await run()).pixelCharacter).toBeNull();
+  });
+
   it("hides the board link from a viewer who can't get into the lab", async () => {
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, pixelAvatar: { userId: "u2" } });
     vi.mocked(canEnterPixelLab).mockResolvedValueOnce(false);
