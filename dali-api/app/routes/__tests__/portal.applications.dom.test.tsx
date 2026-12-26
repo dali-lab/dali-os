@@ -43,6 +43,8 @@ describe("portal.applications rows", () => {
     expect([...doc.querySelectorAll("li li")].map((li) => li.textContent)).toEqual(["EngineeringInterview", "DesignSubmitted"]);
     expect([...doc.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["DALI Lab", "Education"]);
     expect(doc.body.textContent).toContain("Applied Dec 5");
+    const facts = [...doc.querySelectorAll("div")].find((d) => d.textContent?.startsWith("Miniseries"))!;
+    expect(facts.classList).toContain("sm:ml-auto");
     expect(doc.querySelector('a[href="/education/certificates/cert1"]')?.textContent).toBe("Certificate");
   });
 });
