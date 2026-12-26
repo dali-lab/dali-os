@@ -315,6 +315,8 @@ describe("listPartnerInvoices", () => {
       ["i2", null, "Paid", null, "2026-10-05T15:00:00.000Z"],
     ]);
     expect(db.project.findMany.mock.calls[0][0].where).toEqual({ id: { in: ["p1"] } });
+    expect(JSON.stringify(rows)).not.toContain("Fall 2026");
+    expect(db.partnerInvoice.findMany.mock.calls[0][0].select).not.toHaveProperty("note");
   });
 });
 

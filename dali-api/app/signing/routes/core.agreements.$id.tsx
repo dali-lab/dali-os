@@ -181,7 +181,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const formData = await request.formData();
   const intent = formData.get("intent") as string;
   // Post-action redirects go to the Drive URL — the canonical agreement surface.
-  const back = `/documents/agreement/${params.id}`;
+  const back = `/documents/agreement/${params.id}${new URL(request.url).search}`;
 
   if (intent === "save-version") {
     // Snapshot the working draft from the collab room. If the room has never

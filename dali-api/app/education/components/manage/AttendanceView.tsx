@@ -114,7 +114,7 @@ export function AttendanceView({
       )}
 
       {marking ? (
-        <MarkingList sessionId={active.id} students={students} onDone={() => setMarking(false)} />
+        <MarkingList key={active.id} sessionId={active.id} students={students} onDone={() => setMarking(false)} />
       ) : (
         <Table>
           <thead>

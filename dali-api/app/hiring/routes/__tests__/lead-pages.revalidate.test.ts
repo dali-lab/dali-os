@@ -30,8 +30,11 @@ describe("domain lead shouldRevalidate", () => {
 });
 
 describe("cycle page shouldRevalidate", () => {
-  it("doesn't refetch the cycle to change phase", () => {
-    expect(leadCycle(args("?tab=setup", "?tab=review"))).toBe(false);
+  it("refetches when the phase changes, so its progress marks are current", () => {
+    expect(leadCycle(args("?tab=setup", "?tab=review"))).toBe(true);
+  });
+  it("doesn't refetch the cycle for a filter", () => {
+    expect(leadCycle(args("?tab=review", "?tab=review&q=ada"))).toBe(false);
   });
   it("refetches after a save, and on a plain reload", () => {
     expect(leadCycle(args("?tab=setup", "?tab=setup&notice=term-dates-saved", "POST"))).toBe(true);
