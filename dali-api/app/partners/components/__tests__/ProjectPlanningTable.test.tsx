@@ -81,7 +81,6 @@ describe("ProjectPlanningTable", () => {
     expect(html).toContain('tabular-nums text-os-muted">+4</span>');
     expect(html).toContain('text-muted-foreground">Gallery kiosk');
     expect(html).toContain('font-semibold text-foreground">Kept');
-    expect(html.match(/bg-os-well/g)).toHaveLength(2);
     expect(html).toContain("+7 more if the undecided ones go ahead");
   });
 
@@ -89,7 +88,6 @@ describe("ProjectPlanningTable", () => {
     const html = render({ renewing: [row()] });
     expect(html).toContain('tabular-nums text-foreground">4</span>');
     expect(html).not.toContain("undecided");
-    expect(html).not.toContain("bg-os-well");
   });
 
   it("shows the state as a tag with its dot", () => {

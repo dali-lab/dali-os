@@ -35,7 +35,7 @@ function ProjectRow({
     <button
       type="button"
       onClick={() => onRowClick(row.kind, row.refId)}
-      className={cn(GRID, ROW_CLASS, "w-full", !row.counted && "bg-os-well")}
+      className={cn(GRID, ROW_CLASS, "w-full")}
     >
       {cells}
     </button>
