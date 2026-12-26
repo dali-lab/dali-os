@@ -27,6 +27,11 @@ describe("tables", () => {
     expect(APP_CSS).toMatch(/\.os-table \.sticky \{\s*background-color: var\(--color-card\);/);
   });
 
+  it("keep 44px rows in the task list and the outline, and 36px ones in tables you scan", () => {
+    const dense = FILES.filter(({ src }) => /<Table\b[^>]*\bdense\b/.test(src)).map(({ f }) => f);
+    expect(dense.filter((f) => !/^(admin\/|components\/(infra|developer)\/|routes\/help)/.test(f))).toEqual([]);
+  });
+
   it("sort through SortableTh", () => {
     expect(FILES.filter(({ f, src }) => /aria-sort=/.test(src) && f !== "components/ui/SortableTh.tsx").map(({ f }) => f)).toEqual([]);
   });

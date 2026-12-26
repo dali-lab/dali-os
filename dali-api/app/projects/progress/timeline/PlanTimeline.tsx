@@ -122,7 +122,7 @@ const ROW_H = 60;
 const STORY_ROW_H = 46;
 const BAR_H = 36;
 const STORY_BAR_H = 28;
-const MILESTONE_LANE_H = 60;
+const MILESTONE_LANE_H = 68;
 const GROUP_H = 28;
 
 function useElementWidth(override: number | undefined) {

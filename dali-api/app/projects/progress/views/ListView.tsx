@@ -215,7 +215,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   return (
     <div data-view="list" className="min-w-0">
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <Table dense card={false} minWidth={640}>
+        <Table card={false} minWidth={640}>
           <thead>
             <tr>
               {canEdit && (

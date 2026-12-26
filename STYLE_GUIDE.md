@@ -255,8 +255,12 @@ Ask: does the person need the page behind it while they use it?
 ### Tables and picture cards
 
 - `Table` for records in columns, `ROWS_CLASS` with `ROW_CLASS` for linked rows.
-  They own padding, size and lines: a 36px header, 44px rows, or 36 with `dense`.
-  Numbers go right, row actions last, `SortableTh` sorts, `sticky left-0` pins.
+  They own padding, size and lines: a 36px header and 44px rows.
+- Row height follows what the row holds. 44px for lists people work in, like tasks and the
+  outline. 36px (`dense`) for admin, developer and reference tables you scan. A timeline with
+  labeled bars to drag (`PlanTimeline`) has 60px rows and 46px nested ones, zoom at its top left, and
+  a grid that fills the page. Thin bars with no words take 44px.
+- In a table, numbers go right, row actions last, `SortableTh` sorts, `sticky left-0` pins.
 - `CoverCard` for a thing with a picture: the cover, the title on up to two lines with a 32px ⋯ beside
   it (`menu`), one grey line of facts, then the status. Nothing sits on the picture.
 

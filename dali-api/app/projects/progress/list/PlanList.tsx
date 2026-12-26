@@ -249,7 +249,7 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
     <ColumnsContext.Provider value={columns}>
     <div data-view="outline" className="min-w-0">
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <Table dense card={false} minWidth={720}>
+        <Table card={false} minWidth={720}>
             <thead>
               <tr>
                 <th scope="col">
