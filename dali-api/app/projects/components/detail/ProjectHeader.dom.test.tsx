@@ -78,7 +78,7 @@ describe("ProjectHeader", () => {
     const band = container.querySelector('[data-testid="project-band"]')!;
     expect(band.querySelector("h1")!.textContent).toBe("Atlas");
     expect(band.textContent).toContain("Outing Club, 26F");
-    expect(band.textContent).toContain("AL");
+    expect(band.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("A");
   });
 
   it("spaces the team avatars apart so every name can be read", () => {
@@ -94,7 +94,7 @@ describe("ProjectHeader", () => {
         ]}
       />,
     );
-    const stack = [...container.querySelectorAll("div")].find((d) => d.textContent === "ALMC")!;
+    const stack = [...container.querySelectorAll("div")].find((d) => d.textContent === "AM")!;
     expect(stack.className).not.toContain("-space-x");
   });
 
