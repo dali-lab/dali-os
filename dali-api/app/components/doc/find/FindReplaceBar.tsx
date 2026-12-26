@@ -228,7 +228,7 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
             aria-expanded={replaceExpanded}
             className="dali-find-bar__toggle"
           >
-            <ChevronsUpDown className="h-3.5 w-3.5" />
+            <ChevronsUpDown className="size-icon-sm" />
           </button>
         </Tooltip>
 
@@ -257,7 +257,7 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
             aria-label="Previous match"
             className="dali-find-bar__nav"
           >
-            <ChevronUp className="h-3.5 w-3.5" />
+            <ChevronUp className="size-icon-sm" />
           </button>
         </Tooltip>
         <Tooltip content="Next match (Enter)">
@@ -268,7 +268,7 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
             aria-label="Next match"
             className="dali-find-bar__nav"
           >
-            <ChevronDown className="h-3.5 w-3.5" />
+            <ChevronDown className="size-icon-sm" />
           </button>
         </Tooltip>
 
@@ -279,7 +279,7 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
             aria-label="Close find bar"
             className="dali-find-bar__close"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="size-icon-sm" />
           </button>
         </Tooltip>
       </div>

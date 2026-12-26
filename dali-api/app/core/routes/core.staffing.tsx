@@ -1,3 +1,5 @@
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.staffing";
 import { coreHandle } from "~/core/coreNav";
@@ -90,7 +92,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       .find((t) => t.startDate.getTime() > now) ??
     null;
 
-  // The term is addressed by id, matching the shared TermFilter convention
+  // The term is addressed by id, matching the shared TermPicker convention
   // used by every other term-scoped page (?term=<id>). Honouring a bare code
   // here would silently miss id-based links from the rest of the app and fall
   // back to the current term, so a chosen term (e.g. 26S) wouldn't stick.
@@ -477,9 +479,9 @@ export default function StaffingPage() {
     return (
       <div className="flex flex-col gap-4">
         <header>
-          <h1 className="sr-only">Staffing</h1>
+          <PageTitle hidden>Staffing</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            No terms in the database yet — run the v0-reference seed first.
+            There are no terms yet.
           </p>
         </header>
       </div>
@@ -488,19 +490,17 @@ export default function StaffingPage() {
 
   const page = (
     <div className="flex flex-col gap-4">
-      <header className="flex items-start justify-end gap-3">
-        <h1 className="sr-only">Staffing</h1>
-        <PresenceBar />
-      </header>
+      <PageTitle hidden>Staffing</PageTitle>
+      <PresenceBar />
 
       {!data.bidsFormBound && (
-        <div className="rounded-os-item border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
+        <Notice tone="warning">
           This term has no Project Bids form. One can be connected on the{" "}
           <Link to="/core/term-forms/project-bids" className="underline underline-offset-2 hover:opacity-80">
             Project Bids page
           </Link>
           .
-        </div>
+        </Notice>
       )}
 
       <StaffingBoard

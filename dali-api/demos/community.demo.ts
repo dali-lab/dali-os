@@ -7,11 +7,11 @@ test('community: switch to the Community section and browse its pages', async ({
   await expect(async () => {
     await page.goto('/projects');
     await page.getByRole('button', { name: /Switch section/ }).click();
-    await expect(page.getByRole('option', { name: 'Community' })).toBeVisible({ timeout: 3_000 });
+    await expect(page.getByRole('menuitemradio', { name: 'Community' })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
   await stage.pause(800);
 
-  await stage.click(page.getByRole('option', { name: 'Community' }));
+  await stage.click(page.getByRole('menuitemradio', { name: 'Community' }));
   await expect(page.getByRole('heading', { name: 'Community' })).toBeVisible();
   await stage.pause(1500);
 

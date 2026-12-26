@@ -11,7 +11,7 @@ export type LocationNotebook = { id: string; title: string; href: string };
 
 const CRUMB =
   "inline-flex min-w-0 max-w-full items-center gap-1 truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline";
-const GLYPH = "h-3.5 w-3.5";
+const GLYPH = "size-icon-sm";
 
 function FolderCrumbGlyph({ folder }: { folder: LocationFolder }) {
   const glyph = pickGlyph({
@@ -136,7 +136,7 @@ export function LocationLink({
     <span data-testid="drive-location" className="flex min-w-0 max-w-full items-center gap-x-0.5 overflow-hidden whitespace-nowrap">
       {crumbs.map((c, i) => (
         <Fragment key={c.key}>
-          {i > 0 && <ChevronRight aria-hidden="true" className="h-3 w-3 shrink-0 opacity-60" />}
+          {i > 0 && <ChevronRight aria-hidden="true" className="size-icon-sm shrink-0 opacity-60" />}
           {c.node}
         </Fragment>
       ))}

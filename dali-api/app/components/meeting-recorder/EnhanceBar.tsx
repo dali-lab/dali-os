@@ -32,12 +32,12 @@ function BarShell({
   note?: ReactNode;
 }) {
   return (
-    <div role="region" aria-label="Recording progress" {...{ [BAR_ATTR]: "" }} className="border-b border-os-accent/20 bg-os-accent/5 px-4 py-2.5 sm:px-7">
+    <div role="region" aria-label="Recording progress" {...{ [BAR_ATTR]: "" }} className="border-b border-os-accent-ink/20 bg-os-accent-ink/5 px-4 py-2.5 sm:px-7">
       <div className="flex min-h-9 flex-wrap items-center gap-x-3.5 gap-y-2.5">
-        {icon && <span className="text-os-accent">{icon}</span>}
+        {icon && <span className="text-os-accent-ink">{icon}</span>}
         <div aria-live="polite" className="flex min-w-[170px] flex-col">
           <span className="text-sm font-bold text-foreground">{title}</span>
-          {detail && <span className="text-[12.5px] tabular-nums text-muted-foreground">{detail}</span>}
+          {detail && <span className="text-xs tabular-nums text-muted-foreground">{detail}</span>}
         </div>
         {middle}
         {actions && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
@@ -49,7 +49,7 @@ function BarShell({
 
 function ghost(onClick: () => void, label: string) {
   return (
-    <button type="button" onClick={onClick} className={buttonClasses("ghost", "sm")}>
+    <button type="button" onClick={onClick} className={buttonClasses("ghost")}>
       {label}
     </button>
   );
@@ -58,7 +58,7 @@ function ghost(onClick: () => void, label: string) {
 function BarMenu({ rec, enhanceAgain }: { rec: UseMeetingRecording; enhanceAgain: () => void }) {
   if (!rec.canEdit) return null;
   return (
-    <Menu align="right" ariaLabel="More" trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+    <Menu align="right" ariaLabel="Actions for these notes" trigger={<IconButton label="Actions for these notes" icon={MoreHorizontal} />}>
       <MenuItem onSelect={enhanceAgain} label="Enhance again">
         <span className="flex flex-col text-left">
           <span>Enhance again</span>
@@ -86,11 +86,11 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
       key: "tasks-created",
       node: (
         <BarShell
-          icon={<ListChecks className="h-4 w-4" aria-hidden />}
+          icon={<ListChecks className="size-icon" aria-hidden />}
           title={`Added ${plural(draft.created, "task")}`}
           actions={
             draft.boardProjectId ? (
-              <Link to={`/projects/${draft.boardProjectId}?tab=progress`} className={buttonClasses("ghost", "sm")}>
+              <Link to={`/projects/${draft.boardProjectId}?tab=progress`} className={buttonClasses("ghost")}>
                 View board
               </Link>
             ) : null
@@ -106,9 +106,9 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
     key: "tasks",
     node: (
       <BarShell
-        icon={<ListChecks className="h-4 w-4" aria-hidden />}
+        icon={<ListChecks className="size-icon" aria-hidden />}
         title={plural(draft.untaskedCount, "suggested task")}
-        middle={<p className="min-w-0 flex-1 text-[13px] text-muted-foreground">Check owners and dates, then add them.</p>}
+        middle={<p className="min-w-0 flex-1 text-sm text-muted-foreground">Check owners and dates, then add them.</p>}
         actions={
           <>
             {ghost(draft.dismiss, "Not now")}
@@ -116,7 +116,7 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
               type="button"
               onClick={() => void draft.create()}
               disabled={draft.busy || draft.addableCount === 0}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
               {draft.busy ? <Spinner label="Adding" className="text-current" /> : "Add all"}
             </button>
@@ -222,7 +222,7 @@ function barContent(
         node: (
           <BarShell
             title="Transcription failed"
-            middle={<p className="min-w-0 flex-1 text-[13px] text-muted-foreground">{rec.error ?? "Something went wrong while transcribing."}</p>}
+            middle={<p className="min-w-0 flex-1 text-sm text-muted-foreground">{rec.error ?? "Something went wrong while transcribing."}</p>}
             actions={
               rec.canEdit ? (
                 <>
@@ -230,7 +230,7 @@ function barContent(
                     <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
                   )}
                   {rec.drives && !rec.finalized && (
-                    <button type="button" onClick={() => void rec.retryProcessing()} className={buttonClasses("primary", "sm")}>
+                    <button type="button" onClick={() => void rec.retryProcessing()} className={buttonClasses("primary")}>
                       Try again
                     </button>
                   )}
@@ -255,18 +255,18 @@ function barContent(
         key: "review",
         node: (
           <BarShell
-            icon={<Sparkles className="h-4 w-4" aria-hidden />}
+            icon={<Sparkles className="size-icon" aria-hidden />}
             title={<ReviewTitle rec={rec} />}
             middle={
               rec.canEdit ? (
-                <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">Edit any line to keep it. Your own lines stay as typed.</p>
+                <p className="min-w-0 flex-1 text-sm text-muted-foreground">Edit any line to keep it. Your own lines stay as typed.</p>
               ) : null
             }
             actions={
               rec.canEdit ? (
                 <>
                   {ghost(() => rec.revertAll(), "Revert all")}
-                  <button type="button" onClick={() => rec.keepAll()} className={buttonClasses("primary", "sm")}>
+                  <button type="button" onClick={() => rec.keepAll()} className={buttonClasses("primary")}>
                     Keep all
                   </button>
                   <BarMenu rec={rec} enhanceAgain={() => void rec.revertAllAndEnhanceAgain()} />
@@ -293,7 +293,7 @@ function barContent(
             actions={
               <>
                 {ghost(rec.dismissStalePreview, "Cancel")}
-                <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary", "sm")}>
+                <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary")}>
                   Reload preview
                 </button>
               </>

@@ -21,7 +21,7 @@ test('Edit a slide deck together', async ({ page, stage, loginAs }) => {
   await page.keyboard.type('Demo day', { delay: 70 });
   await page.waitForTimeout(600);
 
-  await stage.click(page.getByRole('radio', { name: 'Deck' }));
+  await stage.click(page.getByRole('tab', { name: 'Deck' }));
   await stage.click(page.getByRole('button', { name: 'DALI Light' }));
   await page.waitForTimeout(1000);
 

@@ -23,6 +23,7 @@ vi.mock("../useReactions", () => ({ useReactions: () => [], useSendReaction: () 
 
 vi.mock("qrcode", () => ({ default: { toDataURL: vi.fn().mockResolvedValue("data:image/png;base64,AA") } }));
 
+import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import { PresentStage } from "../PresentStage";
 import { PresenterView } from "../PresenterView";
@@ -89,7 +90,7 @@ const deck = {
 };
 const key = (k: string) => act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
 const text = (sel: string) => container.querySelector(sel)?.textContent ?? null;
-const mount = (node: React.ReactElement) => act(() => root.render(node));
+const mount = (node: React.ReactElement) => act(() => root.render(<DialogProvider>{node}</DialogProvider>));
 const button = (label: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
 
 describe("PresentStage with build steps", () => {
@@ -439,11 +440,17 @@ describe("PresentMenu", () => {
     m.navigate.mockClear();
     open.mockClear();
     (window as { __DALI_DESKTOP?: unknown }).__DALI_DESKTOP = { version: "1.0.0" };
-    mount(withToast(createElement(PresentMenu, { pageId: "p2", currentSlideId: null })));
+    mount(withToast(createElement(PresentMenu, { pageId: "p2", currentSlideId: "c" })));
     openMenu();
     act(() => item("Presenter view").click());
     expect(open).not.toHaveBeenCalled();
-    expect(m.navigate).toHaveBeenCalledWith("/slides/p2/presenter");
+    expect(m.navigate).toHaveBeenCalledWith("/slides/p2/presenter?slide=c");
+  });
+
+  it("is off, and says why, on a deck with no slides", () => {
+    mount(withToast(createElement(PresentMenu, { pageId: "p1", currentSlideId: null })));
+    const buttons = [...container.querySelectorAll("button")];
+    expect(buttons.map((b) => [b.textContent, b.getAttribute("aria-disabled")])).toEqual([["Present", "true"]]);
   });
 
   it("copies the deck link for followers", async () => {

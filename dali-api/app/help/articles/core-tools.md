@@ -13,7 +13,7 @@ The Core area holds the tools Core members use to run the lab. It appears in the
 
 Open **Roles & domains** at [/core/access](/core/access) to see who can do what.
 
-- The domain cards at the top show each domain, its lead and how many people are in it. Select a card to filter the table to that domain. The filters above the table are **Everyone**, **Admin & staff**, **Core** and **Domain leads**.
+- The domain cards at the top show each domain, its lead and how many people are in it. Select a card to filter the table to that domain. **Filter** above the table narrows it by **Role** (admin and staff, Core, or domain leads) and by **Domain**.
 - Search by name, email or Core title.
 - Select a person to open their panel. Changes save as you make them.
 
@@ -27,7 +27,7 @@ In a person's panel you can set their level in each domain. Only an admin can ch
 
 ## Announcements
 
-Open [Announcements](/core/communications/announcements) under **Communications**. Announcements reach members in the app and by email. Members who turned on Slack DMs for announcements get one there too. The page lists **Scheduled** and **Sent** announcements. For sent ones it shows how many recipients have seen it, or done it when it has a due date.
+Open [Announcements](/core/communications/announcements) under **Communications**. Announcements reach members in the app and by email. Members who turned on Slack DMs for announcements get one there too. The page is one list. Announcements still to go out come first, then sent ones, newest first. Each has a status: **Scheduled**, **Sent** or **Failed**. Search by title or message, or use **Filter** to pick a status. For sent ones it shows how many recipients have seen it, or done it when it has a due date.
 
 To send one, select **New announcement**:
 
@@ -48,11 +48,11 @@ Past saves are kept under version history. Select the eye icon on one to see it 
 
 ## Listserv
 
-[Listserv](/core/communications/listserv) is a queue for campus listserv emails. Anyone on Core can select **Submit an email**. The outreach lead reviews each submission and approves it or requests changes. Approved emails move to **Ready to send**. The lead sends them from the listserv address in Gmail (use **Copy email**) and then selects **Mark as sent**. Only an admin can change who the outreach lead is.
+[Listserv](/core/communications/listserv) is a queue for campus listserv emails. Anyone on Core can select **Submit an email**. The outreach lead reviews each submission and approves it or requests changes. All emails are in one list, with the ones still to send first and a status on each. Search by subject or person, or use **Filter** to pick a status. Approved emails read **Ready to send**, and a line at the top says how many there are. The lead sends them from the listserv address in Gmail (use **Copy email**) and then selects **Mark as sent**. Only an admin can change who the outreach lead is, in **Listserv settings**: the gear at the right end of the tab row.
 
 ## Check the outbox
 
-Every email and Slack message the app sends goes through the outbox. Open **Outbox** under Admin, Messaging at [/admin/messaging/outbox](/admin/messaging/outbox). Filter by status (**Pending**, **Sending**, **Sent**, **Failed**, **Canceled**) or search by recipient, event or subject. Open a message to see its details. The subject of sign-in and code emails is hidden unless you are an admin.
+Every email and Slack message the app sends goes through the outbox. Open **Outbox** under Admin, Messaging at [/admin/messaging/outbox](/admin/messaging/outbox). Use **Filter** to pick a status (**Pending**, **Sending**, **Sent**, **Failed**, **Canceled**) or search by recipient, event or subject. Open a message to see its details. The subject of sign-in and code emails is hidden unless you are an admin.
 
 - **Retry** sends a failed message again. **Retry all failed** does this for every failed message that matches your search.
 - **Cancel send** stops a pending or failed message.

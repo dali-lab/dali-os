@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Z } from "~/components/ui/z";
@@ -14,7 +15,7 @@ export type SlideshowPhoto = {
   author: { name: string; classYear: number | null };
 };
 
-const CONTROL = "h-10 w-10 rounded-os-item bg-os-card";
+const CONTROL = "h-10 w-10 rounded-os-item bg-card";
 
 export function GallerySlideshow({
   title,
@@ -125,7 +126,7 @@ export function GallerySlideshow({
   if (!photo) return null;
   const shown = Math.min(index + 1, photos.length);
   const of = Math.max(total, photos.length);
-  const fade = cn("transition-opacity duration-300", active ? "opacity-100" : "pointer-events-none opacity-0");
+  const fade = cn("transition-opacity duration-open", active ? "opacity-100" : "pointer-events-none opacity-0");
 
   return createPortal(
     <div
@@ -135,11 +136,11 @@ export function GallerySlideshow({
       aria-label={`${title} slideshow`}
       onMouseMove={wake}
       onFocusCapture={wake}
-      className={cn("fixed inset-0 flex flex-col bg-os-bg text-os-fg", Z.takeoverTop)}
+      className={cn("fixed inset-0 flex flex-col bg-background text-foreground", Z.takeoverTop)}
     >
       <div className={cn("flex items-center gap-3 px-8 py-6", fade)}>
-        <span className="font-heading text-base font-semibold">{title}</span>
-        <span className="text-sm text-os-grey" aria-live="polite">
+        <span className="text-base font-semibold">{title}</span>
+        <span className="text-sm text-muted-foreground" aria-live="polite">
           {shown} of {of}
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -169,7 +170,7 @@ export function GallerySlideshow({
             className="max-h-full max-w-full rounded-os-item object-contain"
           />
           {waiting && (
-            <Loader2 className="absolute h-6 w-6 animate-spin text-os-grey" aria-label="Loading more photos" />
+            <Loader2 className="absolute size-icon-xl animate-spin text-muted-foreground" aria-label="Loading more photos" />
           )}
         </div>
         <IconButton
@@ -184,26 +185,17 @@ export function GallerySlideshow({
       <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-3 px-8 py-6", fade)}>
         <div className="flex min-w-0 flex-1 items-baseline gap-3">
           {photo.caption && <span className="truncate text-sm font-semibold">{photo.caption}</span>}
-          <span className="shrink-0 text-xs text-os-grey">
+          <span className="shrink-0 text-xs text-muted-foreground">
             {galleryByline(photo.author.name, photo.author.classYear)}
           </span>
         </div>
         {atEnd && (
           <Button variant="secondary" onClick={replay}>
-            <RotateCcw className="h-4 w-4" aria-hidden />
+            <RotateCcw className="size-icon" aria-hidden />
             Play again
           </Button>
         )}
-        <div
-          className="h-1 w-48 shrink-0 overflow-hidden rounded-full bg-os-container"
-          role="progressbar"
-          aria-label="Position in album"
-          aria-valuemin={1}
-          aria-valuemax={of}
-          aria-valuenow={shown}
-        >
-          <div className="h-full bg-os-fg" style={{ width: `${(shown / of) * 100}%` }} />
-        </div>
+        <ProgressBar pct={(shown / of) * 100} label="Position in album" className="w-48 shrink-0" />
       </div>
     </div>,
     document.body,

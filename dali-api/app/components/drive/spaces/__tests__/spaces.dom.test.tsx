@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
+import { filterColumns } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { SpacesColumn, type ActiveSpace } from "../SpacesColumn";
+import { PlacesButton, SpacesColumn, type ActiveSpace } from "../SpacesColumn";
 import { HomePanel, recentMeta } from "../HomePanel";
 import { PastPanel } from "../PastPanel";
-import { SpaceHeader } from "../SpaceHeader";
+import { SpaceEnd, SpaceLine, spaceTitle, useSpaceFacts, type HeaderSpace } from "../SpaceHeader";
 import { SpaceTile } from "../SpaceTile";
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
 import type { HomeData, PastSpace, SpacesColumnData } from "~/drive/lib/space-ui";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -58,11 +60,11 @@ const DATA: SpacesColumnData = {
 };
 
 function column(data: SpacesColumnData, active: ActiveSpace = { kind: "home" }, handlers: Partial<Parameters<typeof SpacesColumn>[0]> = {}) {
-  return createElement(SpacesColumn, { data, active, onHome: vi.fn(), onSpace: vi.fn(), onPast: vi.fn(), onTrash: vi.fn(), ...handlers });
+  return createElement(SpacesColumn, { data, active, onHome: vi.fn(), onSpace: vi.fn(), onTemplates: vi.fn(), onPast: vi.fn(), onTrash: vi.fn(), ...handlers });
 }
 
 describe("SpacesColumn", () => {
-  it("lists Home, My Drive, Lab, Core, projects, All projects with a count, courses, All courses with a count, Past with a count and Trash, in that order", async () => {
+  it("lists Home, My Drive, Lab, Core, projects, All projects with a count, courses, All courses with a count, Templates, Past with a count and Trash, in that order", async () => {
     await mount(column(DATA));
     const labels = all("nav button").map((b) => b.textContent!.replace(/\s+/g, " ").trim());
     expect(labels).toEqual([
@@ -75,6 +77,7 @@ describe("SpacesColumn", () => {
       "All projects11",
       "IIntro to Design",
       "All courses7",
+      "Templates",
       "Past5",
       "Trash",
     ]);
@@ -141,10 +144,35 @@ describe("SpacesColumn", () => {
     expect(onHome).toHaveBeenCalledTimes(1);
   });
 
+  it("counts what is in Trash once that is known", async () => {
+    await mount(column(DATA, { kind: "trash" }, { trashCount: "3" }));
+    expect(q("drive-space-trash")!.textContent).toBe("Trash3");
+    expect(q("drive-space-trash")!.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("gives way to a button on a small screen, which opens the places and closes once one is picked", async () => {
+    const onSpace = vi.fn();
+    await mount(
+      createElement(PlacesButton, {
+        data: DATA, active: { kind: "lab" }, onHome: vi.fn(), onSpace, onTemplates: vi.fn(), onPast: vi.fn(), onTrash: vi.fn(),
+        title: "Lab", line: "Everyone in the lab", icon: null,
+      }),
+    );
+    expect(q("drive-places-button")!.textContent).toBe("LabEveryone in the lab");
+    expect(q("drive-places-button")!.parentElement!.className).toContain("lg:hidden");
+    await act(async () => q("drive-places-button")!.click());
+    const dialog = document.querySelector("[role='dialog']")!;
+    expect(dialog.textContent).toContain("Places");
+    await act(async () => dialog.querySelector<HTMLElement>("[data-testid='drive-space-core']")!.click());
+    expect(onSpace).toHaveBeenCalledWith({ kind: "core" });
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+  });
+
   it("is 232px wide with its own right border and never part of the rail", async () => {
     await mount(column(DATA));
     expect(q("drive-spaces-column")!.className).toContain("w-[232px]");
     expect(q("drive-spaces-column")!.className).toContain("border-r");
+    expect(q("drive-spaces-column")!.className.split(" ")).toEqual(expect.arrayContaining(["hidden", "lg:block"]));
   });
 });
 
@@ -164,14 +192,14 @@ describe("HomePanel", () => {
   const home = (over: Partial<HomeData> = {}): HomeData => ({ meetings: [], recents: [], starred: [], ...over });
   const mountHome = (data: HomeData) => {
     stubFetch({ "/api/drive/home": data, "/api/drive/preview": { url: "https://signed.example/thumb.png" } });
-    return mount(createElement(HomePanel, { spaces: DATA.projects, onOpen: vi.fn() }));
+    return mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: DATA.projects, onOpen: vi.fn() })));
   };
 
   it("titles the page Home and offers search with Type, Space, Owner and Modified filters", async () => {
     await mountHome(home());
     expect(container.querySelector("h1")!.textContent).toBe("Home");
-    expect(q("home-search")!.getAttribute("placeholder")).toBe("Search everything in Drive");
-    expect(all("[data-testid='home-filters'] button").map((b) => b.textContent)).toEqual(["Type", "Space", "Owner", "Modified"]);
+    expect(container.querySelector("input[aria-label='Search everything in Drive']")).not.toBeNull();
+    expect(await filterColumns()).toEqual(["Type", "Space", "Owner", "Modified"]);
   });
 
   it("hides the meetings section when there are none", async () => {
@@ -180,7 +208,7 @@ describe("HomePanel", () => {
     expect(container.textContent).not.toContain("For your next meetings");
   });
 
-  it("shows meetings with their space tile, time (today in the accent) and linked docs", async () => {
+  it("shows meetings with their space tile, time and linked docs", async () => {
     const soon = new Date(Date.now() + 60_000).toISOString();
     await mountHome(
       home({
@@ -212,7 +240,7 @@ describe("HomePanel", () => {
         ],
       }),
     );
-    expect(q("home-recent-d1")!.textContent).toContain("Bike Share · edited 1 hour ago");
+    expect(q("home-recent-d1")!.textContent).toContain("Bike Share, 1 hour ago");
     expect(q("home-recent-d1")!.querySelector("[data-testid='drawn-preview']")).not.toBeNull();
     const img = q("home-recent-f1")!.querySelector("img")!;
     expect(img.getAttribute("src")).toBe("https://signed.example/thumb.png");
@@ -224,7 +252,7 @@ describe("HomePanel", () => {
     expect(q("home-recent-f2")!.querySelector("img")).toBeNull();
   });
 
-  it("says added or opened in the meta line, and response counts for forms", async () => {
+  it("says when each was last touched, and response counts for forms that have some", async () => {
     await mountHome(
       home({
         recents: [
@@ -235,34 +263,34 @@ describe("HomePanel", () => {
         ],
       }),
     );
-    expect(q("home-recent-o1")!.textContent).toContain("Lab · opened 2 hours ago");
-    expect(q("home-recent-u1")!.textContent).toContain("My Drive · added 3 hours ago");
-    expect(q("home-recent-fm1")!.textContent).toContain("Intro to UX · 12 responses");
-    expect(q("home-recent-fm2")!.textContent).toContain("Lab · 1 response");
-    expect(recentMeta({ id: "z", kind: "form", title: "", href: "", spaceLabel: "", at: hoursAgo(1), responses: 0 })).toBe("No responses yet");
+    expect(q("home-recent-o1")!.textContent).toContain("Lab, 2 hours ago");
+    expect(q("home-recent-u1")!.textContent).toContain("My Drive, 3 hours ago");
+    expect(q("home-recent-fm1")!.textContent).toContain("Intro to UX, 12 responses");
+    expect(q("home-recent-fm2")!.textContent).toContain("Lab, 1 response");
+    expect(recentMeta({ id: "z", kind: "form", title: "", href: "", spaceLabel: "", at: hoursAgo(1), responses: 0 })).toBe("1 hour ago");
   });
 
-  it("says what Recent and Starred are for when they are empty", async () => {
+  it("says what Recent and Favorites are for when they are empty", async () => {
     await mountHome(home());
     expect(q("home-recents")!.textContent).toContain("Nothing opened yet");
     expect(q("home-recents")!.textContent).toContain("Documents and files you open or edit show up here.");
     expect(q("home-recents")!.querySelector('[data-empty-state-art="recent"]')).not.toBeNull();
-    expect(q("home-starred")!.textContent).toContain("Nothing starred yet");
-    expect(q("home-starred")!.textContent).toContain("Documents you star from their top bar or the Drive menu show up here.");
-    expect(q("home-starred")!.querySelector('[data-empty-state-art="starred"]')).not.toBeNull();
+    expect(q("home-favorites")!.textContent).toBe(
+      "FavoritesNo favorites yet. Documents you add from their top bar or the Drive menu show up here.",
+    );
   });
 
-  it("lists starred items with their space and date, and opens them", async () => {
+  it("lists favorites with their space and date, and opens them", async () => {
     const onOpen = vi.fn();
     stubFetch({ "/api/drive/home": home({ starred: [{ id: "s1", kind: "doc", title: "Handbook", href: "/documents/s1", spaceLabel: "Lab", at: hoursAgo(48) }] }) });
-    await mount(createElement(HomePanel, { spaces: [], onOpen }));
-    expect(q("home-starred-s1")!.textContent).toContain("Handbook");
-    expect(q("home-starred-s1")!.textContent).toContain("Lab");
-    await act(async () => q("home-starred-s1")!.click());
+    await mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: [], onOpen })));
+    expect(q("home-favorite-s1")!.textContent).toContain("Handbook");
+    expect(q("home-favorite-s1")!.textContent).toContain("Lab");
+    await act(async () => q("home-favorite-s1")!.click());
     expect(onOpen).toHaveBeenCalledWith("/documents/s1");
   });
 
-  it("marks a starred item with its own emoji, or its type icon, not a star", async () => {
+  it("marks a favorite with its own emoji, or its type icon, not a star", async () => {
     stubFetch({
       "/api/drive/home": home({
         starred: [
@@ -271,11 +299,11 @@ describe("HomePanel", () => {
         ],
       }),
     });
-    await mount(createElement(HomePanel, { spaces: [], onOpen: vi.fn() }));
-    const icon = (id: string) => q(`home-starred-${id}`)!.querySelector("[data-testid='home-starred-icon']")!;
+    await mount(createElement(MemoryRouter, null, createElement(HomePanel, { spaces: [], onOpen: vi.fn() })));
+    const icon = (id: string) => q(`home-favorite-${id}`)!.querySelector("[data-testid='home-favorite-icon']")!;
     expect(icon("s1").textContent).toBe("📘");
     expect(icon("s2").querySelector("svg")!.getAttribute("class")).toContain("lucide-presentation");
-    expect(q("home-starred")!.querySelector(".lucide-star")).toBeNull();
+    expect(q("home-favorites")!.querySelector(".lucide-star")).toBeNull();
   });
 
   it("has no lab summaries or counts of other people's work", async () => {
@@ -295,8 +323,8 @@ describe("PastPanel", () => {
     return mount(createElement(MemoryRouter, null, createElement(PastPanel, { onOpenSpace })));
   };
   const pick = async (column: string, optionText: string) => {
-    await act(async () => container.querySelector<HTMLElement>("[data-testid='past-filters'] button[aria-haspopup='menu']")!.click());
-    const item = [...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find((o) => o.textContent?.trim().startsWith(column))!;
+    await act(async () => container.querySelector<HTMLElement>("[data-testid='past-filters'] button[aria-haspopup='dialog']")!.click());
+    const item = [...document.querySelectorAll<HTMLElement>("[data-column]")].find((o) => o.textContent?.trim().startsWith(column))!;
     await act(async () => item.click());
     const option = [...document.querySelectorAll<HTMLElement>("[role='option']")].find((o) => o.textContent?.startsWith(optionText))!;
     await act(async () => option.click());
@@ -320,10 +348,10 @@ describe("PastPanel", () => {
 
   it("words each row and marks it read-only", async () => {
     await mountPast();
-    expect(q("past-space-a")!.textContent).toContain("Project · you were on the team · 42 items");
-    expect(q("past-space-a")!.textContent).toContain("Project team · 7");
+    expect(q("past-space-a")!.textContent).toContain("Project, you were on the team, 42 items");
+    expect(q("past-space-a")!.textContent).toContain("Project team, 7");
     expect(q("past-space-a")!.textContent).toContain("Read-only");
-    expect(q("past-space-b")!.textContent).toContain("Course members · 18");
+    expect(q("past-space-b")!.textContent).toContain("Course members, 18");
   });
 
   it("filters by term, kind and membership, and shows how many are left", async () => {
@@ -350,7 +378,7 @@ describe("PastPanel", () => {
   });
 });
 
-describe("SpaceHeader", () => {
+describe("a space's line", () => {
   const facts = {
     kind: "project",
     name: "Bike Share",
@@ -365,51 +393,55 @@ describe("SpaceHeader", () => {
     ],
     memberCount: 6,
   };
+  const project: HeaderSpace = { kind: "project", id: "p1", name: "Bike Share", iconEmoji: null };
+  function Line({ space, readOnly = false }: { space: HeaderSpace; readOnly?: boolean }) {
+    const loaded = useSpaceFacts(space);
+    return createElement("div", null, createElement(SpaceLine, { space, facts: loaded }), createElement(SpaceEnd, { facts: loaded, readOnly }));
+  }
 
-  it("shows the tile, title, subtitle facts, members chip and the actions", async () => {
+  it("shows the facts and who is in it", async () => {
     const fetchMock = stubFetch({ "/api/drive/space": facts });
-    await mount(createElement(SpaceHeader, { space: { kind: "project", id: "p1", name: "Bike Share", iconEmoji: null }, actions: createElement("button", { "data-testid": "the-new-menu" }, "New") }));
-    expect(q("space-title")!.textContent).toBe("Bike Share");
-    expect(q("space-subtitle")!.textContent).toBe("Project space · started 26F · partner Hanover Parks");
-    expect(q("space-members-chip")!.textContent).toContain("Project team · 6");
-    expect(q("the-new-menu")).not.toBeNull();
+    await mount(createElement(Line, { space: project }));
+    expect(spaceTitle(project)).toBe("Bike Share");
+    expect(q("space-subtitle")!.textContent).toBe("Project space, started 26F, partner Hanover Parks");
+    expect(q("space-members-chip")!.textContent).toContain("Project team, 6");
     expect(String(fetchMock.mock.calls[0][0])).toContain("kind=project");
     expect(String(fetchMock.mock.calls[0][0])).toContain("id=p1");
   });
 
   it("shows at most three avatars and lists the members in a popover", async () => {
     stubFetch({ "/api/drive/space": facts });
-    await mount(createElement(SpaceHeader, { space: { kind: "project", id: "p1", name: "Bike Share", iconEmoji: null }, actions: null }));
+    await mount(createElement(Line, { space: project }));
     expect(q("space-members-chip")!.querySelectorAll("img, div.rounded-full").length).toBeLessThanOrEqual(3);
     await act(async () => q("space-members-chip")!.click());
     const list = document.querySelector("[data-testid='space-members-list']")!;
     expect(list.textContent).toContain("Ada Lovelace");
     expect(list.textContent).toContain("Di Fox");
     expect(list.textContent).toContain("and 2 more");
-    expect(list.parentElement!.className).toContain("bg-os-card");
+    expect(list.parentElement!.className).toContain("bg-os-raised");
   });
 
-  it("says Read-only in place of the New menu for a space the viewer cannot change", async () => {
+  it("says Read-only for a space the viewer cannot change", async () => {
     stubFetch({ "/api/drive/space": facts });
-    await mount(createElement(SpaceHeader, { space: { kind: "project", id: "p1", name: "Bike Share", iconEmoji: null }, readOnly: true, actions: createElement("button", { "data-testid": "the-new-menu" }, "New") }));
+    await mount(createElement(Line, { space: project, readOnly: true }));
     expect(q("space-read-only")!.textContent).toBe("Read-only");
-    expect(q("the-new-menu")).toBeNull();
   });
 
-  it("gives My Drive and Lab their fixed header without asking the server", async () => {
+  it("gives My Drive and Lab their fixed line without asking the server", async () => {
     const fetchMock = stubFetch({});
-    await mount(createElement(SpaceHeader, { space: { kind: "mine", id: null, name: "My Drive", iconEmoji: null }, actions: null }));
-    expect(q("space-title")!.textContent).toBe("My Drive");
+    const mine: HeaderSpace = { kind: "mine", id: null, name: "Me", iconEmoji: null };
+    await mount(createElement(Line, { space: mine }));
+    expect(spaceTitle(mine)).toBe("My Drive");
     expect(q("space-subtitle")!.textContent).toBe("Only you");
+    expect(q("space-members-chip")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("titles Core with its members chip", async () => {
+  it("gives Core its line and who is in it", async () => {
     stubFetch({ "/api/drive/space": { kind: "core", name: "Core", iconEmoji: null, startTerm: null, partnerName: null, members: [], memberCount: 9 } });
-    await mount(createElement(SpaceHeader, { space: { kind: "core", id: null, name: "Core", iconEmoji: null }, actions: null }));
-    expect(q("space-title")!.textContent).toBe("Core");
+    await mount(createElement(Line, { space: { kind: "core", id: null, name: "Core", iconEmoji: null } }));
     expect(q("space-subtitle")!.textContent).toBe("Core and Admin");
-    expect(q("space-members-chip")!.textContent).toContain("Core · 9");
+    expect(q("space-members-chip")!.textContent).toContain("Core, 9");
   });
 });
 

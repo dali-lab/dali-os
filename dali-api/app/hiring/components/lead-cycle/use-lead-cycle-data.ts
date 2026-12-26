@@ -47,8 +47,9 @@ export function useLeadCycleData({
   const dialog = useDialog();
 
   const [config, setConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
-  const [configSaved, setConfigSaved] = useState(false);
+  const [savedConfig, setSavedConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
   const [configSaving, setConfigSaving] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
   const [availableRooms, setAvailableRooms] = useState<{ id: string; name: string }[]>([]);
   const [holdConflicts, setHoldConflicts] = useState<RoomHoldConflict[] | null>(null);
   const [reviewers, setReviewers] = useState<CycleReviewer[]>([]);
@@ -77,13 +78,15 @@ export function useLeadCycleData({
       if (!r.ok) return;
       const data = await r.json();
       if (data) {
-        setConfig({
+        const loaded: InterviewConfig = {
           ...data,
           interviewStartDate: data.interviewStartDate?.slice(0, 10) ?? "",
           interviewEndDate: data.interviewEndDate?.slice(0, 10) ?? "",
           roomIds: (data.rooms ?? []).map((room: { id: string }) => room.id),
           holdRooms: !!data.holdRooms,
-        });
+        };
+        setConfig(loaded);
+        setSavedConfig(loaded);
       }
     } catch {}
   }, [cycleId, viewRoundId]);
@@ -187,6 +190,7 @@ export function useLeadCycleData({
   async function saveConfig(overrideConflicts = false) {
     if (!cycleId) return;
     setConfigSaving(true);
+    setConfigError(null);
     try {
       const toZonedMidnightIso = (ymd: string): string => {
         const [y, m, d] = ymd.split("-").map(Number);
@@ -207,8 +211,9 @@ export function useLeadCycleData({
       });
       if (res.ok) {
         setHoldConflicts(null);
-        setConfigSaved(true);
-        setTimeout(() => setConfigSaved(false), 2000);
+        const { id } = await res.json();
+        setSavedConfig({ ...config, id });
+        setConfig((c) => ({ ...c, id }));
         if (overrideConflicts) {
           const peopleCount = new Set(
             (holdConflicts ?? []).flatMap((c) => c.items.map((i) => `${i.organizer.firstName} ${i.organizer.lastName}`)),
@@ -218,7 +223,13 @@ export function useLeadCycleData({
       } else if (res.status === 409) {
         const data = await res.json().catch(() => null);
         if (data?.conflicts) setHoldConflicts(data.conflicts);
+        else setConfigError(data?.error ?? "The interview settings couldn't be saved. Try again.");
+      } else {
+        const data = await res.json().catch(() => null);
+        setConfigError(data?.error ?? "The interview settings couldn't be saved. Try again.");
       }
+    } catch {
+      setConfigError("The interview settings couldn't be saved. Try again.");
     } finally {
       setConfigSaving(false);
     }
@@ -248,7 +259,7 @@ export function useLeadCycleData({
       !(await dialog.confirm({
         title: `Remove ${name} as a reviewer?`,
         description: "They will no longer be assignable to applicants in this domain. Any reviews already submitted will be deleted.",
-        confirmLabel: "Remove reviewer",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )
@@ -278,7 +289,7 @@ export function useLeadCycleData({
     if (
       !(await dialog.confirm({
         title: `Remove ${name} as an interviewer?`,
-        confirmLabel: "Remove interviewer",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )
@@ -295,8 +306,10 @@ export function useLeadCycleData({
   return {
     config,
     setConfig,
-    configSaved,
+    savedConfig,
     configSaving,
+    configError,
+    clearConfigError: () => setConfigError(null),
     availableRooms,
     holdConflicts,
     reviewers,

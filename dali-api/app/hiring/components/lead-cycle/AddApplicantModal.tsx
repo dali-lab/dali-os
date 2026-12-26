@@ -1,3 +1,5 @@
+import { termChoices } from "~/lib/terms.shared";
+import { STATUS_LABELS } from "~/hiring/lib/labels";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Eye } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
@@ -18,7 +20,6 @@ import type { AcceptFormData, ApplicantLookup } from "~/hiring/lib/post-cycle-ac
 import { DecisionEmailPreviewModal } from "~/hiring/components/lead-cycle/LeadCycleModals";
 import type { DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
 
-const STATUS_LABEL: Record<string, string> = { UnderReview: "Under review", Completed: "Completed" };
 const ACCEPTED_SLOT = decisionSlot("Accepted");
 const sentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
 
@@ -172,7 +173,7 @@ export function AddApplicantModal({
       labelledBy="add-applicant-title"
       disableEscape={busy}
       placement="top"
-      containerClassName={modalCardClass(step === "edit" ? "max-w-2xl" : "max-w-lg")}
+      containerClassName={modalCardClass(step === "edit" ? "large" : "medium")}
     >
       {step === "edit" ? (
         <>
@@ -181,7 +182,7 @@ export function AddApplicantModal({
             title="Add applicant"
             subtitle={
               form
-                ? `${form.cycle.name} · ${STATUS_LABEL[form.cycle.status] ?? form.cycle.status}. Nothing is sent until you confirm.`
+                ? `${form.cycle.name} · ${STATUS_LABELS[form.cycle.status] ?? form.cycle.status}. Nothing is sent until you confirm.`
                 : undefined
             }
             onClose={onClose}
@@ -192,7 +193,7 @@ export function AddApplicantModal({
             <div className="flex justify-center py-10"><Spinner label="Loading the application form" /></div>
           ) : (
             <div className="flex flex-col gap-4">
-              {form.emailProblem && <p className="rounded-lg bg-muted/40 p-3 text-sm text-destructive">{form.emailProblem}</p>}
+              {form.emailProblem && <p className="rounded-lg bg-os-well p-3 text-sm text-destructive">{form.emailProblem}</p>}
               <Field
                 label="Dartmouth email"
                 hint={
@@ -243,7 +244,7 @@ export function AddApplicantModal({
                         onChange={setStartTermId}
                         placeholder="Pick a term"
                         ariaLabel="Start term"
-                        options={form.startTerms.map((t) => ({ value: t.id, label: t.code }))}
+                        options={termChoices(form.startTerms, { includeAll: false })}
                       />
                     </Field>
                   )}
@@ -304,7 +305,7 @@ export function AddApplicantModal({
             </div>
           )}
           <ModalFooter onCancel={onClose}>
-            <Button onClick={() => setStep("confirm")} disabled={!ready} title={reasons[0] ?? blocked ?? undefined}>
+            <Button onClick={() => setStep("confirm")} disabled={!ready} disabledReason={!ready && (reasons[0] ?? blocked)}>
               Review and accept
             </Button>
           </ModalFooter>
@@ -312,9 +313,9 @@ export function AddApplicantModal({
       ) : (
         <>
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-destructive" aria-hidden />
+            <AlertTriangle className="mt-1 size-icon-lg shrink-0 text-destructive" aria-hidden />
             <div className="flex min-w-0 flex-col gap-1">
-              <h2 id="add-applicant-title" className="text-xl font-medium text-foreground">
+              <h2 id="add-applicant-title" className="text-lg font-medium text-foreground">
                 Accept {fullName} into {domain?.name}?
               </h2>
               <p className="text-sm text-muted-foreground">
@@ -333,20 +334,20 @@ export function AddApplicantModal({
                 <li>Their other open applications this cycle are closed.</li>
               )}
               {blanks.length > 0 && <li>{sentence(`Left blank: ${blanks.join(", ")}`)}</li>}
-              <li>The cycle stays {STATUS_LABEL[form?.cycle.status ?? ""] ?? form?.cycle.status}.</li>
+              <li>The cycle's status stays {STATUS_LABELS[form?.cycle.status ?? ""] ?? form?.cycle.status}.</li>
             </ul>
             <button
               type="button"
               onClick={() => setPreviewing(true)}
-              className="flex items-center gap-1.5 self-start text-sm font-semibold text-os-accent hover:underline"
+              className="flex items-center gap-1.5 self-start text-sm font-semibold text-os-accent-ink hover:underline"
             >
-              <Eye className="h-4 w-4" aria-hidden />
+              <Eye className="size-icon" aria-hidden />
               Preview the email
             </button>
           </div>
-          <ModalFooter onCancel={() => setStep("edit")} cancelLabel="Back" cancelDisabled={busy}>
-            <Button variant="destructive" onClick={accept} disabled={busy}>
-              {busy ? "Accepting…" : "Accept and send"}
+          <ModalFooter onCancel={() => setStep("edit")} keepsWork cancelLabel="Back" cancelDisabled={busy}>
+            <Button variant="destructive" onClick={accept} pending={busy}>
+              Accept and send
             </Button>
           </ModalFooter>
           {previewing && (

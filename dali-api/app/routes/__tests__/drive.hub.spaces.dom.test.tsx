@@ -47,6 +47,7 @@ const SPACES = {
 };
 
 const scopes = [
+  { id: "mine", label: "My Drive", iconEmoji: null, rootFolderId: null, items: [] },
   { id: "lab", label: "Lab-wide", iconEmoji: null, rootFolderId: null, items: [item("doc", "d1", null, { ownerName: "Ada Lovelace" })] },
   {
     id: "projects",
@@ -69,6 +70,7 @@ let search = "";
 const FETCHED: Record<string, unknown> = {
   "/api/drive/home": { meetings: [], recents: [], starred: [] },
   "/api/drive/past": { spaces: [] },
+  "/api/drive/trash": { items: [{ id: "t1", type: "doc", title: "Old plan", parentFolderId: null, archivedAt: "2026-01-01T00:00:00Z" }], nextCursor: null, retentionDays: 30 },
   "/api/drive/space": { kind: "project", name: "Bike Share", iconEmoji: null, startTerm: "26F", partnerName: "Hanover Parks", members: [], memberCount: 6 },
 };
 
@@ -129,7 +131,7 @@ describe("DriveHub spaces", () => {
     expect(q("drive-space-home")!.getAttribute("aria-current")).toBe("page");
   });
 
-  it("opens Lab with its fixed header and no info card or members chip", async () => {
+  it("opens Lab with its fixed line and no info card or members chip", async () => {
     await mountHub("/drive?scope=lab", { ...base, spaces: SPACES });
     expect(q("space-title")!.textContent).toBe("Lab");
     expect(q("space-subtitle")!.textContent).toBe("Everyone in the lab");
@@ -143,20 +145,20 @@ describe("DriveHub spaces", () => {
   it("opens a project as a space page: facts, members chip, who can see it and the info card", async () => {
     await mountHub("/drive?scope=projects&folder=p1", { ...base, spaces: SPACES });
     expect(q("space-title")!.textContent).toBe("Bike Share");
-    expect(q("space-subtitle")!.textContent).toBe("Project space · started 26F · partner Hanover Parks");
-    expect(q("space-members-chip")!.textContent).toContain("Project team · 6");
+    expect(q("space-subtitle")!.textContent).toBe("Project space, started 26F, partner Hanover Parks");
+    expect(q("space-members-chip")!.textContent).toContain("Project team, 6");
     expect(q("space-info-card")!.textContent).toContain("This space belongs to the Bike Share project.");
     expect(q("drive-space-project-p1")!.getAttribute("aria-current")).toBe("page");
     const who = q("drive-item-who")!;
-    expect(who.textContent).toBe("Limited · 3 people");
+    expect(who.textContent).toBe("Limited to 3 people");
     expect(who.className).toContain("text-os-amber");
   });
 
   it("marks a space the viewer cannot change as Read-only and offers no New menu", async () => {
     const readOnlyScopes = [
       {
-        ...scopes[1],
-        items: [item("folder", "p1", null, { title: "Old Project", system: true, can: { view: true, edit: false, organize: false, delete: false, share: false } }), scopes[1].items[1]],
+        ...scopes[2],
+        items: [item("folder", "p1", null, { title: "Old Project", system: true, can: { view: true, edit: false, organize: false, delete: false, share: false } }), scopes[2].items[1]],
       },
     ];
     await mountHub("/drive?scope=projects&folder=p1", { ...base, driveScopes: readOnlyScopes, spaces: SPACES });
@@ -172,6 +174,32 @@ describe("DriveHub spaces", () => {
     await click("drive-space-home");
     expect(new URLSearchParams(search).get("scope")).toBeNull();
     expect(q("drive-home")).not.toBeNull();
+  });
+
+  it("opens Trash as a page from the column, with how many are in it", async () => {
+    await mountHub("/drive?scope=lab", { ...base, spaces: SPACES });
+    expect(q("drive-space-trash")!.textContent).toBe("Trash1");
+    await click("drive-space-trash");
+    expect(new URLSearchParams(search).get("scope")).toBe("trash");
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    expect(q("trash-item-t1")!.textContent).toContain("Old plan");
+    expect(q("drive-space-trash")!.getAttribute("aria-current")).toBe("page");
+  });
+
+  it("offers New on Home, for My Drive", async () => {
+    await mountHub("/drive", { ...base, spaces: SPACES });
+    expect(q("drive-new-menu-mine")).not.toBeNull();
+  });
+
+  it("names the place once: no trail at a space's top level, and a trail from the space inside a folder", async () => {
+    const nested = [{ ...scopes[1], items: [item("folder", "f1", null), item("doc", "d9", "f1")] }];
+    await mountHub("/drive?scope=lab", { ...base, driveScopes: nested, spaces: SPACES });
+    expect(q("drive-breadcrumb")).toBeNull();
+    act(() => root!.unmount());
+    container!.remove();
+    await mountHub("/drive?scope=lab&folder=f1", { ...base, driveScopes: nested, spaces: SPACES });
+    expect(q("drive-breadcrumb")!.textContent).toBe("Labfolder f1");
+    expect(q("drive-crumb-root")).toBeNull();
   });
 
   it("navigates to a project space from the column", async () => {

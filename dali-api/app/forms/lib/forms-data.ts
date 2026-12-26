@@ -283,6 +283,7 @@ export type FormDetail = {
   // to fillers.
   draft: { questions: Question[]; description: unknown } | null;
   workspaceType: string | null;
+  workspaceId: string | null;
   iconEmoji: string | null;
   responseColumns: ResultColumnEntry[];
   rankedChoiceBlocks: RankedBlock[];
@@ -297,7 +298,7 @@ export async function loadFormForEdit(
     prisma.form.findUnique({
       where: { id: formId },
       include: {
-        page: { select: { workspaceType: true, iconEmoji: true } },
+        page: { select: { workspaceType: true, workspaceId: true, iconEmoji: true } },
         versions: {
           orderBy: { versionNumber: "asc" },
           include: {
@@ -332,6 +333,7 @@ export async function loadFormForEdit(
     audience: form.audience,
     audienceGroupIds: form.audienceGroupIds,
     workspaceType: form.page?.workspaceType ?? null,
+    workspaceId: form.page?.workspaceId ?? null,
     iconEmoji: form.page?.iconEmoji ?? null,
     responseColumns: parseResultColumns(form.responseColumns),
     rankedChoiceBlocks: parseRankedBlocks(form.rankedChoiceBlocks)?.blocks ?? [],

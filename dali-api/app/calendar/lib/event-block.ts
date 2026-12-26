@@ -35,11 +35,11 @@ export const HOUR_PX = 54;
 // and midday in the middle of it keeps morning and evening equally close. The
 // rest of the 24h day stays reachable by scrolling up/down.
 export const INITIAL_SCROLL_CENTER_HOUR = 12;
+/** Where a phone's day view opens, close to what the desktop shows first. */
+export const PHONE_DAY_START_HOUR = 6;
 // Grid is snapped/subdivided into 15-minute cells.
 export const SUBDIVISIONS_PER_HOUR = 4; // 60 / 15
 export const SNAP_HOURS = 1 / SUBDIVISIONS_PER_HOUR; // 15 minutes as a fraction of an hour
-
-export const DAY_KEYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -47,7 +47,7 @@ export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // badge on every row. Pending is a hollow ring — nothing to report yet.
 export const ATTENDEE_DOT: Record<EventAttendeeDTO["status"], string> = {
   Accepted: "bg-os-green",
-  Declined: "bg-os-red",
+  Declined: "bg-destructive",
   Tentative: "bg-os-amber",
   Pending: "border border-muted-foreground/60",
 };

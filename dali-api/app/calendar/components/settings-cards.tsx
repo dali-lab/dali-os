@@ -1,10 +1,13 @@
+import { GoogleIcon } from "~/calendar/components/GoogleIcon";
 import { useFetcher } from "react-router";
 import { useEffect, useState } from "react";
 import { Clock, Plus, X, RotateCcw, Building2, Wifi } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { Checkbox } from "~/components/ui/Checkbox";
+import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
-import { Tooltip } from "~/components/ui/floating";
+import { useDialog } from "~/components/ui/dialog";
 import {
   defaultWorkingHours,
   DEFAULT_WORK_START_MIN,
@@ -14,7 +17,8 @@ import { pendingForm } from "~/calendar/lib/fetcher-pending";
 import { DAY_LABELS } from "~/calendar/lib/event-block";
 import type { CalendarLinkDTO, WhDay } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 /* ------------------------------------------------------------------ */
 /* SectionHeader                                                       */
@@ -37,7 +41,7 @@ export function SectionHeader({
 }) {
   return (
     <div className="mb-3 flex items-start gap-2.5">
-      <Icon className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+      <Icon className="mt-0.5 size-icon-lg shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
@@ -68,7 +72,7 @@ export function GeneralCalendarPrompt({ links, calendarName }: { links: Calendar
   return (
     <div
       className={cn(
-        "bg-os-accent/10 border border-os-accent/30 px-3 py-2.5 mb-2 flex flex-col gap-2",
+        "bg-os-accent-ink/10 border border-os-accent-ink/30 px-3 py-2.5 mb-2 flex flex-col gap-2",
         "rounded-os-item",
       )}
     >
@@ -94,36 +98,18 @@ export function GeneralCalendarPrompt({ links, calendarName }: { links: Calendar
       ) : (
         <Button
           variant="primary"
-          size="sm"
-          disabled={busy}
+          pending={busy}
           onClick={() => (accounts.length === 1 ? subscribe(accounts[0].id) : setPicking(true))}
           className="self-start"
         >
-          <Plus className="w-3.5 h-3.5" />
-          {busy
-            ? "Adding…"
-            : accounts.length === 1
+          <Plus className="size-icon-sm" />
+          {accounts.length === 1
               ? `Add to ${accounts[0].externalEmail}`
               : "Add DALI calendar"}
         </Button>
       )}
-      {error && <div className="text-[11px] text-destructive">{error}</div>}
+      {error && <div className="text-xs text-destructive">{error}</div>}
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* GoogleIcon                                                          */
-/* ------------------------------------------------------------------ */
-
-function GoogleIcon() {
-  return (
-    <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none">
-      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
-      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18A10.96 10.96 0 001 12c0 1.77.42 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05" />
-      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-    </svg>
   );
 }
 
@@ -156,7 +142,8 @@ export function WorkingHoursCard({
    *  add context here rather than stacking a second heading above it. */
   hint?: string;
 }) {
-  const { card, cardPad, iconBtn } = useOsChrome();
+  const { card, cardPad } = useOsChrome();
+  const { confirm } = useDialog();
   const resetFetcher = useFetcher();
   const toggleFetcher = useFetcher();
 
@@ -202,9 +189,26 @@ export function WorkingHoursCard({
     // sensible values and every day has a real row.
     toggleFetcher.submit(seedFields(), { method: "post" });
   };
-  const turnOff = () => {
+  const turnOff = async () => {
+    const ok = await confirm({
+      title: "Turn off working hours?",
+      description: "The hours you set are cleared. Turning it back on starts from Monday to Friday, 9 to 5.",
+      confirmLabel: "Turn off",
+      tone: "destructive",
+    });
+    if (!ok) return;
     setOptimisticEnabled(false);
     toggleFetcher.submit({ intent: "reset-working-hours" }, { method: "post" });
+  };
+
+  const reset = async () => {
+    const ok = await confirm({
+      title: "Reset working hours?",
+      description: "The hours you set are replaced with Monday to Friday, 9 to 5.",
+      confirmLabel: "Reset",
+      tone: "destructive",
+    });
+    if (ok) resetFetcher.submit(seedFields(), { method: "post" });
   };
 
   return (
@@ -214,7 +218,7 @@ export function WorkingHoursCard({
             in the gutter and a sentence-case semibold title, rather than the
             eyebrow + accent-icon pair the older settings cards use. */}
         <div className="flex min-w-0 items-start gap-2.5">
-          <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+          <Clock className="mt-0.5 size-icon-lg shrink-0 text-muted-foreground" />
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-foreground">Working hours</h2>
             {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
@@ -226,22 +230,11 @@ export function WorkingHoursCard({
               <resetFetcher.Form
                 method="post"
                 onSubmit={(e) => {
-                  // Re-seed the default week rather than wiping to "off" — this
-                  // button resets hours, it doesn't disable the feature.
                   e.preventDefault();
-                  resetFetcher.submit(seedFields(), { method: "post" });
+                  void reset();
                 }}
               >
-                <Tooltip content="Reset working hours to defaults">
-                  <button
-                    type="submit"
-                    aria-label="Reset working hours to defaults"
-                    disabled={toggleBusy}
-                    className={iconBtn}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                </Tooltip>
+                <IconButton label="Reset working hours to defaults" icon={RotateCcw} type="submit" disabled={toggleBusy} />
               </resetFetcher.Form>
             </>
           )}
@@ -250,7 +243,7 @@ export function WorkingHoursCard({
             checked={enabled}
             disabled={toggleBusy}
             aria-label="Working hours enabled"
-            onChange={() => (enabled ? turnOff() : turnOn())}
+            onChange={() => (enabled ? void turnOff() : turnOn())}
           />
         </div>
       </div>
@@ -362,21 +355,14 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
 
   return (
     <div className="flex items-start gap-2">
-      <button
-        type="button"
-        onClick={toggleEnabled}
+      <Checkbox
+        tone="os"
+        className="mt-1.5"
+        checked={enabled}
         disabled={busy}
-        className={`mt-1.5 w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${
-          enabled ? "bg-os-accent border-os-accent text-os-on-accent" : "border-border bg-background"
-        }`}
+        onChange={toggleEnabled}
         aria-label={`${DAY_LABELS[day.dayOfWeek]} enabled`}
-      >
-        {enabled && (
-          <svg viewBox="0 0 16 16" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3">
-            <path d="M3 8.5l3.5 3.5L13 5" />
-          </svg>
-        )}
-      </button>
+      />
       <span className="mt-1 text-sm font-medium text-foreground w-9 flex-shrink-0">
         {DAY_LABELS[day.dayOfWeek]}
       </span>
@@ -395,45 +381,42 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
                 onCommit={(min) => updateSegment(idx, { endMinute: min })}
                 aria-label={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} end`}
               />
-              <div className="flex items-center gap-0.5 ml-auto">
-                <LocButton
-                  active={seg.location === "InPerson"}
-                  onClick={() => updateSegment(idx, { location: "InPerson" })}
-                  icon={<Building2 className="w-3.5 h-3.5" />}
-                />
-                <LocButton
-                  active={seg.location === "Remote"}
-                  onClick={() => updateSegment(idx, { location: "Remote" })}
-                  icon={<Wifi className="w-3.5 h-3.5" />}
-                />
-              </div>
+              <Segmented
+                className="ml-auto"
+                iconOnly
+                ariaLabel={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} place`}
+                value={seg.location}
+                onChange={(location) => updateSegment(idx, { location })}
+                options={[
+                  { value: "InPerson", label: "In person", icon: Building2 },
+                  { value: "Remote", label: "Remote", icon: Wifi },
+                ]}
+              />
               {/* With a single segment the day checkbox already removes it
                   (un-checking clears the day), so the delete button only
                   appears when there are multiple segments to pick from. */}
               {segments.length > 1 && (
-                <Tooltip content="Remove segment">
-                  <button
-                    type="button"
-                    onClick={() => removeSegment(idx)}
-                    aria-label={`Remove ${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1}`}
-                    className="p-1 mr-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </Tooltip>
+                <IconButton
+                  label={`Remove ${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1}`}
+                  tooltip="Remove segment"
+                  icon={X}
+                  tone="destructive"
+                  className="mr-2"
+                  onClick={() => removeSegment(idx)}
+                />
               )}
             </div>
           ))}
           <button
             type="button"
             onClick={addSegment}
-            className="self-start inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md border border-dashed border-border text-muted-foreground hover:bg-muted transition-colors"
+            className={buttonClasses("secondary", "sm", "self-start")}
           >
-            <Plus className="w-3 h-3" /> Add segment
+            <Plus className="size-icon-sm" /> Add segment
           </button>
         </div>
       ) : (
-        <span className="mt-1 text-sm text-muted-foreground italic ml-1">Unavailable</span>
+        <span className="mt-1 text-sm text-muted-foreground ml-1">Unavailable</span>
       )}
     </div>
   );
@@ -471,7 +454,7 @@ function TimeField({
         }}
         className="pr-6"
       />
-      <Clock className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
+      <Clock className="absolute right-1.5 top-1/2 -translate-y-1/2 size-icon-sm text-muted-foreground pointer-events-none" />
     </div>
   );
 }
@@ -498,22 +481,4 @@ function parseTime(input: string): number | null {
   if (period === "PM" && h < 12) h += 12;
   if (period === "AM" && h === 12) h = 0;
   return h * 60 + min;
-}
-
-/* ------------------------------------------------------------------ */
-/* LocButton                                                           */
-/* ------------------------------------------------------------------ */
-
-function LocButton({ active, onClick, icon }: { active: boolean; onClick: () => void; icon: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`p-1.5 rounded-md transition-colors ${
-        active ? "bg-os-accent/20 text-os-accent" : "text-muted-foreground hover:bg-muted"
-      }`}
-    >
-      {icon}
-    </button>
-  );
 }

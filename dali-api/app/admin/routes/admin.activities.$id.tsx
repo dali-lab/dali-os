@@ -1,17 +1,18 @@
+import { termChoices } from "~/lib/terms.shared";
 // Admin → Onboarding → <activity> (specs/archive/activities.md §7.8). The mechanic's
 // own config editor comes from the client registry; the teams panel is
 // ActivityTeamsEditor.
 
+import { RecordHeader } from "~/components/os-section";
 import { useEffect, useState } from "react";
-import { Form, redirect, useActionData, useLoaderData } from "react-router";
-import { Archive, Copy, Trash2 } from "lucide-react";
+import { Form, redirect, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { Archive, Copy, Lock, Trash2 } from "lucide-react";
 import type { Route } from "./+types/admin.activities.$id";
-import { AdminSectionHeader, adminTrail } from "~/admin/adminNav";
-import { Pill, type Tone } from "~/admin/components/console-ui";
+import { adminTrail } from "~/admin/adminNav";
 import { useOsChrome } from "~/components/os-chrome";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -19,7 +20,10 @@ import { isAdmin, isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
-import { useConfirmSubmit } from "~/components/ui/dialog";
+import { useDialog, type ConfirmOptions } from "~/components/ui/dialog";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { EditorBar } from "~/components/shell/EditorBar";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { Toggle } from "~/components/ui/Toggle";
 import { TextInput } from "~/components/ui/TextInput";
 import { ROLE_TARGETS, type RoleTarget } from "~/lib/feature-flags";
@@ -41,7 +45,8 @@ import {
   updateActivity,
 } from "~/lib/activities.server";
 import { fullName } from "~/lib/display";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
@@ -220,23 +225,55 @@ export async function action({ request, params }: Route.ActionArgs) {
   return redirect(`/admin/onboarding/${id}`);
 }
 
-const STATUS_TONE: Record<string, Tone> = {
-  Draft: "warn",
-  Published: "ok",
-  Archived: "idle",
-};
-
 function toLocalInputValue(iso: string): string {
   const d = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-const FORM_ID = "activity-form";
+type EditorValues = {
+  name: string;
+  termId: string;
+  audienceEveryone: boolean;
+  audienceRoles: string[];
+  assignedGroupId: string;
+  config: unknown;
+  scoring: ActivityScoring;
+  teamSize: number;
+  teams: ActivityTeamView[];
+  startsAt: string;
+  endsAt: string;
+};
+
+const ASKS_FIRST: Record<string, (name: string) => ConfirmOptions> = {
+  unpublish: (name) => ({
+    title: `Unpublish ${name}?`,
+    description: "It returns to Draft and disappears for participants. Any scores already recorded are kept.",
+    confirmLabel: "Unpublish",
+  }),
+  archive: (name) => ({
+    title: `Archive ${name}?`,
+    description:
+      "It closes for participants and moves out of the active list. Scores and teams are kept, and you can duplicate it for a future term.",
+    confirmLabel: "Archive",
+    tone: "destructive",
+  }),
+  delete: (name) => ({
+    title: `Delete ${name}?`,
+    description: "This removes the activity and its teams for good. Archive instead if you might want its history.",
+    confirmLabel: "Delete",
+    tone: "destructive",
+  }),
+};
 
 export default function AdminActivityEditor() {
-  const { activity, terms, groups, eventCount, roster, teams: savedTeams, nameByUserId } =
-    useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof loader>();
+  return <ActivityEditor key={data.activity.id} {...data} />;
+}
+
+type EditorData = ReturnType<typeof useLoaderData<typeof loader>>;
+
+function ActivityEditor({ activity, terms, groups, eventCount, roster, teams: savedTeams, nameByUserId }: EditorData) {
   const actionData = useActionData<typeof action>() as { error?: string } | undefined;
   const error = actionData?.error ?? null;
   const {
@@ -245,14 +282,14 @@ export default function AdminActivityEditor() {
     sectionTitle,
     bodyText,
     formClass,
-    formTrigger,
     fieldLabel,
-    actionBtn,
-    iconBtn,
   } = useOsChrome();
 
   const mech = mechanicClient(activity.kind);
-  const confirmSubmit = useConfirmSubmit();
+  const dialog = useDialog();
+  const submit = useSubmit();
+  const navigation = useNavigation();
+  const working = navigation.state === "idle" ? null : String(navigation.formData?.get("intent") ?? "");
 
   const [name, setName] = useState(activity.name);
   const [termId, setTermId] = useState(activity.termId ?? "");
@@ -263,14 +300,55 @@ export default function AdminActivityEditor() {
   const [scoring, setScoring] = useState<ActivityScoring>(activity.scoring);
   const [teamSize, setTeamSize] = useState(activity.teamSize);
   const [teams, setTeams] = useState<ActivityTeamView[]>(savedTeams);
-  // datetime-local values are filled after mount to keep SSR/client markup in
-  // sync (the local formatting differs from the server's UTC).
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
+
+  const current: EditorValues = {
+    name, termId, audienceEveryone: everyone, audienceRoles: roles, assignedGroupId: groupId,
+    config, scoring, teamSize, teams, startsAt, endsAt,
+  };
+  const [saved, setSaved] = useState<EditorValues | null>(null);
+  const [sent, setSent] = useState<EditorValues | null>(null);
+  const saving = working === "save";
+  const dirty = saved !== null && JSON.stringify(saved) !== JSON.stringify(current);
+
+  const show = (v: EditorValues) => {
+    setName(v.name);
+    setTermId(v.termId);
+    setEveryone(v.audienceEveryone);
+    setRoles(v.audienceRoles);
+    setGroupId(v.assignedGroupId);
+    setConfig(v.config);
+    setScoring(v.scoring);
+    setTeamSize(v.teamSize);
+    setTeams(v.teams);
+    setStartsAt(v.startsAt);
+    setEndsAt(v.endsAt);
+  };
+
+  // Local times are filled in after mount: the server doesn't know the viewer's zone.
   useEffect(() => {
-    setStartsAt(toLocalInputValue(activity.startsAt as unknown as string));
-    setEndsAt(toLocalInputValue(activity.endsAt as unknown as string));
-  }, [activity.startsAt, activity.endsAt]);
+    const loaded = {
+      ...current,
+      startsAt: toLocalInputValue(activity.startsAt as unknown as string),
+      endsAt: toLocalInputValue(activity.endsAt as unknown as string),
+    };
+    show(loaded);
+    setSaved(loaded);
+  }, []);
+
+  // The page's data reloads once a save has gone through.
+  useEffect(() => {
+    if (!sent || error) return;
+    setSaved(sent);
+    setSent(null);
+  }, [activity]);
+
+  async function run(intent: "publish" | "unpublish" | "archive" | "clone" | "delete") {
+    const ask = ASKS_FIRST[intent];
+    if (ask && !(await dialog.confirm(ask(activity.name)))) return;
+    void submit({ intent }, { method: "post" });
+  }
 
   const toggleRole = (r: string) =>
     setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]));
@@ -278,109 +356,32 @@ export default function AdminActivityEditor() {
   const canDelete = activity.status === "Draft" && eventCount === 0;
   const kindLabel = activityKindLabel(activity.kind);
 
-  const saveButton = (
-    <Button variant="primary" size="sm" type="submit" form={FORM_ID} name="intent" value="save">
-      Save changes
-    </Button>
-  );
-
   return (
     <div className="flex flex-col gap-8">
-      <AdminSectionHeader
-        section="onboarding"
-        title={activity.name}
-        description={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            {kindLabel}
-            <Pill tone={STATUS_TONE[activity.status] ?? "idle"}>{activity.status}</Pill>
-          </span>
-        }
-        actions={
-          <>
-            <Tooltip content="Clone">
-              <button type="submit" form={FORM_ID} name="intent" value="clone" aria-label="Clone" className={iconBtn}>
-                <Copy className="h-4 w-4" />
-              </button>
-            </Tooltip>
-            {activity.status !== "Archived" && (
-              <Tooltip content="Archive">
-                <button type="submit" form={FORM_ID} name="intent" value="archive" aria-label="Archive" className={iconBtn}>
-                  <Archive className="h-4 w-4" />
-                </button>
-              </Tooltip>
-            )}
-            <Tooltip
-              content={canDelete ? "Delete" : "Only a draft with no events can be deleted. Archive it instead."}
-            >
-              <span tabIndex={canDelete ? -1 : 0} className="inline-flex">
-                <button
-                  type="submit"
-                  form={FORM_ID}
-                  name="intent"
-                  value="delete"
-                  disabled={!canDelete}
-                  aria-label="Delete"
-                  className={cn(iconBtn, "hover:text-destructive disabled:pointer-events-none disabled:opacity-40")}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </span>
-            </Tooltip>
-            {activity.status !== "Published" ? (
-              <button type="submit" form={FORM_ID} name="intent" value="publish" className={actionBtn()}>
-                Publish
-              </button>
-            ) : (
-              <button type="submit" form={FORM_ID} name="intent" value="unpublish" className={actionBtn()}>
-                Unpublish
-              </button>
-            )}
-            {saveButton}
-          </>
+      <EditorBar
+        status={activity.status === "Published" ? "Live" : activity.status === "Archived" ? "Archived" : "Draft"}
+        publish={
+          activity.status !== "Published" && {
+            label: "Publish",
+            onClick: () => void run("publish"),
+            pending: working === "publish",
+            disabledReason: dirty && "Save your changes first.",
+          }
         }
       />
+      <PageBarMenuItems
+        items={[
+          { group: "place", key: "duplicate", label: "Duplicate", icon: Copy, keywords: ["clone"], disabled: dirty, onSelect: () => void run("clone") },
+          activity.status === "Published" && { group: "end", key: "unpublish", label: "Unpublish", icon: Lock, safety: "asks", onSelect: () => void run("unpublish") },
+          activity.status !== "Archived" && { group: "end", key: "archive", label: "Archive", icon: Archive, destructive: true, safety: "asks", onSelect: () => void run("archive") },
+          canDelete && { group: "end", key: "delete", label: "Delete", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void run("delete") },
+        ]}
+      />
+      <RecordHeader title={activity.name} description={kindLabel} />
 
-      {error && (
-        <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
-      )}
-
-      {/* Save / Publish / Clone submit straight through; the three that take an
-          activity away from its participants confirm first. */}
-      <Form
-        id={FORM_ID}
-        method="post"
-        className={cn("grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start")}
-        onSubmit={confirmSubmit((submitter) => {
-          switch (submitter?.value) {
-            case "unpublish":
-              return {
-                title: `Unpublish ${activity.name}?`,
-                description:
-                  "It returns to Draft and disappears for participants. Any scores already recorded are kept.",
-                confirmLabel: "Unpublish",
-                tone: "destructive",
-              };
-            case "archive":
-              return {
-                title: `Archive ${activity.name}?`,
-                description:
-                  "It closes for participants and moves out of the active list. Scores and teams are kept, and you can clone it for a future term.",
-                confirmLabel: "Archive",
-                tone: "destructive",
-              };
-            case "delete":
-              return {
-                title: `Delete ${activity.name}?`,
-                description:
-                  "This removes the activity and its teams for good. Archive instead if you might want its history.",
-                confirmLabel: "Delete",
-                tone: "destructive",
-              };
-            default:
-              return null;
-          }
-        })}
-      >
+      <Form method="post" onSubmit={() => setSent(current)} className="flex flex-col gap-8">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+        <input type="hidden" name="intent" value="save" />
         <input type="hidden" name="audienceRoles" value={JSON.stringify(roles)} />
         <input type="hidden" name="config" value={JSON.stringify(config ?? {})} />
         <input type="hidden" name="scoring" value={scoring} />
@@ -407,8 +408,8 @@ export default function AdminActivityEditor() {
                   value={termId}
                   onChange={setTermId}
                   ariaLabel="Term"
-                  options={[{ value: "", label: "None" }, ...terms.map((t) => ({ value: t.id, label: t.code }))]}
-                  buttonClassName={formTrigger}
+                  options={[{ value: "", label: "None" }, ...termChoices(terms, { includeAll: false })]}
+                  buttonClassName="w-full"
                 />
               </label>
               <div className="hidden sm:block" />
@@ -419,7 +420,7 @@ export default function AdminActivityEditor() {
                   value={startsAt}
                   onChange={setStartsAt}
                   ariaLabel="Starts"
-                  buttonClassName={formTrigger}
+                  buttonClassName="w-full"
                 />
               </div>
               <div className={fieldLabel}>
@@ -429,7 +430,7 @@ export default function AdminActivityEditor() {
                   value={endsAt}
                   onChange={setEndsAt}
                   ariaLabel="Ends"
-                  buttonClassName={formTrigger}
+                  buttonClassName="w-full"
                 />
               </div>
             </div>
@@ -491,7 +492,7 @@ export default function AdminActivityEditor() {
                         label: `${g.name} (${g.type})`,
                       })),
                     ]}
-                    buttonClassName={formTrigger}
+                    buttonClassName="w-full"
                   />
                 </label>
               </div>
@@ -509,9 +510,9 @@ export default function AdminActivityEditor() {
             nameByUserId={nameByUserId}
           />
         </div>
+        </div>
+        <SaveBar dirty={dirty} saving={saving} error={dirty ? error : null} onDiscard={() => saved && show(saved)} />
       </Form>
-
-      <div className="flex justify-end">{saveButton}</div>
     </div>
   );
 }

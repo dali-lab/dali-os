@@ -1,3 +1,5 @@
+import { LoaderCircle } from "lucide-react";
+import { buttonClasses } from "~/components/ui/Button";
 import { useState, type ChangeEvent } from "react";
 import {
   ArrowDown,
@@ -23,6 +25,8 @@ import {
   MAX_ATTACHMENT_BYTES,
   STATUS_DOT,
   URGENCY_TEXT,
+  daysAgo,
+  formatDay,
   imageCount,
   sendByLabel,
   statusLabel,
@@ -46,14 +50,12 @@ export function SubmissionList({
   viewerId,
   today,
   onOpen,
-  showStatus = false,
 }: {
   submissions: ListservRow[];
   isLead: boolean;
   viewerId: string;
   today: string;
   onOpen: (id: string) => void;
-  showStatus?: boolean;
 }) {
   const os = useOsChrome();
   return (
@@ -61,7 +63,7 @@ export function SubmissionList({
       {submissions.map((s, i) => {
         const images = imageCount(s.content);
         return (
-          <li key={s.id} className={cn(i > 0 && "border-t border-os-container/70")}>
+          <li key={s.id} className={cn(i > 0 && "border-t border-border")}>
             <button
               type="button"
               onClick={() => onOpen(s.id)}
@@ -71,13 +73,14 @@ export function SubmissionList({
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-semibold text-foreground">{s.subject}</span>
-                  {s.submitter.id === viewerId && <Pill tone="accent">Yours</Pill>}
+                  <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status)}</Pill>
+                  {s.submitter.id === viewerId && <Pill>Yours</Pill>}
                 </span>
-                <span className="mt-0.5 flex items-center gap-3 truncate text-sm text-os-grey">
+                <span className="mt-0.5 flex items-center gap-3 truncate text-sm text-muted-foreground">
                   <span className="truncate">{s.submitter.name}</span>
                   {images > 0 && (
                     <span className="flex shrink-0 items-center gap-1 text-xs text-os-muted" aria-label={`${images} images`}>
-                      <ImageIcon className="h-3.5 w-3.5" /> {images}
+                      <ImageIcon className="size-icon-sm" /> {images}
                     </span>
                   )}
                   {s.attachments.length > 0 && (
@@ -85,7 +88,7 @@ export function SubmissionList({
                       className="flex shrink-0 items-center gap-1 text-xs text-os-muted"
                       aria-label={`${s.attachments.length} attachments`}
                     >
-                      <Paperclip className="h-3.5 w-3.5" /> {s.attachments.length}
+                      <Paperclip className="size-icon-sm" /> {s.attachments.length}
                     </span>
                   )}
                 </span>
@@ -95,8 +98,12 @@ export function SubmissionList({
                   {sendByLabel(s.sendBy, today)}
                 </span>
               )}
-              {showStatus && <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>}
-              <ChevronRight className="h-4 w-4 shrink-0 text-os-muted" />
+              {s.sentOn && (
+                <span className="hidden shrink-0 text-sm text-muted-foreground sm:block">
+                  {formatDay(s.sentOn)} · {daysAgo(s.sentOn, today)}
+                </span>
+              )}
+              <ChevronRight className="size-icon shrink-0 text-os-muted" />
             </button>
           </li>
         );
@@ -118,7 +125,7 @@ export function EmailBody({
       {content.map((b) =>
         b.type === "text" ? (
           b.text.trim() && (
-            <p key={b.id} className="whitespace-pre-line text-[15px] leading-relaxed text-foreground">
+            <p key={b.id} className="whitespace-pre-line text-base leading-relaxed text-foreground">
               {b.text}
             </p>
           )
@@ -130,19 +137,19 @@ export function EmailBody({
         ),
       )}
       {attachments.length > 0 && (
-        <ul className="flex flex-col gap-1.5 border-t border-os-container pt-4" aria-label="Attachments">
+        <ul className="flex flex-col gap-1.5 border-t border-border pt-4" aria-label="Attachments">
           {attachments.map((a) => (
             <li key={a.key}>
               <a
                 href={a.url ?? rawUploadUrl(a.key)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-3 rounded-lg bg-os-card px-3 py-2 transition-colors hover:bg-os-card-hover"
+                className="flex items-center gap-3 rounded-lg bg-card px-3 py-2 transition-colors hover:bg-os-card-hover"
               >
-                <File className="h-4 w-4 shrink-0 text-os-accent" />
+                <File className="size-icon shrink-0 text-os-accent-ink" />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{a.name}</span>
                 <span className="text-xs tabular-nums text-os-muted">{formatBytes(a.size)}</span>
-                <Download className="h-4 w-4 text-os-grey" />
+                <Download className="size-icon text-muted-foreground" />
               </a>
             </li>
           ))}
@@ -204,8 +211,8 @@ export function EmailBodyEditor({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-os-item border bg-os-well p-3",
-        invalid ? "border-destructive/60" : "border-os-container",
+        "flex flex-col gap-3 rounded-os-item border bg-popover p-3",
+        invalid ? "border-destructive/60" : "border-border",
       )}
     >
       {blocks.map((b, i) => (
@@ -220,10 +227,10 @@ export function EmailBodyEditor({
                 rows={Math.max(3, b.text.split("\n").length + 1)}
                 placeholder={i === 0 ? "Write it the way it should land in an inbox. Links are fine." : "Keep writing"}
                 aria-label={`Text block ${i + 1}`}
-                className="px-2 text-[15px] leading-relaxed text-foreground"
+                className="px-2 text-base leading-relaxed text-foreground"
               />
             ) : (
-              <figure className="flex flex-col gap-2 rounded-lg bg-os-card p-2">
+              <figure className="flex flex-col gap-2 rounded-lg bg-card p-2">
                 <img src={b.url} alt={b.caption || "Email image"} className="max-h-64 w-full rounded-md object-cover" />
                 <TextInput
                   variant="quiet"
@@ -232,7 +239,7 @@ export function EmailBodyEditor({
                   onChange={(e) => update(b.id, { caption: e.target.value })}
                   placeholder="Caption (optional)"
                   aria-label="Image caption"
-                  className="px-2 py-1 text-sm text-os-grey"
+                  className="px-2 py-1 text-sm text-muted-foreground"
                 />
               </figure>
             )}
@@ -248,13 +255,13 @@ export function EmailBodyEditor({
       ))}
 
       {picking && (
-        <div className="flex flex-col gap-3 rounded-lg border border-os-container bg-os-card p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-foreground">Add an image</p>
             <IconButton label="Close image picker" icon={X} onClick={() => setPicking(false)} />
           </div>
-          <label className={cn(os.actionBtn(), "cursor-pointer self-start", uploading && "pointer-events-none opacity-50")}>
-            <Upload className={os.actionIcon} /> {uploading ? "Uploading…" : "Upload from computer"}
+          <label className={cn(buttonClasses("secondary"), "cursor-pointer self-start", uploading && "pointer-events-none")}>
+            {uploading ? <LoaderCircle className="dali-btn-spinner" aria-hidden /> : <Upload className={os.actionIcon} />} Upload from computer
             <input type="file" accept="image/*" className="sr-only" onChange={onUpload} />
           </label>
           <div className="flex gap-2">
@@ -274,7 +281,7 @@ export function EmailBodyEditor({
             />
             <button
               type="button"
-              className={os.actionBtn()}
+              className={buttonClasses("secondary")}
               disabled={!/^https:\/\//.test(url.trim())}
               onClick={() => addImage(url.trim())}
             >
@@ -284,15 +291,15 @@ export function EmailBodyEditor({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-t border-os-container/70 pt-3">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <button
           type="button"
-          className={os.actionBtn()}
+          className={buttonClasses("secondary")}
           onClick={() => onChange([...blocks, { id: newBlockId(), type: "text", text: "" }])}
         >
           <Type className={os.actionIcon} /> Text
         </button>
-        <button type="button" className={os.actionBtn(picking)} onClick={() => setPicking((p) => !p)}>
+        <button type="button" aria-pressed={picking} className={buttonClasses("secondary")} onClick={() => setPicking((p) => !p)}>
           <ImageIcon className={os.actionIcon} /> Image
         </button>
         <span className="ml-auto hidden items-center text-xs text-os-muted sm:flex">
@@ -339,15 +346,15 @@ export function AttachmentsField({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between text-sm text-os-grey">
+      <div className="flex items-baseline justify-between text-sm text-muted-foreground">
         <span>Attachments</span>
         <span className="text-xs text-os-muted">Up to 10 MB each</span>
       </div>
       {attachments.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {attachments.map((a) => (
-            <li key={a.key} className="flex items-center gap-3 rounded-lg bg-os-well px-3 py-2">
-              <File className="h-4 w-4 shrink-0 text-os-grey" />
+            <li key={a.key} className="flex items-center gap-3 rounded-lg bg-popover px-3 py-2 border border-border">
+              <File className="size-icon shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-sm text-foreground">{a.name}</span>
               <span className="text-xs tabular-nums text-os-muted">{formatBytes(a.size)}</span>
               <IconButton
@@ -359,8 +366,8 @@ export function AttachmentsField({
           ))}
         </ul>
       )}
-      <label className={cn(os.actionBtn(), "cursor-pointer self-start", uploading > 0 && "pointer-events-none opacity-50")}>
-        <Paperclip className={os.actionIcon} /> {uploading > 0 ? "Uploading…" : "Attach files"}
+      <label className={cn(buttonClasses("secondary"), "cursor-pointer self-start", uploading > 0 && "pointer-events-none")}>
+        {uploading > 0 ? <LoaderCircle className="dali-btn-spinner" aria-hidden /> : <Paperclip className={os.actionIcon} />} Attach files
         <input type="file" multiple className="sr-only" onChange={onFiles} />
       </label>
     </div>

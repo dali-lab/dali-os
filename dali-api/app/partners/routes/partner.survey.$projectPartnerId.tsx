@@ -1,8 +1,12 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { buttonClasses } from "~/components/ui/Button";
 // Post-project survey fill page (specs/partner-crm.md §11), reached from the
 // link sendPartnerSurvey emails. Renders the bound PartnerSurveyFormBinding
 // form the same way /partner/apply renders the bound application form.
 
-import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { redirect, useLoaderData, useNavigation, useSubmit, Link } from "react-router";
 import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
 import { PartnerSurveyForm } from "~/partners/components/PartnerSurveyForm";
 import type { Route } from "./+types/partner.survey.$projectPartnerId";
@@ -12,6 +16,10 @@ import { loadSurveyForm } from "~/partners/lib/partner-survey.server";
 import { validateAnswers } from "~/forms/lib/public-form";
 import { recordSurveyResponse } from "~/partners/lib/partner-survey-response.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [LISTS.partnerHome, { label: `${(data as { projectName?: string }).projectName ?? "Project"} survey` }],
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "Project survey · DALI OS" }];
 
@@ -117,8 +125,8 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
 
   if (alreadySubmitted) {
     return (
-      <div className="max-w-2xl mx-auto">
-        <h1 className="font-heading text-3xl font-bold text-foreground mb-2">Thanks for the feedback</h1>
+      <div className="max-w-reading">
+        <PageTitle className="mb-2">Thanks for the feedback</PageTitle>
         <p className="text-muted-foreground">
           We already have your answers for {projectName}.
         </p>
@@ -128,16 +136,27 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
 
   if (!surveyForm) {
     return (
-      <div className="max-w-2xl mx-auto">
-        <h1 className="font-heading text-3xl font-bold text-foreground mb-2">How did {projectName} go?</h1>
-        <p className="text-muted-foreground">There's no survey to fill out right now.</p>
+      <div className="max-w-reading">
+        <PageTitle className="mb-2">How did {projectName} go?</PageTitle>
+        <EmptyState
+          art="checkboxes"
+          title="No survey to fill out"
+          className="py-16"
+          actions={
+            <Link to="/partner" className={buttonClasses("secondary")}>
+              Go to Home
+            </Link>
+          }
+        >
+          When the lab sends you a survey, it shows up here.
+        </EmptyState>
       </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h1 className="font-heading text-3xl font-bold text-foreground mb-2">How did {projectName} go?</h1>
+    <div className="max-w-reading">
+      <PageTitle className="mb-2">How did {projectName} go?</PageTitle>
       <p className="text-muted-foreground mb-8">
         Your project with the DALI Lab has wrapped up. A few questions to help us improve.
       </p>

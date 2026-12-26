@@ -127,14 +127,16 @@ test.describe('form results on phones @mobile', () => {
 });
 
 test.describe('apply form on phones @mobile', () => {
-  test('header stacks without overflow and remove-domain is a full touch target', async ({ page, loginAs }) => {
+  test('header keeps the status clear of the title and remove-domain is a full touch target', async ({ page, loginAs }) => {
     await loginAs({ netId: 'f007ca3' });
     await page.goto('/portal/apply', { waitUntil: 'domcontentloaded' });
-    const title = page.getByRole('heading', { level: 2, name: /application$/i });
+    const title = page.getByRole('heading', { level: 1, name: /application$/i });
     await expect(title).toBeVisible({ timeout: 60_000 });
-    const status = title.locator('xpath=following-sibling::div[1]');
+    const status = title.locator('xpath=../following-sibling::div[1]');
     const [titleBox, statusBox] = [await title.boundingBox(), await status.boundingBox()];
-    expect(statusBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height - 1);
+    const below = statusBox!.y >= titleBox!.y + titleBox!.height - 1;
+    const beside = statusBox!.x >= titleBox!.x + titleBox!.width - 1;
+    expect(below || beside).toBe(true);
     await assertNoHorizontalOverflow(page, { label: '/portal/apply' });
 
     // The last selected domain can't be removed, so add a second one first.

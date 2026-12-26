@@ -6,6 +6,8 @@ import { userTextWhere } from "~/lib/person-search";
 import { wordClauses } from "~/lib/search-words";
 import { resolvePhotoUrl } from "~/lib/photo";
 import type { UserRoles } from "~/lib/roles";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
+import { domainApplicationBlindLabels } from "~/hiring/lib/anonymization.server";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { statusLabelFor } from "~/lib/task-status-labels";
 import {
@@ -709,6 +711,24 @@ async function searchPartnerApplications(q: string, b: SearchBudget): Promise<Se
   );
 }
 
+async function blindedForReview(
+  userId: string,
+  apps: { id: string; application: { applicationCycleId: string } }[],
+): Promise<Set<string>> {
+  const cycleIds = [...new Set(apps.map((da) => da.application.applicationCycleId))];
+  const labels = await Promise.all(
+    cycleIds.map(async (cycleId) =>
+      (await seesAllCycleDomains(userId, cycleId))
+        ? new Map<string, string>()
+        : domainApplicationBlindLabels({
+            cycleId,
+            domainApplicationIds: apps.filter((da) => da.application.applicationCycleId === cycleId).map((da) => da.id),
+          }),
+    ),
+  );
+  return new Set(labels.flatMap((m) => [...m.keys()]));
+}
+
 // Role-gated applicant search — the security-critical part. Mirrors
 // app/hiring/routes/applications.tsx and additionally requires the cycle's
 // confidentiality agreement to be signed before any applicant name is disclosed
@@ -773,14 +793,17 @@ async function searchApplications(
       id: true,
       updatedAt: true,
       domain: { select: { displayName: true } },
-      application: { select: { user: { select: { firstName: true, lastName: true } } } },
+      application: { select: { applicationCycleId: true, user: { select: { firstName: true, lastName: true } } } },
     },
     take: b.rawTake,
     orderBy: UPDATED_DESC,
   });
 
+  // Searching a name must not tell a blind reviewer which "Applicant N" it is.
+  const blinded = visibility.all ? new Set<string>() : await blindedForReview(userId, apps);
+
   return rankResults(
-    apps.map((da) => {
+    apps.filter((da) => !blinded.has(da.id)).map((da) => {
       const u = da.application.user;
       const name = `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || "Applicant";
       const domain = da.domain?.displayName;

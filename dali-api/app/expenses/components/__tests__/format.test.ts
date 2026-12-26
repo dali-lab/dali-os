@@ -1,17 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cardLabel, dayInputValue, formatDay, paidWithLabel, statusPill } from "../format";
 import { TAB_LABELS, allPageSummary, expenseStats, filterRows, nextInQueue, pageHref } from "../page-model";
 import { exportHref } from "../export-link";
 import { row } from "./fixtures";
 
+vi.setSystemTime(new Date("2026-12-10T16:00:00Z"));
+
 describe("statusPill", () => {
   it.each([
     ["DRAFT", "OWN_CARD", false, "Draft"],
-    ["SUBMITTED", "OWN_CARD", false, "Waiting on approval"],
-    ["RETURNED", "OWN_CARD", false, "Returned"],
+    ["SUBMITTED", "OWN_CARD", false, "In review"],
+    ["RETURNED", "OWN_CARD", false, "Needs changes"],
     ["PAID", "OWN_CARD", false, "Paid"],
-    ["APPROVED", "OWN_CARD", false, "Approved, not paid yet"],
-    ["SUBMITTED", "STAFF_CARD", false, "Waiting on review"],
+    ["APPROVED", "OWN_CARD", false, "Approved"],
+    ["SUBMITTED", "STAFF_CARD", false, "In review"],
     ["APPROVED", "STAFF_CARD", false, "Reviewed"],
     ["APPROVED", "STAFF_CARD", true, "Matched"],
   ] as const)("%s on %s (matched %s) reads %s", (status, paidWith, matched, label) => {
@@ -21,8 +23,8 @@ describe("statusPill", () => {
 
 describe("dates and labels", () => {
   it("formats a day without shifting time zones", () => {
-    expect(formatDay("2026-11-17")).toBe("Nov 17, 2026");
-    expect(formatDay(new Date("2026-01-01T00:00:00Z"))).toBe("Jan 1, 2026");
+    expect(formatDay("2026-11-17")).toBe("Nov 17");
+    expect(formatDay(new Date("2026-01-01T00:00:00Z"))).toBe("Jan 1");
   });
   it("handles missing and bad dates", () => {
     expect(formatDay(null)).toBe("No date");

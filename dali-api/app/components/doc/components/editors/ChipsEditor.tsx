@@ -167,7 +167,7 @@ export function ChipsEditor({
                     }}
                   />
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-sm font-semibold text-os-grey">Color</span>
+                    <span className="text-sm font-semibold text-muted-foreground">Color</span>
                     <ToneSwatches label="Link color" value={it.tone || "neutral"} onPick={(tn) => setItem(i, { tone: tn })} />
                   </div>
                   {popError && <PopoverError>{popError}</PopoverError>}
@@ -193,7 +193,7 @@ export function ChipsEditor({
                 setDraft((d) => ({ ...d, items: [...d.items, { label: "", href: "" }] }));
               }}
             >
-              <Plus className="dali-cmp-ico" size={9} strokeWidth={1.5} aria-hidden />
+              <Plus className="dali-cmp-ico" size={9} aria-hidden />
               Add link
             </button>
           </li>}
@@ -210,7 +210,7 @@ export function ChipsEditor({
             title="Label above"
             onClick={() => setDraft((d) => ({ ...d, fields: { ...d.fields, layout: "stacked" } }))}
           >
-            <Rows2 size={15} strokeWidth={1.5} aria-hidden />
+            <Rows2 className="size-icon" aria-hidden />
           </button>
           <button
             type="button"
@@ -220,7 +220,7 @@ export function ChipsEditor({
             title="Label inline"
             onClick={() => setDraft((d) => ({ ...d, fields: { ...d.fields, layout: "inline" } }))}
           >
-            <Columns2 size={15} strokeWidth={1.5} aria-hidden />
+            <Columns2 className="size-icon" aria-hidden />
           </button>
         </div>
       </div>
@@ -228,7 +228,7 @@ export function ChipsEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={() => onSave({ ...draft, items: draft.items.filter((it) => (it.label ?? "").trim()) })}>
+        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={() => onSave({ ...draft, items: draft.items.filter((it) => (it.label ?? "").trim()) })}>
           Done
         </button>
       </div>

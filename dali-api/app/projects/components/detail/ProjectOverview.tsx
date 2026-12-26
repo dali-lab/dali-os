@@ -1,33 +1,32 @@
-import { useState, type ReactNode } from "react";
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
+import { SectionHeading } from "~/components/SectionHeading";
+import { formatDay, formatDateShort } from "~/lib/display";
+import { Fragment, useState, type ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
-import { Form, Link } from "react-router";
-import { ChevronDown, ChevronRight, Figma, Github, Globe, Plus, Slack, type LucideIcon } from "lucide-react";
+import { Form } from "react-router";
+import { ChevronRight, Figma, Github, Globe, Pencil, Plus, Slack, type LucideIcon } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
+import { Card } from "~/components/ui/Card";
+import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
 import { TextArea } from "~/components/ui/TextArea";
 import { Select } from "~/components/ui/floating";
 import { Markdown } from "~/components/Markdown";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { modalCardClass } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { ChartStringPanel } from "~/projects/components/ChartStringPanel";
 import { InfraSummaryCard } from "~/components/infra/InfraSummaryCard";
 import { ChallengeSection } from "~/projects/components/detail/ChallengeSection";
-import { DetailsEditOs, DetailsSegment } from "~/projects/components/detail/DetailsSegments";
+import { DetailsEditOs } from "~/projects/components/detail/DetailsSegments";
 import { PartnersSection } from "~/projects/components/detail/PartnersSection";
 import { type LoaderData } from "~/projects/components/detail/types";
 import {
   buildLinkChips,
-  formatDay,
-  formatMonthDay,
   pickOverviewTeam,
   type LinkChipKind,
 } from "~/projects/lib/overview";
-
-const ACTION = "text-[13px] font-medium text-os-accent hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center";
-const CHIP =
-  "inline-flex items-center gap-2 rounded-full border border-os-container px-3 py-1.5 text-sm text-foreground";
 
 const CHIP_ICONS: Record<LinkChipKind, LucideIcon> = {
   deployment: Globe,
@@ -36,113 +35,97 @@ const CHIP_ICONS: Record<LinkChipKind, LucideIcon> = {
   figma: Figma,
 };
 
-function SectionHead({ title, meta, action }: { title: string; meta?: string; action?: ReactNode }) {
-  const { heading } = useOsChrome();
+const INLINE_LINK = "text-foreground underline decoration-border underline-offset-2 hover:decoration-current";
+const SECTION = "flex min-w-0 flex-col gap-2 lg:order-none";
+const MEMBER_ROW =
+  "grid grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 sm:grid-cols-[30px_minmax(0,1fr)_160px_88px]";
+
+function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <div className="flex items-baseline gap-3">
-        <h2 className={heading}>{title}</h2>
-        {meta && <span className="text-sm text-os-grey">{meta}</span>}
-      </div>
-      {action}
-    </div>
+    <Button variant="secondary" size="sm" aria-label={label} onClick={onClick}>
+      <Pencil className="size-icon-sm" aria-hidden />
+      Edit
+    </Button>
   );
 }
 
-function About({
-  project,
-  canEdit,
-  onAddLink,
-}: {
-  project: LoaderData["project"];
-  canEdit: boolean;
-  onAddLink: () => void;
-}) {
+function About({ project, canEdit }: { project: LoaderData["project"]; canEdit: boolean }) {
   const [editing, setEditing] = useState(false);
+  return (
+    <section className={cn(SECTION, "order-1")}>
+      <SectionHeading
+        title="About"
+        actions={canEdit && !editing && <EditButton label="Edit description" onClick={() => setEditing(true)} />}
+      />
+      <Card className="p-4">
+        {editing ? (
+          <Form method="post" className="os-form flex flex-col gap-3" onSubmit={() => setEditing(false)}>
+            <input type="hidden" name="intent" value="description" />
+            <TextArea
+              name="description"
+              aria-label="Description"
+              rows={6}
+              defaultValue={project.description ?? ""}
+              placeholder="What the project is and who it is for. Markdown works here."
+              autoFocus
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button type="submit">Save</Button>
+            </div>
+          </Form>
+        ) : project.description ? (
+          <div className="text-base leading-relaxed text-foreground">
+            <Markdown>{project.description}</Markdown>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">No description yet.</p>
+        )}
+      </Card>
+    </section>
+  );
+}
+
+function Links({ project, canEdit, onAdd }: { project: LoaderData["project"]; canEdit: boolean; onAdd: () => void }) {
   const chips = buildLinkChips(project);
   return (
-    <section className="flex flex-col gap-4">
-      <SectionHead
-        title="About"
-        action={
-          canEdit && !editing ? (
-            <button type="button" className={ACTION} onClick={() => setEditing(true)}>
-              Edit
-            </button>
-          ) : undefined
+    <section className={cn(SECTION, "order-5")}>
+      <SectionHeading
+        title="Links"
+        actions={
+          canEdit && (
+            <Button variant="secondary" size="sm" onClick={onAdd}>
+              <Plus className="size-icon-sm" aria-hidden />
+              Add link
+            </Button>
+          )
         }
       />
-      {editing ? (
-        <Form
-          method="post"
-          className="os-form flex flex-col gap-3"
-          onSubmit={() => setEditing(false)}
-        >
-          <input type="hidden" name="intent" value="description" />
-          <TextArea
-            name="description"
-            rows={6}
-            defaultValue={project.description ?? ""}
-            placeholder="Add a short description (Markdown supported)"
-            autoFocus
-          />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm">
-              Save
-            </Button>
-          </div>
-        </Form>
-      ) : project.description ? (
-        <div className="text-lg leading-relaxed text-foreground">
-          <Markdown>{project.description}</Markdown>
-        </div>
-      ) : (
-        <p className="text-sm italic text-os-grey">No description.</p>
-      )}
-      {(chips.length > 0 || canEdit) && (
-        <ul className="flex flex-wrap gap-2" aria-label="Links">
-          {chips.map((chip) => {
-            const Icon = CHIP_ICONS[chip.kind];
-            const body = (
-              <>
-                <Icon className="h-3.5 w-3.5 text-os-grey" aria-hidden />
-                {chip.label}
-              </>
-            );
-            return (
-              <li key={chip.key}>
-                {chip.href ? (
-                  <a
-                    href={chip.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={`${CHIP} transition-colors hover:bg-os-container/60`}
-                  >
-                    {body}
-                  </a>
-                ) : (
-                  <span className={CHIP}>{body}</span>
-                )}
-              </li>
-            );
-          })}
-          {canEdit && (
-            <li>
-              <button
-                type="button"
-                onClick={onAddLink}
-                className={`${CHIP} border-dashed text-os-grey transition-colors hover:text-foreground`}
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
-                Add link
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
+      <Card className="p-4">
+        {chips.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No links yet.</p>
+        ) : (
+          <ul className="flex flex-col gap-2.5" aria-label="Links">
+            {chips.map((chip) => {
+              const Icon = CHIP_ICONS[chip.kind];
+              return (
+                <li key={chip.key} className="flex min-w-0 items-center gap-2 text-sm">
+                  <Icon className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
+                  {chip.href ? (
+                    <a href={chip.href} target="_blank" rel="noreferrer" className={cn(INLINE_LINK, "truncate")}>
+                      {chip.label}
+                    </a>
+                  ) : (
+                    <span className="truncate text-foreground">{chip.label}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
     </section>
   );
 }
@@ -151,17 +134,14 @@ type Team = LoaderData["teams"][number];
 
 function MemberRow({ member }: { member: Team["members"][number] }) {
   return (
-    <li className="flex items-center gap-3">
+    <li className={MEMBER_ROW}>
       <Avatar photoUrl={member.photoUrl} name={member.name} size="sm" />
       <div className="min-w-0">
-        <div className="truncate text-sm font-semibold text-foreground">{member.name}</div>
-        <div className="truncate text-xs text-os-grey">{member.domain}</div>
+        <div className="truncate text-sm font-medium text-foreground">{member.name}</div>
+        <div className="truncate text-xs text-muted-foreground sm:hidden">{member.domain}</div>
       </div>
-      {member.level === "P3" && (
-        <Pill tone="accent" size="sm" className="flex-shrink-0">
-          Mentor
-        </Pill>
-      )}
+      <div className="hidden truncate text-sm text-muted-foreground sm:block">{member.domain}</div>
+      <div>{member.level === "P3" && <Pill>Mentor</Pill>}</div>
     </li>
   );
 }
@@ -191,57 +171,61 @@ function People({
   const count = team?.members.length ?? 0;
 
   return (
-    <section className="flex flex-col gap-4">
-      <SectionHead
+    <section className={cn(SECTION, "order-3")}>
+      <SectionHeading
         title="People"
-        meta={team ? `${team.code} · ${count} ${count === 1 ? "member" : "members"}` : undefined}
-        action={
-          past.length > 0 ? (
-            <button type="button" className={ACTION} onClick={() => setShowPast((v) => !v)}>
+        hint={team ? `${count} ${count === 1 ? "member" : "members"}, ${team.code}` : undefined}
+        actions={
+          past.length > 0 && (
+            <Button variant="secondary" size="sm" onClick={() => setShowPast((v) => !v)}>
               {showPast ? "Hide past terms" : "Past terms"}
-            </button>
-          ) : undefined
+            </Button>
+          )
         }
       />
-      {note && <p className="text-sm text-os-grey">{note}</p>}
-      {(pi || (canChangePi && piTermId)) && (
-        <div className="flex items-center gap-3 rounded-os-card bg-os-container/40 px-4 py-3">
-          {pi ? (
-            <>
-              <Avatar name={pi.name} size="sm" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold text-foreground">{pi.name}</div>
-                <div className="text-xs text-os-grey">Principal investigator</div>
-              </div>
-            </>
-          ) : (
-            <div className="flex-1 text-sm text-os-grey">No principal investigator</div>
-          )}
-          {canChangePi && piTermId && (
-            <button type="button" className={ACTION} onClick={() => onChangePi(piTermId)}>
-              {pi ? "Change" : "Assign"}
-            </button>
-          )}
-        </div>
-      )}
-      {team ? (
-        <ul className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-          {team.members.map((m) => (
-            <MemberRow key={m.assignmentId} member={m} />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm italic text-os-grey">No team assignments yet.</p>
-      )}
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
+      <Card className="divide-y divide-border overflow-hidden">
+        {(pi || (canChangePi && piTermId)) && (
+          <div className="flex min-h-[50px] items-center gap-3 px-4 py-2">
+            {pi ? (
+              <>
+                <Avatar name={pi.name} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium text-foreground">{pi.name}</div>
+                  <div className="text-xs text-muted-foreground">Principal investigator</div>
+                </div>
+              </>
+            ) : (
+              <div className="flex-1 text-sm text-muted-foreground">No principal investigator</div>
+            )}
+            {canChangePi && piTermId && (
+              <Button variant="secondary" size="sm" onClick={() => onChangePi(piTermId)}>
+                {pi ? "Change" : "Assign"}
+              </Button>
+            )}
+          </div>
+        )}
+        {team ? (
+          <ul className="divide-y divide-border">
+            {team.members.map((m) => (
+              <MemberRow key={m.assignmentId} member={m} />
+            ))}
+          </ul>
+        ) : (
+          <p className="p-4 text-sm text-muted-foreground">No team assignments yet.</p>
+        )}
+      </Card>
       {showPast &&
         past.map((t) => (
-          <div key={t.code} className="flex flex-col gap-3 border-t border-os-container pt-4">
-            <div className="text-xs font-semibold text-os-grey">{t.code}</div>
-            <ul className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-              {t.members.map((m) => (
-                <MemberRow key={m.assignmentId} member={m} />
-              ))}
-            </ul>
+          <div key={t.code} className="mt-2 flex flex-col gap-2">
+            <h3 className="text-sm font-semibold text-foreground">{t.code}</h3>
+            <Card>
+              <ul className="divide-y divide-border">
+                {t.members.map((m) => (
+                  <MemberRow key={m.assignmentId} member={m} />
+                ))}
+              </ul>
+            </Card>
           </div>
         ))}
     </section>
@@ -267,97 +251,188 @@ function ForCore({
   ).size;
   const detail = [
     current?.type,
-    earlier > 0 ? `${earlier} earlier ${earlier === 1 ? "term" : "terms"}` : null,
+    currentTerm && (current ? currentTerm.code : `None for ${currentTerm.code}`),
+    earlier > 0 && `${earlier} earlier ${earlier === 1 ? "term" : "terms"}`,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   return (
-    <section className="flex flex-col gap-4 border-t border-os-container pt-6">
-      <SectionHead
+    <section className={cn(SECTION, "order-6")}>
+      <SectionHeading
         title="For Core"
-        action={
-          <Link to={`/admin/insights/audit-log?targetId=${encodeURIComponent(projectId)}`} className={ACTION}>
-            Activity log
-          </Link>
-        }
+        hint="Only Core sees this"
+        link={{ label: "Activity log", to: `/admin/insights/audit-log?targetId=${encodeURIComponent(projectId)}` }}
       />
-      <div className="flex items-center justify-between gap-4 rounded-os-card bg-os-container/40 px-4 py-3">
+      <Card className="flex items-center justify-between gap-4 p-4">
         <div className="min-w-0">
-          <div className="text-sm font-semibold text-foreground">
-            Payroll chart string{currentTerm ? ` · ${currentTerm.code}` : ""}
-          </div>
-          {detail && <div className="text-xs text-os-grey">{detail}</div>}
+          <div className="text-sm font-medium text-foreground">Payroll chart string</div>
+          {current && <div className="break-all font-mono text-sm text-foreground">{current.normalized}</div>}
+          <div className="text-xs text-muted-foreground">{detail || EMPTY_VALUE}</div>
         </div>
-        <div className="flex items-center gap-4">
-          {current ? (
-            <span className="font-mono text-sm text-foreground">{current.normalized}</span>
-          ) : (
-            <span className="text-sm text-os-grey">
-              {currentTerm ? `None for ${currentTerm.code}` : "None"}
-            </span>
-          )}
-          <button type="button" className={ACTION} onClick={onManage}>
-            Manage
-          </button>
-        </div>
-      </div>
+        <Button variant="secondary" size="sm" onClick={onManage}>
+          Manage
+        </Button>
+      </Card>
     </section>
   );
 }
 
-function PartnerCard({
+function Partner({
   project,
   overview,
   isCore,
+  canManage,
+  onManage,
 }: {
   project: LoaderData["project"];
   overview: LoaderData["overview"];
   isCore: boolean;
+  canManage: boolean;
+  onManage: () => void;
 }) {
   const tz = useUserTimeZone();
   const partners = project.partners.filter((p) => !p.endedAt);
-  if (partners.length === 0) return null;
-  const first = partners[0];
-  const pageHref = isCore ? `/core/partners/orgs/${first.org.id}` : `/projects/${project.id}/partner-view`;
+  if (partners.length === 0 && !canManage) return null;
+  const facts: Fact[] = [];
+  if (overview.partnerCheckInAt) {
+    facts.push({ label: "Next check-in", value: formatDay(overview.partnerCheckInAt, tz) });
+  }
+  if (isCore && overview.renewalDecisionDueAt) {
+    facts.push({ label: "Renewal", value: `Decision due ${formatDateShort(overview.renewalDecisionDueAt, tz)}` });
+  }
   return (
-    <section className="flex flex-col gap-4">
-      <SectionHead
+    <section className={cn(SECTION, "order-4")}>
+      <SectionHeading
         title="Partner"
-        action={
-          <Link to={pageHref} className={ACTION}>
-            Partner page →
-          </Link>
+        link={
+          partners[0] && {
+            label: "Partner page",
+            to: isCore ? `/core/partners/orgs/${partners[0].org.id}` : `/projects/${project.id}/partner-view`,
+          }
+        }
+        actions={
+          canManage && (
+            <Button variant="secondary" size="sm" aria-label="Manage partners" onClick={onManage}>
+              Manage
+            </Button>
+          )
         }
       />
-      {partners.map((p) => (
-        <div key={p.id} className="flex items-center gap-3">
-          <Avatar photoUrl={p.org.logoUrl} name={p.org.name} size="md" />
-          <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-foreground">{p.org.name}</div>
-            {p.org.contacts[0] && (
-              <div className="truncate text-xs text-os-grey">Contact: {p.org.contacts[0].name}</div>
-            )}
+      <Card className="flex flex-col gap-4 p-4">
+        {partners.length === 0 && <p className="text-sm text-muted-foreground">No partner yet.</p>}
+        {partners.map((p) => (
+          <div key={p.id} className="flex items-center gap-3">
+            <Avatar photoUrl={p.org.logoUrl} name={p.org.name} size="md" />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-medium text-foreground">{p.org.name}</div>
+              {p.org.contacts.map((c, i) => (
+                <div key={c.id} className="truncate text-xs text-muted-foreground">
+                  {i === 0 && "Contact: "}
+                  {c.email ? (
+                    <a href={`mailto:${c.email}`} className="hover:text-foreground hover:underline">
+                      {c.name}
+                    </a>
+                  ) : (
+                    c.name
+                  )}
+                  {c.displayRole && `, ${c.displayRole}`}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        ))}
+        {facts.length > 0 && <Facts facts={facts} />}
+      </Card>
+    </section>
+  );
+}
+
+type Fact = { label: string; value: ReactNode };
+
+function Facts({ facts }: { facts: Fact[] }) {
+  return (
+    <dl className="grid grid-cols-[112px_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+      {facts.map((f) => (
+        <Fragment key={f.label}>
+          <dt className="text-muted-foreground">{f.label}</dt>
+          <dd className="min-w-0 break-words text-foreground">{f.value || EMPTY_VALUE}</dd>
+        </Fragment>
       ))}
-      {(overview.partnerCheckInAt || (isCore && overview.renewalDecisionDueAt)) && (
-        <dl className="flex flex-col text-sm">
-          {overview.partnerCheckInAt && (
-            <div className="flex items-center justify-between border-t border-os-container py-2.5">
-              <dt className="text-os-grey">Next check-in</dt>
-              <dd className="text-foreground">{formatDay(overview.partnerCheckInAt, tz)}</dd>
-            </div>
-          )}
-          {isCore && overview.renewalDecisionDueAt && (
-            <div className="flex items-center justify-between border-t border-os-container py-2.5">
-              <dt className="text-os-grey">Renewal</dt>
-              <dd className="text-foreground">
-                Decision due {formatMonthDay(overview.renewalDecisionDueAt, tz)}
-              </dd>
-            </div>
-          )}
-        </dl>
-      )}
+    </dl>
+  );
+}
+
+function OutLink({ href, children }: { href: string; children: ReactNode }) {
+  const web = href.startsWith("http");
+  return (
+    <a href={href} {...(web && { target: "_blank", rel: "noreferrer" })} className={INLINE_LINK}>
+      {children}
+    </a>
+  );
+}
+
+function ProjectDetails({
+  project,
+  canEdit,
+  onEdit,
+}: {
+  project: LoaderData["project"];
+  canEdit: boolean;
+  onEdit: () => void;
+}) {
+  const [more, setMore] = useState(false);
+  const chips = buildLinkChips(project);
+  const links = (kind: LinkChipKind) =>
+    chips
+      .filter((c) => c.kind === kind)
+      .map((c) => (
+        <div key={c.key}>{c.href ? <OutLink href={c.href}>{c.label}</OutLink> : c.label}</div>
+      ));
+  const orNone = (rows: ReactNode[]) => (rows.length > 0 ? rows : null);
+  const deployment = orNone(links("deployment"));
+  return (
+    <section className={cn(SECTION, "order-7")}>
+      <SectionHeading title="Project details" actions={canEdit && <EditButton label="Edit project details" onClick={onEdit} />} />
+      <Card className="flex flex-col gap-2 p-4">
+        <Facts
+          facts={[
+            {
+              label: "Calendar email",
+              value: project.calendarEmail && <OutLink href={`mailto:${project.calendarEmail}`}>{project.calendarEmail}</OutLink>,
+            },
+            { label: "GitHub team", value: project.githubTeamSlug },
+            { label: "Slack channel", value: orNone(links("slack")) },
+            { label: "Repositories", value: orNone(links("repo")) },
+            { label: "Figma", value: orNone(links("figma")) },
+            {
+              label: "Deployment",
+              value: deployment && (
+                <>
+                  {deployment}
+                  {project.deploymentUrlPartnerVisible && (
+                    <div className="text-xs text-muted-foreground">Partners can open this link</div>
+                  )}
+                </>
+              ),
+            },
+          ]}
+        />
+        <Button variant="ghost" size="sm" className="-ml-2.5 self-start text-muted-foreground" aria-expanded={more} onClick={() => setMore((v) => !v)}>
+          <ChevronRight className={cn("size-icon-sm transition-transform", more && "rotate-90")} aria-hidden />
+          Additional details
+        </Button>
+        {more && (
+          <Facts
+            facts={[
+              {
+                label: "Team email",
+                value: project.teamGroupEmail && <OutLink href={`mailto:${project.teamGroupEmail}`}>{project.teamGroupEmail}</OutLink>,
+              },
+              { label: "Terms required", value: `${project.termCount} ${project.termCount === 1 ? "term" : "terms"}` },
+            ]}
+          />
+        )}
+      </Card>
     </section>
   );
 }
@@ -381,14 +456,14 @@ function ChangePiDialog({
     ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
   ];
   return (
-    <Modal open onClose={onClose} labelledBy="overview-pi-title" containerClassName={modalCardClass("max-w-md")}>
+    <Modal open onClose={onClose} labelledBy="overview-pi-title" containerClassName={modalCardClass("small")}>
       <Form method="post" className="os-form" onSubmit={onClose}>
         <ModalHeader titleId="overview-pi-title" title={`Principal investigator for ${termCode}`} onClose={onClose} />
         <input type="hidden" name="intent" value="pi" />
         <input type="hidden" name="termId" value={termId} />
         <Select name="piUserId" ariaLabel="Principal investigator" defaultValue={pi?.userId ?? ""} options={options} />
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm">
+          <Button type="submit">
             Save
           </Button>
         </ModalFooter>
@@ -397,7 +472,7 @@ function ChangePiDialog({
   );
 }
 
-function AddLinkDialog({
+function DetailsDialog({
   project,
   canEditIntegrations,
   onClose,
@@ -407,15 +482,13 @@ function AddLinkDialog({
   onClose: () => void;
 }) {
   return (
-    <Modal open onClose={onClose} labelledBy="overview-links-title" containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={onClose} labelledBy="overview-details-title" containerClassName={modalCardClass("large")}>
       <Form method="post" className="os-form w-full" onSubmit={onClose}>
-        <ModalHeader titleId="overview-links-title" title="Links and details" onClose={onClose} />
+        <ModalHeader titleId="overview-details-title" title="Links and details" onClose={onClose} />
         <input type="hidden" name="intent" value="details" />
-        <DetailsEditOs project={project} canEditFinance={false} canEditIntegrations={canEditIntegrations} />
+        <DetailsEditOs project={project} canEditFinance={canEditIntegrations} canEditIntegrations={canEditIntegrations} />
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm">
-            Save
-          </Button>
+          <Button type="submit">Save</Button>
         </ModalFooter>
       </Form>
     </Modal>
@@ -455,18 +528,22 @@ export function ProjectOverview({
   infra: LoaderData["infra"];
   overview: LoaderData["overview"];
 }) {
-  const [addingLink, setAddingLink] = useState(false);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [managingPartners, setManagingPartners] = useState(false);
   const [piTermId, setPiTermId] = useState<string | null>(null);
   const [chartOpen, setChartOpen] = useState(false);
-  const [showMore, setShowMore] = useState(false);
   const piTerm = piTermId ? plannedTerms.find((t) => t.id === piTermId) : undefined;
-  const hasPartners = project.partners.length > 0;
 
   return (
-    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex min-w-0 flex-col gap-10">
-        <About project={project} canEdit={canEdit} onAddLink={() => setAddingLink(true)} />
-        <ChallengeSection currentTerm={currentTerm} plannedTerms={plannedTerms} domainScopeGrid={domainScopeGrid} />
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="contents min-w-0 lg:flex lg:flex-col lg:gap-6">
+        <About project={project} canEdit={canEdit} />
+        <ChallengeSection
+          className={cn(SECTION, "order-2")}
+          currentTerm={currentTerm}
+          plannedTerms={plannedTerms}
+          domainScopeGrid={domainScopeGrid}
+        />
         <People
           teams={teams}
           currentTerm={currentTerm}
@@ -478,38 +555,40 @@ export function ProjectOverview({
         {canEditFinance && (
           <ForCore projectId={project.id} chartStrings={chartStrings} currentTerm={currentTerm} onManage={() => setChartOpen(true)} />
         )}
-        <div className="flex flex-col gap-4 border-t border-os-container pt-6">
-          <button
-            type="button"
-            onClick={() => setShowMore((v) => !v)}
-            aria-expanded={showMore}
-            className="flex items-center gap-1.5 self-start text-sm font-medium text-os-grey transition-colors hover:text-foreground touch:min-h-[40px]"
-          >
-            {showMore ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-            Project details
-          </button>
-          {showMore && (
-            <>
-              <DetailsSegment project={project} canEdit={canEdit} canEditFinance={canEditFinance} />
-              {(hasPartners || canManagePartners) && (
-                <PartnersSection
-                  partners={project.partners}
-                  linkablePartnerOrgs={linkablePartnerOrgs}
-                  canManage={canManagePartners}
-                />
-              )}
-            </>
-          )}
-        </div>
       </div>
 
-      <aside className="flex min-w-0 flex-col gap-8">
-        <PartnerCard project={project} overview={overview} isCore={canEditFinance} />
-        <InfraSummaryCard projectId={project.id} card={infra.card} setupErrors={infra.setupErrors} />
+      <aside className="contents min-w-0 lg:flex lg:flex-col lg:gap-6">
+        <Partner
+          project={project}
+          overview={overview}
+          isCore={canEditFinance}
+          canManage={canManagePartners}
+          onManage={() => setManagingPartners(true)}
+        />
+        <Links project={project} canEdit={canEdit} onAdd={() => setEditingDetails(true)} />
+        <ProjectDetails project={project} canEdit={canEdit} onEdit={() => setEditingDetails(true)} />
+        <div className="order-8 empty:hidden lg:order-none">
+          <InfraSummaryCard projectId={project.id} card={infra.card} setupErrors={infra.setupErrors} />
+        </div>
       </aside>
 
-      {addingLink && (
-        <AddLinkDialog project={project} canEditIntegrations={canEditFinance} onClose={() => setAddingLink(false)} />
+      {editingDetails && (
+        <DetailsDialog project={project} canEditIntegrations={canEditFinance} onClose={() => setEditingDetails(false)} />
+      )}
+      {managingPartners && (
+        <Modal
+          open
+          onClose={() => setManagingPartners(false)}
+          labelledBy="overview-partners-title"
+          containerClassName={modalCardClass("large")}
+        >
+          <ModalHeader titleId="overview-partners-title" title="Manage partners" onClose={() => setManagingPartners(false)} />
+          <PartnersSection
+            partners={project.partners}
+            linkablePartnerOrgs={linkablePartnerOrgs}
+            canManage={canManagePartners}
+          />
+        </Modal>
       )}
       {piTerm && (
         <ChangePiDialog
@@ -525,7 +604,7 @@ export function ProjectOverview({
           open
           onClose={() => setChartOpen(false)}
           labelledBy="overview-chart-title"
-          containerClassName={modalCardClass("max-w-2xl")}
+          containerClassName={modalCardClass("large")}
         >
           <ModalHeader titleId="overview-chart-title" title="Payroll chart strings" onClose={() => setChartOpen(false)} />
           <ChartStringPanel

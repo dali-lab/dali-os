@@ -1,26 +1,39 @@
+import { formatDateRange, formatDeadline } from "~/lib/display";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Link } from "react-router";
 import type { Route } from "./+types/portal";
 import { prisma } from "~/lib/db.server";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { memberLandingFor } from "~/lib/member-landing.server";
 import { upcomingPublicHiringEvents } from "~/hiring/lib/public-hiring-events.server";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { formatDateTimeInZone } from "~/lib/timezone";
 import { redirectToLogin } from "~/lib/login-next";
 import { getActiveCycles } from "~/hiring/lib/cycles";
 import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
-import { cycleDeadlineSummary } from "~/hiring/lib/domain-windows";
+import { cycleDeadlineSummary, domainCloseDate, isDomainClosed } from "~/hiring/lib/domain-windows";
 import { domainApplicationStatusInclude, inferDomainApplicationStatus } from "~/hiring/lib/domain-application-status";
-import { portalCycleCard } from "~/hiring/lib/portal-cycle-card";
-import { listCatalog, registrationOpen } from "~/education/lib/offerings.server";
-import { Clock } from "lucide-react";
+import { listCatalog, registrationOpen, type CatalogOffering } from "~/education/lib/offerings.server";
+import { CalendarClock, Check, ChevronRight, NotebookPen, ScrollText } from "lucide-react";
+import { cn } from "~/lib/cn";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { MyStatusChip } from "~/education/components/OfferingCard";
+import { applicationRows, waitingOnYou, type HomeCourse, type HomeCycle, type WaitingItem } from "~/hiring/lib/portal-home";
 import { buttonClasses } from "~/components/ui/Button";
-import { Meta } from "~/components/AttentionPanel";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { useOsChrome } from "~/components/os-chrome";
 
 export const meta: Route.MetaFunction = () => [{ title: "Home · DALI OS" }];
+
+const MAX_OFFERINGS = 6;
+
+function offeringLine(o: CatalogOffering): string {
+  const when = !o.startsAt
+    ? "Dates to come"
+    : o.sessionCount > 1 && o.endsAt
+      ? `${o.sessionCount} sessions, ${formatDateRange(o.startsAt, o.endsAt)}`
+      : formatDeadline(o.startsAt);
+  return [o.type, when, ...o.locations.slice(0, 1)].join(". ");
+}
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
@@ -77,132 +90,199 @@ export async function loader({ request }: Route.LoaderArgs) {
   const selectedDomainIdsByCycle = new Map(
     myActiveApps.map((a) => [a.applicationCycleId, a.domainApplications.map((da) => da.domainId)]),
   );
-  // Each selected domain's status as the tracker derives it, so the home card
-  // moves past "Submitted" when a decision or interview lands.
-  const domainsByCycle = new Map(
-    myActiveApps.map((a) => {
-      const cycleStatus = cycles.find((c) => c.id === a.applicationCycleId)?.currentStatus ?? "Draft";
-      return [
-        a.applicationCycleId,
-        a.domainApplications.map((da) => ({
-          name: da.domain.name,
-          status: inferDomainApplicationStatus(da, cycleStatus),
-        })),
-      ];
-    }),
-  );
   const readyDomainsByCycle = new Map<string, { domainId: string; closeDate: Date | null }[]>();
   for (const d of readyDomainRows) {
     const arr = readyDomainsByCycle.get(d.applicationCycleId) ?? [];
     arr.push({ domainId: d.domainId, closeDate: d.closeDate });
     readyDomainsByCycle.set(d.applicationCycleId, arr);
   }
-  // Formatted server-side (locale + zone pinned, matching the tracker's
-  // deadline line) and only while Open — a lapsed date reads as nonsense. The
-  // date shown is the applicant's own deadline once they've applied (their
-  // selected domains' latest close), else the latest across every ready
-  // domain, flagging when that's not everyone's deadline.
-  const closesOnFor = (c: (typeof cycles)[number]) => {
-    if (c.currentStatus !== "Open") return null;
-    const { closeDate, earlierDomainsExist } = cycleDeadlineSummary(
-      readyDomainsByCycle.get(c.id) ?? [],
-      c,
-      selectedDomainIdsByCycle.get(c.id),
-    );
-    if (!closeDate) return null;
-    const formatted = closeDate.toLocaleDateString("en-US", {
-      timeZone: "America/New_York",
-      weekday: "short",
-      month: "short",
-      day: "numeric",
+  const windowOf = (cycle: (typeof cycles)[number], domainId: string) =>
+    readyDomainsByCycle.get(cycle.id)?.find((d) => d.domainId === domainId) ?? { closeDate: null };
+  const domainsOf = (cycle: (typeof cycles)[number]) =>
+    (myActiveApps.find((a) => a.applicationCycleId === cycle.id)?.domainApplications ?? []).map((da) => {
+      const window = windowOf(cycle, da.domainId);
+      return {
+        id: da.id,
+        name: da.domain.name,
+        status: inferDomainApplicationStatus(da, cycle.currentStatus),
+        open: cycle.currentStatus === "Open" && !isDomainClosed(window, cycle),
+        closeDate: domainCloseDate(window, cycle)?.toISOString() ?? null,
+      };
     });
-    return earlierDomainsExist ? `${formatted} · some domains close earlier` : formatted;
-  };
 
   // Current courses only: finished or closed-out ones are history, not home.
   const now = new Date();
   const enrolled = offerings.filter(
-    (o) =>
-      o.myStatus === "Approved" &&
-      o.closedOutAt == null &&
-      (o.endsAt == null || o.endsAt >= now),
+    (o) => o.myStatus === "Approved" && o.closedOutAt == null && (o.endsAt == null || o.endsAt >= now),
   );
+  const pending = offerings.filter((o) => o.myStatus === "Submitted" || o.myStatus === "Waitlisted");
+  const openToMe = offerings.filter((o) => registrationOpen(o) && !enrolled.includes(o) && !pending.includes(o));
   return {
     firstName: auth.user.firstName ?? null,
     hiringEvents,
     hasApplications: hiringApplicationCount + educationApplicationCount > 0,
-    hiring: {
-      cycles: cycles.map((c) => ({
+    cycles: cycles.map((c): HomeCycle => {
+      const { closeDate, earlierDomainsExist } = cycleDeadlineSummary(
+        readyDomainsByCycle.get(c.id) ?? [],
+        c,
+        selectedDomainIdsByCycle.get(c.id),
+      );
+      return {
         id: c.id,
         name: c.name,
         open: c.currentStatus === "Open",
-        closesOn: closesOnFor(c),
+        closeDate: closeDate?.toISOString() ?? null,
+        someCloseEarlier: earlierDomainsExist,
         applicationStatus: statusByCycle.get(c.id) ?? null,
-        domains: domainsByCycle.get(c.id) ?? [],
+        domains: domainsOf(c),
         applyHref: applicantPortalPath("Students", c.id),
         trackHref: `/portal/hiring?cycle=${c.id}`,
-      })),
-    },
-    education: {
-      openOfferings: offerings.filter((o) => registrationOpen(o)).length,
-      enrolledCount: enrolled.length,
-      pendingCount: offerings.filter(
-        (o) => o.myStatus === "Submitted" || o.myStatus === "Waitlisted",
-      ).length,
-      openAssignments: enrolled.reduce((sum, o) => sum + o.openAssignments, 0),
-    },
+      };
+    }),
+    courses: enrolled.map((o): HomeCourse => ({ id: o.id, title: o.title, openAssignments: o.openAssignments })),
+    offerings: [...enrolled, ...pending, ...openToMe].slice(0, MAX_OFFERINGS).map((o) => ({
+      id: o.id,
+      title: o.title,
+      detail: offeringLine(o),
+      myStatus: enrolled.includes(o) || pending.includes(o) ? o.myStatus : null,
+    })),
     teaching: {
       offerings: teachingOfferings,
     },
   };
 }
 
-function CardShell({
-  title,
-  blurb,
-  children,
-}: {
-  title: string;
-  blurb?: string;
-  children: React.ReactNode;
-}) {
+type PortalData = Exclude<Awaited<ReturnType<typeof loader>>, Response>;
+
+const LIST = "divide-y divide-border overflow-hidden rounded-os-card border border-border bg-card";
+const ROW = "relative flex items-center justify-between gap-4 px-5 py-3";
+const ROW_LINK = "text-sm font-semibold text-foreground after:absolute after:inset-0";
+
+const WAITING_ICON = { interview: CalendarClock, application: ScrollText, assignments: NotebookPen } as const;
+
+function WaitingOnYou({ items, emails }: { items: WaitingItem[]; emails: boolean }) {
   return (
-    <section className="flex min-h-[260px] flex-col gap-5 rounded-os-card bg-os-card p-8">
-      <div>
-        <h2 className="font-heading text-2xl font-semibold text-foreground">{title}</h2>
-        {blurb && <p className="mt-2 text-base text-muted-foreground">{blurb}</p>}
-      </div>
-      <div className={`${blurb ? "mt-auto" : "flex-1"} flex flex-col gap-2`}>{children}</div>
+    <section>
+      <SectionHeading title="Waiting on you" className="mb-2" />
+      {items.length === 0 ? (
+        <p className="flex items-center gap-3 rounded-os-card border border-border bg-card px-5 py-3 text-sm text-muted-foreground">
+          <Check className="size-icon shrink-0 text-os-green" aria-hidden />
+          Nothing is waiting on you.{emails && " We email you when that changes."}
+        </p>
+      ) : (
+        <ul className={LIST}>
+          {items.map((item) => {
+            const Icon = WAITING_ICON[item.kind];
+            return (
+              <li key={item.key} className="flex items-center justify-between gap-4 px-5 py-3 max-sm:flex-col max-sm:items-stretch">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-os-item bg-os-well text-os-accent-ink">
+                    <Icon className="size-icon" aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+                    <p className="text-sm text-muted-foreground">{item.detail}</p>
+                  </div>
+                </div>
+                <Link to={item.action.href} className={buttonClasses("primary", "md", "shrink-0 justify-center")}>
+                  {item.action.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }
 
-function plural(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
-}
-
-type PortalData = Exclude<Awaited<ReturnType<typeof loader>>, Response>;
-type HiringCycle = PortalData["hiring"]["cycles"][number];
-
-// One cycle in the task-card language (AttentionPanel): the name carries the
-// weight, a single meta line gives its state.
-function CycleInfo({ cycle }: { cycle: HiringCycle }) {
-  const { meta } = portalCycleCard(cycle);
+function YourApplications({ cycles, hasApplications }: { cycles: HomeCycle[]; hasApplications: boolean }) {
+  const rows = applicationRows(cycles);
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <h3 className="text-lg font-bold leading-7 text-foreground">{cycle.name}</h3>
-      <Meta icon={meta.includes("Due") ? Clock : undefined} text={meta} />
-    </div>
+    <section>
+      <SectionHeading
+        title="Your applications"
+        className="mb-2"
+        link={hasApplications ? { label: "See all", to: "/portal/applications" } : undefined}
+      />
+      {rows.length === 0 ? (
+        <EmptyState
+          art="application-stack"
+          title="No application cycle is open"
+          className="rounded-os-card border border-border bg-card"
+          actions={
+            <Link
+              to={hasApplications ? "/portal/applications" : "/portal/education?tab=browse"}
+              className={buttonClasses("secondary")}
+            >
+              {hasApplications ? "My applications" : "Browse education"}
+            </Link>
+          }
+        >
+          Check back at the start of a term.
+        </EmptyState>
+      ) : (
+        <ul className={LIST}>
+          {rows.map((row) => (
+            <li key={row.key} className={cn(ROW, row.href && "transition-colors hover:bg-os-card-hover")}>
+              <div className="min-w-0">
+                {row.href && !row.apply ? (
+                  <Link to={row.href} className={ROW_LINK}>
+                    {row.title}
+                  </Link>
+                ) : (
+                  <h3 className="text-sm font-semibold text-foreground">{row.title}</h3>
+                )}
+                <p className="text-sm text-muted-foreground">{row.detail}</p>
+              </div>
+              {row.status && <Pill dot={row.status.dot}>{row.status.label}</Pill>}
+              {row.apply && row.href && (
+                <Link to={row.href} className={buttonClasses("primary", "md", "shrink-0")}>
+                  Apply
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
-function CycleAction({ cycle }: { cycle: HiringCycle }) {
-  const { action } = portalCycleCard(cycle);
-  if (!action) return null;
+function Education({ offerings }: { offerings: PortalData["offerings"] }) {
   return (
-    <Link to={action.href} className={buttonClasses("primary", "md")}>
-      {action.label}
-    </Link>
+    <section>
+      <SectionHeading title="Education" className="mb-2" link={{ label: "All offerings", to: "/portal/education?tab=browse" }} />
+      {offerings.length === 0 ? (
+        <EmptyState
+          art="grad-cap"
+          title="Nothing is open for sign-up"
+          className="rounded-os-card border border-border bg-card"
+        >
+          Workshops and miniseries show up here each term.
+        </EmptyState>
+      ) : (
+        <ul className={LIST}>
+          {offerings.map((o) => (
+            <li key={o.id} className={cn(ROW, "transition-colors hover:bg-os-card-hover")}>
+              <div className="min-w-0">
+                <Link to={`/portal/education/${o.id}`} className={ROW_LINK}>
+                  {o.title}
+                </Link>
+                <p className="text-sm text-muted-foreground">{o.detail}</p>
+              </div>
+              {o.myStatus ? (
+                <span className="relative shrink-0">
+                  <MyStatusChip status={o.myStatus} />
+                </span>
+              ) : (
+                <StatusTag word="Open for sign-up" className="shrink-0" />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -213,159 +293,64 @@ const EVENT_KIND_LABEL: Record<string, string> = {
   Other: "Event",
 };
 
-function HiringEventsCard({ events }: { events: PortalData["hiringEvents"] }) {
-  const timeZone = useUserTimeZone();
+function HiringEvents({ events }: { events: PortalData["hiringEvents"] }) {
   return (
-    <CardShell title="Upcoming events">
-      <ul className="flex flex-col divide-y divide-border">
+    <section>
+      <SectionHeading title="Upcoming events" className="mb-2" />
+      <ul className={LIST}>
         {events.map((e) => (
-          <li key={e.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
-            <h3 className="text-lg font-bold leading-7 text-foreground">{e.title}</h3>
-            <Meta
-              icon={Clock}
-              text={[EVENT_KIND_LABEL[e.kind] ?? "Event", formatDateTimeInZone(e.startsAt, timeZone), e.location]
-                .filter(Boolean)
-                .join(" · ")}
-            />
+          <li key={e.id} className="px-5 py-3">
+            <h3 className="text-sm font-semibold text-foreground">{e.title}</h3>
+            <p className="text-sm text-muted-foreground">
+              {[EVENT_KIND_LABEL[e.kind] ?? "Event", formatDeadline(e.startsAt), e.location].filter(Boolean).join(" · ")}
+            </p>
           </li>
         ))}
       </ul>
-    </CardShell>
+    </section>
+  );
+}
+
+function Teaching({ offerings }: { offerings: PortalData["teaching"]["offerings"] }) {
+  return (
+    <section>
+      <SectionHeading
+        title="Teaching"
+        className="mb-2"
+        link={offerings.length > 1 ? { label: "Manage offerings", to: "/education/manage" } : undefined}
+      />
+      <ul className={LIST}>
+        {offerings.map((o) => (
+          <li key={o.id} className={cn(ROW, "transition-colors hover:bg-os-card-hover")}>
+            <div className="min-w-0">
+              <Link to={`/education/${o.id}`} className={ROW_LINK}>
+                {o.title}
+              </Link>
+              <p className="text-sm text-muted-foreground">Sessions, applications, attendance and grading</p>
+            </div>
+            <ChevronRight className="size-icon shrink-0 text-muted-foreground" aria-hidden />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 export default function PortalHome() {
-  const chrome = useOsChrome();
-  const { firstName, hasApplications, hiring, hiringEvents, education, teaching } = useLoaderData<typeof loader>();
+  const { firstName, hasApplications, cycles, courses, offerings, hiringEvents, teaching } = useLoaderData<typeof loader>();
 
   return (
-    <div className="px-6 py-10 flex flex-col gap-8">
-      <header>
-        <h1 className={chrome.pageTitle}>
-          {firstName ? `What are you here to do today, ${firstName}? 👋` : "Welcome to DALI"}
-        </h1>
-      </header>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <CardShell title="Apply to DALI">
-          {hiring.cycles.length === 0 ? (
-            <EmptyState
-              art="application-stack"
-              title="No application cycle is open right now"
-              actions={
-                <Link
-                  to={hasApplications ? "/portal/applications" : "/portal/education?tab=browse"}
-                  className={buttonClasses("secondary", "md")}
-                >
-                  {hasApplications ? "View my applications" : "Browse education"}
-                </Link>
-              }
-            >
-              Check back at the start of term.
-            </EmptyState>
-          ) : hiring.cycles.length === 1 ? (
-            <>
-              <CycleInfo cycle={hiring.cycles[0]} />
-              <div className="mt-auto pt-1">
-                <CycleAction cycle={hiring.cycles[0]} />
-              </div>
-            </>
-          ) : (
-            <ul className="flex flex-col divide-y divide-border">
-              {hiring.cycles.map((c) => (
-                <li
-                  key={c.id}
-                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <CycleInfo cycle={c} />
-                  <div className="shrink-0">
-                    <CycleAction cycle={c} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardShell>
-
-        <CardShell
-          title="Education"
-          blurb={
-            education.enrolledCount > 0
-              ? `You're enrolled in ${plural(education.enrolledCount, "course")}${
-                  education.openAssignments > 0
-                    ? `, with ${plural(education.openAssignments, "open assignment")}`
-                    : ""
-                }.`
-              : education.openOfferings > 0
-                ? `${education.openOfferings} workshop${education.openOfferings === 1 ? " or miniseries is" : "s and miniseries are"} open for registration.`
-                : undefined
-          }
-        >
-          {education.enrolledCount === 0 && education.openOfferings === 0 && education.pendingCount === 0 ? (
-            <EmptyState
-              art="grad-cap"
-              title="Nothing open for registration"
-              actions={
-                <Link to="/portal/education?tab=browse" className={buttonClasses("secondary", "md")}>
-                  Browse offerings
-                </Link>
-              }
-            >
-              Workshops and miniseries are posted here each term.
-            </EmptyState>
-          ) : (
-            <div className="flex items-center gap-2 flex-wrap">
-              {education.enrolledCount > 0 && (
-                <Link
-                  to="/portal/education?tab=courses"
-                  className={buttonClasses("primary", "md")}
-                >
-                  My courses
-                </Link>
-              )}
-              <Link
-                to="/portal/education?tab=browse"
-                className={buttonClasses(education.enrolledCount > 0 ? "secondary" : "primary", "md")}
-              >
-                Browse offerings
-              </Link>
-              {education.pendingCount > 0 && (
-                <Link
-                  to="/portal/applications"
-                  className="inline-flex items-center rounded-full border border-os-container px-3 py-1 text-sm font-medium text-os-grey hover:text-foreground"
-                >
-                  {plural(education.pendingCount, "application")} pending
-                </Link>
-              )}
-            </div>
-          )}
-        </CardShell>
-
-        {hiringEvents.length > 0 && <HiringEventsCard events={hiringEvents} />}
-
-        {teaching.offerings.length > 0 && (
-          <CardShell
-            title="Teaching"
-            blurb={
-              teaching.offerings.length === 1
-                ? `You're an instructor for ${teaching.offerings[0].title}. Manage sessions, applications, attendance, and grading.`
-                : `You're an instructor for ${teaching.offerings.length} offerings. Manage sessions, applications, attendance, and grading.`
-            }
-          >
-            <Link
-              to={
-                teaching.offerings.length === 1
-                  ? `/education/manage/${teaching.offerings[0].id}`
-                  : "/education/manage"
-              }
-              className={buttonClasses("primary", "md")}
-            >
-              {teaching.offerings.length === 1
-                ? "Manage my offering"
-                : "Manage offerings"}
-            </Link>
-          </CardShell>
-        )}
+    <div className="px-4 py-10 sm:px-6">
+      <div className="flex max-w-reading flex-col gap-8">
+        <PageTitle>{firstName ? `Welcome, ${firstName}` : "Welcome to DALI"}</PageTitle>
+        <WaitingOnYou
+          items={waitingOnYou(cycles, courses)}
+          emails={cycles.some((c) => c.applicationStatus === "Submitted")}
+        />
+        <YourApplications cycles={cycles} hasApplications={hasApplications} />
+        <Education offerings={offerings} />
+        {hiringEvents.length > 0 && <HiringEvents events={hiringEvents} />}
+        {teaching.offerings.length > 0 && <Teaching offerings={teaching.offerings} />}
       </div>
     </div>
   );

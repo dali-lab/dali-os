@@ -20,13 +20,13 @@ const ORDER: ChartMetric[] = ["requests", "errors", "memory", "compute", "transf
 function Figure({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex flex-col">
-      <span className="font-heading text-3xl font-medium text-foreground">{value}</span>
-      <span className="text-sm text-os-grey">{label}</span>
+      <span className="text-3xl font-medium text-foreground">{value}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
     </div>
   );
 }
 
-const link = "inline-flex items-center gap-1 text-sm text-os-accent hover:underline";
+const link = "inline-flex items-center gap-1 text-sm text-os-accent-ink hover:underline";
 
 export function InfraUsage({
   view,
@@ -62,17 +62,17 @@ export function InfraUsage({
   return (
     <section aria-label="Usage and cost" className="flex flex-col gap-4">
       <div className="flex items-center justify-between px-1">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-os-grey">Usage and cost</h2>
+        <h2 className="text-base font-semibold text-foreground">Usage and cost</h2>
         {showBilling && (
           <span className="flex gap-4">
             {flyOrg && (
               <a href={`https://fly.io/dashboard/${encodeURIComponent(flyOrg)}/billing`} target="_blank" rel="noreferrer" className={link}>
-                Fly billing <ExternalLink className="h-3 w-3" aria-hidden />
+                Fly billing <ExternalLink className="size-icon-sm" aria-hidden />
               </a>
             )}
             {neonOrgId && (
               <a href={`https://console.neon.tech/app/${encodeURIComponent(neonOrgId)}`} target="_blank" rel="noreferrer" className={link}>
-                Neon billing <ExternalLink className="h-3 w-3" aria-hidden />
+                Neon billing <ExternalLink className="size-icon-sm" aria-hidden />
               </a>
             )}
           </span>
@@ -95,7 +95,7 @@ export function InfraUsage({
         {errorShare30 != null && <Figure value={fmtShare(errorShare30)} label="server errors" />}
       </div>
       {metric && (
-        <div className="flex flex-col gap-3 rounded-os-card bg-os-card p-4">
+        <div className="flex flex-col gap-3 rounded-os-card bg-card p-4 border border-border">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented<ChartMetric>
               ariaLabel="Chart metric"

@@ -7,7 +7,7 @@ import { currentTerm } from "~/lib/roles";
 import type { TermOption } from "~/lib/terms.shared";
 import { APPLICATION_TZ, zonedDayEndUtc, zonedDayStartUtc } from "~/lib/timezone";
 import { getCoreDomain, defaultCoreReviewerIds } from "./core-hiring.server";
-import { inReviewPipelineFilter } from "./application-pipeline-filter";
+import { inReviewWhere } from "./application-pipeline.server";
 
 // Setup-page data and intents specific to Interns and Lab members cycles. Those
 // cycles run a single reviewer pool across all their domains instead of the
@@ -220,10 +220,11 @@ export type DomainPhaseStatus = {
 /** Per domain: review progress and where each delib round stands. Callers
  *  skip this while the cycle's confidentiality agreement is unsigned. */
 export async function loadPhaseStatusByDomain(cycleId: string): Promise<Record<string, DomainPhaseStatus>> {
+  const inReview = await inReviewWhere({ applicationCycleId: cycleId });
   const [reviews, sessions] = await Promise.all([
     prisma.applicationReview.findMany({
       where: {
-        domainApplication: { application: { applicationCycleId: cycleId, ...inReviewPipelineFilter } },
+        domainApplication: { application: inReview },
       },
       select: { submittedAt: true, domainApplication: { select: { domainId: true } } },
     }),

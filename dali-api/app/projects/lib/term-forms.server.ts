@@ -49,6 +49,8 @@ export type TermFormRow = {
   state: TermFormState;
   /** Open with no close date after its term started: it never rolls to the next term. */
   stillOpen: boolean;
+  /** Nothing to open: the term is over, or a later term already has this form. */
+  tooLate: boolean;
   collecting: boolean;
   binding: TermFormBindingView | null;
   counts: TermFormCounts | null;
@@ -232,7 +234,9 @@ function viewOf(b: BindingRecord): TermFormBindingView {
 
 type Ctx = { bindings: BindingRecord[]; next: { id: string; code: string } | null; now: Date; roster: RosterCache };
 
-async function rowFor(slot: Slot, term: { id: string; code: string; startDate?: Date } | null, ctx: Ctx): Promise<TermFormRow> {
+type RowTerm = { id: string; code: string; startDate?: Date; endDate?: Date; sortKey?: number };
+
+async function rowFor(slot: Slot, term: RowTerm | null, ctx: Ctx): Promise<TermFormRow> {
   const collectingRec = pickCollecting(ctx.bindings, slot);
   const rec = term ? (ctx.bindings.find((b) => b.slot === slot && b.term.id === term.id) ?? null) : null;
   const collecting = !!rec && rec.id === collectingRec?.id;
@@ -247,6 +251,10 @@ async function rowFor(slot: Slot, term: { id: string; code: string; startDate?: 
     termStarted,
     state,
     stillOpen: state === "open" && termStarted && !rec?.closesAt,
+    tooLate:
+      !rec &&
+      ((!!term?.endDate && term.endDate < ctx.now) ||
+        (term?.sortKey !== undefined && !!collectingRec && collectingRec.term.sortKey > term.sortKey)),
     collecting,
     binding: rec ? viewOf(rec) : null,
     counts: rec ? await computeCounts(rec, state, ctx.roster) : null,
@@ -272,15 +280,21 @@ export function rowTerm(
   return next;
 }
 
-/** One row per slot for the overview. Reads only; never creates a cycle. */
-export async function loadTermFormsOverview(now = new Date()): Promise<TermFormRow[]> {
+/** One row per form, each for its own round, or one term's three forms. Reads only; never creates a cycle. */
+export async function loadTermFormsForTerm(
+  termId: string | null,
+  now = new Date(),
+): Promise<{ rows: TermFormRow[]; terms: { id: string; code: string }[]; termId: string | null }> {
   const ctx = await loadCtx(now);
+  const byId = new Map<string, RowTerm>(ctx.bindings.map((b) => [b.term.id, b.term]));
+  const ordered = [...byId.values()].sort((a, b) => (b.sortKey ?? 0) - (a.sortKey ?? 0));
+  const terms = ctx.next && !byId.has(ctx.next.id) ? [ctx.next, ...ordered] : ordered;
+  const picked = terms.find((t) => t.id === termId) ?? null;
   const rows: TermFormRow[] = [];
   for (const slot of TERM_FORM_SLOTS) {
-    const term = rowTerm(pickCollecting(ctx.bindings, slot), ctx.next, now);
-    rows.push(await rowFor(slot, term, ctx));
+    rows.push(await rowFor(slot, picked ?? rowTerm(pickCollecting(ctx.bindings, slot), ctx.next, now), ctx));
   }
-  return rows;
+  return { rows, terms: terms.map((t) => ({ id: t.id, code: t.code })), termId: picked?.id ?? null };
 }
 
 export type TermFormPicker = {

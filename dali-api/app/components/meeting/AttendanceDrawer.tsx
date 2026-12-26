@@ -65,12 +65,12 @@ export function AttendanceDrawer({
         />
       )}
       {scanning && (
-        <div className="shrink-0 border-t border-os-container px-4 py-3">
+        <div className="shrink-0 border-t border-border px-4 py-3">
           <AttendeeScanner meetingId={data.meetingId} occurrenceStart={data.occurrenceStart} onMarked={att.markScanned} />
         </div>
       )}
 
-      <div className="os-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1">
         <AttendancePanel data={data} att={att} renderRequest={renderRequest} />
       </div>
     </aside>

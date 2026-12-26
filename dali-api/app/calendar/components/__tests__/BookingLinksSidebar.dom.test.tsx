@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { CalendarSidebar, BookingLinksSection } from "~/calendar/components/CalendarSidebar";
 import { DEFAULT_LAYER_VISIBILITY } from "~/calendar/lib/layers";
 import type { LoaderData } from "~/calendar/lib/types";
@@ -79,7 +79,11 @@ describe("CalendarSidebar", () => {
     bookingLinks: links,
   } as unknown as LoaderData;
 
-  const sidebar = (logged: boolean) => (
+  const sidebar = (
+    logged: boolean,
+    myRoles: ComponentProps<typeof CalendarSidebar>["myRoles"] = [],
+    over: Partial<ComponentProps<typeof CalendarSidebar>> = {},
+  ) => (
     <CalendarSidebar
       data={data}
       focusDate={new Date("2026-12-01T12:00:00Z")}
@@ -89,7 +93,9 @@ describe("CalendarSidebar", () => {
       layers={{ ...DEFAULT_LAYER_VISIBILITY, logged }}
       view="week"
       onChangeView={() => {}}
-      myRoles={[]}
+      drawerOpen={false}
+      onCloseDrawer={() => {}}
+      myRoles={myRoles}
       roleColors={{}}
       roleHours={{}}
       hoursScope="week"
@@ -101,6 +107,7 @@ describe("CalendarSidebar", () => {
       groups={[]}
       onMeetWith={() => {}}
       onMeetWithGroup={() => {}}
+      {...over}
     />
   );
 
@@ -124,17 +131,40 @@ describe("CalendarSidebar", () => {
     expect(bodyText()).not.toContain("Meet with");
   });
 
-  it("opens the mobile calendars drawer from the toggle and closes it on Escape", async () => {
-    await mountPage(sidebar(false));
-    expect(document.body.querySelector("[role='dialog']")).toBeNull();
-    await act(async () => {
-      document.body.querySelector<HTMLElement>("button[aria-label='Open calendars panel']")!.click();
-    });
+  it.each([
+    ["week", false],
+    ["day", false],
+    ["month", true],
+    ["agenda", true],
+  ] as const)("says the time zone beside the %s view only when its grid has no corner for it: %s", async (view, said) => {
+    await mountPage(sidebar(false, [], { view }));
+    expect(bodyText().includes("Times are in Eastern time")).toBe(said);
+  });
+
+  it("switches the view from the rail", async () => {
+    const onChangeView = vi.fn();
+    await mountPage(sidebar(false, [], { onChangeView }));
+    const month = [...document.body.querySelectorAll<HTMLElement>("aside [role='radio']")].find((r) => r.textContent === "Month")!;
+    await act(async () => month.click());
+    expect(onChangeView).toHaveBeenCalledWith("month");
+  });
+
+  it("shows the calendars in a drawer on a phone, and closes it on Escape", async () => {
+    const onCloseDrawer = vi.fn();
+    await mountPage(sidebar(false, [], { drawerOpen: true, onCloseDrawer }));
     const dialog = document.body.querySelector("[role='dialog']");
     expect(dialog?.textContent).toContain("Calendars");
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
-    expect(document.body.querySelector("[role='dialog']")).toBeNull();
+    expect(onCloseDrawer).toHaveBeenCalled();
+  });
+
+  it("opens a role's colors on a raised surface over the rows below", async () => {
+    await mountPage(sidebar(true, [{ assignmentType: "Custom", roleRefId: "r1", label: "Barista" }] as never));
+    await act(async () => {
+      document.body.querySelector<HTMLElement>("button[aria-label='Change color for Barista']")!.click();
+    });
+    expect(document.body.querySelector("button[aria-label='Color 1']")!.parentElement!.classList).toContain("os-surface");
   });
 });

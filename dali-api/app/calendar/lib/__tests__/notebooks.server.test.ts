@@ -60,7 +60,7 @@ import {
 } from "~/lib/pages.server";
 import { seedPageFromTemplate } from "~/calendar/lib/meeting-artifacts.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
-import { formatDateShort } from "~/lib/display";
+import { formatDateShortInZone } from "~/lib/timezone";
 import { removeMeetingShares, syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import {
   NotebookError,
@@ -416,7 +416,7 @@ describe("createBlankNote", () => {
 
     const input = vi.mocked(createNotebookTab).mock.calls[0][0];
     expect(input).toMatchObject({ notebookId: "nb1", createdById: "u1" });
-    expect(input.title).toBe(formatDateShort(input.meetingOccurrenceStart));
+    expect(input.title).toBe(formatDateShortInZone(input.meetingOccurrenceStart, "America/New_York"));
     expect(input).not.toHaveProperty("meetingNoteId");
     expect(seedPageFromTemplate).not.toHaveBeenCalled();
   });

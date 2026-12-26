@@ -54,20 +54,19 @@ export function ApplicantErrorBoundary({
       {retry && (
         <Button
           variant="primary"
-          size="md"
           onClick={() => revalidator.revalidate()}
-          disabled={trying}
+          pending={trying}
         >
-          {trying ? "Trying..." : "Try again"}
+          Try again
         </Button>
       )}
       {showHome && (
-        <Link to={homeHref} className={buttonClasses(retry ? "secondary" : "primary", "md")}>
+        <Link to={homeHref} className={buttonClasses(retry ? "secondary" : "primary")}>
           Back to home
         </Link>
       )}
       {retry && secondaryAction.kind === "reload" && (
-        <Button variant="secondary" size="md" onClick={() => window.location.reload()}>
+        <Button variant="secondary" onClick={() => window.location.reload()}>
           Reload page
         </Button>
       )}

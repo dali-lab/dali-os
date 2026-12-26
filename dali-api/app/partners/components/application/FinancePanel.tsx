@@ -4,6 +4,7 @@
 // the application detail route's action (unchanged by this feature) — this
 // panel is just a reusable, consistently-styled editor for those same fields.
 
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useState } from "react";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
@@ -76,7 +77,7 @@ export function FinancePanel({
               options={PROJECT_FUNDING_TYPES.map((t) => ({ value: t, label: PROJECT_FUNDING_TYPE_LABELS[t] }))}
               placeholder="Choose"
               ariaLabel="Funding type"
-              buttonClassName={RAIL_CONTROL}
+              buttonClassName={RAIL_CONTROL} bare
             />
           </RailField>
           <RailField label="Fee (USD)">
@@ -123,16 +124,16 @@ export function FinancePanel({
             />
           </RailField>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="xs" onClick={() => void save()} disabled={saving}>
-              {saving ? "Saving…" : "Save deal terms"}
+            <Button variant="secondary" size="sm" onClick={() => void save()} pending={saving}>
+              Save deal terms
             </Button>
             {error && <p className="text-xs text-destructive">{error}</p>}
           </div>
         </>
       ) : (
         <>
-          <RailFact label="Funding type">{fundingType ? PROJECT_FUNDING_TYPE_LABELS[fundingType] : "Not set"}</RailFact>
-          <RailFact label="Fee">{feeCents != null ? formatUsd(feeCents / 100) : "Not set"}</RailFact>
+          <RailFact label="Funding type">{fundingType ? PROJECT_FUNDING_TYPE_LABELS[fundingType] : EMPTY_VALUE}</RailFact>
+          <RailFact label="Fee">{feeCents != null ? formatUsd(feeCents / 100) : EMPTY_VALUE}</RailFact>
         </>
       )}
     </div>

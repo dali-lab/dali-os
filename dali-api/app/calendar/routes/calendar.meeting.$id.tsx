@@ -1,3 +1,7 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
 import {
@@ -26,10 +30,10 @@ import {
 } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { Radio } from "~/components/ui/Radio";
-import { IconButton } from "~/components/ui/IconButton";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { requireAuth, redirectToPortalUnlessLabMember, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -39,7 +43,7 @@ import { walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
 import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { fullName } from "~/lib/display";
+import { fullName, formatDateTime } from "~/lib/display";
 import { AttendeeScanner } from "~/components/AttendeeScanner";
 import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
 import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
@@ -51,7 +55,6 @@ import type { PanelRequest } from "~/components/meeting/attendance/types";
 import { turnOffSelfCheckInLine } from "~/components/meeting/attendance/attendance-copy";
 import { expandOccurrences, noteForOccurrence, ownsGoogleEvent, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
-import { Tooltip } from "~/components/ui/floating";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { ensureOccurrenceRoster, seedMeetingRoster } from "~/calendar/lib/meeting-roster.server";
@@ -74,16 +77,12 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 export const meta: Route.MetaFunction = () => [{ title: "Meeting · DALI OS" }];
 
 export const handle = {
-  breadcrumb: (data: unknown) => {
-    const d = data as { meetingLabel?: string } | undefined;
-    return d?.meetingLabel || "Meeting";
-  },
   // This page is the attendance/check-in surface for a meeting, so its home is
   // Attendance, not the URL-derived Calendar > Meeting trail.
   breadcrumbTrail: (data: unknown) => {
     const d = data as { meetingLabel?: string } | undefined;
     return [
-      { label: "Attendance", to: "/attendance" },
+      LISTS.attendance,
       { label: d?.meetingLabel || "Event" },
     ];
   },
@@ -513,7 +512,7 @@ export function ProposedTimesCard({ meetingId, proposals }: { meetingId: string;
   return (
     <section className={cn(card, "flex flex-col gap-5 p-6")}>
       <h2 className={cn(sectionTitle, "flex items-center gap-2")}>
-        <Clock className="h-5 w-5 text-os-grey" /> Proposed times
+        <Clock className="size-icon-lg text-muted-foreground" /> Proposed times
       </h2>
       <ul className="flex flex-col gap-4">
         {proposals.map((p) => (
@@ -526,6 +525,7 @@ export function ProposedTimesCard({ meetingId, proposals }: { meetingId: string;
 
 /** One fetcher per proposal: answering one must not abort another's in-flight answer. */
 function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: Proposal }) {
+  const tz = useUserTimeZone();
   const fetcher = useFetcher<{ ok?: boolean; error?: string; gcalError?: string | null }>({ key: proposalKey(p.id) });
   useFetcherErrorToast(fetcher);
 
@@ -547,30 +547,24 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
     <li className="flex flex-col gap-3">
       <div>
         <p className="text-base font-medium text-foreground">{p.proposerName}</p>
-        <p className="text-sm text-os-grey">
-          {new Date(p.proposedStartIso).toLocaleString(undefined, {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-          })}
+        <p className="text-sm text-muted-foreground">
+          {formatDateTime(p.proposedStartIso, tz)}
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <Button variant="primary" size="sm"
+        <Button variant="primary"
           type="button"
           disabled={busy}
           onClick={() => respond("accept")}
         >
           Accept
         </Button>
-        <button type="button" disabled={busy} onClick={() => respond("decline")} className="os-btn-ghost py-1.5">
+        <button type="button" disabled={busy} onClick={() => respond("decline")} className={buttonClasses("ghost")}>
           Decline
         </button>
       </div>
       {fetcher.data?.gcalError && (
-        <p className="text-sm text-os-grey">Rescheduled, but Google Calendar sync failed: {fetcher.data.gcalError}</p>
+        <p className="text-sm text-muted-foreground">Rescheduled, but Google Calendar sync failed: {fetcher.data.gcalError}</p>
       )}
     </li>
   );
@@ -578,7 +572,7 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
 
 // The design's outlined pill: every secondary action in the header row wears
 // it, so "Add a project" reads as the same kind of control as "Add meeting notes".
-const actionBtnClass = "os-edit-btn";
+const actionBtnClass = buttonClasses("secondary");
 
 type MeetingTypeChoice = "Team" | "Partner" | "Other";
 
@@ -597,7 +591,7 @@ function MeetingProjectModal({
   meetingType: "Team" | "Partner" | "Other" | null;
   onClose: () => void;
 }) {
-  const { formClass, formTrigger } = useOsChrome();
+  const { formClass } = useOsChrome();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [selProject, setSelProject] = useState(projectId ?? "");
@@ -675,7 +669,7 @@ function MeetingProjectModal({
               { value: "", label: "Select a project…" },
               ...projects.map((p) => ({ value: p.id, label: p.name })),
             ]}
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="flex flex-col gap-2">
@@ -698,8 +692,8 @@ function MeetingProjectModal({
         {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
       </div>
       <ModalFooter onCancel={onClose}>
-        <Button variant="primary" size="md" type="button" disabled={!canSubmit} onClick={submit}>
-          {submitting ? "Saving…" : "Save"}
+        <Button pending={submitting} variant="primary" type="button" disabled={!canSubmit} onClick={submit}>
+          Save
         </Button>
       </ModalFooter>
     </Modal>
@@ -717,20 +711,11 @@ function Fact({ label, children, note }: { label: string; children: ReactNode; n
 }
 
 // Format in the viewer's own timezone (browser locale). No server tz needed.
-function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
 export default function CalendarMeetingPage() {
+  const tz = useUserTimeZone();
   const d = useLoaderData<typeof loader>();
-  const { pageTitle, sectionTitle } = useOsChrome();
-  const when = d.selectedAtIso ? formatWhen(d.selectedAtIso) : "Time not set";
+  const { pageTitle, sectionTitle, panel } = useOsChrome();
+  const when = d.selectedAtIso ? formatDateTime(d.selectedAtIso, tz) : "Time not set";
   const att = useMeetingAttendance(d.panel);
   const [scanning, setScanning] = useState(true);
   // Same gate as the Add-to-Wallet buttons and the standalone scan station;
@@ -773,7 +758,7 @@ export default function CalendarMeetingPage() {
     if (!on && busyWith) {
       // Pulls the iPads out from under another event's live check-in.
       const ok = await dialog.confirm({
-        title: `Switch iPads from "${busyWith}"?`,
+        title: `Switch iPads from “${busyWith}”?`,
         description: `Check-in stops for "${busyWith}" and every door display starts scanning for this event instead.`,
         confirmLabel: "Switch",
         tone: "destructive",
@@ -832,29 +817,29 @@ export default function CalendarMeetingPage() {
       <header className="flex flex-col gap-5">
         {d.cancelled && (
           <div className="flex flex-wrap items-center gap-2">
-            <Pill>Cancelled</Pill>
+            <StatusTag word="Cancelled" />
           </div>
         )}
         {d.liveRecordingName && !d.cancelled && (
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone="danger" dot="danger">
+            <Pill dot="stopped">
               Recording · {d.liveRecordingName}
             </Pill>
           </div>
         )}
-        <h1 className={pageTitle}>{d.meetingLabel}</h1>
+        <PageTitle>{d.meetingLabel}</PageTitle>
         {d.description && (
-          <p className="max-w-3xl whitespace-pre-wrap text-base text-os-grey">{d.description}</p>
+          <p className="max-w-3xl whitespace-pre-wrap text-base text-muted-foreground">{d.description}</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           {d.meetingUrl && (
-            <a href={d.meetingUrl} target="_blank" rel="noreferrer" className={buttonClasses("primary", "md")}>
-              <Video className="h-4 w-4" /> Join Google Meet
+            <a href={d.meetingUrl} target="_blank" rel="noreferrer" className={buttonClasses("primary")}>
+              <Video className="size-icon" /> Join Google Meet
             </a>
           )}
           {d.notePageId ? (
             <Link to={`/documents/${d.notePageId}`} className={actionBtnClass}>
-              <FileText className="h-4 w-4" /> Open meeting note
+              <FileText className="size-icon" /> Open meeting note
             </Link>
           ) : d.canOpenNote ? (
             <OpenMeetingNoteButton
@@ -882,12 +867,12 @@ export default function CalendarMeetingPage() {
           )}
           {d.notePageId && d.doneRecordingId && (
             <Link to={`/documents/${d.notePageId}?transcript=${d.doneRecordingId}`} className={actionBtnClass}>
-              <FileText className="h-4 w-4" /> Transcript
+              <FileText className="size-icon" /> Transcript
             </Link>
           )}
           {d.whiteboardPageId ? (
             <Link to={`/whiteboard/${d.whiteboardPageId}`} className={actionBtnClass}>
-              <Shapes className="h-4 w-4" /> Open whiteboard
+              <Shapes className="size-icon" /> Open whiteboard
             </Link>
           ) : (
             d.canAddWhiteboard && (
@@ -901,55 +886,42 @@ export default function CalendarMeetingPage() {
             )
           )}
           {d.canSetProject && !d.projectId && (
-            <button type="button" onClick={() => setProjectOpen(true)} className={actionBtnClass}>
-              <Plus className="h-4 w-4" /> Add a project
-            </button>
+            <Button variant="secondary" onClick={() => setProjectOpen(true)}>
+              <Plus className="size-icon" /> Add a project
+            </Button>
           )}
-          {d.canInvite &&
-            (d.editLockedReason ? (
-              <Tooltip content={d.editLockedReason}>
-                <span className="inline-flex">
-                  <button type="button" disabled className={actionBtnClass}>
-                    <Pencil className="h-4 w-4" /> Edit event
-                  </button>
-                </span>
-              </Tooltip>
-            ) : (
-              <button type="button" onClick={() => setEditing(true)} className={actionBtnClass}>
-                <Pencil className="h-4 w-4" /> Edit event
-              </button>
-            ))}
+          {d.canInvite && (
+            <Button variant="secondary" disabledReason={d.editLockedReason} onClick={() => setEditing(true)}>
+              <Pencil className="size-icon" /> Edit event
+            </Button>
+          )}
         </div>
       </header>
 
-      <div className="-mt-4 rounded-os-card bg-os-container/40 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className={cn(panel, "-mt-4 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4")}>
         <Fact label="When" note={<GoogleUpdatedLine updated={d.googleSync?.updated ?? null} />}>
           {d.prevOccurrence && (
-            <Link
+            <IconLink
+              label={`Previous: ${formatDateTime(d.prevOccurrence.when, tz)}`}
+              icon={ChevronLeft}
               to={meetingOccurrenceHref(d.meetingId, d.prevOccurrence.start)}
-              aria-label={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
-              title={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
-              className="text-os-grey hover:text-foreground"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Link>
+              title={`Previous: ${formatDateTime(d.prevOccurrence.when, tz)}`}
+            />
           )}
           <span>{when}</span>
           {d.nextOccurrence && (
-            <Link
+            <IconLink
+              label={`Next: ${formatDateTime(d.nextOccurrence.when, tz)}`}
+              icon={ChevronRight}
               to={meetingOccurrenceHref(d.meetingId, d.nextOccurrence.start)}
-              aria-label={`Next: ${formatWhen(d.nextOccurrence.when)}`}
-              title={`Next: ${formatWhen(d.nextOccurrence.when)}`}
-              className="text-os-grey hover:text-foreground"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Link>
+              title={`Next: ${formatDateTime(d.nextOccurrence.when, tz)}`}
+            />
           )}
         </Fact>
         {d.organizerName && <Fact label="Organizer">{d.organizerName}</Fact>}
         {d.location && (
           <Fact label="Location">
-            <MapPin className="h-4 w-4 shrink-0 text-os-grey" />
+            <MapPin className="size-icon shrink-0 text-muted-foreground" />
             <span className="truncate">{d.location}</span>
           </Fact>
         )}
@@ -970,7 +942,7 @@ export default function CalendarMeetingPage() {
                 {notebook.title}
               </Link>
             ) : (
-              <span className="text-os-grey">None</span>
+              EMPTY_VALUE
             )}
             {d.canAddNote && (
               <>
@@ -1026,10 +998,10 @@ export default function CalendarMeetingPage() {
       <section className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className={cn(sectionTitle, "flex items-center gap-2.5 text-2xl")}>
-            <Users className="h-6 w-6 text-os-accent" /> Attendance
+            <Users className="size-icon-xl text-os-accent-ink" /> Attendance
           </h2>
           <div className="flex flex-wrap items-center gap-3">
-            {ipadScan?.on && <Pill dot="success">Scanning on iPads</Pill>}
+            {ipadScan?.on && <Pill dot="done">Scanning on iPads</Pill>}
             {ipadScan && (ipadScan.on || !ipadScan.ended) && (
               <button
                 type="button"
@@ -1037,7 +1009,7 @@ export default function CalendarMeetingPage() {
                 disabled={ipadFetcher.state === "submitting"}
                 className={cn(actionBtnClass, "disabled:opacity-50")}
               >
-                <Tablet className="h-4 w-4" />
+                <Tablet className="size-icon" />
                 {ipadScan.on
                   ? "Stop attendance tracking from iPad"
                   : ipadScan.busyWith
@@ -1052,8 +1024,8 @@ export default function CalendarMeetingPage() {
                 disabled={selfCheckInFetcher.state !== "idle"}
                 className={cn(actionBtnClass, "disabled:opacity-50")}
               >
-                <QrCode className="h-4 w-4" />
-                {selfCheckInFetcher.state !== "idle" ? "Turning off…" : "Turn off self check-in"}
+                <QrCode className="size-icon" />
+                Turn off self check-in
               </button>
             )}
             {d.canEnableSelfCheckIn && (
@@ -1064,15 +1036,15 @@ export default function CalendarMeetingPage() {
                   disabled={selfCheckInFetcher.state !== "idle"}
                   className={cn(actionBtnClass, "disabled:opacity-50")}
                 >
-                  <QrCode className="h-4 w-4" />
-                  {selfCheckInFetcher.state !== "idle" ? "Turning on…" : "Turn on self check-in"}
+                  <QrCode className="size-icon" />
+                  Turn on self check-in
                 </button>
               </selfCheckInFetcher.Form>
             )}
           </div>
         </div>
         {ipadScan?.busyWith && (
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             iPads are tracking{" "}
             {ipadScan.busyHref ? (
               <Link to={ipadScan.busyHref} className="underline">
@@ -1127,7 +1099,7 @@ export default function CalendarMeetingPage() {
                   <AttendeeScanner meetingId={d.meetingId} occurrenceStart={d.occurrenceStart} onMarked={att.markScanned} />
                 )}
                 <button type="button" onClick={() => setScanning((v) => !v)} className={cn(actionBtnClass, "self-start")}>
-                  <ScanLine className="h-4 w-4" />
+                  <ScanLine className="size-icon" />
                   {scanning ? "Stop scanning" : "Scan passes"}
                 </button>
               </div>

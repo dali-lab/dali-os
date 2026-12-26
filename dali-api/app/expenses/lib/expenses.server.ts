@@ -785,6 +785,8 @@ export type ExpenseFilters = {
   to?: Date;
   noReceipt?: boolean;
   outstanding?: boolean;
+  /** Words in the merchant, the purpose or the filer's name. */
+  q?: string;
   limit?: number;
   offset?: number;
 };
@@ -821,12 +823,31 @@ function expensesWhere(actor: ExpenseViewer, scope: ExpenseScope, filters: Expen
   if (filters.from || filters.to) and.push({ purchasedAt: { gte: filters.from, lte: filters.to } });
   if (filters.noReceipt !== undefined) and.push({ noReceipt: filters.noReceipt });
   if (filters.outstanding) and.push({ status: "APPROVED", paidWith: "OWN_CARD" });
+  for (const word of (filters.q ?? "").trim().split(/\s+/).filter(Boolean)) {
+    const contains = { contains: word, mode: "insensitive" as const };
+    and.push({
+      OR: [{ merchant: contains }, { purpose: contains }, { submitter: { OR: [{ firstName: contains }, { lastName: contains }] } }],
+    });
+  }
   return { AND: and };
 }
 
-export async function countExpenses(actor: ExpenseViewer, scope: ExpenseScope = "mine", filters: ExpenseFilters = {}): Promise<number> {
-  return prisma.expense.count({ where: expensesWhere(actor, scope, filters) });
+/** How many expenses each status would show, with every other filter kept. */
+export async function countExpensesByStatus(
+  actor: ExpenseViewer,
+  scope: ExpenseScope,
+  filters: ExpenseFilters = {},
+): Promise<Record<ExpenseState["status"], number>> {
+  const groups = await prisma.expense.groupBy({
+    by: ["status"],
+    where: expensesWhere(actor, scope, { ...filters, status: [] }),
+    _count: { _all: true },
+  });
+  const counts = { DRAFT: 0, SUBMITTED: 0, RETURNED: 0, APPROVED: 0, PAID: 0 };
+  for (const g of groups) counts[g.status] = g._count._all;
+  return counts;
 }
+
 
 export async function listExpenses(actor: ExpenseViewer, scope: ExpenseScope = "mine", filters: ExpenseFilters = {}) {
   const rows = await prisma.expense.findMany({

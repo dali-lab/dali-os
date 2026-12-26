@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { Select, Menu, Tooltip, type SelectOption } from "~/components/ui/floating";
+import { Select, Menu, type SelectOption } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { DateField } from "~/components/ui/DateField";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
+import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { USER_SEARCH_MIN_CHARS, useUserSearch } from "~/hooks/useUserSearch";
 import { formatDateShort, formatSessionWhen } from "~/lib/display";
@@ -16,7 +17,7 @@ import { cn } from "~/lib/cn";
 import { AttendanceChecklist, type AttendanceRow } from "~/components/AttendanceChecklist";
 import { CheckInPanel } from "~/components/CheckInPanel";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "./SetupCard";
+import { SetupCard } from "./SetupCard";
 import { TextInput } from "~/components/ui/TextInput";
 
 // Help hours, socials and info sessions Core runs on a hiring cycle — setup,
@@ -109,19 +110,20 @@ export function ApplicationEventsCard({
       title="Application events"
       description="Help hours, socials and info sessions for this cycle."
       action={
-        !creating && (
-          <button type="button" onClick={() => setCreating(true)} className={buttonClasses("secondary", "sm")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            New event
-          </button>
-        )
+        <button type="button" onClick={() => setCreating(true)} className={buttonClasses("secondary")}>
+          <Plus className="size-icon-sm" aria-hidden />
+          New event
+        </button>
       }
     >
       {creating && (
-        <EventForm mode="create" cycleId={cycleId} onClose={() => setCreating(false)} />
+        <Modal open onClose={() => setCreating(false)} labelledBy="new-event-title" containerClassName={modalCardClass("large")}>
+          <ModalHeader titleId="new-event-title" title="New event" onClose={() => setCreating(false)} />
+          <EventForm mode="create" cycleId={cycleId} onClose={() => setCreating(false)} />
+        </Modal>
       )}
-      {events.length === 0 && !creating && (
-        <p className="text-sm text-os-grey">
+      {events.length === 0 && (
+        <p className="text-sm text-muted-foreground">
           No events yet. Create a help hour or social and email everyone who started an application.
         </p>
       )}
@@ -196,7 +198,7 @@ function EventRow({
 
   async function handleDelete() {
     const ok = await dialog.confirm({
-      title: `Delete "${event.title}"?`,
+      title: `Delete “${event.title}”?`,
       description: "This removes the event and its attendance records. Applicants already emailed keep the invite in their inbox.",
       confirmLabel: "Delete",
       tone: "destructive",
@@ -223,8 +225,8 @@ function EventRow({
     const resend = event.announcementSentAt != null;
     const ok = await dialog.confirm({
       title: resend
-        ? `Resend the announcement for "${event.title}"?`
-        : `Email ${recipientCount} applicant${recipientCount === 1 ? "" : "s"} about "${event.title}"?`,
+        ? `Resend the announcement for “${event.title}”?`
+        : `Email ${recipientCount} applicant${recipientCount === 1 ? "" : "s"} about “${event.title}”?`,
       description: resend
         ? "Only applicants who started since the last send receive it. Everyone already emailed about this event is skipped."
         : "Everyone who started an application in this cycle and hasn't withdrawn gets the announcement with a calendar invite. This can't be unsent.",
@@ -282,16 +284,16 @@ function EventRow({
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-os-item bg-os-well px-4 py-3">
+    <li className="flex flex-col gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-foreground">{event.title}</span>
-            <Pill tone="accent">{EVENT_KIND_LABELS[event.kind]}</Pill>
-            {announcementPill && <Pill tone="success">{announcementPill}</Pill>}
-            {broadcasting && <Pill tone="accent">On the iPads</Pill>}
+            <Pill>{EVENT_KIND_LABELS[event.kind]}</Pill>
+            {announcementPill && <Pill dot="done">{announcementPill}</Pill>}
+            {broadcasting && <Pill dot="active">On the iPads</Pill>}
           </div>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {formatSessionWhen(event.startsAt, event.endsAt, tz)}
             {event.location ? ` · ${event.location}` : ""}
             {` · ${event.attendeeCount} attended`}
@@ -302,51 +304,43 @@ function EventRow({
             type="button"
             onClick={toggleCheckIn}
             disabled={checkInFetcher.state !== "idle"}
-            className={buttonClasses(checkInOpen ? "primary" : "secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
             {checkInOpen ? "Close check-in" : "Open check-in"}
           </button>
-          <Tooltip content={checkInOpen ? null : "Open check-in first"}>
-            <button
-              type="button"
-              onClick={toggleBroadcast}
-              disabled={!checkInOpen || broadcastFetcher.state !== "idle"}
-              className={buttonClasses("secondary", "sm")}
-            >
-              {broadcasting ? "Take off iPads" : "Show on iPads"}
-            </button>
-          </Tooltip>
-          <Tooltip content={announcementTemplateBound ? null : "Bind the Application event announcement template first"}>
-            <button
-              type="button"
-              onClick={() => void sendAnnouncement()}
-              disabled={!announcementTemplateBound || announceFetcher.state !== "idle"}
-              className={buttonClasses("secondary", "sm")}
-            >
-              {announceFetcher.state !== "idle"
-                ? "Sending…"
-                : event.announcementSentAt
-                  ? "Resend"
-                  : "Send announcement"}
-            </button>
-          </Tooltip>
-          <button type="button" onClick={toggleExpanded} aria-expanded={expanded} className={buttonClasses("secondary", "sm")}>
+          <Button
+            variant="secondary"
+            onClick={toggleBroadcast}
+            pending={broadcastFetcher.state !== "idle"}
+            disabledReason={!checkInOpen && "Open check-in first."}
+          >
+            {broadcasting ? "Take off iPads" : "Show on iPads"}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void sendAnnouncement()}
+            pending={announceFetcher.state !== "idle"}
+            disabledReason={!announcementTemplateBound && "Bind the Application event announcement template first."}
+          >
+            {event.announcementSentAt ? "Resend" : "Send announcement"}
+          </Button>
+          <button type="button" onClick={toggleExpanded} aria-expanded={expanded} className={buttonClasses("secondary")}>
             Attendance
           </button>
           <Menu
             align="right"
-            ariaLabel="Event actions"
+            ariaLabel={`Actions for ${event.title}`}
             trigger={
-              <button type="button" className={buttonClasses("secondary", "sm")} aria-label="More actions">
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
+              <button type="button" className={buttonClasses("secondary")} aria-label={`Actions for ${event.title}`}>
+                <MoreHorizontal className="size-icon" aria-hidden />
               </button>
             }
           >
-            <Menu.Item icon={<Pencil className="h-4 w-4" aria-hidden />} onSelect={() => setEditing(true)}>
+            <Menu.Item icon={<Pencil className="size-icon" aria-hidden />} onSelect={() => setEditing(true)}>
               Edit
             </Menu.Item>
             <Menu.Item
-              icon={<Trash2 className="h-4 w-4" aria-hidden />}
+              icon={<Trash2 className="size-icon" aria-hidden />}
               destructive
               disabled={deleteFetcher.state !== "idle"}
               onSelect={() => void handleDelete()}
@@ -362,7 +356,7 @@ function EventRow({
       {broadcastFetcher.data?.error && <p className="text-xs text-destructive">{broadcastFetcher.data.error}</p>}
 
       {expanded && (
-        <div className="flex flex-col gap-4 border-t border-os-container pt-3">
+        <div className="flex flex-col gap-4 border-t border-border pt-3">
           {checkIn && (
             <CheckInPanel
               meetingId={event.id}
@@ -428,9 +422,8 @@ function EventForm({
   event?: HiringEventRow;
   onClose: () => void;
 }) {
-  const { formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel } = useOsChrome();
   const fetcher = useFetcher<{ error?: string }>();
-  const trigger = rowTrigger(formTrigger);
 
   const [kind, setKind] = useState<EventKind>(event?.kind ?? "HelpHour");
   const [title, setTitle] = useState(event?.title ?? "");
@@ -477,7 +470,7 @@ function EventForm({
   }
 
   return (
-    <form onSubmit={submit} className={cn(formClass, "flex flex-col gap-3 rounded-os-item bg-os-well p-4")}>
+    <form onSubmit={submit} className={cn(formClass, "flex flex-col gap-3", mode === "edit" && "rounded-os-item border border-border bg-popover p-4")}>
       <div className="flex flex-wrap gap-3">
         <label className={cn(fieldLabel, "min-w-[12rem] flex-1")}>
           Title
@@ -491,7 +484,7 @@ function EventForm({
         </label>
         <label className={cn(fieldLabel, "w-44")}>
           Kind
-          <Select value={kind} onChange={setKind} options={KIND_OPTIONS} ariaLabel="Kind" buttonClassName={trigger} />
+          <Select value={kind} onChange={setKind} options={KIND_OPTIONS} ariaLabel="Kind" buttonClassName="w-full" />
         </label>
       </div>
       <div className="flex flex-wrap gap-3">
@@ -502,12 +495,12 @@ function EventForm({
             value={startsAt}
             onChange={setStartsAt}
             ariaLabel="Starts"
-            buttonClassName={trigger}
+            buttonClassName="w-full"
           />
         </label>
         <label className={cn(fieldLabel, "w-56")}>
           Ends
-          <DateField mode="datetime-local" value={endsAt} onChange={setEndsAt} ariaLabel="Ends" buttonClassName={trigger} />
+          <DateField mode="datetime-local" value={endsAt} onChange={setEndsAt} ariaLabel="Ends" buttonClassName="w-full" />
         </label>
         <label className={cn(fieldLabel, "min-w-[12rem] flex-1")}>
           Location
@@ -523,12 +516,12 @@ function EventForm({
         <p className="text-xs text-destructive">{validationError ?? fetcher.data?.error}</p>
       )}
       <div className="flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={submitting} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={onClose} disabled={submitting} className={buttonClasses("ghost")}>
           Cancel
         </button>
-        <button type="submit" disabled={submitting} className={buttonClasses("primary", "sm")}>
-          {submitting ? "Saving…" : mode === "create" ? "Create event" : "Save"}
-        </button>
+        <Button type="submit" pending={submitting}>
+          {mode === "create" ? "Create event" : "Save"}
+        </Button>
       </div>
     </form>
   );

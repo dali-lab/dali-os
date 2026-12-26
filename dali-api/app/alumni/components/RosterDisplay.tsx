@@ -15,8 +15,8 @@ export function RosterDisplay({
     <Popover
       ariaLabel="Display"
       trigger={
-        <Button variant="ghost" size="sm" className="h-7">
-          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+        <Button variant="ghost">
+          <SlidersHorizontal className="size-icon-sm" aria-hidden />
           Display
         </Button>
       }

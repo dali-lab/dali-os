@@ -227,7 +227,7 @@ export function CertificateTemplateEditor({
             aria-label="Certificate layout"
             onKeyDown={onKeyDown}
             onPointerDownCapture={refocus}
-            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted [container-type:inline-size] focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted [container-type:inline-size] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{ aspectRatio: `${bgWidth} / ${bgHeight}` }}
           >
             {bgUrl ? (
@@ -267,7 +267,7 @@ export function CertificateTemplateEditor({
               }}
               renderBar={() =>
                 first && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-os-container bg-os-card p-1.5 shadow-sm">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-border bg-card p-1.5 shadow-sm">
                     <NumberField
                       label="T"
                       ariaLabel="Font size"
@@ -322,7 +322,7 @@ export function CertificateTemplateEditor({
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
               <p className="text-xs font-semibold text-muted-foreground">Add field</p>
               {availableKeys.map((key) => (
-                <Button key={key} type="button" variant="secondary" size="sm" className="justify-start" onClick={() => addField(key)}>
+                <Button key={key} type="button" variant="secondary" className="justify-start" onClick={() => addField(key)}>
                   {CERTIFICATE_FIELD_LABELS[key]}
                 </Button>
               ))}
@@ -353,8 +353,8 @@ export function CertificateTemplateEditor({
           </div>
 
           {selected.length > 0 && (
-            <Button type="button" variant="secondary" size="sm" onClick={removeSelected}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            <Button type="button" variant="secondary" onClick={removeSelected}>
+              <Trash2 className="size-icon-sm" aria-hidden />
               {selected.length > 1 ? "Remove fields" : "Remove field"}
             </Button>
           )}

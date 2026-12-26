@@ -26,10 +26,10 @@ function ChoiceCard({ label, text, selected, onSelect }: { label: string; text: 
       onClick={onSelect}
       className={cn(
         "flex min-w-0 flex-1 flex-col gap-1 rounded-os-card border p-3 text-left",
-        selected ? "border-os-accent bg-os-accent/10" : "border-os-container hover:bg-muted",
+        selected ? "border-os-accent-ink bg-os-accent-ink/10" : "border-border hover:bg-muted",
       )}
     >
-      <span className="text-xs font-semibold uppercase tracking-widest text-os-muted">{label}</span>
+      <span className="text-xs font-semibold text-os-muted">{label}</span>
       <span className="break-words text-sm text-foreground">{text}</span>
     </button>
   );
@@ -51,7 +51,7 @@ export function MergeConflictDialog({
   const count = conflicts.length;
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId={titleId}
         title="Resolve overlapping changes"
@@ -73,7 +73,7 @@ export function MergeConflictDialog({
         {mine.length === 0 ? "Keeping everyone else's version." : `Keeping your version of ${mine.length} of ${count}.`} Closing leaves your edits unsaved.
       </p>
       <ModalFooter onCancel={onClose} cancelLabel="Not now">
-        <button type="button" className={buttonClasses("primary", "md")} onClick={() => onResolve(new Set(mine.map((c) => c.id)))}>
+        <button type="button" className={buttonClasses("primary")} onClick={() => onResolve(new Set(mine.map((c) => c.id)))}>
           Apply and save
         </button>
       </ModalFooter>

@@ -1,3 +1,6 @@
+import { formatDateShort } from "~/lib/display";
+import { PageTitle } from "~/components/PageTitle";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
@@ -21,7 +24,11 @@ import { CSS } from "@dnd-kit/utilities";
 import { Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/Button";
-import { FilterPill } from "~/components/ui/filter-panel";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { CyclePicker } from "~/components/TermPicker";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Notice } from "~/components/ui/Notice";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import type { Route } from "./+types/waitlists";
@@ -32,7 +39,7 @@ import { tiedRanks } from "~/hiring/lib/waitlist";
 import { CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { renderEmail } from "~/lib/email";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import {
   listActiveWaitlistEntries,
@@ -61,6 +68,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
+const ALL_CYCLES = { id: "all", name: "All cycles" };
+
 type EmailCopy = { subject: string; body: string };
 
 /** Student-cycle removals send the continued interest email; member cycles don't. */
@@ -77,7 +86,7 @@ function fullName(e: WaitlistEntry): string {
 
 export default function WaitlistsPage() {
   const { entries, continuedInterestEmail } = useLoaderData<typeof loader>();
-  const [cycleFilter, setCycleFilter] = useState<string>("all");
+  const [cycleParam, setCycleParam] = useSearchParamState("cycle");
   const [removingAll, setRemovingAll] = useState(false);
 
   // Cycle chips: every cycle that contributes at least one active waitlister.
@@ -90,6 +99,8 @@ export default function WaitlistsPage() {
     }
     return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [entries]);
+
+  const cycleFilter = cycleOptions.some((c) => c.id === cycleParam) ? cycleParam : "all";
 
   // Grouped from every entry, not the filtered ones: a domain's order spans
   // cycles, so ties and reordering are judged against the whole list.
@@ -117,48 +128,32 @@ export default function WaitlistsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-end justify-end gap-4">
-          <h1 className="sr-only">Waitlists</h1>
-          <div className="flex items-center gap-4">
-            <span className="text-base text-os-grey tabular-nums">
-              {entries.length} waitlisted
-            </span>
-            {shownEntries.length > 0 && (
-              <Button variant="secondary" size="sm" onClick={() => setRemovingAll(true)}>
-                Remove all from waitlist
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {cycleOptions.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterPill
-            size="md"
-            selected={!filtering}
-            onClick={() => setCycleFilter("all")}
-          >
-            All cycles ({entries.length})
-          </FilterPill>
-          {cycleOptions.map((c) => (
-            <FilterPill
-              key={c.id}
-              size="md"
-              selected={cycleFilter === c.id}
-              onClick={() => setCycleFilter(c.id)}
-            >
-              {c.name} ({c.count})
-            </FilterPill>
-          ))}
-        </div>
-      )}
+      <PageTitle hidden>Waitlists</PageTitle>
+      {entries.length > 0 && <FilterBar
+        columns={[]}
+        lead={
+          cycleOptions.length > 1 && (
+            <CyclePicker
+              cycles={[ALL_CYCLES, ...cycleOptions]}
+              selected={cycleFilter}
+              onChange={(id) => setCycleParam(id === ALL_CYCLES.id ? "" : id)}
+            />
+          )
+        }
+        count={filterCountText(shownEntries.length, entries.length, ["person", "people"])}
+        end={
+          shownEntries.length > 0 && (
+            <Button variant="secondary" onClick={() => setRemovingAll(true)}>
+              Remove all from waitlist
+            </Button>
+          )
+        }
+      />}
 
       {visibleDomains.length === 0 ? (
-        <div className="rounded-os-card bg-os-card px-6 py-12 text-center text-base text-os-grey">
-          No one is on a waitlist.
-        </div>
+        <EmptyState art="people-row" title="No one is on a waitlist">
+          Applicants you waitlist show up here in order, by domain, until you accept or remove them.
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-8">
           {visibleDomains.map((group) => (
@@ -216,7 +211,7 @@ function RemoveAllModal({
       onClose={onClose}
       labelledBy={REMOVE_ALL_TITLE_ID}
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId={REMOVE_ALL_TITLE_ID}
@@ -236,30 +231,29 @@ function RemoveAllModal({
                 })
               : null;
           return (
-            <li key={e.domainApplicationId} className="rounded-os-item bg-os-well px-4 py-3">
+            <li key={e.domainApplicationId} className="rounded-os-item bg-popover px-4 py-3 border border-border">
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-foreground">{fullName(e)}</div>
-                  <div className="truncate text-xs text-os-grey">
+                  <div className="truncate text-xs text-muted-foreground">
                     {e.domain.displayName ?? e.domain.name} · {e.cycle.name}
                   </div>
                 </div>
                 {sends ? (
                   <Button
                     variant="secondary"
-                    size="sm"
                     aria-expanded={open}
                     onClick={() => setPreviewing(open ? null : e.domainApplicationId)}
                   >
                     {open ? "Hide email" : "Preview email"}
                   </Button>
                 ) : (
-                  <span className="shrink-0 text-xs text-os-grey">No email</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">No email</span>
                 )}
               </div>
               {preview && (
-                <div className="mt-3 rounded-os-item bg-os-card p-3 text-sm">
-                  <p className="mb-1 text-xs text-os-grey">
+                <div className="mt-3 rounded-os-item bg-card p-3 text-sm">
+                  <p className="mb-1 text-xs text-muted-foreground">
                     To {e.applicant.dartmouthEmail ?? "their Dartmouth email"}
                   </p>
                   <p className="mb-2 font-medium">{preview.subject}</p>
@@ -275,11 +269,9 @@ function RemoveAllModal({
         <p className="mt-3 text-sm text-destructive">{fetcher.data.error}</p>
       )}
       <div className="flex justify-end gap-3 pt-5">
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
-        <Button onClick={removeAll} disabled={busy}>
-          {busy ? "Removing…" : emailed > 0 ? "Remove all and send" : "Remove all"}
+        <ModalCancel onCancel={onClose} disabled={busy} />
+        <Button variant="destructive" onClick={removeAll} pending={busy}>
+          {emailed > 0 ? "Remove all and send" : "Remove all"}
         </Button>
       </div>
     </Modal>
@@ -297,7 +289,7 @@ function DomainSection({
    *  reordering is off since the hidden rows share the same order. */
   cycleFilter: string | null;
 }) {
-  const { sectionShell, sectionTitle, panel } = useOsChrome();
+  const { sectionShell, panel } = useOsChrome();
   const reorderFetcher = useFetcher<{ error?: string }>();
 
   // Optimistic order while the save is in flight. Once the loader returns the
@@ -337,27 +329,21 @@ function DomainSection({
 
   return (
     <section className={sectionShell}>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className={sectionTitle}>{domain.displayName ?? domain.name}</h2>
-        <span className="text-sm text-os-grey tabular-nums">{rows.length} waitlisted</span>
-      </header>
+      <SectionHeading title={domain.displayName ?? domain.name} count={shown.length} />
 
       {tieCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-amber/10 px-5 py-3 text-sm text-os-amber">
-          <span>
-            {tieCount} people share a spot.{" "}
-            {cycleFilter ? "Show all cycles to set the order." : "Drag them into order."}
-          </span>
-          {canReorder && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => saveOrder(rows.map((r) => r.domainApplicationId))}
-            >
-              Keep this order
-            </Button>
-          )}
-        </div>
+        <Notice
+          tone="warning"
+          action={
+            canReorder && (
+              <Button variant="secondary" size="sm" onClick={() => saveOrder(rows.map((r) => r.domainApplicationId))}>
+                Keep this order
+              </Button>
+            )
+          }
+        >
+          {tieCount} people share a spot. {cycleFilter ? "Show all cycles to set the order." : "Drag them into order."}
+        </Notice>
       )}
       {reorderFetcher.data?.error && (
         <p className="text-sm text-destructive">{reorderFetcher.data.error}</p>
@@ -441,7 +427,7 @@ function WaitlistRow({
           entry.cycle.applicants === "Students"
             ? "They get the continued interest email, inviting them to reapply next cycle with this application. Their other waitlist entries are unaffected."
             : "No email will be sent. Their other waitlist entries are unaffected.",
-        confirmLabel: "Remove from waitlist",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )
@@ -461,7 +447,7 @@ function WaitlistRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-4 border-t border-os-container bg-os-card px-6 py-4 first:border-t-0 transition-colors hover:bg-os-card-hover",
+        "flex flex-wrap items-center gap-4 border-t border-border bg-card px-6 py-4 sm:flex-nowrap first:border-t-0 transition-colors hover:bg-os-card-hover",
         isDragging && "relative z-10 opacity-80 shadow-lg",
       )}
     >
@@ -473,7 +459,7 @@ function WaitlistRow({
           aria-label={`Reorder ${fullName(entry)}`}
           className="-ml-2 cursor-grab touch-none select-none rounded-os-item p-1 text-os-muted hover:text-foreground active:cursor-grabbing dnd-touch-handle"
         >
-          <GripVertical className="h-5 w-5" aria-hidden />
+          <GripVertical className="size-icon-lg" aria-hidden />
         </button>
       )}
 
@@ -482,29 +468,25 @@ function WaitlistRow({
       <div className="min-w-0 flex-1">
         <Link
           to={`/hiring/applications/${entry.domainApplicationId}`}
-          className="block truncate text-base font-medium text-foreground hover:text-os-accent"
+          className="block truncate text-base font-medium text-foreground hover:text-os-accent-ink"
         >
           {fullName(entry)}
         </Link>
-        <div className="truncate text-sm text-os-grey">
+        <div className="truncate text-sm text-muted-foreground">
           {entry.cycle.name} · Waitlisted{" "}
-          {new Date(entry.waitlistedAt).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          })}
+          {formatDateShort(entry.waitlistedAt)}
         </div>
         {error && <div className="mt-1 text-sm text-destructive">{error}</div>}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
         <Tooltip content="Runs the full release: member promotion, account setup, and the acceptance email, even if the cycle is closed.">
-          <Button size="sm" onClick={onAccept} disabled={busy}>
-            <Check className="h-4 w-4" aria-hidden />
+          <Button variant="secondary" onClick={onAccept} disabled={busy}>
+            <Check className="size-icon" aria-hidden />
             Accept
           </Button>
         </Tooltip>
-        <Button variant="secondary" size="sm" onClick={onRemove} disabled={busy}>
+        <Button variant="secondary" tone="danger" onClick={onRemove} disabled={busy}>
           Remove from waitlist
         </Button>
       </div>
@@ -514,21 +496,9 @@ function WaitlistRow({
 
 function RankBadge({ rank, tied }: { rank: number; tied: boolean }) {
   const badge = (
-    <span
-      className={cn(
-        "relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-heading text-lg font-semibold tabular-nums",
-        tied ? "bg-os-amber/15 text-os-amber" : "bg-os-accent/15 text-os-accent",
-      )}
-    >
+    <span className="inline-flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-full bg-muted text-base font-semibold tabular-nums text-foreground">
       {rank}
-      {tied && (
-        <span
-          aria-hidden
-          className="absolute -right-1 -top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-amber text-xs font-bold text-os-bg"
-        >
-          !
-        </span>
-      )}
+      {tied && <span className="-mt-1 text-xs font-medium text-muted-foreground">tied</span>}
     </span>
   );
   if (!tied) return badge;

@@ -1,6 +1,9 @@
-import { useState, useCallback } from "react";
-import { useParams, useLoaderData, useSearchParams } from "react-router";
-import { Tooltip } from "~/components/ui/floating";
+import { useTabHref } from "~/hooks/useTabHref";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { useState } from "react";
+import { useParams, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/lead.cycle.$id";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -10,18 +13,18 @@ import { isMemberApplicants } from "~/hiring/lib/applicant-groups";
 import { handleMemberSetupIntent } from "~/hiring/lib/cycle-setup.server";
 import { FIRST_INTERVIEW_ROUND_ID, delibRounds, hasInterviews as timelineHasInterviews, interviewRoundForTab, interviewRounds as timelineInterviewRounds, parseTimeline, type Timeline } from "~/hiring/lib/cycle-timeline";
 import { buildPhaseTabs, resolvePhaseTab } from "~/hiring/lib/cycle-phase-tabs";
+import { phaseTabLook } from "~/hiring/lib/phase-tab-look";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import { releaseSlot, type TemplateSlot, type DecisionSlotType } from "~/hiring/lib/email-variables";
 import { loadLeadCycle } from "~/hiring/lib/lead-cycle.server";
 import { LEAD_CYCLE_ACTIONS, cycleRedirect } from "~/hiring/lib/lead-cycle-actions.server";
 import { useDialog } from "~/components/ui/dialog";
-import { AlertTriangle, ArrowRight, CheckCircle2, CircleDot, AlertCircle, Circle } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
-import { PageTabRow } from "~/components/os-page";
-import { buttonClasses } from "~/components/ui/Button";
+import { Notice } from "~/components/ui/Notice";
+import { ArrowRight } from "lucide-react";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { openApplicationsConfirm } from "~/hiring/components/cycle-setup/open-applications-confirm";
-import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection, SectionNavLayout } from "~/components/SectionNav";
 import { Pill } from "~/components/ui/Pill";
 import { DomainStatusList } from "~/hiring/components/cycle-setup/DomainStatusList";
 import { STATUS_TONES, STATUS_LABELS } from "~/hiring/lib/labels";
@@ -32,13 +35,24 @@ import { SetupTab } from "~/hiring/components/lead-cycle/SetupTab";
 import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
 import { ReviewTab, InterviewersSection } from "~/hiring/components/lead-cycle/ReviewTab";
 import { InterviewsTab } from "~/hiring/components/lead-cycle/InterviewsTab";
-import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
+import { DecisionsTab, DecisionList, hasDecisionsToRelease, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
 import { canAcceptAfterCycle } from "~/hiring/lib/post-cycle-accept";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringCycles,
+    { label: (data as { cycle?: { name?: string } }).cycle?.name || "Cycle" },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = data && "cycle" in data ? data.cycle.name : null;
   return [{ title: `${name || "Cycle"} · Hiring lead · DALI OS` }];
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader(args: Route.LoaderArgs) {
   return loadLeadCycle(args);
@@ -72,7 +86,6 @@ export default function HiringLeadCycleDetails() {
   const dialog = useDialog()
   const { id: cycleId } = useParams()
   const loaderData = useLoaderData<typeof loader>()
-  const os = useOsChrome()
   const { cycle, memberSetup } = loaderData
   const isMemberCycle = memberSetup !== null
 
@@ -83,7 +96,7 @@ export default function HiringLeadCycleDetails() {
 
   const [showCompleteConfirm, setShowCompleteConfirm] = useState(false)
 
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const termStart: Date | null = loaderData.progress?.term ? new Date(loaderData.progress.term.startDate) : null
   const phaseTabs = buildPhaseTabs(
     timeline,
@@ -100,13 +113,7 @@ export default function HiringLeadCycleDetails() {
   )
   const slotFor = (d: { type: string; interviewRoundId?: string | null }): TemplateSlot =>
     releaseSlot(d.type as DecisionSlotType, laterInterviewRoundIds.has(d.interviewRoundId ?? ''))
-  const setTab = useCallback((next: string) => {
-    setSearchParams(prev => {
-      const sp = new URLSearchParams(prev)
-      sp.set('tab', next)
-      return sp
-    }, { replace: true, preventScrollReset: true })
-  }, [setSearchParams])
+  const { tabHref } = useTabHref()
 
   const live = useLeadCycleData({
     cycleId,
@@ -171,7 +178,7 @@ export default function HiringLeadCycleDetails() {
         title: 'Close applications?',
         description:
           "This stops accepting new applications and moves the cycle to under review. Applicants who haven't submitted won't be able to submit.",
-        confirmLabel: 'Close applications',
+        confirmLabel: 'Close',
         tone: 'destructive',
       }))
     )
@@ -180,35 +187,33 @@ export default function HiringLeadCycleDetails() {
   }
   const nextStatusLabel =
     cycleStatus === 'Draft' ? 'Open applications' : cycleStatus === 'Open' ? 'Close applications' : 'Complete cycle'
-  const statusAction = !atTerminal && (
-    <Tooltip
-      content={!draftChecklistMet ? 'Set the close date, get every domain ready, and add the application form first.' : null}
-      variant="rich"
-    >
-      <span>
-        <button
-          type="button"
-          onClick={runNextStatus}
-          disabled={statusUpdating || !draftChecklistMet}
-          className={buttonClasses('primary', 'md')}
-        >
-          {statusUpdating ? 'Updating…' : nextStatusLabel}
-          <ArrowRight className="w-4 h-4" aria-hidden />
-        </button>
-      </span>
-    </Tooltip>
+  const releaseWaiting = hasDecisionsToRelease(
+    decisions.pendingDecisions,
+    [...(activeRound?.leadsToInterviews ? ['invites' as const] : []), ...(tab === 'decisions' ? ['outcomes' as const] : [])],
+    decisionCtx,
   )
-  const phaseIcon = { done: CheckCircle2, current: CircleDot, overdue: AlertCircle, upcoming: Circle } as const
+  const controls: PageRowControl[] = atTerminal
+    ? []
+    : [
+        {
+          key: 'next-status',
+          label: nextStatusLabel,
+          icon: ArrowRight,
+          primary: !releaseWaiting,
+          pending: statusUpdating,
+          disabled: !draftChecklistMet,
+          hint: draftChecklistMet ? null : 'Set the close date, get every domain ready, and add the application form first.',
+          onClick: runNextStatus,
+        },
+      ]
+  const phaseLooks = phaseTabLook(phaseTabs)
 
   const page = (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className={os.pageTitle}>{cycle?.name ?? 'Cycle'}</h1>
-        <Pill dot={STATUS_TONES[cycleStatus] ?? 'neutral'}>{STATUS_LABELS[cycleStatus] ?? cycleStatus}</Pill>
-        <div className="ml-auto flex items-center gap-3">
-          <PresenceBar />
-          {statusAction}
-        </div>
+        <PageTitle>{cycle?.name ?? 'Cycle'}</PageTitle>
+        <Pill dot={STATUS_TONES[cycleStatus] ?? 'unset'}>{STATUS_LABELS[cycleStatus] ?? cycleStatus}</Pill>
+        <PresenceBar className="ml-auto" />
       </header>
 
       <CloseDateNotice />
@@ -217,39 +222,25 @@ export default function HiringLeadCycleDetails() {
         <CompleteConfirmModal
           cycleId={cycleId!}
           onClose={() => setShowCompleteConfirm(false)}
-          onCompleted={(forced) => { setShowCompleteConfirm(false); setCycleStatus('Completed'); loadInterviews(); }}
+          onCompleted={() => { setShowCompleteConfirm(false); setCycleStatus('Completed'); loadInterviews(); }}
           onError={(msg) => { setShowCompleteConfirm(false); setStatusError(msg); }}
         />
       )}
 
       {statusError && (
-        <div
-          role="alert"
-          aria-live="polite"
-          aria-atomic="true"
-          className="bg-destructive/10 border border-destructive/40 rounded-xl p-4 flex items-start gap-3"
-        >
-          <AlertTriangle className="w-5 h-5 text-destructive flex-shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="text-sm font-bold text-destructive">Couldn't advance cycle status</p>
-            <p className="text-sm text-destructive mt-0.5">{statusError}</p>
-          </div>
-          <button
-            onClick={() => setStatusError(null)}
-            className="text-destructive hover:text-destructive text-xs font-medium"
-          >
-            Dismiss
-          </button>
-        </div>
+        <Notice tone="danger" onClose={() => setStatusError(null)}>
+          <span className="font-semibold">Couldn't move the cycle on.</span> {statusError}
+        </Notice>
       )}
 
       <PageTabRow
         label="Phases"
-        tabs={phaseTabs.map(p => ({
+        controls={controls}
+        tabs={phaseTabs.map((p, i) => ({
           label: p.label,
-          icon: phaseIcon[p.status],
+          ...phaseLooks[i],
           active: p.key === tab,
-          onClick: () => setTab(p.key),
+          href: tabHref(p.key),
         }))}
       />
 

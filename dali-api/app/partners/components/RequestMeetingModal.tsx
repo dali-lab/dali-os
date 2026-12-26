@@ -86,7 +86,7 @@ export function RequestMeetingModal({
       open
       onClose={onClose}
       labelledBy="request-meeting-title"
-      containerClassName={modalCardClass("max-w-3xl")}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
         titleId="request-meeting-title"
@@ -102,7 +102,7 @@ export function RequestMeetingModal({
             value={durationMinutes}
             onChange={(v) => setDurationMinutes(v as "30" | "45" | "60")}
             options={DURATION_OPTIONS}
-            buttonClassName="rounded-full border border-border px-3 py-1.5 text-sm"
+            buttonClassName="rounded-full border border-border px-3 py-1.5 text-sm" bare
           />
         </label>
 
@@ -139,12 +139,12 @@ export function RequestMeetingModal({
           />
         </div>
 
-        {error && <p className="text-sm text-os-red">{error}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
 
       <ModalFooter onCancel={onClose}>
-        <Button type="button" variant="primary" onClick={submit} disabled={!canSubmit}>
-          {submitting ? "Sending…" : "Send request"}
+        <Button pending={submitting} type="button" variant="primary" onClick={submit} disabled={!canSubmit}>
+          Send request
         </Button>
       </ModalFooter>
     </Modal>

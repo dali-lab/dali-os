@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Form } from "react-router";
 import { Megaphone, Reply, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/Button";
-import { cn } from "~/lib/cn";
+import { SectionHeading } from "~/components/SectionHeading";
 import { Avatar } from "~/components/ui/Avatar";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { AddFormModal } from "./AddFormModal";
@@ -44,9 +44,9 @@ function DeletePost({ id, canDelete }: { id: string; canDelete: boolean }) {
       <input type="hidden" name="postId" value={id} />
       <button
         type="submit"
-        className="inline-flex items-center gap-1 text-sm text-os-grey hover:text-destructive"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-destructive"
       >
-        <Trash2 className="h-3 w-3" aria-hidden />
+        <Trash2 className="size-icon-sm" aria-hidden />
         Delete
       </button>
     </Form>
@@ -54,11 +54,16 @@ function DeletePost({ id, canDelete }: { id: string; canDelete: boolean }) {
 }
 
 export function OfferingDiscussion({
+  title,
+  compose = true,
   posts,
   currentUserId,
   canAnnounce = false,
   readOnly = false,
 }: {
+  title: string;
+  /** False leaves out the New announcement button. */
+  compose?: boolean;
   posts: DiscussionPost[];
   currentUserId: string;
   canAnnounce?: boolean;
@@ -69,44 +74,32 @@ export function OfferingDiscussion({
   const [replyTo, setReplyTo] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-col gap-4">
-      {canAnnounce && !readOnly && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-os-grey">
-            Announcements notify every enrollee in-app and by email.
-          </p>
-          <div className="ml-auto">
-            <Button type="button" size="sm" onClick={() => setComposing(true)}>
+    <section className="flex flex-col gap-3">
+      <SectionHeading
+        title={title}
+        actions={
+          canAnnounce && compose && !readOnly ? (
+            <Button variant="secondary" size="sm" onClick={() => setComposing(true)}>
+              <Megaphone className="size-icon-sm" aria-hidden />
               New announcement
             </Button>
-          </div>
-        </div>
-      )}
-
+          ) : null
+        }
+      />
       {posts.length === 0 && !readOnly && (
-        <p className="text-sm italic text-os-grey">No announcements yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing sent yet. An announcement goes to every enrolled student, in the app and by email.</p>
       )}
 
       {posts.map((p) => {
-        const announcement = p.kind === "Announcement";
         return (
           <article
             key={p.id}
-            className={cn(
-              "rounded-os-card p-5",
-              announcement ? "bg-os-accent/10" : "bg-os-card",
-            )}
+            className="rounded-os-card border border-border bg-card p-5"
           >
             <header className="flex flex-wrap items-center gap-2">
               <Avatar name={name(p.author)} size="xs" />
               <span className="text-sm font-medium text-foreground">{name(p.author)}</span>
-              {announcement && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-os-accent/20 px-2.5 py-0.5 text-[11px] font-semibold text-os-accent">
-                  <Megaphone className="h-3 w-3" />
-                  Announcement
-                </span>
-              )}
-              <span className="text-sm text-os-grey">
+              <span className="text-sm text-muted-foreground">
                 {formatDateTime(p.sentAt as never, tz)}
               </span>
               <DeletePost
@@ -118,7 +111,7 @@ export function OfferingDiscussion({
             <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{p.body}</p>
 
             {p.replies.length > 0 && (
-              <ul className="mt-4 flex flex-col gap-3 border-l-2 border-os-container pl-4">
+              <ul className="mt-4 flex flex-col gap-3 border-l-2 border-border pl-4">
                 {p.replies.map((r) => (
                   <li key={r.id}>
                     <div className="flex flex-wrap items-center gap-2">
@@ -127,11 +120,11 @@ export function OfferingDiscussion({
                         {name(r.author)}
                       </span>
                       {r.authorId === currentUserId && (
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-os-grey">
+                        <span className="text-xs font-semibold text-muted-foreground">
                           You
                         </span>
                       )}
-                      <span className="text-sm text-os-grey">
+                      <span className="text-sm text-muted-foreground">
                         {formatDateTime(r.sentAt as never, tz)}
                       </span>
                       <DeletePost
@@ -166,29 +159,19 @@ export function OfferingDiscussion({
                   placeholder="Write a reply…"
                 />
                 <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setReplyTo(null)}
-                    className="os-btn-ghost"
-                  >
+                  <Button variant="ghost" onClick={() => setReplyTo(null)}>
                     Cancel
-                  </button>
-                  <Button type="submit" size="sm">
+                  </Button>
+                  <Button type="submit">
                     Reply
                   </Button>
                 </div>
               </Form>
             ) : (
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setReplyTo(p.id)}
-                  className="inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
-                >
-                  <Reply className="h-3.5 w-3.5" />
-                  Reply
-                </button>
-              </div>
+              <Button variant="ghost" size="sm" className="mt-3 self-start" onClick={() => setReplyTo(p.id)}>
+                <Reply className="size-icon-sm" aria-hidden />
+                Reply
+              </Button>
             )}
           </article>
         );
@@ -198,19 +181,16 @@ export function OfferingDiscussion({
         open={composing}
         onClose={() => setComposing(false)}
         title="New announcement"
-        subtitle="Goes to every approved enrollee, in-app and by email."
+        subtitle="Goes to every enrolled student, in the app and by email."
         intent="post-announcement"
         submitLabel="Send announcement"
         hiddenFields={{ kind: "Announcement" }}
       >
         <label className="flex flex-col gap-2">
-          <span className="os-field-label inline-flex items-center gap-1.5">
-            <Megaphone className="h-3.5 w-3.5" />
-            Announcement
-          </span>
+          <span className="os-field-label">Announcement</span>
           <TextArea name="body" required rows={4} placeholder="Reminder: bring your laptops tomorrow…" />
         </label>
       </AddFormModal>
-    </div>
+    </section>
   );
 }

@@ -1,3 +1,7 @@
+import { RecommendationPill } from "~/hiring/components/RecommendationPill";
+import { Notice } from "~/components/ui/Notice";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/domain-lead.delibs.$id";
@@ -15,17 +19,26 @@ import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import { buildColumnOrder, dropCard, missingReviewsLabel } from "~/hiring/lib/delibs";
 import { closeSummary, findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
-import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { ApplicantPanel, delibsOrder } from "~/hiring/components/delibs/ApplicantPanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
-import { buttonClasses } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
-import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { BOARD_CARD_CLASS } from "~/components/board/column";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { DELIBS_COLUMN_MEANING } from "~/hiring/lib/labels";
+import { delibColumnLabel } from "~/hiring/lib/cycle-timeline";
 import { useOsChrome } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
 import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEngagementChip } from "~/hiring/components/ApplicantEmailPanel";
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.hiringDomain,
+    { label: `${(data as { session?: { domain?: { name?: string } } }).session?.domain?.name ?? ""} delibs`.trim() },
+  ],
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const domain = (data as any)?.session?.domain?.name;
@@ -43,7 +56,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const userName =
     [me?.firstName, me?.lastName].filter(Boolean).join(" ") || auth.user.email;
 
-  const session = await prisma.delibsSession.findUniqueOrThrow({
+  const session = await prisma.delibsSession.findUnique({
     where: { id: params.id },
     include: {
       domain: true,
@@ -54,6 +67,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     },
   });
+  if (!session) throw new Response("Not found", { status: 404 });
 
   if (!(await canManageCycle(auth.user.sub, session.applicationCycleId, session.domainId))) return redirect("/");
 
@@ -89,10 +103,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           selected: true,
           // DomainApplication.domainId is the authoritative domain link.
           domainId: session.domainId,
-          application: {
-            applicationCycleId: session.applicationCycleId,
-            ...inReviewPipelineFilter,
-          },
+          application: await inReviewWhere({ applicationCycleId: session.applicationCycleId }),
           ...(await delibsQualifier(cycle, session.roundId, session.domainId)),
         },
     include: {
@@ -155,19 +166,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 type DomainApp = any;
-
-// Shared status hues (app.css --os-status-*), so a delibs column reads like the
-// reviews board and the project task board, in both themes.
-const token = (name: string, part: "fill" | "ink" | "edge") => `var(--os-status-${name}-${part})`;
-
-const COLUMN_TOKENS: Record<string, string> = {
-  "No Decision": "backlog",
-  Interview: "todo",
-  Advance: "todo",
-  Accept: "done",
-  Waitlist: "review",
-  Reject: "cancelled",
-};
 
 export default function DelibsKanban() {
   const { session, domainApplications, collabToken, userName, round, columns } =
@@ -294,24 +292,17 @@ export default function DelibsKanban() {
   const kanbanColumns: KanbanColumn<DomainApp>[] = useMemo(
     () =>
       (columns as string[]).map((col) => {
-        const name = COLUMN_TOKENS[col] ?? "backlog";
         const items = (columnOrder[col] ?? [])
           .map((id) => appMap.get(id))
           .filter((da): da is DomainApp => !!da);
         return {
           id: col,
-          title: <span className="text-sm font-semibold">{col}</span>,
+          title: delibColumnLabel(col),
+          meaning: DELIBS_COLUMN_MEANING[col] ?? "unset",
           cards: items,
-          className: "flex min-h-[400px] w-full flex-col rounded-os-item bg-os-card",
-          headerClassName: "flex items-center justify-between gap-2 rounded-t-os-item px-3 py-2",
-          headerStyle: { background: token(name, "fill"), color: token(name, "ink") },
+          className: "w-full md:min-h-[400px]",
           listClassName: "flex flex-1 flex-col gap-2 p-2",
-          headerExtra: (
-            <span className="rounded-full border border-current/30 px-2 py-0.5 text-xs font-medium tabular-nums">
-              {items.length}
-            </span>
-          ),
-          renderEmpty: () => <p className="py-8 text-center text-sm text-os-grey">Empty</p>,
+          renderEmpty: () => <p className="py-8 text-center text-sm text-muted-foreground">Empty</p>,
         };
       }),
     // appMap is rebuilt every render; columnOrder/columns drive the content.
@@ -322,11 +313,16 @@ export default function DelibsKanban() {
   if (!round) {
     return (
       <div className="flex flex-col gap-3">
-        <h1 className={os.pageTitle}>Delibs · {session.domain.name}</h1>
-        <p className={os.bodyText}>This board's round was removed from the cycle's timeline.</p>
-        <Link to="/hiring/domain-lead" className="text-sm text-os-accent hover:underline">
-          Back to the domain page
-        </Link>
+        <PageTitle>Delibs · {session.domain.name}</PageTitle>
+        <Notice
+          action={
+            <Link to="/hiring/domain-lead" className={buttonClasses("secondary", "sm")}>
+              Open the domain page
+            </Link>
+          }
+        >
+          This board's round was removed from the cycle's timeline.
+        </Notice>
       </div>
     );
   }
@@ -337,7 +333,7 @@ export default function DelibsKanban() {
       await dialog.confirm({
         title: "Close delibs and create draft decisions?",
         description: closeSummary(round, columnOrder),
-        confirmLabel: "Close delibs",
+        confirmLabel: "Close",
         tone: "destructive",
       })
     )
@@ -348,19 +344,24 @@ export default function DelibsKanban() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className={os.pageTitle}>
-            {round.label} · {session.domain.name}
-          </h1>
-          <p className={os.bodyText}>Drag applications between columns or reorder them. Changes save as you go.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <PageTitle>
+              {round.label} · {session.domain.name}
+            </PageTitle>
+            {isClosed && <StatusTag word="Closed" />}
+          </div>
+          <p className={os.bodyText}>
+            {isClosed
+              ? "This round is closed. Reopen it from the domain page to change it."
+              : "Drag applications between columns or reorder them. Changes save as you go."}
+          </p>
         </div>
         <div className="flex items-center gap-3">
-          {saving && <span className="text-sm text-os-grey">Saving…</span>}
-          {isClosed ? (
-            <Pill>Closed</Pill>
-          ) : (
-            <button type="button" onClick={confirmClose} disabled={closing} className={buttonClasses("primary", "md")}>
-              {closing ? "Closing…" : "Close delibs"}
-            </button>
+          {saving && <span className="text-sm text-muted-foreground">Saving…</span>}
+          {!isClosed && (
+            <Button onClick={confirmClose} pending={closing}>
+              Close delibs
+            </Button>
           )}
         </div>
       </div>
@@ -372,11 +373,6 @@ export default function DelibsKanban() {
         editable={round?.index === 0}
       />
 
-      {/* Kanban Board. Migrated from native HTML5 drag to @dnd-kit via the
-          shared KanbanBoard primitive: keyboard drag now works, the stray
-          post-drag click is gone (activation-distance sensor), and the drop
-          ring is the shared coral instead of the old blue-400. Per-column
-          color theming is preserved through each column's className. */}
       <KanbanBoard<DomainApp>
         id={`delibs-board-${session.id}`}
         layout="grid"
@@ -385,6 +381,7 @@ export default function DelibsKanban() {
         getCardData={(da) => ({ cardId: da.id })}
         draggable={!isClosed}
         sortable
+        emptyLabel="Empty"
         onDragStart={(event) => setDragItem(String(event.active.id))}
         onDragEnd={handleDragEnd}
         onDragCancel={() => setDragItem(null)}
@@ -458,9 +455,7 @@ function DelibsCard({
   const fmt = (u: any) =>
     u ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : "";
   const recPill = (rec: string, key: string) => (
-    <Pill key={key} dot={RECOMMENDATION_TONES[rec] ?? "neutral"}>
-      {rec}
-    </Pill>
+    <RecommendationPill key={key} value={rec} />
   );
   // Reviewer recommendations: one per submitted review.
   const reviewerNames = Array.from(
@@ -505,7 +500,7 @@ function DelibsCard({
               }
             }
       }
-      className={`rounded-os-item bg-os-well p-3 transition-all ${
+      className={`${BOARD_CARD_CLASS} p-3 transition-all ${
         overlay
           ? "shadow-lg cursor-grabbing"
           : isClosed
@@ -515,38 +510,36 @@ function DelibsCard({
     >
       <div className="flex items-start gap-2">
         {!isClosed && (
-          <GripVertical className="w-4 h-4 text-muted-foreground/50 mt-0.5 flex-shrink-0" />
+          <GripVertical className="size-icon text-os-muted mt-0.5 flex-shrink-0" />
         )}
         <div className="flex-1 min-w-0">
-          <h4 className="font-bold text-foreground text-sm truncate">
+          <h3 className="font-bold text-foreground text-sm truncate">
             {da.application.user.firstName} {da.application.user.lastName}
-          </h4>
-          <div className="flex items-center gap-2 mt-1">
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             {missingReviews ? (
-              <span className="rounded-full bg-os-amber/15 px-2 py-0.5 text-xs font-medium text-os-amber">
-                {missingReviews}
-              </span>
+              <Pill dot="waiting" className="h-auto! min-h-[22px] max-w-full whitespace-normal!">{missingReviews}</Pill>
             ) : (
-              <span className="text-xs text-os-grey">
+              <span className="text-xs text-muted-foreground">
                 {submittedCount}/{reviewCount} reviews
               </span>
             )}
             {avgScore !== null && (
-              <span className="rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-foreground">
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
                 avg {avgScore.toFixed(1)}
               </span>
             )}
             <ApplicantEngagementChip summary={da.emailEngagement ?? undefined} />
           </div>
           {(hasReviewers || hasInterviewers) && (
-            <div className="mt-2 space-y-2 border-t border-os-container pt-2">
+            <div className="mt-2 space-y-2 border-t border-border pt-2">
               {hasReviewers && (
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-os-grey">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Reviewers
                   </p>
                   {reviewerNames.length > 0 && (
-                    <p className="text-[10px] text-os-grey">
+                    <p className="text-xs text-muted-foreground">
                       {reviewerNames.join(", ")}
                     </p>
                   )}
@@ -561,11 +554,11 @@ function DelibsCard({
               )}
               {hasInterviewers && (
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-os-grey">
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Interviewers
                   </p>
                   {interviewerNames.length > 0 && (
-                    <p className="text-[10px] text-os-grey">
+                    <p className="text-xs text-muted-foreground">
                       {interviewerNames.join(", ")}
                     </p>
                   )}
@@ -576,7 +569,7 @@ function DelibsCard({
                       )}
                     </div>
                   ) : (
-                    <p className="mt-0.5 text-[10px] italic text-os-grey">
+                    <p className="mt-0.5 text-sm text-muted-foreground">
                       No interview recommendation yet.
                     </p>
                   )}

@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import { Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { MultiSelect } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -28,7 +28,7 @@ function CategoryModal({
   onClose: () => void;
 }) {
   const fetcher = useFetcher<ActionResult>();
-  const { formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel } = useOsChrome();
   const [inboxes, setInboxes] = useState<string[]>(category?.inboxes.map((i) => i.address) ?? []);
   const [draftAddress, setDraftAddress] = useState("");
   const [addressError, setAddressError] = useState<string | null>(null);
@@ -74,7 +74,7 @@ function CategoryModal({
   };
 
   return (
-    <Modal open onClose={onClose} labelledBy="mail-category-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="mail-category-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId="mail-category-title"
         title={category ? `Edit ${category.name}` : "New category"}
@@ -109,13 +109,13 @@ function CategoryModal({
               {inboxes.map((a) => (
                 <span
                   key={a}
-                  className="inline-flex items-center gap-1 rounded-full bg-os-container py-0.5 pl-2.5 pr-1 text-xs text-foreground"
+                  className="inline-flex items-center gap-1 rounded-full bg-muted py-0.5 pl-2.5 pr-1 text-xs text-foreground"
                 >
                   {a}
                   <IconButton
                     label={`Remove ${a}`}
                     icon={X}
-                    className="p-0.5"
+                    className="h-5 w-5"
                     iconClassName="h-3 w-3"
                     onClick={() => setInboxes((xs) => xs.filter((x) => x !== a))}
                   />
@@ -141,7 +141,7 @@ function CategoryModal({
               }}
               className="min-w-0 flex-1"
             />
-            <Button type="button" variant="secondary" size="sm" onClick={addAddress}>
+            <Button type="button" variant="secondary" onClick={addAddress}>
               Add
             </Button>
           </div>
@@ -154,9 +154,9 @@ function CategoryModal({
                   key={a}
                   type="button"
                   onClick={() => setInboxes((xs) => [...xs, a])}
-                  className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-foreground hover:bg-os-hover"
+                  className={buttonClasses("secondary", "sm")}
                 >
-                  <Plus className="h-3 w-3" />
+                  <Plus className="size-icon-sm" />
                   {a}
                 </button>
               ))}
@@ -172,7 +172,7 @@ function CategoryModal({
             options={data.groups.map((g) => ({ value: g.id, label: g.name }))}
             onChange={setGroupIds}
             placeholder="No groups"
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
           <MultiSelect
             ariaLabel="People who can subscribe"
@@ -180,7 +180,7 @@ function CategoryModal({
             options={data.members.map((m) => personOption({ ...m, secondary: m.email }))}
             onChange={setUserIds}
             placeholder="No individual people"
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
         </div>
 
@@ -188,8 +188,8 @@ function CategoryModal({
           People in this audience choose to subscribe from their Email tab, then sign in to each inbox themselves.
         </p>
         {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
-        <ModalFooter onCancel={onClose} className="mt-2">
-          <Button type="submit" size="sm" disabled={busy}>
+        <ModalFooter onCancel={onClose}>
+          <Button type="submit" disabled={busy}>
             {category ? "Save" : "Create"}
           </Button>
         </ModalFooter>
@@ -231,8 +231,8 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
       <header className="flex items-center gap-3">
         <h2 className={sectionTitle}>Categories</h2>
         {canEdit && (
-          <Button size="sm" className="ml-auto" onClick={() => setEditing("new")}>
-            <Plus className="h-3.5 w-3.5" />
+          <Button variant="secondary" size="sm" className="ml-auto" onClick={() => setEditing("new")}>
+            <Plus className="size-icon-sm" />
             New category
           </Button>
         )}
@@ -277,7 +277,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
                         onClick={() => setEditing(c)}
                         className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                       >
-                        <Plus className="h-3 w-3" />
+                        <Plus className="size-icon-sm" />
                         Add inboxes
                       </button>
                     ) : (
@@ -285,7 +285,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
                     )
                   ) : (
                     c.inboxes.map((i) => (
-                      <span key={i.id} className="rounded-full bg-os-container px-2.5 py-0.5 text-xs text-foreground">
+                      <span key={i.id} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground">
                         {i.address}
                         <span className="ml-1.5 text-muted-foreground">{i.signedIn} signed in</span>
                       </span>
@@ -293,7 +293,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
                   )}
                 </div>
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <UsersRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <UsersRound className="size-icon-sm shrink-0" aria-hidden />
                   {audience.length === 0 ? "Nobody can subscribe yet" : audience.join(", ")}
                 </p>
               </div>

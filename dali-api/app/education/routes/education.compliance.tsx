@@ -1,3 +1,10 @@
+import { formatDateShort } from "~/lib/display";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Notice } from "~/components/ui/Notice";
+import { Table } from "~/components/ui/Table";
+import { PageTitle } from "~/components/PageTitle";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useState } from "react";
 import {
   Form,
@@ -9,7 +16,6 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { Check } from "lucide-react";
 import { redirectToLogin } from "~/lib/login-next";
 import type { Route } from "./+types/education.compliance";
 import { requireAuth } from "~/lib/auth";
@@ -31,7 +37,7 @@ import {
   automaticOutcome,
 } from "~/education/lib/ce-status";
 import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
@@ -39,9 +45,8 @@ import { TextArea } from "~/components/ui/TextArea";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { PagerLinks } from "~/components/ui/Pager";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Select } from "~/components/ui/floating";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -148,11 +153,6 @@ function uniqueOfferings<T extends Offering>(list: T[]): T[] {
   return list.filter((o) => (seen.has(o.offeringId) ? false : (seen.add(o.offeringId), true)));
 }
 
-function useDayFormat() {
-  const tz = useUserTimeZone();
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: tz });
-}
-
 function EditCeModal({
   row,
   termId,
@@ -190,7 +190,7 @@ function EditCeModal({
   const hasCredit = earnedFrom !== CE_EARNED_NONE || checkedIn;
 
   return (
-    <Modal open onClose={onClose} labelledBy="edit-ce-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="edit-ce-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId="edit-ce-title"
         onClose={onClose}
@@ -227,7 +227,6 @@ function EditCeModal({
             value={completion}
             onChange={setCompletion}
             ariaLabel="Complete"
-            pill
             options={[
               { value: "auto", label: "Automatic" },
               { value: "Complete", label: "Mark complete" },
@@ -251,7 +250,7 @@ function EditCeModal({
             {error}
           </p>
         )}
-        <ModalFooter onCancel={onClose} className="border-t border-border pt-4">
+        <ModalFooter onCancel={onClose}>
           <Button type="submit" disabled={navigation.state === "submitting"}>
             Save
           </Button>
@@ -263,16 +262,16 @@ function EditCeModal({
 
 function ResponseModal({ row, onClose }: { row: CeStatusRow; onClose: () => void }) {
   const chrome = useOsChrome();
-  const fmt = useDayFormat();
+  const tz = useUserTimeZone();
   const reflection = row.reflection!;
   const session = row.attended.find((a) => a.sessionId === reflection.sessionId);
   return (
-    <Modal open onClose={onClose} labelledBy="ce-response-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="ce-response-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId="ce-response-title"
         onClose={onClose}
         title={row.name}
-        subtitle={`On ${session ? session.offeringTitle : "an admin-granted credit"}, updated ${fmt.format(new Date(reflection.updatedAt))}`}
+        subtitle={`On ${session ? session.offeringTitle : "an admin-granted credit"}, updated ${formatDateShort(reflection.updatedAt, tz)}`}
       />
       <p className={cn(chrome.bodyText, "whitespace-pre-wrap text-foreground")}>{reflection.body}</p>
     </Modal>
@@ -281,6 +280,7 @@ function ResponseModal({ row, onClose }: { row: CeStatusRow; onClose: () => void
 
 export default function CECompliance() {
   const data = useLoaderData<typeof loader>();
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
   const { terms, selected, termId, rows, editing, viewing } = data;
   const actionData = useActionData<{ error?: string; reminded?: number }>();
   const chrome = useOsChrome();
@@ -314,102 +314,105 @@ export default function CECompliance() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="sr-only">CE compliance</h1>
-          <ProgressBar pct={pct} tone="success" className="w-64" />
-          <p className="text-xs text-os-grey">
-            <span className="font-semibold text-foreground">
-              {data.completed}/{data.total}
-            </span>{" "}
-            lab members completed CE
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <TermFilter
+      <PageTitle hidden>CE compliance</PageTitle>
+
+      {actionData?.error && !editing && (
+        <Notice tone="danger">
+          {actionData.error}
+        </Notice>
+      )}
+      {actionData?.reminded !== undefined && (
+        <Notice tone="success">
+          Reminded {actionData.reminded} member{actionData.reminded === 1 ? "" : "s"}.
+        </Notice>
+      )}
+
+      <FilterBar
+        lead={
+          <TermPicker
             terms={terms}
             selected={selected}
             includeAll={false}
             replace
             clearOnChange={["page", "member", "view"]}
           />
-          {termId && toRemind > 0 && (
+        }
+        search={{ value: query, onChange: setQuery, placeholder: "Search members" }}
+        columns={[]}
+        count={filterCountText(data.shown, data.total, ["member", "members"])}
+        end={
+          termId && toRemind > 0 && (
             <Form
               method="post"
               onSubmit={confirmSubmit({
                 title: `Remind ${toRemind} member${toRemind === 1 ? "" : "s"}?`,
                 description: `${remindDescription}. Each gets an in-app nudge about their next step, and an email if their settings allow it.`,
-                confirmLabel: "Send reminders",
+                confirmLabel: "Send",
               })}
             >
               <input type="hidden" name="intent" value="remind-non-compliant" />
               <input type="hidden" name="termId" value={termId} />
               <Button type="submit">Remind</Button>
             </Form>
-          )}
-        </div>
-      </header>
+          )
+        }
+      />
 
-      {actionData?.error && !editing && (
-        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {actionData.error}
-        </p>
-      )}
-      {actionData?.reminded !== undefined && (
-        <p className="rounded-lg bg-os-green/10 px-3 py-2 text-sm text-foreground">
-          Reminded {actionData.reminded} member{actionData.reminded === 1 ? "" : "s"}.
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Form method="get" className="w-full max-w-sm">
-          <input type="hidden" name="term" value={selected} />
-          <SearchInput name="q" defaultValue={data.q} placeholder="Search members" aria-label="Search members" />
-        </Form>
-        <p className="text-xs text-os-grey">
-          Showing {data.shown} of {data.total}
+      <div className="flex flex-wrap items-center gap-3">
+        <ProgressBar label="Lab members completed CE" pct={pct} tone="success" className="w-64" />
+        <p className="text-xs text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {data.completed}/{data.total}
+          </span>{" "}
+          lab members completed CE
         </p>
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState art="search" title={data.q ? "No matches" : "No members this term"}>
-          {data.q ? "Try another name." : "Nobody is on this term's roster yet."}
-        </EmptyState>
+        data.q ? (
+          <NoResults title="No members match" onClear={() => setQuery("")}>
+            {`Nobody on this term's roster matches "${data.q}".`}
+          </NoResults>
+        ) : (
+          <EmptyState art="grad-cap" title="No members this term">
+            Nobody is on this term's roster yet.
+          </EmptyState>
+        )
       ) : (
-        <div className={cn(chrome.panel, "overflow-x-auto")}>
-          <table className="w-full min-w-[820px] text-sm">
+        <div className={cn(chrome.panel, "overflow-hidden")}>
+          <Table card={false} minWidth={820}>
             <thead>
-              <tr className="text-left text-[11px] font-semibold uppercase tracking-widest text-os-grey">
-                <th className="px-4 py-3">Member</th>
-                <th className="px-4 py-3">CE credit</th>
-                <th className="px-4 py-3">Workshop attended</th>
-                <th className="px-4 py-3">Reflection</th>
-                <th className="px-4 py-3">Complete</th>
+              <tr>
+                <th>Member</th>
+                <th>CE credit</th>
+                <th>Workshop attended</th>
+                <th>Reflection</th>
+                <th>Complete</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {rows.map((r) => {
                 const first = r.attended[0];
                 const grant = r.grants[0];
                 const done = r.state === "auto" || r.state === "override";
                 return (
                   <tr key={r.userId}>
-                    <td className="px-4 py-3">
+                    <td>
                       <span className="flex items-center gap-3">
-                        <Avatar name={r.name} photoUrl={r.photoUrl} size="compact" />
+                        <Avatar name={r.name} photoUrl={r.photoUrl} size="sm" />
                         <span className="font-medium text-foreground">{r.name}</span>
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <Pill size="sm" dot={r.compliant ? "success" : "danger"}>
+                    <td>
+                      <Pill dot={r.compliant ? "done" : "stopped"}>
                         {r.compliant ? "Met" : "Not yet"}
                       </Pill>
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       {first ? (
                         <>
                           <p className="font-medium text-foreground">{first.offeringTitle}</p>
-                          <p className="text-xs text-os-grey">
+                          <p className="text-xs text-muted-foreground">
                             {TYPE_LABEL[first.offeringType]}
                             {uniqueOfferings(r.attended).length > 1
                               ? ` · +${uniqueOfferings(r.attended).length - 1} more`
@@ -419,38 +422,34 @@ export default function CECompliance() {
                       ) : grant ? (
                         <>
                           <p className="font-medium text-foreground">Granted by admin</p>
-                          <p className="text-xs text-os-grey">{grant.reason ?? "No reason given"}</p>
+                          <p className="text-xs text-muted-foreground">{grant.reason ?? "No reason given"}</p>
                         </>
                       ) : (
                         <>
                           <p className="font-medium text-foreground">No session yet</p>
-                          <p className="text-xs text-os-grey">Attend a workshop or miniseries</p>
+                          <p className="text-xs text-muted-foreground">Attend a workshop or miniseries</p>
                         </>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       {r.reflection ? (
                         <Link
                           to={hrefWith({ view: r.userId, member: null })}
                           preventScrollReset
-                          className="inline-flex items-center gap-1.5 rounded-full bg-os-green/15 px-2.5 py-0.5 text-xs font-medium text-os-green hover:bg-os-green/25"
+                          className="text-xs font-medium text-foreground underline underline-offset-2 hover:text-muted-foreground"
                         >
-                          <Check className="h-3.5 w-3.5" />
                           View response
                         </Link>
                       ) : (
-                        <Pill size="sm" dot="neutral">
-                          Not submitted
-                        </Pill>
+                        <StatusTag word="Not submitted" />
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-check>
                       <Checkbox
                         tone={r.state === "override" ? "warning" : "success"}
                         checked={done}
                         onChange={() => go({ member: r.userId, view: null })}
                         aria-label={`Edit CE completion for ${r.name}`}
-                        shape="square"
                         className="items-center"
                         label={
                           <span
@@ -469,9 +468,9 @@ export default function CECompliance() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
           <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
-            <span className="text-xs text-os-grey">
+            <span className="text-xs text-muted-foreground">
               {(data.page - 1) * PAGE_SIZE + 1} to {(data.page - 1) * PAGE_SIZE + rows.length} of{" "}
               {data.shown}
             </span>

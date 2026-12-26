@@ -1,3 +1,5 @@
+import { ROWS_CLASS } from "~/components/ui/Table";
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { FileSignature } from "lucide-react";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -21,26 +23,26 @@ export default function SignInboxPage() {
   const chrome = useOsChrome();
 
   return (
-    <div className="max-w-2xl mx-auto py-10 space-y-6">
-      <h1 className={chrome.pageTitle}>Documents to sign</h1>
+    <div className="max-w-reading space-y-6">
+      <PageTitle hidden>Documents to sign</PageTitle>
 
       {outstanding.length === 0 ? (
         <EmptyState art="signed-page" title="You're all caught up">Agreements waiting for your signature show up here.</EmptyState>
       ) : (
-        <ul className="space-y-3">
+        <ul className={ROWS_CLASS}>
           {outstanding.map((o) => (
-            <li key={`${o.bindingId}:${o.role}`}>
+            <li key={`${o.bindingId}:${o.role}`} className="border-t border-border first:border-t-0">
               <Link
                 to={`/sign/${o.bindingId}`}
-                className={`flex items-center justify-between gap-3 ${chrome.card} ${chrome.cardPad} transition-colors hover:bg-os-card-hover`}
+                className={`flex items-center justify-between gap-3 px-5 py-2.5 transition-colors hover:bg-os-hover`}
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <span className="p-2 bg-os-accent/10 text-os-accent rounded-lg shrink-0">
-                    <FileSignature className="w-5 h-5" />
+                  <span className="p-2 bg-os-accent-ink/10 text-os-accent-ink rounded-lg shrink-0">
+                    <FileSignature className="size-icon-lg" />
                   </span>
-                  <span className="font-medium text-foreground truncate">{o.documentName}</span>
+                  <span className="truncate text-sm font-semibold text-foreground">{o.documentName}</span>
                 </span>
-                <span className="text-sm font-medium text-os-accent shrink-0">
+                <span className="text-sm font-medium text-os-accent-ink shrink-0">
                   {o.role === "mentee" ? "Countersign →" : "Review and sign →"}
                 </span>
               </Link>

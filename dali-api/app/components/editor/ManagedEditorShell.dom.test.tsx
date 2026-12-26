@@ -7,7 +7,6 @@ import { ManagedEditorShell } from "./ManagedEditorShell";
 import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
 import { OverflowMenu } from "~/components/shell/OverflowMenu";
 import { DialogProvider } from "~/components/ui/dialog";
-import { Menu } from "~/components/ui/floating";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -48,10 +47,10 @@ async function mount(props: Record<string, unknown> = {}) {
                 {
                   name: "Mentor agreement",
                   status: "v4 · In force",
-                  headerActions: createElement("button", { type: "button" }, "New version"),
-                  menuItems: createElement(Menu.Item, null, "Archive"),
+                  headerActions: createElement("button", { type: "button" }, "Preview"),
+                  primaryAction: createElement("button", { type: "button" }, "New version"),
+                  menuItems: [{ group: "end", key: "archive", label: "Archive", safety: "asks", onSelect: () => {} }],
                   rename: { name: "Mentor agreement", renameIntent: "rename" },
-                  metaBadges: createElement("span", null, "slug: mentor"),
                   ...props,
                 },
                 createElement("p", null, "body"),
@@ -78,17 +77,24 @@ afterEach(() => {
 });
 
 describe("ManagedEditorShell", () => {
-  it("has no in-page title", async () => {
+  it("shows the name on the page, with the main action beside it", async () => {
     await mount();
-    expect(container.querySelector("h1")).toBeNull();
-    expect(container.textContent).not.toContain("Mentor agreement");
+    const title = container.querySelector("h1")!;
+    expect(title.textContent).toBe("Mentor agreement");
+    expect(title.parentElement!.textContent).toContain("New version");
   });
 
-  it("puts the status and actions in the page bar and keeps meta badges in the body", async () => {
+  it("keeps the editor mounted, but hidden, behind another tab", async () => {
+    await mount({ tabRow: createElement("nav", null, "tabs"), panel: createElement("p", null, "settings panel") });
+    const body = [...container.querySelectorAll("p")].find((p) => p.textContent === "body")!;
+    expect(body.closest("[hidden]")).not.toBeNull();
+    expect(container.textContent).toContain("settings panel");
+  });
+
+  it("puts the status and Preview in the page bar", async () => {
     await mount();
     expect(container.querySelector("[data-testid=status]")!.textContent).toBe("v4 · In force");
-    expect(container.querySelector("[data-testid=actions]")!.textContent).toBe("New version");
-    expect(container.textContent).toContain("slug: mentor");
+    expect(container.querySelector("[data-testid=actions]")!.textContent).toBe("Preview");
   });
 
   it("lists only the page's own rows in the overflow, with no Rename row", async () => {

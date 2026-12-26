@@ -1,20 +1,15 @@
+import { formatDay, formatTimeRange, formatTimeOnly, formatDateRange } from "~/lib/display";
 type SessionTime = { datetime: string | Date; endsAt: string | Date | null };
 
 const fmt = (tz: string, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-US", { timeZone: tz, ...opts });
 
 export function sessionDay(value: string | Date, tz: string): string {
-  return fmt(tz, { weekday: "short", month: "short", day: "numeric" }).format(new Date(value));
+  return formatDay(value, tz);
 }
 
 function timeRange(s: SessionTime, tz: string): string {
-  const t = fmt(tz, { hour: "numeric", minute: "2-digit" });
-  const start = t.format(new Date(s.datetime));
-  if (!s.endsAt) return start;
-  const end = t.format(new Date(s.endsAt));
-  const startPeriod = start.slice(-2);
-  const sameHalf = startPeriod === end.slice(-2);
-  return `${sameHalf ? start.slice(0, -3) : start} to ${end}`;
+  return s.endsAt ? formatTimeRange(s.datetime, s.endsAt, tz) : formatTimeOnly(s.datetime, tz);
 }
 
 export function scheduleSummary(
@@ -24,12 +19,9 @@ export function scheduleSummary(
   if (sessions.length === 0) {
     return { range: "Dates TBD", pattern: null, patternWithRange: "Times to be posted" };
   }
-  const day = fmt(tz, { month: "short", day: "numeric" });
   const first = sessions[0]!;
   const last = sessions[sessions.length - 1]!;
-  const start = day.format(new Date(first.datetime));
-  const end = day.format(new Date(last.datetime));
-  const range = start === end ? start : `${start} to ${end}`;
+  const range = formatDateRange(first.datetime, last.datetime, tz);
 
   const weekday = fmt(tz, { weekday: "long" });
   const days = new Set(sessions.map((s) => weekday.format(new Date(s.datetime))));

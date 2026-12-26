@@ -1,7 +1,12 @@
+import { formatDateShort } from "~/lib/display";
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { useFetcher, useLoaderData } from "react-router";
-import { Home, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import type { Route } from "./+types/partner.settings";
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
@@ -23,6 +28,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { FormField } from "~/components/ui/FormField";
 import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { useToast } from "~/components/ui/toast";
 import { InfoTip, Menu } from "~/components/ui/floating";
 import { saveNotificationSettings } from "~/lib/notification-settings.server";
@@ -39,12 +45,7 @@ import {
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
 
-export const handle = {
-  breadcrumbTrail: () => [
-    { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
-    { label: "Settings" },
-  ],
-};
+export const handle = { breadcrumbTrail: [{ label: "Settings" }] };
 
 type ActionResult = { ok: true; intent: string } | { ok: false; error: string };
 
@@ -98,11 +99,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           pendingInvites: invites.map((inv) => ({
             id: inv.id,
             email: inv.email,
-            expires: new Date(inv.expiresAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              timeZone: dateZone,
-            }),
+            expires: formatDateShort(inv.expiresAt, dateZone),
           })),
         };
       }),
@@ -292,7 +289,7 @@ function useSettingsFetcher(successMessage: string, onSuccess?: () => void) {
 function Section({ title, info, action, children }: { title: string; info?: string; action?: ReactNode; children: ReactNode }) {
   const chrome = useOsChrome();
   return (
-    <section className="flex flex-col gap-4 rounded-os-card bg-os-card p-5">
+    <section className="flex flex-col gap-4 rounded-os-card bg-card p-5 border border-border">
       <div className="flex items-center justify-between gap-3">
         <h2 className={cn(chrome.sectionTitle, "flex items-center gap-1.5")}>
           {title}
@@ -307,15 +304,16 @@ function Section({ title, info, action, children }: { title: string; info?: stri
 
 function FormError({ error }: { error: string | null }) {
   if (!error) return null;
-  return <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>;
+  return <Notice tone="danger">{error}</Notice>;
 }
 
 function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoPreviewUrl">) {
   const { fetcher, error, busy } = useSettingsFetcher("Profile saved");
+  const form = useFormDirty({ saving: busy, error });
   const { fieldLabel } = useOsChrome();
   return (
-    <Section title="Profile">
-      <fetcher.Form method="post" className="os-form flex flex-col gap-4">
+      <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
+      <Section title="Profile">
         <input type="hidden" name="intent" value="profile" />
         <PhotoUploadField
           userId={me.userId}
@@ -338,20 +336,25 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
             <TimeZoneField defaultValue={me.timeZone} />
           </div>
         </div>
-        <FormError error={error} />
-        <Button type="submit" disabled={busy} className="self-start">
-          Save profile
-        </Button>
+        </Section>
+        <SaveBar
+          what="profile"
+          dirty={form.dirty}
+        changed={form.changed}
+          saving={busy}
+          error={form.error}
+          onDiscard={form.discard}
+        />
       </fetcher.Form>
-    </Section>
   );
 }
 
 function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) {
   const { fetcher, error, busy } = useSettingsFetcher("Organization saved");
+  const form = useFormDirty({ saving: busy, error });
   return (
-    <Section title={org.name}>
-      <fetcher.Form method="post" className="os-form flex flex-col gap-4">
+      <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
+      <Section title={org.name}>
         <input type="hidden" name="intent" value="org" />
         <input type="hidden" name="orgId" value={org.id} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -375,12 +378,16 @@ function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) 
           defaultChecked={org.showcaseConsent}
           label={`The lab can name ${org.name} and show its projects on the DALI website`}
         />
-        <FormError error={error} />
-        <Button type="submit" disabled={busy} className="self-start">
-          Save organization
-        </Button>
+        </Section>
+        <SaveBar
+          what="organization"
+          dirty={form.dirty}
+        changed={form.changed}
+          saving={busy}
+          error={form.error}
+          onDiscard={form.discard}
+        />
       </fetcher.Form>
-    </Section>
   );
 }
 
@@ -431,14 +438,14 @@ function TeamSection({ org }: { org: OrgData }) {
       info="Anyone on the team can edit the organization and invite people. The primary contact manages who is on it."
       action={
         !inviting && (
-          <Button variant="secondary" size="sm" onClick={() => setInviting(true)}>
+          <Button variant="secondary" onClick={() => setInviting(true)}>
             Invite teammate
           </Button>
         )
       }
     >
       {inviting && (
-        <invite.fetcher.Form method="post" className="os-form flex flex-col gap-3 rounded-os-item bg-os-well p-4">
+        <invite.fetcher.Form method="post" className="os-form flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border">
           <input type="hidden" name="intent" value="invite" />
           <input type="hidden" name="orgId" value={org.id} />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -447,10 +454,10 @@ function TeamSection({ org }: { org: OrgData }) {
           </div>
           <FormError error={invite.error} />
           <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={invite.busy}>
+            <Button type="submit" disabled={invite.busy}>
               Send invite
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setInviting(false)}>
+            <Button variant="ghost" onClick={() => setInviting(false)}>
               Cancel
             </Button>
           </div>
@@ -469,30 +476,27 @@ function TeamSection({ org }: { org: OrgData }) {
             <li key={m.id} className="flex items-center gap-3 py-3">
               <div className="min-w-0 flex-1">
                 <span className="text-sm font-medium text-foreground">{name}</span>
-                {isRowPrimary && (
-                  <span className="ml-2 rounded-full bg-os-accent/15 px-2 py-0.5 text-xs text-os-accent">
-                    Primary contact
-                  </span>
-                )}
-                <div className="text-xs text-muted-foreground">
+                {isRowPrimary && <Pill className="ml-2">Primary contact</Pill>}
+                <div className="break-words text-xs text-muted-foreground">
                   {m.contact.email ?? ""}
                   {m.role ? ` · ${m.role}` : ""}
                 </div>
               </div>
-              {(showMakePrimary || showRemove) && (
+              {showMakePrimary && !showRemove && (
+                <Button size="sm" variant="secondary" disabled={rowAction.busy} onClick={() => void makePrimary(m.id, name)}>
+                  Make primary contact
+                </Button>
+              )}
+              {showMakePrimary && showRemove && (
                 <Menu
                   align="right"
                   ariaLabel={`Actions for ${name}`}
-                  trigger={<IconButton label="More" icon={MoreHorizontal} disabled={rowAction.busy} />}
+                  trigger={<IconButton label={`Actions for ${name}`} icon={MoreHorizontal} disabled={rowAction.busy} />}
                 >
-                  {showMakePrimary && (
-                    <Menu.Item onSelect={() => void makePrimary(m.id, name)}>Make primary contact</Menu.Item>
-                  )}
-                  {showRemove && (
-                    <Menu.Item destructive onSelect={() => void remove(m.id, name)}>
-                      Remove
-                    </Menu.Item>
-                  )}
+                  <Menu.Item onSelect={() => void makePrimary(m.id, name)}>Make primary contact</Menu.Item>
+                  <Menu.Item destructive onSelect={() => void remove(m.id, name)}>
+                    Remove
+                  </Menu.Item>
                 </Menu>
               )}
             </li>
@@ -501,19 +505,23 @@ function TeamSection({ org }: { org: OrgData }) {
         {org.pendingInvites.map((inv) => (
           <li key={inv.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
-              <span className="text-sm text-foreground">{inv.email}</span>
-              <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Invited</span>
-              <div className="text-xs text-muted-foreground">Expires {inv.expires}</div>
+              <p className="truncate text-sm text-foreground" title={inv.email}>
+                {inv.email}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <StatusTag word="Invited" />
+                Expires {inv.expires}
+              </div>
             </div>
-            <Menu
-              align="right"
-              ariaLabel={`Actions for ${inv.email}`}
-              trigger={<IconButton label="More" icon={MoreHorizontal} disabled={rowAction.busy} />}
+            <Button
+              size="sm"
+              variant="secondary"
+              tone="danger"
+              disabled={rowAction.busy}
+              onClick={() => void revoke(inv.id, inv.email)}
             >
-              <Menu.Item destructive onSelect={() => void revoke(inv.id, inv.email)}>
-                Revoke invite
-              </Menu.Item>
-            </Menu>
+              Revoke invite
+            </Button>
           </li>
         ))}
       </ul>
@@ -557,8 +565,8 @@ export default function PartnerSettings() {
   const chrome = useOsChrome();
   const { me, photoPreviewUrl, orgs, replies } = useLoaderData<typeof loader>();
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8">
-      <h1 className={chrome.pageTitle}>Settings</h1>
+    <div className="flex max-w-reading flex-col gap-8">
+      <PageTitle hidden>Settings</PageTitle>
       <ProfileSection me={me} photoPreviewUrl={photoPreviewUrl} />
       {orgs.map((org) => (
         <div key={org.id} className="flex flex-col gap-8">

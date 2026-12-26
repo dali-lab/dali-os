@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useEffect, useMemo, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useRevalidator } from "react-router";
@@ -73,7 +74,7 @@ function AlumPanelBody({ id }: { id: string }) {
     };
   }, [id, activityKey]);
 
-  const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const dateLabel = (iso: string) => formatDateShort(iso);
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="alum">
@@ -87,8 +88,8 @@ function AlumPanelBody({ id }: { id: string }) {
             {(initiative.archived || role?.archived) && <ArchivedTag />}
           </p>
         )}
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Alum</p>
-        <h3 className="font-heading text-lg font-semibold text-foreground">
+        <p className="text-xs font-semibold text-muted-foreground">Alum</p>
+        <h3 className="text-lg font-semibold text-foreground">
           {alum?.name ?? task.title}
           {alum?.classYear && <span className="ml-2 text-sm font-normal text-muted-foreground">{classYearLabel(alum.classYear)}</span>}
         </h3>
@@ -124,7 +125,7 @@ function AlumPanelBody({ id }: { id: string }) {
         </PanelRow>
         <PanelRow label="DALI OS">
           <div className="flex flex-wrap items-center gap-2">
-            {alum && <Pill size="sm">{ROSTER_STAGE_LABELS[alum.stage]}</Pill>}
+            {alum && <Pill>{ROSTER_STAGE_LABELS[alum.stage]}</Pill>}
             {alum && (
               <Link
                 to={`?tab=roster&q=${encodeURIComponent(alum.name)}`}
@@ -141,8 +142,8 @@ function AlumPanelBody({ id }: { id: string }) {
               {days === null ? "Not emailed yet" : days === 0 ? "Today" : `${days} days ago`}
             </span>
             {canEdit && (
-              <Button variant="secondary" size="xs" onClick={() => setComposing(true)}>
-                <Mail className="h-3.5 w-3.5" aria-hidden />
+              <Button variant="secondary" size="sm" onClick={() => setComposing(true)}>
+                <Mail className="size-icon-sm" aria-hidden />
                 Send follow-up
               </Button>
             )}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { filterColumns } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardKind, ProgressTimelineData } from "../types";
 import { boardData, byLabel, cleanup, click, defaultOptions, mockFetch, q, render } from "./harness";
@@ -125,7 +126,7 @@ describe("toolbar order", () => {
     await mount(url);
     const toolbar = q("[role=toolbar]")!;
     const period = toolbar.querySelector("[aria-label=Sprint], [data-timeline-controls]")!;
-    const order = [byLabel("Progress area"), period, byLabel("Layout"), button("Filter"), button("Display"), button("New task")];
+    const order = [byLabel("Progress area"), period, button("Filter"), button("Display"), byLabel("Layout"), button("New task")];
     for (const el of order) expect(el).not.toBeNull();
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -134,8 +135,7 @@ describe("toolbar order", () => {
 
   it("opens Filter and Display on the Timeline", async () => {
     await mount("/?view=timeline");
-    await click(button("Filter"));
-    expect(q('[aria-label="Owner"]')).not.toBeNull();
+    expect(await filterColumns()).toContain("Owner");
     await click(button("Display"));
     expect(document.body.textContent).toContain("Show stories expanded");
     expect(document.body.textContent).toContain("Show milestones");

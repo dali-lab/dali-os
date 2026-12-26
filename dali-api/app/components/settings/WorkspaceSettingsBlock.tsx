@@ -48,12 +48,12 @@ export function WorkspaceSettingsBlock() {
   }, []);
 
   return (
-    <div className="rounded-os-card bg-os-card divide-y divide-os-container/70">
+    <div className="rounded-os-card bg-card divide-y divide-border border border-border">
       {inDesktopApp && (
         <div className="flex flex-col gap-3 px-6 py-5">
           <div>
-            <p className="text-[15px] text-foreground">Tabs</p>
-            <p className="mt-0.5 text-sm text-os-grey">Open pages in tabs above the page. Saved on this device. Reloads DALI OS.</p>
+            <p className="text-base text-foreground">Tabs</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Open pages in tabs above the page. Saved on this device. Reloads DALI OS.</p>
           </div>
           <div role="radiogroup" aria-label="Tabs" className="grid gap-3 sm:grid-cols-2">
             {TAB_MODES.map((m) => {
@@ -71,8 +71,8 @@ export function WorkspaceSettingsBlock() {
                     reloadSettings();
                   }}
                   className={cn(
-                    "flex flex-col gap-3 rounded-os-item border-2 bg-os-well p-3 text-left transition-colors",
-                    active ? "border-os-accent" : "border-transparent hover:border-os-container-hi",
+                    "flex flex-col gap-3 rounded-os-item border-2 bg-popover p-3 text-left transition-colors",
+                    active ? "border-os-accent-ink" : "border-transparent hover:border-os-container-hi",
                   )}
                 >
                   <TabsPreview tabs={m.tabs} />
@@ -87,10 +87,10 @@ export function WorkspaceSettingsBlock() {
         <div className="flex items-center gap-5 px-6 py-4">
           <TabsPreview tabs className="hidden w-40 shrink-0 sm:flex" />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] text-foreground">Tabs</p>
-            <p className="mt-0.5 text-sm text-os-grey">Tabs are in the desktop app.</p>
+            <p className="text-base text-foreground">Tabs</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Tabs are in the desktop app.</p>
           </div>
-          <a href="/download" className={cn(buttonClasses("secondary", "sm"), "shrink-0")}>
+          <a href="/download" className={cn(buttonClasses("secondary"), "shrink-0")}>
             Download
           </a>
         </div>
@@ -156,7 +156,7 @@ export function PresenceSettingsBlock({ hideActivity }: { hideActivity: boolean 
     : hideActivity;
 
   return (
-    <div className="rounded-os-card bg-os-card">
+    <div className="rounded-os-card bg-card border border-border">
       <SettingRow
         label="Appear away"
         help="Hide your online dot from other members. You still get notifications."

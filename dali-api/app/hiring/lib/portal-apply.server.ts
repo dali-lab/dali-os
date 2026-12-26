@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -13,7 +14,6 @@ import { closedDomainIdSet, frozenSelection } from "~/hiring/lib/application-loc
 import type { Question } from "~/types";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
 
 type ResolvedApplyCycle =
@@ -41,7 +41,7 @@ async function pastStudentsCycleName(cycleId: string): Promise<string | null> {
   return cycle?.applicants === "Students" && status && status !== "Draft" ? cycle.name : null;
 }
 
-function isOpenStudentsCycle(cycle: ActiveCycle): boolean {
+export function isOpenStudentsCycle(cycle: ActiveCycle): boolean {
   return cycle.applicants === "Students" && cycle.currentStatus === "Open";
 }
 
@@ -76,7 +76,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       choose: resolved.choices.map((c) => ({
         id: c.id,
         name: c.name,
-        closesOn: c.closeDate ? formatInTimeZone(c.closeDate, APPLICATION_TZ, { month: "short", day: "numeric" }) : null,
+        closesOn: c.closeDate ? formatDateShort(c.closeDate) : null,
         href: applicantPortalPath("Students", c.id),
       })),
     };

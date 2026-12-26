@@ -60,7 +60,7 @@ const pageData = (page: number) => ({
 function Results() {
   const [params] = useSearchParams();
   const page = Number(params.get("page") ?? 1);
-  return createElement(VersionResults, { formId: "f1", versionNumber: 1, results: pageData(page) as never, lead: null });
+  return createElement(VersionResults, { formId: "f1", versionNumber: 1, results: pageData(page) as never });
 }
 
 async function mount(entry: string) {

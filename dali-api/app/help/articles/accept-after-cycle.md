@@ -7,7 +7,7 @@ keywords: [late accept, post-cycle, after the cycle, add applicant, manual accep
 questions: ["How do I accept someone after the cycle closed?","How do I add an applicant who didn't apply in the portal?"]
 ---
 
-Sometimes a domain is short after the cycle and someone applies another way, such as by email. Core can add them to the cycle and accept them from the cycle page. This works on Students cycles that are **Under review** or **Completed**.
+Sometimes a domain is short after the cycle and someone applies another way, such as by email. Core can add them to the cycle and accept them from the cycle page. This works on Students cycles that are **In review** or **Done**.
 
 ## Add and accept
 

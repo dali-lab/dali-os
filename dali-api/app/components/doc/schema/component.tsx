@@ -126,10 +126,10 @@ function ComponentForm({
             ))}
             <button
               type="button"
-              className="os-add-btn os-add-btn--sm self-start"
+              className={buttonClasses("secondary", "sm", "self-start")}
               onClick={() => setItems([...draft.items, {}])}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="size-icon" />
               Add {def.itemLabel?.toLowerCase()}
             </button>
           </div>
@@ -138,7 +138,7 @@ function ComponentForm({
           <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className={buttonClasses("primary", "sm", "dali-cmp-done")}>
+          <button type="submit" className={buttonClasses("primary", "md", "dali-cmp-done")}>
             Done
           </button>
         </div>
@@ -264,7 +264,7 @@ export function ComponentBlock({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setEditing(true)}
         >
-          <Plus size={14} strokeWidth={1.5} aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           Add to {def.title.toLowerCase()}
         </button>
       ) : (

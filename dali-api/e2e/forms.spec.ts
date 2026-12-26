@@ -36,13 +36,13 @@ test.describe('Forms', () => {
     );
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await saved;
-    await expect(page.getByRole('button', { name: 'v1 · Published' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: /^Version 1, published by/ })).toBeVisible({ timeout: 20_000 });
 
     await page.reload();
     await expect(page.getByText(NAME_Q)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(COLOR_Q)).toBeVisible();
-    await expect(page.getByText('Required', { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'v1 · Published' })).toBeVisible();
+    await expect(page.getByText('Short answer, required')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Version 1, published by/ })).toBeVisible();
     fillToken = await fillTokenFor(formId);
   });
 
@@ -67,11 +67,11 @@ test.describe('Forms', () => {
 
   test('the creator sees the response after a reload', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: FORM_CREATOR });
-    await page.goto(`/forms/edit/${formId}?view=results&show=responses`);
+    await page.goto(`/forms/edit/${formId}?tab=responses`);
     await expect(page.getByText('Mira Chen').first()).toBeVisible();
     await expect(page.getByText(ANSWER).first()).toBeVisible();
 
-    await page.goto(`/forms/edit/${formId}?view=results`);
+    await page.goto(`/forms/edit/${formId}?tab=summary`);
     await expect(page.getByText('1 response', { exact: true })).toBeVisible();
     await expect(page.getByText('1 answered, 0 skipped')).toBeVisible();
     await expect(page.getByText('0 answered, 1 skipped')).toBeVisible();
@@ -79,11 +79,11 @@ test.describe('Forms', () => {
 
   test('members without edit access cannot open the builder or read responses', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: 'eng.lead@dali.dartmouth.edu' });
-    for (const url of [`/forms/edit/${formId}`, `/forms/edit/${formId}?view=results&show=responses`, `/forms/responses/${formId}`]) {
+    for (const url of [`/forms/edit/${formId}`, `/forms/edit/${formId}?tab=responses`, `/forms/responses/${formId}`]) {
       await page.goto(url, { waitUntil: 'commit' }); // the server redirects, which aborts a 'load' wait
       await expect(page).toHaveURL(new RegExp(`/forms/fill/${fillToken}`));
       await expect(page.getByText(FORM_NAME).first()).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Add a question' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Add question' })).toHaveCount(0);
       await expect(page.getByText(ANSWER)).toHaveCount(0);
     }
 
@@ -94,6 +94,6 @@ test.describe('Forms', () => {
 
     await loginAs({ daliEmail: FORM_CREATOR });
     await page.goto(`/forms/edit/${formId}`);
-    await expect(page.getByRole('button', { name: 'v1 · Published' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Version 1, published by/ })).toBeVisible();
   });
 });

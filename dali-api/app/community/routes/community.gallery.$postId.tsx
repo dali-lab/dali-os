@@ -1,3 +1,6 @@
+import { formatDateShort } from "~/lib/display";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import {
@@ -40,11 +43,11 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  breadcrumb: (data: unknown) =>
-    (data as { post?: { author: { name: string } } } | undefined)?.post?.author.name ?? "Post",
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.gallery,
+    { label: (data as { post?: { author: { name: string } } } | undefined)?.post?.author.name ?? "Post" },
+  ],
 };
-
-const TAKEN_DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireGalleryViewer(request);
@@ -83,6 +86,7 @@ export default function GalleryPostPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PageTitle hidden>Gallery post</PageTitle>
       <section className="flex flex-col gap-6">
         <GalleryNavRow userId={userId} onPost={() => setComposing(true)} />
 
@@ -108,7 +112,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
   const portrait = post.height > post.width;
 
   return (
-    <article className="mx-auto grid w-full max-w-[1040px] overflow-hidden rounded-os-card bg-os-card md:grid-cols-[minmax(0,1.25fr)_minmax(320px,1fr)]">
+    <article className="mx-auto grid w-full max-w-[1040px] overflow-hidden rounded-os-card bg-card md:grid-cols-[minmax(0,1.25fr)_minmax(320px,1fr)] border border-border">
       <div
         className="flex items-center justify-center"
         style={{ backgroundColor: post.color }}
@@ -138,9 +142,9 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
             >
               {galleryByline(post.author.name, post.author.classYear)}
             </Link>
-            <p className="text-xs text-os-grey" suppressHydrationWarning>
+            <p className="text-xs text-muted-foreground" suppressHydrationWarning>
               {post.takenAt
-                ? `Taken ${TAKEN_DATE.format(new Date(post.takenAt))} · Posted ${relativeTime(post.createdAt)}`
+                ? `Taken ${formatDateShort(post.takenAt)} · Posted ${relativeTime(post.createdAt)}`
                 : relativeTime(post.createdAt)}
             </p>
           </div>
@@ -148,8 +152,8 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
         </header>
 
         {post.hidden && (
-          <div className="flex items-start gap-2.5 rounded-os-item bg-os-container px-3 py-2.5 text-sm text-foreground">
-            <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+          <div className="flex items-start gap-2.5 rounded-os-item bg-muted px-3 py-2.5 text-sm text-foreground">
+            <EyeOff className="mt-0.5 size-icon shrink-0 text-muted-foreground" aria-hidden />
             <p className="min-w-0 flex-1">
               {post.reportCount >= GALLERY_REPORTS_TO_HIDE
                 ? `Hidden after ${post.reportCount} reports.`
@@ -162,7 +166,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
                 onClick={() =>
                   restore.submit({ intent: "restore", postId: post.id }, { method: "post" })
                 }
-                className="shrink-0 font-semibold text-os-accent hover:underline"
+                className="shrink-0 font-semibold text-os-accent-ink hover:underline"
               >
                 Restore
               </button>
@@ -171,15 +175,15 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
         )}
 
         {post.caption && (
-          <p className="whitespace-pre-wrap break-words text-[15px] text-foreground">{post.caption}</p>
+          <p className="whitespace-pre-wrap break-words text-base text-foreground">{post.caption}</p>
         )}
 
         {post.albumId && post.albumTitle && (
           <Link
             to={galleryFeedHref({ album: post.albumId })}
-            className="inline-flex items-center gap-1.5 self-start text-sm text-os-accent hover:underline"
+            className="inline-flex items-center gap-1.5 self-start text-sm text-os-accent-ink hover:underline"
           >
-            <Layers className="h-4 w-4" aria-hidden />
+            <Layers className="size-icon" aria-hidden />
             {post.albumTitle}
           </Link>
         )}

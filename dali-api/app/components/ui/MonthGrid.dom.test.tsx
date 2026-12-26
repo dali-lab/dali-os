@@ -51,7 +51,7 @@ describe("MonthGrid", () => {
       weekLabel: (k) => k.slice(8),
       isShaded: (k) => k === "2026-11-10",
     });
-    expect(container.querySelector("[data-day='2026-11-10']")!.className).toContain("bg-os-accent/10");
+    expect(container.querySelector("[data-day='2026-11-10']")!.className).toContain("bg-os-accent-ink/10");
     expect(container.textContent).toContain("26");
   });
 

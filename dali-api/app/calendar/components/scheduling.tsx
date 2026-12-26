@@ -1,5 +1,9 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { SkeletonRows } from "~/components/ui/Skeleton";
+import { StatusMark } from "~/components/ui/Pill";
+import { buttonClasses } from "~/components/ui/Button";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { ChevronLeft, ChevronRight, Mail, RefreshCw, Search, UsersRound, X } from "lucide-react";
 import {
   autoUpdate,
@@ -14,12 +18,12 @@ import {
   useRole,
   FloatingPortal,
 } from "@floating-ui/react";
-import { Tooltip, Combobox, type SelectOption } from "~/components/ui/floating";
+import { Combobox, type SelectOption } from "~/components/ui/floating";
 import { PersonLabel } from "~/components/ui/PersonPicker";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { fullName } from "~/lib/display";
+import { fullName, formatSessionWhen } from "~/lib/display";
 import type { RsvpStatus } from "~/calendar/lib/types";
 import { isGuestEmail } from "~/calendar/lib/guest-emails";
 import {
@@ -31,12 +35,9 @@ import {
 } from "~/calendar/components/WeekGrid";
 import { findOptimalSlots, type RankedSlot } from "~/calendar/lib/optimal-times";
 import { slotStatus } from "~/calendar/lib/slot-availability";
-import {
-  type GroupOption, type UserOption, type GroupAvailResponse, type ProjectOption,
-  type CalendarLinkDTO, type WhDay, type EventBlock, type LoaderData,
-} from "~/calendar/lib/types";
-import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
+import { type GroupOption, type UserOption, type GroupAvailResponse, type WhDay, type EventBlock } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export function userLabel(u: UserOption) {
   const name = fullName(u);
@@ -70,21 +71,17 @@ export function WeekToolbar({
    */
   weekNav?: { onShift: (weeks: number) => void; onToday: () => void };
 }) {
-  const { iconBtn } = useOsChrome();
   // Use URL-relative resolution so "?weekStart=…" stays on /calendar instead of
   // bubbling up to the parent route (which would land on /).
   const prev = `?weekStart=${shiftWeekParam(weekStartIso, -1)}`;
   const next = `?weekStart=${shiftWeekParam(weekStartIso, 1)}`;
-  const todayClass = cn(
-    "text-xs font-semibold transition-colors",
-    "os-edit-btn os-add-btn--sm",
-  );
+  const todayClass = buttonClasses("secondary", "sm");
   return (
     <div className={cn("flex items-center justify-between", "mb-5")}>
       <div className="flex items-center gap-3">
         <h2
           className={cn(
-            "font-heading text-foreground",
+            "text-foreground",
             "text-2xl font-medium",
           )}
         >
@@ -93,63 +90,30 @@ export function WeekToolbar({
         <div className="flex items-center gap-1">
           {weekNav ? (
             <>
-              <button
-                type="button"
-                aria-label="Previous week"
-                onClick={() => weekNav.onShift(-1)}
-                className={iconBtn}
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
+              <IconButton label="Previous week" icon={ChevronLeft} onClick={() => weekNav.onShift(-1)} />
               <button type="button" onClick={weekNav.onToday} className={todayClass}>
                 Today
               </button>
-              <button
-                type="button"
-                aria-label="Next week"
-                onClick={() => weekNav.onShift(1)}
-                className={iconBtn}
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              <IconButton label="Next week" icon={ChevronRight} onClick={() => weekNav.onShift(1)} />
             </>
           ) : (
             <>
-              <Link
-                to={prev}
-                relative="path"
-                aria-label="Previous week"
-                preventScrollReset
-                className={iconBtn}
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </Link>
+              <IconLink label="Previous week" icon={ChevronLeft} to={prev} relative="path" preventScrollReset />
               <Link to="?" relative="path" preventScrollReset className={todayClass}>
                 Today
               </Link>
-              <Link
-                to={next}
-                relative="path"
-                aria-label="Next week"
-                preventScrollReset
-                className={iconBtn}
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Link>
+              <IconLink label="Next week" icon={ChevronRight} to={next} relative="path" preventScrollReset />
             </>
           )}
           {onRefresh && (
-            <Tooltip content={refreshing ? "Refreshing…" : "Refresh availability"}>
-              <button
-                type="button"
-                onClick={onRefresh}
-                disabled={refreshing}
-                aria-label="Refresh availability"
-                className={cn(iconBtn, "disabled:opacity-50")}
-              >
-                <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-              </button>
-            </Tooltip>
+            <IconButton
+              label="Refresh availability"
+              tooltip={refreshing ? "Refreshing…" : "Refresh availability"}
+              icon={RefreshCw}
+              iconClassName={`${refreshing ? "animate-spin" : ""}`}
+              onClick={onRefresh}
+              disabled={refreshing}
+            />
           )}
         </div>
       </div>
@@ -303,7 +267,7 @@ export function ParticipantPicker({
     Accepted: "text-os-green",
     Declined: "text-destructive",
     Tentative: "text-os-amber",
-    Pending: "text-muted-foreground/40",
+    Pending: "text-os-muted",
   };
   const listId = "participant-list";
 
@@ -321,17 +285,17 @@ export function ParticipantPicker({
           inputRef.current?.focus();
         }}
         className={cn(
-          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-background px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-os-focus",
+          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-os-field-edge bg-os-field px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring",
           fieldRadius,
         )}
       >
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <Search className="size-icon shrink-0 text-muted-foreground" />
         {selectedGroupIds.map((gid) => {
           const g = groupsById.get(gid);
           if (!g) return null;
           return (
-            <span key={`g:${gid}`} className={cn(chip, "bg-os-accent/15 text-os-accent")}>
-              <UsersRound className="h-3 w-3" />
+            <span key={`g:${gid}`} className={chip}>
+              <UsersRound className="size-icon-sm" />
               {g.name}
               <button
                 type="button"
@@ -339,7 +303,7 @@ export function ParticipantPicker({
                 aria-label={`Remove ${g.name}`}
                 className="opacity-60 hover:opacity-100"
               >
-                <X className="h-3 w-3" />
+                <X className="size-icon-sm" />
               </button>
             </span>
           );
@@ -352,7 +316,7 @@ export function ParticipantPicker({
             <span key={`u:${uid}`} className={chip}>
               {rsvp && (
                 <span
-                  className={cn("text-[9px] leading-none", RSVP_DOT[rsvp])}
+                  className={cn("text-[10px] leading-none", RSVP_DOT[rsvp])}
                   title={`RSVP: ${rsvp}`}
                   aria-label={`RSVP: ${rsvp}`}
                 >
@@ -366,20 +330,20 @@ export function ParticipantPicker({
                 aria-label={`Remove ${userLabel(u)}`}
                 className="opacity-60 hover:opacity-100"
               >
-                <X className="h-3 w-3" />
+                <X className="size-icon-sm" />
               </button>
             </span>
           );
         })}
         {fixedGuestEmails.map((email) => (
-          <span key={`fe:${email}`} className={chip} title="Invited by this record — not removable here">
-            <Mail className="h-3 w-3 text-muted-foreground" />
+          <span key={`fe:${email}`} className={chip} title="Invited by this record, so you can't remove them here">
+            <Mail className="size-icon-sm text-muted-foreground" />
             {email}
           </span>
         ))}
         {guestEmails.map((email) => (
           <span key={`e:${email}`} className={chip}>
-            <Mail className="h-3 w-3 text-muted-foreground" />
+            <Mail className="size-icon-sm text-muted-foreground" />
             {email}
             <button
               type="button"
@@ -387,7 +351,7 @@ export function ParticipantPicker({
               aria-label={`Remove ${email}`}
               className="opacity-60 hover:opacity-100"
             >
-              <X className="h-3 w-3" />
+              <X className="size-icon-sm" />
             </button>
           </span>
         ))}
@@ -472,7 +436,7 @@ export function ParticipantPicker({
                       }}
                       className={cn(
                         "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
-                        isActive ? "bg-os-container" : "hover:bg-os-container",
+                        isActive ? "bg-muted" : "hover:bg-muted",
                       )}
                       {...getItemProps({
                         // The input's blur would otherwise close the panel before
@@ -484,7 +448,7 @@ export function ParticipantPicker({
                       {it.kind === "group" ? (
                         <>
                           <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                            <UsersRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <UsersRound className="size-icon-sm shrink-0 text-muted-foreground" />
                             {it.g.name}
                           </span>
                           <span className="shrink-0 text-[11px] text-muted-foreground">
@@ -495,7 +459,7 @@ export function ParticipantPicker({
                         <PersonLabel name={userLabel(it.u)} secondary={it.u.daliEmail} />
                       ) : (
                         <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                          <Mail className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <Mail className="size-icon-sm shrink-0 text-muted-foreground" />
                           Invite {it.email}
                         </span>
                       )}
@@ -547,12 +511,8 @@ const SUGGESTION_COLORS = [
   },
 ];
 
-function optimalSlotLabel(s: RankedSlot): string {
-  const start = new Date(s.startMs);
-  const end = new Date(s.endMs);
-  const day = start.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return `${day} · ${time(start)}–${time(end)}`;
+function optimalSlotLabel(s: RankedSlot, tz: string): string {
+  return formatSessionWhen(new Date(s.startMs), new Date(s.endMs), tz);
 }
 
 // The ranked "best times" as clickable pills, colour-matched to the grid's
@@ -570,6 +530,7 @@ export function OptimalTimePills({
   onPick: (startLocal: string, endLocal: string) => void;
   label?: string;
 }) {
+  const tz = useUserTimeZone();
   if (!suggestions || suggestions.slots.length === 0) return null;
   return (
     <div>
@@ -588,27 +549,21 @@ export function OptimalTimePills({
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground transition-colors",
                 active
-                  ? "border-os-accent bg-os-accent/10 ring-1 ring-os-accent-ink"
-                  : "border-border bg-background hover:bg-muted/50",
+                  ? "border-os-accent-ink bg-os-accent-ink/10 ring-1 ring-os-accent-ink"
+                  : "border-border bg-os-field hover:bg-muted/50",
               )}
             >
               <span
                 className={cn(
-                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-os-bg",
+                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-background",
                   SUGGESTION_COLORS[i]?.dot,
                 )}
               >
                 {i + 1}
               </span>
-              <span>{optimalSlotLabel(s)}</span>
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                  allFree
-                    ? "bg-os-green/15 text-os-green"
-                    : "text-muted-foreground",
-                )}
-              >
+              <span>{optimalSlotLabel(s, tz)}</span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+                {allFree && <StatusMark meaning="done" />}
                 {allFree ? "All free" : `${s.freeCount}/${suggestions.knownCount} free`}
               </span>
             </button>
@@ -1170,7 +1125,7 @@ export function ScheduleWeekGrid({
                 >
                   <span
                     className={cn(
-                      "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-os-bg ring-1 ring-os-bg/70",
+                      "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-background ring-1 ring-background/70",
                       SUGGESTION_COLORS[i]?.dot,
                     )}
                   >
@@ -1191,10 +1146,10 @@ export function ScheduleWeekGrid({
             {aggregateSelected && days[dayIdx]?.dayOfWeek === aggregateSelected.dow && (
               <div
                 className={cn(
-                  "absolute left-0 right-0 z-[3] rounded-sm border-2",
+                  "absolute left-0 right-0 z-[3] rounded-md border-2",
                   aggregateSelected.free
                     ? "border-os-green bg-os-green/15"
-                    : "border-os-accent bg-os-accent/10",
+                    : "border-os-accent-ink bg-os-accent-ink/10",
                 )}
                 style={{
                   top: (aggregateSelected.startHour - HOURS[0]) * HOUR_PX,
@@ -1203,9 +1158,9 @@ export function ScheduleWeekGrid({
               >
                 <div
                   className={cn(
-                    "m-1 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
+                    "m-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
                     aggregateSelected.free
-                      ? "bg-os-green text-os-bg"
+                      ? "bg-os-green text-background"
                       : "bg-os-accent text-os-on-accent",
                   )}
                 >
@@ -1258,7 +1213,7 @@ export function ScheduleWeekGrid({
       {!hasQuery ? null : (
         <>
           {!hideAvailability && loading && (
-            <div className="px-4 py-1 text-xs text-muted-foreground">Loading availability…</div>
+            <SkeletonRows rows={2} lines={1} label="Loading availability" className="px-4" />
           )}
           {!hideAvailability && error && (
             <div className="px-4 py-2 text-xs text-destructive">{error}</div>
@@ -1275,7 +1230,7 @@ export function ScheduleWeekGrid({
                   ariaLabel="Meeting length"
                   placeholder="e.g. 45"
                   emptyLabel={`Type ${OPTIMAL_MIN_MINUTES}–${OPTIMAL_MAX_MINUTES} min`}
-                  className="w-28 rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted/40"
+                  className="w-28"
                 />
               </label>
               {knownCount === 0 && !loading && (
@@ -1380,17 +1335,7 @@ export function ParticipantAvailabilityList({
             : "bg-muted text-muted-foreground hover:bg-muted/70",
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            "h-1.5 w-1.5 shrink-0 rounded-full",
-            free === null
-              ? "bg-muted-foreground/40"
-              : free
-                ? "bg-os-green"
-                : "bg-destructive",
-          )}
-        />
+        <StatusMark meaning={free === null ? "unset" : free ? "done" : "stopped"} />
         {userLabel(user)}
       </button>
     );
@@ -1402,7 +1347,7 @@ export function ParticipantAvailabilityList({
   const unknownChip = (user: UserOption) => (
     <span
       key={user.id}
-      title="No calendar connected — availability unknown"
+      title="No calendar connected, so we can't tell when they're free"
       className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
     >
       <span
@@ -1416,7 +1361,7 @@ export function ParticipantAvailabilityList({
   const group = (label: string, members: UserOption[], free: boolean) =>
     members.length === 0 ? null : (
       <div>
-        <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 text-[10px] font-semibold text-muted-foreground">
           {label} · {members.length}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -1428,14 +1373,14 @@ export function ParticipantAvailabilityList({
   const unknownGroup =
     unknown.length === 0 ? null : (
       <div>
-        <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 text-[10px] font-semibold text-muted-foreground">
           No calendar · {unknown.length}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {unknown.map((u) => unknownChip(u))}
         </div>
-        <div className="mt-1 text-[10px] text-muted-foreground/80">
-          Availability unknown — not counted as free.
+        <div className="mt-1 text-[10px] text-os-muted">
+          Not counted as free, because we can't see their calendar.
         </div>
       </div>
     );
@@ -1488,17 +1433,17 @@ export function SelectedSlotBlock({
   return (
     <div
       className={cn(
-        "absolute left-0 right-0 z-[3] rounded-sm border-2",
+        "absolute left-0 right-0 z-[3] rounded-md border-2",
         everyoneFree
           ? "border-os-green bg-os-green/15"
-          : "border-os-accent bg-os-accent/10",
+          : "border-os-accent-ink bg-os-accent-ink/10",
       )}
       style={{ top, height }}
     >
       <div
         className={cn(
-          "m-1 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
-          everyoneFree ? "bg-os-green text-os-bg" : "bg-os-accent text-os-on-accent",
+          "m-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
+          everyoneFree ? "bg-os-green text-background" : "bg-os-accent text-os-on-accent",
         )}
       >
         {everyoneFree ? (

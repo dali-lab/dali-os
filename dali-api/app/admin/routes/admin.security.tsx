@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { formatMonthDayTime, formatDateShort } from "~/lib/display";
+import { formatDateTime, formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { Link, redirect, useFetcher, useLoaderData } from "react-router";
+import { redirect, useFetcher, useLoaderData } from "react-router";
 import { History, Plus, ShieldCheck, X } from "lucide-react";
 import type { Route } from "./+types/admin.security";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -18,12 +18,13 @@ import {
   removeIpRule,
   type IpRuleKind,
 } from "~/lib/ip-rules.server";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export const handle = adminHandle("security");
 
@@ -135,7 +136,6 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher<ActionResult>();
   const dialog = useDialog();
-  const { iconBtn } = useOsChrome();
   const address = rule.cidr.replace(/\/(32|128)$/, "");
   const isBlock = rule.kind === "block";
   const removeLabel = isBlock ? `Unblock ${rule.cidr}` : `Stop trusting ${rule.cidr}`;
@@ -154,42 +154,35 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
   };
 
   return (
-    <li className="flex items-start gap-4 border-t border-os-container/70 px-6 py-4 first:border-t-0">
-      {!isBlock && <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-hidden />}
+    <li className="flex items-start gap-4 border-t border-border px-6 py-4 first:border-t-0">
+      {!isBlock && <ShieldCheck className="mt-0.5 size-icon shrink-0 text-os-green" aria-hidden />}
       <div className="min-w-0 flex-1">
         <p className="break-all font-mono text-sm text-foreground">{rule.cidr}</p>
-        <p className="mt-0.5 text-sm text-os-grey">
+        <p className="mt-0.5 text-sm text-muted-foreground">
           {rule.reason ?? "No reason given"}
           {rule.source === "auto" ? " · automatic" : ""}
         </p>
         <p className="mt-1 text-xs text-os-muted">
           Added {formatDateShort(rule.createdAt, timeZone)}
-          {isBlock && ` · ${rule.expiresAt ? `Until ${formatMonthDayTime(rule.expiresAt, timeZone)}` : "Permanent"}`}
+          {isBlock && ` · ${rule.expiresAt ? `Until ${formatDateTime(rule.expiresAt, timeZone)}` : "Permanent"}`}
         </p>
         {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <Tooltip content="Activity from this address">
-          <Link
-            to={`/admin/insights/audit-log?person=${encodeURIComponent(address)}`}
-            aria-label={`Activity from ${address}`}
-            className={iconBtn}
-          >
-            <History className="h-4 w-4" />
-          </Link>
-        </Tooltip>
+        <IconLink
+          label={`Activity from ${address}`}
+          tooltip="Activity from this address"
+          icon={History}
+          to={`/admin/insights/audit-log?q=${encodeURIComponent(address)}`}
+        />
         {canEdit && (
-          <Tooltip content={isBlock ? "Unblock" : "Remove"}>
-            <button
-              type="button"
-              onClick={remove}
-              disabled={fetcher.state !== "idle"}
-              aria-label={removeLabel}
-              className={cn(iconBtn, "disabled:opacity-50")}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </Tooltip>
+          <IconButton
+            label={removeLabel}
+            tooltip={isBlock ? "Unblock" : "Remove"}
+            icon={X}
+            onClick={remove}
+            disabled={fetcher.state !== "idle"}
+          />
         )}
       </div>
     </li>
@@ -199,7 +192,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
 function AddRuleForm({ kind }: { kind: IpRuleKind }) {
   const fetcher = useFetcher<ActionResult>();
   const dialog = useDialog();
-  const { formClass, formTrigger, actionBtn } = useOsChrome();
+  const { formClass } = useOsChrome();
   const formRef = useRef<HTMLFormElement>(null);
   const [duration, setDuration] = useState<Duration>("24h");
   const isBlock = kind === "block";
@@ -236,7 +229,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
       placeholder={isBlock ? "IP address or range" : "10.8.0.0/16"}
       autoComplete="off"
       spellCheck={false}
-      className={isBlock ? "sm:w-48" : "flex-1"}
+      className={isBlock ? "@md:w-48" : "flex-1"}
     />
   );
   const reasonInput = (
@@ -244,7 +237,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
       name="reason"
       aria-label="Reason"
       placeholder={isBlock ? "Reason" : "Label, like Lab VPN"}
-      className={isBlock ? "flex-1" : undefined}
+      className={isBlock ? "@md:flex-1" : undefined}
     />
   );
 
@@ -253,16 +246,16 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
       <input type="hidden" name="intent" value="add" />
       <input type="hidden" name="kind" value={kind} />
       {isBlock ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 @md:flex-row @md:items-center">
           {cidrInput}
           {reasonInput}
-          <div className="sm:w-36">
+          <div className="@md:w-36">
             <Select<Duration>
               name="duration"
               value={duration}
               onChange={setDuration}
               ariaLabel="Block duration"
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
               options={[
                 { value: "24h", label: "24 hours" },
                 { value: "7d", label: "7 days" },
@@ -270,7 +263,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
               ]}
             />
           </div>
-          <Button variant="primary" size="sm" type="submit" disabled={busy}>
+          <Button variant="primary" type="submit" disabled={busy}>
             Block
           </Button>
         </div>
@@ -279,8 +272,8 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
           {reasonInput}
           <div className="flex gap-2">
             {cidrInput}
-            <button type="submit" disabled={busy} className={cn(actionBtn(), "disabled:opacity-50")}>
-              <Plus className="h-4 w-4" /> Trust
+            <button type="submit" disabled={busy} className={cn(buttonClasses("secondary"), "disabled:opacity-50")}>
+              <Plus className="size-icon" /> Trust
             </button>
           </div>
         </>
@@ -309,7 +302,7 @@ function RuleSection({
 }) {
   const { panel, sectionTitle, bodyText } = useOsChrome();
   const form = canEdit && (
-    <div className={cn("p-4", kind === "block" ? "border-b" : "border-t", "border-os-container/70")}>
+    <div className={cn("@container p-4", kind === "block" ? "border-b" : "border-t", "border-border")}>
       <AddRuleForm kind={kind} />
     </div>
   );
@@ -341,7 +334,7 @@ function RuleSection({
 export default function AdminSecurity() {
   const { blocked, trusted, canEdit } = useLoaderData<typeof loader>();
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="accounts" />
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <RuleSection

@@ -98,7 +98,7 @@ export function FolderSettingsModal({
         )}
       </div>
       <ModalFooter onCancel={onClose}>
-        <Button size="sm" onClick={() => void save()} disabled={loading || saving || choice === initial}>
+        <Button onClick={() => void save()} disabled={loading || saving || choice === initial}>
           Save
         </Button>
       </ModalFooter>

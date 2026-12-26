@@ -1,6 +1,7 @@
+import { withBookingTransaction } from "~/hiring/lib/booking-transaction.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { emit, memberActor, SYSTEM, type EventTx } from "~/lib/events/emit.server";
 import { notifyInterviewAssigned } from "~/hiring/lib/interview-notifications";
 import { sendReassignmentEmails } from "~/hiring/lib/interview-emails";
 import { syncInterviewMeetAttendees } from "~/hiring/lib/interview-meet";
@@ -269,21 +270,10 @@ export async function assignInterviewers(
   if (tx) {
     return assignInterviewersWithTx(tx, cycleId, roundId, domainApplicationId, applicantDomainIds, slotStart, slotEnd, mode, calendars, by);
   }
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await withEvents(
-        (innerTx) =>
-          assignInterviewersWithTx(innerTx, cycleId, roundId, domainApplicationId, applicantDomainIds, slotStart, slotEnd, mode, calendars, by),
-        { isolationLevel: "Serializable" },
-      );
-    } catch (err) {
-      // A serializable snapshot taken before the FOR UPDATE wait can abort; rerun it fresh.
-      if ((err as { code?: string })?.code !== "P2034" || attempt >= SERIALIZABLE_ATTEMPTS) throw err;
-    }
-  }
+  return withBookingTransaction((innerTx) =>
+    assignInterviewersWithTx(innerTx, cycleId, roundId, domainApplicationId, applicantDomainIds, slotStart, slotEnd, mode, calendars, by),
+  );
 }
-
-const SERIALIZABLE_ATTEMPTS = 4;
 
 /** Every interviewer on a round's roster, read from their DALI OS calendars. */
 async function cycleInterviewerCalendars(cycleId: string, roundId: string): Promise<Map<string, InterviewerCalendar>> {
@@ -545,7 +535,7 @@ export async function reassignInterviewer(
     select: { applicationCycleId: true, interviewRoundId: true },
   });
   const calendars = cycle ? await cycleInterviewerCalendars(cycle.applicationCycleId, cycle.interviewRoundId) : new Map();
-  const result = await withEvents(async (tx) => {
+  const result = await withBookingTransaction(async (tx) => {
     const assignment = await tx.interviewAssignment.findUnique({
       where: { id: decliningAssignmentId },
       include: {

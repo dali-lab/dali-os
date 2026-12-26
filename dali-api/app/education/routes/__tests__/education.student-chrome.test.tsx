@@ -16,6 +16,7 @@ vi.mock("~/education/lib/offering-surface.server", () => ({
   loadMaterialPage: vi.fn(),
 }));
 vi.mock("~/education/lib/offerings.server", () => ({}));
+vi.mock("~/education/lib/course-page.server", () => ({ loadCoursePage: vi.fn(), runCourseAction: vi.fn() }));
 vi.mock("~/education/lib/offerings-browse.server", () => ({}));
 vi.mock("~/education/lib/offering-page.server", () => ({}));
 vi.mock("~/education/lib/apply.server", () => ({}));
@@ -32,7 +33,6 @@ import { StatusPill } from "../education";
 import * as portalEducation from "~/routes/portal.education";
 import * as portalOffering from "~/routes/portal.education.$offeringId";
 import * as portalApply from "~/routes/portal.education.$offeringId.apply";
-import * as portalHub from "~/routes/portal.education.$offeringId.hub";
 import * as portalAssignment from "~/routes/portal.education.$offeringId.assignments.$assignmentId";
 import * as portalPage from "~/routes/portal.education.$offeringId.page.$pageId";
 
@@ -43,7 +43,7 @@ describe("member assignment breadcrumb", () => {
       offeringTitle: "Design",
       assignment: { title: "Essay" },
     })!;
-    expect(trail[2]).toEqual({ label: "Sessions", to: "/education/o1/hub?tab=sessions" });
+    expect(trail[2]).toEqual({ label: "Sessions", to: "/education/o1?tab=sessions" });
   });
 });
 
@@ -52,7 +52,6 @@ describe("portal education error boundaries", () => {
     ["landing", portalEducation],
     ["offering", portalOffering],
     ["apply", portalApply],
-    ["hub", portalHub],
     ["assignment", portalAssignment],
     ["page", portalPage],
   ])("the %s route keeps errors inside the portal shell", (_name, mod) => {
@@ -67,7 +66,7 @@ describe("portal education error boundaries", () => {
 describe("member education status pill", () => {
   it("uses the portal's human labels instead of raw statuses", () => {
     const label = (status: string) => renderToStaticMarkup(createElement(StatusPill, { status }));
-    expect(label("Submitted")).toContain("Under review");
+    expect(label("Submitted")).toContain("In review");
     expect(label("Submitted")).not.toContain("Submitted");
     expect(label("Approved")).toContain("Enrolled");
     expect(label("Rejected")).toContain("Not accepted");

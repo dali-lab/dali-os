@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, Maximize2, Minimize2, RefreshCw, XCircle } from "lucide-react";
+import { Camera, Check, Maximize2, Minimize2, RefreshCw, X, XCircle } from "lucide-react";
+import { ResultMoment } from "~/components/ui/ResultMoment";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 
@@ -348,7 +349,7 @@ export function AttendeeScanner({
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div
             className={cn(
-              "aspect-square rounded-3xl border-2 border-white/70 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]",
+              "aspect-square rounded-xl border-2 border-white/70 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]",
               expanded ? "w-[min(66vw,66vh)]" : "h-2/3",
             )}
           />
@@ -363,61 +364,41 @@ export function AttendeeScanner({
           title={expanded ? "Exit full screen" : "Full screen"}
           className={overlayBtnClass}
         >
-          {expanded ? <Minimize2 className="h-5 w-5" aria-hidden /> : <Maximize2 className="h-5 w-5" aria-hidden />}
+          {expanded ? <Minimize2 className="size-icon-lg" aria-hidden /> : <Maximize2 className="size-icon-lg" aria-hidden />}
         </button>
       </div>
 
       {status === "starting" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/90">
-          <Camera className="w-8 h-8 animate-pulse" aria-hidden />
+          <Camera className="size-icon-xl animate-pulse" aria-hidden />
           <p className="text-sm">Starting camera…</p>
         </div>
       )}
 
       {status === "error" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-white">
-          <XCircle className="w-8 h-8 text-destructive" aria-hidden />
+          <XCircle className="size-icon-xl text-destructive" aria-hidden />
           <p className="text-sm">{cameraError}</p>
           <button
             type="button"
             onClick={() => setAttempt((n) => n + 1)}
             className="inline-flex items-center gap-1.5 rounded-full border border-white/40 px-4 py-2 text-sm font-medium hover:bg-white/10"
           >
-            <RefreshCw className="w-4 h-4" aria-hidden /> Try again
+            <RefreshCw className="size-icon" aria-hidden /> Try again
           </button>
         </div>
       )}
 
-      {/* Scan feedback */}
       {result && (
-        <div
-          className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-white ${
-            result.kind === "success" ? "bg-os-green/90" : "bg-destructive/90"
-          }`}
-          role="status"
-          aria-live="polite"
-        >
+        <div role="status" aria-live="polite">
           {result.kind === "success" ? (
-            <>
-              {result.member.photoUrl ? (
-                <img
-                  src={result.member.photoUrl}
-                  alt=""
-                  className="w-20 h-20 rounded-full object-cover ring-2 ring-white"
-                />
-              ) : (
-                <CheckCircle2 className="w-16 h-16" aria-hidden />
-              )}
-              <p className="text-xl font-heading font-bold">
-                {result.member.firstName} {result.member.lastName}
-              </p>
-              <p className="text-sm opacity-90">Marked present</p>
-            </>
+            <ResultMoment fill as="p" icon={Check} photoUrl={result.member.photoUrl} title={`${result.member.firstName} ${result.member.lastName}`}>
+              Marked present
+            </ResultMoment>
           ) : (
-            <>
-              <XCircle className="w-14 h-14" aria-hidden />
-              <p className="text-base font-medium">{result.message}</p>
-            </>
+            <ResultMoment fill as="p" tone="danger" icon={X} title="Not checked in">
+              {result.message}
+            </ResultMoment>
           )}
         </div>
       )}

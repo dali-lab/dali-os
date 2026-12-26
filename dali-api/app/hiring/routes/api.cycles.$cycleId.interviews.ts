@@ -6,7 +6,10 @@ import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { hasCycleAccess } from "~/lib/roles";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
+import { blindDomainApplicationRow } from "~/hiring/lib/anonymization.server";
+import { applicationBlindLabelsForViewer } from "~/hiring/lib/blind-review.server";
 import { availabilityByInterview } from "~/hiring/lib/scheduling";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -24,7 +27,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   // One Interviews round at a time: its interviews, and who it invited.
   const roundId = new URL(request.url).searchParams.get("round") ?? FIRST_INTERVIEW_ROUND_ID;
-  const [interviews, pendingCandidates] = await Promise.all([
+  const [interviewRows, pendingRows] = await Promise.all([
     prisma.interview.findMany({
       where: { applicationCycleId: params.cycleId, interviewRoundId: roundId },
       include: {
@@ -62,10 +65,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     prisma.domainApplication.findMany({
       where: {
         selected: true,
-        application: {
-          applicationCycleId: params.cycleId,
-          statusUpdates: { none: { newStatus: "Withdrawn" } },
-        },
+        application: await inReviewWhere({ applicationCycleId: params.cycleId }),
         decisions: {
           some: { type: "InvitedToInterview", stage: "Released", interviewRoundId: roundId },
         },
@@ -91,6 +91,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     }),
   ]);
+
+  const blindLabels = await applicationBlindLabelsForViewer({
+    viewerId: auth.user.sub,
+    cycleId: params.cycleId!,
+    rows: [...interviewRows.map((i) => i.domainApplication), ...pendingRows],
+    request,
+  });
+  const shown = <T extends { applicationId: string; application: { user: { firstName: string; lastName: string } } }>(da: T) => {
+    const label = blindLabels.get(da.applicationId);
+    return label ? blindDomainApplicationRow(da, label) : da;
+  };
+  const interviews = interviewRows.map((i) => ({ ...i, domainApplication: shown(i.domainApplication) }));
+  const pendingCandidates = pendingRows.map(shown);
 
   const pending = pendingCandidates
     .filter(

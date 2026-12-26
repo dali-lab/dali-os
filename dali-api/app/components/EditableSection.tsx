@@ -1,4 +1,4 @@
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 // Reusable "section with its own edit toggle" wrapper. Wraps a section
 // header + body; the body gets a render-prop `editing` flag so it can swap
 // between read-only and input rendering. Save/Cancel buttons appear in
@@ -15,7 +15,7 @@ import { Button } from "~/components/ui/Button";
 // changes are required to the route's action handlers.
 
 import { useState, type ReactNode } from "react";
-import { Loader2, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 
@@ -107,7 +107,7 @@ export function EditableSection({
                     onClick={cancel}
                     disabled={busy}
                     aria-label="Cancel"
-                    className="inline-flex items-center rounded-full px-3.5 py-1.5 text-[13px] font-semibold text-os-grey transition-colors hover:bg-os-container hover:text-foreground disabled:opacity-60"
+                    className="inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
                   >
                     Cancel
                   </button>
@@ -115,16 +115,11 @@ export function EditableSection({
                 <Tooltip content="Save changes" disabled={true}>
                   <Button
                     variant="primary"
-                    size="sm"
                     onClick={() => void save()}
-                    disabled={busy}
+                    pending={busy}
                     aria-label="Save changes"
                   >
-                    {busy ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      "Save"
-                    )}
+                    Save
                   </Button>
                 </Tooltip>
               </>
@@ -134,9 +129,9 @@ export function EditableSection({
                   type="button"
                   onClick={() => setEditing(true)}
                   aria-label={`Edit ${title}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-os-container px-3.5 py-1.5 text-[13px] font-semibold text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground"
+                  className={buttonClasses("secondary")}
                 >
-                  <Pencil className="w-3.5 h-3.5" />
+                  <Pencil className="size-icon-sm" />
                   Edit
                 </button>
               </Tooltip>

@@ -1,4 +1,9 @@
-import { Form, Link, redirect, useLoaderData } from "react-router";
+import { formatTimeOnly } from "~/lib/display";
+import { Bot, CalendarRange, Layers, ScrollText } from "lucide-react";
+import { FilterBar, choiceFilter, dateRangeFilter, filterCountText } from "~/components/FilterBar";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { Link, redirect, useLoaderData } from "react-router";
 import { useMemo, useState } from "react";
 import type { Route } from "./+types/admin.activity";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -9,13 +14,7 @@ import { isCore, isAdmin } from "~/lib/roles";
 import { cn } from "~/lib/cn";
 import { AUDIT_ACTIONS, AUDIT_AREAS, auditAreaOf } from "~/lib/audit-actions";
 import { resolveAuditTargets, type ResolvedTarget } from "~/lib/audit-targets";
-import {
-  APPLICATION_TZ,
-  APPLICATION_TZ_LABEL,
-  formatInTimeZone,
-  getZonedYMD,
-  zonedDayLabel,
-} from "~/lib/timezone";
+import { APPLICATION_TZ, APPLICATION_TZ_LABEL, getZonedYMD, zonedDayLabel } from "~/lib/timezone";
 import {
   parseAuditFilters,
   buildAuditWhere,
@@ -23,16 +22,12 @@ import {
   activeFilterParams,
   hasAnyFilter,
 } from "~/lib/audit-query";
-import { X, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
-import { Tooltip, InfoTip, Select, Combobox } from "~/components/ui/floating";
-import { OS_SELECT_TRIGGER_CLASS } from "~/components/ui/floating/styles";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Toggle } from "~/components/ui/Toggle";
-import { DateField } from "~/components/ui/DateField";
+import { InfoTip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
-import { Pill, type Tone } from "~/admin/components/console-ui";
+import { Pill } from "~/admin/components/console-ui";
 import { ActivityEmpty } from "~/admin/components/AdminEmptyStates";
 import {
   AuditActorAvatar,
@@ -42,7 +37,7 @@ import {
   type AuditPerson,
 } from "~/admin/components/AuditActor";
 import { loadPeopleById } from "~/admin/lib/people.server";
-import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 export const handle = adminHandle("audit-log");
 
@@ -56,6 +51,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   const url = new URL(request.url);
+  const oldPerson = url.searchParams.get("person");
+  if (oldPerson !== null) {
+    url.searchParams.delete("person");
+    url.searchParams.set("q", oldPerson);
+    return redirect(`${url.pathname}${url.search}`);
+  }
   const page = parsePageParam(url.searchParams.get("page"));
   const filters = parseAuditFilters(url.searchParams, { hideMcpReads: true });
   const baseWhere = buildAuditWhere(filters);
@@ -119,22 +120,13 @@ function displayTarget(
   if (u) return <span className="text-foreground">{auditPersonName(u)}</span>;
   if (resolved?.href) {
     return (
-      <Link to={resolved.href} className="text-foreground hover:text-os-accent hover:underline">
+      <Link to={resolved.href} className="text-foreground hover:text-os-accent-ink hover:underline">
         {resolved.label}
       </Link>
     );
   }
   if (resolved) return <span className="text-foreground">{resolved.label}</span>;
   return targetId ? <ShortId id={targetId} /> : <span className="text-os-muted">—</span>;
-}
-
-// Maps an audit action string to a status tone by keyword.
-function toneForAction(action: string): Tone {
-  const a = action.toLowerCase();
-  if (/delete|remove|archive|cancel|revoke|disable/.test(a)) return "bad";
-  if (/grant|create|add|accept|enable|promote/.test(a)) return "ok";
-  if (/update|edit|toggle|flag|set|config/.test(a)) return "warn";
-  return "idle";
 }
 
 function groupByDay<T extends { createdAt: string }>(
@@ -166,21 +158,17 @@ function groupByDay<T extends { createdAt: string }>(
 type EntryRow = ReturnType<typeof useLoaderData<typeof loader>>["entries"][number];
 
 function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
-  const { iconBtn } = useOsChrome();
   const [open, setOpen] = useState(false);
   const hasDetail = !!(e.metadata || e.ip);
-  const time = formatInTimeZone(e.createdAt, APPLICATION_TZ, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const time = formatTimeOnly(e.createdAt);
 
   return (
     <li>
       <div className="flex items-center gap-3 rounded-os-item px-4 py-3 transition-colors hover:bg-os-card-hover">
         <AuditActorAvatar actor={e.actor} actorId={e.actorId} />
-        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-os-grey">
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           <AuditActorName actor={e.actor} actorId={e.actorId} />
-          <span className="rounded bg-os-container/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+          <span className="rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-xs text-foreground">
             {e.action}
           </span>
           {(e.target || e.targetId) && (
@@ -191,7 +179,7 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
           )}
         </p>
         <span className="hidden sm:block">
-          <Pill tone={toneForAction(e.action)}>{areaLabel}</Pill>
+          <Pill>{areaLabel}</Pill>
         </span>
         <time
           dateTime={e.createdAt}
@@ -200,29 +188,24 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
           {time}
         </time>
         {hasDetail ? (
-          <Tooltip content={open ? "Hide details" : "Show details"}>
-            <button
-              type="button"
-              aria-label={open ? "Collapse details" : "Expand details"}
-              aria-expanded={open}
-              onClick={() => setOpen((v) => !v)}
-              className={cn(iconBtn, "shrink-0")}
-            >
-              {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </button>
-          </Tooltip>
+          <IconButton
+            label={open ? "Hide details" : "Show details"}
+            icon={open ? ChevronUp : ChevronDown}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          />
         ) : (
           <span className="w-7 shrink-0" aria-hidden />
         )}
       </div>
       {open && hasDetail && (
-        <div className="mb-2 ml-[60px] mr-4 space-y-2 rounded-os-item bg-os-well p-3">
+        <div className="mb-2 ml-[60px] mr-4 space-y-2 rounded-os-item bg-popover p-3 border border-border">
           {e.metadata && (
-            <pre className="whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-os-grey">
+            <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-muted-foreground">
               {JSON.stringify(e.metadata, null, 2)}
             </pre>
           )}
-          {e.ip && <p className="font-mono text-[11px] text-os-muted">IP: {e.ip}</p>}
+          {e.ip && <p className="font-mono text-xs text-os-muted">IP: {e.ip}</p>}
         </div>
       )}
     </li>
@@ -232,14 +215,21 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
 export default function AdminConsoleActivity() {
   const { page, hasNext, filters, anyFilter, actions, areas, entries, now } =
     useLoaderData<typeof loader>();
-  const { panel, actionBtn } = useOsChrome();
-  const [action, setAction] = useState<string>(filters.action ?? "");
-  const actionOptions = useMemo(
-    () => [{ value: "", label: "All actions" }, ...actions.map((a) => ({ value: a, label: a }))],
-    [actions],
-  );
-  const areaOptions = useMemo(() => [{ value: "", label: "All areas" }, ...areas], [areas]);
+  const { panel } = useOsChrome();
+  const [, setSearchParams] = useQueuedSearchParams();
+  const [person, setPerson] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
+  const patch = (next: Partial<Record<string, string>>) =>
+    setSearchParams((prev) => {
+      for (const [key, value] of Object.entries(next)) {
+        if (value) prev.set(key, value);
+        else prev.delete(key);
+      }
+      prev.delete("page");
+      return prev;
+    });
   const areaLabelOf = useMemo(() => new Map(areas.map((a) => [a.value, a.label])), [areas]);
+
+  const clearAll = () => patch({ area: "", action: "", from: "", to: "", mcpReads: "" });
 
   function pageHref(nextPage: number): string {
     const params = activeFilterParams(filters);
@@ -249,89 +239,63 @@ export default function AdminConsoleActivity() {
   }
 
   const groups = groupByDay(entries, new Date(now));
-  const label = "flex flex-col gap-1.5 text-xs font-semibold text-os-muted";
 
   return (
     <div className="flex flex-col gap-6">
       <AdminSectionHeader section="insights" />
 
-      <Form method="get" className={cn(panel, "flex flex-col gap-4 p-5")}>
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className={label}>
-            <span className="inline-flex items-center gap-1">
-              Person
-              <InfoTip content="Matches as actor or target. Returns events where this person did something or had something done to them. An IP address matches requests from it; a partial one like 129.170 matches the range." />
-            </span>
-            <SearchInput
-              size="sm"
-              name="person"
-              defaultValue={filters.person ?? ""}
-              placeholder="Name, email, id, or IP"
-              aria-label="Person or IP"
-            />
-          </div>
-          <div className={label}>
-            Area
-            <Select name="area" defaultValue={filters.area ?? ""} options={areaOptions} ariaLabel="Area" />
-          </div>
-          <div className={label}>
-            Action
-            <Combobox
-              value={action}
-              options={actionOptions}
-              onChange={setAction}
-              ariaLabel="Action"
-              placeholder="All actions"
-              className={cn(OS_SELECT_TRIGGER_CLASS, "w-full")}
-            />
-            <input type="hidden" name="action" value={action} />
-          </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className={label}>
-            From
-            <DateField mode="date" name="from" defaultValue={filters.from ?? ""} ariaLabel="From date" />
-          </label>
-          <label className={label}>
-            To
-            <DateField mode="date" name="to" defaultValue={filters.to ?? ""} ariaLabel="To date" />
-          </label>
-          <div className="pb-1.5">
-            <Toggle
-              tone="os"
-              name="mcpReads"
-              value="1"
-              defaultChecked={filters.mcpReads}
-              label="Include MCP reads"
-            />
-          </div>
-          <span className="flex-1" />
-          {anyFilter && (
-            <Link to="?" className={actionBtn()}>
-              <X className="h-4 w-4" />
-              Clear filters
-            </Link>
-          )}
-          <Button variant="primary" size="sm" type="submit">
-            Apply
-          </Button>
-        </div>
-      </Form>
-
-      <div className="flex items-center gap-3 px-1 text-xs text-os-muted">
-        <Pill>Page {page}</Pill>
-        <span>Times in {APPLICATION_TZ_LABEL}</span>
-      </div>
+      <FilterBar
+        search={{ value: person, onChange: setPerson, placeholder: "Search by person, ID or IP", label: "Person or IP" }}
+        columns={[
+          choiceFilter({
+            key: "area",
+            label: "Area",
+            icon: Layers,
+            value: filters.area ?? null,
+            options: areas,
+            onChange: (area) => patch({ area: area ?? "" }),
+          }),
+          choiceFilter({
+            key: "action",
+            label: "Action",
+            icon: ScrollText,
+            value: filters.action ?? null,
+            options: actions.map((a) => ({ value: a, label: a })),
+            onChange: (action) => patch({ action: action ?? "" }),
+          }),
+          dateRangeFilter({
+            key: "date",
+            label: "Date",
+            icon: CalendarRange,
+            from: filters.from ?? "",
+            to: filters.to ?? "",
+            onChange: patch,
+          }),
+          choiceFilter({
+            key: "mcpReads",
+            label: "MCP reads",
+            icon: Bot,
+            value: filters.mcpReads ? "1" : null,
+            options: [{ value: "1", label: "Included" }],
+            onChange: (next) => patch({ mcpReads: next ?? "" }),
+          }),
+        ]}
+        onClearAll={clearAll}
+        count={filterCountText(entries.length, entries.length, ["entry on this page", "entries on this page"])}
+        end={
+          <InfoTip content={`A person matches as the one who acted or the one it was done to. An IP address matches requests from it; a partial one like 129.170 matches the range. Times are in ${APPLICATION_TZ_LABEL}.`} />
+        }
+      />
 
       {entries.length === 0 ? (
         <div className={panel}>
-          <ActivityEmpty anyFilter={Boolean(anyFilter)} />
+          <ActivityEmpty anyFilter={Boolean(anyFilter)} onClear={() => { clearAll(); setPerson(""); }} />
         </div>
       ) : (
         <div className="flex flex-col gap-6">
           {groups.map(({ dayKey, label: dayLabel, items }) => (
             <section key={dayKey} className="flex flex-col gap-2" aria-label={dayLabel}>
-              <h2 className="px-1 text-sm font-semibold text-os-grey">{dayLabel}</h2>
+              <h2 className="px-1 text-sm font-semibold text-muted-foreground">{dayLabel}</h2>
               <ol className={cn(panel, "p-2")}>
                 {items.map((e) => {
                   const area = auditAreaOf(e.action);

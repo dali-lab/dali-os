@@ -15,7 +15,7 @@ export function FindBar({ find }: { find: DeckFind }) {
   const total = find.matches.length;
   const status = find.query === "" ? "" : total === 0 ? "No matches" : `${find.current + 1} of ${total}`;
   return (
-    <div role="search" aria-label="Find and replace" data-find-bar className="absolute right-4 top-2 z-20 flex w-80 flex-col gap-2 rounded-os-card border border-os-container bg-os-card p-2 shadow-lg">
+    <div role="search" aria-label="Find and replace" data-find-bar className="absolute right-4 top-2 z-20 flex w-80 flex-col gap-2 rounded-os-card border border-border bg-popover p-2 shadow-lg">
       <div className="flex items-center gap-1">
         <SearchInput
           ref={input}
@@ -30,7 +30,7 @@ export function FindBar({ find }: { find: DeckFind }) {
             else if (e.key === "Escape") (e.preventDefault(), find.close());
           }}
         />
-        <span aria-live="polite" data-find-status className="w-16 shrink-0 text-right text-xs text-os-grey">
+        <span aria-live="polite" data-find-status className="w-16 shrink-0 text-right text-xs text-muted-foreground">
           {status}
         </span>
         <IconButton label="Previous match" icon={ChevronUp} disabled={total === 0} onClick={find.prev} />
@@ -51,10 +51,10 @@ export function FindBar({ find }: { find: DeckFind }) {
       <div className="flex items-center justify-between gap-2">
         <Toggle tone="os" label="Match case" checked={find.matchCase} onChange={(e) => find.setMatchCase(e.target.checked)} />
         <div className="flex gap-1.5">
-          <Button variant="secondary" size="xs" disabled={total === 0} onClick={find.replaceCurrent}>
+          <Button variant="secondary" size="sm" disabled={total === 0} onClick={find.replaceCurrent}>
             Replace
           </Button>
-          <Button variant="secondary" size="xs" disabled={total === 0} onClick={find.replaceAll}>
+          <Button variant="secondary" size="sm" disabled={total === 0} onClick={find.replaceAll}>
             Replace all
           </Button>
         </div>

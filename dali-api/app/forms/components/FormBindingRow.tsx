@@ -83,7 +83,7 @@ export function FormBindingRow({
     void confirm({
       title: "Move this form here?",
       description: needsMove.error ?? "",
-      confirmLabel: "Move it here",
+      confirmLabel: "Move",
       tone: "destructive",
     }).then((ok) => {
       if (ok) {
@@ -100,29 +100,29 @@ export function FormBindingRow({
   const pendingPublished = publish.formData?.get("published");
   const published =
     pendingPublished != null ? pendingPublished === "1" : !!binding?.published;
+  const openForm = binding && (
+    <Link to={`/forms/edit/${binding.formId}`} className="shrink-0 px-1 text-sm font-semibold text-os-accent-ink hover:underline">
+      Open form
+    </Link>
+  );
   const hidden = Object.entries(fields ?? {});
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">{title}</p>
-          <p className="text-sm text-os-grey">{description}</p>
-        </div>
-        {binding && (
-          <Link to={`/forms/edit/${binding.formId}`} className="shrink-0 text-sm text-os-accent hover:underline">
-            Open form
-          </Link>
-        )}
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </div>
       {locked ? (
-        <p className="text-sm text-os-grey">{locked}</p>
+        <p className="text-sm text-muted-foreground">
+          {locked} {openForm}
+        </p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <bind.Form
             method="post"
             action={action}
-            className="flex min-w-0 flex-1 items-center gap-2"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-2"
             onSubmit={(e) => {
               const id = new FormData(e.currentTarget).get("formId");
               tried.current = typeof id === "string" ? id : null;
@@ -135,7 +135,7 @@ export function FormBindingRow({
             {hidden.map(([name, value]) => (
               <input key={name} type="hidden" name={name} value={value} />
             ))}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-[1_1_220px]">
               <Select
                 name="formId"
                 defaultValue={binding?.formId ?? ""}
@@ -145,7 +145,8 @@ export function FormBindingRow({
                 buttonClassName="w-full"
               />
             </div>
-            <Button type="submit" variant="secondary" size="sm" disabled={bind.state !== "idle"}>
+            {openForm}
+            <Button type="submit" variant="secondary" pending={bind.state !== "idle"}>
               {binding ? "Change" : "Use form"}
             </Button>
           </bind.Form>
@@ -155,7 +156,7 @@ export function FormBindingRow({
               {hidden.map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
               ))}
-              <Button type="submit" variant="secondary" size="sm" disabled={make.state !== "idle"}>
+              <Button type="submit" variant="secondary" pending={make.state !== "idle"}>
                 {create.label}
               </Button>
             </make.Form>
@@ -175,7 +176,7 @@ export function FormBindingRow({
               {hidden.map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
               ))}
-              <Button type="submit" variant="secondary" size="sm" disabled={clear.state !== "idle"}>
+              <Button type="submit" variant="secondary" pending={clear.state !== "idle"}>
                 Remove
               </Button>
             </clear.Form>

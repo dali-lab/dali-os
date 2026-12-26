@@ -118,7 +118,7 @@ function CollectionForm({
         <div className="dali-cmp-coll__icons" role="radiogroup" aria-label="Icon">
           {Object.entries(COLLECTION_ICONS).map(([id, { label, Icon }]) => (
             <button key={id} type="button" role="radio" aria-checked={f.icon === id} aria-label={label} title={label} onClick={() => set({ icon: id })} className="dali-cmp-coll__iconbtn">
-              <Icon size={16} strokeWidth={1.75} aria-hidden />
+              <Icon size={16} aria-hidden />
             </button>
           ))}
         </div>
@@ -132,7 +132,7 @@ function CollectionForm({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm")} disabled={!canSubmit} onClick={submit}>
+        <button type="button" className={buttonClasses("primary")} disabled={!canSubmit} onClick={submit}>
           {submitLabel}
         </button>
       </div>
@@ -203,14 +203,14 @@ export function CollectionEditor({
       <div className="dali-cmp-coll__headedit">
         <input aria-label="Section title" value={draft.fields.title ?? ""} placeholder="Title" onChange={(e) => setField({ title: e.target.value })} className="dali-cmp-title dali-cmp-bare" />
         <button type="button" className="dali-cmp-coll__chevbtn" aria-expanded={expanded} aria-label={expanded ? "Preview collapsed" : "Preview expanded"} title={expanded ? "Preview collapsed" : "Preview expanded"} onClick={() => setExpanded((x) => !x)}>
-          <ChevronDown className="dali-cmp-coll__chev" size={18} strokeWidth={1.75} aria-hidden />
+          <ChevronDown className="dali-cmp-coll__chev" size={18} aria-hidden />
         </button>
       </div>
       <div className="dali-cmp-foot">
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={done}>
+        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={done}>
           Done
         </button>
       </div>
@@ -221,7 +221,7 @@ export function CollectionEditor({
             <span key={c} className="dali-cmp-coll__chip dali-cmp-coll__chip--edit">
               {c}
               <button type="button" aria-label={`Remove category ${c}`} title="Remove category" onClick={() => removeCategory(c)}>
-                <X size={11} strokeWidth={2} aria-hidden />
+                <X className="size-icon-sm" aria-hidden />
               </button>
             </span>
           ))}
@@ -305,7 +305,7 @@ export function CollectionEditor({
                       move(i, i + (e.key === "ArrowLeft" ? -1 : 1));
                     }
                   }}>
-                    <GripVertical size={14} strokeWidth={1.5} aria-hidden />
+                    <GripVertical className="size-icon-sm" aria-hidden />
                   </button>
                   <button type="button" className="dali-cmp-coll__open" aria-label={`Edit ${it.title || "resource"}`} onClick={() => setForm(i)}>
                     <CollectionTileBody item={it} categories={categories} />
@@ -319,7 +319,7 @@ export function CollectionEditor({
                         actions: [{ label: "Undo", onClick: () => setDraft((d) => { const items = [...d.items]; items.splice(Math.min(i, items.length), 0, it); return { ...d, items }; }) }],
                       });
                     }}>
-                      <Trash2 size={14} strokeWidth={1.5} aria-hidden />
+                      <Trash2 className="size-icon-sm" aria-hidden />
                     </button>
                   </div>
                 </div>
@@ -340,7 +340,7 @@ export function CollectionEditor({
               />
             ) : form === null ? (
               <button type="button" className="dali-cmp-coll__tile dali-cmp-coll__tile--add" onClick={() => setForm("new")}>
-                <Plus size={14} strokeWidth={1.5} aria-hidden />
+                <Plus className="size-icon-sm" aria-hidden />
                 Add resource
               </button>
             ) : null}

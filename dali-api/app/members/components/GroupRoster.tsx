@@ -2,7 +2,7 @@ import { Link, useFetcher } from "react-router";
 import { X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { Tooltip } from "~/components/ui/floating";
+import { IconButton } from "~/components/ui/IconButton";
 import { LoadMore } from "~/components/ui/Pager";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { cn } from "~/lib/cn";
@@ -40,7 +40,7 @@ export function GroupRoster({
               <div
                 key={uid}
                 className={cn(
-                  "p-2 bg-os-bg dark:bg-os-card text-xs text-muted-foreground",
+                  "p-2 bg-card text-xs text-muted-foreground",
                   "rounded-os-item",
                 )}
               >
@@ -74,7 +74,7 @@ function ExpandedMemberCard({
         // On the open group's accent wash the card plane vanishes (the wash is
         // mixed from os-card), so these sit a plane up: white in light, where
         // the ramp inverts; os-card in dark, where card is already the top.
-        "relative p-2 bg-os-bg dark:bg-os-card flex items-start gap-2 hover:bg-os-card-hover transition-colors",
+        "relative p-2 bg-card flex items-start gap-2 hover:bg-os-card-hover transition-colors",
         "rounded-os-item",
       )}
     >
@@ -103,7 +103,7 @@ function ExpandedMemberCard({
           onSubmit={confirmSubmit({
             title: `Remove ${fullName} from this group?`,
             description:
-              "They lose anything shared with the group — document shares and scheduling audiences that name it. You can add them back.",
+              "They lose anything shared with the group, such as documents and scheduling audiences. You can add them back.",
             confirmLabel: "Remove",
             tone: "destructive",
           })}
@@ -111,15 +111,7 @@ function ExpandedMemberCard({
           <input type="hidden" name="intent" value="remove-member" />
           <input type="hidden" name="groupId" value={groupId} />
           <input type="hidden" name="userId" value={member.id} />
-          <Tooltip content={`Remove ${fullName} from group`}>
-            <button
-              type="submit"
-              aria-label={`Remove ${fullName} from group`}
-              className="text-muted-foreground hover:text-destructive p-0.5"
-            >
-              <X className="w-3 h-3" />
-            </button>
-          </Tooltip>
+          <IconButton type="submit" label={`Remove ${fullName} from group`} icon={X} tone="destructive" />
         </fetcher.Form>
       )}
     </div>

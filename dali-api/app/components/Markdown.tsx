@@ -16,18 +16,18 @@ export function Markdown({ children, internalLinks = false }: { children: string
         remarkPlugins={[remarkGfm]}
         components={{
           h1: (props) => (
-            <h1 className="font-heading text-lg font-bold text-foreground mt-3 mb-1.5 first:mt-0" {...props} />
+            <h1 className="text-lg font-bold text-foreground mt-3 mb-1.5 first:mt-0" {...props} />
           ),
           h2: (props) => (
-            <h2 className="font-heading text-base font-bold text-foreground mt-3 mb-1.5 first:mt-0" {...props} />
+            <h2 className="text-base font-bold text-foreground mt-3 mb-1.5 first:mt-0" {...props} />
           ),
           h3: (props) => (
-            <h3 className="font-heading text-sm font-semibold text-foreground mt-2.5 mb-1 first:mt-0" {...props} />
+            <h3 className="text-sm font-semibold text-foreground mt-2.5 mb-1 first:mt-0" {...props} />
           ),
           p: (props) => <p className="my-1.5 first:mt-0 last:mb-0" {...props} />,
           a: ({ href, children: label, ...props }) =>
             internalLinks && href?.startsWith("/") ? (
-              <Link to={href} className="text-os-accent hover:underline">
+              <Link to={href} className="text-os-accent-ink hover:underline">
                 {label}
               </Link>
             ) : (
@@ -35,7 +35,7 @@ export function Markdown({ children, internalLinks = false }: { children: string
                 href={href}
                 target="_blank"
                 rel="noreferrer"
-                className="text-os-accent hover:underline break-all"
+                className="text-os-accent-ink hover:underline break-all"
                 {...props}
               >
                 {label}
@@ -48,10 +48,10 @@ export function Markdown({ children, internalLinks = false }: { children: string
             <blockquote className="border-l-2 border-border pl-3 my-1.5 text-muted-foreground" {...props} />
           ),
           code: (props) => (
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]" {...props} />
+            <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-[0.85em]" {...props} />
           ),
           pre: (props) => (
-            <pre className="rounded-md bg-muted p-3 my-2 overflow-x-auto text-xs font-mono" {...props} />
+            <pre className="rounded-lg bg-muted p-3 my-2 overflow-x-auto text-xs font-mono" {...props} />
           ),
           hr: (props) => <hr className="my-3 border-border" {...props} />,
           table: (props) => (

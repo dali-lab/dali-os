@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useMemo } from "react";
 import { AddAlumHost } from "~/alumni/components/outreach/AddAlumDialog";
 import { NoInitiatives, NoMatches } from "~/alumni/components/outreach/OutreachEmpty";
@@ -26,7 +27,7 @@ function ProgressBody() {
   const { view } = useProgressView();
   useRememberLayout();
   const sprint = useSprintSelection();
-  const { filters } = useBoardFilters();
+  const { filters, clear } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
   const { openTask } = useSidePanel();
   const dependencyIndex = useDependencyIndex();
@@ -41,6 +42,8 @@ function ProgressBody() {
   const listed = view === "board" || view === "list";
   const noInitiatives =
     outreach && listed && !!outreachData?.initiatives.every((i) => i.archived && !tasks.some((t) => t.epicId === i.id));
+  const boardNoMatches =
+    !outreach && view === "board" && hasActiveFilters(taskFilters) && tasks.length > 0 && filtered.length === 0;
   const noMatches = outreach && listed && !noInitiatives && tasks.length > 0 && filtered.length === 0;
 
   return (
@@ -53,7 +56,8 @@ function ProgressBody() {
           {view === "board" && outreach && !noInitiatives && !noMatches && (
             <OutreachBoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={taskFilters} display={prefs} openTask={openTask} />
           )}
-          {view === "board" && !outreach && (
+          {boardNoMatches && <NoResults title="No tasks match" onClear={clear} />}
+          {view === "board" && !outreach && !boardNoMatches && (
             <BoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={taskFilters} display={prefs} openTask={openTask} />
           )}
           {view === "list" && !noInitiatives && !noMatches && (

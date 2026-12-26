@@ -798,7 +798,7 @@ Read one Activity in full: its window, audience, scoring and settings. For a sca
 
 ### `get_application`
 
-Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. Requires cycle access and a signed confidentiality agreement.
+Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. During blind review a reviewer gets no identifying answers, and uploads and links come as DALI OS addresses. Requires cycle access and a signed confidentiality agreement.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2812,7 +2812,7 @@ Create, update, or delete an assignment within an education offering. Instructor
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"delete"`. |
 | `assignmentId` | string | No | Required for update and delete. |
-| `dueAt` | string | No | ISO datetime, or empty string for no due date. |
+| `dueAt` | string | No | ISO datetime, or empty string for no due date. Without an offset it is read as Eastern time. |
 | `offeringId` | string | Yes | Minimum length 1. |
 | `points` | number | No | Optional point value (≥ 1). null means complete/incomplete grading. On update, omitted fields keep their stored values. |
 | `sessionId` | string | No | If provided, scopes the assignment to a session (create only). |
@@ -3133,7 +3133,7 @@ Enable/disable/configure or immediately trigger a background job. Actions: set_c
 
 ### `manage_journey`
 
-Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '&lt;title&gt; (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core and instructors can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.
+Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '&lt;title&gt; (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live, also when the journey is already live; people who already started keep their version until they choose the new one, and `offered` counts them; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core and instructors can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow

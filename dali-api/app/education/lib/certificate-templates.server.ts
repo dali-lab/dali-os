@@ -58,6 +58,38 @@ export async function listCertificateTemplates(): Promise<CertificateTemplateSum
   }));
 }
 
+/** The templates page: each one with its picture and how many courses use it. The lab default also counts courses that picked none. */
+export async function listCertificateTemplateCards() {
+  const rows = await prisma.certificateTemplate.findMany({
+    where: { archivedAt: null },
+    orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+    select: { id: true, name: true, isDefault: true, fields: true, bgWidth: true, bgHeight: true, backgroundFileId: true },
+  });
+  const offerings = await prisma.educationOffering.findMany({
+    where: { type: { not: "Workshop" } },
+    select: { id: true },
+  });
+  const bindings = await prisma.educationCertificateBinding.findMany({
+    where: { templateId: { in: rows.map((t) => t.id) } },
+    select: { offeringId: true, templateId: true },
+  });
+  const bound = new Map(bindings.map((b) => [b.offeringId, b.templateId]));
+  const defaultId = rows.find((t) => t.isDefault)?.id;
+  const uses = new Map<string, number>();
+  for (const { id } of offerings) {
+    const templateId = bound.get(id) ?? defaultId;
+    if (templateId) uses.set(templateId, (uses.get(templateId) ?? 0) + 1);
+  }
+  return Promise.all(
+    rows.map(async ({ backgroundFileId, fields, ...t }) => ({
+      ...t,
+      fields: parsePlacedFields(fields),
+      bgUrl: (await getCertificateTemplateBackground(backgroundFileId))?.bgUrl ?? null,
+      usedBy: uses.get(t.id) ?? 0,
+    })),
+  );
+}
+
 /** Full template for the editor (fields + background metadata). */
 export async function getCertificateTemplate(id: string) {
   const t = await prisma.certificateTemplate.findFirst({

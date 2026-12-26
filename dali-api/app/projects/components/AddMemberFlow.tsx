@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { ChevronLeft, X } from "lucide-react";
@@ -213,14 +214,14 @@ export function AddMemberFlow({
   }
 
   const selectClass =
-    "w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
+    "w-full rounded-md border border-border bg-os-field px-2 py-1.5 text-sm text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
 
   return (
     <div className="relative" ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={buttonClasses("secondary", "sm")}
+        className={buttonClasses("secondary")}
       >
         Add member
       </button>
@@ -238,9 +239,9 @@ export function AddMemberFlow({
                 autoFocus
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search members by name or email…"
+                placeholder="Search members by name or email"
                 aria-label="Search members"
-                containerClassName="border-b border-os-container px-1 pb-2"
+                containerClassName="border-b border-border px-1 pb-2"
               />
               <ul role="listbox" aria-label="Members" className="mt-1 flex max-h-64 flex-col overflow-y-auto">
                 {results.length === 0 ? (
@@ -255,7 +256,7 @@ export function AddMemberFlow({
                         role="option"
                         aria-selected={false}
                         onClick={() => setSelected(p)}
-                        className="flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-os-container"
+                        className="flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
                       >
                         <span className="font-medium text-foreground">{p.name}</span>
                         <span className="text-xs text-muted-foreground">
@@ -280,7 +281,7 @@ export function AddMemberFlow({
                 }}
                 className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mb-2"
               >
-                <ChevronLeft className="w-3.5 h-3.5" aria-hidden />
+                <ChevronLeft className="size-icon-sm" aria-hidden />
                 <span className="text-sm text-foreground font-medium">{selected.name}</span>
                 <BoardBadge onBoard={selected.onBoard} />
               </button>
@@ -289,7 +290,7 @@ export function AddMemberFlow({
                 <div className="flex flex-col gap-2">
                   {selected.onBoard ? (
                     <section>
-                      <h4 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+                      <h4 className="text-sm font-semibold text-foreground mb-1.5">
                         Staff on a project
                       </h4>
                       {availableProjects.length === 0 ? (
@@ -303,7 +304,7 @@ export function AddMemberFlow({
                               key={p.id}
                               type="button"
                               onClick={() => staffOn(p.id)}
-                              className="inline-flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-border bg-os-well hover:bg-muted transition-colors"
+                              className={buttonClasses("secondary", "sm")}
                             >
                               <ProjectIcon iconEmoji={p.iconEmoji} />
                               <span className="truncate max-w-[10rem]">{p.name}</span>
@@ -315,14 +316,14 @@ export function AddMemberFlow({
                   ) : (
                     <section className="flex flex-col gap-2">
                       <p className="text-xs text-muted-foreground">
-                        {selected.name} hasn&apos;t bid this cycle. Add them to the board — they land
+                        {selected.name} hasn&apos;t bid this cycle. Add them to the board and they land
                         in Unassigned, ready to staff onto a project.
                       </p>
-                      <Button variant="primary" size="md" type="button"
-                        disabled={busy}
+                      <Button variant="primary" type="button"
+                        pending={busy}
                         onClick={addToBoard}
-                        className="self-start disabled:opacity-50">
-                        {busy ? "Adding…" : "Add to board"}
+                        className="self-start">
+                        Add to board
                       </Button>
                     </section>
                   )}
@@ -343,16 +344,16 @@ export function AddMemberFlow({
                 // External-mentor sub-form.
                 <section className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    <h4 className="text-sm font-semibold text-foreground">
                       Add as external mentor
                     </h4>
                     <button
                       type="button"
                       onClick={() => setMentorMode(false)}
                       aria-label="Back"
-                      className="text-muted-foreground hover:text-foreground rounded p-0.5 hover:bg-muted"
+                      className="text-muted-foreground hover:text-foreground rounded-md p-0.5 hover:bg-muted"
                     >
-                      <X className="w-3.5 h-3.5" aria-hidden />
+                      <X className="size-icon-sm" aria-hidden />
                     </button>
                   </div>
                   <label className="flex flex-col gap-1 text-xs">
@@ -362,7 +363,7 @@ export function AddMemberFlow({
                       value={mentorProjectId}
                       onChange={(v) => setMentorProjectId(v)}
                       options={projects.map((p) => ({ value: p.id, label: p.name }))}
-                      buttonClassName={selectClass}
+                      buttonClassName="w-full"
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs">
@@ -372,14 +373,14 @@ export function AddMemberFlow({
                       value={mentorDomainId}
                       onChange={(v) => setMentorDomainId(v)}
                       options={domains.map((d) => ({ value: d.id, label: d.name }))}
-                      buttonClassName={selectClass}
+                      buttonClassName="w-full"
                     />
                   </label>
-                  <Button variant="primary" size="md" type="button"
-                    disabled={!mentorProjectId || !mentorDomainId || busy}
+                  <Button variant="primary" type="button"
+                    pending={busy} disabled={!mentorProjectId || !mentorDomainId}
                     onClick={addExternalMentor}
-                    className="self-end disabled:opacity-50">
-                    {busy ? "Adding…" : "Add mentor"}
+                    className="self-end">
+                    Add mentor
                   </Button>
                 </section>
               )}
@@ -395,13 +396,6 @@ export function AddMemberFlow({
 
 function BoardBadge({ onBoard }: { onBoard: boolean }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded",
-        onBoard ? "bg-os-accent/15 text-os-accent" : "bg-muted text-muted-foreground",
-      )}
-    >
-      {onBoard ? "On board" : "Not on board"}
-    </span>
+    <Pill>{onBoard ? "On board" : "Not on board"}</Pill>
   );
 }

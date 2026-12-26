@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/education.taskboard";
 import { requireAuth } from "~/lib/auth";
@@ -34,7 +35,7 @@ export default function EducationTaskboard() {
   const data = useLoaderData<typeof loader>();
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Taskboard</h1>
+      <PageTitle hidden>Taskboard</PageTitle>
       <ProgressTab
         data={data.progress}
         tasks={data.tasks}

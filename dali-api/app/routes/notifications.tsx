@@ -1,13 +1,23 @@
+import { formatDateTime } from "~/lib/display";
+import { useTabHref } from "~/hooks/useTabHref";
+import { tabCrumb } from "~/lib/page-trails";
+import { SkeletonRows } from "~/components/ui/Skeleton";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { PageTitle } from "~/components/PageTitle";
+import { ListChecks } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import type { StatusWord } from "~/lib/status-meaning";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useLoaderData, useRevalidator, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { Briefcase, ExternalLink, History, Inbox, RotateCcw } from "lucide-react";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { LoadMore } from "~/components/ui/Pager";
+import { ProjectWorkList, type ProjectWorkRow } from "~/components/ProjectWorkList";
+import { SectionHeading } from "~/components/SectionHeading";
+import { LoadMore, type LoadMoreProps } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { PageTabRow } from "~/components/os-page";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { getUserRoles } from "~/lib/roles";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import {
@@ -24,7 +34,7 @@ import {
 } from "~/lib/tasks.server";
 import { listMyNotifications } from "~/lib/notifications.server";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { formatInTimeZone, getZonedYMD, zonedDayLabel } from "~/lib/timezone";
+import { getZonedYMD, zonedDayLabel } from "~/lib/timezone";
 import { RsvpButtons } from "~/components/RsvpButtons";
 import {
   CardShell,
@@ -40,18 +50,23 @@ import {
   unloadedCounts,
   type AttentionNotification,
   type ClearedKind,
+  type FeedCard,
   type FeedTab,
+  type OnCleared,
 } from "~/components/AttentionPanel";
 import type { ProjectWorkItem } from "~/lib/project-work";
 import type { Route } from "./+types/notifications";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "My Tasks · DALI OS" },
+  { title: "My tasks · DALI OS" },
 ];
 
 export const handle = {
-  breadcrumb: () => "My Tasks",
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => [
+    { label: "My tasks", to: "/notifications" },
+    ...((data as { singleFeed?: boolean }).singleFeed ? [] : [tabCrumb(params, "tab", PAGE_TAB_LABELS, "work")]),
+  ],
 };
 
 // Tab is driven by ?tab=work|open|history. `open` is the General feed; `work`
@@ -59,6 +74,7 @@ export const handle = {
 // fetches incrementally from /api/notifications with the additive history
 // params. The open tabs render the same cards as the bell's drawer.
 type PageTab = "work" | "open" | "history";
+const PAGE_TAB_LABELS = { work: FEED_TAB_LABELS.work, open: FEED_TAB_LABELS.admin, history: "History" };
 const PAGE_TAB_ICONS = { work: Briefcase, open: Inbox, history: History } as const;
 
 // History's status and search fetch their own pages; only the tab reloads.
@@ -118,15 +134,18 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-// History state as the status line's leading dot (quiet, like other status
-// pills), not a tinted chip.
-const STATE_DOT: Record<NotificationState, string> = {
-  Open: "bg-os-accent",
-  Submitted: "bg-os-green",
-  Cleared: "bg-os-grey",
-  Cancelled: "bg-destructive",
-  Expired: "bg-os-muted",
+const STATE_WORD: Record<NotificationState, StatusWord | "Cleared"> = {
+  Open: "To do",
+  Submitted: "Done",
+  Cleared: "Cleared",
+  Cancelled: "Cancelled",
+  Expired: "Expired",
 };
+
+function StateTag({ state }: { state: NotificationState }) {
+  const word = STATE_WORD[state];
+  return word === "Cleared" ? <Pill dot="unset">Cleared</Pill> : <StatusTag word={word} />;
+}
 
 // Group history rows into Today / Yesterday / <date> buckets, preserving the
 // newest-first order the server returns. The day boundary is computed in the
@@ -138,15 +157,6 @@ function dayLabel(iso: string, tz: string): string {
     month: "long",
     day: "numeric",
     year: sameYear ? undefined : "numeric",
-  });
-}
-
-function timeLabel(iso: string, tz: string): string {
-  return formatInTimeZone(iso, tz, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   });
 }
 
@@ -262,36 +272,33 @@ export function HistoryTab({
     return out;
   }, [items, tz]);
 
-  const tabs: { key: "all" | "open" | "cleared"; label: string }[] = [
-    { key: "all", label: "All" },
-    { key: "open", label: `Open (${counts.open})` },
-    { key: "cleared", label: `Cleared (${counts.cleared})` },
-  ];
-
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <SegmentedTabButtons
-          label="Status"
-          items={tabs.map((t) => ({
-            label: t.label,
-            active: status === t.key,
-            onClick: () => setStatus(t.key),
-          }))}
-        />
-        <SearchInput
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search notifications…"
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
-        />
-      </div>
+      <FilterBar
+        search={{ value: q, onChange: setQ, placeholder: "Search notifications" }}
+        columns={[
+          choiceFilter({
+            key: "status",
+            label: "Status",
+            icon: ListChecks,
+            value: status === "all" ? null : status,
+            options: [
+              { value: "open", label: "Open", count: counts.open },
+              { value: "cleared", label: "Cleared", count: counts.cleared },
+            ],
+            onChange: (next) => setStatus(next ?? "all"),
+          }),
+        ]}
+      />
 
       {items.length === 0 ? (
         loading ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>
+          <SkeletonRows rows={5} label="Loading notifications" />
         ) : filtersOn ? (
-          <EmptyState art="search" title="No notifications match" />
+          <NoResults title="No notifications match" onClear={() => {
+              setQ("");
+              setStatus("all");
+            }} />
         ) : (
           <EmptyState art="bell-check" title="No notifications">
             New notifications will show up here.
@@ -301,7 +308,7 @@ export function HistoryTab({
         <div className="flex flex-col gap-5">
           {groups.map((g) => (
             <div key={g.label} className="flex flex-col gap-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <h2 className="text-base font-semibold text-foreground">
                 {g.label}
               </h2>
               <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3">
@@ -313,17 +320,11 @@ export function HistoryTab({
                     body={n.body}
                     meta={
                       <Meta
-                        lead={
-                          <i
-                            className={`h-2 w-2 shrink-0 rounded-full ${STATE_DOT[n.state]}`}
-                            aria-hidden
-                          />
-                        }
+                        lead={<StateTag state={n.state} />}
                         text={[
-                          n.state,
                           n.sender,
-                          `sent ${timeLabel(n.sentAt, tz)}`,
-                          n.clearedAt && `cleared ${timeLabel(n.clearedAt, tz)}`,
+                          `sent ${formatDateTime(n.sentAt, tz)}`,
+                          n.clearedAt && `cleared ${formatDateTime(n.clearedAt, tz)}`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -341,7 +342,6 @@ export function HistoryTab({
                             href={n.link}
                             label={n.title}
                             icon={ExternalLink}
-                            primary
                           >
                             {n.state === "Submitted" ? "View" : "Open"}
                           </CtaLink>
@@ -350,7 +350,7 @@ export function HistoryTab({
                           <button
                             type="button"
                             onClick={() => void markUnread(n.id)}
-                            className={ctaClass(false)}
+                            className={ctaClass}
                           >
                             <RotateCcw className={ctaIcon} aria-hidden />
                             Mark unread
@@ -370,9 +370,45 @@ export function HistoryTab({
   );
 }
 
+/** The tasks by due date, then anything else about project work that isn't one of them. */
+function ProjectWorkTab({
+  cards,
+  finished,
+  pager,
+  onDone,
+  onReopened,
+  onCleared,
+}: {
+  cards: FeedCard[];
+  finished: ProjectWorkItem[];
+  pager: LoadMoreProps;
+  onDone: (item: ProjectWorkItem) => void;
+  onReopened: (item: ProjectWorkItem) => void;
+  onCleared: OnCleared;
+}) {
+  const open = cards.flatMap((c) => (c.type === "project" ? [{ item: c.item, pings: c.pings, done: false }] : []));
+  const updates = cards.filter((c) => c.type !== "project");
+  const rows: ProjectWorkRow[] = [...open, ...finished.map((item) => ({ item, pings: [], done: true }))].sort(
+    (a, b) => (a.item.dueAt ?? "~").localeCompare(b.item.dueAt ?? "~"),
+  );
+  if (rows.length === 0) return <TaskFeed grid cards={updates} tab="work" pager={pager} onCleared={onCleared} />;
+  return (
+    <>
+      <ProjectWorkList rows={rows} onDone={onDone} onReopened={onReopened} />
+      <LoadMore {...pager} />
+      {updates.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <SectionHeading title="Updates" count={updates.length} />
+          <TaskFeed grid cards={updates} onCleared={onCleared} />
+        </section>
+      )}
+    </>
+  );
+}
+
 export default function NotificationsRoute() {
   const data = useLoaderData<typeof loader>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const raw = searchParams.get("tab");
   const tab: PageTab =
@@ -382,14 +418,9 @@ export default function NotificationsRoute() {
         ? "open"
         : "work";
 
-  function switchTab(next: PageTab) {
-    const params = new URLSearchParams(searchParams);
-    params.set("tab", next);
-    params.delete("status");
-    params.delete("q");
-    setSearchParams(params, { replace: true, preventScrollReset: true });
-  }
+  const { tabHref } = useTabHref("tab", ["status", "q"]);
 
+  const revalidator = useRevalidator();
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
   // Clears the loader's totals do not reflect yet; reset once it revalidates.
   const [pending, setPending] = useState({ task: 0, project: 0 });
@@ -417,6 +448,17 @@ export default function NotificationsRoute() {
 
   const tasks: Task[] = openMore.items.filter((t) => !cleared.has(t.id));
   const projectTasks = projectMore.items.filter((t) => !cleared.has(t.id));
+  const [finished, setFinished] = useState<ProjectWorkItem[]>([]);
+  const onTaskDone = (item: ProjectWorkItem) => {
+    setFinished((prev) => [...prev, item]);
+    onCleared(item.id, "project");
+  };
+  const onTaskReopened = (item: ProjectWorkItem) => {
+    setFinished((prev) => prev.filter((t) => t.id !== item.id));
+    setCleared((prev) => new Set([...prev].filter((id) => id !== item.id)));
+    setPending((prev) => ({ ...prev, project: prev.project - 1 }));
+    revalidator.revalidate();
+  };
   loadedProjects.current = projectTasks.length;
   const notifications = data.notifications.filter((n) => !cleared.has(n.id));
 
@@ -440,14 +482,14 @@ export default function NotificationsRoute() {
     (searchParams.get("status") as "open" | "cleared" | "all") || "all";
 
   const tabs: { key: PageTab; label: string; count?: number }[] = [
-    { key: "work", label: FEED_TAB_LABELS.work, count: counts.work },
-    { key: "open", label: FEED_TAB_LABELS.admin, count: counts.admin },
-    { key: "history", label: "History" },
+    { key: "work", label: PAGE_TAB_LABELS.work, count: counts.work },
+    { key: "open", label: PAGE_TAB_LABELS.open, count: counts.admin },
+    { key: "history", label: PAGE_TAB_LABELS.history },
   ];
 
   return (
     <div className="w-full flex flex-col gap-6">
-      <h1 className="sr-only">My Tasks ({count})</h1>
+      <PageTitle hidden>My tasks ({count})</PageTitle>
       {!data.singleFeed && (
         <PageTabRow
           label="Task type"
@@ -456,7 +498,7 @@ export default function NotificationsRoute() {
             count: t.count,
             icon: PAGE_TAB_ICONS[t.key],
             active: tab === t.key,
-            onClick: () => switchTab(t.key),
+            href: tabHref(t.key),
           }))}
         />
       )}
@@ -468,14 +510,17 @@ export default function NotificationsRoute() {
         </>
       ) : tab === "history" && data.history ? (
         <HistoryTab initial={data.history} initialStatus={initialStatus} />
-      ) : (
-        <TaskFeed
-          grid
-          cards={feed[feedTab]}
-          tab={feedTab}
-          pager={feedTab === "work" ? projectPager : openPager}
+      ) : feedTab === "work" ? (
+        <ProjectWorkTab
+          cards={feed.work}
+          finished={finished}
+          pager={projectPager}
+          onDone={onTaskDone}
+          onReopened={onTaskReopened}
           onCleared={onCleared}
         />
+      ) : (
+        <TaskFeed grid cards={feed.admin} tab="admin" pager={openPager} onCleared={onCleared} />
       )}
     </div>
   );

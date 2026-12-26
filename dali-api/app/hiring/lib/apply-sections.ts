@@ -1,13 +1,13 @@
+import { formatDateShort } from "~/lib/display";
 import { countRequired, visibleKeys, visibleQuestions } from "~/forms/lib/form-logic";
 import type { Question } from "~/types";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
 
 export const DOMAIN_COLORS = [
   { border: "border-l-accent-pink", text: "text-accent-pink", bg: "bg-accent-pink", pillText: "text-white", cardBg: "bg-accent-pink/20" },
   { border: "border-l-accent-teal", text: "text-accent-teal", bg: "bg-accent-teal", pillText: "text-white", cardBg: "bg-accent-teal/20" },
   { border: "border-l-accent-yellow", text: "text-os-amber", bg: "bg-accent-yellow", pillText: "text-foreground", cardBg: "bg-accent-yellow/30" },
-  { border: "border-l-os-accent", text: "text-os-accent", bg: "bg-os-accent", pillText: "text-white", cardBg: "bg-os-accent/20" },
+  { border: "border-l-os-accent-ink", text: "text-os-accent-ink", bg: "bg-os-accent", pillText: "text-os-on-accent", cardBg: "bg-os-accent-ink/20" },
   { border: "border-l-accent-green", text: "text-os-green", bg: "bg-accent-green", pillText: "text-foreground", cardBg: "bg-accent-green/30" },
 ];
 
@@ -17,7 +17,7 @@ export function getDomainColor(index: number) {
 
 // "Nov 13" — for the domain pill's secondary close-date label and its tooltip.
 export function formatShortDate(iso: string): string {
-  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 export type DomainColor = ReturnType<typeof getDomainColor>;
@@ -60,45 +60,6 @@ export function visibleGeneralParts(formQuestions: Question[], answers: Record<s
     before: shown.filter(q => !q.data.afterDomains),
     after: shown.filter(q => q.data.afterDomains),
   };
-}
-
-export function computeRequiredProgress(
-  formQuestions: Question[],
-  domains: DomainShape[],
-  selectedDomainIds: string[],
-  pickedChallengeByDomain: Record<string, string>,
-  answers: Record<string, string>,
-  domainAnswers: Record<string, Record<string, string>>,
-  continuedProgress: ContinuedProgress,
-  closedDomainIds: Set<string>,
-  generalFrozen: boolean,
-) {
-  let totalRequired = 0;
-  let totalAnswered = 0;
-
-  if (!generalFrozen) {
-    const { before, after } = visibleGeneralParts(formQuestions, answers);
-    const general = countRequired([...before, ...after], answers);
-    totalRequired += general.required;
-    totalAnswered += general.answered;
-  }
-
-  for (const domainId of selectedDomainIds) {
-    if (closedDomainIds.has(domainId)) continue;
-    const domain = domains.find(d => d.id === domainId);
-    if (!domain) continue;
-    const questions = visibleQuestions(
-      getPickedQuestions(domain, pickedChallengeByDomain[domainId]),
-      domainAnswers[domainId] ?? {},
-    );
-    const counted = countRequired(questions, domainAnswers[domainId]);
-    totalRequired += counted.required;
-    totalAnswered += counted.answered;
-    totalRequired += continuedProgress[domainId]?.required ?? 0;
-    totalAnswered += continuedProgress[domainId]?.answered ?? 0;
-  }
-
-  return { totalRequired, totalAnswered };
 }
 
 export function buildSections(

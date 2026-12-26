@@ -81,7 +81,7 @@ async function saveMentionInApp(page: Page, on: boolean) {
       { timeout: 8000 },
     );
     saved.catch(() => {});
-    await page.getByRole('button', { name: 'Save', exact: true }).click({ timeout: 1500 });
+    await page.getByRole('button', { name: 'Save changes' }).click({ timeout: 1500 });
     expect((await saved).ok()).toBe(true);
   }).toPass();
 }
@@ -119,10 +119,8 @@ test.describe.serial('Mention notifications', () => {
     await member.page.goto('/');
     const bell = await openBell(member.page);
     const card = bell
-      .locator('div')
-      .filter({ hasText: `You were mentioned on: ${title}` })
-      .filter({ has: member.page.getByRole('button', { name: 'Confirm' }) })
-      .last();
+      .getByRole('article')
+      .filter({ hasText: `You were mentioned on: ${title}` });
     await expect(card).toBeVisible();
     await expect(card.getByRole('link', { name: 'Open' })).toHaveAttribute(
       'href',

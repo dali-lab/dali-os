@@ -6,23 +6,14 @@ const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8")
 
 describe("status meanings use the os status tokens", () => {
   it.each([
-    ["education/components/RosterMatrix.tsx", "text-os-green"],
-    ["components/ui/Pill.tsx", 'success: "bg-os-green/15 text-os-green"'],
-    ["education/components/ApplicationStatusNotice.tsx", 'dot: "success"'],
-    ["members/components/ComplianceBlock.tsx", "bg-os-green/10"],
+    ["education/components/manage/OverviewTab.tsx", "text-os-green"],
+    ["members/components/ComplianceBlock.tsx", 'tone={ce.compliant ? "success" : "warning"}'],
+    ["components/ui/Notice.tsx", "text-os-green"],
     ["members/components/MemberProfileView.tsx", '"bg-os-green"'],
     ["admin/components/PayrollUploadModal.tsx", "text-os-green"],
-    ["projects/components/FinalizeModal.tsx", 'text-os-green">{savedNote}'],
+    ["projects/components/FinalizeModal.tsx", 'size-icon-sm text-os-green" aria-hidden />\n              {savedNote}'],
   ])("%s marks success with os-green", (file, needle) => {
     expect(read(file)).toContain(needle);
-  });
-
-  it("colours task status dots with the task board's own status edges", () => {
-    const src = read("projects/progress/PropertyChip.tsx");
-    for (const s of ["backlog", "todo", "progress", "review", "done", "cancelled"]) {
-      expect(src).toContain(`var(--os-status-${s}-edge)`);
-    }
-    expect(src).not.toMatch(/accent-(teal|green|yellow)/);
   });
 
   it("draws unread counts in the accent with the on-accent label", () => {

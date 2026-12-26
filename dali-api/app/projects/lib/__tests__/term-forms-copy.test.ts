@@ -1,27 +1,8 @@
-import { describe, expect, it } from "vitest";
-import {
-  changeFormWarning,
-  lockMissingNote,
-  lockPillLabel,
-  undoOpeningDescription,
-  combineLocal,
-  dayBefore,
-  formsSummary,
-  nameList,
-  pageSubtitle,
-  pickerCount,
-  rowActions,
-  rowChip,
-  rowDetail,
-  rowProgress,
-  seasonName,
-  splitLocal,
-  termFormHref,
-  termLabel,
-  toast,
-  TERM_SLOT_CONFIG,
-  type CopyRow,
-} from "../term-forms-copy";
+import { termSeason, termCodeLabel } from "~/lib/display";
+import { describe, expect, it, vi } from "vitest";
+import { changeFormWarning, lockMissingNote, lockPillLabel, undoOpeningDescription, combineLocal, dayBefore, formsSummary, nameList, pageSubtitle, pickerCount, rowActions, rowChip, rowDetail, rowProgress, splitLocal, termFormHref, toast, TERM_SLOT_CONFIG, type CopyRow } from "../term-forms-copy";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const row = (over: Partial<CopyRow> = {}): CopyRow => ({
   slot: "intent-to-work",
@@ -49,11 +30,11 @@ const counts = (over: Partial<NonNullable<CopyRow["counts"]>> = {}) => ({
 
 describe("term names", () => {
   it("spells a term code out", () => {
-    expect(termLabel("27W")).toBe("Winter 2027");
-    expect(termLabel("26F")).toBe("Fall 2026");
-    expect(termLabel("26X")).toBe("Summer 2026");
-    expect(termLabel("odd")).toBe("odd");
-    expect(seasonName("27S")).toBe("spring");
+    expect(termCodeLabel("27W")).toBe("Winter 2027");
+    expect(termCodeLabel("26F")).toBe("Fall 2026");
+    expect(termCodeLabel("26X")).toBe("Summer 2026");
+    expect(termCodeLabel("odd")).toBe("odd");
+    expect(termSeason("27S")).toBe("spring");
   });
 });
 
@@ -95,8 +76,8 @@ describe("rowDetail", () => {
 
 describe("rowChip and rowProgress", () => {
   it("names each state", () => {
-    expect(rowChip(row({ state: "closed" }))).toEqual({ label: "Closed", tone: "success" });
-    expect(rowChip(row({ state: "open" }))).toEqual({ label: "Open", tone: "accent" });
+    expect(rowChip(row({ state: "closed" }))).toEqual({ label: "Closed", tone: "unset" });
+    expect(rowChip(row({ state: "open" }))).toEqual({ label: "Open", tone: "done" });
     expect(rowChip(row({ state: "scheduled" })).label).toBe("Scheduled");
     expect(rowChip(row()).label).toBe("Not open");
   });

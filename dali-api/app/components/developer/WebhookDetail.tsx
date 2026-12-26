@@ -1,18 +1,18 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { OsPageHeader } from "~/components/os-section";
+import { RecordHeader } from "~/components/os-section";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
 import type { loadWebhookDetail } from "~/lib/webhook-detail.server";
-import { CopyField } from "./CopyField";
 import { DeliveriesTable } from "./DeliveriesTable";
 import { EventPicker } from "./EventPicker";
 import { SecretDialog } from "./SecretDialog";
@@ -76,16 +76,24 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
     const ok = await confirm({
       title: `Delete ${webhook.name}?`,
       description: "DALI OS stops calling this URL and its delivery history is removed.",
-      confirmLabel: "Delete webhook",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) submit({ intent: "delete", next });
+  }
+  async function turnOff() {
+    const ok = await confirm({
+      title: `Turn off ${webhook.name}?`,
+      description: "DALI OS stops calling this URL. Events that happen while it's off aren't sent, even after you turn it back on.",
+      confirmLabel: "Turn off",
+    });
+    if (ok) submit({ intent: "disable" });
   }
   async function rotate() {
     const ok = await confirm({
       title: "Rotate the signing secret?",
       description: "Deliveries are signed with the new secret right away. Update your server first or checks will fail until you do.",
-      confirmLabel: "Rotate secret",
+      confirmLabel: "Rotate",
       tone: "destructive",
     });
     if (ok) submit({ intent: "rotate" });
@@ -96,13 +104,11 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
 
   return (
     <main className="flex flex-col gap-8">
-      <OsPageHeader
+      <RecordHeader
         title={
           <span className="flex flex-wrap items-center gap-3">
             {webhook.name}
-            <Pill size="sm" dot={webhook.disabled ? "danger" : "success"}>
-              {webhook.disabled ? "Turned off" : "Active"}
-            </Pill>
+            <StatusTag word={webhook.disabled ? "Turned off" : "Live"} />
           </span>
         }
         description={
@@ -114,25 +120,25 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="md" disabled={busy || webhook.disabled} onClick={() => submit({ intent: "test" })}>
+            <Button variant="secondary" disabled={busy || webhook.disabled} onClick={() => submit({ intent: "test" })}>
               Send test event
             </Button>
-            <Button variant="secondary" size="md" disabled={busy} onClick={() => submit({ intent: webhook.disabled ? "enable" : "disable" })}>
+            <Button variant="secondary" disabled={busy} onClick={() => (webhook.disabled ? submit({ intent: "enable" }) : void turnOff())}>
               {webhook.disabled ? "Turn on" : "Turn off"}
             </Button>
             <Menu
               align="right"
-              ariaLabel="More actions"
+              ariaLabel={`Actions for ${webhook.name}`}
               trigger={
-                <Button variant="secondary" size="md" aria-label="More actions">
-                  <MoreHorizontal className="h-4 w-4" aria-hidden />
+                <Button variant="secondary" aria-label={`Actions for ${webhook.name}`}>
+                  <MoreHorizontal className="size-icon" aria-hidden />
                 </Button>
               }
             >
-              <MenuItem icon={<Pencil className="h-4 w-4" />} onSelect={rename}>
+              <MenuItem icon={<Pencil className="size-icon" />} onSelect={rename}>
                 Rename
               </MenuItem>
-              <MenuItem icon={<Trash2 className="h-4 w-4" />} destructive onSelect={remove}>
+              <MenuItem icon={<Trash2 className="size-icon" />} destructive onSelect={remove}>
                 Delete webhook
               </MenuItem>
             </Menu>
@@ -140,11 +146,11 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
         }
       />
       {!configured && (
-        <p role="alert" className="rounded-os-item bg-os-amber/15 px-3 py-2 text-sm text-os-amber">
+        <Notice tone="warning" role="alert">
           Webhooks aren't set up on this server yet, so the signing secret can't be shown or changed.
-        </p>
+        </Notice>
       )}
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <div className="flex flex-col gap-6">
           <form
             className={cn(chrome.formClass, "flex flex-col gap-3")}
@@ -156,20 +162,20 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
             <FormField label="URL" name="url" type="url" mono value={url} onChange={setUrl} autoComplete="off" />
             {urlChanged && (
               <div className="flex justify-end">
-                <Button type="submit" size="sm" disabled={busy}>
+                <Button type="submit" disabled={busy}>
                   Save URL
                 </Button>
               </div>
             )}
           </form>
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-semibold text-os-grey">Signing secret</span>
-            <div className="flex items-center gap-3 rounded-os-item bg-os-card py-2 pl-3 pr-4">
-              <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-os-grey">{MASKED_SECRET}</code>
-              <button type="button" disabled={busy || !configured} onClick={() => submit({ intent: "reveal" })} className="text-sm font-medium text-os-accent hover:text-os-accent-hover disabled:opacity-50">
+            <span className="text-sm font-semibold text-muted-foreground">Signing secret</span>
+            <div className="flex items-center gap-3 rounded-os-item bg-card py-2 pl-3 pr-4">
+              <code className="min-w-0 flex-1 truncate font-mono text-sm text-muted-foreground">{MASKED_SECRET}</code>
+              <button type="button" disabled={busy || !configured} onClick={() => submit({ intent: "reveal" })} className="text-sm font-medium text-os-accent-ink hover:text-os-accent-hover disabled:opacity-50">
                 Reveal
               </button>
-              <button type="button" disabled={busy || !configured} onClick={rotate} className="text-sm font-medium text-os-accent hover:text-os-accent-hover disabled:opacity-50">
+              <button type="button" disabled={busy || !configured} onClick={rotate} className="text-sm font-medium text-os-accent-ink hover:text-os-accent-hover disabled:opacity-50">
                 Rotate
               </button>
             </div>
@@ -179,7 +185,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
             <EventPicker groups={eventGroups} value={events} onChange={setEvents} />
             {eventsChanged && (
               <div className="flex justify-end">
-                <Button size="sm" disabled={busy || events.length === 0} onClick={() => submit({ intent: "update-events", eventTypes: events })}>
+                <Button disabled={busy || events.length === 0} onClick={() => submit({ intent: "update-events", eventTypes: events })}>
                   Save events
                 </Button>
               </div>

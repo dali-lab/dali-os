@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildInfraView,
   chartSeries,
@@ -10,6 +10,8 @@ import {
   statusDetail,
 } from "../infra-view";
 import { app, branch, day, endpoint, fleet, machine, neonProject } from "./fleet-fixture";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const now = new Date("2026-12-02T12:00:00Z");
 

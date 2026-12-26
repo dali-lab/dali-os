@@ -103,7 +103,7 @@ export function InviteLanding({
             <Button type="submit" solid className="w-full" disabled={submitting}>
               {submitting ? "Sending…" : "Email me a new link"}
             </Button>
-            <Link to="/login" className="text-center text-sm font-bold text-os-accent hover:text-os-accent-hover">
+            <Link to="/login" className="text-center text-sm font-bold text-os-accent-ink hover:text-os-accent-hover">
               Sign in
             </Link>
           </Form>
@@ -140,10 +140,10 @@ export function InviteLanding({
           <div className="text-sm font-bold text-os-muted">
             {history.classYear ? `Class of ${history.classYear} · Alumni` : "Alumni"}
           </div>
-          <h1 className="font-os text-[28px] font-extrabold leading-[34px] tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold text-foreground">
             Welcome back to DALI, {firstName}.
           </h1>
-          <p className="text-[15px] leading-normal text-os-grey">
+          <p className="text-base leading-normal text-muted-foreground">
             Your alumni profile starts from the projects and roles DALI has on record.
           </p>
         </div>
@@ -155,20 +155,20 @@ export function InviteLanding({
         <section className="mb-7 flex flex-col gap-3" ref={stripRef}>
           <div className="flex flex-col gap-0.5">
             <h2 className="text-sm font-bold text-os-muted">Your time at DALI</h2>
-            <p className="text-md font-bold text-foreground">
+            <p className="text-base font-bold text-foreground">
               {pluralize(history.projectCount, "project")}
               {range ? ` · ${range}` : ""}
             </p>
           </div>
           <TermStrip terms={history.terms} />
           {history.projectNames.length > 0 ? (
-            <p className="text-sm leading-[19px] text-os-grey">{projectsLine(history.projectNames)}</p>
+            <p className="text-sm leading-[19px] text-muted-foreground">{projectsLine(history.projectNames)}</p>
           ) : null}
         </section>
       ) : null}
 
       {signedInAs ? (
-        <div role="status" className="mb-5 rounded-lg border border-os-container bg-os-card px-3 py-2.5 text-sm text-os-grey">
+        <div role="status" className="mb-5 rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-muted-foreground">
           This browser is signed in as {signedInAs}. This invite is for {firstName}.
         </div>
       ) : null}
@@ -182,7 +182,7 @@ export function InviteLanding({
             Stay as {signedInAs}
           </Link>
         ) : (
-          <Link to="/login" className="text-center text-sm font-bold text-os-accent hover:text-os-accent-hover">
+          <Link to="/login" className="text-center text-sm font-bold text-os-accent-ink hover:text-os-accent-hover">
             Sign in with a different account
           </Link>
         )}

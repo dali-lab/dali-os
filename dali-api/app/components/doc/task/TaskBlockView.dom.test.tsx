@@ -7,6 +7,8 @@ import { dotOf, menuDots } from "~/projects/progress/__tests__/status-dots";
 import { taskMentionHoverContent } from "../schema/TaskMentionHoverCard";
 import { TaskBlockView, formatTaskDate, isTaskOverdue } from "./TaskBlockView";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const card = {
@@ -144,24 +146,24 @@ describe("TaskBlockView", () => {
     stubFetch(200, { id: "x", ...card, members: [] });
     await view({ editable: true, docProjectId: "p1" });
     const trigger = host.querySelector<HTMLElement>('[aria-label="Status of Send the SOW"]')!;
-    expect(dotOf(trigger)).toBe("progress");
+    expect(dotOf(trigger)).toBe("active");
     await act(async () => trigger.click());
     expect(menuDots()).toEqual({
-      Backlog: "backlog",
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      Backlog: "unset",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 
   it("shows the status color in a read-only doc and on the hover card", async () => {
     stubFetch(200, { id: "x", ...card });
     await view({ editable: false });
-    expect(dotOf(host.querySelector(".dali-task"))).toBe("progress");
+    expect(dotOf(host.querySelector(".dali-task"))).toBe("active");
     await act(async () => root!.render(taskMentionHoverContent({ id: "x", ...card } as never, "Saved title")));
-    expect(dotOf(host)).toBe("progress");
+    expect(dotOf(host)).toBe("active");
   });
 
   it("never offers edits in a read-only doc", async () => {

@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { createElement, type ReactNode } from "react";
+import { MemoryRouter } from "react-router";
 import { renderDom } from "~/test-utils/render";
 
 const loaderData = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 const viewerProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
 
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
 vi.mock("~/lib/db.server");
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router")>()),
   useLoaderData: () => loaderData.current,
-  useSubmit: () => vi.fn(),
+  useFetcher: () => ({ submit: vi.fn(), data: undefined, state: "idle" }),
   useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
 }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }));
@@ -43,6 +45,7 @@ describe("reviewer application page", () => {
       },
       reviewer: { id: "rev-1" },
       existingReview: null,
+      upNext: { left: 0, next: null },
       educationEngagement: [],
       hiringEventEngagement: [],
       priorApplications: [],
@@ -55,7 +58,7 @@ describe("reviewer application page", () => {
       presenceSubtitle: null,
       referenceLabels,
     };
-    const { container } = renderDom(createElement(ReviewerApplicationReview));
+    const { container } = renderDom(createElement(MemoryRouter, null, createElement(ReviewerApplicationReview)));
     expect(container.textContent).toContain("Ada Lovelace");
     expect(viewerProps.current?.referenceLabels).toEqual(referenceLabels);
   });

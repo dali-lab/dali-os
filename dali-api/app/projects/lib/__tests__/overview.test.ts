@@ -2,8 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   buildLinkChips,
   figmaLabel,
-  formatDay,
-  formatMonthDay,
   hostLabel,
   pickOverviewTeam,
   repoLabel,
@@ -106,16 +104,5 @@ describe("pickOverviewTeam", () => {
     const pick = pickOverviewTeam(teams, null);
     expect(pick.team?.code).toBe("27S");
     expect(pick.note).toBeNull();
-  });
-});
-
-describe("date formatting", () => {
-  it("formats a check-in as weekday, month and day in the given zone", () => {
-    expect(formatDay("2026-12-09T15:00:00Z", "UTC")).toBe("Wed, Dec 9");
-    expect(formatDay("2026-12-10T02:00:00Z", "America/New_York")).toBe("Wed, Dec 9");
-  });
-
-  it("formats a decision date as month and day", () => {
-    expect(formatMonthDay("2027-01-15T12:00:00Z", "UTC")).toBe("Jan 15");
   });
 });

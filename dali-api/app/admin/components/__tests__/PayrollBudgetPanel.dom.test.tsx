@@ -32,10 +32,10 @@ describe("PayrollBudgetPanel", () => {
     expect(container.textContent).toContain("No budget lines for this term yet");
   });
 
-  it("shows loading as plain text", () => {
+  it("loads as placeholder rows", () => {
     fetcher.state = "loading";
     const { container } = renderDom(<PayrollBudgetPanel term="26F" />);
-    expect(container.textContent).toContain("Loading budget…");
+    expect(container.querySelector("[aria-label='Loading budget']")).not.toBeNull();
     expect(container.querySelector("[data-empty-state-art]")).toBeNull();
   });
 

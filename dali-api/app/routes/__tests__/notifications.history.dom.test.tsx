@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -82,7 +83,7 @@ describe("HistoryTab empty states", () => {
   it("shows the search art when a filter is on", async () => {
     mount("open", "?tab=history", empty);
     await flush();
-    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     expect(text()).toContain("No notifications match");
   });
 });
@@ -98,8 +99,7 @@ describe("HistoryTab first page", () => {
   it("fetches when the status filter changes", async () => {
     mount("all");
     await flush();
-    const open = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Open"))!;
-    await act(async () => open.click());
+    await pickFilter("Status", "Open");
     await flush();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toBe("/api/notifications?status=open");
@@ -108,13 +108,10 @@ describe("HistoryTab first page", () => {
 
   it("fetches again when returning to the starting filter after leaving it", async () => {
     mount("all");
-    const click = async (label: string) => {
-      const b = [...container.querySelectorAll("button")].find((x) => x.textContent?.startsWith(label))!;
-      await act(async () => b.click());
-      await flush();
-    };
-    await click("Open");
-    await click("All");
+    await pickFilter("Status", "Open");
+    await flush();
+    await removeFilter("Status");
+    await flush();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toBe("/api/notifications?status=all");
   });
@@ -138,26 +135,23 @@ describe("HistoryTab first page", () => {
 
   it("keeps the picked status in the URL, replacing history", async () => {
     mount("all");
-    const open = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Open"))!;
-    await act(async () => open.click());
+    await pickFilter("Status", "Open");
     await flush();
     expect(params().get("status")).toBe("open");
     expect(params().get("tab")).toBe("history");
     expect(router.state.historyAction).toBe("REPLACE");
   });
 
-  it("leaves All out of the URL", async () => {
+  it("takes a removed status out of the URL", async () => {
     mount("open");
-    const all = [...container.querySelectorAll("button")].find((b) => b.textContent === "All")!;
-    await act(async () => all.click());
+    await removeFilter("Status");
     await flush();
     expect(params().has("status")).toBe(false);
   });
 
   it("opens on the status in the URL", async () => {
     mount("cleared");
-    const active = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Cleared"))!;
-    expect(active.getAttribute("aria-selected")).toBe("true");
+    expect(appliedFilters()).toEqual({ Status: "Cleared" });
   });
 
   it("saves the search in the URL once typing stops", async () => {

@@ -1,19 +1,22 @@
+import { formatDateShort } from "~/lib/display";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Table } from "~/components/ui/Table";
+import { GraduationCap } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
-import { ListFilter, Send, SlidersHorizontal } from "lucide-react";
+import { Send, SlidersHorizontal } from "lucide-react";
 import { PageRowControls } from "~/components/os-page";
 import { useOsChrome } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
-import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useRowSelection } from "~/hooks/useRowSelection";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { cn } from "~/lib/cn";
 import { BarButton, BulkBarShell } from "~/projects/progress/list/bulk-bar-parts";
 import { AddAlumDialog } from "./outreach/AddAlumDialog";
 import { useOutreachOptional } from "./outreach/outreach-context";
@@ -38,19 +41,16 @@ import {
 } from "~/alumni/lib/roster-rows";
 import { plural, postRosterAction, type NewLinksResponse } from "~/alumni/lib/roster-client";
 
-const STAGE_DOTS: Record<RosterStage, PillTone> = {
-  notInvited: "neutral",
-  invited: "accent",
-  linkExpired: "warning",
-  signedIn: "accent",
-  onboarded: "success",
+const STAGE_DOTS: Record<RosterStage, StatusMeaning> = {
+  notInvited: "unset",
+  invited: "queued",
+  linkExpired: "waiting",
+  signedIn: "active",
+  onboarded: "done",
 };
 
-const TH = "px-4 py-2.5 text-left text-xs font-medium text-muted-foreground";
-const TD = "px-4 py-2.5 align-middle";
 
-const DATE: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" };
-const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", DATE);
+const fmt = (iso: string) => formatDateShort(iso);
 
 function inviteCell(r: RosterRow): string {
   if (!r.inviteSentAt) return "Not sent";
@@ -75,7 +75,10 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
 
   const stage = parseRosterStage(stageParam);
   const classYear = parseClassYear(yearParam);
-  const counts = useMemo(() => stageCounts(rows.map((r) => r.stage)), [rows]);
+  const counts = useMemo(
+    () => stageCounts(filterRosterRows(rows, { stage: null, classYear, query }).map((r) => r.stage)),
+    [rows, classYear, query],
+  );
   const years = useMemo(() => classYearOptions(rows), [rows]);
   const shown = useMemo(
     () => sortRosterRows(filterRosterRows(rows, { stage, classYear, query }), sort),
@@ -137,22 +140,6 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
   }
 
   const controls = [
-    { kind: "search" as const, key: "search", label: "Search alumni", value: query, onChange: setQuery },
-    {
-      kind: "custom" as const,
-      key: "year",
-      label: "Class year",
-      icon: ListFilter,
-      render: () => (
-        <Select<string>
-          ariaLabel="Class year"
-          value={classYear === null ? "" : String(classYear)}
-          onChange={(v) => setYearParam(v)}
-          buttonClassName="inline-flex h-7 items-center justify-between gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] text-foreground transition-colors hover:bg-muted/40"
-          options={[{ value: "", label: "All class years" }, ...years.map((y) => ({ value: String(y), label: String(y) }))]}
-        />
-      ),
-    },
     {
       kind: "custom" as const,
       key: "display",
@@ -174,36 +161,32 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
     <div className="flex flex-col gap-4">
       <PageRowControls controls={controls} />
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by stage">
-          {ROSTER_STAGES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={stage === s}
-              onClick={() => setStageParam(stage === s ? "" : s)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors",
-                stage === s ? "border-os-accent bg-os-accent/15 text-foreground" : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
-              )}
-            >
-              {ROSTER_STAGE_LABELS[s]}
-              <span className="font-semibold tabular-nums text-foreground">{counts[s]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex h-1 w-full overflow-hidden rounded-full bg-os-container" aria-hidden>
-          {ROSTER_STAGES.map((s) => (
-            <span key={s} data-stage={s} className="h-full bg-os-accent first:rounded-l-full last:rounded-r-full" style={{ width: `${rows.length ? (counts[s] / rows.length) * 100 : 0}%`, opacity: 0.35 + ROSTER_STAGES.indexOf(s) * 0.16 }} />
-          ))}
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search alumni" }}
+        columns={[
+          choiceFilter({
+            key: "year",
+            label: "Class year",
+            icon: GraduationCap,
+            value: classYear === null ? null : String(classYear),
+            options: years.map((y) => ({ value: String(y), label: String(y) })),
+            onChange: (next) => setYearParam(next ?? ""),
+          }),
+        ]}
+      />
 
-      <div className={cn("relative overflow-x-auto", os.panel)}>
-        <table className="w-full min-w-[720px] text-sm">
+      <StatusCounts<RosterStage>
+        label="Stage"
+        bar
+        counts={ROSTER_STAGES.map((s) => ({ value: s, label: ROSTER_STAGE_LABELS[s], dot: STAGE_DOTS[s], count: counts[s] }))}
+        value={stage}
+        onChange={(next) => setStageParam(next ?? "")}
+      />
+
+      <Table minWidth={720}>
           <thead>
-            <tr className="border-b border-border">
-              <th className={cn(TH, "w-10")}>
+            <tr>
+              <th data-check className="w-10">
                 <Checkbox
                   tone="os"
                   aria-label="Select all alumni"
@@ -212,9 +195,9 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                   onChange={toggleAll}
                 />
               </th>
-              <SortableTh className={TH} label="Name" sortKey="name" sort={sort} onSort={(k) => setSort((c) => nextRosterSort(c, k))} />
+              <SortableTh label="Name" sortKey="name" sort={sort} onSort={(k) => setSort((c) => nextRosterSort(c, k))} />
               {visibleColumns.map((c) => (
-                <SortableTh key={c} className={TH} label={ROSTER_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={(k) => setSort((cur) => nextRosterSort(cur, k))} />
+                <SortableTh key={c} label={ROSTER_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={(k) => setSort((cur) => nextRosterSort(cur, k))} />
               ))}
             </tr>
           </thead>
@@ -222,30 +205,20 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
             {shown.length === 0 && (
               <tr>
                 <td colSpan={visibleColumns.length + 2}>
-                  <EmptyState
-                    art="search"
+                  <NoResults
                     title={rosterNoMatchTitle(stage, query)}
-                    actions={
-                      <>
-                        {query.trim() && (
-                          <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
-                            Clear search
-                          </Button>
-                        )}
-                        {stage && (
-                          <Button size="sm" variant="ghost" onClick={() => setStageParam("")}>
-                            Show every stage
-                          </Button>
-                        )}
-                      </>
-                    }
+                    onClear={() => {
+                      setQuery("");
+                      setStageParam("");
+                      setYearParam("");
+                    }}
                   />
                 </td>
               </tr>
             )}
             {shown.map((r) => (
-              <tr key={r.id} data-selected={selected.has(r.id) || undefined} className={cn("border-b border-border last:border-b-0 hover:bg-muted/40", selected.has(r.id) && "bg-os-accent/10")}>
-                <td className={cn(TD, "w-10")}>
+              <tr key={r.id} data-selected={selected.has(r.id) || undefined}>
+                <td data-check className="w-10">
                   <Checkbox
                     tone="os"
                     aria-label={`Select ${r.name}`}
@@ -253,28 +226,27 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                     onChange={onRowChange(r.id)}
                   />
                 </td>
-                <td className={TD}>
+                <td>
                   <div className="flex flex-wrap items-center gap-2">
                     <span data-testid="roster-name" className="font-medium text-foreground">{r.name}</span>
                     {r.classYear && <span className="text-xs text-muted-foreground">{r.classYear}</span>}
-                    {r.dartmouthOnly && <Pill size="xs">Dartmouth address only</Pill>}
+                    {r.dartmouthOnly && <Pill>Dartmouth address only</Pill>}
                   </div>
                 </td>
                 {columns.stage && (
-                  <td className={TD}>
-                    <Pill size="sm" dot={STAGE_DOTS[r.stage]}>{ROSTER_STAGE_LABELS[r.stage]}</Pill>
+                  <td>
+                    <Pill dot={STAGE_DOTS[r.stage]}>{ROSTER_STAGE_LABELS[r.stage]}</Pill>
                   </td>
                 )}
-                {columns.contact && <td className={cn(TD, "text-muted-foreground")}>{r.contactEmail ?? "No address"}</td>}
-                {columns.invite && <td className={cn(TD, "whitespace-nowrap text-muted-foreground")}>{inviteCell(r)}</td>}
+                {columns.contact && <td className="text-muted-foreground">{r.contactEmail ?? "No address"}</td>}
+                {columns.invite && <td className="whitespace-nowrap text-muted-foreground">{inviteCell(r)}</td>}
                 {columns.lastSignIn && (
-                  <td className={cn(TD, "whitespace-nowrap text-muted-foreground")}>{r.lastActiveAt ? fmt(r.lastActiveAt) : "Never"}</td>
+                  <td className="whitespace-nowrap text-muted-foreground">{r.lastActiveAt ? fmt(r.lastActiveAt) : "Never"}</td>
                 )}
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </Table>
 
       {selectedRows.length > 0 && (
         <BulkBarShell count={selectedRows.length} busy={busy} ariaLabel="Edit selected alumni" testId="roster-bulk-bar" onClear={clear}>

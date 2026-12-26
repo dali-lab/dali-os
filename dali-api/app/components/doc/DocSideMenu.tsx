@@ -56,7 +56,7 @@ function DuplicateBlockItem({ children }: { children: React.ReactNode }) {
   if (!block) return null;
 
   return (
-    <Components.Generic.Menu.Item className={"bn-menu-item"} icon={<Copy size={16} strokeWidth={1.5} />} onClick={onClick}>
+    <Components.Generic.Menu.Item className={"bn-menu-item"} icon={<Copy className="size-icon" />} onClick={onClick}>
       {children}
     </Components.Generic.Menu.Item>
   );
@@ -71,7 +71,7 @@ function CopyBlockItem({ children }: { children: React.ReactNode }) {
   return (
     <Components.Generic.Menu.Item
       className="bn-menu-item"
-      icon={<ClipboardCopy size={16} strokeWidth={1.5} />}
+      icon={<ClipboardCopy className="size-icon" />}
       onClick={() => {
         void copyBlocksToClipboard(editor, [block]).then((ok) => {
           if (ok) toast?.success("Block copied. Paste it into any doc or resource page.");
@@ -92,7 +92,7 @@ function DeleteBlockItem({ children }: { children: React.ReactNode }) {
   return (
     <Components.Generic.Menu.Item
       className="bn-menu-item"
-      icon={<Trash2 size={16} strokeWidth={1.5} />}
+      icon={<Trash2 className="size-icon" />}
       onClick={() => editor.removeBlocks([block])}
     >
       {children}

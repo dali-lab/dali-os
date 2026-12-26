@@ -45,7 +45,7 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
         <div className={fieldLabel}>
           <span className="os-field-label">Body</span>
           <span className="text-xs text-os-muted">Keep it short. Text that doesn't fit is cut off, so check the preview.</span>
-          <div className="rounded-os-item border border-os-container bg-os-well px-2 py-1">
+          <div className="rounded-os-item border border-border bg-popover px-2 py-1">
             <DocEditor
               key={slide.id}
               features={{}}
@@ -75,7 +75,7 @@ export function SlideFields({ slide, onChange }: { slide: Slide; onChange: (slid
               onClick={() => fileRef.current?.click()}
               className={buttonClasses("secondary", "md", "shrink-0")}
             >
-              <Upload className="h-4 w-4" aria-hidden />
+              <Upload className="size-icon" aria-hidden />
               {uploading ? "Uploading" : "Upload"}
             </button>
             <input

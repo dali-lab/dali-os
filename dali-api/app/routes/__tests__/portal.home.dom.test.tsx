@@ -15,7 +15,6 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn()
 vi.mock("~/lib/member-landing.server", () => ({ memberLandingFor: vi.fn() }));
 vi.mock("~/hiring/lib/cycles", () => ({ getActiveCycles: vi.fn() }));
 vi.mock("~/hiring/lib/public-hiring-events.server", () => ({ upcomingPublicHiringEvents: vi.fn() }));
-vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
 vi.mock("~/education/lib/offerings.server", () => ({ listCatalog: vi.fn(), registrationOpen: vi.fn() }));
 
 import PortalHome from "../portal";
@@ -25,10 +24,8 @@ import PortalHome from "../portal";
 let container: HTMLDivElement;
 let root: Root;
 
-const education = { openOfferings: 0, enrolledCount: 0, pendingCount: 0, openAssignments: 0 };
-
 function mount(data: Record<string, unknown>) {
-  state.data = { firstName: "Ada", hasApplications: false, hiringEvents: [], hiring: { cycles: [] }, education, teaching: { offerings: [] }, ...data };
+  state.data = { firstName: "Ada", hasApplications: false, hiringEvents: [], cycles: [], courses: [], offerings: [], teaching: { offerings: [] }, ...data };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -45,27 +42,54 @@ afterEach(() => {
 describe("portal home", () => {
   it("points someone who never applied at education, not past applications", () => {
     mount({});
-    expect(link("View my applications")).toBeUndefined();
+    expect(link("My applications")).toBeUndefined();
+    expect(link("See all")).toBeUndefined();
     expect(link("Browse education")?.getAttribute("href")).toBe("/portal/education?tab=browse");
   });
 
   it("links to my applications when there are some", () => {
     mount({ hasApplications: true });
-    expect(link("View my applications")?.getAttribute("href")).toBe("/portal/applications");
+    expect(link("My applications")?.getAttribute("href")).toBe("/portal/applications");
+    expect(link("See all")?.getAttribute("href")).toBe("/portal/applications");
   });
 
-  it("shows the open assignment count once, without calling them due", () => {
-    mount({ education: { ...education, enrolledCount: 1, openAssignments: 3 } });
-    const text = container.textContent ?? "";
-    expect(text).toContain("You're enrolled in 1 course, with 3 open assignments.");
-    expect(text.match(/3 open assignment/g)).toHaveLength(1);
-    expect(text).not.toContain("due");
-    expect(text).not.toContain("—");
+  const cycle = {
+    id: "c1", name: "Winter 2027", open: true, closeDate: null, someCloseEarlier: false, applicationStatus: "Submitted",
+    applyHref: "/portal/apply/c1", trackHref: "/portal/hiring?cycle=c1",
+    domains: [{ id: "d1", name: "Design", status: "Pending", open: true, closeDate: null }],
+  };
+
+  it("greets by name and promises an email only to someone with an application in", () => {
+    mount({});
+    expect(container.querySelector("h1")?.textContent).toBe("Welcome, Ada");
+    expect(container.textContent).toContain("Nothing is waiting on you.");
+    expect(container.textContent).not.toContain("We email you");
+    act(() => root.unmount());
+    mount({ cycles: [cycle] });
+    expect(container.textContent).toContain("Nothing is waiting on you. We email you when that changes.");
   });
 
-  it("links the pending chip to my applications", () => {
-    mount({ education: { ...education, openOfferings: 1, pendingCount: 2 } });
-    expect(link("2 applications pending")?.getAttribute("href")).toBe("/portal/applications");
+  it("puts what is waiting first with its one action", () => {
+    mount({ courses: [{ id: "o1", title: "Intro to React", openAssignments: 3 }] });
+    expect(container.textContent).toContain("3 open assignments");
+    expect(link("Open course")?.getAttribute("href")).toBe("/portal/education/o1");
+  });
+
+  it("offers to apply to an open cycle not started", () => {
+    mount({ cycles: [{ ...cycle, applicationStatus: null, domains: [] }] });
+    expect(link("Apply")?.getAttribute("href")).toBe("/portal/apply/c1");
+  });
+
+  it("shows my status on a course, or that it is open", () => {
+    mount({ offerings: [{ id: "o1", title: "React", detail: "Workshop", myStatus: "Waitlisted" }, { id: "o2", title: "Figma", detail: "Workshop", myStatus: null }] });
+    expect(link("React")?.getAttribute("href")).toBe("/portal/education/o1");
+    expect(container.textContent).toMatch(/Waitlist[\s\S]*Open for sign-up/);
+  });
+
+  it("links an instructor to each course they teach", () => {
+    mount({ teaching: { offerings: [{ id: "t1", title: "Figma" }, { id: "t2", title: "Git" }] } });
+    expect(link("Git")?.getAttribute("href")).toBe("/education/t2");
+    expect(link("Manage offerings")?.getAttribute("href")).toBe("/education/manage");
   });
 
   it("hides the events section when there are none", () => {
@@ -73,7 +97,7 @@ describe("portal home", () => {
     expect(container.textContent).not.toContain("Upcoming events");
   });
 
-  it("lists upcoming events in the student's zone", () => {
+  it("lists upcoming events in Eastern time", () => {
     mount({
       hiringEvents: [
         {
@@ -88,6 +112,6 @@ describe("portal home", () => {
     });
     expect(container.textContent).toContain("Upcoming events");
     expect(container.textContent).toContain("Info night");
-    expect(container.textContent).toContain("Info session · Dec 20, 2026 at 6:00 PM · Sudikoff");
+    expect(container.textContent).toContain("Info session · Sun, Dec 20, 6:00 PM ET · Sudikoff");
   });
 });

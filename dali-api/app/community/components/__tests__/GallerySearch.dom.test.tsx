@@ -111,7 +111,7 @@ describe("GallerySearch", () => {
     mount(loaded);
     type("pri");
     expect(options()).toEqual([
-      "PSPriya Shah '2618 posts",
+      "PPriya Shah '2618 posts",
       "PrintsMaya Chen '26",
       "Prize nightMaya Chen '26",
       "Spring printMaya Chen '26",

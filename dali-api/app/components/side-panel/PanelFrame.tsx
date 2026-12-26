@@ -8,6 +8,7 @@ import { cn } from "~/lib/cn";
 import { useOptionalToast } from "~/components/ui/toast";
 import { copyText } from "~/lib/clipboard";
 import { isGlobalSidePanel, setKeptSidePanel, sidePanelHref, type RecordSidePanel } from "~/lib/side-panel";
+import { iconButtonClass } from "~/components/ui/IconButton";
 
 export const SIDE_PANEL_WIDTH_VAR = "--side-panel-w";
 const SHARE_KEY = "dali:side-panel:share";
@@ -49,12 +50,20 @@ export function editingElement(el: Element | null): HTMLElement | null {
   return el.closest<HTMLElement>('[contenteditable=""], [contenteditable="true"]');
 }
 
-const HEADER_BUTTON =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground";
-
 export type PanelCrumb = { id: string; label: string; color?: string; onSelect?: () => void };
 
 export type PanelNav = { prev?: () => void; next?: () => void; position?: string };
+
+/** Previous, next and "2 of 9" for a record among the ones its list shows. */
+export function panelNav(ids: readonly string[], id: string, open: (id: string) => void): PanelNav | undefined {
+  const at = ids.indexOf(id);
+  if (at < 0) return undefined;
+  return {
+    position: `${at + 1} of ${ids.length}`,
+    prev: at > 0 ? () => open(ids[at - 1]!) : undefined,
+    next: at < ids.length - 1 ? () => open(ids[at + 1]!) : undefined,
+  };
+}
 
 export type PanelFrameProps = {
   panel: RecordSidePanel;
@@ -220,7 +229,7 @@ function PanelFrameInner({
       data-side-panel={panel.type}
       style={{ "--side-panel-w": `${width}px`, "--panel-top": `${bar.top}px` } as React.CSSProperties}
       className={cn(
-        "fixed inset-0 z-40 flex flex-col bg-os-bg motion-safe:animate-side-panel-in",
+        "fixed inset-0 z-40 flex flex-col bg-popover motion-safe:animate-side-panel-in",
         record
           ? "lg:inset-auto lg:bottom-0 lg:right-0 lg:top-[var(--panel-top)] lg:z-30 lg:w-[var(--side-panel-w)] lg:border-l lg:border-border lg:shadow-[-8px_0_24px_var(--color-os-hover)]"
           : "md:inset-auto md:bottom-0 md:right-0 md:top-[var(--panel-top)] md:z-30 md:w-[var(--side-panel-w)] md:border-l md:border-border md:shadow-[-8px_0_24px_var(--color-os-hover)]",
@@ -238,7 +247,7 @@ function PanelFrameInner({
       />
       <div
         style={{ height: bar.height }}
-        className="flex shrink-0 items-center gap-1 border-b border-os-container px-2"
+        className="flex shrink-0 items-center gap-1 border-b border-border px-2"
       >
         <Tooltip
           content={
@@ -247,14 +256,14 @@ function PanelFrameInner({
             </>
           }
         >
-          <button type="button" aria-label="Close panel" onClick={onClose} className={HEADER_BUTTON}>
-            <ChevronsRight className="h-[18px] w-[18px]" aria-hidden />
+          <button type="button" aria-label="Close panel" onClick={onClose} className={iconButtonClass("md")}>
+            <ChevronsRight className="size-icon-lg" aria-hidden />
           </button>
         </Tooltip>
         {fullPage && panel.type !== "help" && (
           <Tooltip content="Open full page">
-            <Link to={fullPage} aria-label="Open full page" className={HEADER_BUTTON}>
-              <Maximize2 className="h-4 w-4" aria-hidden />
+            <Link to={fullPage} aria-label="Open full page" className={iconButtonClass("md")}>
+              <Maximize2 className="size-icon" aria-hidden />
             </Link>
           </Tooltip>
         )}
@@ -264,14 +273,14 @@ function PanelFrameInner({
             role="heading"
             aria-level={2}
             tabIndex={-1}
-            className="ml-1 flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-os-grey outline-none"
+            className="ml-1 flex min-w-0 items-center gap-1.5 text-sm font-normal text-muted-foreground outline-none"
           >
             {icon && <span aria-hidden className="shrink-0">{icon}</span>}
             {crumbs?.length ? (
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 font-semibold">
                 {crumbs.map((c, i) => (
                   <span key={c.id} className="flex min-w-0 items-center gap-1.5">
-                    {i > 0 && <ChevronRight className="h-3 w-3 shrink-0" aria-hidden />}
+                    {i > 0 && <ChevronRight className="size-icon-sm shrink-0" aria-hidden />}
                     {c.onSelect ? (
                       <button type="button" onClick={c.onSelect} className="truncate hover:underline" style={{ color: c.color }}>
                         {c.label}
@@ -291,7 +300,7 @@ function PanelFrameInner({
         )}
         <div className="flex-1" />
         {nav?.position && (
-          <span aria-live="polite" className="shrink-0 px-1 text-xs tabular-nums text-os-grey">
+          <span aria-live="polite" className="shrink-0 px-1 text-xs tabular-nums text-muted-foreground">
             {nav.position}
           </span>
         )}
@@ -310,9 +319,9 @@ function PanelFrameInner({
                 aria-keyshortcuts="k"
                 disabled={!nav.prev}
                 onClick={nav.prev}
-                className={cn(HEADER_BUTTON, "disabled:opacity-40")}
+                className={iconButtonClass("md")}
               >
-                <ChevronUp className="h-4 w-4" aria-hidden />
+                <ChevronUp className="size-icon" aria-hidden />
               </button>
             </Tooltip>
             <Tooltip
@@ -328,30 +337,27 @@ function PanelFrameInner({
                 aria-keyshortcuts="j"
                 disabled={!nav.next}
                 onClick={nav.next}
-                className={cn(HEADER_BUTTON, "disabled:opacity-40")}
+                className={iconButtonClass("md")}
               >
-                <ChevronDown className="h-4 w-4" aria-hidden />
+                <ChevronDown className="size-icon" aria-hidden />
               </button>
             </Tooltip>
           </>
         )}
-        <Tooltip content="Copy link">
-          <button type="button" aria-label="Copy link" onClick={() => void copyLink()} className={HEADER_BUTTON}>
-            <Link2 className="h-4 w-4" aria-hidden />
-          </button>
-        </Tooltip>
         <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
         {fullPage && panel.type === "help" && (
           <Link
             to={fullPage}
             onClick={() => setKeptSidePanel(null)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
           >
-            <SquareArrowOutUpRight className="h-3.5 w-3.5" aria-hidden />
+            <SquareArrowOutUpRight className="size-icon-sm" aria-hidden />
             Open in Help
           </Link>
         )}
-        <OverflowMenu />
+        <OverflowMenu
+          shellItems={[{ group: "link", key: "copy-link", label: "Copy link", icon: Link2, onSelect: () => void copyLink() }]}
+        />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4", record && "pt-3")}>{children}</div>
       {footer && <div className="shrink-0 px-4">{footer}</div>}

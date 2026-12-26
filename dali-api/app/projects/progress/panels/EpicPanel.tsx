@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { PanelFact } from "~/components/PanelField";
 import { ProgressBar } from "~/components/ui/ProgressBar";
+import { Skeleton, SkeletonText } from "~/components/ui/Skeleton";
 import type { BoardStoryOwner, TaskStatus } from "~/projects/lib/task-board";
 import { useEpicManagement, useProgress } from "../context";
 import { useSidePanel } from "../hooks";
@@ -15,21 +15,23 @@ import {
   ArchiveMenuItem,
   ArchivedBanner,
   CommentThread,
-  FIELD_CAPTION,
   MetricField,
   OwnerAvatar,
   OwnerField,
+  PanelAdd,
   PanelEyebrow,
+  PanelListRow,
   PanelRow,
   PanelSection,
+  ProgressFact,
   TextAreaField,
   TitleField,
 } from "./fields";
 import { previousFields, sprintSpan, taskProgress, type ArchivedBy } from "./model";
 import type { EpicPanelProps } from "./props";
-import { StatusText } from "../PropertyChip";
-import { DependencyRows } from "./DependencyRows";
-import { EpicSprints } from "./EpicSprints";
+import { TaskStatusPill } from "../PropertyChip";
+import { DependencyRows, pickItems } from "./DependencyRows";
+import { SprintsField } from "./SprintsField";
 import { StatusOverride } from "./StatusOverride";
 
 type EpicField = "outcome" | "successMetric";
@@ -95,12 +97,14 @@ export function EpicPanel({ id }: EpicPanelProps) {
   const patch = async (body: Record<string, unknown>, local: Partial<EpicDetail>) => {
     const previous = detail ? previousFields(detail, local) : {};
     setDetail((d) => (d ? { ...d, ...local } : d));
-    if (!(await save(`/api/epics/${id}`, "POST", body))) setDetail((d) => (d ? { ...d, ...previous } : d));
+    const saved = await save(`/api/epics/${id}`, "POST", body);
+    if (!saved) setDetail((d) => (d ? { ...d, ...previous } : d));
+    return saved;
   };
   const span = sprintSpan(own, sprints);
   const editable = canEdit && managed;
   const setArchived = (archived: boolean) =>
-    void patch(
+    patch(
       { archived },
       {
         archivedAt: archived ? new Date().toISOString() : null,
@@ -108,18 +112,18 @@ export function EpicPanel({ id }: EpicPanelProps) {
       },
     );
 
+  const siblings = options.epics
+    .filter((e) => e.id !== id && !e.archived)
+    .map((e) => ({ id: e.id, label: e.title, status: data.rollups.epics[e.id]?.effective ?? ("Backlog" as const) }));
   const dependencies = detail && (
     <DependencyRows
-      candidates={options.epics
-        .filter((e) => e.id !== id && !e.archived)
-        .map((e) => ({ id: e.id, label: e.title, status: data.rollups.epics[e.id]?.effective ?? "Backlog" }))}
+      options={siblings.map((e) => ({ value: e.id, label: e.label }))}
       dependsOn={detail.dependsOn ?? []}
-      blocks={detail.blocks ?? []}
+      blockedBy={pickItems(siblings, detail.dependsOn ?? [])}
+      blocks={pickItems(siblings, detail.blocks ?? [])}
       disabled={!canEdit}
       onChange={(dependsOn) => void patch({ dependsOn }, { dependsOn })}
       onOpen={openEpic}
-      managed={managed}
-      tone="epic"
     />
   );
   const description = (ariaLabel: string, placeholder: string, onEdit?: () => void) =>
@@ -137,7 +141,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
         }}
       />
     ) : (
-      <p className="text-xs text-muted-foreground">Loading</p>
+      <SkeletonText lines={2} label="Loading the description" />
     );
   const showOutcome = !!detail && (!!detail.description?.trim() || added.includes("outcome"));
   const showMetric = !!detail && (!!detail.successMetric?.trim() || added.includes("successMetric"));
@@ -146,16 +150,16 @@ export function EpicPanel({ id }: EpicPanelProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="epic">
-      {managed && canEdit && detail && <ArchiveMenuItem archived={!!detail.archivedAt} onSet={setArchived} />}
+      {managed && canEdit && detail && <ArchiveMenuItem kind="epic" archived={!!detail.archivedAt} onSet={setArchived} />}
       {managed && detail?.archivedAt && (
-        <ArchivedBanner kind="epic" archivedAt={detail.archivedAt} archivedBy={detail.archivedBy} canRestore={canEdit} onRestore={() => setArchived(false)} />
+        <ArchivedBanner kind="epic" archivedAt={detail.archivedAt} archivedBy={detail.archivedBy} canRestore={canEdit} onRestore={() => void setArchived(false)} />
       )}
       <div className="flex flex-col gap-1">
-        <PanelEyebrow tone="epic">Epic</PanelEyebrow>
+        <PanelEyebrow>Epic</PanelEyebrow>
         <TitleField value={epic.title} disabled={!canEdit} onCommit={(title) => void patch({ title }, {})} />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-0.5">
         <PanelRow label="Status">
           <StatusOverride
             rollup={rollup}
@@ -164,82 +168,44 @@ export function EpicPanel({ id }: EpicPanelProps) {
             onSet={(next) => void patch({ statusOverride: next }, { statusOverride: next })}
           />
         </PanelRow>
-        {managed ? (
-          <>
-            <PanelRow label="Sprints">
-              {detail ? (
-                <EpicSprints
-                  startsAt={detail.startsAt ?? null}
-                  endsAt={detail.endsAt ?? null}
-                  sprints={sprints}
-                  milestones={data.labMilestones}
-                  todayMs={data.todayMs}
-                  disabled={!editable}
-                  onChange={(dates) => void patch(dates, dates)}
-                />
-              ) : (
-                <span className="text-xs text-muted-foreground">Loading</span>
-              )}
-            </PanelRow>
-            <PanelRow label="Owner">
-              {detail ? (
-                <OwnerField
-                  owner={detail.owner ?? null}
-                  disabled={!editable}
-                  onChange={(owner) => void patch({ ownerId: owner?.id ?? null }, { owner })}
-                />
-              ) : (
-                <span className="text-xs text-muted-foreground">Loading</span>
-              )}
-            </PanelRow>
-            {dependencies}
-            <PanelRow label="Progress">
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <ProgressBar pct={progress.total ? (progress.done / progress.total) * 100 : 0} className="w-24 shrink-0" />
-                <span className="text-sm text-foreground">{progress.label}</span>
-              </div>
-            </PanelRow>
-          </>
-        ) : (
-          <>
-            <PanelRow label="Sprints">
-              <span className="text-sm text-foreground">{span ?? "Not planned"}</span>
-            </PanelRow>
-            <PanelRow label="Progress">
-              <span className="text-sm text-foreground">{progress.label}</span>
-            </PanelRow>
-            {dependencies}
-          </>
+        {managed && (
+          <PanelRow label="Owner">
+            {detail ? (
+              <OwnerField
+                owner={detail.owner ?? null}
+                disabled={!editable}
+                onChange={(owner) => void patch({ ownerId: owner?.id ?? null }, { owner })}
+              />
+            ) : (
+              <Skeleton className="h-3 w-24" />
+            )}
+          </PanelRow>
         )}
+        <PanelRow label="Sprints">
+          {!managed ? (
+            <PanelFact>{span}</PanelFact>
+          ) : detail ? (
+            <SprintsField
+              startsAt={detail.startsAt ?? null}
+              endsAt={detail.endsAt ?? null}
+              sprints={sprints}
+              milestones={data.labMilestones}
+              todayMs={data.todayMs}
+              disabled={!editable}
+              onChange={(dates) => void patch(dates, dates)}
+            />
+          ) : (
+            <Skeleton className="h-3 w-24" />
+          )}
+        </PanelRow>
+        {dependencies}
+        <PanelRow label="Progress">
+          <ProgressFact {...progress} />
+        </PanelRow>
       </div>
 
       {managed ? (
         <>
-          {(showOutcome || showMetric) && (
-            <div className="flex flex-col gap-3 rounded-lg bg-os-well p-3" data-epic-outcome>
-              {showOutcome && (
-                <div className="flex flex-col gap-1.5">
-                  <span className={FIELD_CAPTION}>Outcome</span>
-                  {description("Outcome", "What changes for people when this is done?", () =>
-                    setAdded((cur) => (cur.includes("outcome") ? cur : [...cur, "outcome"])),
-                  )}
-                </div>
-              )}
-              {showMetric && detail && (
-                <div className="flex flex-col gap-1.5">
-                  <span className={FIELD_CAPTION}>Success metric</span>
-                  <MetricField
-                    value={detail.successMetric ?? null}
-                    disabled={!editable}
-                    onCommit={(successMetric) => {
-                      setAdded((cur) => (cur.includes("successMetric") ? cur : [...cur, "successMetric"]));
-                      void patch({ successMetric }, { successMetric });
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
           {detail && (
             <AddFieldRow
               fields={[
@@ -249,27 +215,39 @@ export function EpicPanel({ id }: EpicPanelProps) {
               onAdd={(key) => setAdded((cur) => [...cur, key])}
             />
           )}
+          {showOutcome && (
+            <PanelSection title="Outcome">
+              {description("Outcome", "What changes for people when this is done?", () =>
+                setAdded((cur) => (cur.includes("outcome") ? cur : [...cur, "outcome"])),
+              )}
+            </PanelSection>
+          )}
+          {showMetric && detail && (
+            <PanelSection title="Success metric">
+              <MetricField
+                value={detail.successMetric ?? null}
+                disabled={!editable}
+                onCommit={(successMetric) => {
+                  setAdded((cur) => (cur.includes("successMetric") ? cur : [...cur, "successMetric"]));
+                  void patch({ successMetric }, { successMetric });
+                }}
+              />
+            </PanelSection>
+          )}
         </>
       ) : (
         <PanelSection title="Description">{description("Description", "No description.")}</PanelSection>
       )}
 
-      <PanelSection title="Stories" count={managed ? stories.length : undefined}>
-        <ul className="flex flex-col gap-1">
+      <PanelSection title="Stories" count={stories.length}>
+        <ul className="flex flex-col">
           {stories.map((s) =>
             managed ? (
               <StoryRow key={s.id} story={s} tasks={tasks} onOpen={() => openStory(s.id)} />
             ) : (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => openStory(s.id)}
-                  className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted/40"
-                >
-                  <span className="min-w-0 truncate text-foreground">{s.title}</span>
-                  <StatusText status={data.rollups.stories[s.id]?.effective ?? "Backlog"} />
-                </button>
-              </li>
+              <PanelListRow key={s.id} title={s.title} onOpen={() => openStory(s.id)}>
+                <TaskStatusPill status={data.rollups.stories[s.id]?.effective ?? "Backlog"} />
+              </PanelListRow>
             ),
           )}
           {stories.length === 0 && <li className="text-xs text-muted-foreground">No stories yet.</li>}
@@ -277,31 +255,21 @@ export function EpicPanel({ id }: EpicPanelProps) {
         {editable && !detail?.archivedAt && <AddStoryRow onAdd={(title) => save(`/api/epics/${id}/stories`, "POST", { title })} />}
       </PanelSection>
 
-      <PanelSection title="Tasks without a story" count={managed ? looseTasks.length : undefined}>
-        <ul className="flex flex-col gap-1">
+      <PanelSection title="Tasks without a story" count={looseTasks.length}>
+        <ul className="flex flex-col empty:hidden">
           {looseTasks.map((t) => (
-            <li key={t.id}>
-              <button
-                type="button"
-                onClick={() => openTask(t.id)}
-                className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted/40"
-              >
-                <span className="min-w-0 truncate text-foreground">{t.title}</span>
-                <StatusText status={t.status} />
-              </button>
-            </li>
+            <PanelListRow key={t.id} title={t.title} onOpen={() => openTask(t.id)}>
+              <TaskStatusPill status={t.status} />
+            </PanelListRow>
           ))}
         </ul>
         {canEdit && !epic.archived && !detail?.archivedAt && (
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => newTask.open({ epicId: id })}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            Add task
-          </Button>
+          <PanelAdd onClick={() => newTask.open({ epicId: id })}>Add task</PanelAdd>
         )}
       </PanelSection>
 
       {managed && (
-        <PanelSection title="Activity">
+        <PanelSection title="Activity" ruled>
           <CommentThread url={`/api/epics/${id}/comments`} canPost={canEdit} />
         </PanelSection>
       )}
@@ -320,16 +288,10 @@ function StoryRow({
 }) {
   const progress = taskProgress(tasks.filter((t) => t.storyId === story.id));
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        data-story-row={story.id}
-        className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm hover:bg-os-hover"
-      >
-        <span className="min-w-0 flex-1 truncate text-foreground">{story.title}</span>
+    <PanelListRow title={story.title} onOpen={onOpen} data-story-row={story.id}>
         <OwnerAvatar owner={story.owner} />
         <ProgressBar
+          label="Tasks done"
           pct={progress.total ? (progress.done / progress.total) * 100 : 0}
           tone={progress.total > 0 && progress.done === progress.total ? "success" : "accent"}
           className="w-12 shrink-0"
@@ -337,20 +299,14 @@ function StoryRow({
         <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
           {progress.done}/{progress.total}
         </span>
-      </button>
-    </li>
+    </PanelListRow>
   );
 }
 
 function AddStoryRow({ onAdd }: { onAdd: (title: string) => Promise<boolean> }) {
   const [adding, setAdding] = useState(false);
   if (!adding) {
-    return (
-      <Button variant="ghost" size="sm" className="self-start" onClick={() => setAdding(true)}>
-        <Plus className="h-3.5 w-3.5" aria-hidden />
-        Add story
-      </Button>
-    );
+    return <PanelAdd onClick={() => setAdding(true)}>Add story</PanelAdd>;
   }
   return (
     <div className="flex items-center gap-2 px-2">

@@ -23,6 +23,7 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/gmail");
+vi.mock("~/hiring/lib/blind-review.server", () => ({ maskForViewer: vi.fn(async () => null) }));
 
 import { prisma } from "~/lib/db.server";
 import {

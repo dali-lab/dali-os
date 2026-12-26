@@ -1,3 +1,6 @@
+import { LISTS } from "~/lib/page-trails";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Form } from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
 import { Pill } from "~/components/ui/Pill";
@@ -15,8 +18,7 @@ import { Button } from "~/components/ui/Button";
 import { DocEditor, countWords } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { formatDateTime } from "~/lib/display";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime, formatDeadline } from "~/lib/display";
 import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => [
@@ -24,24 +26,17 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  // Offering pages name themselves in their own headers, so the trail above
-  // them only repeated where you already are.
-  hideBreadcrumbs: true,
-  // The manage-assignment URL has no offering segment (flat route), so the
-  // offering vanishes from the segment walk — declare the full trail back to
-  // the offering's Assignments tab (replacing the old inline back link).
   breadcrumbTrail: (
     data:
       | { offeringId: string; offeringTitle: string; assignment: { title: string } }
       | undefined,
   ) => {
     if (!data) return null;
-    const manage = `/education/manage/${data.offeringId}`;
+    const course = `/education/${data.offeringId}`;
     return [
-      { label: "Education", to: "/education" },
-      { label: "Offerings", to: "/education/offerings" },
-      { label: data.offeringTitle, to: manage },
-      { label: "Assignments", to: `${manage}?tab=assignments` },
+      LISTS.teaching,
+      { label: data.offeringTitle, to: course },
+      { label: "Curriculum", to: `${course}?tab=curriculum` },
       { label: data.assignment.title },
     ];
   },
@@ -122,50 +117,45 @@ export async function action({ request, params }: Route.ActionArgs) {
 export default function GradeAssignment() {
   const { assignment, submissions, collabToken, userName } =
     useLoaderData<typeof loader>();
-  const tz = useUserTimeZone();
 
   return (
-    <div className="flex flex-col gap-4 max-w-3xl">
+    <div className="flex flex-col gap-4 max-w-reading">
       <header>
-        <h1 className="font-heading text-2xl font-bold text-foreground">
-          {assignment.title}
-        </h1>
+        <PageTitle>{assignment.title}</PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
           {assignment.dueAt
-            ? `Due ${formatDateTime(assignment.dueAt, tz)}`
-            : "No due date"}
-          {" · "}
-          {submissions.length} submission{submissions.length === 1 ? "" : "s"}
+            ? `Due ${formatDeadline(assignment.dueAt)}. `
+            : "No due date. "}
+          {submissions.length} handed in
         </p>
       </header>
 
       {submissions.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No submissions yet.</p>
+        <EmptyState art="graded-sheet" title="Nothing handed in yet">
+          Work shows up here as students hand it in.
+        </EmptyState>
       ) : (
         submissions.map((s) => (
-          <div key={s.id} className="bg-card border border-border rounded-lg p-4">
+          <div key={s.id} className="rounded-os-card border border-border bg-card p-5">
             <div className="flex items-center justify-between gap-4">
               <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 {`${s.student.firstName} ${s.student.lastName}`.trim()}
                 {s.needsRegrade && (
-                  <Pill tone="warning" size="xs">
-                    Needs regrade
+                  <Pill dot="waiting">
+                    Needs a new grade
                   </Pill>
                 )}
               </p>
               <p className="text-xs text-muted-foreground">
-                {s.submittedAt ? `Submitted ${formatDateTime(s.submittedAt, tz)}` : "Not submitted"}
-                {s.gradedAt ? ` · Graded ${formatDateTime(s.gradedAt, tz)}` : ""}
+                {s.submittedAt ? `Submitted ${formatDateTime(s.submittedAt)}` : "Not submitted"}
+                {s.gradedAt ? `. Graded ${formatDateTime(s.gradedAt)}` : ""}
               </p>
             </div>
-
-            {/* Text / Mixed */}
             {s.textContent && (
-              <p className="mt-2 text-sm text-foreground whitespace-pre-wrap border-l-2 border-border pl-3">
+              <p className="mt-2 text-sm text-foreground whitespace-pre-wrap rounded-os-item bg-os-well px-4 py-3">
                 {s.textContent}
               </p>
             )}
-            {/* File / Mixed */}
             {s.files.length > 0 && (
               <ul className="mt-2 flex flex-col gap-1">
                 {s.files.map((f) => (
@@ -174,7 +164,7 @@ export default function GradeAssignment() {
                       href={`/api/upload/raw?key=${encodeURIComponent(f.key)}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-sm text-os-accent hover:underline"
+                      className="text-sm text-os-accent-ink hover:underline"
                     >
                       {f.name}
                     </a>
@@ -182,28 +172,25 @@ export default function GradeAssignment() {
                 ))}
               </ul>
             )}
-            {/* Link */}
             {s.link && (
               <p className="mt-2">
                 <a
                   href={s.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm text-os-accent hover:underline break-all"
+                  className="text-sm text-os-accent-ink hover:underline break-all"
                 >
                   {s.link}
                 </a>
               </p>
             )}
-            {/* Complete */}
             {assignment.submissionType === "Complete" && s.submittedAt && (
-              <p className="mt-2 text-sm text-muted-foreground italic">
-                Marked complete on {formatDateTime(s.submittedAt, tz)}
+              <p className="mt-2 text-sm text-muted-foreground">
+                Marked complete on {formatDateTime(s.submittedAt)}
               </p>
             )}
-            {/* Doc — read-only server-rendered blocks */}
             {s.docContent !== null && s.docContent !== undefined && (
-              <div className="mt-2 border-l-2 border-border pl-3">
+              <div className="mt-2 rounded-os-item bg-os-well px-4 py-3">
                 {countWords(s.docContent) > 0 ? (
                   <DocEditor
                     features="notes"
@@ -211,7 +198,7 @@ export default function GradeAssignment() {
                     initialContent={s.docContent}
                   />
                 ) : (
-                  <p className="text-sm text-muted-foreground italic">
+                  <p className="text-sm text-muted-foreground">
                     No content written yet.
                   </p>
                 )}
@@ -221,7 +208,7 @@ export default function GradeAssignment() {
             <div className="mt-3 pt-3 border-t border-border flex flex-col gap-3">
               <div>
                 <p className="text-xs font-semibold text-muted-foreground">
-                  Feedback (shown to the student once graded — saves as you type)
+                  Feedback, which the student sees once you grade it. Saves as you type.
                 </p>
                 {collabToken ? (
                   <PresenceProvider
@@ -236,12 +223,12 @@ export default function GradeAssignment() {
                         token: collabToken,
                         userName,
                       }}
-                      placeholder="Nice work — consider…"
+                      placeholder="What worked, what to try next"
                       className="mt-1 border border-border rounded-md"
                     />
                   </PresenceProvider>
                 ) : (
-                  <p className="text-xs text-muted-foreground italic mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Sign in again to edit feedback.
                   </p>
                 )}
@@ -250,7 +237,7 @@ export default function GradeAssignment() {
                 <input type="hidden" name="intent" value="grade-submission" />
                 <input type="hidden" name="submissionId" value={s.id} />
                 {assignment.points != null && (
-                  <label className="block">
+                  <label className="flex flex-col gap-1">
                     <span className="text-xs font-semibold text-muted-foreground">
                       Score (out of {assignment.points})
                     </span>
@@ -260,16 +247,15 @@ export default function GradeAssignment() {
                       min={0}
                       max={assignment.points}
                       defaultValue={s.score ?? ""}
-                      placeholder="—"
-                      className="mt-1 w-24"
+                      className="w-24"
                     />
                   </label>
                 )}
-                <label className="block">
+                <label className="flex flex-col gap-1">
                   <span className="text-xs font-semibold text-muted-foreground">Grade</span>
-                  <TextInput name="grade" defaultValue={s.grade ?? ""} placeholder="Complete" className="mt-1 w-40" />
+                  <TextInput name="grade" defaultValue={s.grade ?? ""} placeholder="Complete" className="w-40" />
                 </label>
-                <Button type="submit" variant="secondary" size="sm">
+                <Button type="submit" variant="secondary">
                   {s.gradedAt ? "Update grade" : "Release grade"}
                 </Button>
               </Form>

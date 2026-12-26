@@ -1,3 +1,5 @@
+import { useDialogDirty } from "~/components/Modal";
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { AlertTriangle, Check as CheckIcon } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -55,6 +57,7 @@ export function ExpenseCard({
   const codingEditable = perms.canEdit || perms.canDecide;
   const patch = buildPatch(form, expense, mode);
   const dirty = Object.keys(patch).length > 0;
+  useDialogDirty(dirty);
   const blockers = formBlockers(form, expense);
   const pill = statusPill(expense);
   const busy = actions.busy;
@@ -96,9 +99,9 @@ export function ExpenseCard({
 
   const remove = async () => {
     const yes = await dialog.confirm({
-      title: expense.status === "DRAFT" ? "Delete this draft?" : "Delete this expense?",
+      title: `Delete the ${expense.merchant ? `${expense.merchant} ` : ""}${expense.status === "DRAFT" ? "draft" : "expense"}?`,
       description: "Its receipts are deleted too.",
-      confirmLabel: expense.status === "DRAFT" ? "Delete draft" : "Delete expense",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (yes) actions.submit("delete", { id: expense.id });
@@ -122,12 +125,12 @@ export function ExpenseCard({
     <div className="grid gap-6 lg:grid-cols-2">
       <section aria-label="Receipts" className="flex flex-col gap-3">
         {expense.noReceipt ? (
-          <div className="flex flex-col gap-3 rounded-os-card bg-os-well p-5">
-            <Pill tone="warning" size="sm">No receipt</Pill>
+          <div className="flex flex-col gap-3 rounded-os-card bg-popover p-5 border border-border">
+            <Pill dot="waiting">No receipt</Pill>
             {expense.charge && (
               <div className="flex flex-col gap-0.5">
                 <p className="font-mono text-sm text-foreground">{expense.charge.merchant}</p>
-                <p className="text-xs text-os-grey">
+                <p className="text-xs text-muted-foreground">
                   {formatDay(expense.charge.postedAt)} · {formatCents(expense.charge.amountCents)}
                 </p>
               </div>
@@ -141,19 +144,19 @@ export function ExpenseCard({
 
       <section aria-label="Details" className="os-form flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Pill tone={pill.tone} size="sm">{pill.label}</Pill>
-          {expense.noReceipt && <Pill tone="warning" size="sm">No receipt</Pill>}
-          {!perms.isFiler && <span className="text-xs text-os-grey">Filed by {expense.submitterName}</span>}
+          <Pill dot={pill.tone}>{pill.label}</Pill>
+          {expense.noReceipt && <Pill dot="waiting">No receipt</Pill>}
+          {!perms.isFiler && <span className="text-xs text-muted-foreground">Filed by {expense.submitterName}</span>}
         </div>
 
         {expense.status === "RETURNED" && expense.decisionNote && (
-          <p role="status" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-foreground">
+          <Notice tone="danger" role="status">
             Returned{expense.approverName ? ` by ${expense.approverName}` : ""}: {expense.decisionNote}
-          </p>
+          </Notice>
         )}
         {expense.status === "SUBMITTED" && expense.decisionNote && !perms.isFiler && (
-          <p role="status" className="rounded-lg bg-os-well px-3 py-2 text-sm text-foreground">
-            <span className="text-os-grey">Resubmitted after this note: </span>
+          <p role="status" className="rounded-lg bg-popover px-3 py-2 text-sm text-foreground border border-border">
+            <span className="text-muted-foreground">Resubmitted after this note: </span>
             {expense.decisionNote}
           </p>
         )}
@@ -162,13 +165,13 @@ export function ExpenseCard({
             <FormField label="Why is there no receipt?" multiline rows={2} value={form.reason} onChange={(v) => set("reason", v)} />
           ) : (
             <p className="text-sm text-foreground">
-              <span className="text-os-grey">Why no receipt: </span>
+              <span className="text-muted-foreground">Why no receipt: </span>
               {expense.noReceiptReason}
             </p>
           )
         )}
         {expense.extractionError && !expense.noReceipt && (
-          <p className="text-sm text-os-grey">The details couldn't be read from the receipts. Fill them in by hand.</p>
+          <p className="text-sm text-muted-foreground">The details couldn't be read from the receipts. Fill them in by hand.</p>
         )}
 
         <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
@@ -193,7 +196,7 @@ export function ExpenseCard({
 
         {expense.lineItems.length > 0 && (
           <div className="flex flex-col gap-1">
-            <p className="text-xs font-medium uppercase tracking-widest text-os-grey">Items</p>
+            <p className="text-xs font-semibold text-muted-foreground">Items</p>
             <ul className="text-sm text-foreground">
               {expense.lineItems.map((l, i) => (
                 <li key={i} className="flex justify-between gap-3">
@@ -218,7 +221,7 @@ export function ExpenseCard({
           />
         </Field>
         {category && expense.suggestion?.categoryId === category.id && (
-          <p className="-mt-2 text-xs text-os-grey">{expense.suggestion.reason}</p>
+          <p className="-mt-2 text-xs text-muted-foreground">{expense.suggestion.reason}</p>
         )}
 
         {showsAttendees(expense, form) &&
@@ -236,7 +239,7 @@ export function ExpenseCard({
           ) : (
             expense.attendeeNames.length > 0 && (
               <p className="text-sm text-foreground">
-                <span className="text-os-grey">Who was there: </span>
+                <span className="text-muted-foreground">Who was there: </span>
                 {expense.attendeeNames.join(", ")}
               </p>
             )
@@ -255,7 +258,7 @@ export function ExpenseCard({
         ) : (
           expense.projectName && (
             <p className="text-sm text-foreground">
-              <span className="text-os-grey">Project: </span>
+              <span className="text-muted-foreground">Project: </span>
               {expense.projectName}
             </p>
           )
@@ -275,7 +278,7 @@ export function ExpenseCard({
         </div>
 
         {expense.status === "APPROVED" && expense.paidWith === "STAFF_CARD" && (
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             {expense.charge
               ? `Matched to ${expense.charge.merchant}, ${formatCents(expense.charge.amountCents)} on ${formatDay(expense.charge.postedAt)}.`
               : "Not on the statement yet."}
@@ -287,9 +290,9 @@ export function ExpenseCard({
             {expense.checks.map((c) => (
               <li key={c.code} className="flex items-start gap-2 text-sm text-foreground">
                 {c.level === "ok" ? (
-                  <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-hidden />
+                  <CheckIcon className="mt-0.5 size-icon shrink-0 text-os-green" aria-hidden />
                 ) : (
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-os-amber" aria-hidden />
+                  <AlertTriangle className="mt-0.5 size-icon shrink-0 text-os-amber" aria-hidden />
                 )}
                 {c.message}
               </li>
@@ -298,11 +301,13 @@ export function ExpenseCard({
         )}
 
         {perms.canEdit && attempted && blockers.length > 0 && (
-          <ul role="alert" aria-label="Before you submit" className="flex flex-col gap-1 rounded-lg bg-os-amber/10 px-3 py-2 text-sm text-foreground">
-            {blockers.map((b) => (
-              <li key={b}>{b}</li>
-            ))}
-          </ul>
+          <Notice tone="warning" role="alert" aria-label="Before you submit">
+            <ul className="flex flex-col gap-1">
+              {blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          </Notice>
         )}
         {actions.error && (
           <p role="alert" className="text-sm text-destructive">
@@ -310,8 +315,8 @@ export function ExpenseCard({
           </p>
         )}
 
-        <div className="flex flex-col gap-3 border-t border-os-container pt-4">
-          {perms.canEdit && <p className="text-xs text-os-grey">{footerNote}</p>}
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
+          {perms.canEdit && <p className="text-xs text-muted-foreground">{footerNote}</p>}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {perms.canDelete && (
               <Button variant="ghost" onClick={remove} disabled={busy} className="mr-auto">

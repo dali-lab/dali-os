@@ -1,5 +1,12 @@
+import { Segmented } from "~/components/ui/Segmented";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { ROWS_CLASS } from "~/components/ui/Table";
+import { PageTitle } from "~/components/PageTitle";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useMemo, useState } from "react";
-import { Link, redirect, useLoaderData, useFetcher } from "react-router";
+import { redirect, useLoaderData, useFetcher } from "react-router";
 import { MultiSelect, Tooltip } from "~/components/ui/floating";
 import type { Route } from "./+types/members.groups";
 import { prisma } from "~/lib/db.server";
@@ -18,30 +25,19 @@ import { canEditGroup } from "~/members/lib/group-access";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { deriveCoreTitles } from "~/lib/core-titles";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { GroupsBulkBar } from "~/members/components/GroupsBulkBar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { GroupActionsMenu } from "~/members/components/GroupActionsMenu";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { GroupRoster, type MemberCardData } from "~/members/components/GroupRoster";
-import {
-  Users,
-  Plus,
-  Trash2,
-  X,
-  ChevronRight,
-  ChevronDown,
-  Archive,
-  ArchiveRestore,
-  ExternalLink,
-} from "lucide-react";
+import { Plus, Trash2, ChevronRight, ChevronDown, Archive, ArchiveRestore, ExternalLink } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
 import { PersonPicker } from "~/components/ui/PersonPicker";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Segmented } from "~/components/ui/Segmented";
 import {
   GROUP_KIND_ORDER,
   GROUP_KIND_LABELS,
@@ -50,6 +46,7 @@ import {
 } from "~/lib/group-kind";
 import { modalCardClass } from "~/components/os-chrome";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export const meta: Route.MetaFunction = () => [{ title: "Groups · Members · DALI OS" }];
 
@@ -284,7 +281,7 @@ function memberLabel(m: MemberCardData) {
   return name || m.daliEmail || m.id;
 }
 
-type StatusFilter = "active" | "archived" | "all";
+const GROUP_STATUSES = ["active", "archived"] as const;
 
 export default function AdminConsoleGroups() {
   const { groups, members, terms, canManage, viewerId } = useLoaderData<typeof loader>();
@@ -293,8 +290,8 @@ export default function AdminConsoleGroups() {
     [members],
   );
   const [creating, setCreating] = useState(false);
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("active");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [status, setStatus] = useSearchParamChoice("status", GROUP_STATUSES, "active");
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(() => new Set());
   const toggleGroup = (id: string) =>
     setSelectedGroupIds((prev) => {
@@ -307,43 +304,37 @@ export default function AdminConsoleGroups() {
   const selectedMemberIds = [...new Set(selectedGroups.flatMap((g: GroupRow) => g.memberIds))];
 
   const q = query.trim().toLowerCase();
-  const visibleGroups = groups.filter((g: GroupRow) => {
-    if (status === "active" && g.archived) return false;
-    if (status === "archived" && !g.archived) return false;
-    if (q && !g.name.toLowerCase().includes(q)) return false;
-    if (isEmptyAutoGroup(g)) return false;
-    return true;
-  });
+  const listedGroups = groups.filter((g: GroupRow) => !isEmptyAutoGroup(g) && g.archived === (status === "archived"));
+  const visibleGroups = listedGroups.filter((g: GroupRow) => !q || g.name.toLowerCase().includes(q));
 
   return (
     <div className="space-y-6">
-      <h1 className="sr-only">Groups</h1>
+      <PageTitle hidden>Groups</PageTitle>
 
-      <div className={cn("flex flex-wrap items-center gap-2", "gap-4 pt-2 pb-2")}>
-        {groups.length > 0 && (
-          <>
-            <StatusTabs status={status} onChange={setStatus} />
-            <SearchInput
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search groups by name"
-              containerClassName="flex-1 min-w-[12rem] max-w-[420px]"
+      {groups.length > 0 && (
+        <FilterBar
+          search={{ value: query, onChange: setQuery, placeholder: "Search groups by name" }}
+          lead={
+            <Segmented
+              ariaLabel="Group status"
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: "active", label: "Active" },
+                { value: "archived", label: "Archived" },
+              ]}
             />
-            <span className="text-xs text-muted-foreground ml-auto">
-              {visibleGroups.length} {visibleGroups.length === 1 ? "group" : "groups"}
-              {visibleGroups.length !== groups.length ? ` of ${groups.length}` : ""}
-            </span>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className={cn("os-add-btn", groups.length === 0 && "ml-auto")}
-        >
-          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
-          New group
-        </button>
-      </div>
+          }
+          columns={[]}
+          count={filterCountText(visibleGroups.length, listedGroups.length, ["group", "groups"])}
+          end={
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="size-icon" aria-hidden />
+              New group
+            </Button>
+          }
+        />
+      )}
 
       <div className="space-y-5">
         {groups.length === 0 && (
@@ -355,11 +346,14 @@ export default function AdminConsoleGroups() {
             Groups of members and their rosters show up here.
           </EmptyState>
         )}
-        {groups.length > 0 && visibleGroups.length === 0 && (
-          <EmptyState art="search" title="No groups match">
-            {q
-              ? `No ${status === "all" ? "" : status + " "}groups match "${query.trim()}".`
-              : `No ${status} groups.`}
+        {listedGroups.length > 0 && visibleGroups.length === 0 && (
+          <NoResults title="No groups match" onClear={() => setQuery("")}>
+            {`No ${status} groups match "${query.trim()}".`}
+          </NoResults>
+        )}
+        {groups.length > 0 && listedGroups.length === 0 && (
+          <EmptyState art="huddle" title={`No ${status} groups`}>
+            {status === "archived" ? "Groups you archive show up here." : "Groups in use show up here."}
           </EmptyState>
         )}
         {GROUP_KIND_ORDER.map((kind) => {
@@ -367,13 +361,14 @@ export default function AdminConsoleGroups() {
           if (kindGroups.length === 0) return null;
           return (
             <div key={kind} className="space-y-1.5">
-              <h2 className="font-heading text-base font-semibold text-foreground">
+              <h2 className="text-base font-semibold text-foreground">
                 {GROUP_KIND_LABELS[kind]}
               </h2>
+              <div className={ROWS_CLASS}>
               {kindGroups.map((g) => (
                 <div
                   key={g.id}
-                  className="relative after:absolute after:inset-x-3 after:bottom-0 after:h-px after:bg-border/40 last:after:hidden"
+                  className="border-t border-border first:border-t-0"
                 >
                   <GroupCard
                     group={g}
@@ -388,6 +383,7 @@ export default function AdminConsoleGroups() {
                   />
                 </div>
               ))}
+              </div>
             </div>
           );
         })}
@@ -404,7 +400,7 @@ export default function AdminConsoleGroups() {
         open={creating}
         onClose={() => setCreating(false)}
         labelledBy="create-group-title"
-        containerClassName={modalCardClass("max-w-lg")}
+        containerClassName={modalCardClass("medium")}
       >
         <CreateGroupForm
           members={members}
@@ -413,29 +409,6 @@ export default function AdminConsoleGroups() {
         />
       </Modal>
     </div>
-  );
-}
-
-function StatusTabs({
-  status,
-  onChange,
-}: {
-  status: StatusFilter;
-  onChange: (s: StatusFilter) => void;
-}) {
-  return (
-    <Segmented<StatusFilter>
-      value={status}
-      onChange={onChange}
-      ariaLabel="Group status"
-      size="md"
-      pill
-      options={[
-        { value: "active", label: "Active" },
-        { value: "archived", label: "Archived" },
-        { value: "all", label: "All" },
-      ]}
-    />
   );
 }
 
@@ -473,7 +446,7 @@ function CreateGroupForm({
         title="New group"
         onClose={onDone}
         closeLabel="Cancel"
-        className="mb-0"
+       
       />
       <fetcher.Form
         method="post"
@@ -527,23 +500,13 @@ function CreateGroupForm({
               {terms.map((t) => {
                 const on = boundTerms.includes(t.id);
                 return (
-                  <button
+                  <ToggleChip
                     key={t.id}
-                    type="button"
-                    onClick={() =>
-                      setBoundTerms(
-                        on ? boundTerms.filter((x) => x !== t.id) : [...boundTerms, t.id],
-                      )
-                    }
-                    aria-pressed={on}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
-                      on
-                        ? "bg-os-accent text-os-on-accent border-os-accent"
-                        : "bg-background text-foreground border-border hover:bg-muted/50"
-                    }`}
+                    on={on}
+                    onToggle={() => setBoundTerms(on ? boundTerms.filter((x) => x !== t.id) : [...boundTerms, t.id])}
                   >
                     {t.code}
-                  </button>
+                  </ToggleChip>
                 );
               })}
             </div>
@@ -577,14 +540,8 @@ function CreateGroupForm({
                     : ""}
             </span>
           )}
-          <button
-            type="button"
-            onClick={onDone}
-            className="os-btn-ghost"
-          >
-            Cancel
-          </button>
-          <Button type="submit" variant="primary" size="md" disabled={!canSubmit}>
+          <ModalCancel onCancel={onDone} />
+          <Button type="submit" variant="primary" disabled={!canSubmit}>
             Create group
           </Button>
         </div>
@@ -622,7 +579,7 @@ function GroupCard({
   return (
     <div
       className={cn(
-        "rounded-os-card transition-colors",
+        "transition-colors",
         // Open groups take a faint wash of the area accent (the Lab blue on
         // this page); closed rows stay flat with a neutral hover.
         expanded
@@ -632,7 +589,7 @@ function GroupCard({
       )}
     >
       {/* Collapsed header: metadata only. Clicking the row toggles expansion. */}
-      <div className="flex items-center gap-3 px-3 py-2">
+      <div className="flex min-h-[44px] items-center gap-3 px-5 py-1.5">
         <Checkbox
           aria-label={`Select ${group.name}`}
           checked={selected}
@@ -646,9 +603,9 @@ function GroupCard({
           className="text-muted-foreground hover:text-foreground flex-shrink-0"
         >
           {expanded ? (
-            <ChevronDown className="w-4 h-4 text-os-accent" />
+            <ChevronDown className="size-icon text-os-accent-ink" />
           ) : (
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="size-icon" />
           )}
         </button>
         <button
@@ -656,39 +613,27 @@ function GroupCard({
           onClick={() => setExpanded((v) => !v)}
           className="flex-1 min-w-0 flex items-center gap-2 flex-wrap text-left"
         >
-          <span className={cn("font-medium text-foreground", "text-base")}>
+          <span className={cn("text-sm font-semibold text-foreground")}>
             {group.name}
           </span>
           {isSystem && (
             <Tooltip
-              content="System-managed group — membership updates automatically from assignments. Cannot be edited or deleted."
+              content="DALI OS keeps this group up to date from people's assignments, so it can't be edited or deleted."
               variant="rich"
             >
-              <span
-                className={cn(
-                  "font-semibold uppercase tracking-wide",
-                  "rounded-[6px] bg-os-accent/25 px-2.5 py-0.5 text-xs text-os-accent",
-                )}
-              >
-                Auto
+              <span>
+                <Pill>Auto</Pill>
               </span>
             </Tooltip>
           )}
           {group.archived && (
-            <span
-              className={cn(
-                "font-medium uppercase tracking-wide",
-                "rounded-[6px] bg-os-amber/15 px-2.5 py-0.5 text-xs text-os-amber",
-              )}
-            >
-              Archived
-            </span>
+            <StatusTag word="Archived" />
           )}
           {group.boundTermCodes.length > 0 && (
             <span
               className={cn(
                 "font-medium",
-                "rounded-[6px] bg-os-container px-3 py-1 text-xs text-foreground",
+                "rounded-md bg-muted px-3 py-1 text-xs text-foreground",
               )}
             >
               {group.boundTermCodes.join(", ")}
@@ -705,15 +650,7 @@ function GroupCard({
               people={group.memberIds.flatMap((id) => membersById.get(id) ?? [])}
             />
             {isSystem && group.directoryHref && (
-              <Tooltip content="Open in People directory">
-                <Link
-                  to={group.directoryHref}
-                  aria-label="Open in People directory"
-                  className="text-muted-foreground hover:text-foreground p-1"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </Link>
-              </Tooltip>
+              <IconLink label="Open in People directory" icon={ExternalLink} to={group.directoryHref} />
             )}
             {editable && (
               <>
@@ -727,24 +664,16 @@ function GroupCard({
                     value={group.archived ? "unarchive-group" : "archive-group"}
                   />
                   <input type="hidden" name="groupId" value={group.id} />
-                  <Tooltip content={group.archived ? "Restore group" : "Archive group"}>
-                    <button
-                      type="submit"
-                      aria-label={group.archived ? "Restore group" : "Archive group"}
-                      className="text-muted-foreground hover:text-foreground p-1"
-                    >
-                      {group.archived ? (
-                        <ArchiveRestore className="w-4 h-4" />
-                      ) : (
-                        <Archive className="w-4 h-4" />
-                      )}
-                    </button>
-                  </Tooltip>
+                  <IconButton
+                    type="submit"
+                    label={group.archived ? "Restore group" : "Archive group"}
+                    icon={group.archived ? ArchiveRestore : Archive}
+                  />
                 </fetcher.Form>
                 <fetcher.Form
                   method="post"
                   onSubmit={confirmSubmit({
-                    title: `Delete group "${group.name}"?`,
+                    title: `Delete group “${group.name}”?`,
                     description:
                       "Any document shares and scheduling audiences that reference this group will stop working. This can't be undone.",
                     confirmLabel: "Delete",
@@ -753,13 +682,7 @@ function GroupCard({
                 >
                   <input type="hidden" name="intent" value="delete-group" />
                   <input type="hidden" name="groupId" value={group.id} />
-                  <button
-                    type="submit"
-                    aria-label="Delete group"
-                    className="text-muted-foreground hover:text-destructive p-1"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <IconButton label="Delete group" icon={Trash2} tone="destructive" type="submit" />
                 </fetcher.Form>
               </>
             )}
@@ -767,9 +690,9 @@ function GroupCard({
       </div>
 
       {expanded && (
-        <div className="px-3 pb-3 space-y-3">
+        <div className="space-y-3 px-5 pb-3">
           {group.memberIds.length === 0 && (
-            <p className="text-sm text-muted-foreground/70">No members.</p>
+            <p className="text-sm text-muted-foreground">No members.</p>
           )}
           <GroupRoster
             memberIds={group.memberIds}
@@ -779,22 +702,15 @@ function GroupCard({
           />
 
           {editable && !addingMember && available.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setAddingMember(true)}
-              className={cn(
-                "inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-muted text-muted-foreground hover:bg-muted/80",
-                "rounded-lg",
-              )}
-            >
-              <Plus className="w-3 h-3" /> Add member
-            </button>
+            <Button size="sm" variant="secondary" onClick={() => setAddingMember(true)}>
+              <Plus className="size-icon" /> Add member
+            </Button>
           )}
 
           {editable && addingMember && (
             <div
               className={cn(
-                "bg-os-bg dark:bg-os-card p-2 space-y-2",
+                "bg-card p-2 space-y-2",
                 "rounded-os-item",
               )}
             >
@@ -816,13 +732,9 @@ function GroupCard({
                 }}
               />
               <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setAddingMember(false)}
-                  className="text-xs text-muted-foreground hover:text-foreground"
-                >
+                <Button size="sm" variant="ghost" onClick={() => setAddingMember(false)}>
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           )}

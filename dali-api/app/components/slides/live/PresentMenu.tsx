@@ -4,10 +4,10 @@ import { Menu } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { useDesktopVersion } from "~/lib/desktop";
 import { cn } from "~/lib/cn";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { deckUrl, presenterUrl, presentUrl } from "./urls";
 
-const SEGMENT = buttonClasses("primary", "sm", "h-8");
+const SEGMENT = buttonClasses("primary", "md");
 
 export interface PresentMenuProps {
   pageId: string;
@@ -35,6 +35,14 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
     }
   };
 
+  if (!currentSlideId) {
+    return (
+      <Button variant="secondary" disabledReason="Add a slide to present this deck">
+        <Presentation className="size-icon" aria-hidden />
+        <span className="max-sm:sr-only">Present</span>
+      </Button>
+    );
+  }
   return (
     <div className="inline-flex items-center">
       <button
@@ -42,15 +50,15 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
         className={cn(SEGMENT, "rounded-r-none!")}
         onClick={() => navigate(presentUrl(pageId, currentSlideId))}
       >
-        <Presentation className="h-4 w-4" aria-hidden />
-        Present
+        <Presentation className="size-icon" aria-hidden />
+        <span className="max-sm:sr-only">Present</span>
       </button>
       <Menu
         align="right"
         ariaLabel="Present options"
         trigger={
           <button type="button" aria-label="Present options" className={cn(SEGMENT, "rounded-l-none! border-l border-os-on-accent/20 px-1.5!")}>
-            <ChevronDown className="h-4 w-4" aria-hidden />
+            <ChevronDown className="size-icon" aria-hidden />
           </button>
         }
       >

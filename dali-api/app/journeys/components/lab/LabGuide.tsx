@@ -25,12 +25,12 @@ export function LabGuide({ lab, results, checking }: { lab: Lab; results: Record
       <p className="text-xs font-medium text-os-muted">Guide</p>
       <h2 className="mt-1 text-lg font-semibold tracking-tight">{lab.title}</h2>
       {lab.intro && (
-        <p className="mt-2 text-sm leading-6 text-os-grey">
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
           <InlineText text={lab.intro} />
         </p>
       )}
 
-      <p className="mt-5 flex items-center gap-2 text-xs text-os-grey" aria-live="polite">
+      <p className="mt-5 flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
         {checking ? (
           <>
             <Loader className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -51,7 +51,7 @@ export function LabGuide({ lab, results, checking }: { lab: Lab; results: Record
           const done = Boolean(results[step.id]);
           const isOpen = expandedId === step.id;
           return (
-            <li key={step.id} className={cn("rounded-os-item", isOpen && "bg-os-card")}>
+            <li key={step.id} className={cn("rounded-os-item", isOpen && "bg-card")}>
               <button
                 type="button"
                 aria-expanded={isOpen}
@@ -61,11 +61,11 @@ export function LabGuide({ lab, results, checking }: { lab: Lab; results: Record
                 {done ? (
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-label="Passed" />
                 ) : i === currentIndex ? (
-                  <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 border-os-accent" aria-label="Current step" />
+                  <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 border-os-accent-ink" aria-label="Current step" />
                 ) : (
                   <Circle className="mt-0.5 h-4 w-4 shrink-0 text-os-muted" aria-label="Not passed" />
                 )}
-                <span className={cn("text-sm font-medium", done ? "text-os-grey" : "text-foreground")}>{step.title}</span>
+                <span className={cn("text-sm font-medium", done ? "text-muted-foreground" : "text-foreground")}>{step.title}</span>
               </button>
               {isOpen && (
                 <div className="pb-4 pl-10 pr-4">
@@ -77,12 +77,12 @@ export function LabGuide({ lab, results, checking }: { lab: Lab; results: Record
                       <button
                         type="button"
                         onClick={() => toggleHint(step.id)}
-                        className="text-xs font-medium text-os-accent hover:underline"
+                        className="text-xs font-medium text-os-accent-ink hover:underline"
                       >
                         {hints.has(step.id) ? "Hide hint" : "Show hint"}
                       </button>
                       {hints.has(step.id) && (
-                        <p className="mt-2 text-xs leading-5 text-os-grey">
+                        <p className="mt-2 text-xs leading-5 text-muted-foreground">
                           <InlineText text={step.hint} />
                         </p>
                       )}

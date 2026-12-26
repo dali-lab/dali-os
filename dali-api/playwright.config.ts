@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PROJECT_BOARD_SPECS = /(^|[\\/])(projects|epic-story-management|progress-blocked)\.spec\.ts$/;
+const PROJECT_BOARD_SPECS = /(^|[\\/])(projects|epic-story-management|progress-blocked|progress-layout)\.spec\.ts$/;
 
 export default defineConfig({
   globalSetup: './e2e/global-setup.ts',

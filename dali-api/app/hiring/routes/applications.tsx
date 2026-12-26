@@ -1,10 +1,18 @@
-import { useMemo, useState } from "react";
+import { STATUS_LABELS } from "~/hiring/lib/labels";
+import { CyclePicker } from "~/components/TermPicker";
+import { PageTitle } from "~/components/PageTitle";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useMemo } from "react";
 import { NoApplicationCyclesState } from "~/hiring/components/HiringEmptyStates";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import {
+  APPLICATION_STATUSES,
   applicationColumns,
+  applicationStatusLook,
+  countsReviews,
+  knownStatuses,
   visibleSort,
   CYCLE_SCOPED_PARAMS,
   ENGAGEMENT_FILTERS,
@@ -17,37 +25,23 @@ import {
   type ApplicationSort,
 } from "~/hiring/lib/application-filters";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
-import { redirect, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
-import { SlidersHorizontal } from "lucide-react";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
+import { CalendarDays, Layers, ListChecks, MailOpen } from "lucide-react";
 import type { Route } from "./+types/applications";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { getEngagementSummaries, type EngagementSummary } from "~/hiring/lib/email-engagement.server";
-import { Popover, Select } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
-import {
-  FilterCountBadge,
-  FilterGroup,
-  FilterPill,
-  FilterResetButton,
-  FilterSectionLabel,
-  customizeButtonClass,
-  filterPanelClass,
-} from "~/components/ui/filter-panel";
+import { FilterBar, filterCountText, listFilter } from "~/components/FilterBar";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
 import { StatusPie, type StatusSlice } from "~/hiring/components/analytics/StatusPie";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Toggle } from "~/components/ui/Toggle";
-import {
-  PIPELINE_STAGE_LABELS,
-  PIPELINE_STAGE_ORDER,
-  pipelineStage,
-  type PipelineStage,
-} from "~/hiring/lib/pipeline-stage";
+import { PIPELINE_STAGE_ORDER, pipelineStage } from "~/hiring/lib/pipeline-stage";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
 import { domainCloseDate } from "~/hiring/lib/domain-windows";
@@ -174,6 +168,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // relations stage inference needs.
   const showPipeline = isCore || isDomainLead;
   const showAssignees = selected.currentStatus === "UnderReview";
+  const showReviewsIn = countsReviews(selected.currentStatus, showPipeline);
 
   // Domain filter options and the DomainApplications for the selected cycle
   // both depend only on `visibleDomainIds` (not on each other), so they run
@@ -202,6 +197,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           select: {
             id: true,
             domainId: true,
+            submittedAt: true,
             domain: { select: { displayName: true } },
             application: {
               select: {
@@ -218,10 +214,13 @@ export async function loader({ request }: Route.LoaderArgs) {
                 },
               },
             },
-            ...(showAssignees && {
+            ...((showAssignees || showReviewsIn) && {
               reviews: {
                 orderBy: { createdAt: "asc" as const },
-                select: { cycleReviewer: { select: { user: { select: PERSON_NAME } } } },
+                select: {
+                  ...(showReviewsIn && { submittedAt: true }),
+                  ...(showAssignees && { cycleReviewer: { select: { user: { select: PERSON_NAME } } } }),
+                },
               },
             }),
             ...(showPipeline && {
@@ -310,8 +309,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       const u = blindLabel ? blindUser(da.application.user, blindLabel) : da.application.user;
       const updates = da.application.statusUpdates;
       const status = updates[0]?.newStatus ?? "Draft";
-      const submittedAt =
-        updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null;
+      const submittedAt = da.submittedAt && status !== "Draft"
+        ? (updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null)
+        : null;
       return {
         id: da.id,
         applicationId: da.application.id,
@@ -319,12 +319,15 @@ export async function loader({ request }: Route.LoaderArgs) {
         email: u.daliEmail ?? u.dartmouthEmail ?? null,
         domainId: da.domainId,
         domain: da.domain?.displayName ?? "—",
-        status: status as string,
+        status: (showPipeline
+          ? pipelineStage(da as any, selected.currentStatus as ApplicationCycleStatus)
+          : status) as string,
         submittedAt: submittedAt ? submittedAt.toISOString() : null,
         lateBy: lateByLabel(submittedAt, closeByDomain.get(da.domainId) ?? null),
-        reviewers: joinNames(
-          ((da as any).reviews ?? []).map((r: any) => r.cycleReviewer.user),
-        ),
+        reviewsIn: showReviewsIn ? reviewsInLabel((da as any).reviews ?? []) : null,
+        reviewers: showAssignees
+          ? joinNames(((da as any).reviews ?? []).map((r: any) => r.cycleReviewer.user))
+          : null,
         interviewers: joinNames(
           ((da as any).interviews ?? [])
             .filter((i: any) => i.status !== "CancelledByApplicant")
@@ -336,9 +339,6 @@ export async function loader({ request }: Route.LoaderArgs) {
         educated: educatedUserIds.has(da.application.user.id),
         attendedEvent: attendedEventIdsByUser.has(da.application.user.id),
         attendedEventIds: attendedEventIdsByUser.get(da.application.user.id) ?? [],
-        stage: showPipeline
-          ? pipelineStage(da as any, selected.currentStatus as ApplicationCycleStatus)
-          : null,
       };
     })
     .sort(
@@ -376,33 +376,30 @@ function joinNames(users: { firstName: string | null; lastName: string | null; d
   return names.length > 0 ? names.join(", ") : null;
 }
 
-const STATUSES = ["Submitted", "Draft", "Withdrawn"] as const;
-
-// Toggle one value in a multi-select filter.
-function toggle<T extends string>(list: T[], value: T): T[] {
-  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+function reviewsInLabel(reviews: { submittedAt?: Date | null }[]): string | null {
+  return reviews.length > 0 ? `${reviews.filter((r) => r.submittedAt).length} of ${reviews.length}` : null;
 }
 
 export default function ApplicationsDatabase() {
   const data = useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const selectedCycleId = data.gate === "ok" ? data.selectedCycleId : null;
   // Opening an applicant and coming back (or returning days later from the
   // sidebar) lands on the same cycle and view.
   useRememberedSearch("dali:applications:view");
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const filters = useMemo(() => filtersFromParams(searchParams), [searchParams]);
-  const { domainIds, statuses, stage, engagement, eventIds, pieIncludesInProgress } = filters;
+  const { domainIds, engagement, eventIds, pieIncludesInProgress } = filters;
   const patch = (next: Partial<ApplicationFilters> & { sort?: ApplicationSort }) =>
     setSearchParams((prev) => writeViewParams(prev, next), {
       replace: true,
       preventScrollReset: true,
     });
-  const setDomainIds = (f: (prev: string[]) => string[]) => patch({ domainIds: f(domainIds) });
-  const setStatuses = (f: (prev: string[]) => string[]) => patch({ statuses: f(statuses) });
-  const setStage = (next: string | null | ((prev: string | null) => string | null)) =>
-    patch({ stage: typeof next === "function" ? next(stage) : next });
+  const showPipeline = data.gate === "ok" && data.showPipeline;
+  const statuses = knownStatuses(filters.statuses, showPipeline);
+  const statusKey = statuses.join();
+  const pickSlice = (status: string) => patch({ statuses: statusKey === status ? [] : [status] });
 
   const rows = data.gate === "ok" ? data.rows : [];
   // A remembered domain that this viewer can no longer see (reassigned, or a
@@ -419,22 +416,21 @@ export default function ApplicationsDatabase() {
   const pieRows = useMemo(() => {
     return rows.filter((r) => {
       if (activeDomainIds.length && !activeDomainIds.includes(r.domainId)) return false;
-      if (statuses.length && !statuses.includes(r.status)) return false;
       if (engagement.some((k) => !r[k])) return false;
       if (activeEventIds.length && !activeEventIds.some((id) => r.attendedEventIds.includes(id)))
         return false;
       if (!matchesApplicationQuery(r, query)) return false;
       return true;
     });
-  }, [rows, activeDomainIds, statuses, engagement, activeEventIds, query]);
+  }, [rows, activeDomainIds, engagement, activeEventIds, query]);
   const sort = sortFromParams(searchParams);
   const setSort = (next: ApplicationSort) => patch({ sort: next });
-  const columns = applicationColumns(data.gate === "ok" ? data.selectedCycleStatus : "");
+  const columns = applicationColumns(data.gate === "ok" ? data.selectedCycleStatus : "", showPipeline);
   const activeSort = visibleSort(sort, columns);
   const filteredRows = useMemo(
-    () => sortApplications(stage ? pieRows.filter((r) => r.stage === stage) : pieRows, activeSort),
+    () => sortApplications(statuses.length ? pieRows.filter((r) => statuses.includes(r.status)) : pieRows, activeSort),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pieRows, stage, activeSort.key, activeSort.dir],
+    [pieRows, statusKey, activeSort.key, activeSort.dir],
   );
   // One applicant can hold several domain applications, so the row count
   // overstates how many people are in the cycle.
@@ -443,20 +439,22 @@ export default function ApplicationsDatabase() {
     () => new Set(filteredRows.map((r) => r.applicationId)).size,
     [filteredRows],
   );
-  const slices = useMemo<StatusSlice[]>(() => {
+  const statusOptions = useMemo<StatusSlice[]>(() => {
     const counts = new Map<string, number>();
-    for (const r of pieRows) if (r.stage) counts.set(r.stage, (counts.get(r.stage) ?? 0) + 1);
-    return PIPELINE_STAGE_ORDER.filter((s) => counts.has(s)).map((s: PipelineStage) => ({
-      status: s,
-      label: PIPELINE_STAGE_LABELS[s],
-      count: counts.get(s)!,
-    }));
-  }, [pieRows]);
-  const pieSlices = pieIncludesInProgress
-    ? slices
-    : slices.filter((s) => s.status !== "InProgress");
+    for (const r of pieRows) counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
+    const order: readonly string[] = showPipeline ? PIPELINE_STAGE_ORDER : APPLICATION_STATUSES;
+    return order
+      .filter((s) => counts.has(s) || statuses.includes(s))
+      .map((s) => ({ status: s, label: applicationStatusLook(s).label, count: counts.get(s) ?? 0 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pieRows, showPipeline, statusKey]);
+  const pieSlices = statusOptions.filter((s) => s.count > 0 && (pieIncludesInProgress || s.status !== "InProgress"));
+  const clearFilters = () => {
+    patch({ domainIds: [], statuses: [], engagement: [], eventIds: [] });
+    setQuery("");
+  };
 
-  const title = <h1 className="sr-only">Applications</h1>;
+  const title = <PageTitle hidden>Applications</PageTitle>;
 
   if (data.gate === "empty") {
     return (
@@ -470,141 +468,74 @@ export default function ApplicationsDatabase() {
   // Only worth offering the domain filter when there's more than one domain
   // to choose between (Core/Admin, or a reviewer covering multiple domains).
   const showDomainFilter = data.domainOptions.length > 1;
-  const activeFilterCount =
-    activeDomainIds.length +
-    statuses.length +
-    engagement.length +
-    activeEventIds.length +
-    (stage ? 1 : 0);
-  const engagementOptions = ENGAGEMENT_FILTERS;
+  const filterColumns = [
+    listFilter({
+      key: "status",
+      label: "Status",
+      icon: ListChecks,
+      values: statuses,
+      options: statusOptions.map((s) => ({ value: s.status, label: s.label, count: s.count })),
+      onChange: (statuses) => patch({ statuses }),
+    }),
+    listFilter({
+      key: "engagement",
+      label: "Engagement",
+      icon: MailOpen,
+      values: engagement,
+      options: ENGAGEMENT_FILTERS.map((e) => ({ value: e.key, label: e.label })),
+      onChange: (engagement) => patch({ engagement }),
+    }),
+    ...(eventOptions.length > 0
+      ? [
+          listFilter({
+            key: "event",
+            label: "Attended event",
+            icon: CalendarDays,
+            values: activeEventIds,
+            options: eventOptions.map((e) => ({ value: e.id, label: `${e.title} · ${formatDateShort(e.startsAt)}` })),
+            onChange: (eventIds) => patch({ eventIds }),
+          }),
+        ]
+      : []),
+    ...(showDomainFilter
+      ? [
+          listFilter({
+            key: "domain",
+            label: "Domain",
+            icon: Layers,
+            values: activeDomainIds,
+            options: data.domainOptions.map((d) => ({ value: d.id, label: d.name })),
+            onChange: (domainIds) => patch({ domainIds }),
+          }),
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       {title}
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <Select
-          ariaLabel="Cycle"
-          value={data.selectedCycleId}
-          onChange={(cycleId) => {
-            const next = new URLSearchParams(searchParams);
-            next.set("cycle", cycleId);
-            for (const key of CYCLE_SCOPED_PARAMS) next.delete(key);
-            setSearchParams(next);
-          }}
-          options={data.cycles.map((c) => ({ value: c.id, label: `${c.name} · ${c.status}` }))}
-          buttonClassName={cn(filterPillClass(), "w-full sm:w-72")}
-        />
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name or email"
-          aria-label="Search applicants by name or email"
-          // Fixed width, not flex-1: a growing search field would slide the
-          // Filter pill (and its open panel) whenever the count text changes.
-          containerClassName="w-full sm:w-80"
-        />
-        <Popover
-          ariaLabel="Filter applications"
-          panelClassName={filterPanelClass()}
-          trigger={
-            <button
-              type="button"
-              className={customizeButtonClass(activeFilterCount > 0)}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
-              Filter
-              <FilterCountBadge count={activeFilterCount} />
-            </button>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <FilterSectionLabel>Filters</FilterSectionLabel>
-              {activeFilterCount > 0 && (
-                <FilterResetButton
-                  onClick={() =>
-                    patch({ domainIds: [], statuses: [], stage: null, engagement: [], eventIds: [] })
-                  }
-                />
-              )}
-            </div>
-            <FilterGroup label="Status">
-              {STATUSES.map((st) => (
-                <FilterPill
-                  key={st}
-                  selected={statuses.includes(st)}
-                  onClick={() => setStatuses((prev) => toggle(prev, st))}
-                >
-                  {st}
-                </FilterPill>
-              ))}
-            </FilterGroup>
-            {data.showPipeline && slices.length > 0 && (
-              <FilterGroup label="Stage">
-                {slices.map((s) => (
-                  <FilterPill
-                    key={s.status}
-                    selected={stage === s.status}
-                    onClick={() => setStage((prev) => (prev === s.status ? null : s.status))}
-                  >
-                    {s.label}
-                  </FilterPill>
-                ))}
-              </FilterGroup>
-            )}
-            <FilterGroup label="Engagement">
-              {engagementOptions.map((e) => (
-                <FilterPill
-                  key={e.key}
-                  selected={engagement.includes(e.key)}
-                  onClick={() => patch({ engagement: toggle(engagement, e.key) })}
-                >
-                  {e.label}
-                </FilterPill>
-              ))}
-            </FilterGroup>
-            {eventOptions.length > 0 && (
-              <FilterGroup label="Attended event">
-                {eventOptions.map((e) => (
-                  <FilterPill
-                    key={e.id}
-                    selected={eventIds.includes(e.id)}
-                    onClick={() => patch({ eventIds: toggle(eventIds, e.id) })}
-                  >
-                    {e.title} · {formatDateShort(e.startsAt)}
-                  </FilterPill>
-                ))}
-              </FilterGroup>
-            )}
-            {showDomainFilter && (
-              <FilterGroup label="Domain">
-                {data.domainOptions.map((d) => (
-                  <FilterPill
-                    key={d.id}
-                    selected={domainIds.includes(d.id)}
-                    onClick={() => setDomainIds((prev) => toggle(prev, d.id))}
-                  >
-                    {d.name}
-                  </FilterPill>
-                ))}
-              </FilterGroup>
-            )}
-          </div>
-        </Popover>
-        <span className="ml-auto text-base text-os-grey tabular-nums">
-          {filteredRows.length}{" "}
-          {filteredRows.length === 1 ? "application" : "applications"}
-          {filteredRows.length !== rows.length ? ` of ${rows.length}` : ""}
-          {" · "}
-          {filteredApplicants}{" "}
-          {filteredApplicants === 1 ? "applicant" : "applicants"}
-          {filteredApplicants !== totalApplicants ? ` of ${totalApplicants}` : ""}
-        </span>
-      </div>
+      <FilterBar
+        lead={
+          <CyclePicker
+            cycles={data.cycles.map((c) => ({ id: c.id, name: c.name, hint: STATUS_LABELS[c.status as keyof typeof STATUS_LABELS] ?? c.status }))}
+            selected={data.selectedCycleId}
+            clearOnChange={CYCLE_SCOPED_PARAMS}
+          />
+        }
+        search={{
+          value: query,
+          onChange: setQuery,
+          placeholder: "Search by name or email",
+          label: "Search applicants by name or email",
+        }}
+        columns={filterColumns}
+        onClearAll={() => patch({ domainIds: [], statuses: [], engagement: [], eventIds: [] })}
+        count={`${filterCountText(filteredRows.length, rows.length, ["application", "applications"])}, ${filterCountText(filteredApplicants, totalApplicants, ["applicant", "applicants"])}`}
+      />
 
-      {data.showPipeline && rows.length > 0 && (
-        <section className={cn(panel, "p-6 flex flex-col gap-2")}>
+      {data.showPipeline && pieRows.length > 0 && (
+        <section className={cn(panel, "p-6 flex flex-col gap-2")} aria-label="Applications by status">
           <Toggle
             className="self-end"
             label="Include in progress"
@@ -612,27 +543,27 @@ export default function ApplicationsDatabase() {
             onChange={(e) =>
               patch({
                 pieIncludesInProgress: e.target.checked,
-                stage: !e.target.checked && stage === "InProgress" ? null : stage,
+                ...(!e.target.checked &&
+                  statuses.includes("InProgress") && { statuses: statuses.filter((s) => s !== "InProgress") }),
               })
             }
           />
-          <StatusPie data={pieSlices} selectedStatus={stage} onSelect={setStage} />
+          {pieSlices.length > 0 ? (
+            <StatusPie data={pieSlices} selected={statuses} onPick={pickSlice} />
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">None of these are submitted yet.</p>
+          )}
         </section>
       )}
 
-      <div className={cn(panel, "overflow-hidden")}>
-        {filteredRows.length === 0 ? (
-          <div className="px-4 py-12 text-center text-sm text-os-grey">
-            {rows.length === 0 ? (
-              <>
-                No submissions for {data.selectedCycleName}
-                {data.isCore ? "" : " in your domains"}.
-              </>
-            ) : (
-              "No applicants match the current filters."
-            )}
-          </div>
-        ) : (
+      {rows.length === 0 ? (
+        <EmptyState art="application-stack" title={`No applications for ${data.selectedCycleName} yet`}>
+          {data.isCore ? "They show up here as people apply." : "Applications in your domains show up here as people apply."}
+        </EmptyState>
+      ) : filteredRows.length === 0 ? (
+        <NoResults title="No applications match" onClear={clearFilters} />
+      ) : (
+        <div className={cn(panel, "overflow-hidden")}>
           <ApplicationsTable
             rows={filteredRows}
             columns={columns}
@@ -640,8 +571,8 @@ export default function ApplicationsDatabase() {
             onSort={setSort}
             resetKey={JSON.stringify([selectedCycleId, filters, query, activeSort])}
           />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

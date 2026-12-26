@@ -100,10 +100,8 @@ function timeToMinutes(t: string): number {
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
-const fieldClass =
-  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
 const labelClass =
-  "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  "block text-xs font-semibold text-muted-foreground mb-2";
 
 // A form line with a leading glyph in the gutter, mirroring CreateEventModal's
 // guest row so the edit and create surfaces read the same.
@@ -116,7 +114,7 @@ function FieldRow({
 }) {
   return (
     <div className="flex gap-4">
-      <Icon className="mt-2.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+      <Icon className="mt-2.5 size-icon-lg shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -439,7 +437,7 @@ export function EditMeetingModal({
       open
       onClose={onClose}
       labelledBy="edit-meeting-title"
-      containerClassName={modalCardClass(ctx && hasGuests ? "max-w-[80rem]" : "max-w-lg")}
+      containerClassName={modalCardClass(ctx && hasGuests ? "week" : "medium")}
       disableEscape={saving}
     >
       <ModalHeader titleId="edit-meeting-title" title="Edit event" onClose={onClose} />
@@ -448,11 +446,11 @@ export function EditMeetingModal({
         <p className="text-sm text-destructive">{loadError}</p>
       ) : !ctx ? (
         <div role="status" aria-label="Loading meeting" className="flex animate-pulse flex-col gap-5">
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-10 w-2/3 rounded-[10px] bg-muted/40" />
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-20 rounded-[10px] bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-10 w-2/3 rounded-lg bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-20 rounded-lg bg-muted/40" />
         </div>
       ) : ctx.meeting.editLockedReason ? (
         <p className="text-sm text-muted-foreground">{ctx.meeting.editLockedReason}</p>
@@ -527,7 +525,7 @@ export function EditMeetingModal({
           <div>
             <label className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <Clock className="h-3 w-3" /> When
+                <Clock className="size-icon-sm" /> When
               </span>
             </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -538,26 +536,28 @@ export function EditMeetingModal({
                 ariaLabel="Date"
                 className="min-w-[130px]"
               />
-              <TimeField
-                value={startTime}
-                onChange={(v) => setStartTime(v)}
-                ariaLabel="Start time"
-                className="w-[110px]"
-              />
-              <span className="text-xs text-muted-foreground">–</span>
-              <TimeField
-                value={endTime}
-                onChange={(v) => setEndTime(v)}
-                ariaLabel="End time"
-                className="w-[110px]"
-              />
+              <span className="flex items-center gap-2">
+                <TimeField
+                  value={startTime}
+                  onChange={(v) => setStartTime(v)}
+                  ariaLabel="Start time"
+                  className="w-[110px]"
+                />
+                <span className="text-xs text-muted-foreground">–</span>
+                <TimeField
+                  value={endTime}
+                  onChange={(v) => setEndTime(v)}
+                  ariaLabel="End time"
+                  className="w-[110px]"
+                />
+              </span>
             </div>
             {!timeValid && (
               <p className="mt-1 text-xs text-destructive">End must be after start.</p>
             )}
             {recurrenceRule && (
               <p className="mt-1.5 text-xs text-muted-foreground">
-                This event repeats — changes apply to the whole series.
+                This event repeats. Changes apply to the whole series.
               </p>
             )}
             {rescheduled && ctx.notes && (
@@ -569,7 +569,7 @@ export function EditMeetingModal({
           <div>
             <label htmlFor="edit-mtg-location" className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3 w-3" /> Location
+                <MapPin className="size-icon-sm" /> Location
               </span>
             </label>
             <RoomLocationField
@@ -590,7 +590,7 @@ export function EditMeetingModal({
           <div>
             <label htmlFor="edit-mtg-description" className={labelClass}>
               <span className="inline-flex items-center gap-1">
-                <AlignLeft className="h-3 w-3" /> Description
+                <AlignLeft className="size-icon-sm" /> Description
               </span>
             </label>
             <TextArea
@@ -605,7 +605,6 @@ export function EditMeetingModal({
           <MeetingNoteFields
             note={note}
             surface="edit"
-            fieldClass={fieldClass}
             labelClass={labelClass}
             meetingTitle={title}
             meetingId={meetingId}
@@ -626,12 +625,12 @@ export function EditMeetingModal({
 
       {ctx && !loadError && !ctx.meeting.editLockedReason && (
         <ModalFooter onCancel={onClose} cancelLabel="Cancel">
-          <Button variant="primary" size="md"
+          <Button pending={saving} variant="primary"
             type="button"
             onClick={save}
             disabled={!canSave}
           >
-            {saving ? "Saving…" : "Save changes"}
+            Save changes
           </Button>
         </ModalFooter>
       )}

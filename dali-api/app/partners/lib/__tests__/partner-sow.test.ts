@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { sowStatus, sowMetaLine, SOW_APPROVE_DIALOG } from "../partner-sow";
+
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
 
 const none = { approvedAt: null, approvedByName: null, editedSinceApproval: false };
 const approved = { approvedAt: "2026-11-05T15:00:00Z", approvedByName: "Pat Example", editedSinceApproval: false };
@@ -9,13 +11,13 @@ describe("sowStatus", () => {
     expect(sowStatus("Draft", none)).toBeNull();
   });
   it("asks for approval when shared", () => {
-    expect(sowStatus("Shared", none)).toMatchObject({ pill: { label: "Ready for review" }, approveLabel: "Approve" });
+    expect(sowStatus("Shared", none)).toMatchObject({ pill: { label: "In review" }, approveLabel: "Approve" });
   });
   it("shows an approved note and no button once approved", () => {
     expect(sowStatus("Accepted", approved)).toEqual({
-      pill: { label: "Approved", tone: "success" },
+      pill: { label: "Approved", tone: "done" },
       approveLabel: null,
-      approvedNote: "Approved by Pat Example on Nov 5, 2026",
+      approvedNote: "Approved by Pat Example on Nov 5",
     });
   });
   it("offers Approve changes after edits", () => {
@@ -25,13 +27,17 @@ describe("sowStatus", () => {
     });
   });
   it("drops the name when the approver is unknown", () => {
-    expect(sowStatus("Accepted", { ...approved, approvedByName: null })?.approvedNote).toBe("Approved on Nov 5, 2026");
+    expect(sowStatus("Accepted", { ...approved, approvedByName: null })?.approvedNote).toBe("Approved on Nov 5");
   });
 });
 
 describe("sowMetaLine", () => {
-  it("falls back to the state when the share event is unknown", () => {
-    expect(sowMetaLine("Shared", none, null)).toBe("Ready for review");
+  it("says who shared it and when, or nothing when that is unknown", () => {
+    expect(sowMetaLine("Shared", none, null)).toBeNull();
+    expect(sowMetaLine("Shared", none, { sharedAt: "2026-11-05T17:00:00Z", sharedByName: "Mira Chen" })).toBe("Shared Nov 5 by Mira Chen");
+  });
+  it("leaves the status out, since the tag says it", () => {
+    expect(sowMetaLine("Accepted", { ...approved, editedSinceApproval: true }, null)).toBe(sowStatus("Accepted", approved)!.approvedNote);
   });
   it("is null for a draft", () => {
     expect(sowMetaLine("Draft", none, null)).toBeNull();

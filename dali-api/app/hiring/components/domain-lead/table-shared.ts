@@ -1,9 +1,9 @@
 import type { DomainLeadData } from "~/hiring/lib/domain-lead-dashboard.server";
 
 
-export const OS_TABLE_HEAD = "text-os-grey text-xs";
+export const OS_TABLE_HEAD = "text-muted-foreground text-xs";
 
-export const OS_TABLE_ROW = "border-t border-os-container hover:bg-os-card-hover transition-colors";
+export const OS_TABLE_ROW = "border-t border-border hover:bg-os-card-hover transition-colors";
 
 export type DomainLeadEntry = DomainLeadData["domainData"][number];
 export type DomainApp = DomainLeadEntry["apps"][number];

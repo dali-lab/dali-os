@@ -5,7 +5,6 @@ import { boardPolicy } from "~/projects/lib/board-policy";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { ChevronsLeft, ChevronsRight, Plus } from "lucide-react";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
-import { BOARD_TITLE_CLASS, boardTitleStyle } from "~/components/board/status-accent";
 import { Tooltip } from "~/components/ui/floating";
 import { usePersistedState } from "~/hooks/usePersistedState";
 import { cn } from "~/lib/cn";
@@ -21,7 +20,8 @@ import { setMilestoneCheck } from "../timeline/actions";
 import { WrapUpBanner } from "../board/WrapUpBanner";
 import { CheckInBanner } from "../board/CheckInBanner";
 import { useAttention } from "../attention";
-import { BoardTaskCard, statusAccentFor } from "../board/BoardTaskCard";
+import { TASK_STATUS_MEANING } from "../PropertyChip";
+import { BoardTaskCard } from "../board/BoardTaskCard";
 import { useBoardActions } from "../board/useBoardActions";
 import {
   RAIL_KEY,
@@ -42,7 +42,6 @@ type Item = { key: string; task: ProgressTask; groupKey: string };
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 
-const SHELL = "flex-shrink-0 border border-transparent rounded-os-item bg-os-card flex flex-col";
 const LIST =
   "flex flex-col gap-1.5 p-2 pt-1 md:min-h-[240px] md:max-h-[calc(100vh-18rem)] md:overflow-y-auto";
 const GROUP_SHELL = "w-full md:min-w-[9.5rem] md:flex-1 md:basis-0";
@@ -171,40 +170,37 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
       ? {
           id: RAIL_KEY,
           title: "Backlog",
-          className: cn(SHELL, "w-full md:w-64"),
+          meaning: "unset",
+          className: "w-full md:w-64",
           cards: toItems(railTasks, RAIL_KEY),
           count: railCount,
           headerExtra: (
-            <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-              <span>{railCount}</span>
               <Tooltip content="Collapse backlog">
                 <button
                   type="button"
                   aria-label="Collapse backlog"
                   onClick={() => setRailOpen(false)}
-                  className="rounded p-0.5 hover:bg-os-container touch:p-[12px]"
+                  className="rounded-md p-0.5 text-muted-foreground hover:bg-muted touch:p-[12px]"
                 >
-                  <ChevronsLeft className="h-4 w-4" aria-hidden />
+                  <ChevronsLeft className="size-icon" aria-hidden />
                 </button>
               </Tooltip>
-            </div>
           ),
           listClassName: LIST,
         }
       : {
           id: RAIL_KEY,
-          title: null,
-          className: cn(SHELL, "w-full md:w-11"),
-          headerClassName: "hidden items-center justify-center px-1 py-2 md:flex",
+          collapsed: true,
+          className: "w-full md:w-11",
           headerExtra: (
             <Tooltip content="Expand backlog">
               <button
                 type="button"
                 aria-label="Expand backlog"
                 onClick={() => setRailOpen(true)}
-                className="rounded p-0.5 text-muted-foreground hover:bg-os-container"
+                className="rounded-md p-0.5 text-muted-foreground hover:bg-muted"
               >
-                <ChevronsRight className="h-4 w-4" aria-hidden />
+                <ChevronsRight className="size-icon" aria-hidden />
               </button>
             </Tooltip>
           ),
@@ -226,34 +222,28 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   );
 
   for (const group of groups) {
-    const accent = group.status ? statusAccentFor(group.status) : null;
     const addable = canEdit && group.status !== "Cancelled" && !group.archived;
     columns.push({
       id: group.key,
-      title: (
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span
-            className={cn("truncate text-sm font-bold text-foreground", accent && BOARD_TITLE_CLASS)}
-            style={accent ? { ...boardTitleStyle(accent), color: undefined } : undefined}
-          >
-            {group.label}
-          </span>
-          {group.archived && <ArchivedTag />}
-          <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{group.cards.length}</span>
+      title: group.archived ? (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{group.label}</span>
+          <ArchivedTag />
         </span>
+      ) : (
+        group.label
       ),
-      className: cn(SHELL, GROUP_SHELL),
-      headerClassName: "flex items-center gap-2 px-3 pt-2.5 pb-1.5",
-      headerExtra: false,
+      meaning: group.status ? TASK_STATUS_MEANING[group.status] : undefined,
+      className: GROUP_SHELL,
       cards: toItems(group.cards, group.key),
       listClassName: LIST,
       listFooter: addable ? (
         <button
           type="button"
           onClick={() => newTask.open(seedFor(group))}
-          className="flex w-full items-center gap-1.5 rounded-os-item px-2 py-1.5 text-xs text-os-grey hover:bg-os-container/40 hover:text-foreground touch:min-h-[40px] touch:text-sm"
+          className="flex w-full items-center gap-1.5 rounded-os-item px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground touch:min-h-[40px] touch:text-sm"
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           Add task
         </button>
       ) : null,

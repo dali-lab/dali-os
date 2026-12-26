@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { buttonClasses } from "~/components/ui/Button";
+import { useState } from "react";
 import { Form, Link } from "react-router";
-import { Select } from "~/components/ui/floating";
-import { Z } from "~/components/ui/z";
+import { Menu, Select } from "~/components/ui/floating";
 import {
   CalendarX,
   ChevronRight,
@@ -14,12 +14,11 @@ import {
 import { useOsChrome } from "~/components/os-chrome";
 import { OS_DETAIL_CARD } from "~/components/os-page";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { Tooltip } from "~/components/ui/floating";
 import { formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { Avatar } from "~/components/ui/Avatar";
-import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import { type LoaderData } from "~/projects/components/detail/types";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Per-contact "⋯" menu in the os Partners view: email the person, or (Core)
 // jump to their organization in the CRM.
@@ -34,61 +33,29 @@ function PartnerContactMenu({
   orgId: string;
   canManage: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const itemClass =
-    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-os-container";
+  if (!email && !canManage) return null;
   return (
-    <div ref={ref} className="relative flex-shrink-0">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Actions for ${name}`}
-        onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center justify-center rounded-md p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className={`absolute right-0 top-[calc(100%+6px)] ${Z.top} min-w-[184px] rounded-xl border border-os-container bg-os-card p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]`}
-        >
-          {email && (
-            <a role="menuitem" href={`mailto:${email}`} className={itemClass} onClick={() => setOpen(false)}>
-              <Mail className="h-4 w-4 text-os-grey" /> Email
-            </a>
-          )}
-          {canManage && (
-            <Link role="menuitem" to={`/core/partners/orgs/${orgId}`} className={itemClass} onClick={() => setOpen(false)}>
-              <ExternalLink className="h-4 w-4 text-os-grey" /> View organization
-            </Link>
-          )}
-          {!email && !canManage && (
-            <span className="block px-2.5 py-2 text-sm text-os-muted">No actions</span>
-          )}
-        </div>
+    <Menu
+      align="right"
+      ariaLabel={`Actions for ${name}`}
+      trigger={
+        <IconButton label={`Actions for ${name}`} icon={MoreHorizontal} size="md" />
+      }
+    >
+      {email && (
+        <Menu.Item icon={<Mail aria-hidden />} onSelect={() => window.location.assign(`mailto:${email}`)}>
+          Email
+        </Menu.Item>
       )}
-    </div>
+      {canManage && (
+        <Menu.LinkItem to={`/core/partners/orgs/${orgId}`} icon={<ExternalLink aria-hidden />}>
+          View organization
+        </Menu.LinkItem>
+      )}
+    </Menu>
   );
 }
+
 // The os Partners view: the people (contacts across the linked orgs) up front,
 // with org lifecycle management (end / unlink) folded behind a Core-only
 // "Organizations" disclosure so the capability isn't lost.
@@ -116,15 +83,15 @@ function PartnersContactsOs({
     // list gets its ground.
     <div className={OS_DETAIL_CARD}>
       {contacts.length === 0 ? (
-        <p className="py-4 text-sm text-os-muted italic">No partner contacts yet.</p>
+        <p className="py-4 text-sm text-muted-foreground">No partner contacts yet.</p>
       ) : (
-        <div className="flex flex-col divide-y divide-os-container">
+        <div className="flex flex-col divide-y divide-border">
           {contacts.map((c) => (
             <div key={c.id} className="flex items-center gap-3 py-2.5">
               <Avatar name={c.name} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-foreground">{c.name}</div>
-                <div className="truncate text-xs text-os-grey">
+                <div className="truncate text-xs text-muted-foreground">
                   {c.displayRole ?? "Partner contact"}
                 </div>
               </div>
@@ -140,22 +107,22 @@ function PartnersContactsOs({
       )}
 
       {canManage && partners.length > 0 && (
-        <div className="border-t border-os-container pt-1 pb-1">
+        <div className="border-t border-border pt-1 pb-1">
           <button
             type="button"
             onClick={() => setShowOrgs((v) => !v)}
             aria-expanded={showOrgs}
-            className="flex w-full items-center gap-1.5 py-1.5 text-xs font-medium text-os-grey transition-colors hover:text-foreground touch:min-h-[40px]"
+            className="flex w-full items-center gap-1.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground touch:min-h-[40px]"
           >
             {showOrgs ? (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="size-icon-sm" />
             ) : (
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="size-icon-sm" />
             )}
             Organizations ({partners.length})
           </button>
           {showOrgs && (
-            <div className="flex flex-col divide-y divide-os-container">
+            <div className="flex flex-col divide-y divide-border">
               {partners.map((p) => (
                 <div key={p.id} className="flex items-center gap-2 py-2">
                   <Link
@@ -165,7 +132,7 @@ function PartnersContactsOs({
                     {p.org.name}
                   </Link>
                   {p.endedAt ? (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded border border-border bg-muted/50 text-muted-foreground">
+                    <span className="text-xs px-1.5 py-0.5 rounded-md border border-border bg-muted/50 text-muted-foreground">
                       Ended {formatDateShort(p.endedAt, tz)}
                     </span>
                   ) : p.startedAt ? (
@@ -179,22 +146,19 @@ function PartnersContactsOs({
                       onSubmit={confirmSubmit({
                         title: `End the partnership with ${p.org.name}?`,
                         description:
-                          "The record and its dates are kept — this only marks the partnership as ended today.",
-                        confirmLabel: "End partnership",
+                          "The record and its dates are kept. This only marks the partnership as ended today.",
+                        confirmLabel: "End",
                         tone: "destructive",
                       })}
                     >
                       <input type="hidden" name="intent" value="partner-end" />
                       <input type="hidden" name="projectPartnerId" value={p.id} />
-                      <Tooltip content="End partnership (keeps the record)">
-                        <button
-                          type="submit"
-                          aria-label="End partnership"
-                          className="inline-flex items-center justify-center p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40 flex-shrink-0"
-                        >
-                          <CalendarX className="w-3.5 h-3.5" />
-                        </button>
-                      </Tooltip>
+                      <IconButton
+                        label="End partnership"
+                        tooltip="End partnership (keeps the record)"
+                        icon={CalendarX}
+                        type="submit"
+                      />
                     </Form>
                   )}
                   <Form
@@ -202,22 +166,20 @@ function PartnersContactsOs({
                     onSubmit={confirmSubmit({
                       title: `Unlink ${p.org.name}?`,
                       description:
-                        'This erases the partnership record entirely — use "End partnership" instead to keep the history.',
+                        'This erases the partnership record entirely. To keep the history, use "End partnership" instead.',
                       confirmLabel: "Unlink",
                       tone: "destructive",
                     })}
                   >
                     <input type="hidden" name="intent" value="partner-unlink" />
                     <input type="hidden" name="projectPartnerId" value={p.id} />
-                    <Tooltip content="Unlink organization (erases the record)">
-                      <button
-                        type="submit"
-                        aria-label="Unlink organization"
-                        className="inline-flex items-center justify-center p-1.5 rounded-md text-destructive hover:bg-destructive/10 flex-shrink-0"
-                      >
-                        <Unlink className="w-3.5 h-3.5" />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      label="Unlink organization"
+                      tooltip="Unlink organization (erases the record)"
+                      icon={Unlink}
+                      tone="destructive"
+                      type="submit"
+                    />
                   </Form>
                 </div>
               ))}
@@ -252,7 +214,7 @@ export function PartnersSection({
           <button
             type="button"
             onClick={() => setLinking((v) => !v)}
-            className="text-xs font-medium text-os-accent hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center"
+            className="text-xs font-medium text-os-accent-ink hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center"
           >
             + Link organization
           </button>
@@ -270,11 +232,11 @@ export function PartnersSection({
               { value: "", label: "Select an organization…" },
               ...linkablePartnerOrgs.map((o) => ({ value: o.id, label: o.name })),
             ]}
-            buttonClassName="h-9 flex-1 min-w-[220px] rounded-lg border border-border bg-background px-3 text-sm inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+            buttonClassName="flex-1 min-w-[220px]"
           />
           <button
             type="submit"
-            className="h-9 rounded-lg bg-os-accent text-os-on-accent text-sm font-medium px-4 hover:opacity-90 transition"
+            className={buttonClasses("primary")}
           >
             Link
           </button>

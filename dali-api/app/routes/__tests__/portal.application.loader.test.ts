@@ -25,6 +25,7 @@ beforeEach(() => {
   (prisma as unknown as Record<string, unknown>).application = {
     findFirst: vi.fn().mockResolvedValue({
       applicationCycleId: "c1",
+      applicationCycle: { name: "Winter 2027" },
       answers: { project: "p1" },
       statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-12-01") }],
       applicationFormVersion: { questions: [refQ] },
@@ -46,6 +47,18 @@ describe("portal.application loader", () => {
   });
 });
 
+describe("portal.application reopen availability", () => {
+  it.each([
+    [true, { id: "c1", currentStatus: "Open", applicants: "Students" }],
+    [false, { id: "c1", currentStatus: "UnderReview", applicants: "Students" }],
+    [false, null],
+  ])("is %s for cycle %j", async (expected, cycle) => {
+    vi.mocked(getActiveCycleById).mockResolvedValue(cycle as never);
+    const data = (await loader({ request: new Request("http://localhost/portal/application") } as never)) as { canReopen: boolean };
+    expect(data.canReopen).toBe(expected);
+  });
+});
+
 describe("portal.application withdraw availability", () => {
   const da = (over: Record<string, unknown>) => ({
     id: "da",
@@ -60,6 +73,7 @@ describe("portal.application withdraw availability", () => {
     vi.mocked(getActiveCycleById).mockResolvedValue({ id: "c1" } as never);
     (prisma as any).application.findFirst.mockResolvedValue({
       applicationCycleId: "c1",
+      applicationCycle: { name: "Winter 2027" },
       answers: {},
       statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-12-01") }],
       applicationFormVersion: { questions: [] },

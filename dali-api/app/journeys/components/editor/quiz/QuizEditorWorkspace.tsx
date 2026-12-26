@@ -44,7 +44,7 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
     <div className="flex h-full flex-col md:flex-row">
       <aside
         aria-label="Quiz outline"
-        className="flex max-h-72 shrink-0 flex-col border-b border-os-container md:max-h-none md:w-80 md:border-b-0 md:border-r"
+        className="flex max-h-72 shrink-0 flex-col border-b border-border md:max-h-none md:w-80 md:border-b-0 md:border-r"
       >
         <div className="shrink-0 px-2 pt-3">
           <button
@@ -53,15 +53,15 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
             aria-current={selected === SETTINGS ? "true" : undefined}
             className={cn(
               "flex w-full items-center gap-3 rounded-os-item px-3 py-2.5 text-left text-sm transition-colors",
-              selected === SETTINGS ? "bg-os-card text-foreground" : "text-foreground/85 hover:bg-os-hover",
+              selected === SETTINGS ? "bg-card text-foreground" : "text-foreground/85 hover:bg-os-hover",
             )}
           >
-            <Settings className="h-4 w-4 shrink-0 text-os-muted" aria-hidden />
+            <Settings className="size-icon shrink-0 text-os-muted" aria-hidden />
             Quiz settings
             <span className="ml-auto text-xs tabular-nums text-os-muted">Pass {quiz.passingScore}%</span>
           </button>
         </div>
-        <h3 className="shrink-0 px-5 pb-2 pt-5 text-xs font-medium text-os-grey">
+        <h3 className="shrink-0 px-5 pb-2 pt-5 text-xs font-medium text-muted-foreground">
           Questions <span className="tabular-nums text-os-muted">{quiz.questions.length}</span>
         </h3>
         <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
@@ -79,13 +79,13 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
           ))}
           {quiz.questions.length === 0 && <li className="px-3 py-2 text-sm text-os-muted">No questions yet.</li>}
         </ol>
-        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-os-container p-3">
-          <button type="button" onClick={() => addQuestion("multiple-choice")} className={buttonClasses("secondary", "sm", "px-2")}>
-            <CircleDot className="h-3.5 w-3.5" aria-hidden />
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-border p-3">
+          <button type="button" onClick={() => addQuestion("multiple-choice")} className={buttonClasses("secondary", "md")}>
+            <CircleDot className="size-icon-sm" aria-hidden />
             Multiple choice
           </button>
-          <button type="button" onClick={() => addQuestion("short-answer")} className={buttonClasses("secondary", "sm", "px-2")}>
-            <PenLine className="h-3.5 w-3.5" aria-hidden />
+          <button type="button" onClick={() => addQuestion("short-answer")} className={buttonClasses("secondary", "md")}>
+            <PenLine className="size-icon-sm" aria-hidden />
             Short answer
           </button>
         </div>
@@ -127,7 +127,7 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
                     }}
                     className="w-24 tabular-nums"
                   />
-                  <span className="text-sm text-os-grey">% of questions correct</span>
+                  <span className="text-sm text-muted-foreground">% of questions correct</span>
                 </span>
                 <span className="text-xs text-os-muted">
                   Learners must pass to finish the module. They can retry as often as they like, and correct answers carry over.

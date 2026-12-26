@@ -26,6 +26,6 @@ test('feature requests, mentions and Slack-style reactions', async ({ page, stag
   await expect(page.getByText('@priyaraman')).toBeVisible();
   await comment.press('Enter');
   await comment.press('Enter');
-  await expect(page.locator('span.text-os-accent', { hasText: '@priyaraman' })).toBeVisible();
+  await expect(page.locator('span.text-os-accent-ink', { hasText: '@priyaraman' })).toBeVisible();
   await page.waitForTimeout(800);
 });

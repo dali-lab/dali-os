@@ -2,9 +2,10 @@
 // editor in the Statement of work tab. Posts intent "sow-state" {to} to the
 // application detail route's action (handleSowIntent in partner-finance.server.ts).
 
+import type { StatusWord } from "~/lib/status-meaning";
 import { useState } from "react";
 import { Button } from "~/components/ui/Button";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 
 export type PartnerSowState = "Draft" | "Shared" | "Accepted";
@@ -15,11 +16,7 @@ const STATE_HINT: Record<PartnerSowState, string> = {
   Accepted: "The partner accepted it.",
 };
 
-const STATE_TONE: Record<PartnerSowState, PillTone> = {
-  Draft: "neutral",
-  Shared: "accent",
-  Accepted: "success",
-};
+const STATE_WORD = { Draft: "Draft", Shared: "In review", Accepted: "Accepted" } as const satisfies Record<PartnerSowState, StatusWord>;
 
 export function SowStatePanel({
   applicationId,
@@ -51,17 +48,17 @@ export function SowStatePanel({
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <Pill dot={STATE_TONE[sowState]}>{sowState}</Pill>
-          <p className="text-sm text-os-grey">{STATE_HINT[sowState]}</p>
+          <StatusTag word={STATE_WORD[sowState]} />
+          <p className="text-sm text-muted-foreground">{STATE_HINT[sowState]}</p>
         </div>
         {canEdit && sowState === "Draft" && (
-          <Button variant="primary" size="sm" onClick={() => void move("Shared")} disabled={moving}>
-            {moving ? "Sharing…" : "Share with partner"}
+          <Button variant="primary" onClick={() => void move("Shared")} pending={moving}>
+            Share with partner
           </Button>
         )}
         {canEdit && sowState === "Shared" && (
-          <Button variant="secondary" size="sm" onClick={() => void move("Accepted")} disabled={moving}>
-            {moving ? "Saving…" : "Mark accepted"}
+          <Button variant="secondary" onClick={() => void move("Accepted")} pending={moving}>
+            Mark accepted
           </Button>
         )}
       </div>

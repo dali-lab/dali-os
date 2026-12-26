@@ -33,6 +33,8 @@ import {
 } from "~/core/lib/listserv.server";
 import type { ListservDraft } from "~/core/lib/listserv";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const draft = (over: Partial<ListservDraft> = {}): ListservDraft => ({
   subject: " Open house ",
   content: [{ id: "b1", type: "text", text: "Come by" }],

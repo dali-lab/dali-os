@@ -2,8 +2,8 @@ import { Pill } from "~/components/ui/Pill";
 import type { ModuleStatus } from "~/journeys/lib/types";
 
 const STATUS = {
-  completed: { label: "Completed", dot: "success" },
-  locked: { label: "Locked", dot: "neutral" },
+  completed: { label: "Done", dot: "done" },
+  locked: { label: "Locked", dot: "unset" },
 } as const;
 
 /** Ready-to-start is the default state, so it gets no pill. */

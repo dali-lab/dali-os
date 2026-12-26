@@ -73,6 +73,34 @@ describe("WeekGrid drag-to-create", () => {
   });
 });
 
+describe("WeekGrid on a phone", () => {
+  const scroller = (props: object) => {
+    const view = renderDom(createElement(WeekGrid, { days, eventsByDay: {}, fillAndScroll: true, ...props }));
+    return { view, el: view.container.querySelector<HTMLElement>("[data-week-grid] .isolate.select-none")! };
+  };
+
+  it("opens the day view at 6 AM in its own scroller, so earlier hours are a scroll away", () => {
+    const { el } = scroller({ fitWidth: true });
+    expect(el.scrollTop).toBe(HOUR_PX * 6);
+    expect(el.className).toContain("max-md:overflow-y-auto");
+  });
+
+  it("still opens there when the page only finds out it is a phone after loading, and stays where it is scrolled", () => {
+    const { view, el } = scroller({ fitWidth: false });
+    const phone = (dayNum: number) =>
+      createElement(WeekGrid, { days: [{ ...days[0]!, num: dayNum }], eventsByDay: {}, fillAndScroll: true, fitWidth: true });
+    view.rerender(phone(7));
+    expect(el.scrollTop).toBe(HOUR_PX * 6);
+    el.scrollTop = HOUR_PX * 2;
+    view.rerender(phone(8));
+    expect(el.scrollTop).toBe(HOUR_PX * 2);
+  });
+
+  it("leaves the week view's scrolling alone", () => {
+    expect(scroller({ fitWidth: false }).el.className).not.toContain("max-md:overflow-y-auto");
+  });
+});
+
 describe("useRefreshOnFocus", () => {
   function mount() {
     const refresh = vi.fn();
@@ -122,7 +150,7 @@ describe("WeekGrid selection", () => {
 
   it("draws a new selection with the accent border and accent handles", () => {
     const view = renderDom(createElement(WeekGrid, { days, eventsByDay: {}, selection: sel, onSelectionResize: vi.fn() }));
-    expect(view.container.querySelector('[data-testid="grid-selection"]')!.className).toContain("border-os-accent");
+    expect(view.container.querySelector('[data-testid="grid-selection"]')!.className).toContain("border-os-accent-ink");
     for (const h of view.container.querySelectorAll<HTMLElement>('[data-testid="grid-selection-handle"]')) {
       expect(h.className).toContain("bg-os-accent");
     }
@@ -133,7 +161,7 @@ describe("WeekGrid selection", () => {
       createElement(WeekGrid, { days, eventsByDay: {}, selection: { ...sel, color: "#FFD461" }, onSelectionResize: vi.fn() }),
     );
     const box = view.container.querySelector('[data-testid="grid-selection"]')!;
-    expect(box.className).not.toContain("border-os-accent");
+    expect(box.className).not.toContain("border-os-accent-ink");
     expect(box.className).not.toContain("bg-os-accent");
     const handles = view.container.querySelectorAll<HTMLElement>('[data-testid="grid-selection-handle"]');
     expect(handles).toHaveLength(2);

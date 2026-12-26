@@ -7,11 +7,11 @@ import { galleryPostHref } from "./GalleryMasonry";
 export function GallerySimilarStrip({ strip }: { strip: SimilarStrip }) {
   const title = strip.kind === "album" ? `More from ${strip.title}` : "More from this set";
   return (
-    <section aria-label={title} className="flex flex-col gap-3 border-b border-os-container pb-6">
+    <section aria-label={title} className="flex flex-col gap-3 border-b border-border pb-6">
       <h2 className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-heading text-base font-semibold text-foreground">{title}</span>
+        <span className="text-base font-semibold text-foreground">{title}</span>
         {strip.kind === "album" && (
-          <span className="text-sm text-os-grey">
+          <span className="text-sm text-muted-foreground">
             {photoCount(strip.count)}
             {strip.date ? ` · ${albumDateLabel(strip.date)}` : ""}
           </span>
@@ -23,7 +23,7 @@ export function GallerySimilarStrip({ strip }: { strip: SimilarStrip }) {
             key={p.id}
             to={galleryPostHref(p.id)}
             aria-label={p.caption ?? `Photo by ${p.author.name}`}
-            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus md:h-[120px]"
+            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-[120px]"
             style={{ aspectRatio: `${p.width} / ${p.height}`, backgroundColor: p.color }}
           >
             <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -32,7 +32,7 @@ export function GallerySimilarStrip({ strip }: { strip: SimilarStrip }) {
         {strip.kind === "album" && (
           <Link
             to={galleryFeedHref({ album: strip.albumId })}
-            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus md:h-[120px] md:w-[148px]"
+            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-muted px-2 text-center text-sm font-semibold text-os-accent-ink hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-[120px] md:w-[148px]"
           >
             Open album
           </Link>

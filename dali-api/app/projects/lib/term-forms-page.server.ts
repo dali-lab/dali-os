@@ -1,9 +1,10 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { currentTerm } from "~/lib/roles";
 import { isSlot, listSelectableForms, type Slot } from "./form-slots";
 import { loadSlotBoard } from "./slot-board-page.server";
 import { enrichLevelUpRows } from "./level-up-board.server";
-import { loadTermFormPage, loadTermFormsOverview, isRosterSlot } from "./term-forms.server";
+import { loadTermFormPage, loadTermFormsForTerm, isRosterSlot } from "./term-forms.server";
 import { loadTermFormsNeedsCore } from "./term-forms-needs-core.server";
 import {
   loadBidIntentView,
@@ -21,14 +22,25 @@ export function slotFromParams(slot: string | undefined): Slot {
 export async function loadTermFormsOverviewPage(request: Request) {
   const access = await requireTermFormsAccess(request);
   if (access instanceof Response) return access;
-  const [rows, needsCore] = await Promise.all([loadTermFormsOverview(), loadTermFormsNeedsCore()]);
+  const [{ rows, terms, termId }, needsCore, current] = await Promise.all([
+    loadTermFormsForTerm(new URL(request.url).searchParams.get("term")),
+    loadTermFormsNeedsCore(),
+    currentTerm(request),
+  ]);
   const ordered = TERM_FORM_SLOT_ORDER.map((slot) => rows.find((r) => r.slot === slot)!);
   const reuse = Object.fromEntries(
     await Promise.all(
       ordered.filter((r) => !r.binding).map(async (r) => [r.slot, (await loadReuseSource(r.slot))?.termCode ?? null] as const),
     ),
   );
-  return { rows: ordered, needsCore, reuse, canManage: access.canManage };
+  return {
+    rows: ordered,
+    terms: terms.map((t) => ({ ...t, isCurrent: t.id === current?.id })),
+    termId,
+    needsCore,
+    reuse,
+    canManage: access.canManage,
+  };
 }
 
 export async function loadTermFormBoardPage(request: Request, slotParam: string | undefined) {
@@ -37,6 +49,11 @@ export async function loadTermFormBoardPage(request: Request, slotParam: string 
   if (access instanceof Response) return access;
 
   const url = new URL(request.url);
+  if (url.searchParams.get("settings") === "1") {
+    url.searchParams.delete("settings");
+    url.searchParams.set("view", "settings");
+    return redirect(`${url.pathname}?${url.searchParams}`);
+  }
   const termParam = url.searchParams.get("term");
   const page = await loadTermFormPage(slot, termParam);
   if (!page) {
@@ -82,19 +99,19 @@ export async function loadTermFormBoardPage(request: Request, slotParam: string 
           otherBidFormIds: bindingRec.otherBidFormIds,
         })
       : null;
-  const [missing, bidForms] = await Promise.all([
+  const [missing, forms] = await Promise.all([
     isRosterSlot(slot) && row.counts?.missingUserIds.length
       ? loadMissingPeople(row.counts.missingUserIds, bidIntent?.intents)
       : Promise.resolve([]),
-    bidIntent && access.canManage ? listSelectableForms() : Promise.resolve([]),
+    access.canManage ? listSelectableForms() : Promise.resolve([]),
   ]);
   return {
     ...base,
     board,
     formMeta: { lastRemindedAt: form?.lastRemindedAt?.toISOString() ?? null },
     missing,
-    bids: bidIntent ? { ...bidIntent.view, formOptions: bidForms.filter((f) => f.id !== bindingRec.formId) } : null,
+    bids: bidIntent ? { ...bidIntent.view, formOptions: forms.filter((f) => f.id !== bindingRec.formId) } : null,
     reuse: null,
-    forms: [],
+    forms,
   };
 }

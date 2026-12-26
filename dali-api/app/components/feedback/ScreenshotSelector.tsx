@@ -233,7 +233,7 @@ export function ScreenshotSelector({
                   />
                 ))}
               {ready && (
-                <span className="absolute left-0 top-full mt-1.5 whitespace-nowrap rounded bg-[var(--os-on-art-chip)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--os-on-art-ink)]">
+                <span className="absolute left-0 top-full mt-1.5 whitespace-nowrap rounded-md bg-[var(--os-on-art-chip)] px-1.5 py-0.5 font-mono text-xs text-[var(--os-on-art-ink)]">
                   {Math.round(selection.width)} × {Math.round(selection.height)}
                 </span>
               )}
@@ -251,7 +251,7 @@ export function ScreenshotSelector({
           dragging && "pointer-events-none opacity-0",
         )}
       >
-        <span className="text-sm text-os-grey">
+        <span className="text-sm text-muted-foreground">
           {ready ? "Drag to adjust" : "Drag to select an area"}
         </span>
         <Button variant="ghost" onClick={onCancel}>

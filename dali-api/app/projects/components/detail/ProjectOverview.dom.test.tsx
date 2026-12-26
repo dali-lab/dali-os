@@ -9,7 +9,6 @@ vi.mock("~/projects/components/ChartStringPanel", () => ({
   ChartStringPanel: () => <div data-testid="chart-panel" />,
 }));
 vi.mock("./DetailsSegments", () => ({
-  DetailsSegment: () => <div data-testid="details-segment" />,
   DetailsEditOs: () => <div data-testid="details-edit" />,
 }));
 vi.mock("./PartnersSection", () => ({ PartnersSection: () => <div data-testid="partners-section" /> }));
@@ -94,19 +93,22 @@ describe("ProjectOverview", () => {
     expect(chips).toEqual(["trails.dali.app", "#proj-trails", "trails-app"]);
   });
 
-  it("hides the links row when nothing is filled in for a viewer who cannot edit", () => {
+  it("says No links yet when nothing is filled in for a viewer who cannot edit", () => {
     const { container } = mount({
       project: { ...base.project, deploymentUrl: null, slackChannelName: null, repoUrls: [] },
     });
     expect(container.querySelector('ul[aria-label="Links"]')).toBeNull();
+    expect(text(container)).toContain("No links yet.");
   });
 
-  it("offers Add link and Edit only to editors", () => {
-    expect(button(mount().container, "Add link")).toBeUndefined();
-    expect(button(mount().container, "Edit")).toBeUndefined();
+  it("offers Add link and both Edit buttons only to editors", () => {
+    const edits = (c: HTMLElement) => [...c.querySelectorAll("button[aria-label^=Edit]")].map((b) => b.getAttribute("aria-label"));
+    const viewer = mount().container;
+    expect(button(viewer, "Add link")).toBeUndefined();
+    expect(edits(viewer)).toEqual([]);
     const { container } = mount({ canEdit: true });
     expect(button(container, "Add link")).toBeDefined();
-    expect(button(container, "Edit")).toBeDefined();
+    expect(edits(container)).toEqual(["Edit description", "Edit project details"]);
   });
 
   it("opens the link editor from Add link", () => {
@@ -114,6 +116,12 @@ describe("ProjectOverview", () => {
     click(button(container, "Add link")!);
     expect(document.querySelector('[data-testid="details-edit"]')).not.toBeNull();
     expect(document.querySelector('input[name="intent"][value="details"]')).not.toBeNull();
+  });
+
+  it("opens the same editor from Project details", () => {
+    const { container } = mount({ canEdit: true });
+    click(container.querySelector('[aria-label="Edit project details"]')!);
+    expect(document.querySelector('[data-testid="details-edit"]')).not.toBeNull();
   });
 
   it("posts the description edit with the description intent", () => {
@@ -125,7 +133,7 @@ describe("ProjectOverview", () => {
 
   it("lists the current term's team with its count and a Mentor badge", () => {
     const { container } = mount();
-    expect(text(container)).toContain("27W · 2 members");
+    expect(text(container)).toContain("2 members, 27W");
     expect(text(container)).toContain("Ada Lovelace");
     expect(text(container)).toContain("Mentor");
     expect(text(container)).not.toContain("Grace Old");
@@ -174,9 +182,9 @@ describe("ProjectOverview", () => {
         { id: "c0", termId: "t26f", termCode: "26F", normalized: "x", type: "GL", isCurrent: true },
       ],
     });
-    expect(text(container)).toContain("Payroll chart string · 27W");
+    expect(text(container)).toContain("Payroll chart string");
     expect(text(container)).toContain("20.330.161028.128512.3000");
-    expect(text(container)).toContain("GL · 1 earlier term");
+    expect(text(container)).toContain("GL, 27W, 1 earlier term");
     expect(container.querySelector('a[href="/admin/insights/audit-log?targetId=p1"]')).not.toBeNull();
     click(button(container, "Manage")!);
     expect(document.querySelector('[data-testid="chart-panel"]')).not.toBeNull();
@@ -233,17 +241,28 @@ describe("ProjectOverview", () => {
     expect(text(mount({ project, overview, canEditFinance: true }).container)).toContain("Decision due Jan 15");
   });
 
-  it("keeps project details and partner management one click away", () => {
-    const { container } = mount({ canManagePartners: true });
-    expect(container.querySelector('[data-testid="details-segment"]')).toBeNull();
-    click(button(container, "Project details")!);
-    expect(container.querySelector('[data-testid="details-segment"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="partners-section"]')).not.toBeNull();
+  it("shows every contact with a way to email them", () => {
+    const org = { ...partner.org, contacts: [...partner.org.contacts, { id: "c2", name: "Kay Mills", email: "kay@example.org", displayRole: "Lead" }] };
+    const { container } = mount({ project: { ...base.project, partners: [{ ...partner, org }] } });
+    expect(text(container)).toContain("Contact: Mary JacksonKay Mills, Lead");
+    expect(container.querySelector('a[href="mailto:kay@example.org"]')).not.toBeNull();
   });
 
-  it("omits partner management when nothing is linked and the viewer cannot link", () => {
-    const { container } = mount();
-    click(button(container, "Project details")!);
-    expect(container.querySelector('[data-testid="partners-section"]')).toBeNull();
+  it("lists the project's details, with a dash for what is missing, with the rest one click away", () => {
+    const { container } = mount({ project: { ...base.project, calendarEmail: null, githubTeamSlug: "atlas", teamGroupEmail: "atlas@example.org", termCount: 2 } });
+    expect(text(container)).toContain("Calendar email—");
+    expect(text(container)).toContain("GitHub teamatlas");
+    expect(text(container)).not.toContain("Terms required");
+    click(button(container, "Additional details")!);
+    expect(text(container)).toContain("Terms required2 terms");
+    expect(container.querySelector('a[href="mailto:atlas@example.org"]')).not.toBeNull();
+  });
+
+  it("lets Core manage partners, linked or not, and nobody else", () => {
+    expect(mount().container.querySelector('[aria-label="Manage partners"]')).toBeNull();
+    const { container } = mount({ canManagePartners: true });
+    expect(text(container)).toContain("No partner yet.");
+    click(container.querySelector('[aria-label="Manage partners"]')!);
+    expect(document.querySelector('[data-testid="partners-section"]')).not.toBeNull();
   });
 });

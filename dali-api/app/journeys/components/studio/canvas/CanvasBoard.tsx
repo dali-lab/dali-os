@@ -357,7 +357,7 @@ export function CanvasBoard({
               key={c}
               data-handle={c}
               aria-hidden
-              className="absolute rounded-sm border-2 border-navy-deep bg-brand-white"
+              className="absolute rounded-md border-2 border-navy-deep bg-brand-white"
               style={{
                 width: 10 / view.k,
                 height: 10 / view.k,
@@ -469,7 +469,7 @@ export function CanvasBoard({
 
       <div data-board-controls className={cn(PANEL, "absolute bottom-4 right-4 z-20 flex items-center gap-0.5 p-1")}>
         <IconButton label="Zoom out" icon={Minus} onClick={() => zoomBy(1 / 1.2)} tooltipSide="top" />
-        <span className="w-12 text-center text-xs tabular-nums text-os-grey">{Math.round(view.k * 100)}%</span>
+        <span className="w-12 text-center text-xs tabular-nums text-muted-foreground">{Math.round(view.k * 100)}%</span>
         <IconButton label="Zoom in" icon={Plus} onClick={() => zoomBy(1.2)} tooltipSide="top" />
         <IconButton label="Fit board to screen" icon={Maximize} onClick={() => fit()} tooltipSide="top" />
       </div>

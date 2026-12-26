@@ -10,18 +10,18 @@ const GROUPS: { mode: CheckMode; title: string; hint: string }[] = [
 ];
 
 function StateMark({ mode, state }: { mode: CheckMode; state: CriterionResult["state"] }) {
-  if (state === "pending") return <Clock className="mt-0.5 h-4 w-4 shrink-0 text-os-amber" aria-label="Waiting for review" />;
+  if (state === "pending") return <Clock className="mt-0.5 size-icon shrink-0 text-os-amber" aria-label="In review" />;
   return (
     <span
       className={cn(
         "mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full",
-        state === "pass" && "bg-os-green text-os-bg",
-        state === "fail" && (mode === "mentor" ? "bg-destructive text-os-bg" : "border-2 border-os-container"),
+        state === "pass" && "bg-os-green text-background",
+        state === "fail" && (mode === "mentor" ? "bg-destructive text-background" : "border-2 border-border"),
       )}
       aria-label={state === "pass" ? "Done" : "Not yet"}
     >
-      {state === "pass" && <Check className="h-3 w-3" strokeWidth={3} />}
-      {state === "fail" && mode === "mentor" && <X className="h-3 w-3" strokeWidth={3} />}
+      {state === "pass" && <Check className="size-icon-sm" strokeWidth={3} />}
+      {state === "fail" && mode === "mentor" && <X className="size-icon-sm" strokeWidth={3} />}
     </span>
   );
 }
@@ -43,7 +43,7 @@ export function StudioChecklist({
         if (rows.length === 0) return null;
         return (
           <section key={mode} aria-labelledby={`checks-${mode}`}>
-            <h3 id={`checks-${mode}`} className="text-xs font-medium text-os-grey">
+            <h3 id={`checks-${mode}`} className="text-xs font-medium text-muted-foreground">
               {title}
             </h3>
             <p className="mt-0.5 text-xs text-os-muted">{hint}</p>
@@ -72,7 +72,7 @@ export function StudioChecklist({
                     </>
                   )}
                   {detail && (
-                    <span className={cn("shrink-0 text-xs tabular-nums", state === "pass" ? "text-os-green" : "text-os-muted")}>{detail}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-os-muted">{detail}</span>
                   )}
                 </li>
               ))}

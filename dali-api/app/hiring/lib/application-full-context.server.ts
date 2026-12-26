@@ -3,6 +3,9 @@ import { hasCycleAccess } from "~/lib/roles";
 import { seesAllCycleDomains } from "./cycle-access.server";
 import { buildCriteriaLabelMap } from "./rubric-criteria";
 import { domainApplicationBlindLabel, blindUser } from "./anonymization.server";
+import { loadBlindView } from "./blind-review.server";
+import { maskProse } from "./blind-answers";
+import type { Question } from "~/types";
 import { isLeadsOnlyDecision } from "./application-timeline";
 
 export async function findApplicationForContext(domainApplicationId: string, opts: { latestInterviewOnly?: boolean } = {}) {
@@ -72,7 +75,7 @@ export async function applicationContextAccess(
   return assigned ? { ok: true, canSeeLeadsOnly: false } : { ok: false, reason: "domain" };
 }
 
-export async function buildApplicationContext(da: ContextApplication, canSeeLeadsOnly: boolean) {
+export async function buildApplicationContext(da: ContextApplication, canSeeLeadsOnly: boolean, origin = "") {
   const cycleId = da.application.applicationCycleId;
   const reviews = canSeeLeadsOnly ? da.reviews : da.reviews.filter((r) => r.submittedAt != null);
   const decisions = canSeeLeadsOnly ? da.decisions : da.decisions.filter((d) => !isLeadsOnlyDecision(d));
@@ -128,23 +131,38 @@ export async function buildApplicationContext(da: ContextApplication, canSeeLead
   const blindLabel = await domainApplicationBlindLabel({ cycleId, domainApplicationId: da.id });
   const applicant = blindLabel ? blindUser(da.application.user, blindLabel) : da.application.user;
 
+  const challengeQuestions = (da.challengeFormVersion?.questions ?? []) as unknown as Question[];
+  const generalQuestions = (da.application.applicationFormVersion?.questions ?? []) as unknown as Question[];
+  const blind =
+    blindLabel && !canSeeLeadsOnly
+      ? await loadBlindView({ applicantUserId: da.application.userId, applicationId: da.application.id, origin })
+      : null;
+  const challenge = blind
+    ? blind.answers({ domainApplicationId: da.id }, challengeQuestions, da.answers)
+    : { questions: challengeQuestions, answers: da.answers };
+  const general = blind
+    ? blind.answers("general", generalQuestions, da.application.answers)
+    : { questions: generalQuestions, answers: da.application.answers };
+  const prose = <T,>(value: T): T => (blind ? maskProse(value, blind.mask) : value);
+
   return {
+    blinded: blind !== null,
     domainApplication: {
       id: da.id,
-      answers: da.answers,
+      answers: challenge.answers,
       domain: da.domain ?? null,
-      challengeQuestions: da.challengeFormVersion?.questions ?? [],
+      challengeQuestions: challenge.questions,
       interviewPrepNote: canSeeLeadsOnly ? da.interviewPrepNote : null,
     },
     application: {
       id: da.application.id,
-      answers: da.application.answers,
-      generalQuestions: da.application.applicationFormVersion?.questions ?? [],
-      applicant,
+      answers: general.answers,
+      generalQuestions: general.questions,
+      applicant: blind ? { ...applicant, id: "" } : applicant,
     },
-    reviews,
-    decisions,
-    interviews,
+    reviews: prose(reviews),
+    decisions: prose(decisions),
+    interviews: prose(interviews),
     criteriaByKey,
   };
 }

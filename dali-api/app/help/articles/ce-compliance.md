@@ -7,13 +7,13 @@ keywords: [CE, compliance, reminder, grant credit, continuing education, term]
 questions: ["How do I see who has earned a CE credit this term?","How do I give someone a credit by hand?","How do I remind members who are short on credits?"]
 ---
 
-CE compliance shows which members have completed their continuing education credit for a term. Only Core can open it, from **CE Compliance** in the Education sidebar section at [CE compliance](/education/compliance). Anyone else who opens the address is sent back to Education. The page only reports; nothing is blocked for a member who isn't complete.
+CE compliance shows which members have completed their continuing education credit for a term. Only Core can open it, from **CE compliance** in the Education sidebar section at [CE compliance](/education/compliance). Anyone else who opens the address is sent back to Education. The page only reports; nothing is blocked for a member who isn't complete.
 
 For how members complete CE, see [Continuing education credits](/help/articles/ce-credits).
 
 ## Read the table
 
-The page opens on the term that has most recently started, so between terms it shows the term that just ended. Use the term picker at the top right to look at a past or future term. The list is that term's roster: members with a project or Core role that term. Full-time staff are left out because they are exempt.
+The page opens on the term that has most recently started, so between terms it shows the term that just ended. Use the term picker above the list to look at a past or future term. The list is that term's roster: members with a project or Core role that term. Full-time staff are left out because they are exempt.
 
 The bar under the title shows how many members have completed CE. Search by name to narrow the table. It shows 8 members a page.
 

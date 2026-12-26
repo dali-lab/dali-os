@@ -1,35 +1,13 @@
-import { AlertTriangle, Check, OctagonAlert } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { Notice, type NoticeTone } from "~/components/ui/Notice";
 import { shortDate, statusDetail, type InfraView } from "~/lib/infra/infra-view";
 
-const TONES = {
-  neutral: "border border-os-container bg-os-card",
-  red: "bg-destructive/10",
-  amber: "bg-os-amber/10",
-} as const;
-
-function Banner({
-  tone,
-  icon,
-  title,
-  detail,
-  action,
-}: {
-  tone: keyof typeof TONES;
-  icon: React.ReactNode;
-  title: string;
-  detail: string;
-  action?: React.ReactNode;
-}) {
+function Banner({ tone, title, detail, action }: { tone: NoticeTone; title: string; detail: string; action?: React.ReactNode }) {
   return (
-    <div role="status" className={`flex items-center gap-4 rounded-os-card px-5 py-4 ${TONES[tone]}`}>
-      {icon}
-      <div className="min-w-0 flex-1">
-        <p className="font-heading text-lg font-medium text-foreground">{title}</p>
-        {detail && <p className="text-sm text-os-grey">{detail}</p>}
-      </div>
-      {action}
-    </div>
+    <Notice tone={tone} action={action}>
+      <p className="font-semibold">{title}</p>
+      {detail && <p className="text-muted-foreground">{detail}</p>}
+    </Notice>
   );
 }
 
@@ -55,11 +33,10 @@ export function InfraStatusBanners({
     banners.push(
       <Banner
         key="fly"
-        tone="amber"
-        icon={<AlertTriangle className="h-6 w-6 shrink-0 text-os-amber" aria-hidden />}
+        tone="warning"
         title={`Fly apps were last checked ${shortDate(view.flyStaleSince)}`}
         detail={`The ${flyOrg ?? "Fly"} org token stopped working ${shortDate(view.flyStaleSince)}`}
-        action={core ? <Button size="sm" onClick={onPasteToken}>Paste a new token</Button> : undefined}
+        action={core ? <Button onClick={onPasteToken}>Paste a new token</Button> : undefined}
       />,
     );
   }
@@ -67,23 +44,17 @@ export function InfraStatusBanners({
     banners.push(
       <Banner
         key="problem"
-        tone="red"
-        icon={<OctagonAlert className="h-6 w-6 shrink-0 text-destructive" aria-hidden />}
+        tone="danger"
         title={line.headline}
         detail={line.detail}
-        action={level === "stopped" && core ? <Button size="sm" onClick={onRaiseLimit}>Raise limit</Button> : undefined}
+        action={level === "stopped" && core ? <Button onClick={onRaiseLimit}>Raise limit</Button> : undefined}
       />,
     );
   } else if (!view.flyStaleSince) {
     banners.push(
       <Banner
         key="ok"
-        tone="neutral"
-        icon={
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-os-green/15 text-os-green">
-            <Check className="h-5 w-5" aria-hidden />
-          </span>
-        }
+        tone="success"
         title={line.headline}
         detail={statusDetail(view, now)}
       />,

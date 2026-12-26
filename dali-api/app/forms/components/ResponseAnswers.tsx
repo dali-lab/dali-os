@@ -16,7 +16,7 @@ export function ResponseAnswers({ fields }: { fields: DrawerField[] }) {
         <div key={f.key}>
           <dt className="mb-0.5 text-xs font-medium text-muted-foreground">
             {f.label}
-            {f.note && <span className="ml-1.5 font-normal text-os-grey">{f.note}</span>}
+            {f.note && <span className="ml-1.5 font-normal text-muted-foreground">{f.note}</span>}
           </dt>
           <dd className="whitespace-pre-wrap text-sm text-foreground">
             <AnswerValue value={f.value} files={f.files} kind={f.kind} />

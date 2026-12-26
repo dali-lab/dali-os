@@ -18,7 +18,8 @@ import {
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { usePanelClass, useSelectTriggerClass } from "./os-styles";
+import { fieldTriggerClass } from "../field-styles";
+import { usePanelClass } from "./os-styles";
 import { matchesQuery } from "./search";
 
 // The app's single-select value picker, built on @floating-ui/react. Replaces
@@ -39,6 +40,9 @@ export type SelectOption<T extends string = string> = {
   value: T;
   label: string;
   description?: string;
+  /** A row led by a bold code, then `detail` in grey: "26S Spring 2026". The trigger still shows `label`. */
+  code?: string;
+  detail?: string;
   /** Draws a divider above this option. */
   separatorBefore?: boolean;
   disabled?: boolean;
@@ -53,7 +57,7 @@ export type SelectOption<T extends string = string> = {
   context?: { text: string; accent?: string };
 };
 
-const EDGE_CLASS = {
+export const EDGE_CLASS = {
   epic: "bg-[var(--os-epic-edge)]",
   story: "bg-[var(--os-story-edge)]",
 } as const;
@@ -73,7 +77,14 @@ function OptionBody<T extends string>({ option, searching }: { option: SelectOpt
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cn("flex items-center gap-1.5 font-medium text-foreground", option.edge && LABEL_TONE[option.edge])}>
           {option.icon}
-          {option.label}
+          {option.code ? (
+            <>
+              <span className="min-w-[28px] font-semibold">{option.code}</span>
+              <span className="font-normal text-muted-foreground">{option.detail}</span>
+            </>
+          ) : (
+            option.label
+          )}
         </span>
         {option.description && !detail && (
           <span className="text-xs text-muted-foreground">{option.description}</span>
@@ -85,9 +96,13 @@ function OptionBody<T extends string>({ option, searching }: { option: SelectOpt
           </span>
         )}
       </span>
-      {option.hint && !searching && <span className="shrink-0 text-xs text-muted-foreground">{option.hint}</span>}
+      {option.hint && !searching && <span className="mt-0.5 shrink-0 text-xs text-muted-foreground">{option.hint}</span>}
     </>
   );
+}
+
+function Tick({ on }: { on: boolean }) {
+  return <Check className={cn("mt-0.5 size-icon-sm shrink-0", on ? "text-os-accent-ink" : "opacity-0")} />;
 }
 
 export function Select<T extends string = string>({
@@ -102,6 +117,9 @@ export function Select<T extends string = string>({
   placeholder,
   align = "left",
   buttonClassName,
+  size: fieldSize = "md",
+  bare = false,
+  invalid = false,
   triggerIcon,
   trigger,
   insideEditor = false,
@@ -123,7 +141,13 @@ export function Select<T extends string = string>({
   /** Shown on the trigger when nothing is selected. */
   placeholder?: string;
   align?: "left" | "right";
+  /** Layout only: a width, a margin. The field look belongs to the component. */
   buttonClassName?: string;
+  /** "sm" is the 32px toolbar height; "md" is 34px in forms. */
+  size?: "sm" | "md";
+  /** Drops the field box, so buttonClassName is the whole look (a chip, a value in a panel). */
+  bare?: boolean;
+  invalid?: boolean;
   /** Rendered in the trigger, left of the selected label. */
   triggerIcon?: ReactNode;
   /** Replaces the whole trigger content (icon, label and chevron). */
@@ -138,7 +162,6 @@ export function Select<T extends string = string>({
   noMatchesLabel?: string;
 }) {
   const panelClass = usePanelClass();
-  const triggerClass = useSelectTriggerClass();
   const isControlled = value !== undefined;
   const [internal, setInternal] = useState<T | undefined>(defaultValue);
   const selected = isControlled ? value : internal;
@@ -240,6 +263,7 @@ export function Select<T extends string = string>({
   ]);
 
   const current = options.find((o) => o.value === selected);
+  const coded = options.some((o) => o.code);
 
   return (
     <>
@@ -271,12 +295,13 @@ export function Select<T extends string = string>({
         type="button"
         disabled={disabled}
         aria-label={ariaLabel}
-        // Flex layout is structural (value left, chevron right) so a caller's
-        // buttonClassName — even one written for a native <select> — still lays
-        // out on one compact line.
-        className={`inline-flex items-center ${trigger ? "" : "justify-between gap-1 "}${
-          buttonClassName ?? triggerClass
-        }`}
+        aria-invalid={invalid || undefined}
+        className={cn(
+          "inline-flex items-center",
+          !trigger && "justify-between gap-1.5",
+          !bare && fieldTriggerClass(fieldSize),
+          buttonClassName,
+        )}
         {...getReferenceProps()}
         aria-haspopup="listbox"
       >
@@ -286,7 +311,7 @@ export function Select<T extends string = string>({
             <span className={`min-w-0 truncate ${current ? "" : "text-muted-foreground"}`}>
               {current?.label ?? placeholder ?? ""}
             </span>
-            <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "rotate-180" : ""}`} />
+            <ChevronDown className={`size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open  ${open ? "rotate-180" : ""}`} />
           </>
         )}
       </button>
@@ -335,7 +360,7 @@ export function Select<T extends string = string>({
                         ref={(node) => {
                           listRef.current[i] = node;
                         }}
-                        className={`flex w-full items-start gap-2 text-left text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 rounded-lg px-3 py-2 ${
+                        className={`flex w-full items-start gap-2 text-left text-sm transition-[background-color,transform]  motion-safe:active:scale-[0.98] disabled:opacity-50 rounded-lg px-3 py-2 ${
                           isActive ? "bg-os-container" : "hover:bg-os-container"
                         }`}
                         {...getItemProps({
@@ -344,12 +369,9 @@ export function Select<T extends string = string>({
                           },
                         })}
                       >
-                        <Check
-                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                            isSelected ? "text-os-accent" : "opacity-0"
-                          }`}
-                        />
+                        {!coded && <Tick on={isSelected} />}
                         <OptionBody option={o} searching={false} />
+                        {coded && <Tick on={isSelected} />}
                       </button>
                     </li>
                   );
@@ -402,7 +424,7 @@ function SearchableList<T extends string>({
 
   return (
     <>
-      <div className="sticky top-0 z-10 bg-os-card pb-1.5 pt-1.5">
+      <div className="sticky top-0 z-10 bg-os-raised pb-1.5 pt-1.5">
         <SearchInput
           size="sm"
           autoFocus
@@ -452,7 +474,7 @@ function SearchableList<T extends string>({
                   listRef.current[i] = node;
                 }}
                 className={cn(
-                  "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50",
+                  "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-[background-color,transform] motion-safe:active:scale-[0.98] disabled:opacity-50",
                   i === activeIndex ? "bg-os-container" : "hover:bg-os-container",
                   !searching && o.indent === 1 && "pl-7",
                 )}
@@ -460,7 +482,7 @@ function SearchableList<T extends string>({
                   if (!o.disabled) onChoose(o.value);
                 }}
               >
-                <Check className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", o.value === selected ? "text-os-accent" : "opacity-0")} />
+                <Check className={cn("mt-0.5 size-icon-sm shrink-0", o.value === selected ? "text-os-accent-ink" : "opacity-0")} />
                 <OptionBody option={o} searching={searching} />
               </button>
             </li>

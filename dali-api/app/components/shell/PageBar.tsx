@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
-import { AppWindow, Link as LinkIcon, Star, type LucideIcon } from 'lucide-react'
-import { Menu, Tooltip } from '~/components/ui/floating'
+import { AppWindow, Link as LinkIcon, Star, StarOff, type LucideIcon } from 'lucide-react'
+import { Tooltip } from '~/components/ui/floating'
 import { AreaTile } from '~/components/shell/AreaTile'
 import { OverflowMenu } from '~/components/shell/OverflowMenu'
+import type { PageMenuItems } from '~/components/shell/page-menu'
 import { cn } from '~/lib/cn'
 import { COPY_LINK_SHORTCUT, FAVORITE_SHORTCUT } from '~/lib/shortcuts'
 import { HelpButton } from '~/components/help/HelpButton'
-import { PageBarTrail, useDocumentTitle, usePageTrail } from '~/components/Breadcrumbs'
+import { type Crumb, PageBarTrail, useDocumentTitle, usePageTrail } from '~/components/Breadcrumbs'
 import { TablessHistoryNav } from '~/components/TablessHistoryNav'
-import { usePageBarTargetSetters } from '~/components/shell/page-bar-slot'
+import { usePageBarTargetSetters, usePageBarTitle } from '~/components/shell/page-bar-slot'
+import { renameItem } from '~/components/shell/PageBarTitleCrumb'
 import { pageBarCrumbs } from '~/components/shell/page-bar-model'
 import type { FeatureFlagMap } from '~/lib/feature-flags'
 import type { RoleFlags } from '~/lib/nav-areas'
@@ -19,9 +21,9 @@ import { useIsBrowserDesktopCandidate } from '~/lib/desktop-candidate'
 import { useOpenCurrentPageInDesktop } from '~/components/shell/useOpenCurrentPageInDesktop'
 import { RecordingPill } from '~/components/meeting-recorder/RecordingPill'
 import { useIsMobile } from '~/hooks/useIsMobile'
+import { iconButtonClass } from '~/components/ui/IconButton'
 
-export const PAGE_BAR_BUTTON =
-  'flex h-os-pagebar-btn w-os-pagebar-btn shrink-0 items-center justify-center rounded-lg text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.94] disabled:opacity-40'
+export const PAGE_BAR_BUTTON = iconButtonClass('md')
 
 export type PageStar = {
   favorited: boolean
@@ -81,6 +83,7 @@ export function PageBar({
   star,
   onCopyLink,
   nav,
+  crumbs,
 }: {
   tabs: boolean
   leading?: ReactNode
@@ -88,15 +91,31 @@ export function PageBar({
   areaKey?: string
   /** Overrides the area's glyph; with no areaKey the tile wears the default tone. */
   icon?: LucideIcon
-  star: PageStar
-  onCopyLink: () => void
+  /** Left out for people outside the lab, who have no favorites, Help panel or Ask. */
+  star?: PageStar
+  onCopyLink?: () => void
   nav?: PageBarNav
+  /** The trail itself, where the member nav doesn't apply. */
+  crumbs?: Crumb[]
 }) {
   const { statusRef, actionsRef, presenceRef } = usePageBarTargetSetters()
-  const labels = starLabels(star)
+  const labels = star && starLabels(star)
   const browserDesktop = useIsBrowserDesktopCandidate()
   const openInApp = useOpenCurrentPageInDesktop()
   const narrow = useIsMobile()
+  const title = usePageBarTitle()
+  const shellItems: PageMenuItems = [
+    renameItem(title),
+    onCopyLink && { group: 'link', key: 'copy-link', label: 'Copy link', icon: LinkIcon, shortcut: COPY_LINK_SHORTCUT, onSelect: onCopyLink },
+    star && browserDesktop && { group: 'link', key: 'open-in-app', label: 'Open in desktop app', icon: AppWindow, onSelect: openInApp },
+    narrow && star?.canToggle && {
+      group: 'link',
+      key: 'favorite',
+      label: star.favorited ? 'Remove from favorites' : 'Add to favorites',
+      icon: star.favorited ? StarOff : Star,
+      onSelect: () => void star.toggle(),
+    },
+  ]
 
   return (
     <div
@@ -105,11 +124,17 @@ export function PageBar({
       className={cn(
         // Without the tab strip the bar is taller for air at the window edge;
         // content stays centered so the divider gap matches the top gap.
-        'flex shrink-0 items-center justify-between gap-3 border-b border-os-container bg-os-bg pl-5 pr-3',
+        'flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background pl-5 pr-3',
         tabs ? 'h-os-pagebar' : 'h-[54px]',
       )}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-2.5 max-md:min-w-[40%] max-md:shrink-[999]',
+          // An editor on a phone needs the room for Publish, so only the thing's name stays.
+          'max-md:has-[[data-editor-bar]]:min-w-0 max-md:has-[[data-editor-bar]]:[&_[data-crumb=parent]]:hidden max-md:has-[[data-editor-bar]]:[&_[data-crumb-separator]]:hidden',
+        )}
+      >
         {leading}
         {/* Pull the ‹ › group toward the edge so its slack (the icons sit
             inset inside 32px hit areas) doesn't read as extra left padding;
@@ -119,15 +144,17 @@ export function PageBar({
         </div>
         {(areaKey || icon) && <AreaTile areaKey={areaKey ?? 'default'} size={22} icon={icon} />}
         <DisplayedPage>
-          <PageBarCrumbs nav={nav} />
+          {crumbs ? <PageBarTrail crumbs={crumbs} /> : <PageBarCrumbs nav={nav} />}
         </DisplayedPage>
         <div ref={statusRef} className="flex min-w-0 items-center empty:hidden" />
       </div>
       <div className="flex shrink-0 items-center gap-0.5 max-md:min-w-0 max-md:shrink">
         <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto no-scrollbar md:contents">
-          <RecordingPill />
+          {star && <RecordingPill />}
           <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
           <div ref={presenceRef} className="flex items-center empty:hidden" />
+          {star && labels && (
+            <>
           <DisplayedPage>
             <PageBarTrailAction />
             <HelpButton />
@@ -140,38 +167,15 @@ export function PageBar({
               onClick={() => void star.toggle()}
               aria-label={labels.aria}
               aria-pressed={star.favorited}
-              className={cn(PAGE_BAR_BUTTON, 'max-md:hidden', star.favorited && 'text-os-accent')}
+              className={cn(PAGE_BAR_BUTTON, 'max-md:hidden', star.favorited && 'text-os-accent-ink')}
             >
-              <Star className={cn('h-[18px] w-[18px]', star.favorited && 'fill-current')} />
+              <Star className={cn('size-icon-lg', star.favorited && 'fill-current')} />
             </button>
           </Tooltip>
-        </div>
-        <OverflowMenu
-          shellItems={
-            <>
-              {narrow && star.canToggle && (
-                <Menu.Item
-                  icon={<Star className={cn('h-3.5 w-3.5', star.favorited && 'fill-current')} />}
-                  onSelect={() => void star.toggle()}
-                >
-                  {star.favorited ? 'Remove from favorites' : 'Add to favorites'}
-                </Menu.Item>
-              )}
-              {browserDesktop && (
-                <Menu.Item icon={<AppWindow className="h-3.5 w-3.5" />} onSelect={openInApp}>
-                  Open in desktop app
-                </Menu.Item>
-              )}
-              <Menu.Item
-                icon={<LinkIcon className="h-3.5 w-3.5" />}
-                shortcut={COPY_LINK_SHORTCUT}
-                onSelect={onCopyLink}
-              >
-                Copy link
-              </Menu.Item>
             </>
-          }
-        />
+          )}
+        </div>
+        <OverflowMenu shellItems={shellItems} />
       </div>
     </div>
   )

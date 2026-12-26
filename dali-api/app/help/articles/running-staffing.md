@@ -42,7 +42,7 @@ Each form's page has a table of submissions for the term. You can search by name
 
 ## Review a level up
 
-On [Level Up](/core/term-forms/level-up), a row with a target domain and level has a **Level Up** button, labeled with the target such as **Level Up → P2**. Choose it, then confirm in **Confirm Level Up**. This sets the member's level in that domain. A row that is already at the target shows **Promoted** instead. A row with no mapped target shows a dash. Only Core and Admins can do this.
+On [Level up](/core/term-forms/level-up), a row with a target domain and level has a **Level Up** button, labeled with the target such as **Level Up → P2**. Choose it, then confirm with **Level up**. This sets the member's level in that domain. A row that is already at the target shows **Promoted** instead. A row with no mapped target shows a dash. Only Core and Admins can do this.
 
 ## Place people on the board
 
@@ -88,10 +88,10 @@ To do several projects at once, choose **Finalize projects** at the top of the b
 
 ## Term Slack channel and agreements
 
-**Term setup** at the top of the board has two steps for after placement:
+The page's ⋯ menu has two steps for after placement:
 
-- **Slack channel**: enter a channel name and choose **Create**. This creates the channel on Slack and invites all Core, Admins and everyone staffed on a project this term.
-- **Agreements**: choose **Issue**. It shows what will be sent and to whom, then **Send** puts the term's recurring agreements in force and sends sign requests to the staffed roster. Finalize staffing first, because only finalized people are included. Running it again only reminds people who haven't signed.
+- **Create term Slack channel**: enter a channel name and choose **Create**. This creates the channel on Slack and invites all Core, Admins and everyone staffed on a project this term.
+- **Issue term agreements**: it shows what will be sent and to whom, then **Send** puts the term's recurring agreements in force and sends sign requests to the staffed roster. Finalize staffing first, because only finalized people are included. Running it again only reminds people who haven't signed.
 
 ## Domain eligibility
 

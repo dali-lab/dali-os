@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { DateField } from "./DateField";
 import { isInFloatingLayer } from "./floating/outside";
+
+vi.setSystemTime(new Date("2026-10-15T16:00:00Z"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -52,7 +54,7 @@ describe("DateField value contract", () => {
   it("date: hidden native input carries the exact yyyy-MM-dd string for <Form> submission", () => {
     mount(createElement(DateField, { mode: "date", name: "d", value: "2026-08-03", onChange: () => {} }));
     expect(hidden("d")?.value).toBe("2026-08-03");
-    expect(triggerText()).toContain("2026"); // human label, tz-pinned
+    expect(triggerText()).toContain("Aug 3");
   });
 
   it("datetime-local: hidden input carries yyyy-MM-ddThh:mm unchanged", () => {

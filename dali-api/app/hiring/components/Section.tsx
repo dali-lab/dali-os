@@ -29,7 +29,7 @@ export function Section({
         <div className="flex items-center gap-3">
           {badge}
           <ChevronDown
-            className={`w-4 h-4 text-os-muted transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`size-icon text-os-muted transition-transform ${open ? 'rotate-180' : ''}`}
           />
         </div>
       </button>

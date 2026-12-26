@@ -11,7 +11,7 @@ DALI OS is where the lab runs its work: projects and tasks, the calendar, docume
 
 ## Home
 
-Click the **dali.os** wordmark at the top of the sidebar to go [Home](/). Home shows a greeting, the week of the term, a search box, and a row of your open tasks (up to six). Click a task card to open it. The rest of your tasks are on [My Tasks](/notifications).
+Click the **dali.os** wordmark at the top of the sidebar to go [Home](/). Home shows a greeting, the week of the term, a search box, and a row of your open tasks (up to six). Click a task card to open it. The rest of your tasks are on [My tasks](/notifications).
 
 The search box on Home searches people, projects, documents and more as you type. See [Search and commands](/help/articles/search).
 
@@ -20,7 +20,7 @@ The search box on Home searches people, projects, documents and more as you type
 The sidebar has the same pieces on every page, top to bottom:
 
 - **Bell**: your tasks and unread notifications. The red number is how many need you. See [Notifications](/help/articles/notifications).
-- **Hide sidebar** button: collapses the sidebar. Press ⌘\ to toggle it. To bring it back, use the **Show sidebar** button or press ⌘\ again. On a phone, the menu button at the top opens the sidebar, and the bell opens [My Tasks](/notifications).
+- **Hide sidebar** button: collapses the sidebar. Press ⌘\ to toggle it. To bring it back, use the **Show sidebar** button or press ⌘\ again. On a phone, the menu button at the top opens the sidebar, and the bell opens [My tasks](/notifications).
 - **Search**: opens the command palette (⌘K).
 - **Calendar**, **Email** and **Drive**: always one click away. Alumni do not see Email or Drive.
 - **Favorites**: pages you starred. Click the star in the page bar (or press ⌘D) to add or remove the current page.
@@ -33,7 +33,7 @@ The sidebar has the same pieces on every page, top to bottom:
 The section switcher shows only the sections your roles allow.
 
 - **Lab**: **Projects**, **People**, **Groups** (Core, admins and instructors), **Mentorship** (mentors and Core), **Attendance**, and **Paperwork** (expenses, partner referrals and other lab tasks).
-- **Education**: **Hub**, **Offerings**, and **CE Compliance** (Core only).
+- **Education**: **Hub**, **Offerings**, and **CE compliance** (Core only).
 - **Core**: staffing, partners, payroll and the other lab processes. Only Core sees it.
 - **Hiring**: applications and reviews. Core, admins and domain leads always see it. Other members see it only while they review or interview on a cycle that is open right now.
 - **Admin**: members, roles and system settings. Only Core sees it.
@@ -47,9 +47,9 @@ The bar across the top of each page shows where you are.
 - **Back and forward arrows** move through pages you have visited. They appear in the desktop app only. A browser has its own.
 - The section icon and breadcrumb show the section and page. Click a crumb to open it.
 - Page-specific buttons, such as presence avatars, appear on the right.
-- **Help** opens the help article for the page you are on beside the page. **Open in Help** in the panel opens it full page.
+- **Help** opens the help article for the page you are on beside the page. **Open in Help** in the panel opens it full page. On a phone, **Help** is in **More actions**.
 - The star adds the page to your favorites.
-- **More actions** (the three dots) holds **Copy link**. Press ⌘⇧C to copy the link without opening the menu. In a browser, it also holds **Open in desktop app**.
+- **More actions** (the three dots) is on every page, and its rows are always in the same order: other views, **Copy link**, naming and moving the page, what you can do with its contents, then anything that archives or removes it. Press ⌘⇧C to copy the link without opening the menu. In a browser on a computer, it also holds **Open in desktop app**. Press ⌘K to find the same rows under **On this page**.
 
 ## Open a document beside the page
 

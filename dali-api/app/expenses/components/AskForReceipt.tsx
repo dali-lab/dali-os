@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Radio } from "~/components/ui/Radio";
@@ -29,7 +30,7 @@ export function AskForReceipt({
   return (
     <Popover
       ariaLabel="Who had the card?"
-      trigger={<Button size="xs" variant="secondary" disabled={busy}>Ask for receipt</Button>}
+      trigger={<Button size="sm" variant="secondary" disabled={busy}>Ask for receipt</Button>}
     >
       {(close) => (
         <AskPanel
@@ -65,7 +66,7 @@ function AskPanel({
     <div className="flex w-72 flex-col gap-3 p-1">
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-semibold text-foreground">Who had the card?</h3>
-        <p className="text-xs text-os-grey">
+        <p className="text-xs text-muted-foreground">
           {charge.merchant}, {formatCents(charge.amountCents)} on {formatDay(charge.postedAt)}. They get a notification with a link to file it.
         </p>
       </div>
@@ -76,7 +77,7 @@ function AskPanel({
         {shown.map((h) => (
           <Radio key={h.id} name={`ask-${charge.id}`} label={h.name} checked={choice === h.id} onChange={() => setChoice(h.id)} />
         ))}
-        {shown.length === 0 && holders.length > 0 && <p className="text-sm text-os-grey">No card holders match that search.</p>}
+        {shown.length === 0 && holders.length > 0 && <NoResults compact title="No card holders match" onClear={() => setQuery("")} className="py-3" />}
         <Radio
           name={`ask-${charge.id}`}
           label={`Not sure who, ask all ${holders.length} holder${holders.length === 1 ? "" : "s"}`}
@@ -85,8 +86,8 @@ function AskPanel({
         />
       </div>
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" disabled={!choice} onClick={() => onSend(target.userId)}>{target.label}</Button>
+        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button disabled={!choice} onClick={() => onSend(target.userId)}>{target.label}</Button>
       </div>
     </div>
   );

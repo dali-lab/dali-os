@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import {
   MAX_UPLOAD_BYTES,
@@ -170,7 +171,7 @@ export function PhotoUploadField({
           ) : (
             <div
               className={cn(
-                "w-20 h-20 rounded-full border border-border flex items-center justify-center font-bold text-xl",
+                "w-20 h-20 rounded-full border border-border flex items-center justify-center font-bold text-lg",
                 tint,
               )}
             >
@@ -191,7 +192,7 @@ export function PhotoUploadField({
                 type="button"
                 disabled={uploading}
                 onClick={() => fileRef.current?.click()}
-                className="px-3 py-1.5 text-xs font-medium rounded-md border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60"
+                className={buttonClasses("secondary", "sm")}
               >
                 {previewUrl ? "Replace" : "Upload photo"}
               </button>
@@ -206,7 +207,7 @@ export function PhotoUploadField({
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               PNG, JPEG, WebP, or GIF · max {MAX_UPLOAD_LABEL}
             </p>
           </div>
@@ -226,7 +227,7 @@ export function PhotoUploadField({
           or a user who uploads and navigates away silently loses it. */}
       {!readOnly && key !== (initialKey ?? "") && !uploading && (
         <p className="text-xs text-os-amber">
-          Not saved yet — save this form to keep the change.
+          Not saved yet. Save this form to keep the change.
         </p>
       )}
 

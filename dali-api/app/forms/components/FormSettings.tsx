@@ -1,13 +1,16 @@
+import { Pill } from "~/components/ui/Pill";
+import { quoted } from "~/lib/confirm-copy";
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Lock, Unlink } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
+import { useOsChrome } from "~/components/os-chrome";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { DocEditor } from "~/components/doc";
+import { cn } from "~/lib/cn";
 import { isEmptyBlocks } from "~/lib/blocks";
 import type { HiringFormLink } from "~/forms/lib/form-links.server";
 import type { RankedBlock } from "~/forms/lib/ranked-blocks";
@@ -17,103 +20,78 @@ import { RankedChoicesPanel } from "./RankedChoicesPanel";
 type Usage = { kind: string; label: string; href?: string | null };
 
 // Everything about a form that isn't its questions — response rules, the
-// publish schedule, and where it's in use — behind the editor's
-// settings button. A managed form (its distribution owned by a hiring cycle,
-// offering, etc.) shows only where it's managed and used.
-export function FormSettingsDialog({
-  open,
-  onClose,
+// publish schedule, and where it's in use. A managed form (its distribution
+// owned by a hiring cycle, offering, etc.) shows only where it's managed and used.
+export function FormSettingsView({
   managing,
   usages,
   hiringLinks,
   rankedChoices,
   ...fields
 }: {
-  open: boolean;
-  onClose: () => void;
   managing: { kind?: string; label: string; href?: string | null } | null;
   usages: Usage[];
   hiringLinks: HiringFormLink[];
   rankedChoices?: { questions: Question[]; blocks: RankedBlock[] };
 } & Parameters<typeof FormSettingsFields>[0]) {
-  const { heading } = useOsChrome();
+  const os = useOsChrome();
   return (
-    <>
-      <Modal
-        open={open}
-        onClose={onClose}
-        labelledBy="form-settings-title"
-        containerClassName={modalCardClass("max-w-lg os-form")}
-      >
-        <ModalHeader
-          titleId="form-settings-title"
-          title="Settings"
-          onClose={onClose}
-        />
-        <div className="flex flex-col gap-6">
-          {managing ? (
-            <div className="rounded-os-item bg-os-accent/10 p-4 flex items-start gap-3 text-sm text-foreground">
-              <Lock className="w-4 h-4 text-os-accent shrink-0 mt-0.5" />
-              <div className="flex flex-col gap-1">
-                <span>
-                  Managed by{" "}
-                  {managing.href ? (
-                    <Link to={managing.href} className="font-semibold underline hover:no-underline">
-                      {managing.label}
-                    </Link>
-                  ) : (
-                    <span className="font-semibold">{managing.label}</span>
-                  )}
-                </span>
-                {/* The response rules below are hidden for a managed form, so
-                    name the one the staffing slot enforces instead of leaving
-                    it to be discovered from a refused submission. */}
-                {managing.kind === "staffing" && (
-                  <span className="text-xs text-muted-foreground">
-                    One response per member, always: a second submit is refused
-                    and the member sees when they filled it. Unbind the slot to
-                    hand the form's settings back.
-                  </span>
+    <section aria-label="Form settings" className={cn("os-form max-w-reading rounded-os-card border border-border bg-card", os.panelPad)}>
+      <div className="flex flex-col gap-6">
+        {managing ? (
+          <Notice tone="info" icon={Lock}>
+            <div className="flex flex-col gap-1">
+              <span>
+                Managed by{" "}
+                {managing.href ? (
+                  <Link to={managing.href} className="font-semibold underline hover:no-underline">
+                    {managing.label}
+                  </Link>
+                ) : (
+                  <span className="font-semibold">{managing.label}</span>
                 )}
-              </div>
+              </span>
+              {/* The response rules below are hidden for a managed form, so
+                  name the one the staffing slot enforces instead of leaving
+                  it to be discovered from a refused submission. */}
+              {managing.kind === "staffing" && (
+                <span className="text-xs text-muted-foreground">
+                  One response per member, always: a second submit is refused
+                  and the member sees when they filled it. Unbind the slot to
+                  hand the form's settings back.
+                </span>
+              )}
             </div>
-          ) : (
-            <FormSettingsFields {...fields} />
-          )}
+          </Notice>
+        ) : (
+          <FormSettingsFields {...fields} />
+        )}
 
-          {usages.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <span className={heading}>In use</span>
-              <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                {usages.map((u) => {
-                  const className =
-                    "inline-flex items-center px-2.5 py-1 rounded-full bg-os-accent/15 text-os-accent font-medium";
-                  return u.href ? (
-                    <Link
-                      key={`${u.kind}:${u.label}`}
-                      to={u.href}
-                      className={`${className} hover:bg-os-accent/25 transition-colors`}
-                    >
-                      {u.label}
-                    </Link>
-                  ) : (
-                    <span key={`${u.kind}:${u.label}`} className={className}>
-                      {u.label}
-                    </span>
-                  );
-                })}
-              </div>
+        {usages.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className={os.heading}>In use</span>
+            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+              {usages.map((u) => {
+                const key = `${u.kind}:${u.label}`;
+                return u.href ? (
+                  <Link key={key} to={u.href} className={buttonClasses("secondary", "sm")}>
+                    {u.label}
+                  </Link>
+                ) : (
+                  <Pill key={key}>{u.label}</Pill>
+                );
+              })}
             </div>
-          )}
+          </div>
+        )}
 
-          {rankedChoices && rankedChoices.questions.length > 0 && (
-            <RankedChoicesPanel formId={fields.formId} {...rankedChoices} />
-          )}
+        {rankedChoices && rankedChoices.questions.length > 0 && (
+          <RankedChoicesPanel formId={fields.formId} {...rankedChoices} />
+        )}
 
-          {hiringLinks.length > 0 && <HiringLinksPanel links={hiringLinks} />}
-        </div>
-      </Modal>
-    </>
+        {hiringLinks.length > 0 && <HiringLinksPanel links={hiringLinks} />}
+      </div>
+    </section>
   );
 }
 
@@ -302,13 +280,12 @@ function FormSettingsFields({
             label="Remind people 1 day before closing"
           />
           {!hasCloseTime && (
-            <p className="pl-[26px] text-xs text-os-grey">Set a close time to use this.</p>
+            <p className="pl-[26px] text-xs text-muted-foreground">Set a close time to use this.</p>
           )}
         </div>
         {windowDirty && (
           <Button
             variant="secondary"
-            size="sm"
             onClick={saveWindow}
             className="self-start"
           >
@@ -332,12 +309,11 @@ function FormSettingsFields({
               setMessageDirty(true);
             }}
             placeholder="Shown after someone submits. Add links or next steps."
-            className="rounded-os-item bg-os-well py-2"
+            className="rounded-os-item bg-popover py-2 border border-border"
           />
           {messageDirty && (
             <Button
               variant="secondary"
-              size="sm"
               onClick={saveMessage}
               className="self-start mt-1"
             >
@@ -357,7 +333,7 @@ function FormSettingsFields({
         {isPublic && (
           <p
             className={`pl-[26px] text-xs ${
-              hasEmailQuestion ? "text-os-grey" : "text-os-amber"
+              hasEmailQuestion ? "text-muted-foreground" : "text-os-amber"
             }`}
           >
             {hasEmailQuestion
@@ -367,7 +343,7 @@ function FormSettingsFields({
         )}
       </div>
 
-      <p className="text-sm text-os-grey">Who can fill this form is set under Share.</p>
+      <p className="text-sm text-muted-foreground">Who can fill this form is set under Share.</p>
 
       {err && <div className="text-destructive text-xs">{err}</div>}
     </div>
@@ -407,7 +383,7 @@ function HiringLinkRow({
   return (
     <li className="flex items-center justify-between gap-3 text-sm">
       <div className="flex items-center gap-2 min-w-0">
-        <Unlink className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+        <Unlink className="size-icon-sm text-muted-foreground flex-shrink-0" />
         <span className="truncate text-foreground">{link.label}</span>
         {responseError && (
           <span className="text-xs text-destructive ml-1">{responseError}</span>
@@ -421,8 +397,8 @@ function HiringLinkRow({
         <fetcher.Form
           method="post"
           onSubmit={confirmSubmit({
-            title: "Unlink this form?",
-            description: `This will remove the form from "${link.cycleName}". The form itself is kept.`,
+            title: `Unlink the form from ${quoted(link.cycleName, "this cycle")}?`,
+            description: "The form itself is kept.",
             tone: "destructive",
             confirmLabel: "Unlink",
           })}
@@ -437,13 +413,9 @@ function HiringLinkRow({
               value={link.cycleDomainFormId}
             />
           )}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="text-xs font-medium text-destructive hover:text-destructive/80 disabled:opacity-50 flex-shrink-0"
-          >
-            {isSubmitting ? "Unlinking…" : "Unlink"}
-          </button>
+          <Button type="submit" variant="ghost" size="sm" tone="danger" pending={isSubmitting}>
+            Unlink
+          </Button>
         </fetcher.Form>
       )}
     </li>

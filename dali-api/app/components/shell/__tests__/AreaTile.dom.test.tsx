@@ -66,10 +66,10 @@ describe("AreaTile", () => {
   it("sizes the tile, radius and glyph per size", async () => {
     const el = await render("core", 22);
     expect(el.style.width).toBe("22px");
-    expect(el.className).toContain("rounded-[6px]");
+    expect(el.className).toContain("rounded-md");
     expect(el.querySelector("svg")?.getAttribute("width")).toBe("13");
     act(() => root.unmount());
     container.remove();
-    expect((await render("core", 26)).className).toContain("rounded-[7px]");
+    expect((await render("core", 26)).className).toContain("rounded-md");
   });
 });

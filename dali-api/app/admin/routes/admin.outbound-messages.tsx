@@ -1,17 +1,20 @@
+import { Notice } from "~/components/ui/Notice";
 // Transactional outbox viewer: recent OutboundMessage rows with status filter
 // and text search. Heavy columns (bodyHtml, attachments) are left out: the
 // retention janitor zeroes them after send and they don't help triage.
 
+
+import { FilterBar } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useEffect, useState } from "react";
-import { Form, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { redirect, useFetcher, useLoaderData } from "react-router";
 import { ChevronDown, Hash, Mail, RotateCw, X } from "lucide-react";
 import type { Route } from "./+types/admin.outbound-messages";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, type Tone } from "~/admin/components/console-ui";
+import { TONE_DOT, Pill, type Tone } from "~/admin/components/console-ui";
 import { OutboundEmpty } from "~/admin/components/AdminEmptyStates";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
@@ -25,7 +28,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { outboxSearchWhere, subjectForViewer } from "~/lib/outbound-keys.server";
-import { formatMonthDayTime, fullName } from "~/lib/display";
+import { formatDateTime, fullName } from "~/lib/display";
 import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("outbox");
@@ -184,7 +187,7 @@ const STATUS_VIEW: Record<string, { tone: Tone; label: string }> = {
   Sending: { tone: "warn", label: "Sending" },
   Sent: { tone: "ok", label: "Sent" },
   Dead: { tone: "bad", label: "Failed" },
-  Canceled: { tone: "idle", label: "Canceled" },
+  Canceled: { tone: "bad", label: "Cancelled" },
 };
 
 const statusView = (s: string) => STATUS_VIEW[s] ?? { tone: "idle" as const, label: s };
@@ -210,7 +213,6 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const dialog = useDialog();
-  const { actionBtn } = useOsChrome();
   const busy = fetcher.state !== "idle";
   const pendingIntent = fetcher.formData?.get("intent");
   const view = statusView(msg.status);
@@ -221,7 +223,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   async function cancel() {
     const failed = msg.status === "Dead";
     const ok = await dialog.confirm({
-      title: failed ? "Cancel this failed message?" : "Cancel this queued message?",
+      title: `Cancel “${title}”?`,
       description: failed
         ? "It stays in the outbox as canceled and can't be retried. Whatever triggered it would have to run again."
         : "It won't be delivered, and the queue won't retry it. Whatever triggered it would have to run again.",
@@ -233,7 +235,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   }
 
   return (
-    <li className="border-t border-os-container/70 first:border-t-0">
+    <li className="border-t border-border first:border-t-0">
       <button
         type="button"
         onClick={onToggle}
@@ -241,7 +243,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
         className="flex w-full min-w-0 items-center gap-4 px-5 py-4 text-left sm:px-6"
       >
         <Tooltip content={CHANNEL_LABEL[msg.channel] ?? msg.channel}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-os-grey">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-muted-foreground">
             <ChannelIcon className="h-4 w-4" aria-label={CHANNEL_LABEL[msg.channel] ?? msg.channel} />
           </span>
         </Tooltip>
@@ -249,11 +251,11 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
           <Tooltip content={title}>
             <span className="block truncate font-semibold text-foreground">{title}</span>
           </Tooltip>
-          <span className="block truncate text-sm text-os-grey">
+          <span className="block truncate text-sm text-muted-foreground">
             {recipient}
             <span className="text-os-muted">
-              {msg.subject && msg.eventType ? ` · ${msg.eventType}` : ""} · {formatMonthDayTime(msg.createdAt, timeZone)}
-              {msg.sentAt ? ` · sent ${formatMonthDayTime(msg.sentAt, timeZone)}` : ""}
+              {msg.subject && msg.eventType ? ` · ${msg.eventType}` : ""} · {formatDateTime(msg.createdAt, timeZone)}
+              {msg.sentAt ? ` · sent ${formatDateTime(msg.sentAt, timeZone)}` : ""}
             </span>
           </span>
           {msg.lastError && !open && (
@@ -271,18 +273,18 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
           {view.label}
         </Pill>
         <ChevronDown
-          className={cn("h-4 w-4 shrink-0 text-os-muted transition-transform duration-200", open && "rotate-180")}
+          className={cn("size-icon shrink-0 text-os-muted transition-transform duration-open", open && "rotate-180")}
           aria-hidden
         />
       </button>
       <div
         className={cn(
-          "grid transition-[grid-template-rows] duration-200 ease-out",
+          "grid transition-[grid-template-rows] duration-slide",
           open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
         )}
       >
         <div className="overflow-hidden">
-          <div className="mx-5 mb-5 flex flex-col gap-4 rounded-os-item bg-os-well p-4 sm:mx-6 sm:ml-[76px]">
+          <div className="mx-5 mb-5 flex flex-col gap-4 rounded-os-item bg-popover p-4 sm:mx-6 sm:ml-[76px] border border-border">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
               <Detail term="Channel" value={CHANNEL_LABEL[msg.channel] ?? msg.channel} />
               <Detail term="Attempts" value={String(msg.attempts)} />
@@ -290,35 +292,35 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
               <Detail term="Status" value={view.label} />
               <Detail term="Target" value={msg.target} mono />
               <Detail term="Event" value={msg.eventType ?? "—"} mono />
-              <Detail term="Created" value={formatMonthDayTime(msg.createdAt, timeZone)} />
-              <Detail term="Sent" value={formatMonthDayTime(msg.sentAt, timeZone)} />
+              <Detail term="Created" value={formatDateTime(msg.createdAt, timeZone)} />
+              <Detail term="Sent" value={formatDateTime(msg.sentAt, timeZone)} />
             </dl>
             {msg.lastError && (
-              <p className="break-all rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive">
+              <Notice tone="danger">
                 {msg.lastError}
-              </p>
+              </Notice>
             )}
             {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
             {(msg.status === "Dead" || msg.status === "Pending") && (
               <div className="flex flex-wrap gap-2">
                 {msg.status === "Dead" && (
-                  <Button variant="primary" size="sm" type="button"
+                  <Button pending={pendingIntent === "retry"} variant="primary" type="button"
                     disabled={busy}
                     onClick={() => fetcher.submit({ intent: "retry", id: msg.id }, { method: "post" })}
                    >
-                    <RotateCw className="h-4 w-4" />
-                    {pendingIntent === "retry" ? "Retrying…" : "Retry"}
+                    <RotateCw className="size-icon" />
+                    Retry
                   </Button>
                 )}
-                <button
-                  type="button"
+                <Button
+                  variant="secondary"
+                  pending={pendingIntent === "cancel"}
                   disabled={busy}
                   onClick={() => void cancel()}
-                  className={cn(actionBtn(), "disabled:opacity-50")}
                 >
-                  <X className="h-4 w-4" />
-                  {pendingIntent === "cancel" ? "Canceling…" : "Cancel send"}
-                </button>
+                  <X className="size-icon" aria-hidden />
+                  Cancel send
+                </Button>
               </div>
             )}
           </div>
@@ -355,12 +357,12 @@ function RetryAllButton({ count, q }: { count: number; q: string }) {
   }
 
   return (
-    <Button variant="primary" size="sm" type="button"
-      disabled={fetcher.state !== "idle"}
+    <Button variant="primary" type="button"
+      pending={fetcher.state !== "idle"}
       onClick={() => void retryAll()}
      >
-      <RotateCw className="h-4 w-4" />
-      {fetcher.state !== "idle" ? "Retrying…" : "Retry all failed"}
+      <RotateCw className="size-icon" />
+      Retry all failed
     </Button>
   );
 }
@@ -369,20 +371,11 @@ type StatusFilter = "" | (typeof STATUSES)[number];
 
 export default function AdminOutboundMessages() {
   const { messages, statusFilter, q, counts, total, matching, page, hasNext } = useLoaderData<typeof loader>();
-  const { panel, actionBtn } = useOsChrome();
-  const [, setSearchParams] = useSearchParams();
+  const { panel } = useOsChrome();
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
+  const [status, setStatus] = useSearchParamChoice<StatusFilter>("status", STATUSES, "", { resets: "page" });
   const [open, setOpen] = useState<string | null>(null);
   const failed = counts.Dead ?? 0;
-
-  function onStatusChange(next: StatusFilter) {
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next) params.set("status", next);
-      else params.delete("status");
-      params.delete("page");
-      return params;
-    });
-  }
 
   function pageHref(nextPage: number): string {
     const params = new URLSearchParams();
@@ -395,44 +388,29 @@ export default function AdminOutboundMessages() {
 
   const firstShown = (page - 1) * PAGE_SIZE + 1;
 
-  const filterLabel = statusFilter ? statusView(statusFilter).label.toLowerCase() : "";
-
   return (
     <div className="flex flex-col gap-6">
-      <AdminSectionHeader section="messaging" />
+      <AdminSectionHeader
+        section="messaging"
+        controls={
+          failed > 0 && (statusFilter === "" || statusFilter === "Dead")
+            ? [{ kind: "custom", key: "retry", label: "Retry all failed", icon: RotateCw, render: () => <RetryAllButton count={failed} q={q} /> }]
+            : []
+        }
+      />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="max-w-full overflow-x-auto">
-          <Segmented<StatusFilter>
-            ariaLabel="Message status"
-            value={(statusFilter as StatusFilter) || ""}
-            onChange={onStatusChange}
-            options={[
-              { value: "", label: "All", count: total },
-              ...STATUSES.map((s) => ({ value: s, label: statusView(s).label, count: counts[s] ?? 0 })),
-            ]}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Form method="get" role="search" className="flex items-center gap-2">
-            <SearchInput
-              size="sm"
-              name="q"
-              defaultValue={q}
-              aria-label="Search messages"
-              placeholder="Search target, recipient, event, subject"
-              containerClassName="min-w-[240px] sm:w-72"
-            />
-            {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-            <button type="submit" className={actionBtn()}>
-              Search
-            </button>
-          </Form>
-          {failed > 0 && (statusFilter === "" || statusFilter === "Dead") && (
-            <RetryAllButton count={failed} q={q} />
-          )}
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search recipient, event or subject", label: "Search messages" }}
+        columns={[]}
+      />
+      {(total > 0 || status) && (
+        <StatusCounts<(typeof STATUSES)[number]>
+          counts={STATUSES.map((s) => ({ value: s, label: statusView(s).label, dot: TONE_DOT[statusView(s).tone], count: counts[s] ?? 0 }))}
+          value={status || null}
+          onChange={(next) => setStatus(next ?? "")}
+          total={total}
+        />
+      )}
 
       <ul className={panel}>
         {messages.map((m) => (
@@ -445,7 +423,13 @@ export default function AdminOutboundMessages() {
         ))}
         {messages.length === 0 && (
           <li>
-            <OutboundEmpty filtered={Boolean(q)} filterLabel={filterLabel} />
+            <OutboundEmpty 
+              filtered={Boolean(q || statusFilter)}
+              onClear={() => {
+                setQuery("");
+                setStatus("");
+              }}
+            />
           </li>
         )}
       </ul>

@@ -6,6 +6,8 @@ import { createRoot, type Root } from "react-dom/client";
 const submit = vi.fn();
 vi.mock("react-router", () => ({ useFetcher: () => ({ submit, data: undefined }) }));
 const upload = vi.fn();
+const confirm = vi.fn(async () => true);
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 vi.mock("~/education/lib/upload-offering-image", () => ({
   OFFERING_IMAGE_ACCEPT: "image/png",
   uploadOfferingImage: (...args: unknown[]) => upload(...args),
@@ -70,19 +72,22 @@ describe("OfferingPhotosField", () => {
     expect(submittedKeys()).toEqual([A.key, B.key]);
     expect((submit.mock.calls[0][0] as FormData).get("intent")).toBe("set-photos");
     expect(imgSrcs()).toEqual([A.src]);
-    expect(container.querySelector('[aria-label="Loading photo"]')).not.toBeNull();
+    expect(container.querySelector(".os-skeleton")).not.toBeNull();
     expect(createObjectURL).not.toHaveBeenCalled();
 
     render([A, B]);
     expect(imgSrcs()).toEqual([A.src, B.src]);
-    expect(container.querySelector('[aria-label="Loading photo"]')).toBeNull();
+    expect(container.querySelector(".os-skeleton")).toBeNull();
     URL.createObjectURL = original;
   });
 
-  it("removes a photo and saves the remaining keys", () => {
+  it("asks before removing a photo, then saves the remaining keys", async () => {
     render([A, B]);
     const remove = container.querySelectorAll<HTMLButtonElement>('button[aria-label="Remove photo"]')[0]!;
-    act(() => remove.click());
+    confirm.mockResolvedValueOnce(false);
+    await act(async () => remove.click());
+    expect(submit).not.toHaveBeenCalled();
+    await act(async () => remove.click());
     expect(submittedKeys()).toEqual([B.key]);
     expect(imgSrcs()).toEqual([B.src]);
   });

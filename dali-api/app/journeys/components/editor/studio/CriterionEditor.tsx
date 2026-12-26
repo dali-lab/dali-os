@@ -8,7 +8,7 @@ import { defaultRule, describeRule, ITEM_TYPE_LABELS, MODE_LABELS, RULE_KINDS_FO
 import type { AutoRule, AutoRuleKind, CanvasItemType, CheckMode, Criterion, StickyColor, StudioKind } from "~/journeys/lib/studio-types";
 import { TextInput } from "~/components/ui/TextInput";
 
-const captionClass = "text-xs text-os-grey flex flex-col gap-1";
+const captionClass = "text-xs text-muted-foreground flex flex-col gap-1";
 
 function NumberField({ label, value, onChange, min = 1 }: { label: string; value: number; onChange: (n: number) => void; min?: number }) {
   return (
@@ -174,7 +174,7 @@ export function CriterionEditor({
       />
 
       {criterion.mode === "auto" && criterion.rule && (
-        <div className="mt-3 space-y-3 os-glass-well rounded-os-item p-3">
+        <div className="mt-3 space-y-3 border border-border bg-os-well rounded-os-item p-3">
           <Labelled label="Check that">
             <Select
               ariaLabel="Check that"
@@ -186,9 +186,9 @@ export function CriterionEditor({
           <RuleFields rule={criterion.rule} hotspotCount={hotspotCount} onChange={(rule) => onChange({ ...criterion, rule })} />
           <p className={cn("flex items-start gap-1.5 text-xs leading-5", passesOnStarter ? "text-os-amber" : "text-os-muted")}>
             {passesOnStarter ? (
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <AlertTriangle className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
             ) : (
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <Check className="mt-0.5 size-icon-sm shrink-0" aria-hidden />
             )}
             {passesOnStarter ? "Already passes on the starter content, so learners get it for free." : describeRule(criterion.rule)}
           </p>

@@ -54,7 +54,7 @@ describe("SelfCheckInCard", () => {
 
   it("shows checked in when already present", async () => {
     await render({ alreadyPresent: true });
-    expect(container.textContent).toContain("You're checked in.");
+    expect(container.textContent).toContain("You're checked in");
     expect(button()).toBeNull();
   });
 
@@ -69,7 +69,7 @@ describe("SelfCheckInCard", () => {
     await render();
     await act(async () => button()!.click());
     expect(fetchMock).toHaveBeenCalledWith("/api/check-in", { method: "POST", credentials: "include" });
-    expect(container.textContent).toContain("You're checked in.");
+    expect(container.textContent).toContain("You're checked in");
   });
 
   it("shows the server error on a non-ok response", async () => {

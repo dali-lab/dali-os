@@ -34,9 +34,9 @@ export function AlbumCover({
         className="relative block pt-3 focus-visible:outline-none"
       >
         <span aria-hidden className="absolute inset-x-6 top-0 h-6 rounded-os-item bg-os-container-hi/60" />
-        <span aria-hidden className="absolute inset-x-3 top-1.5 h-6 rounded-os-item bg-os-container" />
+        <span aria-hidden className="absolute inset-x-3 top-1.5 h-6 rounded-os-item bg-muted" />
         <span
-          className="relative block overflow-hidden rounded-os-item bg-os-container group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-os-focus"
+          className="relative block overflow-hidden rounded-os-item bg-muted group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-ring"
           style={{ aspectRatio: `${width} / ${height}`, backgroundColor: color ?? undefined }}
         >
           {imageUrl && (
@@ -45,11 +45,11 @@ export function AlbumCover({
               alt=""
               loading={firstRow ? "eager" : "lazy"}
               decoding="async"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02]"
+              className="h-full w-full object-cover transition-transform duration-open motion-safe:group-hover/tile:scale-[1.02]"
             />
           )}
           <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--os-on-art-chip)] px-2.5 py-1 text-xs font-semibold text-[var(--os-on-art-ink)]">
-            <Layers className="h-3.5 w-3.5" aria-hidden />
+            <Layers className="size-icon-sm" aria-hidden />
             {photoCount(count)}
           </span>
         </span>
@@ -58,7 +58,7 @@ export function AlbumCover({
         <Link to={href} className="line-clamp-2 text-sm font-semibold text-foreground hover:underline">
           {title}
         </Link>
-        {subtitle && <span className="truncate text-xs text-os-grey">{subtitle}</span>}
+        {subtitle && <span className="truncate text-xs text-muted-foreground">{subtitle}</span>}
       </div>
     </article>
   );

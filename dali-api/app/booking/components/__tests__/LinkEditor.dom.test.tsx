@@ -204,7 +204,7 @@ describe("fields", () => {
     await type("Minutes", value);
     await clickText(document.body, "Add");
     expect(bodyText()).toContain("Lengths can be 5 to 480 minutes, in steps of 5.");
-    expect(saveButton().disabled).toBe(true);
+    expect(saveButton()).toBeUndefined();
   });
 
   it("stops at eight lengths", async () => {
@@ -324,20 +324,19 @@ describe("editing a link with bookings", () => {
     expect(bodyText()).toContain("Resume link");
   });
 
-  it("starts with Save changes off, no count and no bookings note", async () => {
+  it("starts with no save bar and no bookings note", async () => {
     await mount(props());
-    expect(saveButton().disabled).toBe(true);
-    expect(bodyText()).not.toContain("unsaved");
+    expect(saveButton()).toBeUndefined();
+    expect(bodyText()).not.toContain("Unsaved changes");
     expect(bodyText()).not.toContain("keep their time and length");
   });
 
-  it("counts unsaved changes and explains that bookings keep their time", async () => {
+  it("offers to save only once something changed, and explains that bookings keep their time", async () => {
     await mount(props());
     await type("Title", "Chat with Ada");
-    expect(bodyText()).toContain("1 unsaved change");
+    expect(bodyText()).toContain("Unsaved changes");
     expect(bodyText()).toContain("The 2 upcoming bookings keep their time and length. Changes apply to new bookings only.");
     await type("Description (optional)", "Questions welcome.");
-    expect(bodyText()).toContain("2 unsaved changes");
     expect(saveButton().disabled).toBe(false);
   });
 
@@ -393,7 +392,7 @@ describe("editing a link with bookings", () => {
     fetchMock.reply(200, { ok: true, cancelled: 0 });
     await mount(props({ link: link({ upcomingCount: 0, nextBookingAt: null }) }));
     await clickText(document.body, "Delete link");
-    await clickText(document.body, "Delete link", "[role='dialog'] button");
+    await clickText(document.body, "Delete", "[role='dialog'] button");
     expect(fetchMock.last().method).toBe("DELETE");
     expect(bodyText()).toContain("links list");
   });
@@ -422,5 +421,18 @@ describe("preview", () => {
   it("has no booking page link before the link exists", async () => {
     await mount(props({ link: null }));
     expect(document.body.querySelector("aside a")).toBeNull();
+  });
+});
+
+describe("discarding", () => {
+  it("clears the error with the edit", async () => {
+    await mount(props());
+    await type("Title", "");
+    await act(async () => saveButton().click());
+    await flush();
+    expect(bodyText()).toContain("The link needs a title.");
+    await clickText(document.body, "Discard");
+    expect(input("Title").value).toBe("General meeting");
+    expect(bodyText()).not.toContain("The link needs a title.");
   });
 });

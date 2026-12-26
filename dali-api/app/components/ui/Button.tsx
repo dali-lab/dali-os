@@ -1,34 +1,17 @@
-import type { ButtonHTMLAttributes, Ref } from "react";
+import type { ButtonHTMLAttributes, MouseEvent, Ref } from "react";
+import { LoaderCircle } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { Tooltip } from "./floating/Tooltip";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 export type ButtonTone = "danger";
-export type ButtonSize = "xs" | "sm" | "md";
-
-const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-coral/30 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
-
-const VARIANTS: Record<ButtonVariant, string> = {
-  // DALI brand coral ("Sunrise") is the single primary action across the app.
-  primary:
-    "bg-accent-coral text-white hover:bg-accent-coral/90",
-  secondary:
-    "bg-card text-foreground border border-border hover:bg-muted",
-  ghost: "text-muted-foreground hover:text-foreground hover:bg-muted",
-  destructive:
-    "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-};
-
-const SIZES: Record<ButtonSize, string> = {
-  xs: "px-2.5 py-1 text-xs touch:min-h-[40px]",
-  sm: "px-3 py-1.5 text-xs touch:min-h-[40px]",
-  md: "px-4 py-2 text-sm",
-};
+/** 32px by default; "sm" is 28px, for a button inside a row or a card. */
+export type ButtonSize = "sm" | "md";
 
 /**
- * Shared class string for button-styled elements. Use this directly on
- * `<Link>` / `<a>` / `Form` submit buttons so they match the `Button`
- * component without needing a polymorphic wrapper.
+ * The button look for a `<Link>`, `<a>` or `<label>` that acts as one. The look
+ * lives in app.css under `.dali-btn` in the components layer, so any utility a
+ * caller passes wins.
  */
 export function buttonClasses(
   variant: ButtonVariant = "primary",
@@ -37,19 +20,11 @@ export function buttonClasses(
   solid = false,
   tone?: ButtonTone,
 ): string {
-  // The `dali-btn--*` markers carry the button's *role and size* in the
-  // markup, which the utility classes above only encode as colours/padding.
-  // The dali.os shell restyles buttons off them (see app.css), so one theme
-  // lands on every button in the app — dialog footers included — instead of
-  // each caller opting in.
   return cn(
-    BASE,
-    `dali-btn dali-btn--${variant} dali-btn--size-${size}`,
+    `dali-btn dali-btn--${variant}`,
+    size === "sm" && "dali-btn--sm",
     solid && "dali-btn--solid",
     tone === "danger" && "dali-btn--danger",
-    VARIANTS[variant],
-    SIZES[size],
-    tone === "danger" && "text-destructive",
     className,
   );
 }
@@ -59,8 +34,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   /** Full-strength brand fill inside the dali.os shell, where primary is otherwise pastel. */
   solid?: boolean;
-  /** Danger ink on a quiet variant, for an action that cancels or removes. */
+  /** A red label on a grey or ghost button, for an action that removes or rejects. */
   tone?: ButtonTone;
+  /** The action is running: a spinner takes the icon's place, and the words and width stay. */
+  pending?: boolean;
+  /** Why it can't be used right now. The button turns grey but stays reachable, and says so on hover, focus and tap. */
+  disabledReason?: string | null | false;
   /** React 19 forwards `ref` as a plain prop; typed here so callers can pass one. */
   ref?: Ref<HTMLButtonElement>;
 }
@@ -72,13 +51,38 @@ export function Button({
   tone,
   className,
   type = "button",
+  pending = false,
+  disabled,
+  disabledReason,
+  children,
   ...props
 }: ButtonProps) {
+  if (disabledReason && !pending) {
+    return (
+      <Tooltip content={disabledReason} variant="rich" openOnTap>
+        <button
+          {...props}
+          type={type}
+          className={buttonClasses(variant, size, className, solid, tone)}
+          aria-disabled="true"
+          data-explains
+          onClick={(e: MouseEvent) => e.preventDefault()}
+        >
+          {children}
+        </button>
+      </Tooltip>
+    );
+  }
   return (
     <button
       type={type}
       className={buttonClasses(variant, size, className, solid, tone)}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       {...props}
-    />
+    >
+      {pending && <LoaderCircle className="dali-btn-spinner" aria-hidden />}
+      {children}
+    </button>
   );
 }

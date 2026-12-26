@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
@@ -87,12 +88,9 @@ export function SigningFillView({
         {next && <input type="hidden" name="next" value={next} />}
         <input type="hidden" name="fieldValues" value={JSON.stringify(values)} />
         {error && (
-          <p
-            role="alert"
-            className="w-full rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
+          <Notice tone="danger" className="w-full">
             {error}
-          </p>
+          </Notice>
         )}
         {!allRequiredFilled && (
           <span className="text-sm text-muted-foreground">
@@ -115,15 +113,15 @@ export function SigningFillView({
 
       {showFollowAlong && (
         <div className={cn("pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4", Z.chromeTop)}>
-          <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-border bg-card/95 px-4 py-2 shadow-lg backdrop-blur">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-border bg-popover/95 px-4 py-2 shadow-lg backdrop-blur">
             <div className="flex items-center gap-2">
-              <ProgressBar pct={pct} className="w-24" />
+              <ProgressBar label="Required fields filled" pct={pct} className="w-24" />
               <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">
                 {filledCount}/{totalRequired}
               </span>
             </div>
-            <Button size="sm" onClick={jumpToNext}>
-              <ArrowDown className="h-3.5 w-3.5" />
+            <Button onClick={jumpToNext}>
+              <ArrowDown className="size-icon-sm" />
               {filledCount === 0 ? "Start signing" : "Next field"}
             </Button>
           </div>

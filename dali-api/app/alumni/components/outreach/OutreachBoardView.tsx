@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
-import { BOARD_TITLE_CLASS, boardTitleStyle } from "~/components/board/status-accent";
+import { ColumnTitle } from "~/components/board/column";
+import { StatusMark } from "~/components/ui/Pill";
 import { Avatar } from "~/components/ui/Avatar";
 import { cn } from "~/lib/cn";
 import { useProgress } from "~/projects/progress/context";
-import { statusAccentFor } from "~/projects/progress/board/BoardTaskCard";
+import { TASK_STATUS_MEANING } from "~/projects/progress/PropertyChip";
 import { useBoardActions } from "~/projects/progress/board/useBoardActions";
 import { useNewTask } from "~/projects/progress/new-task";
 import { applyFilters } from "~/projects/progress/state";
@@ -34,7 +35,6 @@ type Item =
   | { key: string; type: "card"; task: ProgressTask; groupKey: string }
   | { key: string; type: "role"; openRole: OpenRole; groupKey: string };
 
-const SHELL = "flex-shrink-0 border border-transparent rounded-os-item bg-os-card flex flex-col";
 const LIST = "flex flex-col gap-2 p-2 min-h-[240px] max-h-[calc(100vh-18rem)] overflow-y-auto";
 
 export const INITIATIVE_DROP_MESSAGE = "A card stays in its initiative. Move it to another status or owner instead.";
@@ -47,13 +47,12 @@ function InitiativeHeader({ initiative, count }: { initiative: OutreachInitiativ
   const dates = formatInitiativeDates(initiative);
   return (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <ColumnTitle count={count}>
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-medium text-foreground">{initiative.title}</span>
+          <span className="truncate">{initiative.title}</span>
           {initiative.archived && <ArchivedTag />}
         </span>
-        <span className="shrink-0 rounded-full bg-os-bg px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">{count}</span>
-      </div>
+      </ColumnTitle>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         {dates && <span>{dates}</span>}
         {initiative.ownerName && (
@@ -72,9 +71,10 @@ function InitiativeHeader({ initiative, count }: { initiative: OutreachInitiativ
               data-role-chip={open === 0 ? "filled" : "open"}
               className={cn(
                 "rounded-full border px-2 py-0.5 text-xs",
-                open === 0 ? "border-transparent bg-os-green/15 text-os-green" : "border-dashed border-os-container text-muted-foreground",
+                open === 0 ? "inline-flex items-center gap-1.5 border-transparent bg-os-tag text-foreground" : "border-dashed border-border text-muted-foreground",
               )}
             >
+              {open === 0 && <StatusMark meaning="done" className="h-[6px] w-[6px]" />}
               {r.title} {filledCount(r.slots, r.done)}/{roleSlots(r.slots)}
             </span>
           );
@@ -152,27 +152,17 @@ export function OutreachBoardView({ allTasks, filters, display, openTask }: Prog
   }
 
   const columns: KanbanColumn<Item>[] = groups.map((group) => {
-    const accent = group.status ? statusAccentFor(group.status) : null;
     const declinedRail = group.status === "Cancelled";
     return {
       id: group.key,
-      title: group.initiative ? (
+      title: group.label,
+      count: group.cards.length,
+      meaning: group.status ? TASK_STATUS_MEANING[group.status] : undefined,
+      tint: "status",
+      header: group.initiative ? (
         <InitiativeHeader initiative={group.initiative} count={group.cards.length} />
-      ) : accent ? (
-        <span className={BOARD_TITLE_CLASS} style={boardTitleStyle(accent)}>
-          {group.label}
-        </span>
-      ) : (
-        group.label
-      ),
-      className: cn(SHELL, "w-full", declinedRail ? "md:w-56" : "md:w-64"),
-      headerClassName: "flex items-center justify-between gap-2 px-3 py-2 rounded-t-os-item",
-      headerStyle: accent ? { background: accent.fill, color: accent.ink } : undefined,
-      headerExtra: group.initiative ? null : (
-        <span className="shrink-0 rounded-full bg-os-bg px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">
-          {group.cards.length}
-        </span>
-      ),
+      ) : undefined,
+      className: cn("w-full", declinedRail ? "md:w-56" : "md:w-64"),
       cards: cardItems(group),
       renderEmpty: group.initiative
         ? () => <EmptyInitiativeColumn initiative={group.initiative!} />

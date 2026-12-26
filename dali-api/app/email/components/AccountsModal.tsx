@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { Link, useFetcher } from "react-router";
 import { Archive, ArchiveRestore, Settings2, Unplug } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -17,10 +18,7 @@ export function connectHref(target: string) {
 function StatusDot({ error }: { error?: string | null }) {
   if (!error) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-2 py-0.5 text-xs text-foreground">
-      <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
-      Needs reconnect
-    </span>
+    <Pill dot="stopped">Needs reconnect</Pill>
   );
 }
 
@@ -60,16 +58,16 @@ export function AccountsModal({
     if (ok) fetcher.submit({ intent: "disconnect", accountId }, { method: "post" });
   };
 
-  const section = "flex flex-col divide-y divide-os-container";
-  const heading = "mb-1 text-xs font-semibold uppercase tracking-wide text-os-muted";
+  const section = "flex flex-col divide-y divide-border";
+  const heading = "mb-1 text-xs font-semibold text-os-muted";
   const note = "mt-1 text-xs text-os-muted";
   // Optimistic: flip the switch before the loader catches up.
   const pendingSubscribe = (categoryId: string) =>
     fetcher.formData?.get("categoryId") === categoryId ? fetcher.formData.get("intent") === "subscribe" : null;
-  const connectBtn = buttonClasses("secondary", "sm");
+  const connectBtn = buttonClasses("secondary");
 
   return (
-    <Modal open onClose={onClose} labelledBy="mail-accounts-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="mail-accounts-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId="mail-accounts-title" title="Inboxes" onClose={onClose} />
       <div className="flex flex-col gap-6">
         {personalInbox && (
@@ -85,7 +83,7 @@ export function AccountsModal({
                     onClick={() => disconnect(personalInbox.id, personalInbox.address)}
                   />
                 ) : (
-                  <Button variant="secondary" size="sm" onClick={onConnectPersonal}>
+                  <Button variant="secondary" onClick={onConnectPersonal}>
                     {personalInbox.syncError ? "Reconnect" : "Connect"}
                   </Button>
                 )}
@@ -134,13 +132,13 @@ export function AccountsModal({
                 to="/admin/messaging/senders#inbox-categories"
                 className="ml-auto inline-flex items-center gap-1 text-xs text-os-muted hover:text-foreground"
               >
-                <Settings2 className="h-3.5 w-3.5" />
+                <Settings2 className="size-icon-sm" />
                 Manage categories
               </Link>
             )}
           </div>
           {data.categories.length === 0 ? (
-            <p className="py-2 text-sm text-os-muted">No shared inboxes are open to you yet.</p>
+            <p className="py-2 text-sm text-muted-foreground">No shared inboxes are open to you yet.</p>
           ) : (
             <div className={section}>
               {data.categories.map((c) => {

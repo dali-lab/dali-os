@@ -280,11 +280,11 @@ export const PROFILE_ERRORS: Record<ProfileField, string> = {
   timeZone: "That timezone isn't a recognized IANA zone.",
   classYear: "Class year must be a 4-digit year.",
   birthday: "Birthday must be a valid date.",
-  handle: "That handle is already taken — pick another.",
+  handle: "That handle is already taken. Pick another.",
   netId:
-    "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+    "That NetID is already on another account. Contact ops to merge or correct the duplicate.",
   unique:
-    "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+    "That NetID is already on another account. Contact ops to merge or correct the duplicate.",
   classYearLocked: "That class year would make you a current member again. Ask Core to change it.",
   netIdLocked: "Ask Core to change your NetID.",
   askMeAbout: "Pick up to 10 topics, 40 characters each.",
@@ -709,7 +709,7 @@ export async function loadProfilePage({
   }));
 
   const roleLabels = [
-    ...coreTitles.map((c) => (c.leadTitle ? `Core — ${c.leadTitle}` : "Core")),
+    ...coreTitles.map((c) => (c.leadTitle ? `Core · ${c.leadTitle}` : "Core")),
     ...domainLeadRows.map((d) => `${d.domain.displayName} Lead`),
     // Named by what they teach: "Instructor" alone doesn't identify a post, and
     // a member can hold several in one term.

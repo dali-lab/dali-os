@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   audienceChangeBody,
   audienceChanges,
@@ -6,6 +6,8 @@ import {
   notebookStats,
   notebookWhoLabel,
 } from "~/components/notebooks/notebook-picker";
+
+vi.setSystemTime(new Date("2026-10-25T16:00:00Z"));
 
 describe("audienceChanges", () => {
   const lab = { workspaceType: "Lab", workspaceId: null, who: "lab" as const };
@@ -74,11 +76,11 @@ describe("notebookQueryString", () => {
 
 describe("notebookStats", () => {
   it("counts notes and names the last date", () => {
-    expect(notebookStats({ tabCount: 3, lastNoteAt: "2026-09-10T15:00:00.000Z" })).toBe("3 notes · last Sep 10, 2026");
+    expect(notebookStats({ tabCount: 3, lastNoteAt: "2026-09-10T15:00:00.000Z" })).toBe("3 notes · last Sep 10");
   });
 
   it("says note in the singular", () => {
-    expect(notebookStats({ tabCount: 1, lastNoteAt: "2026-09-10T15:00:00.000Z" })).toBe("1 note · last Sep 10, 2026");
+    expect(notebookStats({ tabCount: 1, lastNoteAt: "2026-09-10T15:00:00.000Z" })).toBe("1 note · last Sep 10");
   });
 
   it("leaves the date off a notebook with no dated note", () => {

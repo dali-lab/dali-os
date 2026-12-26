@@ -26,7 +26,7 @@ export default function Logout() {
         </Form>
         <a
           href="/"
-          className="flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold text-os-grey hover:text-foreground"
+          className="flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold text-muted-foreground hover:text-foreground"
         >
           Stay signed in
         </a>

@@ -10,7 +10,7 @@ import { LEGACY_REDIRECTS, resolveLegacyRedirect } from "~/lib/legacy-redirects"
 
 const accounts = sectionByKey("accounts")!;
 const platform = sectionByKey("platform")!;
-const payroll = sectionByKey("payroll")!;
+const reconcile = sectionByKey("reconcile")!;
 
 describe("visibleTabs", () => {
   it("hides admin-only tabs from Core members", () => {
@@ -19,8 +19,10 @@ describe("visibleTabs", () => {
   });
 
   it("hides every tab of an admin-only section from Core members", () => {
-    expect(visibleTabs(payroll, false)).toEqual([]);
-    expect(visibleTabs(payroll, true).map((t) => t.key)).toEqual(["hire-setup", "reconcile"]);
+    for (const key of ["hire-setup", "reconcile"]) {
+      expect(visibleTabs(sectionByKey(key)!, false)).toEqual([]);
+      expect(visibleTabs(sectionByKey(key)!, true).map((t) => t.key)).toEqual([key]);
+    }
   });
 
   it("lists the Platform tabs for admins", () => {
@@ -41,8 +43,8 @@ describe("sectionLanding", () => {
     expect(sectionLanding(accounts, false)).toBe("/admin/accounts/security");
   });
 
-  it("has nowhere to land a Core member in Payroll", () => {
-    expect(sectionLanding(payroll, false)).toBeNull();
+  it("has nowhere to land a Core member in payroll", () => {
+    expect(sectionLanding(reconcile, false)).toBeNull();
   });
 });
 
@@ -51,7 +53,15 @@ describe("adminTrail", () => {
 
   it("reads Admin › Section › Tab on a tab page", () => {
     expect(labels("outbox")).toEqual(["Admin", "Messaging", "Outbox"]);
+  });
+
+  it("puts the two payroll pages under Payroll and switches between them", () => {
     expect(labels("reconcile")).toEqual(["Admin", "Payroll", "Reconcile"]);
+    expect(labels("hire-setup")).toEqual(["Admin", "Payroll", "Hire setup"]);
+    expect(adminTrail("reconcile", true).at(-1)!.siblings!.map((s) => [s.label, s.current])).toEqual([
+      ["Hire setup", false],
+      ["Reconcile", true],
+    ]);
   });
 
   it("stops at the section for a single-tab section", () => {
@@ -59,15 +69,15 @@ describe("adminTrail", () => {
     expect(labels("rooms")).toEqual(["Admin", "Rooms"]);
   });
 
-  it("keeps Payroll and admin-only tabs out of a Core member's switchers", () => {
+  it("keeps payroll and admin-only tabs out of a Core member's switchers", () => {
     const [, section, tab] = adminTrail("security", false);
-    expect(section!.siblings!.map((s) => s.label)).not.toContain("Payroll");
+    expect(section!.siblings!.map((s) => s.label)).not.toEqual(expect.arrayContaining(["Reconcile"]));
     expect(tab!.siblings!.map((s) => s.label)).toEqual(["Security"]);
   });
 
   it("gives every section switcher entry a real URL", () => {
     const [, section] = adminTrail("jobs", true);
-    for (const s of section!.siblings!) expect(s.to).toMatch(/^\/admin\/[a-z-]+$/);
+    for (const s of section!.siblings!) expect(s.to).toMatch(/^\/admin\/[a-z-]+(\/[a-z-]+)?$/);
   });
 
   it("yields a lone root crumb for an unknown key, which the shell hides", () => {

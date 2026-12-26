@@ -2,13 +2,13 @@ import { useLocation } from "react-router";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { RoleInstance } from "~/lib/roles";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { DateField } from "~/components/ui/DateField";
 import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { formatDateShort, formatTimeOnly } from "~/lib/display";
+import { formatSessionWhen, formatDay } from "~/lib/display";
 import type { ExternalEventDTO, TimeEntryDTO } from "~/calendar/lib/types";
 import { EventDetailBody } from "~/calendar/components/WeekGrid";
 import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
@@ -16,6 +16,7 @@ import { useSubmitBackground } from "~/calendar/lib/background-submissions";
 import { TextArea } from "~/components/ui/TextArea";
 import { Button } from "~/components/ui/Button";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Shown wherever time can be logged but the user holds no paid role. Every
 // entry must attribute to one, so there's nothing valid to submit.
@@ -42,7 +43,7 @@ function TimesheetEntryForm({
   compact?: boolean;
   idPrefix: string;
 }) {
-  const { formClass, formTrigger } = useOsChrome();
+  const { formClass } = useOsChrome();
   const submitBackground = useSubmitBackground();
   // Post to whichever calendar route is mounted — /calendar for members,
   // /portal/calendar for the non-member copy. A hardcoded "/calendar" would
@@ -137,9 +138,8 @@ function TimesheetEntryForm({
             onChange={(v) => setRoleKey(v)}
             placeholder="Select a role…"
             options={myRoles.map((r) => ({ value: roleOptionKey(r), label: r.label }))}
-            buttonClassName={`${formTrigger} ${
-              roleKey ? "border-border" : "border-destructive"
-            }`}
+            buttonClassName="w-full"
+            invalid={!roleKey}
           />
         )}
       </div>
@@ -161,14 +161,8 @@ function TimesheetEntryForm({
       </div>
 
       <div className="flex items-center justify-end gap-2 pt-1">
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
-        >
-          Cancel
-        </button>
-        <Button variant="primary" size="md"
+        <ModalCancel onCancel={onClose} />
+        <Button variant="primary"
           type="submit"
           disabled={!canSubmit}
         >
@@ -206,15 +200,8 @@ export function TimesheetDragPopover({
       aria-label="New timesheet entry"
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-[1]">
-        <h2 className="font-heading font-semibold text-sm text-foreground">New timesheet entry</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <h2 className="font-semibold text-sm text-foreground">New timesheet entry</h2>
+        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
       </div>
 
       <TimesheetEntryForm
@@ -288,7 +275,7 @@ export function TimesheetEditPopover({
   timezone: string;
   onClose: () => void;
 }) {
-  const { formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel } = useOsChrome();
   const submitBackground = useSubmitBackground();
   const actionPath = useLocation().pathname;
   const [start, setStart] = useState(startLocal);
@@ -380,15 +367,8 @@ export function TimesheetEditPopover({
     >
       <div className="w-80 shrink-0 sm:overflow-y-auto">
         <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-[1]">
-          <h2 className="font-heading font-semibold text-sm text-foreground">Edit timesheet entry</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-muted"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <h2 className="font-semibold text-sm text-foreground">Edit timesheet entry</h2>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         <form onSubmit={submit} className={cn("p-3 space-y-3", formClass)}>
@@ -439,9 +419,8 @@ export function TimesheetEditPopover({
                   : []),
                 ...myRoles.map((r) => ({ value: roleOptionKey(r), label: r.label })),
               ]}
-              buttonClassName={`${formTrigger} ${
-                roleKey ? "border-border" : "border-destructive"
-              }`}
+              buttonClassName="w-full"
+            invalid={!roleKey}
             />
             {!roleKey && <p className="mt-1 text-xs text-destructive">Pick a role to save this entry.</p>}
           </div>
@@ -463,22 +442,12 @@ export function TimesheetEditPopover({
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={del}
-              className="px-3 py-2 text-sm font-medium rounded-md text-destructive hover:bg-destructive/10"
-            >
+            <Button type="button" variant="ghost" tone="danger" onClick={del}>
               Delete
-            </button>
+            </Button>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-3 py-2 text-sm font-medium rounded-md border border-border hover:bg-muted"
-              >
-                Cancel
-              </button>
-              <Button variant="primary" size="md"
+              <ModalCancel onCancel={onClose} />
+              <Button variant="primary"
                 type="submit"
                 disabled={!canSubmit}
               >
@@ -497,8 +466,8 @@ export function TimesheetEditPopover({
             title={linkedEvent.title}
             timeRange={
               linkedEvent.allDay
-                ? formatDateShort(linkedEvent.startIso, timezone)
-                : `${formatDateShort(linkedEvent.startIso, timezone)} · ${formatTimeOnly(linkedEvent.startIso, timezone)} – ${formatTimeOnly(linkedEvent.endIso, timezone)}`
+                ? formatDay(linkedEvent.startIso, timezone)
+                : formatSessionWhen(linkedEvent.startIso, linkedEvent.endIso, timezone)
             }
             sourceLabel={linkedEventCalendar}
             accentColor={linkedEvent.color}

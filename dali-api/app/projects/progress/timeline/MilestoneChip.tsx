@@ -44,7 +44,7 @@ export function CheckToggle({
     >
       <MilestoneStateIcon
         state={checked ? "done" : "open"}
-        className={cn("h-4 w-4", onChange && !checked && "group-hover/check:text-os-green")}
+        className={cn("size-icon", onChange && !checked && "group-hover/check:text-os-green")}
       />
       {children ?? <span className={cn("min-w-0", checked && "text-muted-foreground")}>{label}</span>}
     </button>
@@ -67,20 +67,21 @@ export function MilestoneChip({
 }) {
   const items = m.entries.flatMap((e) => e.checklist);
   const progress = items.length > 0 ? checklistProgress(items) : null;
-  const icon = <MilestoneStateIcon state={m.state} className="mt-px h-3.5 w-3.5" />;
+  const count = items.length > 0 ? `${items.filter((i) => i.done).length}/${items.length}` : null;
+  const icon = <MilestoneStateIcon state={m.state} className="mt-px size-icon-sm" />;
   const body = compact ? (
     <span className="sr-only">{m.title}</span>
   ) : (
-    <span className="flex min-w-0 flex-col text-[11px] font-medium leading-snug text-foreground">
+    <span className="flex min-w-0 flex-col text-xs font-medium leading-snug text-foreground">
       <span>
         <span data-milestone-title className="line-clamp-2">
           {m.title}
         </span>
         {m.more > 0 && <span className="text-muted-foreground"> +{m.more}</span>}
       </span>
-      {(m.due || progress) && (
-        <span data-milestone-due className="text-[10px] font-normal text-muted-foreground">
-          {[m.due, progress].filter(Boolean).join(" · ")}
+      {(m.due || count) && (
+        <span data-milestone-due className="truncate font-normal text-muted-foreground">
+          {[m.due, count].filter(Boolean).join(" · ")}
         </span>
       )}
     </span>

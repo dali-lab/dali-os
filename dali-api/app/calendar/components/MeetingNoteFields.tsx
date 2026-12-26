@@ -100,9 +100,6 @@ export type FilingSuggestionInput = {
 
 type PickerRequest = { space: NoteSpace | null; newLabel: string; newSpace: NoteSpace };
 
-const chipClass =
-  "inline-flex max-w-full items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-foreground transition-colors hover:bg-muted/60";
-
 type GroupChip = { groupId: string; label: string; reason: string; space: NoteSpace };
 
 function FilingOptions({
@@ -126,20 +123,20 @@ function FilingOptions({
         <ul aria-label="Suggested notebooks" className="flex flex-wrap gap-1.5">
           {pairChip && (
             <li>
-              <button type="button" onClick={() => onPair(pairChip.menteeId)} className={chipClass}>
-                <Plus className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+              <Button variant="secondary" size="sm" className="max-w-full" onClick={() => onPair(pairChip.menteeId)}>
+                <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                 <span className="truncate">{pairChip.label}</span>
                 <span className="text-muted-foreground">{pairChip.reason}</span>
-              </button>
+              </Button>
             </li>
           )}
           {chips.map((c) => (
             <li key={c.groupId}>
-              <button type="button" onClick={() => onChip(c.space)} className={chipClass}>
-                <Plus className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+              <Button variant="secondary" size="sm" className="max-w-full" onClick={() => onChip(c.space)}>
+                <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                 <span className="truncate">{c.label}</span>
                 <span className="text-muted-foreground">{c.reason}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -147,8 +144,8 @@ function FilingOptions({
       {error && <p className="text-xs text-destructive">{error}</p>}
       {/* One entry point: the picker pane, whose list leads with New notebook. */}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={onSearch}>
-          <Search className="h-3.5 w-3.5" aria-hidden />
+        <Button variant="secondary" onClick={onSearch}>
+          <Search className="size-icon-sm" aria-hidden />
           Pick a notebook
         </Button>
       </div>
@@ -176,7 +173,6 @@ type MeetingNoteFieldsProps = {
   /** "create" adds the Meeting notes and Whiteboard checkboxes; "note" always
    *  makes a note; "edit" changes the notebook an existing meeting files into. */
   surface?: "create" | "note" | "edit";
-  fieldClass: string;
   labelClass: string;
   meetingTitle?: string;
   meetingId?: string | null;
@@ -210,7 +206,6 @@ export function MeetingNoteFields(props: MeetingNoteFieldsProps) {
 function LegacyMeetingNoteFields({
   note,
   surface = "note",
-  fieldClass,
   labelClass,
   meetingTitle = "",
   meetingId = null,
@@ -406,7 +401,7 @@ function LegacyMeetingNoteFields({
 
   const placeRow = place ? (
     <div className="space-y-3">
-      <div className="flex min-h-[42px] items-center gap-2 rounded-[10px] border border-border bg-background py-1 pl-2 pr-2">
+      <div className="flex min-h-[42px] items-center gap-2 rounded-lg border border-border bg-os-field py-1 pl-2 pr-2">
         <IconButton
           label="Back to notebooks"
           icon={ChevronLeft}
@@ -422,7 +417,6 @@ function LegacyMeetingNoteFields({
         {place.kind === "new" && (
           <Button
             variant="secondary"
-            size="sm"
             onClick={() => {
               setFolderError(null);
               setFolderOpen(true);
@@ -459,7 +453,7 @@ function LegacyMeetingNoteFields({
                 { value: "", label: "Default template" },
                 ...templates.map((t) => ({ value: t.id, label: t.title })),
               ]}
-              buttonClassName={`${fieldClass} inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40`}
+              buttonClassName="w-full"
             />
           </div>
         </div>

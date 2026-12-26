@@ -7,6 +7,7 @@ import {
   MAX_UPLOAD_LABEL,
   fileMatchesAccept,
 } from "~/lib/file-validation";
+import { InitialCover } from "~/components/cover/InitialCover";
 import { CoverThumb } from "~/components/cover/CoverThumb";
 import { PhotoCropModal } from "~/components/PhotoCropModal";
 import { useDialog } from "~/components/ui/dialog";
@@ -188,7 +189,6 @@ export function ProjectImageBanner({
   }
 
   const busy = uploading || fetcher.state !== "idle";
-  const initial = projectName.trim().charAt(0).toUpperCase() || "?";
 
   const clickable = canEdit && !busy;
 
@@ -211,12 +211,7 @@ export function ProjectImageBanner({
           ) : fallbackCover ? (
             <CoverThumb url={fallbackCover} className="h-full w-full" />
           ) : (
-            // Default banner: deterministic gradient + project initial.
-            <div className="w-full h-full bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center">
-              <span className="font-heading font-bold text-5xl text-os-accent/70">
-                {initial}
-              </span>
-            </div>
+            <InitialCover name={projectName} />
           )}
 
           {busy && (
@@ -238,7 +233,7 @@ export function ProjectImageBanner({
               onClick={() => fileRef.current?.click()}
               className="inline-flex items-center gap-1.5 rounded-md bg-[var(--os-on-art-chip)] hover:bg-[var(--os-on-art-chip-hover)] text-[var(--os-on-art-ink)] text-xs font-medium px-2.5 py-1.5 opacity-90 transition-colors"
             >
-              <Camera className="w-4 h-4" />
+              <Camera className="size-icon" />
               {previewUrl ? "Replace image" : "Upload image"}
             </button>
             {previewUrl && (
@@ -248,7 +243,7 @@ export function ProjectImageBanner({
                 aria-label="Remove project image"
                 className="inline-flex items-center gap-1.5 rounded-md bg-[var(--os-on-art-chip)] hover:bg-[var(--os-on-art-chip-hover)] text-[var(--os-on-art-ink)] text-xs font-medium px-2.5 py-1.5 opacity-90 transition-colors"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="size-icon" />
                 Remove
               </button>
             )}
@@ -264,7 +259,7 @@ export function ProjectImageBanner({
         className="hidden"
       />
 
-      {error && <p className="text-xs text-os-red">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
 
       <PhotoCropModal
         open={cropSrc !== null}

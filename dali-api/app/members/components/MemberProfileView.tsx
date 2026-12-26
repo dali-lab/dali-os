@@ -1,3 +1,8 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
+import { formatDateShort } from "~/lib/display";
+import { useTabHref } from "~/hooks/useTabHref";
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Form,
@@ -52,6 +57,7 @@ import {
 import { Activity, Heart, User as ProfileTabIcon } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { Pill } from "~/components/ui/Pill";
 import { Toggle } from "~/components/ui/Toggle";
 import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
 import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
@@ -71,7 +77,7 @@ import { PixelBoardLink } from "./PixelBoardLink";
 import { PixelCharacter } from "./PixelCharacter";
 import { PixelLinks } from "./PixelLinks";
 import { MAX_LAB_GREETING } from "~/members/lib/profile-limits";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { ImportWorkHistoryModal } from "./ImportWorkHistoryModal";
 import { WorkExperienceFields, type WorkExperienceFieldValues } from "./WorkExperienceFields";
 import { modalCardClass } from "~/components/os-chrome";
@@ -169,16 +175,7 @@ export function MemberProfileView({
   const wantTab = isTab(tabParam) ? tabParam : "profile";
   const tab: Tab =
     wantTab === "mentorship" && !mentorshipPanel ? "profile" : wantTab;
-  const setTab = (next: Tab) => {
-    if (next === tab) return;
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", next);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  };
+  const { tabHref } = useTabHref();
 
   // The project hub deep-links to a member's assignments (#project-assignments)
   // to change a level, and those now live under Activity. Done in an effect
@@ -186,7 +183,15 @@ export function MemberProfileView({
   // hash — reading it during render would mismatch on hydration.
   const location = useLocation();
   useEffect(() => {
-    if (location.hash === "#project-assignments") setTab("activity");
+    if (location.hash === "#project-assignments" && tab !== "activity") {
+      setSearchParams(
+        (prev) => {
+          prev.set("tab", "activity");
+          return prev;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.hash]);
 
@@ -239,14 +244,14 @@ export function MemberProfileView({
           label: TAB_LABELS[t],
           icon: TAB_ICONS[t],
           active: tab === t,
-          onClick: () => setTab(t),
+          href: tabHref(t),
         }))}
       />
 
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <Notice tone="danger">
           {actionError}
-        </div>
+        </Notice>
       )}
 
       {/* One well for every tab, with a floor under it so a short tab doesn't
@@ -325,9 +330,6 @@ export function MemberProfileView({
 
 // ─── Hero ───────────────────────────────────────────────────────────────────
 
-const HERO_PILL =
-  "inline-flex items-center rounded-full px-3 py-[5px] text-[13px] font-semibold";
-
 function MemberHeader({
   member,
   photoUrlResolved,
@@ -372,11 +374,11 @@ function MemberHeader({
       <div className="order-last flex w-full min-w-0 flex-col gap-3 sm:order-none sm:w-auto sm:flex-1">
         <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
           <div className="min-w-0 flex flex-col gap-1">
-            <h1 className="font-heading text-[32px] font-medium text-foreground leading-none">
+            <PageTitle>
               {member.firstName} {member.lastName}
-            </h1>
+            </PageTitle>
             {member.handle && (
-              <span className="text-[13px] text-os-grey">@{member.handle}</span>
+              <span className="text-sm text-muted-foreground">@{member.handle}</span>
             )}
           </div>
           <div className="flex flex-wrap items-start gap-1.5 sm:flex-nowrap">
@@ -394,29 +396,23 @@ function MemberHeader({
         {(isStaff || hasAlumniView || member.gradProgram || showNewBadge || showBirthday || presenceLabel) && (
           <div className="flex flex-wrap items-center gap-2">
             {isStaff && (
-              <span className={cn(HERO_PILL, "bg-os-accent/15 text-os-accent")}>
-                Staff
-              </span>
+              <Pill>Staff</Pill>
             )}
             {hasAlumniView && (
-              <span className={cn(HERO_PILL, "bg-os-container text-os-grey")}>
-                Alumni
-              </span>
+              <Pill>Alumni</Pill>
             )}
             {member.gradProgram && (
-              <span className={cn(HERO_PILL, "bg-os-container text-foreground")}>
-                {member.gradProgram}
-              </span>
+              <Pill>{member.gradProgram}</Pill>
             )}
             {showNewBadge && <NewBadge />}
             {showBirthday && <BirthdayBadge />}
             {presenceLabel && (
-              <p className="flex items-center gap-1.5 text-xs text-os-grey">
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Tooltip
                   content={
                     presenceState === "active"
-                      ? "Active now — seen within the last minute."
-                      : "Recently active — last seen more than a minute ago."
+                      ? "Active now: seen within the last minute."
+                      : "Recently active: last seen more than a minute ago."
                   }
                   variant="rich"
                 >
@@ -425,7 +421,7 @@ function MemberHeader({
                     className={`w-1.5 h-1.5 rounded-full ${
                       presenceState === "active"
                         ? "bg-os-green"
-                        : "border border-os-amber bg-background"
+                        : "border border-os-amber bg-os-field"
                     }`}
                   />
                 </Tooltip>
@@ -463,12 +459,12 @@ function CardHeader({
   return (
     <div className="flex items-center gap-3 px-5 pt-4 pb-3">
       <span
-        className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0"
+        className="w-[34px] h-[34px] rounded-lg flex items-center justify-center shrink-0"
         style={{ background: `var(--os-role-${tone}-fill)`, color: `var(--os-role-${tone}-ink)` }}
       >
         {icon}
       </span>
-      <h3 className="text-[15px] font-bold text-foreground flex-1">{title}</h3>
+      <h2 className="text-base font-bold text-foreground flex-1">{title}</h2>
       {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
   );
@@ -494,11 +490,11 @@ function CardEditControls({
         <button
           type="button"
           onClick={onCancel}
-          className="text-[12px] font-semibold text-os-grey hover:text-foreground px-2.5 py-1 rounded-full hover:bg-os-container transition-colors"
+          className="text-xs font-semibold text-muted-foreground hover:text-foreground px-2.5 py-1 rounded-full hover:bg-muted transition-colors"
         >
           Cancel
         </button>
-        <Button variant="primary" size="sm" onClick={onSave} disabled={busy}>
+        <Button variant="primary" onClick={onSave} pending={busy}>
           Save
         </Button>
       </div>
@@ -508,9 +504,9 @@ function CardEditControls({
     <button
       type="button"
       onClick={onEdit}
-      className="inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors"
+      className={buttonClasses("secondary", "sm")}
     >
-      <Pencil className="w-3 h-3" />
+      <Pencil className="size-icon-sm" />
       Edit
     </button>
   );
@@ -585,7 +581,6 @@ function AboutCard({
   const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
   const ic = OS_DETAIL_ICON;
-  const dash = <span className="text-os-muted">—</span>;
 
   function cancel() {
     setResetKey((k) => k + 1);
@@ -601,9 +596,9 @@ function AboutCard({
     <Form method="post" ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={ABOUT_FIELDS} />
-      <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+      <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
         <CardHeader
-          icon={<UserIcon className="w-[17px] h-[17px]" />}
+          icon={<UserIcon className="size-icon" />}
           tone="violet"
           title="About"
           trailing={
@@ -696,37 +691,37 @@ function AboutCard({
           ) : (
             <>
               <DetailRow icon={<UserIcon className={ic} />} label="Pronouns">
-                {member.pronouns ?? dash}
+                {member.pronouns ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<AtSign className={ic} />} label="Handle">
-                {member.handle ? `@${member.handle}` : dash}
+                {member.handle ? `@${member.handle}` : EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Fingerprint className={ic} />} label="NetID">
-                {member.netId ?? dash}
+                {member.netId ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<GraduationCap className={ic} />} label="Majors">
-                {member.majors.join(", ") || dash}
+                {member.majors.join(", ") || EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<GraduationCap className={ic} />} label="Minors">
-                {member.minors.join(", ") || dash}
+                {member.minors.join(", ") || EMPTY_VALUE}
               </DetailRow>
               <DetailRow
                 icon={<GraduationCap className={ic} />}
                 label="Class year"
               >
-                {member.classYear?.toString() ?? dash}
+                {member.classYear?.toString() ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<MapPin className={ic} />} label="Hometown">
-                {member.hometown ?? dash}
+                {member.hometown ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<MapPinned className={ic} />} label="Based in">
-                {structuredPlace(member) ?? dash}
+                {structuredPlace(member) ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Cake className={ic} />} label="Birthday">
-                {formatBirthday(member.birthday) ?? dash}
+                {formatBirthday(member.birthday) ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Utensils className={ic} />} label="Dietary">
-                {member.dietaryRestrictions ?? dash}
+                {member.dietaryRestrictions ?? EMPTY_VALUE}
               </DetailRow>
             </>
           )}
@@ -757,7 +752,6 @@ function AlumniDetailsCard({
   const submit = useSubmit();
   const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
-  const dash = <span className="text-os-muted">—</span>;
   const isOn = (key: (typeof OPEN_TO_CHOICES)[number]["key"]) =>
     key === "resumeReviews" ? openTo.resumeReviews || openTo.portfolioReviews : openTo[key];
   const openList = OPEN_TO_CHOICES.filter((c) => isOn(c.key)).map((c) => c.title);
@@ -777,9 +771,9 @@ function AlumniDetailsCard({
     <Form method="post" ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="update-alumni-details" />
       <input type="hidden" name="askMeAbout" value={JSON.stringify(splitTopics(topicsText))} />
-      <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+      <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
         <CardHeader
-          icon={<Sparkles className="w-[17px] h-[17px]" />}
+          icon={<Sparkles className="size-icon" />}
           tone="violet"
           title="Alumni details"
           trailing={
@@ -791,7 +785,7 @@ function AlumniDetailsCard({
         <div key={resetKey} className={cn("px-5 pb-5", editing && cn(formClass, "flex flex-col gap-4"))}>
           {editing ? (
             <>
-              <label className="flex flex-col gap-1 text-xs text-os-grey">
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                 Ask me about
                 <TextInput
                   value={topicsText}
@@ -800,15 +794,15 @@ function AlumniDetailsCard({
                 />
                 <span className="text-os-muted">Separate topics with commas.</span>
               </label>
-              <label className="flex flex-col gap-1 text-xs text-os-grey">
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                 A fun fact
                 <TextInput name="funFact" defaultValue={member.funFact ?? ""} />
               </label>
-              <label className="flex flex-col gap-1 text-xs text-os-grey">
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                 Outside of work
                 <TextInput name="outsideOfWork" defaultValue={member.outsideOfWork ?? ""} />
               </label>
-              <label className="flex flex-col gap-1 text-xs text-os-grey">
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                 Lab greeting
                 <TextInput
                   name="labGreeting"
@@ -819,7 +813,7 @@ function AlumniDetailsCard({
                 <span className="text-os-muted">What people hear when they talk to you in the lab.</span>
               </label>
               <div className="flex flex-col gap-2">
-                <span className="text-xs text-os-grey">Open to</span>
+                <span className="text-xs text-muted-foreground">Open to</span>
                 {OPEN_TO_CHOICES.map((c) => (
                   <Toggle key={c.key} tone="os" name={c.key} label={c.title} defaultChecked={isOn(c.key)} />
                 ))}
@@ -828,19 +822,19 @@ function AlumniDetailsCard({
           ) : (
             <>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Ask me about">
-                {member.askMeAbout.length > 0 ? member.askMeAbout.join(", ") : dash}
+                {member.askMeAbout.length > 0 ? member.askMeAbout.join(", ") : EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Fun fact">
-                {member.funFact ?? dash}
+                {member.funFact ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Outside of work">
-                {member.outsideOfWork ?? dash}
+                {member.outsideOfWork ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Lab greeting">
-                {member.labGreeting ?? dash}
+                {member.labGreeting ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Open to">
-                {openList.length > 0 ? openList.join(", ") : dash}
+                {openList.length > 0 ? openList.join(", ") : EMPTY_VALUE}
               </DetailRow>
             </>
           )}
@@ -875,7 +869,6 @@ function ContactCard({
   const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
   const ic = OS_DETAIL_ICON;
-  const dash = <span className="text-os-muted">—</span>;
   const emails = memberEmails(member);
 
   function cancel() {
@@ -892,9 +885,9 @@ function ContactCard({
     <Form method="post" ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={CONTACT_FIELDS} />
-      <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+      <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
         <CardHeader
-          icon={<Mail className="w-[17px] h-[17px]" />}
+          icon={<Mail className="size-icon" />}
           tone="teal"
           title="Contact"
           trailing={
@@ -970,16 +963,14 @@ function ContactCard({
             <>
               <DetailRow icon={<Mail className={ic} />} label="Email">
                 {emails.length === 0 ? (
-                  dash
+                  EMPTY_VALUE
                 ) : (
                   <span className="flex flex-col items-end gap-0.5">
                     {emails.map((e) => (
                       <span key={e} className="flex items-center gap-1.5 break-all">
                         {e}
                         {member.preferredEmail?.toLowerCase() === e.toLowerCase() && (
-                          <span className="shrink-0 inline-flex items-center rounded-full bg-os-accent/15 px-2 py-px text-[11px] font-semibold text-os-accent">
-                            Primary
-                          </span>
+                          <Pill className="shrink-0">Primary</Pill>
                         )}
                       </span>
                     ))}
@@ -987,7 +978,7 @@ function ContactCard({
                 )}
               </DetailRow>
               <DetailRow icon={<Phone className={ic} />} label="Phone">
-                {member.phoneNumber ?? dash}
+                {member.phoneNumber ?? EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Globe className={ic} />} label="Personal site">
                 {member.personalSite ? (
@@ -995,18 +986,18 @@ function ContactCard({
                     href={member.personalSite}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-os-accent hover:underline break-all"
+                    className="text-os-accent-ink hover:underline break-all"
                   >
                     {member.personalSite
                       .replace(/^https?:\/\//, "")
                       .replace(/\/$/, "")}
                   </a>
                 ) : (
-                  dash
+                  EMPTY_VALUE
                 )}
               </DetailRow>
               <DetailRow icon={<Clock className={ic} />} label="Time zone">
-                {member.timeZone ? formatZoneLabel(member.timeZone) : dash}
+                {member.timeZone ? formatZoneLabel(member.timeZone) : EMPTY_VALUE}
               </DetailRow>
               <DetailRow icon={<Github className={ic} />} label="GitHub">
                 {member.githubUsername ? (
@@ -1014,12 +1005,12 @@ function ContactCard({
                     href={`https://github.com/${member.githubUsername}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-os-accent hover:underline break-all"
+                    className="text-os-accent-ink hover:underline break-all"
                   >
                     {member.githubUsername}
                   </a>
                 ) : (
-                  dash
+                  EMPTY_VALUE
                 )}
               </DetailRow>
               <DetailRow icon={<Linkedin className={ic} />} label="LinkedIn">
@@ -1028,14 +1019,14 @@ function ContactCard({
                     href={member.linkedinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-os-accent hover:underline break-all"
+                    className="text-os-accent-ink hover:underline break-all"
                   >
                     {member.linkedinUrl
                       .replace(/^https?:\/\//, "")
                       .replace(/\/$/, "")}
                   </a>
                 ) : (
-                  dash
+                  EMPTY_VALUE
                 )}
               </DetailRow>
             </>
@@ -1065,14 +1056,14 @@ function DomainsCard({
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
 
   return (
-    <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+    <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
       <CardHeader
-        icon={<Layers className="w-[17px] h-[17px]" />}
+        icon={<Layers className="size-icon" />}
         tone="pink"
         title="Roles, domains & levels"
         trailing={
           !canManage ? (
-            <span className="text-[11px] text-os-muted">Core or Admin only</span>
+            <span className="text-xs text-os-muted">Core or Admin only</span>
           ) : undefined
         }
       />
@@ -1080,17 +1071,12 @@ function DomainsCard({
         {roleLabels.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-1">
             {roleLabels.map((r) => (
-              <span
-                key={r}
-                className="inline-flex items-center rounded-full bg-os-accent/15 px-3.5 py-[5px] text-[13px] font-semibold text-os-accent"
-              >
-                {r}
-              </span>
+              <Pill key={r}>{r}</Pill>
             ))}
           </div>
         )}
         {eligibilities.length === 0 && !canManage && (
-          <p className="text-sm text-os-muted italic">
+          <p className="text-sm text-muted-foreground">
             No domain eligibilities yet.
           </p>
         )}
@@ -1140,7 +1126,7 @@ function WorkExperienceCard({
 
   async function onDelete(w: WorkExperienceItem) {
     const ok = await confirm({
-      title: "Remove this job?",
+      title: `Remove ${w.position} at ${w.company}?`,
       description: `${w.position} at ${w.company}`,
       confirmLabel: "Remove",
       tone: "destructive",
@@ -1149,24 +1135,24 @@ function WorkExperienceCard({
   }
 
   return (
-    <article className="rounded-os-card bg-os-card overflow-hidden sm:col-span-2">
+    <article className="rounded-os-card bg-card overflow-hidden sm:col-span-2 border border-border">
       <CardHeader
-        icon={<Briefcase className="w-[17px] h-[17px]" />}
+        icon={<Briefcase className="size-icon" />}
         tone="blue"
         title="Work experience"
         trailing={
           canEdit && (
             <div className="flex items-center gap-1.5">
               {isSelf && (
-                <button type="button" onClick={() => setImporting(true)} className={CARD_PILL_CLASS}>
-                  <Upload className="w-3 h-3" />
+                <Button variant="secondary" size="sm" onClick={() => setImporting(true)}>
+                  <Upload className="size-icon-sm" />
                   Import
-                </button>
+                </Button>
               )}
-              <button type="button" onClick={() => setEditing("new")} className={CARD_PILL_CLASS}>
-                <Plus className="w-3 h-3" />
+              <Button variant="secondary" size="sm" onClick={() => setEditing("new")}>
+                <Plus className="size-icon-sm" />
                 Add
-              </button>
+              </Button>
             </div>
           )
         }
@@ -1176,17 +1162,17 @@ function WorkExperienceCard({
       )}
       <div className="px-5 pb-5">
         {experiences.length === 0 ? (
-          <p className="text-sm text-os-muted italic">No work experience yet.</p>
+          <p className="text-sm text-muted-foreground">No work experience yet.</p>
         ) : (
           experiences.map((w) => (
             <div
               key={w.id}
-              className="flex items-start gap-4 border-b border-os-container py-3 last:border-0 last:pb-0"
+              className="flex items-start gap-4 border-b border-border py-3 last:border-0 last:pb-0"
             >
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-foreground">{w.position}</p>
                 <p className="text-sm text-foreground">{w.company}</p>
-                <p className="mt-0.5 text-[13px] text-os-grey">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {[formatMonthRange(w.startMonth, w.endMonth), w.location, workModeLabel(w.workMode)]
                     .filter(Boolean)
                     .join(" · ")}
@@ -1227,10 +1213,7 @@ function WorkExperienceCard({
   );
 }
 
-const CARD_PILL_CLASS =
-  "inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors";
-
-const RESUME_ACTION_CLASS = "font-semibold text-os-grey hover:text-foreground transition-colors";
+const RESUME_ACTION_CLASS = "font-semibold text-muted-foreground hover:text-foreground transition-colors";
 
 function ResumeLine({
   memberId,
@@ -1281,8 +1264,8 @@ function ResumeLine({
   }
 
   return (
-    <div className="flex items-center gap-2 px-5 pb-3 text-[13px] text-os-grey">
-      <FileText className="h-4 w-4 shrink-0" aria-hidden />
+    <div className="flex items-center gap-2 px-5 pb-3 text-sm text-muted-foreground">
+      <FileText className="size-icon shrink-0" aria-hidden />
       <span className="min-w-0 truncate text-foreground">{resume.fileName}</span>
       <span className="shrink-0">Uploaded {formatUploadedAt(resume.uploadedAt)}</span>
       <a href={endpoint} target="_blank" rel="noreferrer" className={RESUME_ACTION_CLASS}>
@@ -1314,7 +1297,7 @@ function ResumeLine({
 }
 
 function formatUploadedAt(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatDateShort(iso, "UTC");
 }
 
 function WorkExperienceModal({
@@ -1355,7 +1338,7 @@ function WorkExperienceModal({
       onClose={onClose}
       labelledBy="work-experience-title"
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
     >
       <ModalHeader
         titleId="work-experience-title"
@@ -1366,9 +1349,9 @@ function WorkExperienceModal({
         <input type="hidden" name="intent" value="save-experience" />
         {experience && <input type="hidden" name="experienceId" value={experience.id} />}
         {fetcher.data?.error && (
-          <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <Notice tone="danger">
             {fetcher.data.error}
-          </p>
+          </Notice>
         )}
 
         <WorkExperienceFields
@@ -1377,10 +1360,8 @@ function WorkExperienceModal({
         />
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy}>
+          <ModalCancel onCancel={onClose} disabled={busy} />
+          <Button type="submit" pending={busy}>
             Save
           </Button>
         </div>
@@ -1397,9 +1378,9 @@ function GroupsCard({
   groups: ProfilePageData["groups"];
 }) {
   return (
-    <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+    <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
       <CardHeader
-        icon={<UsersRound className="w-[17px] h-[17px]" />}
+        icon={<UsersRound className="size-icon" />}
         tone="amber"
         title="Groups"
       />
@@ -1414,11 +1395,11 @@ function GroupsCard({
               <Link
                 key={g.id}
                 to="/members/groups"
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-[5px] text-[13px] font-semibold text-foreground hover:bg-os-container-hi transition-colors"
+                className={buttonClasses("secondary")}
               >
                 {g.name}
                 {g.kind === "lab" && (
-                  <span className="rounded-full border border-os-accent/35 px-2.5 py-0.5 text-xs text-os-accent font-medium uppercase tracking-wide">
+                  <span className="rounded-full border border-os-accent-ink/35 px-2.5 py-0.5 text-xs text-os-accent-ink font-semibold">
                     Auto
                   </span>
                 )}
@@ -1439,36 +1420,32 @@ function WalletCard() {
   const revoking = revokeFetcher.state !== "idle";
 
   return (
-    <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+    <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
       <CardHeader
-        icon={<Wallet className="w-[17px] h-[17px]" />}
+        icon={<Wallet className="size-icon" />}
         tone="cyan"
         title="Membership pass"
       />
       <div className="px-5 pb-5 flex flex-col gap-3">
-        <p className="text-sm text-os-grey">
-          Reset this member's wallet pass to revoke a lost or shared one — they'll re-add it to get a working pass.
+        <p className="text-sm text-muted-foreground">
+          Reset this member's wallet pass to revoke a lost or shared one. They'll re-add it to get a working pass.
         </p>
 
-        <div className="pt-3 border-t border-os-container">
+        <div className="pt-3 border-t border-border">
           <revokeFetcher.Form
             method="post"
             onSubmit={confirmSubmit({
               title: "Revoke this member's wallet pass?",
               description:
                 "Their current pass stops working immediately. They can add a new one from their own settings.",
-              confirmLabel: "Revoke pass",
+              confirmLabel: "Revoke",
               tone: "destructive",
             })}
           >
             <input type="hidden" name="intent" value="revoke-wallet-pass" />
-            <button
-              type="submit"
-              disabled={revoking}
-              className="text-sm text-destructive hover:underline disabled:opacity-50"
-            >
-              {revoking ? "Revoking…" : "Revoke wallet pass"}
-            </button>
+            <Button type="submit" variant="ghost" size="sm" tone="danger" pending={revoking}>
+              Revoke wallet pass
+            </Button>
           </revokeFetcher.Form>
           {revokeFetcher.data?.error && (
             <p className="text-xs text-destructive mt-2">
@@ -1508,7 +1485,7 @@ function Section({
 /** A sub-heading inside a section's card, above a list. */
 function SubHeading({ children }: { children: ReactNode }) {
   return (
-    <h3 className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-widest text-os-grey">
+    <h3 className="inline-flex items-center gap-1 text-sm font-semibold text-foreground">
       {children}
     </h3>
   );
@@ -1516,7 +1493,7 @@ function SubHeading({ children }: { children: ReactNode }) {
 
 /** A row in one of those lists — a link or a fact, on the card's well. */
 const LIST_ROW =
-  "flex items-center justify-between gap-2 rounded-os-item bg-os-well px-3 py-2";
+  "flex items-center justify-between gap-2 rounded-os-item bg-popover px-3 py-2 border border-border";
 
 function ActivitySection({
   isSelf,
@@ -1567,7 +1544,7 @@ function ActivitySection({
         )}
       >
         {rolesView ? (
-          <div className="flex flex-col gap-3 pb-3 border-b border-os-container" id="alumni-roles">
+          <div className="flex flex-col gap-3 pb-3 border-b border-border" id="alumni-roles">
             <SubHeading>Roles</SubHeading>
             <RolesSection roles={rolesView} />
             <ReportCorrection />
@@ -1578,13 +1555,13 @@ function ActivitySection({
           <InfoTip content="P1 = entry level, P2 = intermediate, P3 = senior. Levels are set by Core and reflect eligibility in each domain. Increasing a level requires the member's eligibility to be promoted first." />
         </SubHeading>
         {projectHistory.length === 0 ? (
-          <p className="text-sm text-os-muted italic">
+          <p className="text-sm text-muted-foreground">
             No project assignments yet.
           </p>
         ) : (
           projectHistory.map((g) => (
             <div key={g.termCode} className="flex flex-col gap-1.5">
-              <p className="text-xs font-medium text-os-grey">
+              <p className="text-xs font-medium text-muted-foreground">
                 {g.termCode}
                 {g.isCurrent && " · This term"}
               </p>
@@ -1599,7 +1576,7 @@ function ActivitySection({
                         <ProjectIcon iconEmoji={a.project.iconEmoji} />
                         <span className="truncate">{a.project.name}</span>
                       </Link>
-                      <span className="flex items-center gap-1.5 text-xs text-os-grey whitespace-nowrap">
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap">
                         {a.domain.name}
                         <ProfileLevelEditor assignment={a} />
                       </span>
@@ -1610,14 +1587,14 @@ function ActivitySection({
                         to={`/projects/${a.project.id}`}
                         className={cn(
                           LIST_ROW,
-                          "hover:bg-os-container transition-colors",
+                          "hover:bg-muted transition-colors",
                         )}
                       >
                         <span className="flex items-center gap-1.5 min-w-0 text-sm font-medium text-foreground">
                           <ProjectIcon iconEmoji={a.project.iconEmoji} />
                           <span className="truncate">{a.project.name}</span>
                         </span>
-                        <span className="text-xs text-os-grey whitespace-nowrap">
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">
                           {a.domain.name} · {a.level}
                         </span>
                       </Link>
@@ -1630,15 +1607,15 @@ function ActivitySection({
         )}
 
         {showReviewsRow && (
-          <div className="flex items-center gap-2 pt-3 border-t border-os-container">
-            <MessageSquare className="w-4 h-4 text-os-grey" />
+          <div className="flex items-center gap-2 pt-3 border-t border-border">
+            <MessageSquare className="size-icon text-muted-foreground" />
             <span className="text-sm text-foreground">
               {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
             </span>
             {isSelf && (
               <Link
                 to="/hiring?view=reviews"
-                className="ml-auto text-xs font-medium text-os-accent hover:underline"
+                className="ml-auto text-xs font-medium text-os-accent-ink hover:underline"
               >
                 Go to reviews →
               </Link>
@@ -1707,10 +1684,10 @@ function ProfileLevelEditor({
             disabled: reason !== null,
           };
         })}
-        buttonClassName="text-xs bg-transparent text-os-grey rounded border border-transparent hover:border-os-container-hi focus:border-os-container-hi focus:outline-none px-0.5 inline-flex items-center justify-between gap-1 transition-colors"
+        buttonClassName="text-xs bg-transparent text-muted-foreground rounded-md border border-transparent hover:border-os-container-hi focus:border-os-container-hi focus:outline-none px-0.5 inline-flex items-center justify-between gap-1 transition-colors" bare
       />
       {error && (
-        <span className="text-[10px] leading-tight text-destructive" role="alert">
+        <span className="text-xs leading-tight text-destructive" role="alert">
           {error}
         </span>
       )}
@@ -1744,12 +1721,12 @@ function EducationSection({
                 <li key={`${t.offeringId}-${t.termCode}`}>
                   <Link
                     to={`/education/${t.offeringId}`}
-                    className={cn(LIST_ROW, "hover:bg-os-container transition-colors")}
+                    className={cn(LIST_ROW, "hover:bg-muted transition-colors")}
                   >
                     <span className="text-sm font-medium text-foreground truncate">
                       {t.title}
                     </span>
-                    <span className="text-xs text-os-grey whitespace-nowrap">
+                    <span className="text-xs text-muted-foreground whitespace-nowrap">
                       {t.type} · {t.termCode}
                     </span>
                   </Link>
@@ -1765,7 +1742,7 @@ function EducationSection({
             {education.ceCredits.map((c) => (
               <span
                 key={c.termCode}
-                className="inline-flex items-center rounded-full bg-os-container px-3 py-[5px] text-[13px] font-semibold text-foreground"
+                className="inline-flex items-center rounded-full bg-muted px-3 py-[5px] text-sm font-semibold text-foreground"
               >
                 {c.termCode}: {c.count}
               </span>
@@ -1782,7 +1759,7 @@ function EducationSection({
                   <span className="text-sm font-medium text-foreground truncate">
                     {e.title}
                   </span>
-                  <span className="text-xs text-os-grey whitespace-nowrap">
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
                     {e.status === "Approved" && e.attendance.total > 0
                       ? attendanceCopy(e.attendance, "ratio")
                       : e.status}
@@ -1838,7 +1815,6 @@ function EligibilityRow({
               }}
               options={allowedLevels.map((l) => ({ value: l, label: l }))}
               ariaLabel={`Level for ${eligibility.domain.displayName}`}
-              buttonClassName="text-xs font-medium px-2 py-1 border border-os-container rounded-os-item bg-os-card text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi"
             />
           </setFetcher.Form>
         ) : (
@@ -1864,13 +1840,7 @@ function EligibilityRow({
               name="eligibilityId"
               value={eligibility.id}
             />
-            <button
-              type="submit"
-              aria-label={`Remove ${eligibility.domain.displayName}`}
-              className="text-os-grey hover:text-destructive p-1"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <IconButton label={`Remove ${eligibility.domain.displayName}`} icon={X} tone="destructive" type="submit" />
           </removeFetcher.Form>
         )}
       </div>
@@ -1885,7 +1855,7 @@ function AddEligibility({
   domains: Array<{ id: string; displayName: string }>;
   allowedLevels: readonly Level[];
 }) {
-  const { quietBtn, fieldLabel, formClass } = useOsChrome();
+  const { fieldLabel, formClass } = useOsChrome();
   const fetcher = useFetcher();
   const [open, setOpen] = useState(false);
   const [domainId, setDomainId] = useState("");
@@ -1909,9 +1879,9 @@ function AddEligibility({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn(quietBtn, "self-start")}
+        className={buttonClasses("secondary", "sm", "self-start")}
       >
-        <Plus className="w-3 h-3" />
+        <Plus className="size-icon-sm" />
         Add domain
       </button>
     );
@@ -1940,27 +1910,16 @@ function AddEligibility({
           options={allowedLevels.map((l) => ({ value: l, label: l }))}
         />
       </label>
-      <Tooltip
-        content={!domainId ? "Select a domain first." : undefined}
-        variant="rich"
-      >
-        <span>
-          <button
-            type="submit"
-            disabled={submitting || !domainId}
-            className={buttonClasses("primary", "sm")}
-          >
-            Add
-          </button>
-        </span>
-      </Tooltip>
+      <Button type="submit" pending={submitting} disabledReason={!domainId && "Select a domain first."}>
+        Add
+      </Button>
       <button
         type="button"
         onClick={() => {
           setOpen(false);
           setDomainId("");
         }}
-        className="px-3.5 py-1.5 text-[13px] font-semibold text-os-grey hover:text-foreground"
+        className="px-3.5 py-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
       >
         Cancel
       </button>
@@ -2038,10 +1997,10 @@ function EmailListEdit({
       {locked.map((email, i) => (
         <div
           key={email}
-          className="flex items-center gap-2 rounded-os-item bg-os-well px-3 py-1.5 text-sm text-os-grey"
+          className="flex items-center gap-2 rounded-os-item bg-popover px-3 py-1.5 text-sm text-muted-foreground border border-border"
         >
           {primaryRadio(`locked:${i}`, email)}
-          <Lock className="w-3 h-3 shrink-0" />
+          <Lock className="size-icon-sm shrink-0" />
           <span className="truncate">{email}</span>
         </div>
       ))}
@@ -2054,25 +2013,18 @@ function EmailListEdit({
             value={email}
             onChange={(e) => update(i, e.target.value)}
           />
-          <button
-            type="button"
-            onClick={() => remove(i)}
-            aria-label="Remove email"
-            className="shrink-0 text-os-muted hover:text-destructive transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <IconButton label="Remove email" icon={X} tone="destructive" onClick={() => remove(i)} />
         </div>
       ))}
       <button
         type="button"
         onClick={add}
-        className="self-start inline-flex items-center gap-1 text-[12px] font-medium text-os-muted hover:text-foreground transition-colors"
+        className="self-start inline-flex items-center gap-1 text-xs font-medium text-os-muted hover:text-foreground transition-colors"
       >
-        <Plus className="w-3.5 h-3.5" />
+        <Plus className="size-icon-sm" />
         Add email
       </button>
-      <p className="text-[11px] text-os-muted">The marked address is the one DALI uses to reach you.</p>
+      <p className="text-xs text-os-muted">The marked address is the one DALI uses to reach you.</p>
     </div>
   );
 }
@@ -2102,7 +2054,7 @@ function MentorshipPanel({
         data.recentNoteCount > 0 ? (
           <Link
             to={`/mentorship/browse?menteeId=${memberId}`}
-            className="text-sm text-os-accent hover:underline"
+            className="text-sm text-os-accent-ink hover:underline"
           >
             View notes ({data.recentNoteCount})
           </Link>
@@ -2111,11 +2063,11 @@ function MentorshipPanel({
     >
       <div className={cn(panel, "p-5")}>
         {data.pairs.length === 0 ? (
-          <p className="text-sm text-os-muted italic">
+          <p className="text-sm text-muted-foreground">
             No mentorship pairings on record.
           </p>
         ) : (
-          <ul className="divide-y divide-os-container">
+          <ul className="divide-y divide-border">
             {data.pairs.map((p) => (
               <li key={p.id} className="py-2.5 text-sm flex items-center gap-3">
                 <Avatar
@@ -2130,7 +2082,7 @@ function MentorshipPanel({
                       ? `Mentoring ${p.counterpart.firstName} ${p.counterpart.lastName}`
                       : `Mentee of ${p.counterpart.firstName} ${p.counterpart.lastName}`}
                   </span>
-                  <span className="text-xs text-os-grey truncate">
+                  <span className="text-xs text-muted-foreground truncate">
                     {p.projectName} · {p.domainCode} · {p.termCode}
                   </span>
                 </div>

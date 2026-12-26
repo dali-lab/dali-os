@@ -26,14 +26,13 @@ export function DocsLayout({
       <div className="md:hidden">
         <Button
           variant="secondary"
-          size="md"
           data-testid="docs-mobile-nav"
           aria-haspopup="dialog"
           onClick={() => setMenuOpen(true)}
           className="w-full"
         >
           <span className="min-w-0 flex-1 truncate text-left">{current ?? label}</span>
-          <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />
+          <ChevronDown className="size-icon shrink-0" aria-hidden />
         </Button>
         <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title={label} width={360} side="left">
           <div

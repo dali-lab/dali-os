@@ -1,5 +1,10 @@
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
+import { PageTitle } from "~/components/PageTitle";
+import { FilterBar } from "~/components/FilterBar";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useState } from "react";
-import { Link, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import {
   ClipboardCheck,
   ChevronDown,
@@ -23,7 +28,6 @@ import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { formatDateShort, formatTimeOnly } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { NoAttendanceEventsState, NoAttendanceMatchState } from "~/components/attendance/AttendanceEmptyStates";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Menu, Select } from "~/components/ui/floating";
@@ -47,6 +51,7 @@ import {
   lockedLine,
   summaryLine,
 } from "~/components/meeting/attendance/attendance-copy";
+import { IconButton, IconLink } from "~/components/ui/IconButton";
 
 export const UPCOMING_FOOTER = "Statuses show here once the meeting starts.";
 
@@ -159,20 +164,8 @@ const fetchOlder = (q: string) => (cursor: string) => {
 
 export default function AttendancePage() {
   const data = useLoaderData<typeof loader>();
-  const [, setSearchParams] = useSearchParams();
-  const [query, setQuery] = useState(data.q);
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [sort, setSort] = useState<AttendeeSort>("name-asc");
-
-  useEffect(() => {
-    const next = query.trim();
-    if (next === data.q) return;
-    const id = window.setTimeout(
-      () =>
-        setSearchParams(next ? { q: next } : {}, { replace: true, preventScrollReset: true }),
-      300,
-    );
-    return () => window.clearTimeout(id);
-  }, [query, data.q, setSearchParams]);
 
   const { items: events, pager } = useLoadMore<AttendanceEvent>({
     items: data.events,
@@ -197,34 +190,22 @@ export default function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="sr-only">Attendance</h1>
+      <PageTitle hidden>Attendance</PageTitle>
 
       {events.length === 0 && !data.q && !query ? (
         <NoAttendanceEventsState />
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <SearchInput
-                size="sm"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by event, organizer, project, or attendee…"
-                aria-label="Search attendance events"
-                containerClassName="min-w-48 flex-1"
-              />
-              <Select
-                value={sort}
-                options={sorts}
-                onChange={setSort}
-                ariaLabel="Sort attendees"
-                align="right"
-              />
-            </div>
+            <FilterBar
+              search={{ value: query, onChange: setQuery, placeholder: "Search attendance events" }}
+              columns={[]}
+              end={<Select value={sort} options={sorts} onChange={setSort} ariaLabel="Sort attendees" align="right" size="sm" />}
+            />
             <p className="text-xs text-muted-foreground">{RULE_LINE}</p>
           </div>
           {events.length === 0 ? (
-            <NoAttendanceMatchState />
+            <NoAttendanceMatchState onClear={() => setQuery("")} />
           ) : (
             <>
               <EventSection title="Happening now" events={now} sort={sort} />
@@ -251,9 +232,9 @@ function EventSection({
   if (events.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={title}>
-      <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
-        <CalendarClock className="w-3.5 h-3.5" aria-hidden /> {title}
-        <span className="tabular-nums text-muted-foreground/70">· {events.length}</span>
+      <h2 className="text-base font-semibold text-foreground flex items-center gap-1.5">
+        <CalendarClock className="size-icon-sm" aria-hidden /> {title}
+        <span className="tabular-nums text-os-muted">· {events.length}</span>
       </h2>
       <ul className="flex flex-col gap-3">
         {events.map((event) => (
@@ -358,6 +339,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
     optionalUserIds: event.attendees.filter((a) => a.optional).map((a) => a.userId),
   });
   const closedAbsent = event.selfCheckIn ? sections.absent.filter((r) => r.source === "System") : [];
+  const { panel } = useOsChrome();
   const otherAbsent = sections.absent.filter((r) => !closedAbsent.includes(r));
   const notMarked = sections.notMarked.filter((r) => !pendingIds.has(r.userId));
   const invited = [...sections.here, ...sections.absent, ...notMarked, ...sections.optional].filter(
@@ -372,23 +354,23 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
   ].filter(Boolean);
 
   return (
-    <li className="rounded-os-card bg-os-container/40 overflow-hidden">
+    <li className={cn(panel, "overflow-hidden")}>
       <div className="flex items-stretch hover:bg-muted/30 transition-colors">
         <button
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="min-w-0 flex-1 text-left px-4 py-3.5 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus"
+          className="min-w-0 flex-1 text-left px-4 py-3.5 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <span className="mt-1 text-muted-foreground flex-shrink-0" aria-hidden>
-            {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            {open ? <ChevronDown className="size-icon" /> : <ChevronRight className="size-icon" />}
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="font-heading font-semibold text-foreground truncate">{event.title}</h3>
+            <h3 className="font-semibold text-foreground truncate">{event.title}</h3>
             <p className="text-xs text-muted-foreground mt-1">{subtitle.join(" · ")}</p>
             {event.started || event.isPast ? (
               <div className="mt-2.5 flex flex-wrap items-center gap-3">
-                <ProgressBar pct={pct} className="w-full max-w-xs flex-1" />
+                <ProgressBar label="Checked in" pct={pct} className="w-full max-w-xs flex-1" />
                 <span className="text-xs tabular-nums text-muted-foreground" data-testid="attendance-card-summary">
                   <span className="text-foreground">
                     {summary.here} of {summary.denominator} here
@@ -409,42 +391,32 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
             event.started && (event.canChange || !event.isPast) && (
               <Link
                 to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
-                className={buttonClasses("secondary", "xs")}
+                className={buttonClasses("secondary", "sm")}
               >
                 Mark attendance
               </Link>
             )
           ) : (
-            <Link
+            <IconLink
               to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
-              className="p-1.5 rounded-md text-muted-foreground hover:text-[var(--area)] hover:bg-[color-mix(in_srgb,var(--area)_12%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
-              aria-label="Open meeting"
-              title="Open meeting"
-            >
-              <ClipboardCheck className="w-4 h-4" />
-            </Link>
+              label="Open meeting"
+              icon={ClipboardCheck}
+            />
           )}
           {event.canEdit && (
             <Menu
               align="right"
               trigger={
-                <button
-                  type="button"
-                  aria-label="Event options"
-                  disabled={cancelFetcher.state !== "idle"}
-                  className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-50"
-                >
-                  <MoreHorizontal className="w-4 h-4" />
-                </button>
+                <IconButton label="Event options" icon={MoreHorizontal} disabled={cancelFetcher.state !== "idle"} />
               }
             >
-              <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} onSelect={() => setEditing(true)}>
+              <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => setEditing(true)}>
                 Edit event
               </Menu.Item>
               <Menu.Separator />
               {(!event.tracked || event.savesToGoogle) && (
                 <Menu.Item
-                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  icon={<Trash2 className="size-icon-sm" />}
                   onSelect={() => void cancelEvent()}
                   destructive
                 >
@@ -453,7 +425,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
               )}
               {event.tracked && (
                 <Menu.Item
-                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  icon={<Trash2 className="size-icon-sm" />}
                   onSelect={() => void cancelEvent({ stopTracking: true })}
                   destructive
                 >
@@ -470,12 +442,12 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
       {open && (
         <div className="border-t border-border bg-muted/15">
           {event.attendees.length === 0 ? (
-            <p className="px-4 py-4 text-sm text-muted-foreground italic">No invitees on this event.</p>
+            <p className="px-4 py-4 text-sm text-muted-foreground">No invitees on this event.</p>
           ) : (
             <>
               {event.changesClosed && event.canManage && event.changesClosedAt && (
                 <p className="flex items-center gap-1.5 px-4 pt-3 text-xs text-muted-foreground">
-                  <Lock className="h-3.5 w-3.5" aria-hidden />
+                  <Lock className="size-icon-sm" aria-hidden />
                   {lockedLine(event.changesClosedAt)}
                 </p>
               )}
@@ -532,7 +504,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
 function EventHeadStatus({ event, viewer, tz }: { event: AttendanceEvent; viewer: Attendee | null; tz: string }) {
   if (event.attendanceNotTaken) {
     return (
-      <Pill size="sm" dot="neutral">
+      <Pill dot="unset">
         Attendance not taken
       </Pill>
     );
@@ -564,7 +536,7 @@ function PendingSection({ event }: { event: AttendanceEvent }) {
   if (event.pendingRequests.length === 0) return null;
   return (
     <section className="flex flex-col gap-1" aria-label="Can’t make it">
-      <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <h4 className="text-sm font-semibold text-foreground">
         Can’t make it · {event.pendingRequests.length}
       </h4>
       <ul className="flex flex-col">
@@ -598,7 +570,7 @@ function RosterSection({
   const visible = showAll || rows.length <= SECTION_LIMIT + 1 ? rows : rows.slice(0, SECTION_LIMIT);
   return (
     <section className="flex flex-col gap-1" aria-label={title}>
-      <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <h4 className="text-sm font-semibold text-foreground">
         {title} · {rows.length}
       </h4>
       {rows.length === 0 ? (
@@ -611,7 +583,7 @@ function RosterSection({
         </ul>
       )}
       {visible.length < rows.length && (
-        <Button variant="ghost" size="xs" className="self-start" onClick={() => setShowAll(true)}>
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowAll(true)}>
           Show all {rows.length}
         </Button>
       )}
@@ -636,7 +608,7 @@ function RosterRow({
         <AttendanceHoverCard row={row} startIso={startIso}>
           <span
             tabIndex={0}
-            className="inline-block max-w-full truncate align-top text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="inline-block max-w-full truncate align-top text-foreground rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {row.name}
           </span>
@@ -660,7 +632,7 @@ function RosterRow({
             initial={row.status === "Excused" ? "excused" : row.late ? "here-late" : "here"}
             onSave={(change) => onSave(row, change)}
             trigger={
-              <Button variant="ghost" size="xs" aria-label={`Change ${row.name}`}>
+              <Button variant="ghost" size="sm" aria-label={`Change ${row.name}`}>
                 Change
               </Button>
             }

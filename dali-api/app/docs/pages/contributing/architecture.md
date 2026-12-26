@@ -102,4 +102,4 @@ Markdown files in `app/help/articles/` are served at `/help/articles/<slug>` and
 
 ## Design system
 
-`STYLE_GUIDE.md` at the repo root documents the design system as it lives in code. Colors are tokens, never hex values or raw Tailwind palette colors. Reuse shared components from `app/components/` and `app/components/ui/` before building a new one.
+`STYLE_GUIDE.md` at the repo root holds the design rules, and its token tables are generated from `app.css` by `npm run docs:style`. Colors are tokens, never hex values or raw Tailwind palette colors. Reuse shared components from `app/components/` and `app/components/ui/` before building a new one.

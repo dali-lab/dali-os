@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowRight, CheckCircle2, CircleDashed } from "lucide-react";
-import { Avatar } from "~/components/ui/Avatar";
+import { ArrowRight } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
+import { StatusTag } from "~/components/ui/Pill";
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { cn } from "~/lib/cn";
 import {
   describeJourney,
@@ -16,62 +17,46 @@ import type { Journey } from "~/journeys/lib/types";
 
 type JourneyMeta = { creator?: JourneyCreator | null };
 
-/** The journey's size and length, led by who made it. */
+/** Who made it, then its size and length. */
 function JourneyFacts({ journey, creator, className }: { journey: Journey; className?: string } & JourneyMeta) {
   return (
-    <p className={cn("flex min-w-0 items-center gap-1.5", className)}>
-      {creator && <Avatar photoUrl={creator.photoUrl} name={creator.name} size="xs" className="shrink-0" />}
-      <span className="min-w-0 truncate">
-        {creator ? `Created by ${creator.name} · ` : ""}
-        {describeJourney(journey)}
-      </span>
+    <p className={cn("min-w-0 truncate", className)}>
+      {creator ? `Created by ${creator.name}. ` : ""}
+      {describeJourney(journey)}
     </p>
   );
 }
 
-export function ProgressBar({ done, total, label, className }: { done: number; total: number; label: string; className?: string }) {
-  return (
-    <div
-      className={cn("h-1.5 overflow-hidden rounded-full bg-os-container", className)}
-      role="progressbar"
-      aria-valuenow={done}
-      aria-valuemin={0}
-      aria-valuemax={total}
-      aria-label={label}
-    >
-      <div
-        className="h-full rounded-full bg-os-accent transition-[width] duration-300 ease-out"
-        style={{ width: `${total ? (done / total) * 100 : 0}%` }}
-      />
-    </div>
-  );
+export function JourneyProgressBar({ journey, completed, className }: { journey: Journey; completed: ReadonlySet<string>; className?: string }) {
+  const { done, total } = getJourneyProgress(journey, completed);
+  return <ProgressBar pct={total ? (done / total) * 100 : 0} label={`${journeyTitle(journey)} progress`} className={className} />;
 }
 
 const PREVIEW_COUNT = 5;
 
 /** The recommended journey, shown large while the learner hasn't started it. */
-export function JourneyFeatureCard({ journey, href, creator }: { journey: Journey; href: string } & JourneyMeta) {
+export function JourneyFeatureCard({ journey, href, creator, quiet = false }: { journey: Journey; href: string; /** Another card already has the main button. */ quiet?: boolean } & JourneyMeta) {
   const preview = journey.modules.slice(0, PREVIEW_COUNT);
   const first = startModule(journey);
   return (
-    <article className="os-glass rounded-os-card p-5 lg:p-8">
+    <article className="border border-border bg-card rounded-os-card p-5 lg:p-8">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-12">
         <div className="flex flex-col">
-          <p className="text-sm font-medium text-os-accent">Recommended for new members</p>
-          <h2 className="mt-1 font-heading text-2xl font-semibold">{journeyTitle(journey)}</h2>
-          {journey.description && <p className="mt-2 max-w-xl leading-7 text-os-grey">{journey.description}</p>}
+          <p className="text-sm font-medium text-os-accent-ink">Recommended for new members</p>
+          <h2 className="mt-1 text-2xl font-semibold">{journeyTitle(journey)}</h2>
+          {journey.description && <p className="mt-2 max-w-xl leading-7 text-muted-foreground">{journey.description}</p>}
           <JourneyFacts journey={journey} creator={creator} className="mt-3 text-sm text-os-muted" />
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-8">
-            <Link to={first ? `${href}/${first.id}` : href} className={buttonClasses("primary", "md")}>
+            <Link to={first ? `${href}/${first.id}` : href} className={buttonClasses(quiet ? "secondary" : "primary")}>
               Start
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="size-icon" aria-hidden />
             </Link>
-            <Link to={href} className={buttonClasses("secondary", "md")} aria-label={`Open the ${journeyTitle(journey)} map`}>
+            <Link to={href} className={buttonClasses("secondary")} aria-label={`Open the ${journeyTitle(journey)} map`}>
               Open map
             </Link>
           </div>
         </div>
-        <div className="lg:border-l lg:border-os-container lg:pl-8">
+        <div className="lg:border-l lg:border-border lg:pl-8">
           <p className="text-xs font-medium text-os-muted">What you'll cover</p>
           <ol className="mt-3 space-y-3">
             {preview.map((m, i) => (
@@ -103,44 +88,46 @@ export function JourneyInProgressCard({
   const { done, total } = getJourneyProgress(journey, completed);
   const next = nextAvailableModule(journey, completed);
   return (
-    <article className="os-glass flex flex-col rounded-os-card p-5">
-      <p className="flex items-center gap-2 text-sm font-medium text-os-amber">
-        <span className="h-2 w-2 rounded-full bg-os-amber" aria-hidden />
-        In progress
-      </p>
-      <h3 className="mt-2 font-heading text-xl font-semibold">
-        <Link to={href} className="transition-colors hover:text-os-accent">
-          {journeyTitle(journey)}
-        </Link>
-      </h3>
-      {journey.description && <p className="mt-1 line-clamp-2 text-sm leading-6 text-os-grey">{journey.description}</p>}
-      {creator && (
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-os-muted">
-          <Avatar photoUrl={creator.photoUrl} name={creator.name} size="xs" className="shrink-0" />
-          <span className="min-w-0 truncate">Created by {creator.name}</span>
-        </p>
-      )}
-      <div className="mt-auto pt-6">
-        <ProgressBar done={done} total={total} label={`${journeyTitle(journey)} progress`} />
-        <p className="mt-2 text-xs text-os-grey">
-          <span className="tabular-nums text-foreground">{done}</span> of {total} modules complete
-        </p>
-        <p className="mt-5 min-w-0 text-sm">
-          <span className="block text-xs text-os-muted">Up next</span>
-          <span className="block truncate text-foreground/85">{next?.title ?? "Pick any open module"}</span>
-        </p>
-        <div className="mt-4 flex items-center gap-2">
-          <Link to={next ? `${href}/${next.id}` : href} className={buttonClasses("primary", "md")}>
-            Continue
-            <ArrowRight className="h-4 w-4" aria-hidden />
+    <article className="flex flex-col rounded-os-card border border-border bg-card p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="min-w-0 text-base font-semibold">
+          <Link to={href} className="transition-colors hover:text-os-accent-ink">
+            {journeyTitle(journey)}
           </Link>
-          <Link to={href} className={buttonClasses("secondary", "md")} aria-label={`Open the ${journeyTitle(journey)} map`}>
-            Open map
-          </Link>
+        </h3>
+        <StatusTag word="In progress" />
+      </div>
+      {journey.description && <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">{journey.description}</p>}
+      {creator && <p className="mt-0.5 truncate text-xs text-muted-foreground">Created by {creator.name}</p>}
+      <div className="mt-auto pt-4">
+        <JourneyProgressBar journey={journey} completed={completed} />
+        <p className="mt-2 text-xs text-muted-foreground">
+          {done} of {total} modules complete
+        </p>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+          <p className="min-w-0 text-sm">
+            <span className="block text-xs text-muted-foreground">Up next</span>
+            <span className="block truncate font-medium text-foreground">{next?.title ?? "Pick any open module"}</span>
+          </p>
+          <div className="flex items-center gap-2">
+            <Link to={href} className={buttonClasses("secondary")} aria-label={`Open the ${journeyTitle(journey)} map`}>
+              Open map
+            </Link>
+            <Link to={next ? `${href}/${next.id}` : href} className={buttonClasses("primary")}>
+              Continue
+            </Link>
+          </div>
         </div>
       </div>
     </article>
   );
+}
+
+const ROW_STATUS = { new: "Not started", completed: "Done", draft: "Draft" } as const;
+
+/** One card holding a row for each journey. */
+export function JourneyRows({ children }: { children: ReactNode }) {
+  return <ul className="overflow-hidden rounded-os-card border border-border bg-card">{children}</ul>;
 }
 
 export function JourneyRow({
@@ -153,47 +140,26 @@ export function JourneyRow({
   journey: Journey;
   /** The map, or the editor for a draft (a draft has no learner page yet). */
   href: string;
-  variant: "new" | "completed" | "draft";
+  variant: keyof typeof ROW_STATUS;
   actions?: ReactNode;
 }) {
   return (
-    <li className="os-glass group relative flex flex-col gap-4 rounded-os-card px-5 py-5 transition-[transform,box-shadow] duration-150 motion-safe:hover:-translate-y-px md:flex-row md:items-center md:gap-8">
+    <li className="relative flex items-center gap-3 border-b border-border px-5 py-3.5 transition-colors last:border-b-0 hover:bg-os-hover">
       <div className="min-w-0 flex-1">
-        <h3 className="font-semibold">
-          <Link to={href} className="transition-colors after:absolute after:inset-0 after:content-['']">
+        <h3 className="text-sm font-semibold">
+          <Link to={href} className="after:absolute after:inset-0 after:content-['']">
             {journeyTitle(journey)}
           </Link>
         </h3>
         {journey.description && (
-          <p title={journey.description} className="mt-1 line-clamp-2 text-sm leading-6 text-os-grey">
+          <p title={journey.description} className="mt-0.5 line-clamp-2 text-sm leading-6 text-muted-foreground">
             {journey.description}
           </p>
         )}
-        <JourneyFacts journey={journey} creator={creator} className="mt-2 text-xs text-os-muted" />
+        <JourneyFacts journey={journey} creator={creator} className="mt-0.5 text-xs text-muted-foreground" />
       </div>
-      <div className="flex items-center gap-3 md:shrink-0">
-        <p className="flex items-center gap-1.5 whitespace-nowrap text-sm md:w-44">
-          {variant === "new" && (
-            <>
-              <CircleDashed className="h-4 w-4 text-os-muted" aria-hidden />
-              <span className="text-os-muted">Not started</span>
-            </>
-          )}
-          {variant === "completed" && (
-            <>
-              <CheckCircle2 className="h-4 w-4 text-os-green" aria-hidden />
-              <span className="text-os-green">Completed</span>
-            </>
-          )}
-          {variant === "draft" && (
-            <>
-              <span className="h-2 w-2 rounded-full bg-os-amber" aria-hidden />
-              <span className="text-os-grey">Hidden from learners</span>
-            </>
-          )}
-        </p>
-        <div className="relative z-10 ml-auto flex w-8 justify-end">{actions}</div>
-      </div>
+      <StatusTag word={ROW_STATUS[variant]} />
+      <div className="relative z-10 flex w-8 justify-end">{actions}</div>
     </li>
   );
 }

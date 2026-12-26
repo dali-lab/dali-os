@@ -5,12 +5,12 @@ import { areaIconFor, areaInk, areaTint } from "~/lib/nav-areas";
 export type AreaTileSize = 20 | 22 | 24 | 26 | 32 | 40;
 
 const RADIUS: Record<AreaTileSize, string> = {
-  20: "rounded-[6px]",
-  22: "rounded-[6px]",
-  24: "rounded-[7px]",
-  26: "rounded-[7px]",
-  32: "rounded-[8px]",
-  40: "rounded-[10px]",
+  20: "rounded-md",
+  22: "rounded-md",
+  24: "rounded-md",
+  26: "rounded-md",
+  32: "rounded-lg",
+  40: "rounded-lg",
 };
 
 // The section "logo": the area's accent as a translucent wash with the glyph

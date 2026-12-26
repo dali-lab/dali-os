@@ -48,38 +48,35 @@ export function DriveBulkBar({
       data-testid="drive-bulk-bar"
       onClick={(e) => e.stopPropagation()}
     >
-      <span className="whitespace-nowrap rounded-full bg-os-container px-2.5 py-1 text-xs font-medium text-foreground">
+      <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
         {selectedCount} selected
       </span>
       {hasDownloadable(selectedItems) && (
         <Button
           variant="secondary"
-          size="sm"
-          disabled={downloading}
+          pending={downloading}
           data-testid="drive-bulk-download"
           onClick={onBulkDownload}
         >
-          <Download className="h-3.5 w-3.5" /> <span className="max-md:sr-only">{downloading ? "Preparing…" : "Download"}</span>
+          <Download className="size-icon-sm" /> <span className="max-md:sr-only">Download</span>
         </Button>
       )}
       {onBulkMove && (
         <Button
           variant="secondary"
-          size="sm"
           data-testid="drive-bulk-move"
           onClick={() => onBulkMove(selectedItems)}
         >
-          <FolderInput className="h-3.5 w-3.5" /> <span className="max-md:sr-only">Move</span>
+          <FolderInput className="size-icon-sm" /> <span className="max-md:sr-only">Move</span>
         </Button>
       )}
       {onBulkDelete && (
         <Button
-          variant="destructive"
-          size="sm"
+          variant="secondary" tone="danger"
           data-testid="drive-bulk-delete"
           onClick={() => onBulkDelete(selectedItems)}
         >
-          <Trash2 className="h-3.5 w-3.5" /> <span className="max-md:sr-only">Delete</span>
+          <Trash2 className="size-icon-sm" /> <span className="max-md:sr-only">Delete</span>
         </Button>
       )}
       <IconButton

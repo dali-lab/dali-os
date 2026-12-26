@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { redirect, useLoaderData, useLocation, useMatches, useNavigationType, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router'
 import { cn } from '~/lib/cn'
 import { isPageScroll, pageScrollY, scrollPageTo } from '~/drive/lib/page-scroll'
-import { areaForPath, areaInk, areaTint } from '~/lib/nav-areas'
+import { areaForPath, areaToneVars } from '~/lib/nav-areas'
 import { LayoutOS } from '~/components/LayoutOS'
 import { useOsShellRoot } from '~/lib/os-shell'
 import { useLiveFavorites } from '~/components/favorites-live'
@@ -39,16 +39,24 @@ import { resolveFeatureFlags } from '~/lib/feature-flags.server'
 import { FeatureFlagsProvider } from '~/components/FeatureFlags'
 import { resolveActiveActivitiesForUser } from '~/lib/activities.server'
 import { ActivitiesProvider } from '~/components/activities/ActivitiesProvider'
+import { isOfferingManager } from '~/lib/offering-manager.server'
 import { InstructorChrome } from '~/components/InstructorChrome'
 import { timed } from '~/lib/server-timing'
 import { educationPortalTwin } from '~/education/lib/portal-twin'
 import { publicDocRedirectForPath } from '~/lib/public-doc.server'
+import { showsDesktopBanner } from '~/lib/desktop-banner-pref'
 import { tabStripHintFromRequest, tabsSnapshotFromRequest } from '~/lib/desktop-tabs-pref'
 import { SidePanelHost } from '~/components/side-panel/SidePanel'
 import type { Route } from './+types/layout'
 
 const isInstructorPath = (pathname: string) =>
   pathname.startsWith('/education/manage') || pathname === '/education/offerings'
+
+/** The page of one course that this instructor runs. Any other course sends them to its portal page. */
+async function isOwnCoursePage(userId: string, pathname: string) {
+  const offeringId = /^\/education\/([^/]+)\/?$/.exec(pathname)?.[1]
+  return offeringId !== undefined && (await isOfferingManager(userId, offeringId))
+}
 
 export async function loader({ request }: Route.LoaderArgs) {
   const __loaderStart = performance.now()
@@ -85,7 +93,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     // without a second lookup — both loaders run concurrently for one nav.
     timed(request, 'shellUser', () => loadShellUser(auth.user.sub, request)),
   ])
-  const instructorPage = roles.isInstructor && isInstructorPath(pathname)
+  const instructorPage =
+    roles.isInstructor && (isInstructorPath(pathname) || (!labMember && (await isOwnCoursePage(auth.user.sub, pathname))))
   const portalTwin = educationPortalTwin(pathname) !== null
   if (!labMember && !instructorPage && !portalTwin) {
     return (await publicDoc()) ?? redirect('/portal')
@@ -115,11 +124,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   // type, so a NetID-native member is never misfiled here. Partners/applicants
   // were already redirected above.
   const instructorChrome = !isLabMember
-  if (instructorChrome) {
-    const url = new URL(request.url)
-    const twin = educationPortalTwin(url.pathname)
-    if (twin) return redirect(twin + url.search)
-    if (!isInstructorPath(url.pathname)) return (await publicDoc()) ?? redirect('/portal')
+  if (instructorChrome && !instructorPage && !isInstructorPath(pathname)) {
+    const twin = educationPortalTwin(pathname)
+    if (twin) return redirect(twin + new URL(request.url).search)
+    return (await publicDoc()) ?? redirect('/portal')
   }
 
   // Hard gates, resolved together since neither depends on the other:
@@ -244,7 +252,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const __loaderTotal = performance.now() - __loaderStart
   if (__loaderTotal >= 400) console.log(`[perf-total] layout loader ${__loaderTotal.toFixed(0)}ms`)
 
-  return { user: auth.user, photoUrl, hasCalendarLink, shouldShowTour, isCore: core, isAdmin: admin, isDomainLead: domainLead, canViewForms, canViewStaffing, isInterviewer, hasHiringAccess, hasActiveHiringAccess, isInstructor, isLabMentor: isLabMentorFlag, hasAlumniView, isNewMember, owesCeCredit: !isCeExempt({ isStaff: roles.isStaff, isAlum: me?.membershipStatus === "Alumni" }), instructorChrome, favorites: sidebarPages.favorites, recents: sidebarPages.recents, flags, impersonating, impersonationWrites, isEmbedded, tabStripHint, tabsSnapshot, focus, userTimeZone, userTimeZoneIsExplicit, tzDismissedZone, activeActivities, desktopHintDismissed: !!me?.desktopHintDismissedAt, hasPixelAvatar: !!me?.pixelAvatar }
+  return { user: auth.user, photoUrl, hasCalendarLink, shouldShowTour, isCore: core, isAdmin: admin, isDomainLead: domainLead, canViewForms, canViewStaffing, isInterviewer, hasHiringAccess, hasActiveHiringAccess, isInstructor, isLabMentor: isLabMentorFlag, hasAlumniView, isNewMember, owesCeCredit: !isCeExempt({ isStaff: roles.isStaff, isAlum: me?.membershipStatus === "Alumni" }), instructorChrome, favorites: sidebarPages.favorites, recents: sidebarPages.recents, flags, impersonating, impersonationWrites, isEmbedded, tabStripHint, tabsSnapshot, focus, userTimeZone, userTimeZoneIsExplicit, tzDismissedZone, activeActivities, desktopBanner: showsDesktopBanner(request), desktopHintDismissed: !!me?.desktopHintDismissedAt, hasPixelAvatar: !!me?.pixelAvatar }
 }
 
 // Layout data (roles, avatar, hiring access) changes rarely, but default
@@ -297,7 +305,7 @@ export default function AppLayoutRoute() {
 }
 
 function MemberLayoutRoute() {
-  const { user, photoUrl, hasCalendarLink, shouldShowTour, isCore, isAdmin, isDomainLead, canViewForms, canViewStaffing, isInterviewer, hasHiringAccess, hasActiveHiringAccess, isInstructor, isLabMentor: isLabMentorFlag, hasAlumniView, isNewMember, owesCeCredit, favorites, recents, flags, impersonating, impersonationWrites, isEmbedded, tabStripHint, tabsSnapshot, focus, userTimeZone, userTimeZoneIsExplicit, tzDismissedZone, activeActivities, desktopHintDismissed } = useLoaderData<typeof loader>()
+  const { user, photoUrl, hasCalendarLink, shouldShowTour, isCore, isAdmin, isDomainLead, canViewForms, canViewStaffing, isInterviewer, hasHiringAccess, hasActiveHiringAccess, isInstructor, isLabMentor: isLabMentorFlag, hasAlumniView, isNewMember, owesCeCredit, favorites, recents, flags, impersonating, impersonationWrites, isEmbedded, tabStripHint, tabsSnapshot, focus, userTimeZone, userTimeZoneIsExplicit, tzDismissedZone, activeActivities, desktopBanner, desktopHintDismissed } = useLoaderData<typeof loader>()
 
   const [searchParams] = useSearchParams()
   const location = useLocation()
@@ -407,20 +415,9 @@ function MemberLayoutRoute() {
               // the calendar's grid doesn't scroll internally, so capping the
               // shell there would clip it.
               fitViewport && 'flex flex-col md:h-dvh md:overflow-hidden',
-              'os-shell bg-os-bg text-foreground',
+              'os-shell bg-background text-foreground',
             )}
-            style={
-              {
-                ...(embeddedArea
-                  ? {
-                      '--mode-accent': areaTint(embeddedArea.key),
-                      '--mode-accent-hover': `color-mix(in srgb, ${areaTint(embeddedArea.key)} 78%, white)`,
-                      '--mode-accent-ink': areaInk(embeddedArea.key),
-                      '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(embeddedArea.key)} 82%, black)`,
-                    }
-                  : {}),
-              } as CSSProperties
-            }
+            style={embeddedArea ? (areaToneVars(embeddedArea.key) as CSSProperties) : undefined}
           >
             {pageContent}
           </div>
@@ -434,7 +431,7 @@ function MemberLayoutRoute() {
     <FeatureFlagsProvider flags={flags}>
       <PageViewReporter />
       <ActivitiesProvider activities={activeActivities}>
-        <LayoutOS fitViewport={fitViewport} user={user} photoUrl={photoUrl} isCore={isCore} isAdmin={isAdmin} isDomainLead={isDomainLead} canViewForms={canViewForms} canViewStaffing={canViewStaffing} isInterviewer={isInterviewer} hasHiringAccess={hasHiringAccess} hasActiveHiringAccess={hasActiveHiringAccess} isInstructor={isInstructor} isLabMentor={isLabMentorFlag} hasAlumniView={hasAlumniView} isNewMember={isNewMember} owesCeCredit={owesCeCredit} favorites={liveFavorites} onFavoritesChange={setLiveFavorites} impersonating={impersonating} impersonationAllowsWrites={impersonationWrites} focusMode={focus} desktopHintDismissed={desktopHintDismissed} tabStripHint={tabStripHint} tabsSnapshot={tabsSnapshot}>
+        <LayoutOS fitViewport={fitViewport} user={user} photoUrl={photoUrl} isCore={isCore} isAdmin={isAdmin} isDomainLead={isDomainLead} canViewForms={canViewForms} canViewStaffing={canViewStaffing} isInterviewer={isInterviewer} hasHiringAccess={hasHiringAccess} hasActiveHiringAccess={hasActiveHiringAccess} isInstructor={isInstructor} isLabMentor={isLabMentorFlag} hasAlumniView={hasAlumniView} isNewMember={isNewMember} owesCeCredit={owesCeCredit} favorites={liveFavorites} onFavoritesChange={setLiveFavorites} impersonating={impersonating} impersonationAllowsWrites={impersonationWrites} focusMode={focus} desktopBanner={desktopBanner} desktopHintDismissed={desktopHintDismissed} tabStripHint={tabStripHint} tabsSnapshot={tabsSnapshot}>
           <div className={cn('flex-1 overflow-x-clip', fitViewport && 'flex min-h-0 flex-col')}>
             <SidePanelHost>{pageContent}</SidePanelHost>
           </div>

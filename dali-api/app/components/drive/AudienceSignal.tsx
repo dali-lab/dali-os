@@ -6,6 +6,7 @@ import { Globe, Lock, Users } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { Avatar } from "~/components/ui/Avatar";
 import { buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { AUDIENCE_PERMISSION_LABEL, type Audience } from "~/drive/lib/page-audience";
 
@@ -42,7 +43,7 @@ function AvatarStack({ audience }: { audience: Audience }) {
           className={cn("ring-2 ring-background", i > 0 && "-ml-1.5")}
         />
       ))}
-      {more > 0 && <span className="ml-1 text-[10px] font-medium text-muted-foreground">+{more}</span>}
+      {more > 0 && <span className="ml-1 text-xs font-medium text-muted-foreground">+{more}</span>}
     </span>
   );
 }
@@ -51,8 +52,8 @@ function AvatarStack({ audience }: { audience: Audience }) {
 export function LabAudienceGlyph({ labelled = true }: { labelled?: boolean }) {
   return (
     <>
-      <Users className="h-3 w-3" />
-      {labelled && <span className="text-[10px] font-medium">Lab</span>}
+      <Users className="size-icon-sm" />
+      {labelled && <span className="text-xs font-medium">Lab</span>}
     </>
   );
 }
@@ -61,27 +62,27 @@ function Glyph({ audience }: { audience: Audience }) {
   if (audience.people && audience.people.length > 0) return <AvatarStack audience={audience} />;
   switch (audience.kind) {
     case "private":
-      return <Lock className="h-3 w-3" />;
+      return <Lock className="size-icon-sm" />;
     case "people":
       return (
         <>
-          <Users className="h-3 w-3" />
-          {audience.count !== undefined && <span className="text-[10px] font-medium">{audience.count}</span>}
+          <Users className="size-icon-sm" />
+          {audience.count !== undefined && <span className="text-xs font-medium">{audience.count}</span>}
         </>
       );
     case "group":
-      return <span className="max-w-[7rem] truncate text-[10px] font-medium">{audience.label}</span>;
+      return <Pill><span className="max-w-[7rem] truncate">{audience.label}</span></Pill>;
     case "project":
       return (
         <>
-          <Users className="h-3 w-3" />
-          <span className="text-[10px] font-medium">Team</span>
+          <Users className="size-icon-sm" />
+          <span className="text-xs font-medium">Team</span>
         </>
       );
     case "lab":
       return <LabAudienceGlyph />;
     default:
-      return <Globe className="h-3 w-3" />;
+      return <Globe className="size-icon-sm" />;
   }
 }
 
@@ -98,7 +99,6 @@ export function AudienceSignal({
 }) {
   const className = cn(
     "inline-flex shrink-0 items-center gap-1 rounded-full text-muted-foreground",
-    audience.kind === "group" && "border border-border bg-muted/60 px-2 py-0.5",
     onOpenShare && "hover:text-foreground transition-colors",
   );
   const ariaLabel = `Who can see this: ${audience.label}`;

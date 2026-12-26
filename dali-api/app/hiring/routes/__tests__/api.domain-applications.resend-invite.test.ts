@@ -34,6 +34,11 @@ const post = () =>
     context: {},
   } as any);
 
+const log = (...statuses: string[]) =>
+  statuses.map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) }));
+const REOPENED = log("Submitted", "Withdrawn", "Draft");
+const RETURNED = log("Submitted", "Withdrawn", "Draft", "Submitted");
+
 const row = (interviews: unknown[], statusUpdates: unknown[] = [{ newStatus: "Submitted" }]) => ({
   id: "da1",
   domain: { id: "d1", name: "Fullstack Development", displayName: "Fullstack Dev" },
@@ -65,6 +70,12 @@ describe("POST resend-invite", () => {
     expect(sent.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
   });
 
+  it("resends to an applicant who reopened and sent their application again", async () => {
+    mockPrisma.domainApplication.findUnique.mockResolvedValue(row([], RETURNED));
+    expect((await post()).status).toBe(200);
+    expect(enqueueOutbound).toHaveBeenCalled();
+  });
+
   it("names the domain by its full name", async () => {
     mockPrisma.domainApplication.findUnique.mockResolvedValue(row([]));
     await post();
@@ -74,6 +85,7 @@ describe("POST resend-invite", () => {
   it.each([
     ["cancelled their own interview", row([cancelled])],
     ["withdrew their application", row([], [{ newStatus: "Withdrawn" }])],
+    ["reopened their application and hasn't sent it again", row([], REOPENED)],
     ["is already booked", row([{ status: "Scheduled", interviewRoundId: "interviews" }])],
   ])("sends nothing when the applicant %s", async (_label, da) => {
     mockPrisma.domainApplication.findUnique.mockResolvedValue(da);

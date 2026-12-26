@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 
+// A phase's progress mark is part of its tab's name, as in "Setup Done".
+const phaseTab = (name: string) => new RegExp(`^${name}( (Done|Overdue|Current))?$`);
+
 // A tab switch is client-side state, so a click that lands before the page
 // hydrates does nothing and the test would sit on the wrong tab. Retry the
 // click until the tab's own content shows up.
@@ -10,7 +13,7 @@ async function openTab(
   content: ReturnType<Page['getByRole']>,
 ) {
   await expect(async () => {
-    await page.getByRole('tab', { name, exact: true }).click();
+    await page.getByRole('link', { name: phaseTab(name) }).click();
     await expect(content.first()).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
 }
@@ -31,7 +34,7 @@ test.describe('hiring lead workflow', () => {
   test('can navigate to cycle detail', async ({ page }) => {
     await page.goto('/hiring/lead');
     await page.getByRole('link', { name: /Fall 2026/ }).click();
-    await expect(page.getByRole('tab', { name: 'Setup', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: phaseTab('Setup') })).toBeVisible();
   });
 
   test('cycle detail shows a tab per timeline block, by name', async ({ page }) => {
@@ -41,7 +44,7 @@ test.describe('hiring lead workflow', () => {
     // Tabs are the timeline's blocks, by name. The seeded cycle uses the
     // standard timeline.
     for (const name of ['Setup', 'Review', 'First delib', 'Interviews', 'Final delib', 'Decisions']) {
-      await expect(page.getByRole('tab', { name, exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: phaseTab(name) })).toBeVisible();
     }
   });
 
@@ -121,7 +124,7 @@ test.describe('hiring lead workflow', () => {
   test('decisions tab lists finalized decisions waiting to be sent', async ({ page }) => {
     await page.goto('/hiring/lead');
     await page.getByRole('link', { name: /Fall 2026/ }).click();
-    await page.getByRole('tab', { name: 'Decisions', exact: true }).click();
+    await page.getByRole('link', { name: phaseTab('Decisions') }).click();
 
     // Grace's Final "Rejected" decision is seeded unreleased.
     await expect(page.getByText('Grace Okafor').first()).toBeVisible();

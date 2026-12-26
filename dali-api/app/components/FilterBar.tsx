@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Z } from "~/components/ui/z";
+import { formatDateShort } from "~/lib/display";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ListFilter, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "~/components/ui/Button";
-import { Popover } from "~/components/ui/floating";
-import { isInFloatingLayer } from "~/components/ui/floating/outside";
-import { OS_PANEL_CLASS, OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { DateField } from "~/components/ui/DateField";
+import { MultiSelectList, Popover, type MultiSelectOption, type SelectOption } from "~/components/ui/floating";
+import { OS_PANEL_CLASS, OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
+import { SearchInput } from "~/components/ui/SearchInput";
 import { cn } from "~/lib/cn";
 
 export type FilterBarColumn = {
@@ -24,166 +25,309 @@ export type FilterBarColumn = {
   status?: string;
   /** Removes this column's filter. */
   onClear: () => void;
+  /** Says which data the page is about (a term), so Clear leaves it alone. */
+  scope?: boolean;
+  /** The page always has one, so its chip has nothing to remove. */
+  required?: boolean;
   /** The picker body, shown in the menu's second stage and in the pill's popover. */
   renderPicker: (opts: { autoFocus: boolean }) => ReactNode;
 };
 
-function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !isInFloatingLayer(e.target)) {
-        onClose();
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose, ref]);
+export type FilterSearch = { value: string; onChange: (value: string) => void; placeholder: string; label?: string; testId?: string };
+
+type ChoiceOption<T extends string> = SelectOption<T> & { count?: number };
+
+const toListOptions = <T extends string>(options: readonly ChoiceOption<T>[]): MultiSelectOption<T>[] =>
+  options.map(({ count, ...option }) => ({
+    ...option,
+    trailing:
+      count === undefined ? undefined : (
+        <span className="ml-auto pl-2 text-xs tabular-nums text-os-muted">{count}</span>
+      ),
+  }));
+
+/** A filter that holds one value, or none. */
+export function choiceFilter<T extends string>({
+  value,
+  options,
+  onChange,
+  ...column
+}: Pick<FilterBarColumn, "key" | "label" | "icon" | "scope" | "required"> & {
+  value: T | null;
+  options: readonly ChoiceOption<T>[];
+  onChange: (next: T | null) => void;
+}): FilterBarColumn {
+  return {
+    ...column,
+    count: value === null ? 0 : 1,
+    summary: options.find((o) => o.value === value)?.label ?? value ?? "",
+    onClear: () => onChange(null),
+    renderPicker: ({ autoFocus }) => (
+      <MultiSelectList
+        values={value === null ? [] : [value]}
+        options={toListOptions(options)}
+        onToggle={(v) => onChange(v === value ? null : v)}
+        ariaLabel={column.label}
+        searchPlaceholder={`Search ${column.label.toLowerCase()}`}
+        autoFocus={autoFocus}
+      />
+    ),
+  };
 }
 
-const MENU_CLASS = cn(
-  "absolute left-0 top-full mt-1.5 origin-top-left motion-safe:animate-area-menu",
-  Z.popover,
-  OS_SURFACE_CLASS,
-);
+export function listFilter<T extends string>({
+  values,
+  options,
+  onChange,
+  ...column
+}: Pick<FilterBarColumn, "key" | "label" | "icon" | "scope" | "required"> & {
+  values: readonly T[];
+  options: readonly ChoiceOption<T>[];
+  onChange: (next: T[]) => void;
+}): FilterBarColumn {
+  const names = values.map((v) => options.find((o) => o.value === v)?.label ?? v);
+  return {
+    ...column,
+    count: values.length,
+    summary: names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`,
+    detail: names.join(", "),
+    onClear: () => onChange([]),
+    renderPicker: ({ autoFocus }) => (
+      <MultiSelectList
+        values={[...values]}
+        options={toListOptions(options)}
+        onToggle={(v) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v])}
+        onClear={() => onChange([])}
+        clearLabel={`Clear ${column.label.toLowerCase()}`}
+        ariaLabel={column.label}
+        searchPlaceholder={`Search ${column.label.toLowerCase()}`}
+        autoFocus={autoFocus}
+      />
+    ),
+  };
+}
 
+const dayText = (day: string) => formatDateShort(`${day}T00:00:00Z`, "UTC");
+
+/** Between two days (YYYY-MM-DD), either of them open. */
+export function dateRangeFilter({
+  from,
+  to,
+  onChange,
+  ...column
+}: Pick<FilterBarColumn, "key" | "label" | "icon"> & {
+  from: string;
+  to: string;
+  /** Gets only the day that changed, so a quick second pick keeps the first. */
+  onChange: (next: { from?: string; to?: string }) => void;
+}): FilterBarColumn {
+  return {
+    ...column,
+    count: from || to ? 1 : 0,
+    status: "1 applied",
+    summary: from && to ? `${dayText(from)} to ${dayText(to)}` : from ? `From ${dayText(from)}` : to ? `Until ${dayText(to)}` : "",
+    onClear: () => onChange({ from: "", to: "" }),
+    renderPicker: () => (
+      <div className="flex flex-col gap-2 p-1.5">
+        <DateField mode="date" ariaLabel={`${column.label} from`} placeholder="From" value={from} onChange={(v) => onChange({ from: v })} />
+        <DateField mode="date" ariaLabel={`${column.label} to`} placeholder="To" value={to} onChange={(v) => onChange({ to: v })} />
+      </div>
+    ),
+  };
+}
+
+/** "18 applications", or "4 of 18 applications" when some are filtered out. */
+export function filterCountText(shown: number, total: number, [one, many]: readonly [string, string]) {
+  const number = shown === total ? `${total}` : `${shown} of ${total}`;
+  return `${number} ${total === 1 ? one : many}`;
+}
+
+const PANEL_CLASS = cn(OS_PANEL_CLASS, "flex max-w-[22rem] flex-col");
+const FOCUSABLE = "button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])";
+
+/** Two steps in one panel: which column, then its picker. */
+function FilterPanel({ columns }: { columns: FilterBarColumn[] }) {
+  const [stageKey, setStageKey] = useState<string | null>(null);
+  const cameFrom = useRef<string | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const stage = columns.find((c) => c.key === stageKey) ?? null;
+
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    if (stageKey) {
+      if (!el.contains(document.activeElement)) el.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    } else if (!cameFrom.current) {
+      el.querySelector<HTMLElement>("[data-column]")?.focus({ preventScroll: true });
+    } else {
+      [...el.querySelectorAll<HTMLElement>("[data-column]")].find((row) => row.dataset.column === cameFrom.current)?.focus();
+    }
+    cameFrom.current = stageKey;
+  }, [stageKey]);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const rows = [...(body.current?.querySelectorAll<HTMLElement>("[data-column]") ?? [])];
+    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const next =
+      e.key === "ArrowDown"
+        ? (at + 1) % rows.length
+        : e.key === "ArrowUp"
+          ? (Math.max(at, 0) - 1 + rows.length) % rows.length
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? rows.length - 1
+              : null;
+    if (next === null) return;
+    e.preventDefault();
+    rows[next].focus();
+  };
+
+  if (!stage) {
+    return (
+      <div ref={body} role="group" aria-label="Filter by" onKeyDown={onKeyDown} className="w-52">
+        <p className="px-2.5 pb-1 pt-1 text-xs font-semibold text-os-muted">Filter by</p>
+        {columns.map((col) => (
+          <button
+            key={col.key}
+            type="button"
+            data-column={col.key}
+            onClick={() => setStageKey(col.key)}
+            className={cn(OS_MENU_ITEM_CLASS, "text-foreground hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none")}
+          >
+            {col.icon && <col.icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />}
+            {col.prefix && <span className="shrink-0 text-xs text-os-muted">{col.prefix}</span>}
+            <span className="truncate">{col.label}</span>
+            <span className="ml-auto flex items-center gap-1.5">
+              {!col.scope && col.count > 0 && <span className="text-xs font-semibold text-foreground">{col.count}</span>}
+              <ChevronRight className="size-icon-sm text-os-muted" aria-hidden />
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="w-60">
+      <div className="flex items-center justify-between px-1.5 pb-1 pt-1">
+        <span className="text-xs font-semibold text-os-muted">
+          <button type="button" onClick={() => setStageKey(null)} className="mr-1 text-muted-foreground hover:text-foreground">
+            Filters /
+          </button>
+          {stage.label}
+        </span>
+        {stage.count > 0 && (
+          <span className="text-xs font-semibold text-foreground">{stage.status ?? `${stage.count} selected`}</span>
+        )}
+      </div>
+      <div ref={body}>{stage.renderPicker({ autoFocus: true })}</div>
+    </div>
+  );
+}
+
+/** The row above a list: search, Filter and what it applies, then the count and `end`. */
 export function FilterBar({
   columns,
   onClearAll,
+  search,
+  lead,
   count,
+  end,
 }: {
   columns: FilterBarColumn[];
-  onClearAll: () => void;
-  /** Right-aligned line, e.g. "12 of 49 responses". */
+  /** Defaults to clearing each column. */
+  onClearAll?: () => void;
+  search?: FilterSearch;
+  /** Before the search: a switch or term picker that decides which list this is. */
+  lead?: ReactNode;
+  /** Right-aligned line from `filterCountText`. */
   count?: ReactNode;
+  /** After the count: a list or board switch, exports, the page's action when it has no tabs. */
+  end?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const [stageKey, setStageKey] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => {
-    setOpen(false);
-    setStageKey(null);
-  }, []);
-  useDismiss(ref, open, close);
-
-  const stage = columns.find((c) => c.key === stageKey) ?? null;
   const active = columns.filter((c) => c.count > 0);
-  const activeCount = active.reduce((n, c) => n + c.count, 0);
+  const activeCount = active.reduce((n, c) => (c.scope ? n : n + c.count), 0);
+  const clearable = active.some((c) => !c.scope) || !!search?.value;
+  const clear = () => {
+    if (onClearAll) onClearAll();
+    else for (const c of active) if (!c.scope) c.onClear();
+    if (search?.value) search.onChange("");
+  };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div ref={ref} className="relative">
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={columns.length === 0}
-          title={columns.length === 0 ? "No columns to filter yet" : undefined}
-          onClick={() => (open ? close() : setOpen(true))}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          className={cn("h-8", open && "border-os-container-hi bg-os-hover")}
-        >
-          <ListFilter className="h-4 w-4" aria-hidden />
-          Filter
-          {activeCount > 0 && (
-            <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-xs font-bold text-os-on-accent">
-              {activeCount}
-            </span>
-          )}
-        </Button>
-        {open && !stage && (
-          <div role="menu" className={cn(MENU_CLASS, "w-56 p-1.5")}>
-            <p className="px-2.5 pb-1 pt-1 text-xs font-semibold text-os-muted">Filter by</p>
-            {columns.map((col) => (
-              <button
-                key={col.key}
-                type="button"
-                role="menuitem"
-                onClick={() => setStageKey(col.key)}
-                className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none"
-              >
-                {col.icon && <col.icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />}
-                {col.prefix && <span className="shrink-0 text-xs text-os-muted">{col.prefix}</span>}
-                <span className="truncate">{col.label}</span>
-                <span className="ml-auto flex items-center gap-1.5">
-                  {col.count > 0 && <span className="text-xs font-semibold text-os-accent">{col.count}</span>}
-                  <ChevronRight className="h-3.5 w-3.5 text-os-muted" aria-hidden />
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-        {open && stage && (
-          <div className={cn(MENU_CLASS, "w-64")}>
-            <div className="flex items-center justify-between px-3 pb-1 pt-2.5">
-              <span className="text-xs font-semibold text-os-muted">
-                <button
-                  type="button"
-                  onClick={() => setStageKey(null)}
-                  className="mr-1 text-os-grey hover:text-foreground"
-                >
-                  Filters /
-                </button>
-                {stage.label}
-              </span>
-              {stage.count > 0 && (
-                <span className="text-xs font-semibold text-os-accent">
-                  {stage.status ?? `${stage.count} selected`}
+    <div data-slot="filter-bar" className="flex min-w-0 flex-wrap items-center gap-2">
+      {lead}
+      {search && (
+        <SearchInput
+          value={search.value}
+          onChange={(e) => search.onChange(e.target.value)}
+          placeholder={search.placeholder}
+          aria-label={search.label ?? search.placeholder}
+          data-testid={search.testId}
+          containerClassName="min-w-[160px] max-w-full flex-1 sm:shrink sm:grow-0 sm:w-[280px] sm:basis-auto"
+        />
+      )}
+      {columns.length > 0 && (
+        <Popover
+          ariaLabel="Filter"
+          panelClassName={PANEL_CLASS}
+          trigger={(open) => (
+            <Button variant="secondary" className={open ? "bg-os-btn-hover" : undefined}>
+              <ListFilter className="size-icon" aria-hidden />
+              Filter
+              {activeCount > 0 && (
+                <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-bold text-foreground">
+                  {activeCount}
                 </span>
               )}
-            </div>
-            <div className="max-h-72 overflow-y-auto px-1.5 pb-1.5">
-              {stage.renderPicker({ autoFocus: true })}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {active.length > 0 && <span className="mx-0.5 h-5 w-px bg-os-container" aria-hidden />}
+            </Button>
+          )}
+        >
+          <FilterPanel columns={columns} />
+        </Popover>
+      )}
 
       {active.map((col) => (
-        <FilterPill key={col.key} column={col} />
+        <FilterChip key={col.key} column={col} />
       ))}
-      {active.length > 0 && (
-        <Button variant="ghost" size="sm" className="h-8" onClick={onClearAll}>
-          Clear all
+      {clearable && (
+        <Button variant="ghost" onClick={clear}>
+          Clear
         </Button>
       )}
 
-      {count != null && (
-        <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-          {count}
-        </p>
+      {(count != null || end) && (
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {count != null && (
+            <p className="text-xs text-os-muted" aria-live="polite">
+              {count}
+            </p>
+          )}
+          {end}
+        </div>
       )}
     </div>
   );
 }
 
-function FilterPill({ column }: { column: FilterBarColumn }) {
+function FilterChip({ column }: { column: FilterBarColumn }) {
   return (
-    <div className="flex h-8 items-center overflow-hidden rounded-lg border border-os-container bg-os-card text-sm transition-colors touch:h-[42px]">
-      <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-os-grey">
-        {column.icon && <column.icon className="h-3.5 w-3.5" aria-hidden />}
+    <div className="flex h-control items-center overflow-hidden rounded-lg border border-os-container-hi text-sm transition-colors touch:h-[42px]">
+      <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-muted-foreground">
+        {column.icon && <column.icon className="size-icon-sm" aria-hidden />}
         {column.label}
       </span>
       <Popover
-        panelClassName={cn(OS_PANEL_CLASS, "flex w-64 max-w-[22rem] flex-col pt-0")}
+        panelClassName={cn(PANEL_CLASS, "w-64 pt-0")}
         trigger={(open) => (
           <button
             type="button"
             aria-label={`${column.label}: ${column.detail ?? column.summary}. Edit`}
-            className="flex h-full max-w-[220px] items-center gap-1 border-l border-os-container px-2 font-semibold text-foreground transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none"
+            className="flex h-full max-w-[220px] items-center gap-1 border-l border-border px-2 font-semibold text-foreground transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none"
           >
             <span className="truncate">{column.summary}</span>
             <ChevronDown
-              className={cn("h-3.5 w-3.5 shrink-0 text-os-muted transition-transform", open && "rotate-180")}
+              className={cn("size-icon-sm shrink-0 text-os-muted transition-transform", open && "rotate-180")}
               aria-hidden
             />
           </button>
@@ -191,14 +335,16 @@ function FilterPill({ column }: { column: FilterBarColumn }) {
       >
         {column.renderPicker({ autoFocus: false })}
       </Popover>
-      <button
-        type="button"
-        onClick={column.onClear}
-        aria-label={`Remove ${column.label} filter`}
-        className="flex h-full w-7 items-center justify-center border-l border-os-container touch:w-[40px] text-os-muted transition-colors hover:bg-os-hover hover:text-foreground focus-visible:bg-os-hover focus-visible:outline-none"
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
+      {!column.required && (
+        <button
+          type="button"
+          onClick={column.onClear}
+          aria-label={`Remove ${column.label} filter`}
+          className="flex h-full w-7 items-center justify-center border-l border-border touch:w-[40px] text-os-muted transition-colors hover:bg-os-hover hover:text-foreground focus-visible:bg-os-hover focus-visible:outline-none"
+        >
+          <X className="size-icon-sm" aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

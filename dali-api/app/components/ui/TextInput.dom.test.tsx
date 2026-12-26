@@ -20,7 +20,7 @@ describe("TextInput", () => {
   it("emits class names only, so caller utilities are not fighting utility strings", () => {
     const el = input(mount(createElement(TextInput, { className: "w-24 border-os-amber" })));
     expect(el.className).toBe("os-input os-input--field os-input--md w-24 border-os-amber");
-    for (const token of ["w-full", "bg-os-well", "border-os-container", "rounded-lg", "text-inherit"]) {
+    for (const token of ["w-full", "bg-os-well", "border-border", "rounded-lg", "text-inherit"]) {
       expect(el.className.split(" ")).not.toContain(token);
     }
   });
@@ -34,14 +34,6 @@ describe("TextInput", () => {
     const el = input(mount(createElement(TextInput, { variant: "quiet", size: "sm" })));
     expect(el.className).toBe("os-input os-input--quiet os-input--sm");
     expect(area(mount(createElement(TextArea, { variant: "quiet" }))).className).toContain("os-input--quiet");
-  });
-
-  it("guest and auth tones add their modifier", () => {
-    expect(input(mount(createElement(TextInput, { tone: "guest" }))).className).toContain("os-input--guest");
-    expect(area(mount(createElement(TextArea, { tone: "guest" }))).className).toContain("os-input--guest");
-    const auth = input(mount(createElement(TextInput, { tone: "auth" })));
-    expect(auth.className).toContain("os-input--auth");
-    expect(auth.className).not.toContain("os-input--md");
   });
 
   it("sizes the field", () => {

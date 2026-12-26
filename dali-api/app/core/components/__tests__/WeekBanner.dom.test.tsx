@@ -40,7 +40,7 @@ afterEach(() => {
 describe("WeekBanner", () => {
   it("shows the week, its dates and its milestones", () => {
     render(week);
-    expect(host.querySelector("h1")!.textContent).toBe("Week 6 · Dec 14 – Dec 20");
+    expect(host.querySelector("header p.text-3xl")!.textContent).toBe("Week 6 · Dec 14 – 20");
     expect(host.textContent).toContain("26S");
     expect(host.textContent).not.toContain("Taskboard");
     expect(host.querySelector("li")!.textContent).toBe("Demo day");
@@ -54,6 +54,6 @@ describe("WeekBanner", () => {
 
   it("says so outside the term weeks", () => {
     render(null);
-    expect(host.querySelector("h1")!.textContent).toBe("Outside the term weeks");
+    expect(host.querySelector("header p.text-3xl")!.textContent).toBe("Outside the term weeks");
   });
 });

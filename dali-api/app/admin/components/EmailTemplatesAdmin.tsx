@@ -2,18 +2,22 @@
 // operator-editable email: the templates grouped by registry area on the left,
 // the open one's editor, preview and history on the right.
 
+import { formatDateShort } from "~/lib/display";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
-import { AlertTriangle, Eye, History, Send, X } from "lucide-react";
+import { AlertTriangle, Eye, Send } from "lucide-react";
 
-import { Modal, MODAL_TITLE_CLASS } from "~/components/Modal";
-import { Tooltip } from "~/components/ui/floating";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Modal, ModalClose, MODAL_TITLE_CLASS } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import {
   EMAIL_TEMPLATE_KEYS,
@@ -26,7 +30,8 @@ import { renderEmail } from "~/lib/email";
 import { MailBody } from "~/email/components/MailBody";
 import { renderTemplateMailAt } from "~/email/lib/template-mail";
 import { extractPlaceholders, TEMPLATE_VARIABLES_REGISTRY } from "~/lib/template-variables";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 const TITLE_ID = "admin-email-editor-title";
 
@@ -101,10 +106,10 @@ export function EmailTemplatesAdmin({
       >
         <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search emails" />
         <div className="-mr-2 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-2">
-        {areas.length === 0 && <p className="px-3 text-sm text-os-muted">No emails match that search.</p>}
+        {areas.length === 0 && <NoResults title="No emails match" onClear={() => setQuery("")} />}
         {areas.map(({ area, keys }) => (
           <div key={area} className="flex flex-col gap-1">
-            <p className="px-3 text-xs font-semibold text-os-muted">{area}</p>
+            <h2 className="px-3 text-xs font-semibold text-os-muted">{area}</h2>
             {keys.map((key) => {
               const active = key === openKey;
               const r = byKey.get(key);
@@ -116,14 +121,14 @@ export function EmailTemplatesAdmin({
                   onClick={() => setSearchParams({ key }, { replace: true, preventScrollReset: true })}
                   className={cn(
                     "flex items-center justify-between gap-2 rounded-os-item px-3 py-2 text-left text-sm transition-colors",
-                    active ? "bg-os-container text-foreground" : "text-os-grey hover:bg-os-hover hover:text-foreground",
+                    active ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
                   )}
                 >
                   <span className="min-w-0 truncate">{emailTemplateDef(key).label}</span>
                   {r?.edited ? (
-                    <span className="shrink-0 text-[11px] text-os-muted">Edited</span>
+                    <span className={cn("shrink-0 text-xs", active ? "text-foreground" : "text-os-muted")}>Edited</span>
                   ) : emailTemplateDef(key).whenMissing !== "default" ? (
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-os-amber" aria-label="Not written yet" />
+                    <AlertTriangle className={cn("size-icon-sm shrink-0", active ? "text-foreground" : "text-os-amber")} aria-label="Not written yet" />
                   ) : null}
                 </button>
               );
@@ -189,6 +194,7 @@ function TemplatePanel({
   const [body, setBody] = useState(row?.body ?? "");
   const dirty = subject !== (row?.subject ?? "") || body !== (row?.body ?? "");
   const busy = fetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, busy);
 
   const warnings = useMemo(() => lint(`${subject}\n${body}`, def.variables), [subject, body, def.variables]);
   const sampleJson = sample ? JSON.stringify(sample) : "";
@@ -216,7 +222,7 @@ function TemplatePanel({
       <input type="hidden" name="key" value={templateKey} />
       <input type="hidden" name="versionId" value={v.id} />
       <input type="hidden" name="stay" value="1" />
-      <button type="submit" className={os.actionBtn()} disabled={busy}>
+      <button type="submit" className={buttonClasses("secondary")} disabled={busy}>
         {label}
       </button>
     </fetcher.Form>
@@ -227,8 +233,9 @@ function TemplatePanel({
     const d = fetcher.data;
     if (fetcher.state !== "idle" || !d || handled.current === d) return;
     handled.current = d;
-    if (d.error) toast.error(d.error);
-    else if (d.testSent) toast.success("Test sent to your DALI email");
+    if (d.error) {
+      if (onClose || !dirty) toast.error(d.error);
+    } else if (d.testSent) toast.success("Test sent to your DALI email");
     else if (d.saved) {
       toast.success("Saved. Every send uses it from now on");
       onClose?.();
@@ -270,31 +277,31 @@ function TemplatePanel({
               </h2>
               <Pill>{def.area}</Pill>
             </div>
-            <p className="mt-1 text-sm text-os-grey">{def.description}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{def.description}</p>
           </div>
           <div className="flex gap-2">
-            <button
-              type="button"
-              className={os.actionBtn()}
-              disabled={busy || (!subject.trim() && !body.trim())}
+            <Button
+              variant="secondary"
+              disabled={busy}
+              disabledReason={!subject.trim() && !body.trim() ? "Write a subject or body to send a test" : undefined}
               onClick={() => submit("send-test")}
             >
               <Send className={os.actionIcon} /> Send test
-            </button>
-            <Button variant="primary" size="sm" type="button" disabled={busy || !dirty} onClick={() => submit("save")}>
-              Save
             </Button>
             {onClose && (
-              <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
-                <X className="h-5 w-5" aria-hidden />
-              </button>
+              <>
+                <Button disabled={busy || !dirty} onClick={() => submit("save")}>
+                  Save
+                </Button>
+                <ModalClose onClose={onClose} />
+              </>
             )}
           </div>
         </div>
 
         {(unwritten || !row?.edited) && (
           <p className={cn("flex items-center gap-2 text-sm", unwritten ? "text-os-amber" : "text-os-muted")}>
-            {unwritten && <AlertTriangle className="h-4 w-4 shrink-0" />}
+            {unwritten && <AlertTriangle className="size-icon shrink-0" />}
             {uneditedLabel(def.whenMissing)}
           </p>
         )}
@@ -310,14 +317,9 @@ function TemplatePanel({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-os-muted">Insert</span>
           {def.variables.map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => insert(v)}
-              className="rounded-full bg-os-well px-2.5 py-1 font-mono text-xs text-os-accent transition-colors hover:bg-os-container"
-            >
+            <Button key={v} variant="secondary" size="sm" className="font-mono" onClick={() => insert(v)}>
               {`{{${v}}}`}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="text-xs text-os-muted">Leave both fields empty to turn this email off. Sends as {def.purpose}.</p>
@@ -333,40 +335,51 @@ function TemplatePanel({
           </p>
         )}
       </section>
+      {!onClose && (
+          <SaveBar
+            dirty={dirty}
+            saving={busy}
+            error={saveError}
+            leaveOn={["key"]}
+            changed={[def.label]}
+            onDiscard={() => {
+              clearError();
+              setSubject(row?.subject ?? "");
+              setBody(row?.body ?? "");
+            }}
+            onSave={() => submit("save")}
+          />
+      )}
 
       <section ref={previewRef} className="flex scroll-mt-6 flex-col gap-3" aria-label="Preview">
-        <h2 className="text-sm font-semibold text-os-grey">
-          {sample ? "Preview with this cycle's dates and sample values" : "Preview with sample values"}
-        </h2>
+        <SectionHeading title={sample ? "Preview with this cycle's dates and sample values" : "Preview with sample values"} />
         {viewing && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-2.5"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-2.5 border border-border"
           >
             <p className="min-w-0 text-sm text-foreground">
               Showing v{viewing.versionNumber}{" "}
               <span className="text-os-muted">
-                · {viewing.author} · {formatDate(viewing.createdAt)}
+                by {viewing.author}, {formatDate(viewing.createdAt)}
               </span>
             </p>
             <div className="flex gap-2">
-              <button type="button" className={os.actionBtn()} onClick={() => view(null)}>
+              <button type="button" className={buttonClasses("secondary")} onClick={() => view(null)}>
                 Back to current
               </button>
               {restoreForm(viewing, "Restore this version")}
             </div>
           </div>
         )}
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           Subject: <span className="font-semibold text-foreground">{preview.subject}</span>
         </p>
         <MailBody html={preview.html} text={preview.text} />
       </section>
 
       <section className="flex flex-col gap-3" aria-label="Version history">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-os-grey">
-          <History className="h-4 w-4" /> Version history
-        </h2>
+        <SectionHeading title="Version history" />
         <ol className={os.panel}>
           {versions.map((v, i) => {
             const current = i === 0 && !!row?.edited;
@@ -376,29 +389,26 @@ function TemplatePanel({
                 key={v.id}
                 className={cn(
                   "flex items-center gap-4 px-6 py-3",
-                  i > 0 && "border-t border-os-container/70",
+                  i > 0 && "border-t border-border",
                   shown && "bg-os-hover",
                 )}
               >
                 <span className="w-8 text-sm tabular-nums text-os-muted">v{v.versionNumber}</span>
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                  {v.author} <span className="text-os-muted">· {formatDate(v.createdAt)}</span>
+                  {v.author}, <span className="text-os-muted">{formatDate(v.createdAt)}</span>
                 </span>
                 {current ? (
                   <span className="text-xs text-os-muted">Current</span>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <Tooltip content={shown ? "Back to current" : "Preview this version"}>
-                      <button
-                        type="button"
-                        aria-label={`Preview v${v.versionNumber}`}
-                        aria-pressed={shown}
-                        className={cn("os-icon-btn", shown && "bg-os-container text-foreground")}
-                        onClick={() => view(shown ? null : v.id)}
-                      >
-                        <Eye className="h-4 w-4" aria-hidden />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      label={`Preview v${v.versionNumber}`}
+                      tooltip={shown ? "Back to current" : "Preview this version"}
+                      icon={Eye}
+                      size="md"
+                      aria-pressed={shown}
+                      onClick={() => view(shown ? null : v.id)}
+                    />
                     {restoreForm(v, "Restore")}
                   </div>
                 )}
@@ -417,7 +427,7 @@ function TemplatePanel({
 const EDITOR_ROUTE = "/core/communications/email";
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDateShort(iso);
 }
 
 // The same editor, opened over whatever page the email is used on (a hiring
@@ -441,7 +451,7 @@ export function EmailEditorModal({
   if (!loader.data) return null;
   const row = loader.data.rows.find((r) => r.key === templateKey) ?? null;
   return (
-    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-3xl")}>
+    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("wide")}>
       <TemplatePanel
         key={row?.updatedAt ?? "unedited"}
         templateKey={templateKey}

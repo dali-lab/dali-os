@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { List } from "lucide-react";
 import type { TocHeading } from "~/components/doc";
 import { Popover } from "~/components/ui/floating";
@@ -18,7 +19,7 @@ export function DocToc({
 }) {
   // Same dress as every other control in the document's action row (Aa, Share,
   // comments, star, ⋯) — it used to be a small bordered box among pills.
-  const { actionBtn, actionIcon, popover } = useOsChrome();
+  const { actionIcon, popover } = useOsChrome();
 
   if (headings.length === 0) return null;
 
@@ -31,7 +32,7 @@ export function DocToc({
         popover,
       )}
       trigger={
-        <button type="button" className={actionBtn()}>
+        <button type="button" className={buttonClasses("secondary")}>
           <List className={actionIcon} />{" "}
           <span className="hidden sm:inline">Contents</span>
         </button>
@@ -47,7 +48,7 @@ export function DocToc({
               close();
             }}
             style={{ paddingLeft: `${(h.level - 1) * 12 + 8}px` }}
-            className="block w-full truncate rounded py-1 pr-2 text-left text-sm text-foreground hover:bg-muted"
+            className="block w-full truncate rounded-md py-1 pr-2 text-left text-sm text-foreground hover:bg-muted"
           >
             {h.text || "Untitled heading"}
           </button>

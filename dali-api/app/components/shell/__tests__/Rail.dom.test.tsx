@@ -61,6 +61,11 @@ afterEach(() => {
 const area = (key: string) => ({ key, label: key.toUpperCase(), icon: Settings, hubPath: `/${key}`, subtabs: [] });
 
 const q = (sel: string) => container.querySelector(sel) as HTMLElement | null;
+const switcher = () => q("button[aria-label^='Section:']");
+const account = () => q("button[aria-label^='Account:']");
+const menu = () => document.body.querySelector<HTMLElement>("[role='menu']");
+const row = (label: string) =>
+  [...document.body.querySelectorAll<HTMLElement>("[role^='menuitem']")].find((r) => r.textContent?.includes(label))!;
 
 describe("Rail top inset", () => {
   it("adds 10px of top padding to the wordmark row when the tab strip is hidden", async () => {
@@ -136,9 +141,9 @@ describe("Rail", () => {
       activeArea: lab,
       activeSubtabs: [{ label: "Projects", href: "/projects", icon: Settings }],
     });
-    expect(q("button[aria-haspopup='listbox']")).toBeNull();
+    expect(switcher()).toBeNull();
     const header = [...container.querySelectorAll("p")].find((p) => p.textContent === "Lab")!;
-    expect(header.className).toContain("uppercase");
+    expect(header.className).toContain("text-xs");
     expect(header.className).toContain("text-muted-foreground");
     expect(header.querySelector("svg")).toBeNull();
     // No divider between the search box and the lone section either.
@@ -162,19 +167,19 @@ describe("Rail", () => {
     const only = area("connect");
     await mount({ areas: [only], activeArea: only });
     expect(container.textContent).toContain("CONNECT");
-    expect(q("button[aria-haspopup='listbox']")).toBeNull();
+    expect(switcher()).toBeNull();
   });
 
   it("offers the area switch when there is more than one area", async () => {
     const lab = area("lab");
     await mount({ areas: [lab, area("core")], activeArea: lab });
-    expect(q("button[aria-haspopup='listbox']")!.getAttribute("aria-label")).toBe("Section: LAB. Switch section");
+    expect(switcher()!.getAttribute("aria-label")).toBe("Section: LAB. Switch section");
   });
 
   it("shows the active area tile and label on the switcher row", async () => {
     const core = { ...area("core"), label: "Core" };
     await mount({ areas: [area("projects"), core], activeArea: core });
-    const trigger = q("button[aria-haspopup='listbox']")!;
+    const trigger = switcher()!;
     expect(trigger.textContent).toContain("Core");
     expect(trigger.querySelector("[data-area-tile='core']")).not.toBeNull();
   });
@@ -190,9 +195,9 @@ describe("Rail", () => {
     const list = keys.map((k) => ({ ...area(k), label: k, description: `About ${k}` }));
     await mount({ areas: list, activeArea: list[0] });
     await act(async () => {
-      q("button[aria-haspopup='listbox']")!.click();
+      switcher()!.click();
     });
-    const options = Array.from(container.querySelectorAll("[role='option']"));
+    const options = Array.from(document.body.querySelectorAll("[role='menuitemradio']"));
     expect(options.map((o) => o.querySelector("[data-area-tile]")!.getAttribute("data-area-tile"))).toEqual([
       "projects",
       "community",
@@ -203,20 +208,20 @@ describe("Rail", () => {
     ]);
     expect(options[0].textContent).toContain("projects");
     expect(options[0].textContent).not.toContain("About projects");
-    expect(options.filter((o) => o.getAttribute("aria-selected") === "true")).toHaveLength(1);
+    expect(options.filter((o) => o.getAttribute("aria-checked") === "true")).toHaveLength(1);
   });
 
   it("closes the area menu on Escape", async () => {
     const list = [area("projects"), area("core")];
     await mount({ areas: list, activeArea: list[0] });
     await act(async () => {
-      q("button[aria-haspopup='listbox']")!.click();
+      switcher()!.click();
     });
-    expect(q("[role='listbox']")).not.toBeNull();
+    expect(menu()).not.toBeNull();
     await act(async () => {
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
-    expect(q("[role='listbox']")).toBeNull();
+    expect(menu()).toBeNull();
   });
 
   it("dots Email when there is unread mail", async () => {
@@ -266,56 +271,56 @@ describe("Rail", () => {
     await mount();
     expect(container.textContent).toContain("Ada Lovelace");
     await act(async () => {
-      q("button[aria-haspopup='menu']")!.click();
+      account()!.click();
     });
-    expect(q("[role='menu']")?.textContent).toContain("Settings");
-    expect(q("[role='menu']")?.textContent).toContain("Log out");
+    expect(menu()?.textContent).toContain("Settings");
+    expect(menu()?.textContent).toContain("Log out");
   });
 
   it("logs out with a POST, never a link", async () => {
     await mount();
     await act(async () => {
-      q("button[aria-haspopup='menu']")!.click();
+      account()!.click();
     });
-    const form = q("[role='menu'] form[action='/logout']") as HTMLFormElement;
+    const form = q("form[action='/logout']") as HTMLFormElement;
     expect(form.method).toBe("post");
-    expect(form.querySelector("button[type='submit']")?.textContent).toContain("Log out");
+    const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {});
+    await act(async () => {
+      row("Log out").click();
+    });
+    expect(submit).toHaveBeenCalledOnce();
     expect(q("a[href='/logout']")).toBeNull();
   });
 });
 
-describe("Rail menu placement", () => {
-  const rect = { top: 600, bottom: 640, left: 12, right: 252, width: 240, height: 40, x: 12, y: 600 };
-
-  afterEach(() => vi.restoreAllMocks());
-
-  function stubRects() {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ ...rect, toJSON: () => rect } as DOMRect);
-    vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
-  }
-
-  it("opens the area menu 6px under its trigger, at the trigger's measured left and width", async () => {
-    stubRects();
-    const list = [area("projects"), area("core")];
-    await mount({ areas: list, activeArea: list[0] });
-    await act(async () => {
-      q("button[aria-haspopup='listbox']")!.click();
+describe("Rail menus with the keyboard", () => {
+  const press = (key: string) =>
+    act(async () => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      await new Promise((r) => setTimeout(r, 40));
     });
-    const menu = q("[role='listbox']")!;
-    expect(menu.style.top).toBe("646px");
-    expect(menu.style.left).toBe("12px");
-    expect(menu.style.width).toBe("240px");
+
+  it("walks the section menu with the arrow keys and picks with Enter", async () => {
+    const onSelectArea = vi.fn();
+    const list = [area("projects"), area("core")];
+    await mount({ areas: list, activeArea: list[0], onSelectArea });
+    switcher()!.focus();
+    await press("ArrowDown");
+    expect(menu()).not.toBeNull();
+    await press("End");
+    expect(document.activeElement).toBe(row("CORE"));
+    await act(async () => {
+      row("CORE").click();
+    });
+    expect(onSelectArea).toHaveBeenCalled();
   });
 
-  it("opens the account menu 8px above its button, at the button's measured left", async () => {
-    stubRects();
+  it("walks the account menu with the arrow keys", async () => {
     await mount();
-    await act(async () => {
-      q("button[aria-haspopup='menu']")!.click();
-    });
-    const menu = q("[role='menu']")!;
-    expect(menu.style.bottom).toBe("208px");
-    expect(menu.style.left).toBe("12px");
+    account()!.focus();
+    await press("ArrowDown");
+    await press("End");
+    expect(document.activeElement).toBe(row("Log out"));
   });
 });
 

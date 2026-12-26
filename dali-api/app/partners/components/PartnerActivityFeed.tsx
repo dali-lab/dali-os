@@ -1,3 +1,4 @@
+import { formatDateTime } from "~/lib/display";
 import { useState, type ReactNode } from "react";
 import { Form, Link } from "react-router";
 import { cn } from "~/lib/cn";
@@ -95,7 +96,7 @@ function render(a: PartnerActivity): Rendered {
         detail: projectId ? (
           <Link
             to={`/projects/${projectId}`}
-            className="text-os-accent hover:underline"
+            className="text-os-accent-ink hover:underline"
           >
             View the project →
           </Link>
@@ -129,10 +130,7 @@ function render(a: PartnerActivity): Rendered {
         title: "Meeting scheduled",
         detail: at ? (
           <span className="text-muted-foreground">
-            {new Date(at).toLocaleString("en-US", {
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}
+            {formatDateTime(at)}
           </span>
         ) : undefined,
       };
@@ -241,7 +239,7 @@ export function PartnerActivityFeed({
    *  a tab body that already supplies its own composer (the application
    *  modal's Activity tab). The full page can opt into this once it adopts
    *  the same layout. */
-  flat?: boolean;
+  flat?: boolean | "card";
 }) {
   const [composing, setComposing] = useState(false);
   const [note, setNote] = useState("");
@@ -262,7 +260,7 @@ export function PartnerActivityFeed({
 
   const list =
     activities.length === 0 ? (
-      <p className={cn("text-center text-sm text-muted-foreground", flat ? "py-6" : "px-4 py-8")}>
+      <p className={cn("text-center text-sm text-muted-foreground", flat === true ? "py-6" : "px-4 py-8")}>
         No activity yet.
       </p>
     ) : (
@@ -270,9 +268,9 @@ export function PartnerActivityFeed({
         {activities.map((a) => {
           const { icon: Icon, title, detail } = render(a);
           return (
-            <li key={a.id} className={cn("flex gap-3", flat ? "py-3" : "px-4 py-3")}>
+            <li key={a.id} className={cn("flex gap-3", flat === true ? "py-3" : "px-4 py-3")}>
               <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted/50 text-muted-foreground">
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="size-icon-sm" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-foreground">{title}</p>
@@ -297,7 +295,7 @@ export function PartnerActivityFeed({
   if (flat) return listWithMore;
 
   return (
-    <section className="rounded-os-card bg-os-card">
+    <section className="rounded-os-card bg-card border border-border">
       <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border">
         <h2 className="text-sm font-semibold text-foreground">Activity</h2>
         {canEdit && (
@@ -305,9 +303,9 @@ export function PartnerActivityFeed({
             <button
               type="button"
               onClick={() => setComposing((v) => !v)}
-              className={buttonClasses("ghost", "sm")}
+              className={buttonClasses("ghost")}
             >
-              <Plus className="w-3.5 h-3.5" /> Add note
+              <Plus className="size-icon-sm" /> Add note
             </button>
             {headerActions}
           </div>
@@ -340,14 +338,14 @@ export function PartnerActivityFeed({
                 setComposing(false);
                 setNote("");
               }}
-              className={buttonClasses("ghost", "sm")}
+              className={buttonClasses("ghost")}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!note.trim()}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
               Add note
             </button>

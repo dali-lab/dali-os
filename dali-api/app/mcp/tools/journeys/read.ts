@@ -33,7 +33,7 @@ export const LIST_JOURNEYS: McpTool = {
     return {
       journeys: journeys.map((j) => {
         const shown = (j.published ?? j.draft) as JourneyContent;
-        const progress = j.published && j.completed ? getJourneyProgress(j.published, new Set(j.completed)) : null;
+        const progress = j.published && j.completed ? getJourneyProgress(j.pinned ?? j.published, new Set(j.completed)) : null;
         return {
           id: j.id,
           title: shown.title,

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useFetcher } from "react-router";
-import { SmilePlus } from "lucide-react";
+import { Plus, SmilePlus } from "lucide-react";
 import { cn } from "~/lib/cn";
 import {
   MAX_REACTION_EMOJI,
@@ -10,10 +10,11 @@ import {
   type ReactionSummary,
 } from "~/lib/reactions";
 import { EmojiPicker } from "~/components/EmojiPicker";
+import { Button } from "~/components/ui/Button";
 import { Popover, Tooltip } from "~/components/ui/floating";
 import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 
-const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const CHIP = `inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-semibold tabular-nums transition-colors ${FOCUS}`;
 
@@ -71,8 +72,8 @@ function ReactionChip({
         className={cn(
           CHIP,
           mine
-            ? "border-os-accent bg-os-accent/15 text-os-accent hover:bg-os-accent/25"
-            : "border-transparent bg-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
+            ? "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink hover:bg-os-accent-ink/25"
+            : "border-transparent bg-muted text-muted-foreground hover:border-os-container-hi hover:text-foreground",
         )}
       >
         <ReactionEmoji emoji={emoji} imageUrl={imageUrl} />
@@ -88,12 +89,15 @@ export function ReactionBar({
   palette,
   onReact,
   className,
+  labelled = false,
 }: {
   reactions: ReactionSummary[];
   /** The picker's quick row. */
   palette: readonly string[];
   onReact: (emoji: string, imageUrl?: string) => void;
   className?: string;
+  /** Spell out "Add reaction" on the button. */
+  labelled?: boolean;
 }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-1", className)}>
@@ -101,7 +105,7 @@ export function ReactionBar({
         <ReactionChip key={r.emoji} reaction={r} onReact={onReact} />
       ))}
       {reactions.length < MAX_REACTION_EMOJI && (
-        <ReactionPicker palette={palette} onReact={onReact} chip />
+        <ReactionPicker palette={palette} onReact={onReact} chip labelled={labelled} />
       )}
     </div>
   );
@@ -132,11 +136,13 @@ export function ReactionPicker({
   palette,
   onReact,
   chip = false,
+  labelled = false,
 }: {
   palette: readonly string[];
   onReact: (emoji: string, imageUrl?: string) => void;
   /** Sit at the end of a chip row, in the chips' shape. */
   chip?: boolean;
+  labelled?: boolean;
 }) {
   return (
     // panelClassName replaces the Popover's surface rather than adding to it,
@@ -145,6 +151,12 @@ export function ReactionPicker({
       ariaLabel="Add reaction"
       panelClassName={cn(OS_PANEL_CLASS, "w-[336px] max-w-[calc(100vw-16px)]")}
       trigger={
+        labelled ? (
+          <Button variant="secondary" size="sm">
+            <Plus className="size-icon-sm" aria-hidden />
+            Add reaction
+          </Button>
+        ) : (
         <button
           type="button"
           aria-label="Add reaction"
@@ -152,16 +164,17 @@ export function ReactionPicker({
             chip
               ? cn(
                   CHIP,
-                  "border-transparent bg-os-container text-os-grey hover:border-os-container-hi hover:text-foreground aria-expanded:border-os-container-hi aria-expanded:text-foreground",
+                  "border-transparent bg-muted text-muted-foreground hover:border-os-container-hi hover:text-foreground aria-expanded:border-os-container-hi aria-expanded:text-foreground",
                 )
               : cn(
-                  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-os-grey transition-colors hover:bg-os-container hover:text-foreground aria-expanded:bg-os-container aria-expanded:text-foreground",
+                  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
                   FOCUS,
                 )
           }
         >
-          <SmilePlus className={chip ? "size-3.5" : "size-4"} aria-hidden />
+          <SmilePlus className={chip ? "size-icon-sm" : "size-icon"} aria-hidden />
         </button>
+        )
       }
     >
       {(close) => (

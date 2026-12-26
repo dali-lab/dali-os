@@ -14,12 +14,12 @@ describe("field and control primitives", () => {
     },
   );
 
-  it.each(["DateField.tsx", "SearchInput.tsx", "IconButton.tsx", "ToggleChip.tsx", "CodeInput.tsx"])(
+  it.each(["DateField.tsx", "ToggleChip.tsx"])(
     "%s draws focus with the focus-ring token",
     (file) => {
       const code = src(file);
-      expect(code).toContain("ring-os-focus");
-      expect(code).not.toMatch(/focus(?:-visible|-within)?:ring-os-accent/);
+      expect(code).toMatch(/ring-(ring|os-focus)/);
+      expect(code).not.toMatch(/focus(?:-visible|-within)?:ring-os-accent-ink/);
     },
   );
 

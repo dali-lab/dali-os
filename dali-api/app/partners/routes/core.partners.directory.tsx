@@ -1,3 +1,6 @@
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
+import { Notice } from "~/components/ui/Notice";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useId, useMemo, useState } from "react";
 import { PartnerDirectoryEmpty } from "~/partners/components/PartnerEmptyStates";
 import {
@@ -20,7 +23,7 @@ import { createPartnerOrg } from "../lib/partner-org-records.server";
 import { isCore } from "~/lib/roles";
 import { createPartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { classifyPartnerEmail, normalizeEmail } from "../lib/magic-link.server";
-import { Building2, CircleDot, Download, ListFilter, Plus, Shapes, Tag, User } from "lucide-react";
+import { Building2, CircleDot, Download, Plus, Shapes, Tag, User } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
@@ -31,18 +34,7 @@ import {
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { PageRowControls } from "~/components/os-page";
 import { DirectoryTable } from "../components/PartnerDirectoryTables";
-import {
-  DIRECTORY_KIND_OPTIONS,
-  directoryExportHref,
-  directoryRowCells,
-  filterDirectoryRows,
-  directorySortFromParams,
-  writeDirectorySortParams,
-  nextDirectorySort,
-  sortDirectoryRows,
-  type DirectorySortKey,
-  type PartnerDirectoryRow,
-} from "../lib/partner-directory";
+import { DIRECTORY_KIND_OPTIONS, directoryExportHref, directoryRowCells, filterDirectoryRows, directorySortFromParams, writeDirectorySortParams, nextDirectorySort, sortDirectoryRows, type DirectorySortKey } from "../lib/partner-directory";
 import { listPartnerDirectoryRows } from "../lib/partner-directory.server";
 import {
   PARTNER_ORG_TYPES,
@@ -53,9 +45,9 @@ import {
 import { TextInput } from "~/components/ui/TextInput";
 import { Button } from "~/components/ui/Button";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/directory"), areaSubnav: true };
 
-export const meta: Route.MetaFunction = () => [{ title: "Partners · DALI OS" }];
+export const meta: Route.MetaFunction = () => [{ title: "Partner directory · DALI OS" }];
 
 // Search and filters run in the browser; the loader reads no params.
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
@@ -179,9 +171,9 @@ function NewOrgModal({
         <input type="hidden" name="intent" value="org-create" />
         {individual && <input type="hidden" name="isIndividual" value="on" />}
         {actionData && "error" in actionData && (
-          <p className="rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <Notice tone="danger">
             {actionData.error}
-          </p>
+          </Notice>
         )}
         <label className="flex flex-col gap-1.5">
           <span>
@@ -198,11 +190,11 @@ function NewOrgModal({
           />
         </label>
         {duplicate && (
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             An organization named “{duplicate.name}” already exists.{" "}
             <Link
               to={`/core/partners/orgs/${duplicate.id}`}
-              className="text-os-accent hover:underline"
+              className="text-os-accent-ink hover:underline"
             >
               view it
             </Link>
@@ -242,9 +234,9 @@ function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void
       <Form method="post" onSubmit={onClose} className="os-form flex flex-col gap-3">
         <input type="hidden" name="intent" value="contact-create" />
         {actionData && "error" in actionData && (
-          <p className="rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <Notice tone="danger">
             {actionData.error}
-          </p>
+          </Notice>
         )}
         <label className="flex flex-col gap-1.5">
           <span>
@@ -258,7 +250,7 @@ function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void
           </span>
           <TextInput name="email" type="email" required placeholder="name@example.com" />
         </label>
-        <p className="text-xs text-os-grey">
+        <p className="text-xs text-muted-foreground">
           An existing contact with this email opens instead of creating a duplicate.
         </p>
         <label className="flex flex-col gap-1.5">
@@ -301,6 +293,13 @@ const FILTER_COLUMNS: FilterColumn[] = [
 
 type CreateKind = "org" | "individual" | "contact";
 
+function downloadFrom(href: string) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = "";
+  link.click();
+}
+
 export default function PartnersDirectory() {
   const { rows } = useLoaderData<typeof loader>();
   const os = useOsChrome();
@@ -340,31 +339,21 @@ export default function PartnersDirectory() {
       />
       <NewContactModal open={creating === "contact"} onClose={() => setCreating(null)} />
 
-      <PageRowControls
-        controls={[
-          { kind: "search", key: "search", label: "Search the directory", value: query, onChange: setQuery },
+      <PageBarMenuItems
+        items={[
           {
-            kind: "custom",
-            key: "filters",
-            label: "Filters",
-            icon: ListFilter,
-            render: () => (
-              <ColumnFilters
-                columns={FILTER_COLUMNS}
-                rows={filterRows}
-                filters={columnFilters.filters}
-                onChange={columnFilters.setFilters}
-                shownCount={filtered.length}
-                noun={["record", "records"]}
-              />
-            ),
-          },
-          {
+            group: "contents",
             key: "export",
             label: "Export CSV",
             icon: Download,
-            onClick: () => window.location.assign(directoryExportHref(query, columnFilters.active)),
+            keywords: ["download", "spreadsheet"],
+            onSelect: () => downloadFrom(directoryExportHref(query, columnFilters.active)),
           },
+        ]}
+      />
+
+      <PageRowControls
+        controls={[
           {
             kind: "menu",
             key: "new",
@@ -380,9 +369,25 @@ export default function PartnersDirectory() {
         ]}
       />
 
-      <div className={cn(os.panel, "overflow-hidden pt-2")}>
+      <ColumnFilters
+        search={{ value: query, onChange: setQuery, placeholder: "Search the directory" }}
+        columns={FILTER_COLUMNS}
+        rows={filterRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={filtered.length}
+        noun={["record", "records"]}
+      />
+
+      <div className={cn(os.panel, "overflow-hidden")}>
         {filtered.length === 0 ? (
-          <PartnerDirectoryEmpty filtered={hasNarrowing} />
+          <PartnerDirectoryEmpty
+            filtered={hasNarrowing}
+            onClear={() => {
+              setQuery("");
+              columnFilters.setFilters([]);
+            }}
+          />
         ) : (
           <DirectoryTable
             rows={filtered}

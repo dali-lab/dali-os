@@ -1,8 +1,11 @@
+import { LISTS } from "~/lib/page-trails";
 import { useEffect, useState } from "react";
-import { Outlet, useFetcher, useLoaderData } from "react-router";
+import { Pencil } from "lucide-react";
+import { Outlet, useFetcher, useLoaderData, useParams } from "react-router";
 import type { Route } from "./+types/resources-layout";
 import { uploadEditorImage } from "~/components/doc";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubHeader } from "~/components/resources/HubHeader";
 import { HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
@@ -14,6 +17,13 @@ async function domainChoices(userId: string, core: boolean, current: string) {
   const options = (await hubDomainOptions(userId, core)).map((d) => (d.id === current ? { ...d, taken: false } : d));
   return options.some((d) => d.id === current) ? options : null;
 }
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.resources,
+    { label: (data as { hub?: { title?: string } }).hub?.title || "Hub" },
+  ],
+};
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { viewer, page, canEdit } = await loadHubShell(request, params.pageId!);
@@ -73,6 +83,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 export default function ResourcesLayout() {
   const { hub, canEdit, domains } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string; ok?: boolean }>();
+  const { docId } = useParams();
   const [editing, setEditing] = useState(false);
   const [staleResult, setStaleResult] = useState<unknown>(null);
   useEffect(() => {
@@ -81,27 +92,28 @@ export default function ResourcesLayout() {
 
   return (
     <PageRowControlsScope>
+      <PageBarMenuItems
+        items={[
+          canEdit && {
+            group: "contents",
+            key: "hub-details",
+            label: "Edit hub details",
+            icon: Pencil,
+            onSelect: () => {
+              setStaleResult(fetcher.data);
+              setEditing(true);
+            },
+          },
+        ]}
+      />
       <div className="flex min-h-dvh flex-col gap-4">
         <HubHeader
           title={hub.title}
           description={hub.description}
           coverUrl={hub.coverUrl}
-          published={hub.published}
+          published={hub.published || (canEdit && !docId)}
         />
-        <PageTabRow
-          label="Hub"
-          tabs={[]}
-          onSettings={
-            canEdit
-              ? () => {
-                  setStaleResult(fetcher.data);
-                  setEditing(true);
-                }
-              : undefined
-          }
-          settingsLabel="Edit hub details"
-          settingsActive={editing}
-        />
+        <PageTabRow label="Hub" tabs={[]} />
         <Outlet />
         {editing && (
           <HubCoverStudio

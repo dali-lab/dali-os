@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import type { ProgressTimelineData } from "../types";
@@ -106,7 +107,7 @@ async function enter(input: HTMLInputElement, value: string) {
 }
 
 async function openRowMenu(id: string) {
-  await click(q(`[data-label="${id}"] [aria-label="More"]`));
+  await click(q(`[data-label="${id}"] [aria-label^="Actions for"]`));
 }
 
 const posts = (calls: { url: string; method: string; body: unknown }[]) => calls.filter((c) => c.method !== "GET");
@@ -124,6 +125,7 @@ describe("New task split button", () => {
     const root = createRoot(host);
     await act(async () => {
       root.render(
+        <MemoryRouter>
           <ProgressProvider
             value={{ data: boardData("AlumniOutreach"), tasks: [], options: defaultOptions, canEdit: true, currentUserId: "u1", currentUserName: "Ada", timeline: null }}
           >
@@ -131,6 +133,7 @@ describe("New task split button", () => {
               <NewTaskButton />
             </NewTaskProvider>
           </ProgressProvider>
+        </MemoryRouter>,
       );
     });
     expect(q("[data-new-split]")).toBeNull();
@@ -278,7 +281,7 @@ describe("Timeline planning writes", () => {
     await openRowMenu("e1");
     await click(menuItem("Delete epic"));
     const dialog = q("[role=dialog]")!;
-    expect(dialog.textContent).toContain('Delete "Accounts"?');
+    expect(dialog.textContent).toContain('Delete “Accounts”?');
     expect(dialog.textContent).toContain("Deletes its 4 stories. 2 tasks stay.");
     expect(posts(calls)).toEqual([]);
     await click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Delete")!);

@@ -352,22 +352,7 @@ export function placesLabel(places: readonly { label: string; people: readonly u
   return `${first.label} and ${rest.length} more ${rest.length === 1 ? "place" : "places"}`;
 }
 
-export function countPeopleFilters(f: PeopleFilters): number {
-  return [
-    f.who !== "all",
-    f.classYears.length > 0,
-    f.roles.length > 0,
-    f.projectIds.length > 0,
-    f.openTo.length > 0,
-    f.activeThisWeek,
-  ].filter(Boolean).length;
-}
-
 export const DEFAULT_EVENT_WINDOW_DAYS = 90;
-
-export function countEventFilters(f: Pick<EventFilters, "host" | "mode" | "withinDays">): number {
-  return [f.withinDays !== DEFAULT_EVENT_WINDOW_DAYS, f.host !== "all", f.mode !== "all"].filter(Boolean).length;
-}
 
 export const AREA_KM = 40;
 export const SUGGEST_MIN_CHARS = 2;

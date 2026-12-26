@@ -56,14 +56,14 @@ export function QuizQuestionCard({
                       : showWrong
                         ? "border-destructive bg-destructive/10 text-foreground"
                         : selected
-                          ? "border-os-accent/60 bg-os-container text-foreground"
-                          : "border-os-container text-foreground/85",
+                          ? "border-os-accent-ink/60 bg-muted text-foreground"
+                          : "border-border text-foreground/85",
                     locked ? "cursor-default" : "cursor-pointer hover:border-os-container-hi",
                   )}
                 >
                   <span className="flex-1">{opt.text}</span>
-                  {showCorrect && <Check className="h-4 w-4 shrink-0 text-os-green" aria-label="Correct answer" />}
-                  {showWrong && <X className="h-4 w-4 shrink-0 text-destructive" aria-label="Your answer, incorrect" />}
+                  {showCorrect && <Check className="size-icon shrink-0 text-os-green" aria-label="Correct answer" />}
+                  {showWrong && <X className="size-icon shrink-0 text-destructive" aria-label="Your answer, incorrect" />}
                 </Radio>
               );
             })}
@@ -86,16 +86,16 @@ export function QuizQuestionCard({
         {locked && (
           <div className="mt-3 text-sm" aria-live="polite">
             <p className={cn("flex items-center gap-1.5 font-medium", graded ? "text-os-green" : "text-destructive")}>
-              {graded ? <Check className="h-4 w-4" aria-hidden /> : <X className="h-4 w-4" aria-hidden />}
+              {graded ? <Check className="size-icon" aria-hidden /> : <X className="size-icon" aria-hidden />}
               {graded ? (open ? "Response recorded" : "Correct") : "Not quite"}
             </p>
             {!graded && reveal && question.type === "short-answer" && (
-              <p className="mt-1 text-os-grey">
+              <p className="mt-1 text-muted-foreground">
                 Accepted answer: <span className="text-foreground">{question.acceptedAnswers.find((a) => a.trim())}</span>
               </p>
             )}
             {(graded || reveal) && question.explanation && (
-              <p className="mt-1 leading-6 text-os-grey">{question.explanation}</p>
+              <p className="mt-1 leading-6 text-muted-foreground">{question.explanation}</p>
             )}
           </div>
         )}

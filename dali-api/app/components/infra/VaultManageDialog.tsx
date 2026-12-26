@@ -1,3 +1,5 @@
+import { ROW_CLASS, ROWS_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { modalCardClass } from "~/components/os-chrome";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
@@ -5,20 +7,20 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { MultiSelect } from "~/components/ui/floating";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import type { VaultManageData, VaultManageMember } from "~/lib/infra/infra-page-types";
 import { useInfraAction } from "./useInfraAction";
 
 const TITLE_ID = "vault-manage-title";
 
-export const MEMBER_STATUS: Record<VaultManageMember["status"], { label: string; tone: PillTone }> = {
-  2: { label: "Confirmed", tone: "success" },
-  1: { label: "Not confirmed", tone: "warning" },
-  0: { label: "Invited", tone: "accent" },
-  [-1]: { label: "Revoked", tone: "neutral" },
+export const MEMBER_STATUS: Record<VaultManageMember["status"], { label: string; tone: StatusMeaning }> = {
+  2: { label: "Confirmed", tone: "done" },
+  1: { label: "Not confirmed", tone: "waiting" },
+  0: { label: "Invited", tone: "queued" },
+  [-1]: { label: "Revoked", tone: "unset" },
 };
 
-const link = "inline-flex items-center gap-1 text-os-accent hover:underline";
+const link = "inline-flex items-center gap-1 text-os-accent-ink hover:underline";
 
 export function VaultManageDialog({
   open,
@@ -74,7 +76,7 @@ export function VaultManageDialog({
   const inVault = (path: string) => (data.orgUrl ? `${data.orgUrl}${path}` : null);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-3xl")}>
+    <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("wide")}>
       <ModalHeader
         titleId={TITLE_ID}
         title={projectName}
@@ -85,7 +87,7 @@ export function VaultManageDialog({
               <>
                 {" · "}
                 <a href={inVault("/groups")!} target="_blank" rel="noreferrer" className={link}>
-                  Open in Vaultwarden <ExternalLink className="h-3 w-3" aria-hidden />
+                  Open in Vaultwarden <ExternalLink className="size-icon-sm" aria-hidden />
                 </a>
               </>
             )}
@@ -94,8 +96,8 @@ export function VaultManageDialog({
         onClose={onClose}
       />
 
-      <div className="flex flex-col divide-y divide-os-container text-sm">
-        <div className="grid grid-cols-[1fr_8rem_4rem_11rem] gap-3 pb-2 text-xs text-os-grey">
+      <div className={ROWS_CLASS}>
+        <div className={`${ROWS_HEAD_CLASS} grid grid-cols-[1fr_8rem_4rem_11rem] items-center gap-3`}>
           <span>Member</span>
           <span>Status</span>
           <span>2FA</span>
@@ -104,24 +106,24 @@ export function VaultManageDialog({
         {data.members.map((m) => {
           const status = MEMBER_STATUS[m.status];
           return (
-            <div key={m.id} className="grid grid-cols-[1fr_8rem_4rem_11rem] items-center gap-3 py-2.5">
+            <div key={m.id} className={`${ROW_CLASS} grid grid-cols-[1fr_8rem_4rem_11rem] items-center gap-3`}>
               <div className="min-w-0">
-                <p className={m.status === -1 ? "truncate text-os-grey" : "truncate font-medium text-foreground"}>{m.name}</p>
-                <p className={m.staffed ? "truncate text-xs text-os-grey" : "truncate text-xs text-os-amber"}>
+                <p className={m.status === -1 ? "truncate text-muted-foreground" : "truncate font-medium text-foreground"}>{m.name}</p>
+                <p className={m.staffed ? "truncate text-xs text-muted-foreground" : "truncate text-xs text-os-amber"}>
                   {m.staffed
                     ? [m.email, m.role].filter(Boolean).join(" · ")
                     : `Not staffed this term${m.lastTerm ? ` · last staffed in ${m.lastTerm}` : ""}`}
                 </p>
               </div>
               <span>
-                <Pill tone={status.tone} size="sm">
+                <Pill dot={status.tone}>
                   {status.label}
                 </Pill>
               </span>
-              <span className={m.twoFactorEnabled ? "text-os-grey" : "text-os-amber"}>{m.twoFactorEnabled ? "On" : "Off"}</span>
+              <span className={m.twoFactorEnabled ? "text-muted-foreground" : "text-os-amber"}>{m.twoFactorEnabled ? "On" : "Off"}</span>
               <div className="flex justify-end gap-3">
                 {m.manager ? (
-                  <span className="text-xs text-os-grey">Managed in Vaultwarden</span>
+                  <span className="text-xs text-muted-foreground">Managed in Vaultwarden</span>
                 ) : (
                   <>
                     {m.status === 0 && (
@@ -160,9 +162,9 @@ export function VaultManageDialog({
         ))}
       </div>
 
-      <section className="mt-5 flex flex-col gap-2 border-t border-os-container pt-4" aria-label="Collections">
+      <section className="mt-5 flex flex-col gap-2" aria-label="Collections">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs text-os-grey">Collections the group can open</h3>
+          <h3 className="text-xs text-muted-foreground">Collections the group can open</h3>
           {!editing && (
             <button
               type="button"
@@ -187,29 +189,29 @@ export function VaultManageDialog({
               searchable
             />
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={busy}>
+              <Button variant="ghost" onClick={() => setEditing(false)} disabled={busy}>
                 Cancel
               </Button>
-              <Button size="sm" onClick={saveCollections} disabled={busy}>
+              <Button onClick={saveCollections} disabled={busy}>
                 Save
               </Button>
             </div>
           </div>
         ) : data.collections.length === 0 ? (
-          <p className="text-sm text-os-grey">No collections yet.</p>
+          <p className="text-sm text-muted-foreground">No collections yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {data.collections.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-2 rounded-os-item bg-os-well px-3 py-2 text-sm">
+              <li key={c.id} className="flex flex-wrap items-center gap-x-2 rounded-os-item bg-popover px-3 py-2 text-sm border border-border">
                 <span className="font-medium text-foreground">{c.label}</span>
-                <span className="text-xs text-os-grey">
+                <span className="text-xs text-muted-foreground">
                   {c.items} {c.items === 1 ? "item" : "items"}
                   {c.opens != null && ` · ${c.opens} ${c.opens === 1 ? "open" : "opens"} in 30 days`}
                   {inVault(`/vault?collectionId=${encodeURIComponent(c.id)}`) && " · "}
                 </span>
                 {inVault(`/vault?collectionId=${encodeURIComponent(c.id)}`) && (
                   <a href={inVault(`/vault?collectionId=${encodeURIComponent(c.id)}`)!} target="_blank" rel="noreferrer" className={`${link} text-xs`}>
-                    Open in Vaultwarden <ExternalLink className="h-3 w-3" aria-hidden />
+                    Open in Vaultwarden <ExternalLink className="size-icon-sm" aria-hidden />
                   </a>
                 )}
               </li>

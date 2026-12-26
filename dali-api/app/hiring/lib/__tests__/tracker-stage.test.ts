@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { joinNames, submittedEditBanner, trackerTopLevelStage } from "~/hiring/lib/tracker-stage";
+import { joinNames, submittedEditAction, trackerTopLevelStage } from "~/hiring/lib/tracker-stage";
 
 const base = {
   applicationStatus: null as string | null,
@@ -70,7 +70,7 @@ describe("trackerTopLevelStage", () => {
 
 });
 
-describe("submittedEditBanner", () => {
+describe("submittedEditAction", () => {
   const submitted = {
     cycleStatus: "Open" as string | null,
     applicationStatus: "Submitted" as string | null,
@@ -79,36 +79,39 @@ describe("submittedEditBanner", () => {
   };
 
   it("offers Edit application while one of the applicant's own domains is open", () => {
-    expect(submittedEditBanner({ ...submitted, hasOpenSelectedDomain: true, addableDomainNames: ["Engineering"] })).toEqual({
-      message: "The cycle is still open. You can still update your application.",
-      cta: "Edit application",
+    expect(submittedEditAction({ ...submitted, hasOpenSelectedDomain: true, addableDomainNames: ["Engineering"] })).toEqual({
+      label: "Edit application",
+      adds: false,
+      note: null,
     });
   });
 
   it("names the one open domain they could add when all of theirs have closed", () => {
-    expect(submittedEditBanner({ ...submitted, addableDomainNames: ["Engineering"] })).toEqual({
-      message: "Engineering is still open. You can add it to your application.",
-      cta: "Add Engineering",
+    expect(submittedEditAction({ ...submitted, addableDomainNames: ["Engineering"] })).toEqual({
+      label: "Add Engineering",
+      adds: true,
+      note: "Engineering is still open. You can add it to your application.",
     });
   });
 
   it("names several open domains with a plural verb and a generic button", () => {
-    expect(submittedEditBanner({ ...submitted, addableDomainNames: ["Engineering", "Product Management"] })).toEqual({
-      message: "Engineering and Product Management are still open. You can add them to your application.",
-      cta: "Add a domain",
+    expect(submittedEditAction({ ...submitted, addableDomainNames: ["Engineering", "Product Management"] })).toEqual({
+      label: "Add a domain",
+      adds: true,
+      note: "Engineering and Product Management are still open. You can add them to your application.",
     });
   });
 
   it("is null when nothing they could edit or add is open", () => {
-    expect(submittedEditBanner(submitted)).toBeNull();
+    expect(submittedEditAction(submitted)).toBeNull();
   });
 
   it.each(["UnderReview", "Completed", null])("is null when the cycle is %s", (cycleStatus) => {
-    expect(submittedEditBanner({ ...submitted, cycleStatus, hasOpenSelectedDomain: true })).toBeNull();
+    expect(submittedEditAction({ ...submitted, cycleStatus, hasOpenSelectedDomain: true })).toBeNull();
   });
 
   it.each(["Draft", "Withdrawn", null])("is null for a %s application", (applicationStatus) => {
-    expect(submittedEditBanner({ ...submitted, applicationStatus, hasOpenSelectedDomain: true })).toBeNull();
+    expect(submittedEditAction({ ...submitted, applicationStatus, hasOpenSelectedDomain: true })).toBeNull();
   });
 });
 

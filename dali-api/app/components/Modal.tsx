@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { buttonClasses } from "~/components/ui/Button";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { modalCardClass } from "~/components/os-chrome";
 import { Z } from "~/components/ui/z";
+import { DialogContext, DISCARD_CHANGES } from "~/components/ui/dialog-context";
+import { FLOATING_LAYER_SELECTOR, isInFloatingLayer } from "~/components/ui/floating/outside";
+import { useTypedWork } from "~/components/ui/typed-work";
 import { PageRowControlsBoundary } from "~/components/os-page";
+import { IconButton } from "~/components/ui/IconButton";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -56,7 +61,68 @@ export function nextTrapTarget(
   return null;
 }
 
-const openStack: symbol[] = [];
+type OpenModal = { parent: OpenModal | null };
+const openStack: OpenModal[] = [];
+const OpenModalContext = createContext<OpenModal | null>(null);
+
+const isWithin = (modal: OpenModal, ancestor: OpenModal): boolean =>
+  !!modal.parent && (modal.parent === ancestor || isWithin(modal.parent, ancestor));
+
+/** On top, unless a dialog inside it was already open: effects run for the inner one first. */
+function pushOpen(modal: OpenModal) {
+  const inner = openStack.findIndex((m) => isWithin(m, modal));
+  openStack.splice(inner === -1 ? openStack.length : inner, 0, modal);
+}
+
+const HEADER_SELECTOR = "[data-modal-header], [aria-label='Close']";
+const FIELD_SELECTOR = "input, textarea, select, [contenteditable='true']";
+
+/** Where focus starts: the first control below the header, or the header's if there is nothing else. */
+function firstTarget(dialog: HTMLElement): HTMLElement {
+  const focusable = getFocusable(dialog);
+  const target = focusable.find((el) => !el.closest(HEADER_SELECTOR)) ?? focusable[0] ?? dialog;
+  const opensKeyboard = target.matches(FIELD_SELECTOR) && !!window.matchMedia?.("(hover: none)").matches;
+  return opensKeyboard ? dialog : target;
+}
+
+/** The control to return to: a menu row is gone by then, so the button that opened its menu. */
+function returnTarget(active: Element | null): HTMLElement | null {
+  let el = active;
+  for (let depth = 0; el && depth < 5; depth++) {
+    const layer = el.closest("[role='menu'], [role='listbox']");
+    if (!layer) break;
+    el = [...document.querySelectorAll("[aria-controls]")].find((b) => layer.id && b.getAttribute("aria-controls") === layer.id) ?? null;
+  }
+  return el instanceof HTMLElement && el !== document.body ? el : null;
+}
+
+/** A picker, menu or calendar opened from the dialog takes Escape first. */
+function hasLayerAbove(overlay: HTMLElement) {
+  return [...document.querySelectorAll<HTMLElement>(FLOATING_LAYER_SELECTOR)].some(
+    (layer) =>
+      layer !== overlay &&
+      !layer.contains(overlay) &&
+      !layer.matches("[aria-modal='true']") &&
+      layer.childElementCount > 0 &&
+      !layer.querySelector(":scope > * > [role='tooltip'], :scope > [role='tooltip']") &&
+      !!(overlay.contains(layer) || overlay.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING),
+  );
+}
+
+const DirtyContext = createContext<((dirty: boolean | undefined) => void) | null>(null);
+/** For a form that knows it has edits: tells the dialog around it, which then asks before closing. */
+export function useDialogDirty(dirty: boolean) {
+  const report = useContext(DirtyContext);
+  useEffect(() => {
+    report?.(dirty);
+    return () => report?.(undefined);
+  }, [report, dirty]);
+}
+
+type CloseGuard = (close: () => void) => void;
+const CloseGuardContext = createContext<CloseGuard>((close) => close());
+/** For a dialog's own close buttons: `guard(onClose)` asks first when typed work would go. */
+export const useCloseGuard = () => useContext(CloseGuardContext);
 
 export interface ModalProps {
   open: boolean;
@@ -65,6 +131,12 @@ export interface ModalProps {
   children: ReactNode;
   /** Element to focus when the modal opens. Defaults to first focusable. */
   initialFocusRef?: React.RefObject<HTMLElement | null>;
+  /**
+   * Whether closing would lose work, which asks first on Escape, the backdrop,
+   * the X and Cancel. Left out, the dialog asks when someone typed in it. Pass
+   * `false` when it saves as you type or its text is only a search.
+   */
+  isDirty?: boolean;
   /** Disable Escape-to-close (e.g. while a request is mid-flight). */
   disableEscape?: boolean;
   /** Replaces the whole overlay dress (Drawer). Most callers want placement and layer instead. */
@@ -83,6 +155,7 @@ export function Modal({
   labelledBy,
   children,
   initialFocusRef,
+  isDirty,
   disableEscape = false,
   className,
   placement = "center",
@@ -92,55 +165,91 @@ export function Modal({
   const overlayClass =
     className ??
     `fixed inset-0 ${layer} flex ${placement === "top" ? "items-start" : "items-center"} justify-center bg-os-overlay p-4 sm:p-6 overflow-y-auto`;
-  const container = containerClassName ?? modalCardClass("max-w-md");
+  const container = containerClassName ?? modalCardClass("small");
+  const parent = useContext(OpenModalContext);
+  const selfRef = useRef<OpenModal>({ parent });
+  selfRef.current.parent = parent;
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  useEffect(() => {
-    if (!open || !mounted) return;
-    triggerRef.current = (document.activeElement as HTMLElement) ?? null;
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== "undefined") triggerRef.current = returnTarget(document.activeElement);
+  wasOpen.current = open;
 
+  const dialogs = useContext(DialogContext);
+  const hasTyped = useTypedWork(dialogRef, open && mounted);
+  const reported = useRef<boolean | undefined>(undefined);
+  const report = useCallback((dirty: boolean | undefined) => {
+    reported.current = dirty;
+  }, []);
+  const latest = useRef({ onClose, disableEscape, isDirty });
+  latest.current = { onClose, disableEscape, isDirty };
+  const asking = useRef(false);
+  const guard = useCallback<CloseGuard>(
+    (close) => {
+      if (asking.current) return;
+      if (!dialogs || !(latest.current.isDirty ?? reported.current ?? hasTyped())) return close();
+      asking.current = true;
+      void dialogs.confirm(DISCARD_CHANGES).then((discard) => {
+        asking.current = false;
+        if (discard) close();
+      });
+    },
+    [dialogs, hasTyped],
+  );
+  const guardRef = useRef(guard);
+  guardRef.current = guard;
+  const dismiss = useCallback(() => {
+    if (!latest.current.disableEscape) guardRef.current(() => latest.current.onClose());
+  }, []);
+
+  useEffect(() => {
     const dialog = dialogRef.current;
-    if (dialog) {
-      const target = initialFocusRef?.current ?? getFocusable(dialog)[0] ?? dialog;
-      // preventScroll: focusing the dialog must not scroll the page/board
-      // behind the overlay into view (the trigger — e.g. a task card — can be
-      // far down a long board, which otherwise jumps it to the top on open).
-      target.focus({ preventScroll: true });
-    }
+    const overlay = overlayRef.current;
+    if (!open || !mounted || !dialog || !overlay) return;
+    const self = selfRef.current;
+    pushOpen(self);
+    const onTop = () => openStack[openStack.length - 1] === self;
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    bumpModalOpenCount(1);
+    let lastInside: HTMLElement = initialFocusRef?.current ?? firstTarget(dialog);
+    if (dialog.contains(document.activeElement)) lastInside = document.activeElement as HTMLElement;
+    // preventScroll: the page behind must not jump to the dialog.
+    else lastInside.focus({ preventScroll: true });
 
-    return () => {
-      bumpModalOpenCount(-1);
-      document.body.style.overflow = previousOverflow;
-      const trigger = triggerRef.current;
-      if (trigger && document.contains(trigger)) {
-        trigger.focus();
+    const isOutside = (el: Element | null) => !el || (!dialog.contains(el) && !isInFloatingLayer(el) && !el.closest("[data-toasts]"));
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement;
+      if (dialog.contains(target)) {
+        lastInside = target;
+        return;
       }
+      if (!onTop() || !isOutside(target)) return;
+      if (!(overlay.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_PRECEDING)) return;
+      if (!triggerRef.current?.isConnected) triggerRef.current = target;
+      (lastInside.isConnected ? lastInside : firstTarget(dialog)).focus({ preventScroll: true });
     };
-  }, [open, mounted, initialFocusRef]);
 
-  useEffect(() => {
-    if (!open) return;
-    const token = Symbol("modal");
-    openStack.push(token);
+    let layerWasOpen = false;
+    const beforeKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") layerWasOpen = hasLayerAbove(overlay);
+    };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (openStack[openStack.length - 1] !== token) return;
-      if (e.key === "Escape" && !disableEscape) {
+      if (!onTop()) return;
+      if (e.key === "Escape") {
+        if (layerWasOpen || latest.current.disableEscape) return;
         e.stopPropagation();
-        onClose();
+        dismiss();
         return;
       }
       if (e.key !== "Tab") return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
       const focusable = getFocusable(dialog);
-      const next = nextTrapTarget(focusable, document.activeElement, e.shiftKey);
+      const active = document.activeElement;
+      const next = isOutside(active)
+        ? (e.shiftKey ? focusable[focusable.length - 1] : focusable[0]) ?? null
+        : nextTrapTarget(focusable, active, e.shiftKey);
       if (next) {
         e.preventDefault();
         next.focus();
@@ -148,27 +257,44 @@ export function Modal({
         e.preventDefault();
       }
     };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("keydown", beforeKeyDown, true);
     document.addEventListener("keydown", onKeyDown);
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    bumpModalOpenCount(1);
+
     return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("keydown", beforeKeyDown, true);
       document.removeEventListener("keydown", onKeyDown);
-      openStack.splice(openStack.indexOf(token), 1);
+      openStack.splice(openStack.indexOf(self), 1);
+      bumpModalOpenCount(-1);
+      document.body.style.overflow = previousOverflow;
+      if (triggerRef.current?.isConnected) triggerRef.current.focus();
     };
-  }, [open, onClose, disableEscape]);
+  }, [open, mounted, initialFocusRef, dismiss]);
 
   if (!open) return null;
 
   const overlay = (
     <div
+      ref={overlayRef}
       className={cn(overlayClass, "os-modal-overlay")}
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}
       onMouseDown={e => {
-        if (e.target === e.currentTarget && !disableEscape) onClose();
+        if (e.target === e.currentTarget) dismiss();
       }}
     >
       <div ref={dialogRef} className={container} tabIndex={-1}>
-        {children}
+        <OpenModalContext.Provider value={selfRef.current}>
+          <CloseGuardContext.Provider value={guard}>
+            <DirtyContext.Provider value={report}>{children}</DirtyContext.Provider>
+          </CloseGuardContext.Provider>
+        </OpenModalContext.Provider>
       </div>
     </div>
   );
@@ -177,7 +303,13 @@ export function Modal({
   return mounted ? createPortal(isolated, document.body) : isolated;
 }
 
-export const MODAL_TITLE_CLASS = "font-heading text-xl font-semibold text-foreground";
+export const MODAL_TITLE_CLASS = "font-os text-lg font-bold leading-6 text-foreground";
+
+/** The dialog's X, asking first when typed work would go. For a header of its own. */
+export function ModalClose({ onClose, label = "Close" }: { onClose: () => void; label?: string }) {
+  const guard = useCloseGuard();
+  return <IconButton label={label} icon={X} size="md" onClick={() => guard(onClose)} />;
+}
 
 export interface ModalHeaderProps {
   /** Must equal the `labelledBy` id passed to <Modal>. */
@@ -205,7 +337,7 @@ export function ModalHeader({
   className = "",
 }: ModalHeaderProps) {
   return (
-    <div className={cn("flex items-start justify-between gap-4", "mb-6", className)}>
+    <div data-modal-header className={cn("os-modal-header flex items-start justify-between gap-4", className)}>
       <div className="min-w-0">
         <h2
           id={titleId}
@@ -222,22 +354,27 @@ export function ModalHeader({
       <div className="flex shrink-0 items-center gap-1.5">
         {actions}
         {!hideClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={closeLabel}
-            className="os-icon-btn"
-          >
-            <X className="w-5 h-5" aria-hidden />
-          </button>
+          <ModalClose onClose={onClose} label={closeLabel} />
         )}
       </div>
     </div>
   );
 }
 
+/** Closes the dialog around it, asking first when typed work would go. For a dialog without `ModalFooter`. */
+export function ModalCancel({ onCancel, children = "Cancel", disabled, className }: { onCancel: () => void; children?: ReactNode; disabled?: boolean; className?: string }) {
+  const guard = useCloseGuard();
+  return (
+    <button type="button" onClick={() => guard(onCancel)} disabled={disabled} className={buttonClasses("ghost", "md", className)}>
+      {children}
+    </button>
+  );
+}
+
 export interface ModalFooterProps {
   onCancel: () => void;
+  /** Cancel only goes back a step, so nothing typed is lost. */
+  keepsWork?: boolean;
   cancelLabel?: string;
   cancelDisabled?: boolean;
   /** Primary action button(s). Rendered right-most. */
@@ -247,21 +384,23 @@ export interface ModalFooterProps {
 
 export function ModalFooter({
   onCancel,
+  keepsWork = false,
   cancelLabel = "Cancel",
   cancelDisabled,
   children,
   className = "",
 }: ModalFooterProps) {
   return (
-    <div className={cn("mt-6 flex items-center justify-end gap-2 max-md:flex-wrap", className)}>
-      <button
-        type="button"
-        onClick={onCancel}
-        disabled={cancelDisabled}
-        className="os-btn-ghost disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {cancelLabel}
-      </button>
+    <div className={cn("os-modal-footer flex items-center justify-end gap-2 max-md:flex-wrap", className)}>
+      {keepsWork ? (
+        <button type="button" onClick={onCancel} disabled={cancelDisabled} className={buttonClasses("ghost")}>
+          {cancelLabel}
+        </button>
+      ) : (
+        <ModalCancel onCancel={onCancel} disabled={cancelDisabled}>
+          {cancelLabel}
+        </ModalCancel>
+      )}
       {children}
     </div>
   );

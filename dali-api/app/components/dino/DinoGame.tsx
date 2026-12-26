@@ -153,13 +153,13 @@ export function DinoGame() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-os-grey">{hint}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
         <p className="text-sm tabular-nums text-foreground" aria-live="polite">
           {score}
           {board.personalBest ? (
-            <span className="text-os-accent"> · new best</span>
+            <span className="text-os-accent-ink"> · new best</span>
           ) : (
-            highScore > 0 && <span className="text-os-grey"> · best {highScore}</span>
+            highScore > 0 && <span className="text-muted-foreground"> · best {highScore}</span>
           )}
         </p>
       </div>

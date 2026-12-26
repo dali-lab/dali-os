@@ -189,7 +189,8 @@ export function RepeatField({
   /** Lets Ends default to the term the series starts in. Omit for no term option. */
   terms?: TermLite[];
   labelClassName: string;
-  fieldClassName: string;
+  /** Replaces the field box, for a repeat that reads as plain text. */
+  fieldClassName?: string;
 }) {
   const [singular, plural] = value.freq === "none" ? ["", ""] : UNIT_LABEL[value.freq];
   const anchorDay = weekdayOf(anchorLocal);
@@ -279,14 +280,12 @@ export function RepeatField({
         onChange={(v) => pickFreq(v as RepeatFreq)}
         options={FREQ_OPTIONS}
         ariaLabel="Repeats"
-        buttonClassName={cn(
-          fieldClassName,
-          "inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40",
-        )}
+        bare={!!fieldClassName}
+        buttonClassName={fieldClassName ?? "w-full"}
       />
 
       {value.freq !== "none" && (
-        <div className="mt-2 rounded-md border border-border bg-muted/40 p-3">
+        <div className="mt-2 rounded-lg border border-border bg-os-well p-3">
           <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-2">
             <span className={RAIL_LABEL}>Every</span>
             <div className="flex items-center gap-2">
@@ -324,10 +323,10 @@ export function RepeatField({
                           aria-label={DAY_NAMES[day]}
                           onClick={() => toggleDay(day)}
                           className={cn(
-                            "flex aspect-square min-w-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors",
+                            "flex aspect-square min-w-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                             on
                               ? "bg-os-accent text-os-on-accent"
-                              : "border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                              : "border border-border bg-os-field text-muted-foreground hover:bg-muted hover:text-foreground",
                           )}
                         >
                           {chip}
@@ -350,7 +349,7 @@ export function RepeatField({
                   onChange={(v) => onChange({ ...value, monthlyMode: v as MonthlyMode })}
                   options={monthlyOptions}
                   ariaLabel="Which day each month it repeats"
-                  buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
+                  buttonClassName="w-full"
                 />
               </>
             )}
@@ -362,7 +361,7 @@ export function RepeatField({
                 onChange={(v) => pickEnd(v as RepeatEnd["type"])}
                 options={endOptions}
                 ariaLabel="When the repeat ends"
-                buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
+                buttonClassName="w-full"
               />
 
               {hint && <p className={HINT}>{hint}</p>}

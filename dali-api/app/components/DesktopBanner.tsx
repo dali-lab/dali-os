@@ -1,25 +1,33 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect, useRef } from "react";
-import { Download, X } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Download, Monitor } from "lucide-react";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { isBrowserDesktopCandidate } from "~/lib/desktop-candidate";
+import { turnOffDesktopBanner } from "~/lib/desktop-banner-pref";
 import { currentPagePath, openInDesktopApp } from "~/lib/open-in-desktop";
 
-const DISMISS_KEY = "dali:desktop-banner:dismissed";
+// Where a dismissal was kept before the cookie.
+const OLD_DISMISS_KEY = "dali:desktop-banner:dismissed";
 
 type State = "hidden" | "visible" | "trying" | "fallback";
 
-export function DesktopBanner() {
-  const [state, setState] = useState<State>("hidden");
+function dismissedBefore(): boolean {
+  try {
+    return window.localStorage.getItem(OLD_DISMISS_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function DesktopBanner({ shown }: { shown: boolean }) {
+  const [state, setState] = useState<State>(shown ? "visible" : "hidden");
   const cancelRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!isBrowserDesktopCandidate()) return;
-    try {
-      if (window.localStorage.getItem(DISMISS_KEY)) return;
-    } catch {
-      return;
+    if (shown && (!isBrowserDesktopCandidate() || dismissedBefore())) {
+      turnOffDesktopBanner();
+      setState("hidden");
     }
-    setState("visible");
     return () => {
       cancelRef.current?.();
     };
@@ -35,57 +43,38 @@ export function DesktopBanner() {
 
   function dismiss() {
     cancelRef.current?.();
-    try {
-      window.localStorage.setItem(DISMISS_KEY, "1");
-    } catch {
-      // ignore
-    }
+    turnOffDesktopBanner();
     setState("hidden");
   }
 
   if (state === "hidden") return null;
 
   return (
-    <div className="flex-none bg-card border-b border-border px-4 py-2 flex items-center gap-2">
-      <span className="text-sm text-muted-foreground flex-1 min-w-0">
-        {state === "trying"
-          ? "Opening…"
-          : state === "fallback"
-            ? "App not installed?"
-            : "Get the DALI OS desktop app for tabs and native notifications."}
-      </span>
-      {state === "visible" && (
-        <a href="/download" className={buttonClasses("primary", "sm")}>
-          <Download className="w-3.5 h-3.5" />
-          Download
-        </a>
-      )}
-      {state === "visible" && (
-        <button
-          type="button"
-          onClick={openInApp}
-          className={buttonClasses("secondary", "sm")}
-        >
-          Open in app
-        </button>
-      )}
-      {state === "fallback" && (
-        <a
-          href="/download"
-          className={buttonClasses("primary", "sm")}
-        >
-          <Download className="w-3.5 h-3.5" />
-          Download
-        </a>
-      )}
-      <button
-        type="button"
-        onClick={dismiss}
-        className="p-1 text-muted-foreground hover:text-foreground transition"
-        aria-label="Dismiss"
-      >
-        <X className="w-4 h-4" />
-      </button>
-    </div>
+    <Notice
+      icon={Monitor}
+      className="m-2 flex-none"
+      onClose={dismiss}
+      action={
+        <>
+          {state === "visible" && (
+            <Button size="sm" variant="secondary" onClick={openInApp}>
+              Open in app
+            </Button>
+          )}
+          {state !== "trying" && (
+            <a href="/download" className={buttonClasses("secondary", "sm")}>
+              <Download className="size-icon-sm" aria-hidden />
+              Download
+            </a>
+          )}
+        </>
+      }
+    >
+      {state === "trying"
+        ? "Opening…"
+        : state === "fallback"
+          ? "App not installed?"
+          : "Get the DALI OS desktop app for tabs and native notifications."}
+    </Notice>
   );
 }

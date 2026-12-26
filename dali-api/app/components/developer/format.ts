@@ -1,10 +1,10 @@
-import { formatInTimeZone } from "~/lib/timezone";
+import { formatDateShort } from "~/lib/display";
 
 const DAY_MS = 86_400_000;
 export const EXPIRING_SOON_DAYS = 7;
 
 export function shortDate(iso: string, timeZone: string): string {
-  return formatInTimeZone(iso, timeZone, { month: "short", day: "numeric" });
+  return formatDateShort(iso, timeZone);
 }
 
 export function daysUntil(iso: string, now = Date.now()): number {
@@ -16,7 +16,7 @@ export function expiryNote(iso: string, timeZone: string, now = Date.now()): { t
   if (days <= EXPIRING_SOON_DAYS) {
     return { text: days <= 1 ? "Expires today" : `Expires in ${days} days`, soon: true };
   }
-  return { text: `Expires ${shortDate(iso, timeZone)}`, soon: false };
+  return { text: `Expires ${formatDateShort(iso, timeZone, { now: new Date(now) })}`, soon: false };
 }
 
 export function curlExample(origin: string): string {

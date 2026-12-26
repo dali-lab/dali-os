@@ -1,13 +1,8 @@
-// Filter bar for the People directory and the form-bound submission boards.
-// One Filter button opens a two-stage menu (pick a column, then pick values);
-// each filtered column becomes a pill with its own value dropdown and remove
-// control. Values within a column OR together, columns AND. Presentational:
-// the parent owns the filter list and applies it (see submission-filters.ts).
-
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+
 import type { LucideIcon } from "lucide-react";
-import { FilterBar, type FilterBarColumn } from "~/components/FilterBar";
+import { FilterBar, filterCountText, type FilterBarColumn, type FilterSearch } from "~/components/FilterBar";
 import { MultiSelectList, type MultiSelectOption } from "~/components/ui/floating";
 import {
   applicableFilters,
@@ -28,6 +23,9 @@ export type FilterColumn = {
   key: string;
   label: string;
   icon?: LucideIcon;
+  /** Clear leaves it alone (a term). */
+  scope?: boolean;
+  required?: boolean;
   // Option order when alphabetical is wrong for the column (terms, newest first).
   order?: readonly string[];
   // Display text for an option; the value itself is what rows are matched on.
@@ -48,7 +46,7 @@ export function useColumnFilters(
   { inUrl = false }: { inUrl?: boolean } = {},
 ) {
   const [localFilters, setLocalFilters] = useState<ColumnFilter[]>(initial);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const urlFilters = useMemo(
     () => (hasFilterParams(searchParams) ? readFilterParams(searchParams) : null),
     [searchParams],
@@ -81,6 +79,11 @@ export function ColumnFilters({
   shownCount,
   noun = ["row", "rows"],
   showCount = true,
+  count,
+  search,
+  lead,
+  end,
+  extraColumns = [],
 }: {
   columns: FilterColumn[];
   // Unfiltered rows: the value picker offers every response in the column.
@@ -93,6 +96,13 @@ export function ColumnFilters({
   noun?: [singular: string, plural: string];
   // Hide the count when the filters scope something other than the rows shown.
   showCount?: boolean;
+  // Replaces the "N of M" line, for a page that says more.
+  count?: ReactNode;
+  search?: FilterSearch;
+  lead?: ReactNode;
+  end?: ReactNode;
+  /** Filters the parent holds outside `filters`. */
+  extraColumns?: FilterBarColumn[];
 }) {
   const columnKeys = columns.map((c) => c.key);
 
@@ -112,6 +122,8 @@ export function ColumnFilters({
       key: col.key,
       label: col.label,
       icon: col.icon,
+      scope: col.scope,
+      required: col.required,
       count: selected.length,
       summary: labels.length <= 2 ? labels.join(", ") : `${labels[0]} +${labels.length - 1}`,
       detail: labels.join(", "),
@@ -140,15 +152,15 @@ export function ColumnFilters({
 
   return (
     <FilterBar
-      columns={barColumns}
-      onClearAll={() => onChange([])}
-      count={
-        showCount
-          ? `${shownCount === rows.length ? rows.length : `${shownCount} of ${rows.length}`} ${
-              rows.length === 1 ? noun[0] : noun[1]
-            }`
-          : undefined
-      }
+      columns={[...extraColumns, ...barColumns]}
+      lead={lead}
+      onClearAll={() => {
+        onChange(filters.filter((f) => columns.find((c) => c.key === f.columnKey)?.scope));
+        for (const c of extraColumns) if (c.count > 0 && !c.scope) c.onClear();
+      }}
+      search={search}
+      count={showCount ? (count ?? filterCountText(shownCount, rows.length, noun)) : undefined}
+      end={end}
     />
   );
 }

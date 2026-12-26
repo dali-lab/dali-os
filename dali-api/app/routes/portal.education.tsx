@@ -1,5 +1,7 @@
+import { useTabHref } from "~/hooks/useTabHref";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
-import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/portal.education";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -9,7 +11,6 @@ import { OfferingsBrowser } from "~/education/components/OfferingsBrowser";
 import { StudentDashboard } from "~/education/components/StudentDashboard";
 import { BookOpen, Compass } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
@@ -37,29 +38,29 @@ const TABS = [
   { key: "browse", label: "Browse offerings", icon: Compass },
 ] as const;
 
+function openTab(dashboard: { myCourses: { isPast: boolean }[] }, params: URLSearchParams): EducationTab {
+  const requested = params.get("tab");
+  if (requested === "courses" || requested === "browse") return requested;
+  return dashboard.myCourses.some((c) => !c.isPast) ? "courses" : "browse";
+}
+
+export const handle = {
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
+    const tab = openTab((data as { dashboard: Parameters<typeof openTab>[0] }).dashboard, params);
+    return [LISTS.portalEducation, { label: TABS.find((t) => t.key === tab)!.label }];
+  },
+};
+
 export default function PortalEducation() {
-  const chrome = useOsChrome();
   const { browse, dashboard } = useLoaderData<typeof loader>();
-  const tz = useUserTimeZone();
   const hasCourses = dashboard.myCourses.some((c) => !c.isPast);
-  // My courses and the catalog are separate tabs. With nothing enrolled there
-  // is nothing to show on the first, so the page opens on Browse.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const requested = searchParams.get("tab");
-  const tab: EducationTab =
-    requested === "courses" || requested === "browse"
-      ? requested
-      : hasCourses
-        ? "courses"
-        : "browse";
+  const [searchParams] = useSearchParams();
+  const { tabHref, openTab: goToTab } = useTabHref();
+  const tab = openTab(dashboard, searchParams);
 
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
-      <header>
-        <h1 className={chrome.pageTitle}>
-          Education at DALI
-        </h1>
-      </header>
+      <PageTitle hidden>Education at DALI</PageTitle>
 
       <PageTabRow
         label="Education sections"
@@ -67,7 +68,7 @@ export default function PortalEducation() {
           label: t.label,
           icon: t.icon,
           active: tab === t.key,
-          onClick: () => setSearchParams({ tab: t.key }, { replace: true }),
+          href: tabHref(t.key),
         }))}
       />
 
@@ -75,21 +76,20 @@ export default function PortalEducation() {
         (hasCourses || dashboard.openCheckIns.length > 0 || dashboard.dueSoon.length > 0 ? (
           <StudentDashboard
             dashboard={dashboard}
-            tz={tz}
             paths={{
-              course: (id) => `/portal/education/${id}/hub`,
+              course: (id) => `/portal/education/${id}`,
               checkIn: (sessionId) => `/education/check-in/${sessionId}`,
               assignment: (offeringId, assignmentId) =>
                 `/portal/education/${offeringId}/assignments/${assignmentId}`,
             }}
           />
         ) : (
-          <div className="bg-os-card rounded-os-card">
+          <div className="bg-card rounded-os-card border border-border">
             <EmptyState
               art="grad-cap"
               title="You're not in a course yet"
               actions={
-                <Button variant="primary" size="sm" onClick={() => setSearchParams({ tab: "browse" }, { replace: true })}>
+                <Button variant="primary" onClick={() => goToTab("browse")}>
                   Browse offerings
                 </Button>
               }

@@ -20,8 +20,8 @@ export function TransitionPreview({ previous, slide, themeId, onClose }: { previ
     return () => clearTimeout(t);
   }, [run, from.id, slide.id]);
   return (
-    <Modal open onClose={onClose} labelledBy="slide-transition-title" containerClassName={modalCardClass("max-w-3xl")}>
-      <ModalHeader titleId="slide-transition-title" title="Transition preview" onClose={onClose} className="mb-3" />
+    <Modal open onClose={onClose} labelledBy="slide-transition-title" containerClassName={modalCardClass("wide")}>
+      <ModalHeader titleId="slide-transition-title" title="Transition preview" onClose={onClose} />
       <div className="mx-auto overflow-hidden rounded-os-item" style={{ width: WIDTH, aspectRatio: "16 / 9" }}>
         <SlideTransitionStage
           slides={slides}
@@ -32,7 +32,7 @@ export function TransitionPreview({ previous, slide, themeId, onClose }: { previ
         />
       </div>
       <div className="mt-3 flex justify-end">
-        <Button variant="secondary" size="sm" onClick={() => setRun((n) => n + 1)}>
+        <Button variant="secondary" onClick={() => setRun((n) => n + 1)}>
           Play again
         </Button>
       </div>

@@ -55,8 +55,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe("week grid of open windows", () => {
   it("shows next week's dates, each window and the busy times behind them", async () => {
     await mount([tue1to4]);
-    expect(bodyText()).toMatch(/SUN.*6/);
-    expect(bodyText()).toMatch(/SAT.*12/);
+    expect(bodyText()).toMatch(/Sun 6/);
+    expect(bodyText()).toMatch(/Sat 12/);
     expect(windowButton("Tuesday, 1:00 PM to 4:00 PM")).not.toBeNull();
     const busy = document.body.querySelectorAll<HTMLElement>("[data-busy]");
     expect(busy).toHaveLength(1);

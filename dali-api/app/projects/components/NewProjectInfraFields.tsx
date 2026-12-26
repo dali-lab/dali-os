@@ -6,12 +6,10 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Select } from "~/components/ui/floating";
-import { TextInput } from "~/components/ui/TextInput";
+import { FormField } from "~/components/ui/FormField";
+import { Field } from "~/components/ui/modal-fields";
 import { cn } from "~/lib/cn";
 import type { ProvisionTargets } from "~/lib/infra/provision.server";
-
-const SELECT_BUTTON =
-  "px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
 
 export function NewProjectInfraFields({ targets }: { targets: ProvisionTargets }) {
   const [open, setOpen] = useState(false);
@@ -26,7 +24,7 @@ export function NewProjectInfraFields({ targets }: { targets: ProvisionTargets }
         aria-expanded={open}
         className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-foreground"
       >
-        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+        <ChevronDown className={cn("size-icon-sm text-muted-foreground transition-transform", !open && "-rotate-90")} />
         Infrastructure (optional)
       </button>
       <div className={cn("flex flex-col gap-3 border-t border-border px-3 py-3", !open && "hidden")}>
@@ -85,19 +83,15 @@ function OrgBlock(props: {
       />
       {props.checked && !disabled && (
         <div className="grid grid-cols-1 gap-3 pl-6 sm:grid-cols-2">
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted-foreground">Org</span>
+          <Field label="Organization">
             <Select
               name={props.orgName}
               defaultValue={props.orgs[0]}
               options={props.orgs.map((o) => ({ value: o, label: o }))}
-              buttonClassName={SELECT_BUTTON}
+              buttonClassName="w-full"
             />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted-foreground">{props.kind === "neon" ? "Database name" : "App name"}</span>
-            <TextInput size="sm" name={props.nameField} placeholder={props.namePlaceholder} />
-          </label>
+          </Field>
+          <FormField label={props.kind === "neon" ? "Database name" : "App name"} name={props.nameField} placeholder={props.namePlaceholder} />
         </div>
       )}
     </div>

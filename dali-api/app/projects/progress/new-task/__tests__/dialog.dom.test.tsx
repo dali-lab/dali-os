@@ -81,7 +81,7 @@ describe("New task dialog", () => {
     expect(byLabel("Status")!.textContent).toBe("To do");
     expect(byLabel("Status")!.querySelector("svg")).toBeNull();
     expect(q("[role=dialog] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint \d+$/);
-    expect(byLabel("Assignee")!.textContent).toBe("AL" + "Ada (you)");
+    expect(byLabel("Assignee")!.textContent).toBe("A" + "Ada (you)");
     expect(byLabel("Part of")!.textContent).toBe("Part of");
     expect(byLabel("Part of")!.querySelector("svg")).toBeNull();
     expect(dialog()!.textContent).toContain("Create task");
@@ -113,14 +113,14 @@ describe("New task dialog", () => {
     await openDialog();
     await click(byLabel("Assignee"));
     const option = [...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes("Ada Lovelace (you)"));
-    expect(option!.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("AL");
+    expect(option!.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("A");
   });
 
   it("keeps the title and description free of the global field background", async () => {
     await render({});
     await openDialog();
     expect(title().className).toContain("os-input--bare");
-    expect(byLabel("Description")!.className).toContain("bg-transparent");
+    expect(byLabel("Description")!.className).toContain("os-input--bare");
   });
 
   it("claims the shortcut on a board so the project picker stays closed", async () => {
@@ -218,7 +218,7 @@ describe("New task dialog", () => {
     await openDialog();
     await type(title(), "Unsaved");
     await press(dialog()!.parentElement ?? document.body, { key: "Escape" });
-    expect(document.body.textContent).toContain("Discard this task?");
+    expect(document.body.textContent).toContain("Discard “Unsaved”?");
   });
 
   it("sends no deadline and a null sprint for Backlog", async () => {

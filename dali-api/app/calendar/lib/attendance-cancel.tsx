@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import type { useFetcher } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
@@ -14,15 +15,15 @@ export function attendanceCancelCopy(input: { title: string; recurring: boolean 
 } {
   if (input.recurring) {
     return {
-      title: "Cancel this date?",
-      description: `Only this date of "${input.title}" is cancelled. The other dates stay. This can't be undone.`,
+      title: `Cancel this date of ${quoted(input.title, "the event")}?`,
+      description: `Only this date is cancelled. The other dates stay. This can't be undone.`,
       confirmLabel: "Cancel this date",
       cancelLabel: "Keep date",
     };
   }
   return {
-    title: "Cancel this event?",
-    description: `"${input.title}" will be removed for everyone invited, and disappears from Attendance. This can't be undone.`,
+    title: `Cancel ${quoted(input.title, "this event")}?`,
+    description: `It's removed for everyone invited, and disappears from Attendance. This can't be undone.`,
     confirmLabel: "Cancel event",
     cancelLabel: "Keep event",
   };
@@ -61,7 +62,7 @@ export function useCancelAttendanceEvent(
     const ok = await dialog.confirm(
       stopTracking
         ? {
-            title: `${STOP_TRACKING_LABEL} "${event.title}"?`,
+            title: `${STOP_TRACKING_LABEL} “${event.title}”?`,
             description: STOP_TRACKING_DESCRIPTION,
             confirmLabel: STOP_TRACKING_LABEL,
             tone: "destructive",

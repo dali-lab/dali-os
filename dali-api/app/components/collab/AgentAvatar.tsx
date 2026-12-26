@@ -8,7 +8,7 @@ export function AgentAvatar({ kind }: { kind: AgentKind }) {
       style={{ backgroundColor: AGENT_COLORS[kind] }}
       data-agent={kind}
     >
-      <Bot className="h-[58%] w-[58%]" strokeWidth={2.25} aria-hidden />
+      <Bot className="h-[58%] w-[58%]" aria-hidden />
     </span>
   );
 }

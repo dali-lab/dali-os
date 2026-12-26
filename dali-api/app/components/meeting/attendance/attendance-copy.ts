@@ -1,3 +1,4 @@
+import { formatDateShort, formatTimeOnly } from "~/lib/display";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import type { AttendanceSource, AttendanceStatus } from "~/calendar/lib/attendance-summary";
 import type { PanelChange, PanelRow } from "./types";
@@ -17,11 +18,11 @@ export function statusWord(status: AttendanceStatus | null, late = false): strin
 }
 
 export function formatClock(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: APPLICATION_TZ });
+  return formatTimeOnly(iso);
 }
 
 export function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: APPLICATION_TZ });
+  return formatDateShort(iso);
 }
 
 export function formatDayTime(iso: string): string {

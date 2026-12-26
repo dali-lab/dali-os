@@ -17,6 +17,8 @@ export function FormField({
   type = "text",
   placeholder,
   hint,
+  optional = false,
+  error,
   multiline = false,
   rows = 3,
   mono = false,
@@ -46,6 +48,10 @@ export function FormField({
   type?: "text" | "email" | "url" | "number" | "password" | "tel";
   placeholder?: string;
   hint?: string;
+  /** Says "Optional" beside the label. */
+  optional?: boolean;
+  /** Shown in red under the field, which turns red with it. */
+  error?: string;
   multiline?: boolean;
   rows?: number;
   mono?: boolean;
@@ -76,20 +82,27 @@ export function FormField({
     readOnly,
     autoComplete,
     onKeyDown,
-    invalid,
+    invalid: invalid || !!error,
     mono,
     onBlur,
     ...(onChange ? { value: value ?? "", onChange: (e: { target: { value: string } }) => onChange(e.target.value) } : { defaultValue }),
   };
   return (
     <label className={cn(fieldLabel, className)}>
-      <span className={labelHidden ? "sr-only" : undefined}>{label}</span>
+      <span className={labelHidden ? "sr-only" : undefined}>
+        {label}
+        {optional && <span className="ml-1.5 font-normal text-os-muted">Optional</span>}
+      </span>
       {multiline ? (
         <TextArea ref={inputRef as Ref<HTMLTextAreaElement>} rows={rows} spellCheck={!mono} className="leading-6" {...shared} />
       ) : (
         <TextInput ref={inputRef as Ref<HTMLInputElement>} type={type} inputMode={inputMode} min={min} max={max} step={step} {...shared} />
       )}
-      {hint && <span className="text-xs text-os-muted">{hint}</span>}
+      {error ? (
+        <span role="alert" className="text-xs font-normal text-destructive">{error}</span>
+      ) : (
+        hint && <span className="text-xs font-normal text-os-muted">{hint}</span>
+      )}
     </label>
   );
 }

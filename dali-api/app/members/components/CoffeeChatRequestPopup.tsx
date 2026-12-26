@@ -148,13 +148,13 @@ export function CoffeeChatRequestPopup() {
 
       {step === "ask" && (
         <>
-          <div className="flex items-center gap-3 rounded-os-card bg-os-card p-3">
+          <div className="flex items-center gap-3 rounded-os-card bg-card p-3 border border-border">
             <Avatar photoUrl={sender.photoUrl} name={sender.name} size="lg" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-foreground">{sender.name}</p>
-              {roleLine && <p className="truncate text-xs text-os-grey">{roleLine}</p>}
+              {roleLine && <p className="truncate text-xs text-muted-foreground">{roleLine}</p>}
             </div>
-            <Link to={`/members/${sender.id}`} className="text-xs font-medium text-os-accent hover:underline">
+            <Link to={`/members/${sender.id}`} className="text-xs font-medium text-os-accent-ink hover:underline">
               Profile
             </Link>
           </div>
@@ -181,27 +181,27 @@ export function CoffeeChatRequestPopup() {
             {sender.firstName} gets a notification that the request was accepted. The next step is an email to set a time.
           </p>
           {email && (
-            <div className="mt-4 flex items-center justify-between gap-3 rounded-os-card bg-os-card px-3 py-2">
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-os-card bg-card px-3 py-2 border border-border">
               <span className="min-w-0 truncate text-sm text-foreground">{email}</span>
               <Button
-                size="xs"
+                size="sm"
                 variant="secondary"
                 onClick={() => {
                   void navigator.clipboard?.writeText(email).then(() => toast.success("Email copied."));
                 }}
               >
-                <Copy className="h-3.5 w-3.5" aria-hidden />
+                <Copy className="size-icon-sm" aria-hidden />
                 Copy
               </Button>
             </div>
           )}
           <div className="mt-6 flex items-center justify-end gap-2 max-md:flex-wrap">
             <Button variant="secondary" onClick={next}>
-              <Check className="h-3.5 w-3.5" aria-hidden />
+              <Check className="size-icon-sm" aria-hidden />
               Close
             </Button>
             {email && (
-              <a href={`mailto:${email}`} className={buttonClasses("primary", "md")}>
+              <a href={`mailto:${email}`} className={buttonClasses("primary")}>
                 Email {sender.firstName}
               </a>
             )}

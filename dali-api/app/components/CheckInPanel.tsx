@@ -4,6 +4,7 @@ import { Download, Maximize2, Minimize2, X } from "lucide-react";
 import { buttonClasses, Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
 import { checkInOpensLine, checkInPhase, type CheckInWindow } from "~/components/check-in-phase";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Rendered above AttendanceChecklist on a meeting-note page whose
 // ScheduledMeeting.attendanceMode is "SelfCheckIn" — an alternative to
@@ -76,10 +77,10 @@ export function CheckInPanel({
   return (
     <div className="flex flex-col gap-3">
       {viewerInvited && (
-        <section className="rounded-os-card bg-os-container/40 p-5 flex items-center justify-between gap-4">
+        <section className="rounded-os-card bg-os-well p-5 flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-heading text-lg font-semibold text-foreground">{meetingLabel}</h2>
-            <p className="text-sm text-os-grey mt-1">
+            <h2 className="text-lg font-semibold text-foreground">Your check-in</h2>
+            <p className="text-sm text-muted-foreground mt-1">
               {present
                 ? "You’re checked in."
                 : phase === "before" && checkInWindow
@@ -94,29 +95,29 @@ export function CheckInPanel({
           {(present || phase === "open") && (
             <Button
               variant="primary"
-              size="md"
               onClick={checkIn}
-              disabled={present || submitting}
+              pending={submitting}
+              disabled={present}
               className="shrink-0"
             >
-              {present ? "Checked in" : submitting ? "Checking in…" : "Check in"}
+              {present ? "Checked in" : "Check in"}
             </Button>
           )}
         </section>
       )}
       {checkInUrl && checkInQrSvg && (
-        <section className="rounded-os-card bg-os-container/40 p-5 flex flex-col gap-5 sm:flex-row sm:items-center">
+        <section className="rounded-os-card bg-os-well p-5 flex flex-col gap-5 sm:flex-row sm:items-center">
           <button
             type="button"
             onClick={() => setQrOpen(true)}
-            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent-ink/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Open QR code fullscreen"
             title="Open fullscreen"
             dangerouslySetInnerHTML={{ __html: checkInQrSvg }}
           />
           <div className="min-w-0 flex-1">
-            <h3 className="font-heading text-lg font-semibold text-foreground">Self check-in</h3>
-            <p className="text-sm text-os-grey mt-1">
+            <h3 className="text-lg font-semibold text-foreground">Self check-in</h3>
+            <p className="text-sm text-muted-foreground mt-1">
               {phase === "closed"
                 ? "Check-in closed."
                 : "Show this code at the event. Attendees scan it to check themselves in."}
@@ -126,7 +127,7 @@ export function CheckInPanel({
                 href={checkInUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block text-sm text-os-accent hover:underline break-all"
+                className="mt-1 inline-block text-sm text-os-accent-ink hover:underline break-all"
               >
                 {checkInUrl}
               </a>
@@ -135,14 +136,14 @@ export function CheckInPanel({
               <button
                 type="button"
                 onClick={() => setQrOpen(true)}
-                className={buttonClasses("secondary", "sm")}
+                className={buttonClasses("secondary")}
               >
-                <Maximize2 className="w-3.5 h-3.5" aria-hidden />
+                <Maximize2 className="size-icon-sm" aria-hidden />
                 Fullscreen
               </button>
               {resolvedQrPdfHref && (
-                <a href={resolvedQrPdfHref} className={buttonClasses("secondary", "sm")}>
-                  <Download className="w-3.5 h-3.5" aria-hidden />
+                <a href={resolvedQrPdfHref} className={buttonClasses("secondary")}>
+                  <Download className="size-icon-sm" aria-hidden />
                   Download PDF
                 </a>
               )}
@@ -255,44 +256,37 @@ function QrFullscreenOverlay({
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
         <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="text-xs font-semibold text-muted-foreground">
             Self check-in
           </p>
           <h2
             id="check-in-qr-fullscreen-title"
-            className="font-heading text-lg font-bold truncate"
+            className="text-lg font-bold truncate"
           >
             {meetingLabel}
           </h2>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {qrPdfHref && (
-            <a href={qrPdfHref} className={buttonClasses("secondary", "sm")}>
-              <Download className="w-3.5 h-3.5" aria-hidden />
+            <a href={qrPdfHref} className={buttonClasses("secondary")}>
+              <Download className="size-icon-sm" aria-hidden />
               PDF
             </a>
           )}
           <button
             type="button"
             onClick={() => void toggleNativeFullscreen()}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
             aria-label={isNativeFullscreen ? "Exit display fullscreen" : "Enter display fullscreen"}
           >
             {isNativeFullscreen ? (
-              <Minimize2 className="w-3.5 h-3.5" aria-hidden />
+              <Minimize2 className="size-icon-sm" aria-hidden />
             ) : (
-              <Maximize2 className="w-3.5 h-3.5" aria-hidden />
+              <Maximize2 className="size-icon-sm" aria-hidden />
             )}
             {isNativeFullscreen ? "Exit" : "Fullscreen"}
           </button>
-          <button
-            type="button"
-            onClick={() => void close()}
-            aria-label="Close"
-            className="text-muted-foreground hover:text-foreground rounded p-1.5 hover:bg-muted"
-          >
-            <X className="w-5 h-5" aria-hidden />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={() => void close()} />
         </div>
       </div>
 
@@ -304,7 +298,7 @@ function QrFullscreenOverlay({
         <p className="text-sm text-muted-foreground text-center max-w-md">
           Scan while signed in to mark yourself present.
         </p>
-        <p className="text-xs text-muted-foreground/80 break-all text-center max-w-lg">
+        <p className="text-xs text-os-muted break-all text-center max-w-lg">
           {checkInUrl}
         </p>
       </div>

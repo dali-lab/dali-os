@@ -376,3 +376,13 @@ describe("renderDigestEmailDocument", () => {
     expect(html).toContain("2h ago");
   });
 });
+
+describe("the digest in dark mode", () => {
+  it("gives every line it draws the class that darkens with the reader's mail app", () => {
+    const row = (title: string) => ({ eventType: "task.assigned", title, body: null, link: "/x", createdAt: new Date("2026-12-25T10:00:00Z") });
+    const { html } = renderDigestEmailDocument({ firstName: "Ada", now: new Date("2026-12-25T14:00:00Z"), rows: [row("One"), row("Two")], frequency: "Daily" } as never);
+    const lines = [...html.matchAll(/<(?:table|td)[^>]*style="[^"]*border(?:-top)?:1px solid[^>]*>/g)].map((m) => m[0]);
+    expect(lines.length).toBeGreaterThan(3);
+    for (const line of lines) expect(line).toMatch(/class="[^"]*mf-(outline|card|tint)/);
+  });
+});

@@ -1,7 +1,10 @@
+import { Notice } from "~/components/ui/Notice";
 // Tier-specific referral submission form. Addressed as /refer/new?tier=Cold,
 // Warm, or FullPitch. Requires that the member has passed the quiz; if not,
 // bounce back to /refer which renders it.
 
+import { PageTitle } from "~/components/PageTitle";
+import { Button } from "~/components/ui/Button";
 import { useState } from "react";
 import { Form, Link, redirect, useLoaderData, useNavigation } from "react-router";
 import { ArrowLeft, Handshake, Rocket, Snowflake } from "lucide-react";
@@ -19,6 +22,10 @@ import {
 } from "~/partners/lib/referrals.server";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
+
+export const handle = {
+  breadcrumbTrail: [{ label: "Refer a partner", to: "/refer" }, { label: "New referral" }],
+};
 
 export const meta: Route.MetaFunction = () => [
   { title: "New referral · DALI OS" },
@@ -108,26 +115,26 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
   const [partnerEmail, setPartnerEmail] = useState("");
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
+    <div className="flex max-w-reading flex-col gap-6">
       <div>
         <Link
           to="/refer"
-          className="inline-flex items-center gap-1 text-xs text-os-grey hover:text-foreground"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="h-3 w-3" /> Pick a different tier
+          <ArrowLeft className="size-icon-sm" /> Pick a different tier
         </Link>
       </div>
 
       <header className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-os-container text-foreground">
-          <Icon className="h-6 w-6" />
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+          <Icon className="size-icon-xl" />
         </div>
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold text-foreground">
+            <PageTitle>
               {REFERRAL_TIER_LABEL[tier]}
-            </h1>
-            <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
+            </PageTitle>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
               ${REFERRAL_TIER_PAYOUT_USD[tier]} on signing
             </span>
           </div>
@@ -141,9 +148,9 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
         <input type="hidden" name="tier" value={tier} />
 
         {error && (
-          <div className="rounded-os-card border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          <Notice tone="danger">
             {error}
-          </div>
+          </Notice>
         )}
 
         <Field label="Partner name" required>
@@ -160,7 +167,7 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
           required={tier !== "Cold"}
           hint={
             tier === "Cold"
-              ? "Optional — share what you know."
+              ? "Optional. Share what you know."
               : "Core will reach out here to coordinate."
           }
         >
@@ -216,14 +223,13 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
           </Field>
         )}
 
-        <div className="flex items-center justify-end gap-3 border-t border-os-container pt-4">
-          <button
+        <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
+          <Button
             type="submit"
-            disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90 disabled:opacity-50"
+            pending={submitting}
           >
-            {submitting ? "Submitting…" : "Submit referral"}
-          </button>
+            Submit referral
+          </Button>
         </div>
       </Form>
     </div>

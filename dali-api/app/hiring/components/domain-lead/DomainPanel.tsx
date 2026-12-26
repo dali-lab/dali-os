@@ -1,3 +1,10 @@
+import { Notice } from "~/components/ui/Notice";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { CyclePicker } from "~/components/TermPicker";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatSessionWhen } from "~/lib/display";
+import { Table } from "~/components/ui/Table";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { useCurrentMembers } from "~/hiring/lib/current-members";
@@ -6,15 +13,16 @@ import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { useToast } from "~/components/ui/toast";
 import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId, findFinalizableDraft } from "~/hiring/lib/decision-pills";
 import { HiringFormEmbed } from "~/hiring/components/HiringFormEmbed";
-import { STATUS_LABELS, STATUS_TONES } from "~/hiring/lib/labels";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { STATUS_LABELS, STATUS_TONES, INTERVIEW_STATUS_LABELS } from "~/hiring/lib/labels";
+import { Tooltip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
+import { useFinalizeDecisions } from "~/hiring/components/domain-lead/use-finalize-decisions";
 import { useOsChrome } from "~/components/os-chrome";
-import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
+import { NavSection, SectionNavLayout } from "~/components/SectionNav";
 import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
-import { Pill, type PillTone } from "~/components/ui/Pill";
-import { AlertIcon, SetupCard, pillTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { Pill } from "~/components/ui/Pill";
+import { AlertIcon, SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { DomainRosterCard, type RosterPerson } from "~/hiring/components/cycle-setup/DomainRosterCard";
 import type { EngagementSummary } from "~/hiring/lib/email-engagement.server";
 import { domainReviewStatus } from "~/hiring/lib/domain-windows";
@@ -25,12 +33,14 @@ import { DecisionPillBadge, PrePipelinePillBadge } from "~/hiring/components/dom
 import { DomainApplicationsTable } from "~/hiring/components/domain-lead/DomainApplicationsTable";
 
 export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry: DomainLeadEntry; title: ReactNode; allForms: { id: string; name: string }[]; emailEngagement: Record<string, EngagementSummary> }) {
+  const tz = useUserTimeZone();
   const { assignment, cycle, availableCycles, apps, linkedChallengeForms, isChallengeReady, interviews, reviewers: cycleReviewers, delibsSessions, draftDecisions, cycleReviewersForDomain, delibRounds: roundSummaries, rubricVersionOptions, currentRubricVersionId, rubricCriteria, interviewers, hasApplicationReviews, confidentialityRequired } = entry;
   const os = useOsChrome();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const toast = useToast();
   const dialog = useDialog();
+  const { finalize, finalizing } = useFinalizeDecisions();
   const currentMembers = useCurrentMembers();
   const members = useMemo(
     () => currentMembers.map((m) => ({ id: m.id, name: personName(m) ?? m.id })),
@@ -49,29 +59,22 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
 
   // The picker carries every cycle this domain has run, so a name alone no
   // longer identifies one — two Students cycles a year apart read the same.
-  // The status rides along as the option's description. Rendered whenever
+  // The status rides along as the row's hint. Rendered whenever
   // there is a cycle you are not already on, which includes the case where no
   // cycle is selected at all: a domain whose cycles have all completed has no
   // default, and without the picker there would be no way to reach them.
   const cyclePicker = (availableCycles ?? []).some(
     (c: { id: string }) => c.id !== cycle?.id,
   ) ? (
-    <div className="w-56">
-      <Select
-        ariaLabel="Cycle"
-        value={cycle?.id}
-        placeholder="Pick a cycle"
-        onChange={setCycle}
-        options={(availableCycles ?? []).map(
-          (c: { id: string; name: string; status?: string | null }) => ({
-            value: c.id,
-            label: c.name,
-            description: c.status ? (STATUS_LABELS[c.status] ?? c.status) : undefined,
-          }),
-        )}
-        buttonClassName={pillTrigger(os.formTrigger)}
-      />
-    </div>
+    <CyclePicker
+      cycles={(availableCycles ?? []).map((c: { id: string; name: string; status?: string | null }) => ({
+        id: c.id,
+        name: c.name,
+        hint: c.status ? (STATUS_LABELS[c.status] ?? c.status) : undefined,
+      }))}
+      selected={cycle?.id ?? ""}
+      onChange={setCycle}
+    />
   ) : null;
 
   const header = (
@@ -79,7 +82,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
       {title}
       <div className="flex flex-wrap items-center gap-2">
         {cycle?.statusUpdates[0]?.newStatus && (
-          <Pill dot={STATUS_TONES[cycle.statusUpdates[0].newStatus] ?? "neutral"}>
+          <Pill dot={STATUS_TONES[cycle.statusUpdates[0].newStatus] ?? "unset"}>
             {STATUS_LABELS[cycle.statusUpdates[0].newStatus]}
           </Pill>
         )}
@@ -92,11 +95,11 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <p className={os.bodyText}>
+        <EmptyState art="application-stack" title="No active cycle">
           {cyclePicker
-            ? "No active cycle. Pick a past cycle above to review it."
-            : "No active cycle for this domain."}
-        </p>
+            ? "Pick a past cycle above to look back at it."
+            : "Applications, reviews and interviews for this domain show up here once a cycle opens."}
+        </EmptyState>
       </div>
     );
   }
@@ -142,7 +145,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
       description: reviewer
         ? "They will no longer be assignable to applicants in this domain. Any reviews they've already submitted for this cycle will be deleted."
         : "They will no longer be assignable to interviews for this domain.",
-      confirmLabel: reviewer ? "Remove reviewer" : "Remove interviewer",
+      confirmLabel: "Remove",
       tone: "destructive",
     });
     if (!ok) return;
@@ -169,7 +172,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
     <div className="flex flex-col gap-6">
       {header}
       {currentStatus !== "Draft" && !confidentialityRequired && (
-        <p className="-mt-4 text-sm text-os-grey">
+        <p className="-mt-4 text-sm text-muted-foreground">
           {[`${apps.length} submitted`, fullyReviewed > 0 && `${fullyReviewed} reviewed`, withDecisions > 0 && `${withDecisions} decided`]
             .filter(Boolean)
             .join(" · ")}
@@ -182,7 +185,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             <SetupCard
               title="Challenges"
               description="The Drive form applicants answer for this domain."
-              action={isChallengeReady ? <Pill tone="success">Ready</Pill> : <Pill tone="warning">Not ready</Pill>}
+              action={isChallengeReady ? <Pill dot="done">Ready</Pill> : <Pill dot="waiting">Not ready</Pill>}
             >
               <DraftSection
                 cycle={cycle}
@@ -221,7 +224,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             <SetupCard
               title="Rubric"
               description="The hiring lead's general rubric applies to every application."
-              action={cycle.generalRubricVersionId ? <Pill tone="success">Set</Pill> : <Pill tone="warning">Not set</Pill>}
+              action={cycle.generalRubricVersionId ? <Pill dot="done">Set</Pill> : <Pill dot="waiting">Not set</Pill>}
             >
               {!cycle.generalRubricVersionId && (
                 <p className={os.bodyText}>Reviewers can be assigned once the hiring lead sets it.</p>
@@ -231,7 +234,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             <SetupCard
               title="Rubric"
               description="What reviewers score this domain's challenge on."
-              action={currentRubricVersionId ? <Pill tone="success">Set</Pill> : <Pill tone="warning">Not set</Pill>}
+              action={currentRubricVersionId ? <Pill dot="done">Set</Pill> : <Pill dot="waiting">Not set</Pill>}
             >
               <RubricPicker
                 cycleId={cycle.id}
@@ -241,7 +244,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                 locked={hasApplicationReviews}
               />
               {!cycle.generalRubricVersionId && (
-                <p className="flex items-center gap-2 text-sm text-os-grey">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <AlertIcon label="General rubric not set" />
                   Reviewers can be assigned once the hiring lead sets the general rubric.
                 </p>
@@ -372,19 +375,11 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
           // Completed with Drafts still outstanding is exactly when it's
           // needed — the gate used to strand them with no reachable action.
           const canFinalize = true;
-          const finalizeOne = async (daId: string | undefined) => {
-            if (!daId) return;
-            const draft = finalizableByDaId.get(daId);
-            if (!draft) return;
-            await fetch(`/api/hiring/decisions/${draft.id}/finalize`, { method: "POST", credentials: "include" });
-            revalidator.revalidate();
+          const finalizeOne = (daId: string | undefined) => {
+            const draft = daId ? finalizableByDaId.get(daId) : undefined;
+            if (draft) void finalize([draft.id]);
           };
-          const finalizeAll = async () => {
-            for (const draft of finalizableByDaId.values()) {
-              await fetch(`/api/hiring/decisions/${draft.id}/finalize`, { method: "POST", credentials: "include" });
-            }
-            revalidator.revalidate();
-          };
+          const finalizeAll = () => void finalize([...finalizableByDaId.values()].map((d) => d.id));
 
           return (
             <NavSection id="interviews" title="Interviews">
@@ -398,7 +393,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                 action={
                   canFinalize && finalizableCount > 0 ? (
                     <Tooltip content="Drafts from the final round. Finalizing hands them to the hiring lead to release.">
-                      <button type="button" onClick={finalizeAll} className={buttonClasses("primary", "md")}>
+                      <button type="button" onClick={finalizeAll} disabled={finalizing.length > 0} className={buttonClasses("primary")}>
                         Finalize all ({finalizableCount})
                       </button>
                     </Tooltip>
@@ -406,10 +401,9 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                 }
               >
                 {noAvailability && (
-                  <p className="flex items-center gap-2 text-sm text-os-grey">
-                    <AlertIcon label="No free time" />
+                  <Notice tone="warning">
                     No interviewer has free time in the interview window, so applicants can't book yet.
-                  </p>
+                  </Notice>
                 )}
                 {(() => {
                   const fmtAssignment = (a: DomainInterview["assignments"][number]) => {
@@ -428,7 +422,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                       name: `${interview.domainApplication.application.user.firstName} ${interview.domainApplication.application.user.lastName}`,
                       booked: true,
                       status: interview.status as string,
-                      time: `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} – ${end.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`,
+                      time: formatSessionWhen(start, end, tz),
                       location: interview.room?.name ?? 'Online',
                       zoomJoinUrl: interview.room ? null : interview.zoomJoinUrl,
                       videoUrl: interview.room ? null : interview.videoUrl,
@@ -448,7 +442,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                     daId: app.domainApplications?.[0]?.id as string | undefined,
                     name: `${app.user.firstName} ${app.user.lastName}`,
                     booked: false,
-                    status: 'Not booked yet',
+                    status: 'Invited',
                     time: '—',
                     location: '—',
                     zoomJoinUrl: null,
@@ -494,8 +488,8 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                       ? <PrePipelinePillBadge pill={prePill} />
                       : <span className="text-xs text-muted-foreground">—</span>;
                   };
-                  const statusTone = (row: { booked: boolean; status: string }): PillTone =>
-                    !row.booked ? "warning" : row.status === "Completed" ? "success" : "accent";
+                  const statusTone = (row: { booked: boolean; status: string }): StatusMeaning =>
+                    row.booked && row.status === "Completed" ? "done" : "queued";
                   // Clicking a row opens that applicant's review/detail
                   // page — same target as the Reviews table.
                   const openReview = (row: { daId: string | undefined }) => {
@@ -506,17 +500,17 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                   return (
                     <div>
                       <div className="hidden sm:block -mx-6 overflow-x-auto">
-                        <table className="w-full text-sm min-w-[900px]">
+                        <Table card={false} minWidth={900}>
                           <thead className={OS_TABLE_HEAD}>
                             <tr>
-                              <th className="px-6 py-3 text-left font-medium">Applicant</th>
-                              <th className="px-6 py-3 text-left font-medium">Time</th>
-                              <th className="px-6 py-3 text-left font-medium">Location</th>
-                              <th className="px-6 py-3 text-left font-medium">Status</th>
-                              <th className="px-6 py-3 text-left font-medium">Decisions</th>
-                              <th className="px-6 py-3 text-left font-medium">In-Domain</th>
-                              <th className="px-6 py-3 text-left font-medium">Cross-Domain</th>
-                              <th className="px-6 py-3 text-right font-medium">Actions</th>
+                              <th>Applicant</th>
+                              <th>Time</th>
+                              <th>Location</th>
+                              <th>Status</th>
+                              <th>Decisions</th>
+                              <th>In domain</th>
+                              <th>Cross-domain</th>
+                              <th className="text-right">Actions</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -526,7 +520,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                 onClick={() => openReview(row)}
                                 className={cn(OS_TABLE_ROW, row.daId && "cursor-pointer")}
                               >
-                                <td className="px-6 py-4 font-medium text-foreground">
+                                <td className="font-medium text-foreground">
                                   {row.daId ? (
                                     <Link
                                       to={`/hiring/domain-lead/application/${row.daId}`}
@@ -539,48 +533,48 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                     row.name
                                   )}
                                 </td>
-                                <td className="px-6 py-4 text-muted-foreground">{row.time}</td>
-                                <td className="px-6 py-4 text-muted-foreground text-xs">
+                                <td className="text-muted-foreground">{row.time}</td>
+                                <td className="text-muted-foreground">
                                   {row.location}
                                   {(row.videoUrl ?? row.zoomJoinUrl) && (
                                     <a href={row.videoUrl ?? row.zoomJoinUrl ?? ''} target="_blank" rel="noopener noreferrer"
                                        onClick={(e) => e.stopPropagation()}
-                                       className="block text-xs text-os-accent hover:text-os-accent-hover mt-0.5">Join Google meet</a>
+                                       className="block text-xs text-os-accent-ink hover:text-os-accent-hover mt-0.5">Join Google meet</a>
                                   )}
                                 </td>
-                                <td className="px-6 py-4">
-                                  <Pill dot={statusTone(row)}>{row.status}</Pill>
+                                <td>
+                                  <Pill dot={statusTone(row)}>{INTERVIEW_STATUS_LABELS[row.status] ?? row.status}</Pill>
                                 </td>
-                                <td className="px-6 py-4">{renderDecisionCell(row.daId)}</td>
-                                <td className="px-6 py-4 text-muted-foreground text-xs">{row.inDomain}</td>
-                                <td className="px-6 py-4 text-muted-foreground text-xs">{row.crossDomain}</td>
-                                <td className="px-6 py-4 text-right">
+                                <td>{renderDecisionCell(row.daId)}</td>
+                                <td className="text-muted-foreground">{row.inDomain}</td>
+                                <td className="text-muted-foreground">{row.crossDomain}</td>
+                                <td className="text-right">
                                   {canFinalize && row.daId && finalizableByDaId.has(row.daId) ? (
                                     <button
                                       onClick={(e) => { e.stopPropagation(); finalizeOne(row.daId); }}
-                                      className={buttonClasses("secondary", "xs")}
+                                      className={buttonClasses("secondary", "sm")}
                                     >
                                       Finalize
                                     </button>
                                   ) : (
-                                    <span className="text-xs text-muted-foreground/60">—</span>
+                                    <span className="text-xs text-os-muted">—</span>
                                   )}
                                 </td>
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </Table>
                       </div>
                       <ul className="sm:hidden space-y-2">
                         {rows.map((row) => (
                           <li
                             key={row.key}
                             onClick={() => openReview(row)}
-                            className={cn("rounded-os-item bg-os-well p-3 space-y-2", row.daId && "cursor-pointer hover:bg-os-container")}
+                            className={cn("rounded-os-item bg-popover p-3 space-y-2 border border-border", row.daId && "cursor-pointer hover:bg-muted")}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="font-medium text-foreground min-w-0 truncate">{row.name}</div>
-                              <Pill dot={statusTone(row)}>{row.status}</Pill>
+                              <Pill dot={statusTone(row)}>{INTERVIEW_STATUS_LABELS[row.status] ?? row.status}</Pill>
                             </div>
                             {row.booked && (
                               <>
@@ -590,22 +584,22 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                   {(row.videoUrl ?? row.zoomJoinUrl) && (
                                     <a href={row.videoUrl ?? row.zoomJoinUrl ?? ''} target="_blank" rel="noopener noreferrer"
                                        onClick={(e) => e.stopPropagation()}
-                                       className="ml-2 text-os-accent hover:text-os-accent-hover">Join Google meet</a>
+                                       className="ml-2 text-os-accent-ink hover:text-os-accent-hover">Join Google meet</a>
                                   )}
                                 </div>
-                                <div className="text-xs text-muted-foreground"><span className="font-medium">In-Domain:</span> {row.inDomain}</div>
-                                <div className="text-xs text-muted-foreground"><span className="font-medium">Cross-Domain:</span> {row.crossDomain}</div>
+                                <div className="text-xs text-muted-foreground"><span className="font-medium">In-domain:</span> {row.inDomain}</div>
+                                <div className="text-xs text-muted-foreground"><span className="font-medium">Cross-domain:</span> {row.crossDomain}</div>
                               </>
                             )}
                             <div>
-                              <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider mb-1">Decisions</div>
+                              <div className="text-xs font-semibold text-muted-foreground mb-1">Decisions</div>
                               {renderDecisionCell(row.daId)}
                             </div>
                             {canFinalize && row.daId && finalizableByDaId.has(row.daId) && (
                               <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   onClick={(e) => { e.stopPropagation(); finalizeOne(row.daId); }}
-                                  className={buttonClasses("secondary", "xs")}
+                                  className={buttonClasses("secondary", "sm")}
                                 >
                                   Finalize
                                 </button>
@@ -636,11 +630,11 @@ export function FreeTime({ hours, hasCalendar }: { hours: number; hasCalendar?: 
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       {hours > 0 ? (
-        <span className="text-sm text-os-grey">{hours.toFixed(1)}h free</span>
+        <span className="text-sm text-muted-foreground">{hours.toFixed(1)}h free</span>
       ) : (
-        <Pill tone="warning">No free time</Pill>
+        <Pill dot="waiting">No free time</Pill>
       )}
-      {hasCalendar === false && <Pill tone="warning">No calendar</Pill>}
+      {hasCalendar === false && <Pill dot="waiting">No calendar</Pill>}
     </span>
   );
 }

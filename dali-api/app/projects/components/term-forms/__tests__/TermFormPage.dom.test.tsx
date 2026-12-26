@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,22 +11,26 @@ const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: v
 const confirm = vi.fn();
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }), useConfirmSubmit: () => () => () => undefined }));
-vi.mock("../TermFormSettingsModal", () => ({
-  TermFormSettingsModal: ({ slotLabel, gateAudience }: { slotLabel: string; gateAudience: string | null }) =>
-    createElement("div", { "data-testid": "settings" }, `${slotLabel} settings ${gateAudience ?? "unlocked"}`),
+vi.mock("../TermFormSettingsView", () => ({
+  TermFormSettingsView: ({ slotLabel, gateAudience, onUndone }: { slotLabel: string; gateAudience: string | null; onUndone: () => void }) =>
+    createElement("div", { "data-testid": "settings", onClick: onUndone }, `${slotLabel} settings ${gateAudience ?? "unlocked"}`),
 }));
 vi.mock("~/components/os-chrome", () => ({
   useOsChrome: () => ({ fieldLabel: "", pageTitle: "" }),
   modalCardClass: () => "",
 }));
 vi.mock("~/components/Modal", () => ({
+  ModalCancel: ({ onCancel, children = "Cancel" }: { onCancel: () => void; children?: React.ReactNode }) =>
+    createElement("button", { type: "button", onClick: onCancel }, children),
   Modal: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? children : null),
   ModalHeader: ({ title, subtitle }: { title: string; subtitle?: string }) =>
     createElement("div", null, createElement("h2", null, title), subtitle && createElement("p", null, subtitle)),
 }));
 vi.mock("~/components/shell/page-bar-slot", () => ({
-  PageBarPortal: ({ children }: { children: React.ReactNode }) => children,
-  PageBarMenuItems: () => null,
+  usePageBarSlot: () => null,
+  PageBarPortal: ({ children }: { children: React.ReactNode }) => createElement("div", { "data-testid": "page-bar" }, children),
+  PageBarMenuItems: ({ items }: { items: ({ key: string; label: string; onSelect?: () => void } | false | null)[] }) =>
+    items.map((i) => i && createElement("button", { key: i.key, type: "button", "data-menu-row": i.key, onClick: i.onSelect }, i.label)),
 }));
 vi.mock("~/projects/components/StaffingBoardPage", () => ({
   StaffingBoardPage: ({ label }: { label: string }) => createElement("div", { "data-testid": "board" }, `${label} board`),
@@ -33,12 +38,14 @@ vi.mock("~/projects/components/StaffingBoardPage", () => ({
 vi.mock("~/projects/components/AddResponseDialog", () => ({
   AddResponseDialog: () => createElement("div", null, "add-response-dialog"),
 }));
-vi.mock("../TermPicker", () => ({
-  TermPicker: ({ selected }: { selected: { code: string } | null }) =>
+vi.mock("../TermFormTermPicker", () => ({
+  TermFormTermPicker: ({ selected }: { selected: { code: string } | null }) =>
     createElement("button", { type: "button" }, selected ? `picker ${selected.code}` : "picker none"),
 }));
 
 import { TermFormPage, type TermFormPageData } from "../TermFormPage";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 let root: Root;
 let container: HTMLDivElement;
@@ -130,7 +137,7 @@ describe("a closed intent to work form", () => {
     expect(el.textContent).toContain("picker 27W");
     expect(el.textContent).toContain("Closed");
     expect(el.textContent).toContain("Winter intent form · Opened Nov 1, closed Nov 14");
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
+    expect(el.querySelectorAll("[data-slot='tabs'] a, [data-slot='settings'] a")).toHaveLength(3);
     expect(el.textContent).toMatch(/Responded\s*58/);
     expect(el.textContent).toMatch(/Missing\s*3/);
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Intent to work board");
@@ -149,11 +156,38 @@ describe("a closed intent to work form", () => {
     expect(button("Add response")).toBeUndefined();
   });
 
+  it("puts its buttons in the tab row, not the page bar", async () => {
+    const el = await mount(data());
+    const inRow = [...el.querySelectorAll("[data-slot='controls'] button")].map((b) => b.textContent);
+    expect(inRow).toEqual(["Reopen", "Add response"]);
+    expect(el.querySelector("[data-testid='page-bar']")).toBeNull();
+  });
+
   it("does not offer Reopen on a term a newer form replaced", async () => {
     const d = data();
     d.row.collecting = false;
     await mount(d);
     expect(button("Reopen")).toBeUndefined();
+  });
+});
+
+describe("a term with no form yet", () => {
+  const unopened = (over = {}) => {
+    const d = data({ board: null, ...over });
+    d.row.binding = null as never;
+    d.row.state = "not-open" as never;
+    return d;
+  };
+
+  it("opens it from the card that says it isn't open", async () => {
+    const el = await mount(unopened());
+    const card = [...el.querySelectorAll("section")].find((s) => s.textContent?.includes("isn't open for"))!;
+    expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toContain("Open for winter");
+  });
+
+  it("has no Open button for a member who can only view", async () => {
+    await mount(unopened({ canManage: false }));
+    expect(button("Open for winter")).toBeUndefined();
   });
 });
 
@@ -219,14 +253,40 @@ describe("level up", () => {
 });
 
 describe("settings", () => {
-  const gear = () => document.querySelector("button[aria-label='Intent to work settings']") as HTMLButtonElement | null;
+  const tabNames = (el: HTMLElement) => [...el.querySelectorAll("[data-slot='tabs'] a, [data-slot='settings'] a")].map((t) => t.getAttribute("aria-label") ?? t.textContent?.replace(/\d+$/, ""));
+  const settingsTab = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-slot='settings'] a[aria-label='Settings']")!;
+  const menuRow = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-menu-row='settings']");
 
-  it("puts a settings gear in the page row that opens the settings modal with the lock", async () => {
-    const d = data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Group" } } as never });
-    const el = await mount(d);
+  it("is the tab at the end of the row, in place of the responses, with the lock", async () => {
+    const el = await mount(data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Group" } } as never }));
+    expect(tabNames(el)).toEqual(["Responded", "Missing", "Settings"]);
     expect(el.querySelector('[data-testid="settings"]')).toBeNull();
-    await act(async () => gear()!.click());
+    await act(async () => settingsTab(el).click());
     expect(el.querySelector('[data-testid="settings"]')?.textContent).toBe("Intent to work settings Group");
+    expect(el.querySelector('[data-testid="board"]')).toBeNull();
+    expect(settingsTab(el).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("opens from the page menu and from a link", async () => {
+    const el = await mount(data());
+    await act(async () => menuRow(el)!.click());
+    expect(el.querySelector('[data-testid="settings"]')).not.toBeNull();
+    act(() => root.unmount());
+    container.remove();
+    const linked = await mount(data(), "/core/term-forms/intent-to-work?term=t27w&view=settings");
+    expect(linked.querySelector('[data-testid="settings"]')).not.toBeNull();
+  });
+
+  it("goes back to the responses once an opening is undone", async () => {
+    const el = await mount(data(), "/core/term-forms/intent-to-work?term=t27w&view=settings");
+    await act(async () => el.querySelector<HTMLElement>('[data-testid="settings"]')!.click());
+    expect(el.querySelector('[data-testid="board"]')).not.toBeNull();
+  });
+
+  it("can still add a response while settings are open", async () => {
+    const el = await mount(data(), "/core/term-forms/intent-to-work?term=t27w&view=settings");
+    await act(async () => [...el.querySelectorAll("button")].find((b) => b.textContent === "Add response")!.click());
+    expect(el.textContent).toContain("add-response-dialog");
   });
 
   it("shows who the form locks the app for next to the status", async () => {
@@ -234,18 +294,19 @@ describe("settings", () => {
     expect(el.textContent).toContain("Required for mentors");
   });
 
-  it("shows no lock pill when the app isn't locked, and no gear to members who can't manage", async () => {
-    const el = await mount(data({ canManage: false }));
+  it("shows no lock pill when the app isn't locked, and no settings to members who can't manage", async () => {
+    const el = await mount(data({ canManage: false }), "/core/term-forms/intent-to-work?term=t27w&view=settings");
     expect(el.textContent).not.toContain("Required for");
-    expect(gear()).toBeNull();
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
+    expect(menuRow(el)).toBeNull();
+    expect(tabNames(el)).toEqual(["Responded", "Missing"]);
+    expect(el.querySelector('[data-testid="settings"]')).toBeNull();
   });
 
   it("leaves out the Missing tab when nobody can be counted as missing", async () => {
     const d = data();
     d.row.counts = counts({ missing: null }) as typeof d.row.counts;
     const el = await mount(d);
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(1);
+    expect(tabNames(el)).toEqual(["Responded", "Settings"]);
   });
 });
 
@@ -255,7 +316,7 @@ describe("project bids", () => {
     d.row.slot = "project-bids";
     const el = await mount(d, "/core/term-forms/project-bids?term=t27w");
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Project bids board");
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
+    expect(el.querySelectorAll("[data-slot='tabs'] a, [data-slot='settings'] a")).toHaveLength(3);
   });
 
   const bidsData = (over: { hasIntent?: boolean; oddBidders?: unknown[]; otherBidForms?: unknown[] } = {}) => {
@@ -274,26 +335,23 @@ describe("project bids", () => {
     d.row.binding = binding({ published: true, closedAt: null, otherBidFormIds: [] }) as never;
     return d;
   };
-  const radio = (label: string) =>
-    [...document.querySelectorAll<HTMLElement>("[role='radio']")].find((r) => r.textContent?.startsWith(label))!;
-
   it("starts the missing list on people who said yes, with a count per intent group", async () => {
     const el = await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
     expect(el.textContent).toContain("Ada Yes");
     expect(el.textContent).toContain("Kim Yes");
     expect(el.textContent).not.toContain("Lin Unsure");
     expect(el.textContent).not.toContain("Ola Off");
-    expect(radio("Said yes").getAttribute("aria-checked")).toBe("true");
-    expect(radio("Said yes").textContent).toContain("2");
-    expect(radio("Unsure").textContent).toContain("1");
-    expect(radio("Everyone").textContent).toContain("4");
     expect(button("Remind 2 people")).toBeDefined();
+    expect(appliedFilters()).toEqual({ Intent: "Said yes" });
+    expect(el.textContent).toContain("2 of 4 people");
+    await openFilter("Intent");
+    expect(filterOptions()).toEqual(["Said yes2", "Unsure1", "No intent response0"]);
   });
 
-  it("shows each person's intent only under Everyone", async () => {
+  it("shows each person's intent only when the filter is off", async () => {
     const el = await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
     expect(el.textContent).not.toContain("Said no");
-    await act(async () => radio("Everyone").click());
+    await removeFilter("Intent");
     expect(el.textContent).toContain("Ola Off");
     expect(el.textContent).toContain("Said no");
     expect(button("Remind 4 people")).toBeDefined();
@@ -310,7 +368,7 @@ describe("project bids", () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true, sent: 1 }));
     vi.stubGlobal("fetch", fetchMock);
     await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
-    await act(async () => radio("Unsure").click());
+    await pickFilter("Intent", "Unsure");
     await act(async () => button("Remind 1 person")!.click());
     expect(document.body.textContent).toContain("Lin Unsure");
     await act(async () => button("Send reminder")!.click());
@@ -342,7 +400,7 @@ describe("project bids", () => {
     const d = bidsData({ hasIntent: false });
     const el = await mount(d, "/core/term-forms/project-bids?term=t27w&view=missing");
     expect(el.textContent).toContain("Ola Off");
-    expect(radio("Said yes")).toBeUndefined();
+    expect(document.querySelector("[data-slot=filter-bar]")).toBeNull();
   });
 });
 
@@ -368,7 +426,7 @@ describe("close", () => {
       expect.objectContaining({
         title: "Close Intent to work?",
         description: "3 members haven't responded. They can't fill it out once it's closed. Core can still add a response or reopen it.",
-        confirmLabel: "Close form",
+        confirmLabel: "Close",
       }),
     );
     const body = fetchMock.mock.calls[0][1].body as FormData;

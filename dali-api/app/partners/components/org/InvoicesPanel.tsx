@@ -1,29 +1,32 @@
+import { formatDateShort } from "~/lib/display";
 import { useEffect, useState } from "react";
-import { Form, useFetcher } from "react-router";
+import { useFetcher } from "react-router";
 import { Plus } from "lucide-react";
 import { Select } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
+import { buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useOsChrome } from "~/components/os-chrome";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { StatusMark } from "~/components/ui/Pill";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { formatUsd } from "~/lib/money";
 import type { PartnerInvoiceStatus } from "~/generated/prisma/enums";
-import { TextArea } from "~/components/ui/TextArea";
-import { TextInput } from "~/components/ui/TextInput";
+import { FormDialog } from "~/components/ui/FormDialog";
+import { FormField } from "~/components/ui/FormField";
 
 const STATUS_OPTIONS: { value: PartnerInvoiceStatus; label: string }[] = [
   { value: "Draft", label: "Draft" },
-  { value: "Issued", label: "Issued" },
+  { value: "Issued", label: "Unpaid" },
   { value: "Paid", label: "Paid" },
   { value: "Void", label: "Void" },
 ];
 
-const STATUS_DOT: Record<PartnerInvoiceStatus, string> = {
-  Draft: "bg-os-muted",
-  Issued: "bg-os-accent",
-  Paid: "bg-os-green",
-  Void: "bg-os-red",
+const INVOICE_MEANING: Record<PartnerInvoiceStatus, StatusMeaning> = {
+  Draft: "unset",
+  Issued: "waiting",
+  Paid: "done",
+  Void: "stopped",
 };
 
 export interface InvoiceRow {
@@ -40,7 +43,7 @@ export interface InvoiceRow {
 function dateStr(value: string | Date | null): string | null {
   if (!value) return null;
   const d = value instanceof Date ? value : new Date(value);
-  return isNaN(d.getTime()) ? null : d.toLocaleDateString();
+  return isNaN(d.getTime()) ? null : formatDateShort(d);
 }
 
 function InvoiceStatusSelect({
@@ -65,7 +68,7 @@ function InvoiceStatusSelect({
       onChange={(value) =>
         fetcher.submit({ intent: "invoice-status", invoiceId, status: value }, { method: "post" })
       }
-      buttonClassName="inline-flex items-center gap-1 text-xs text-foreground"
+      buttonClassName="inline-flex items-center gap-1 text-xs text-foreground" bare
     />
   );
 }
@@ -86,88 +89,56 @@ export function InvoicesPanel({
     <section className={os.sectionShell}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={os.sectionTitle}>Invoices</h2>
-        {canEdit && !adding && (
-          <button type="button" onClick={() => setAdding(true)} className={os.quietBtn}>
-            <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+        {canEdit && (
+          <button type="button" onClick={() => setAdding(true)} className={buttonClasses("secondary", "sm")}>
+            <Plus className="size-icon-sm" aria-hidden />
             Add invoice
           </button>
         )}
       </div>
 
-      <div className="rounded-os-card bg-os-card px-5">
-        {adding && canEdit && (
-          <Form
-            method="post"
-            onSubmit={() => setAdding(false)}
-            className={cn(os.formClass, "flex flex-col gap-3 border-b border-os-container py-4")}
-          >
-            <input type="hidden" name="intent" value="invoice-save" />
-            <div className="grid grid-cols-2 gap-3">
-              <label className={os.fieldLabel}>
-                <span>Amount *</span>
-                <TextInput
-                  type="number"
-                  name="amount"
-                  min="0"
-                  step="0.01"
-                  required
-                  placeholder="0.00"
-                />
-              </label>
-              <label className={os.fieldLabel}>
-                <span>Reference</span>
-                <TextInput name="reference" type="text" placeholder="INV-001" />
-              </label>
-              <label className={os.fieldLabel}>
-                <span>Issued</span>
-                <DateField mode="date" name="issuedAt" ariaLabel="Issued date" />
-              </label>
-              <label className={os.fieldLabel}>
-                <span>Due</span>
-                <DateField mode="date" name="dueAt" ariaLabel="Due date" />
-              </label>
-            </div>
+      {adding && canEdit && (
+        <FormDialog title="Add invoice" intent="invoice-save" submitLabel="Save invoice" onClose={() => setAdding(false)}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="Amount" name="amount" type="number" min="0" step="0.01" required placeholder="0.00" autoFocus />
+            <FormField label="Reference" optional name="reference" placeholder="INV-001" />
             <label className={os.fieldLabel}>
-              <span>Note</span>
-              <TextArea resize="none" name="note" rows={2} placeholder="Internal note…" />
+              <span>Issued</span>
+              <DateField mode="date" name="issuedAt" ariaLabel="Issued date" buttonClassName="w-full" />
             </label>
-            <div className="flex gap-2">
-              <Button type="submit" variant="primary" size="sm">
-                Save invoice
-              </Button>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-            </div>
-          </Form>
-        )}
+            <label className={os.fieldLabel}>
+              <span>Due</span>
+              <DateField mode="date" name="dueAt" ariaLabel="Due date" buttonClassName="w-full" />
+            </label>
+          </div>
+          <FormField label="Note" optional name="note" multiline rows={2} hint="Only Core sees this." />
+        </FormDialog>
+      )}
 
+      <div className="rounded-os-card bg-card px-5 border border-border">
         {invoices.length === 0 ? (
-          <p className="py-6 text-sm text-os-grey">No invoices yet.</p>
+          <p className="py-6 text-sm text-muted-foreground">No invoices yet.</p>
         ) : (
           <ul>
             {invoices.map((inv) => (
               <li
                 key={inv.id}
-                className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
               >
                 <span className="text-sm font-medium text-foreground">
                   {formatUsd(inv.amountCents / 100)}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-os-well py-0.5 pl-2.5 pr-1.5 text-xs text-foreground">
-                  <span
-                    className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[inv.status])}
-                    aria-hidden
-                  />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-os-tag py-0.5 pl-2.5 pr-1.5 text-xs text-foreground">
+                  <StatusMark meaning={INVOICE_MEANING[inv.status]} />
                   {canEdit ? (
                     <InvoiceStatusSelect invoiceId={inv.id} status={inv.status} />
                   ) : (
-                    <span className="pr-1">{inv.status}</span>
+                    <span className="pr-1">{STATUS_OPTIONS.find((o) => o.value === inv.status)?.label}</span>
                   )}
                 </span>
-                {inv.reference && <span className="text-xs text-os-grey">{inv.reference}</span>}
-                {inv.note && <span className="text-xs italic text-os-grey">{inv.note}</span>}
-                <span className="ml-auto text-xs text-os-grey">
+                {inv.reference && <span className="text-xs text-muted-foreground">{inv.reference}</span>}
+                {inv.note && <span className="text-xs italic text-muted-foreground">{inv.note}</span>}
+                <span className="ml-auto text-xs text-muted-foreground">
                   {inv.dueAt
                     ? `Due ${dateStr(inv.dueAt)}`
                     : inv.issuedAt

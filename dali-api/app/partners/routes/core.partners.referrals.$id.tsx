@@ -1,14 +1,19 @@
 // Core-only detail for one PartnerReferral: the referrer's fields, Core notes,
 // the reached-out toggle and the link to the resulting application.
 
-import { Form, Link, redirect, useFetcher, useLoaderData } from "react-router";
+import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
+import { PageTitle } from "~/components/PageTitle";
+import { Pill } from "~/components/ui/Pill";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { useToast } from "~/components/ui/toast";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { Form, redirect, useFetcher, useLoaderData } from "react-router";
 import {
-  ArrowLeft,
-  Check,
   Handshake,
   Mail,
   Rocket,
   Snowflake,
+  Undo2,
   UserCircle2,
 } from "lucide-react";
 import type { Route } from "./+types/core.partners.referrals.$id";
@@ -17,6 +22,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import {
   getReferralForCore,
+  restoreReferralReachedOut,
   setReferralReachedOut,
   updateReferralCoreNotes,
 } from "~/partners/lib/referrals.server";
@@ -24,7 +30,7 @@ import {
   linkReferralToApplication,
   listApplicationOptions,
 } from "~/partners/lib/referral-status.server";
-import { REFERRAL_STATUS_LABEL } from "~/partners/lib/referral-status";
+import { REFERRAL_STATUS_LABEL, REFERRAL_STATUS_MEANING } from "~/partners/lib/referral-status";
 import { Combobox } from "~/components/ui/floating";
 import {
   REFERRAL_TIER_BLURB,
@@ -33,7 +39,7 @@ import {
 } from "~/partners/lib/referral-quiz";
 import { coreHandle } from "~/core/coreNav";
 import { relativeTime } from "~/lib/relative-time";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/cn";
 import { TextArea } from "~/components/ui/TextArea";
 
@@ -46,8 +52,8 @@ export const meta: Route.MetaFunction = ({ data }) => [
   },
 ];
 
-export const handle = coreHandle(
-  "partners",
+export const handle = partnerRecordHandle(
+  "/core/partners/referrals",
   (data) =>
     (data as { referral?: { partnerName?: string } } | undefined)?.referral
       ?.partnerName,
@@ -94,6 +100,21 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { ok: true };
   }
 
+  if (intent === "restore-reached-out") {
+    const reachedOutAt = new Date(String(form.get("reachedOutAt") ?? ""));
+    if (Number.isNaN(reachedOutAt.getTime()) || reachedOutAt.getTime() > Date.now()) {
+      return Response.json({ error: "That date isn't valid." }, { status: 400 });
+    }
+    const result = await restoreReferralReachedOut({
+      id: params.id,
+      reachedOutAt,
+      reachedOutByUserId: String(form.get("reachedOutByUserId") ?? "") || null,
+      actorUserId: auth.user.sub,
+    });
+    if (!result.ok) return Response.json({ error: result.error }, { status: 409 });
+    return { ok: true };
+  }
+
   if (intent === "link-application") {
     const raw = String(form.get("partnerApplicationId") ?? "").trim();
     const result = await linkReferralToApplication(
@@ -122,91 +143,85 @@ export default function ReferralDetail() {
   const Icon = TIER_ICON[referral.tier];
   const [notes, setNotes] = useState(referral.coreNotes ?? "");
 
+  const toast = useToast();
+  const mark = useFetcher<{ ok?: boolean; error?: string }>();
+  const marking = mark.state !== "idle";
   const reached = !!referral.reachedOutAt;
+  // Undo can be clicked after leaving this page, so posts name the referral's own URL.
+  const post = (fields: Record<string, string>) =>
+    void mark.submit(fields, { method: "post", action: `/core/partners/referrals/${referral.id}` });
+  const cleared = useRef<Record<string, string> | null>(null);
+  const handled = useRef<unknown>(null);
+
+  useEffect(() => {
+    if (mark.state !== "idle" || !mark.data || handled.current === mark.data) return;
+    handled.current = mark.data;
+    const before = cleared.current;
+    cleared.current = null;
+    if (!mark.data.ok) {
+      toast.error(mark.data.error ?? "The referral couldn't be changed. Try again.");
+    } else if (before) {
+      toast.success("Marked as not reached out", {
+        actions: [{ label: "Undo", onClick: () => post({ intent: "restore-reached-out", ...before }) }],
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mark.state, mark.data]);
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-8">
-      <div>
-        <Link
-          to="/core/partners/referrals"
-          className="inline-flex items-center gap-1 text-xs text-os-grey hover:text-foreground"
-        >
-          <ArrowLeft className="h-3 w-3" /> All referrals
-        </Link>
-      </div>
-
-      <header className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-os-container text-foreground">
-          <Icon className="h-6 w-6" />
+    <div className="flex max-w-reading flex-col gap-6">
+      <PageBarMenuItems
+        items={[
+          reached && {
+            group: "end",
+            key: "not-reached-out",
+            label: "Mark as not reached out",
+            icon: Undo2,
+            safety: "undo",
+            onSelect: () => {
+              cleared.current = {
+                reachedOutAt: referral.reachedOutAt ?? "",
+                reachedOutByUserId: referral.reachedOutBy?.id ?? "",
+              };
+              post({ intent: "toggle-reached-out", reached: "0" });
+            },
+          },
+        ]}
+      />
+      <header className="flex items-start gap-4 max-md:flex-wrap">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
+          <Icon className="size-icon-xl" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold text-foreground">
+            <PageTitle>
               {referral.partnerName}
-            </h1>
-            <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
-              {REFERRAL_TIER_LABEL[referral.tier]} · $
-              {REFERRAL_TIER_PAYOUT_USD[referral.tier]}
-            </span>
+            </PageTitle>
+            <Pill dot={REFERRAL_STATUS_MEANING[referral.status]}>{REFERRAL_STATUS_LABEL[referral.status]}</Pill>
+            <Pill>
+              {REFERRAL_TIER_LABEL[referral.tier]} · ${REFERRAL_TIER_PAYOUT_USD[referral.tier]}
+            </Pill>
           </div>
           <p className="text-sm text-muted-foreground">
             {REFERRAL_TIER_BLURB[referral.tier]}
           </p>
           <p className="text-xs text-muted-foreground">
             Received {relativeTime(referral.createdAt)}
+            {referral.reachedOutAt && ` · Reached out ${relativeTime(referral.reachedOutAt)}`}
+            {referral.reachedOutAt &&
+              referral.reachedOutBy &&
+              ` by ${referral.reachedOutBy.firstName} ${referral.reachedOutBy.lastName}`}
           </p>
         </div>
+        {!reached && (
+          <Button className="max-md:w-full" pending={marking} onClick={() => post({ intent: "toggle-reached-out", reached: "1" })}>
+            Mark as reached out
+          </Button>
+        )}
       </header>
 
-      <section className="rounded-os-card bg-os-card">
-        <div className="flex items-center justify-between border-b border-os-container px-5 py-3">
-          <span className="text-sm font-medium text-foreground">Status</span>
-          <fetcher.Form method="post">
-            <input type="hidden" name="intent" value="toggle-reached-out" />
-            <input type="hidden" name="reached" value={reached ? "0" : "1"} />
-            <button
-              type="submit"
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition",
-                reached
-                  ? "bg-os-container text-foreground hover:bg-os-container/70"
-                  : "bg-foreground text-background hover:opacity-90",
-              )}
-            >
-              {reached ? (
-                <>
-                  <Check className="h-3 w-3" /> Reached out — undo
-                </>
-              ) : (
-                "Mark as reached out"
-              )}
-            </button>
-          </fetcher.Form>
-        </div>
-        {reached && (
-          <div className="px-5 py-3 text-xs text-muted-foreground">
-            Marked {relativeTime(referral.reachedOutAt!)}
-            {referral.reachedOutBy && (
-              <>
-                {" "}
-                by {referral.reachedOutBy.firstName}{" "}
-                {referral.reachedOutBy.lastName}
-              </>
-            )}
-            .
-          </div>
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2 rounded-os-card bg-os-card px-5 py-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-foreground">
-            Partner application
-          </span>
-          <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
-            {REFERRAL_STATUS_LABEL[referral.status]}
-          </span>
-        </div>
+      <section className="flex flex-col gap-2 rounded-os-card bg-card px-5 py-4 border border-border">
+        <span className="text-sm font-medium text-foreground">Partner application</span>
         <Combobox
           value={referral.partnerApplicationId ?? ""}
           ariaLabel="Partner application"
@@ -233,12 +248,12 @@ export default function ReferralDetail() {
         </p>
       </section>
 
-      <section className="rounded-os-card bg-os-card">
+      <section className="rounded-os-card bg-card border border-border">
         <FieldRow label="Partner name" value={referral.partnerName} />
         <FieldRow
           label="Partner email"
           value={referral.partnerEmail}
-          icon={<Mail className="h-3.5 w-3.5" />}
+          icon={<Mail className="size-icon-sm" />}
           mono
         />
         <FieldRow label="Organization" value={referral.partnerOrgName} />
@@ -249,9 +264,9 @@ export default function ReferralDetail() {
         )}
       </section>
 
-      <section className="rounded-os-card bg-os-card px-5 py-4">
+      <section className="rounded-os-card bg-card px-5 py-4 border border-border">
         <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
-          <UserCircle2 className="h-4 w-4" />
+          <UserCircle2 className="size-icon" />
           Referred by
         </div>
         <div className="text-sm text-foreground">
@@ -264,7 +279,7 @@ export default function ReferralDetail() {
         )}
       </section>
 
-      <section className="rounded-os-card bg-os-card px-5 py-4">
+      <section className="rounded-os-card bg-card px-5 py-4 border border-border">
         <Form method="post" className="flex flex-col gap-3">
           <input type="hidden" name="intent" value="save-notes" />
           <label className="flex flex-col gap-1.5">
@@ -276,13 +291,13 @@ export default function ReferralDetail() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={5}
-              placeholder="Internal notes — what Core has done, what to do next."
+              placeholder="Internal notes: what Core has done, what to do next."
             />
           </label>
           <div className="flex items-center justify-end">
             <button
               type="submit"
-              className="rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background hover:opacity-90"
+              className={buttonClasses("secondary")}
             >
               Save notes
             </button>
@@ -307,8 +322,8 @@ function FieldRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1 border-b border-os-container px-5 py-3 last:border-0">
-      <span className="flex items-center gap-1.5 text-xs text-os-grey">
+    <div className="flex flex-col gap-1 border-b border-border px-5 py-3 last:border-0">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {icon}
         {label}
       </span>

@@ -1,5 +1,5 @@
 import type { Question } from "~/types";
-import { parseFileAnswer } from "~/forms/lib/form-answers";
+import { fileAnswerName, parseFileAnswer } from "~/forms/lib/form-answers";
 import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import { getDownloadUrl } from "~/lib/s3.server";
 
@@ -48,5 +48,14 @@ export async function presignAnswerRows(rows: FormAnswerRow[]): Promise<FormAnsw
       );
       return { ...row, files };
     }),
+  );
+}
+
+/** For blind review, whose file answers are already addresses on our own site. */
+export function ownAddressRows(rows: FormAnswerRow[]): FormAnswerRow[] {
+  return rows.map((row) =>
+    row.files
+      ? { ...row, files: row.files.map((f) => ({ ...f, name: fileAnswerName(f.key.split("?")[0]), href: f.key })) }
+      : row,
   );
 }

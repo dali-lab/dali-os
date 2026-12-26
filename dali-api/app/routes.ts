@@ -8,6 +8,7 @@ export default [
     route("profile", "routes/profile.tsx"),
     route("onboarding", "routes/onboarding.tsx"),
     route("calendar", "calendar/routes/calendar.tsx"),
+    route("calendar/rooms", "rooms/routes/rooms.tsx"),
     route("calendar/booking-links", "booking/routes/calendar.booking-links.tsx"),
     route("calendar/booking-links/new", "booking/routes/calendar.booking-links.new.tsx"),
     route("calendar/booking-links/:id", "booking/routes/calendar.booking-links.$id.tsx"),
@@ -20,7 +21,7 @@ export default [
     // Organizer/Core scan station: scan members' wallet passes to mark them
     // present (the inverse of self-check-in).
     route("calendar/scan/:meetingId", "calendar/routes/calendar.scan.$meetingId.tsx"),
-    // My Tasks surface: Open tasks + browsable notification history.
+    // My tasks surface: Open tasks + browsable notification history.
     route("notifications", "routes/notifications.tsx"),
     // Lab-wide attendance: every meeting/event the viewer is invited to, with its
     // roster. Lives under General; replaced the retired Core-only overview.
@@ -118,7 +119,6 @@ export default [
     route("core/access", "core/routes/core.access.tsx"),
     route("core/drive-folders", "core/routes/core.drive-folders.tsx"),
     route("core/slack", "core/routes/core.slack.tsx"),
-    route("rooms", "rooms/routes/rooms.tsx"),
     route("core/communications", "core/routes/core.communications.tsx", [
       index("core/routes/core.communications._index.tsx"),
       route("announcements", "core/routes/core.communications.announcements.tsx"),
@@ -138,11 +138,11 @@ export default [
       route("core/partners/directory", "partners/routes/core.partners.directory.tsx"),
       route("core/partners/referrals", "partners/routes/core.partners.referrals.tsx"),
       route("core/partners/reports", "partners/routes/core.partners.reports.tsx"),
+      route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     ]),
     route("core/alumni", "alumni/routes/core.alumni.tsx"),
     route("core/expenses", "expenses/routes/core.expenses.tsx"),
     route("core/partners/referrals/:id", "partners/routes/core.partners.referrals.$id.tsx"),
-    route("core/partners/settings", "partners/routes/core.partners.settings.tsx"),
     // Literal segments above the param routes (repo route-ordering convention).
     route("core/partners/applications/:id", "partners/routes/core.partners.applications.$id.tsx"),
     route("core/partners/orgs/:orgId", "partners/routes/core.partners.orgs.$orgId.tsx"),
@@ -163,12 +163,9 @@ export default [
     ),
 
     // Stories: a curated front page of member blog posts (Community).
-    route("stories", "routes/stories.tsx", [
-      index("routes/stories._index.tsx"),
-      route(":postId", "routes/stories.$postId.tsx"),
-    ]),
-    // The writing page sits outside the Stories layout: no masthead, just the
-    // post and its settings.
+    // One story, read or written, sits outside the Stories layout: no masthead.
+    route("stories", "routes/stories.tsx", [index("routes/stories._index.tsx")]),
+    route("stories/:postId", "routes/stories.$postId.tsx"),
     route("stories/write/:postId", "routes/stories.write.$postId.tsx"),
     route("api/blog-posts", "routes/api.blog-posts.ts"),
     // Resources: a card per domain, each a blank page its leads lay out
@@ -358,6 +355,7 @@ export default [
     route("portal/education/:offeringId/assignments/:assignmentId", "routes/portal.education.$offeringId.assignments.$assignmentId.tsx"),
     route("portal/education/:offeringId/journey", "routes/portal.education.$offeringId.journey.tsx"),
     route("portal/education/:offeringId/journey/:moduleId", "routes/portal.education.$offeringId.journey.$moduleId.tsx"),
+    route("portal/*", "routes/portal.$.tsx", { id: "portal-not-found" }),
   ]),
 
   // Partner portal (external partner shell). Singular /partner =
@@ -377,6 +375,7 @@ export default [
     route("partner/projects/:id", "partners/routes/partner.projects.$id.tsx"),
     route("partner/projects/:id/pages/:pageId", "partners/routes/partner.projects.$id.pages.$pageId.tsx"),
     route("partner/survey/:projectPartnerId", "partners/routes/partner.survey.$projectPartnerId.tsx"),
+    route("partner/*", "routes/portal.$.tsx", { id: "partner-not-found" }),
   ]),
 
   // Partner auth (no layout).
@@ -959,6 +958,10 @@ export default [
   route("api/hiring/my-interview/cancel", "hiring/routes/api.my-interview.cancel.ts"),
   route("api/hiring/my-interview/reschedule", "hiring/routes/api.my-interview.reschedule.ts"),
 
+  route(
+    "api/hiring/applications/:id/answer/:source/:questionKey/:index/:name",
+    "hiring/routes/api.applications.$id.answer.$source.$questionKey.$index.$name.ts",
+  ),
   route("api/hiring/applications/:id/email-thread/:indexId", "hiring/routes/api.applications.$id.email-thread.$indexId.ts"),
 
   route("api/hiring/domain-applications/:id/decisions", "hiring/routes/api.domain-applications.$id.decisions.ts"),

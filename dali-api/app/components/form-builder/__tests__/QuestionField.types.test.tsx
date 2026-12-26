@@ -222,7 +222,7 @@ describe("number question limits", () => {
   ])("shows %j before anything is typed", (data, text) => {
     mount(q("number", data));
     expect(hint()!.textContent).toBe(text);
-    expect(hint()!.className).not.toContain("text-os-red");
+    expect(hint()!.className).not.toContain("text-destructive");
     expect(textInput()!.getAttribute("aria-describedby")).toBe(hint()!.id);
   });
 
@@ -243,13 +243,13 @@ describe("number question limits", () => {
   ])("typing %j marks out of range: %s", (text, invalid) => {
     mount(q("number", { min: 0, max: 20 }));
     type(textInput()!, text);
-    expect(hint()!.className.includes("text-os-red")).toBe(invalid);
+    expect(hint()!.className.includes("text-destructive")).toBe(invalid);
     expect(textInput()!.getAttribute("aria-invalid")).toBe(invalid ? "true" : null);
   });
 
   it("leaves an empty answer unmarked when the minimum is above 0", () => {
     mount(q("number", { min: 5 }));
-    expect(hint()!.className).not.toContain("text-os-red");
+    expect(hint()!.className).not.toContain("text-destructive");
   });
 });
 

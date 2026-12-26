@@ -36,6 +36,7 @@ import {
   Loader2,
   Link as LinkIcon,
   AppWindow,
+  SquareArrowOutUpRight,
   Download,
   Sparkles,
   Library,
@@ -49,13 +50,16 @@ import { createSearchCache, sameItems, type SearchCache } from "~/lib/search-cac
 import { highlightParts, shortAge } from "~/lib/search-display";
 import { looksLikeQuestion } from "~/ask/thread";
 import { setFocusPreference } from "~/lib/focus-mode";
-import { COPY_PAGE_LINK_EVENT } from "~/drive/lib/page-link";
+import { renameItem } from "~/components/shell/PageBarTitleCrumb";
+import { usePageBarTitle, usePageMenu } from "~/components/shell/page-bar-slot";
+import { pageCommands, type PageMenuItems } from "~/components/shell/page-menu";
+import { COPY_LINK_SHORTCUT } from "~/lib/shortcuts";
 import type { SearchResult, SearchResultType } from "~/lib/search";
 import { iconForCategory } from "~/lib/file-icon";
 import { ADMIN_SECTIONS } from "~/admin/adminNav";
 import { CORE_CLUSTERS } from "~/core/coreNav";
 import type { NavCluster } from "~/lib/cluster-nav";
-import { HOME_NAV_ITEM, pinnedNavItems, ROOM_BOOKING_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
+import { HOME_NAV_ITEM, pinnedNavItems, ROOMS_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
 import type { PortalNavItem } from "~/lib/portal-nav";
 import type { FeatureFlagMap } from "~/lib/feature-flags";
 import { TextInput } from "~/components/ui/TextInput";
@@ -77,6 +81,8 @@ interface CommandPaletteProps {
    *  describes surfaces a student can't reach, so none of it is offered. */
   portalNav?: PortalNavItem[];
   searchEndpoint?: string;
+  /** Adds Copy link to "On this page". */
+  onCopyLink?: () => void;
   /** Set only in a desktop browser with the app available; adds the open and download commands. */
   onOpenInDesktop?: () => void;
   /** Open a result. `toSide` = ⌘/Ctrl+Enter (side panel, background desktop tab, or a new browser tab). */
@@ -105,6 +111,7 @@ interface PaletteItem {
   /** Custom emoji for entity results (project + page/document icons); shown
    *  instead of the type glyph when set. */
   iconEmoji?: string | null;
+  destructive?: boolean;
   action: PaletteAction;
 }
 
@@ -196,7 +203,7 @@ function searchCacheFor(endpoint: string): SearchCache<SearchResult> {
 
 export const paletteSearchCache = searchCacheFor("/api/search");
 
-export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, searchEndpoint = "/api/search", onOpen, onOpenInDesktop, onAsk }: CommandPaletteProps) {
+export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, searchEndpoint = "/api/search", onOpen, onCopyLink, onOpenInDesktop, onAsk }: CommandPaletteProps) {
   const searchCache = searchCacheFor(searchEndpoint);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -263,6 +270,30 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     [],
   );
 
+  const pageMenu = usePageMenu();
+  const pageTitle = usePageBarTitle();
+  const onThisPage = useMemo((): PaletteItem[] => {
+    const shellItems: PageMenuItems = [
+      renameItem(pageTitle),
+      onCopyLink && { group: "link", key: "copy-link", label: "Copy link", icon: LinkIcon, keywords: ["copy link to this page", "url", "share"], shortcut: COPY_LINK_SHORTCUT, onSelect: onCopyLink },
+      onOpenInDesktop && { group: "link", key: "open-in-app", label: "Open in desktop app", icon: AppWindow, onSelect: onOpenInDesktop },
+    ];
+    const q = query.trim().toLowerCase();
+    return pageCommands([...shellItems, ...pageMenu.items])
+      .filter((c) => q !== "" || !c.nested)
+      .map((c): PaletteItem => ({
+        id: `page-${c.key}`,
+        title: c.label,
+        keywords: c.keywords,
+        subtitle: c.shortcut,
+        icon: c.icon ?? SquareArrowOutUpRight,
+        destructive: c.destructive,
+        // After the palette has closed, so a dialog the row opens keeps its focus.
+        action: "to" in c ? { kind: "navigate", url: c.to, label: c.label } : { kind: "run", run: () => window.setTimeout(c.onSelect, 0) },
+      }))
+      .filter((item) => paletteMatches(item, q));
+  }, [pageMenu.items, pageTitle, onCopyLink, onOpenInDesktop, query]);
+
   // Static "Go to" + "Commands" entries, built from role flags (no round-trip)
   // and filtered client-side by the current query.
   const staticSections = useMemo(() => {
@@ -292,13 +323,13 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     const home = HOME_NAV_ITEM;
     const nav: PaletteItem[] = [
       navItem(home.label, home.href, home.icon),
-      navItem("My Tasks", "/notifications", ListTodo),
+      navItem("My tasks", "/notifications", ListTodo),
       ...(roles.hasAlumniView
         ? []
         : [navItem("Calendar", "/calendar", Calendar), navItem("Email", "/email", Mail)]),
       // The pinned tail (Drive) sits outside every area, so it reaches the
       // palette from the same registry the sidebar rail reads.
-      ...[...pinnedNavItems(roles), ROOM_BOOKING_NAV_ITEM].map((i) => navItem(i.label, i.href, i.icon)),
+      ...[...pinnedNavItems(roles), ROOMS_NAV_ITEM].map((i) => navItem(i.label, i.href, i.icon)),
       ...visibleAreas(roles, flags).flatMap((area) => {
         const hub = navItem(area.label, area.hubPath, area.icon);
         if (area.key === "admin") return [hub];
@@ -361,22 +392,8 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
             } satisfies PaletteItem,
           ]
         : []),
-      {
-        id: "copy-page-link",
-        title: "Copy link to this page",
-        subtitle: "Command",
-        icon: LinkIcon,
-        action: { kind: "run", run: () => window.dispatchEvent(new CustomEvent(COPY_PAGE_LINK_EVENT)) },
-      },
       ...(onOpenInDesktop
         ? [
-            {
-              id: "cmd-open-desktop",
-              title: "Open this page in the desktop app",
-              subtitle: "Command",
-              icon: AppWindow,
-              action: { kind: "run", run: onOpenInDesktop },
-            } satisfies PaletteItem,
             {
               id: "cmd-download-desktop",
               title: "Download the desktop app",
@@ -433,11 +450,15 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
 
   const sections = useMemo(() => {
     const out: { key: string; label: string; items: PaletteItem[] }[] = [];
+    const here = { key: "page", label: "On this page", items: onThisPage };
+    const searching = query.trim() !== "";
+    if (here.items.length && !searching) out.push(here);
     if (staticSections.nav.length) out.push({ key: "nav", label: "Go to", items: staticSections.nav });
     if (staticSections.core.length)
       out.push({ key: "core", label: "Core", items: staticSections.core });
     if (staticSections.admin.length)
       out.push({ key: "admin", label: "Admin", items: staticSections.admin });
+    if (here.items.length && searching) out.push(here);
     if (staticSections.commands.length)
       out.push({ key: "cmd", label: "Commands", items: staticSections.commands });
     for (const section of effectiveSectionOrder) {
@@ -465,7 +486,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       else out.push(ask);
     }
     return out;
-  }, [staticSections, results, effectiveMeta, effectiveSectionOrder, query, onAsk]);
+  }, [onThisPage, staticSections, results, effectiveMeta, effectiveSectionOrder, query, onAsk]);
 
   const flatItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
 
@@ -510,17 +531,18 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     <Modal
       open={open}
       onClose={onClose}
+      isDirty={false}
       labelledBy="command-palette-title"
       initialFocusRef={inputRef}
       className={`fixed inset-0 ${Z.modal} flex items-start justify-center bg-os-overlay pb-4 pt-[12vh] max-md:pt-[12dvh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto`}
-      containerClassName="rounded-os-card border border-os-container bg-os-card shadow-[0_24px_64px_var(--color-os-shadow)] max-w-xl w-full overflow-hidden"
+      containerClassName="rounded-os-card border border-border bg-popover shadow-[0_24px_64px_var(--color-os-shadow)] max-w-xl w-full overflow-hidden"
     >
       <h2 id="command-palette-title" className="sr-only">
         Search and commands
       </h2>
 
       <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5 text-sm text-foreground">
-        <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
+        <Search className="size-icon text-muted-foreground shrink-0" aria-hidden />
         <TextInput
           ref={inputRef}
           variant="bare"
@@ -544,7 +566,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
               aria-live="polite"
             >
               <Loader2
-                className="h-5 w-5 animate-spin motion-reduce:animate-none text-os-accent"
+               className="size-icon-lg animate-spin motion-reduce:animate-none text-os-accent-ink"
                 aria-hidden
               />
               Searching…
@@ -558,7 +580,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
           <>
             {sections.map((section) => (
             <div key={section.key} className="mb-1 last:mb-0">
-              <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="px-4 pt-2 pb-1 text-xs font-semibold text-muted-foreground">
                 {section.label}
               </p>
               {section.items.map((item) => {
@@ -577,7 +599,8 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                     onMouseMove={() => setSelectedIndex(idx)}
                     onClick={(e) => select(item, e.metaKey || e.ctrlKey)}
                     className={`block w-full px-4 py-2 text-left text-sm transition-colors ${
-                      active ? "bg-os-accent/15 text-foreground" : "text-foreground/80 hover:bg-muted/50"
+                      active ? "bg-os-accent-ink/15" : "hover:bg-muted/50"
+                    } ${item.destructive ? "text-destructive" : active ? "text-foreground" : "text-foreground/80"
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -592,7 +615,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                       </span>
                     ) : (
                       <Icon
-                        className={`w-4 h-4 shrink-0 ${active ? "text-os-accent" : "text-muted-foreground"}`}
+                        className={`size-icon shrink-0 ${active ? "text-os-accent-ink" : "text-muted-foreground"}`}
                         aria-hidden
                       />
                     )}
@@ -604,11 +627,11 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                         {item.context ?? item.subtitle}
                       </span>
                     )}
-                    <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
+                    <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                       {shortAge(item.changedAt)}
                     </span>
                     <CornerDownLeft
-                      className={`w-3.5 h-3.5 shrink-0 text-muted-foreground ${active ? "" : "invisible"}`}
+                      className={`size-icon-sm shrink-0 text-muted-foreground ${active ? "" : "invisible"}`}
                       aria-hidden
                     />
                     </span>
@@ -629,7 +652,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                 aria-live="polite"
               >
                 <Loader2
-                  className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                 className="size-icon animate-spin motion-reduce:animate-none"
                   aria-hidden
                 />
                 Searching…

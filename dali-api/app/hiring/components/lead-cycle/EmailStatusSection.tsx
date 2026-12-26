@@ -9,6 +9,7 @@ import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { X } from "lucide-react";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
+import { IconButton } from "~/components/ui/IconButton";
 
 type PreviewCriterion = { key: string; label: string; maxScore?: number; description?: string };
 
@@ -19,24 +20,22 @@ export function RubricPreviewModal({ rv, onClose }: {
   const headingId = `rubric-preview-heading-${rv.id}`;
   const criteria = (Array.isArray(rv.criteria) ? rv.criteria : []) as PreviewCriterion[];
   return (
-    <Modal open onClose={onClose} labelledBy={headingId} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy={headingId} containerClassName={modalCardClass("medium")}>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 id={headingId} className="text-lg font-bold text-foreground">
-            {rv.rubric?.name ?? 'Rubric'} — v{rv.versionNumber}
+            {rv.rubric?.name ?? 'Rubric'}, version {rv.versionNumber}
           </h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="text-muted-foreground hover:text-foreground">
-            <X className="w-4 h-4" />
-          </button>
+          <IconButton label="Close" icon={X} onClick={onClose} />
         </div>
         {criteria.length === 0 ? (
-          <p className="text-sm text-muted-foreground/70 italic">No criteria in this version.</p>
+          <p className="text-sm text-muted-foreground">No criteria in this version.</p>
         ) : (
           <div className="space-y-3">
             {criteria.map((c) => (
               <div key={c.key} className="border border-border rounded-lg p-3">
                 <div className="flex items-center justify-between mb-1">
-                  <h4 className="text-sm font-semibold text-foreground">{c.label}</h4>
+                  <h3 className="text-sm font-semibold text-foreground">{c.label}</h3>
                   <span className="text-xs text-muted-foreground">Max: {c.maxScore}</span>
                 </div>
                 {c.description && (

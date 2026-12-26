@@ -154,7 +154,7 @@ describe("pageBarCrumbs for alumni", () => {
     expect(crumbsAt(`/coffee-chats/${ID}`, leaf(`/coffee-chats/${ID}`, "Coffee chat with Ada"), "", ALUM)).toEqual([
       "Lab → /currently",
       "Map → /community",
-      "Coffee Chats",
+      "Coffee chats",
       "Coffee chat with Ada",
     ]);
     expect(crumbsAt(`/stories/write/${ID}`, [], "Draft", ALUM)).toEqual([
@@ -211,7 +211,7 @@ describe("pageBarCrumbs under Paperwork", () => {
 describe("fallbackPageLabel", () => {
   it("names the destinations and home", () => {
     expect(fallbackPageLabel("/calendar?view=week")).toBe("Calendar");
-    expect(fallbackPageLabel("/rooms")).toBe("Calendar");
+    expect(fallbackPageLabel("/calendar/rooms")).toBe("Calendar");
     expect(fallbackPageLabel("/")).toBe("Home");
   });
 

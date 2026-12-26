@@ -19,7 +19,7 @@ vi.mock("~/lib/submission-check", () => ({
   checkFigmaUrl: vi.fn(),
   checkDriveUrl: vi.fn(),
 }));
-vi.mock("~/hiring/lib/application-status.server", () => ({ submitApplication: vi.fn() }));
+vi.mock("~/hiring/lib/application-status.server", () => ({ reopenApplication: vi.fn(), submitApplication: vi.fn() }));
 vi.mock("~/hiring/lib/domain-application-write.server", () => ({ updateDomainApplications: vi.fn() }));
 vi.mock("~/hiring/lib/latest-form-version.server", () => ({ syncApplicationToLatestForms: vi.fn() }));
 
@@ -28,7 +28,7 @@ import { requireAuth } from "~/lib/auth";
 import { getActiveCycleById, getOpenCycles } from "~/hiring/lib/cycles";
 import { applicationLock, closedDomainIdsForCycle } from "~/hiring/lib/application-lock.server";
 import { checkGitHubUrl } from "~/lib/submission-check";
-import { submitApplication } from "~/hiring/lib/application-status.server";
+import { reopenApplication, submitApplication } from "~/hiring/lib/application-status.server";
 import { syncApplicationToLatestForms } from "~/hiring/lib/latest-form-version.server";
 import { runPortalApplyAction, WITHDRAWN_MESSAGE } from "../portal-apply-actions.server";
 import { loadPortalApply } from "../portal-apply.server";
@@ -166,6 +166,93 @@ describe("submit", () => {
     expect(stamps).toEqual([{ where: { id: { in: ["da-2"] } }, data: { submittedAt: expect.any(Date) } }]);
   });
 
+  describe("one domain at a time", () => {
+    const required = (key: string) => ({ questions: [{ key, type: "text", required: true, data: { label: key } }] });
+    beforeEach(() => {
+      db.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "dom-1" }, { domainId: "dom-2" }]);
+      db.domainApplication.findMany.mockResolvedValue([
+        da(),
+        da({ id: "da-2", domainId: "dom-2", challengeFormVersion: required("folio") }),
+      ]);
+    });
+    const both = { selectedDomainIds: JSON.stringify(["dom-1", "dom-2"]) };
+
+    it("stamps only the domain sent and leaves the unfinished one a draft", async () => {
+      const res = (await runPortalApplyAction(
+        submitPost({ ...both, submitDomainIds: JSON.stringify(["dom-1"]) }),
+      )) as Response;
+      expect(res.status).toBe(302);
+      expect(res.headers.get("Location")).toContain("submitted=1");
+      const stamps = db.domainApplication.updateMany.mock.calls
+        .map((c: any[]) => c[0])
+        .filter((arg: any) => arg.data.submittedAt);
+      expect(stamps).toEqual([{ where: { id: { in: ["da-1"] } }, data: { submittedAt: expect.any(Date) } }]);
+      expect(vi.mocked(submitApplication).mock.calls[0][0]).toMatchObject({ domainIds: ["dom-1"] });
+    });
+
+    it("refuses the unfinished domain itself, asked for or by default", async () => {
+      for (const extra of [{ submitDomainIds: JSON.stringify(["dom-2"]) }, {}] as Record<string, string>[]) {
+        const res = (await runPortalApplyAction(submitPost({ ...both, ...extra }))) as any;
+        expect(res instanceof Response && res.status === 302).toBe(false);
+      }
+      expect(submitApplication).not.toHaveBeenCalled();
+    });
+
+    describe("with the other domain already submitted", () => {
+      const send = (folio: string) =>
+        runPortalApplyAction(
+          submitPost({
+            ...both,
+            submitDomainIds: JSON.stringify(["dom-1"]),
+            domainAnswers: JSON.stringify([{ domainApplicationId: "da-2", answers: { folio } }]),
+          }),
+        ) as Promise<any>;
+      const submittedWith = (question: object) =>
+        db.domainApplication.findMany.mockResolvedValue([
+          da(),
+          da({
+            id: "da-2",
+            domainId: "dom-2",
+            submittedAt: new Date("2026-10-01T12:00:00Z"),
+            answers: { folio: "https://ada.example" },
+            challengeFormVersion: { questions: [question] },
+          }),
+        ]);
+
+      it("refuses to blank its required answer, and saves nothing", async () => {
+        submittedWith(required("folio").questions[0]);
+        expect((await send("")).error).toContain("1 unanswered");
+        expect(db.application.update).not.toHaveBeenCalled();
+        expect(submitApplication).not.toHaveBeenCalled();
+      });
+
+      it("refuses an answer over its word limit", async () => {
+        submittedWith({ key: "folio", type: "textarea", required: true, data: { label: "folio", maxWords: 1 } });
+        expect(Object.keys((await send("two words")).wordCountErrors)).toEqual(["folio"]);
+        expect(submitApplication).not.toHaveBeenCalled();
+      });
+
+      it("goes through while it is still complete", async () => {
+        submittedWith(required("folio").questions[0]);
+        expect((await send("Still here")).status).toBe(302);
+      });
+    });
+
+    it("refuses to submit nothing", async () => {
+      expect(await runPortalApplyAction(submitPost({ ...both, submitDomainIds: "[]" }))).toEqual({
+        error: "Finish at least one domain to submit.",
+      });
+      expect(submitApplication).not.toHaveBeenCalled();
+    });
+
+    it("never sends a closed domain, even when asked", async () => {
+      vi.mocked(applicationLock).mockResolvedValue({ closedDomainIds: new Set(["dom-1"]), frozenDaIds: new Set(["da-1"]), generalFrozen: false } as never);
+      vi.mocked(closedDomainIdsForCycle).mockResolvedValue(new Set(["dom-1"]));
+      await runPortalApplyAction(submitPost({ ...both, submitDomainIds: JSON.stringify(["dom-1"]) }));
+      expect(submitApplication).not.toHaveBeenCalled();
+    });
+  });
+
   it("stamps nothing when every selected domain was already submitted", async () => {
     db.domainApplication.findMany.mockResolvedValue([da({ submittedAt: new Date("2026-10-01T12:00:00Z") })]);
     await runPortalApplyAction(submitPost());
@@ -242,16 +329,14 @@ describe("withdrawn applications", () => {
   it("reopens a withdrawn application as a draft, keeping its history", async () => {
     db.application.findFirst.mockResolvedValue(withdrawnApp);
     expect(await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))).toEqual({ reopened: true });
-    expect(db.applicationStatusUpdate.create).toHaveBeenCalledWith({
-      data: { applicationId: "app-1", newStatus: "Draft", userId: "user-1" },
-    });
+    expect(reopenApplication).toHaveBeenCalledWith({ applicationId: "app-1", cycleId: "cycle-1", userId: "user-1" });
   });
 
   it("does not reopen an application that isn't withdrawn", async () => {
     db.application.findFirst.mockResolvedValue({ ...withdrawnApp, statusUpdates: [{ newStatus: "Submitted" }] });
     const res = (await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))) as Response;
     expect(res.status).toBe(409);
-    expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
+    expect(reopenApplication).not.toHaveBeenCalled();
   });
 
   it("does not reopen once the cycle has closed", async () => {
@@ -259,7 +344,7 @@ describe("withdrawn applications", () => {
     vi.mocked(getActiveCycleById).mockResolvedValue({ ...OPEN, currentStatus: "UnderReview" } as never);
     const res = (await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))) as Response;
     expect(res.status).toBe(409);
-    expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
+    expect(reopenApplication).not.toHaveBeenCalled();
   });
 });
 

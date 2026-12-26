@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   describeCadence,
   endNoticeFor,
@@ -11,6 +11,8 @@ import {
   type TermLite,
 } from "../series-end";
 import { choiceDetail } from "../end-series-copy";
+
+vi.setSystemTime(new Date("2026-11-15T16:00:00Z"));
 
 const TERMS: TermLite[] = [
   { code: "26X", startDate: "2026-06-22", endDate: "2026-08-28" },
@@ -65,7 +67,7 @@ describe("termEndHint", () => {
     const hint = termEndHint({ rule: WEEKLY_THU, anchorLocal: "2026-12-03T11:00", term: TERMS[2]! });
     expect(hint?.breakCount).toBe(5);
     expect(hint?.text).toContain("The first 5 fall in the break.");
-    expect(hint?.text).toContain("27W ends Mar 10.");
+    expect(hint?.text).toContain("27W ends Mar 10, 2027.");
   });
 
   it("uses singular wording for one meeting", () => {

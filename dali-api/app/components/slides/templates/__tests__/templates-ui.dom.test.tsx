@@ -55,7 +55,7 @@ describe("TemplateLibrary", () => {
     render(createElement(TemplateLibrary, { templates: [], loaded: true, onPick: vi.fn() }));
     expect(container.textContent).toContain("Right-click a slide and choose Save to library");
     render(createElement(TemplateLibrary, { templates: [], loaded: false, onPick: vi.fn() }));
-    expect(container.textContent).toContain("Loading");
+    expect(container.querySelector("[aria-label='Loading templates']")).not.toBeNull();
   });
 
   it("deletes only after confirming, and only when the viewer may", async () => {

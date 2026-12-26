@@ -9,6 +9,8 @@
  * Core-only. The rows never reach a non-Core payload at all (the loader sends
  * an empty list), so there is nothing here to hide client-side. */
 
+import { termChoices } from "~/lib/terms.shared";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import { Info, Plus, History, AlertTriangle } from "lucide-react";
@@ -97,7 +99,7 @@ function ChartString({ value, type }: { value: string; type: "GL" | "PTAEO" }) {
     <span className="break-all font-mono text-xs">
       {segments.map((seg, i) => (
         <span key={i}>
-          {i > 0 && <span className="text-os-grey">.</span>}
+          {i > 0 && <span className="text-muted-foreground">.</span>}
           <span className={cn(i === keyIndex && "font-bold text-foreground")}>
             {seg}
           </span>
@@ -120,7 +122,7 @@ function RowSummary({ row }: { row: ChartStringRowView }) {
     sub,
   ].filter(Boolean);
   return (
-    <span className="text-xs text-os-grey">
+    <span className="text-xs text-muted-foreground">
       {bits.join(" · ")}
       {row.createdBy ? ` · ${row.createdBy}` : ""}
     </span>
@@ -178,7 +180,7 @@ export function ChartStringPanel({
   return (
     <div className="flex flex-col gap-3">
       {current.length === 0 && (
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           No chart string recorded. Projects without one inherit the lab
           default for the term.
         </p>
@@ -187,7 +189,7 @@ export function ChartStringPanel({
       {current.map((row) => (
         <div
           key={row.id}
-          className="flex flex-col gap-1 border-b border-os-container pb-3 last:border-0"
+          className="flex flex-col gap-1 border-b border-border pb-3 last:border-0"
         >
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-sm font-medium text-foreground">
@@ -196,7 +198,7 @@ export function ChartStringPanel({
             <ChartString value={row.normalized} type={row.type} />
           </div>
           <RowSummary row={row} />
-          {row.note && <span className="text-xs text-os-grey">{row.note}</span>}
+          {row.note && <span className="text-xs text-muted-foreground">{row.note}</span>}
           <LedgerRowStatus
             ledger={row.ledger}
             normalized={row.normalized}
@@ -207,15 +209,15 @@ export function ChartStringPanel({
       ))}
 
       {missingTerms(chartStrings, termOptions, currentTermId).map((m) => (
-          <div key={m.termId} className="flex flex-col gap-1 border-b border-os-container pb-3 last:border-0">
+          <div key={m.termId} className="flex flex-col gap-1 border-b border-border pb-3 last:border-0">
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm font-medium text-foreground">{m.termCode}</span>
             </div>
-            <span className="text-xs text-os-grey">
+            <span className="text-xs text-muted-foreground">
               No {m.termCode} string. This project had its own in {m.lastCode}.
             </span>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Pill size="sm" dot="warning">
+              <Pill dot="waiting">
                 Charges the lab GL
               </Pill>
               <button
@@ -234,13 +236,13 @@ export function ChartStringPanel({
           <button
             type="button"
             onClick={() => setShowHistory((v) => !v)}
-            className="flex items-center gap-1.5 text-xs text-os-grey hover:text-foreground"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
-            <History className="h-3.5 w-3.5" />
+            <History className="size-icon-sm" />
             {showHistory ? "Hide" : "Show"} {superseded.length} superseded
           </button>
           {showHistory && (
-            <div className="mt-2 flex flex-col gap-2 border-l border-os-container pl-3">
+            <div className="mt-2 flex flex-col gap-2 border-l border-border pl-3">
               {superseded.map((row) => (
                 <div key={row.id} className="flex flex-col gap-0.5 opacity-60">
                   <div className="flex items-baseline justify-between gap-3">
@@ -249,7 +251,7 @@ export function ChartStringPanel({
                   </div>
                   <RowSummary row={row} />
                   {row.supersedeReason && (
-                    <span className="text-xs italic text-os-grey">
+                    <span className="text-xs italic text-muted-foreground">
                       {row.supersedeReason}
                     </span>
                   )}
@@ -262,7 +264,7 @@ export function ChartStringPanel({
 
       {error && (
         <p className="flex items-start gap-1.5 text-xs text-destructive">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <AlertTriangle className="mt-0.5 size-icon-sm shrink-0" />
           {error}
         </p>
       )}
@@ -270,7 +272,7 @@ export function ChartStringPanel({
         <div className="flex flex-col gap-1">
           {warnings.map((w) => (
             <p key={w} className="flex items-start gap-1.5 text-xs text-os-amber">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <AlertTriangle className="mt-0.5 size-icon-sm shrink-0" />
               {w}
             </p>
           ))}
@@ -281,9 +283,9 @@ export function ChartStringPanel({
         <button
           type="button"
           onClick={() => openForm()}
-          className="flex items-center gap-1.5 self-start text-xs text-os-grey hover:text-foreground touch:min-h-[40px]"
+          className="flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="size-icon-sm" />
           Add a chart string
         </button>
       ) : (
@@ -291,12 +293,12 @@ export function ChartStringPanel({
           <input type="hidden" name="intent" value="chart-string" />
 
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-os-grey">Term</span>
+            <span className="text-xs text-muted-foreground">Term</span>
             <Select
               name="termId"
               value={termId}
               onChange={setTermId}
-              options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
+              options={termChoices(termOptions, { includeAll: false })}
               required
             />
           </label>
@@ -304,7 +306,7 @@ export function ChartStringPanel({
           {/* Type first: it decides what the string should look like, and for
               the two GL types it fills the string in. */}
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-os-grey">Project type</span>
+            <span className="text-xs text-muted-foreground">Project type</span>
             {/* GL vs PTAEO is the string's format and the validator reads it
                 off the shape — asking for it again is how a PTAEO ended up
                 labelled GL. This asks only how the work is paid for. */}
@@ -324,7 +326,7 @@ export function ChartStringPanel({
 
           {isPtaeoType && (
             <div className="flex flex-col gap-1">
-              <span className="text-xs text-os-grey">Grant</span>
+              <span className="text-xs text-muted-foreground">Grant</span>
               <GrantPicker
                 onPick={(g) => {
                   setChartString(`${g.pta}.XXXXX.${g.org}`);
@@ -336,7 +338,7 @@ export function ChartStringPanel({
 
           {isGlType && labLines.length > 0 && (
             <div className="flex flex-col gap-1">
-              <span className="text-xs text-os-grey">Pays for</span>
+              <span className="text-xs text-muted-foreground">Pays for</span>
               <PaysForSelect
                 lines={labLines}
                 value={paysFor}
@@ -346,7 +348,7 @@ export function ChartStringPanel({
           )}
 
           <label className="flex flex-col gap-1">
-            <span className="flex items-center gap-1.5 text-xs text-os-grey">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               Chart string
               <InfoTip content="GL is entity.org.funding.activity.subactivity. PTAEO is project.task.award.expenditure-type.org, and XXXXX in the expenditure type is expected because each charge sets its own." />
             </span>
@@ -381,17 +383,16 @@ export function ChartStringPanel({
           <TextInput name="note" placeholder="Note (optional)" />
 
           <div className="flex gap-2">
-            <button
+            <Button
               type="submit"
-              disabled={busy}
-              className="rounded-os-item bg-os-accent px-3 py-2 text-sm text-os-on-accent disabled:opacity-50"
+              pending={busy}
             >
-              {busy ? "Saving…" : "Save"}
-            </button>
+              Save
+            </Button>
             <button
               type="button"
               onClick={() => setAdding(false)}
-              className="rounded-os-item border border-os-container px-3 py-2 text-sm text-os-grey"
+              className={buttonClasses("ghost")}
             >
               Cancel
             </button>

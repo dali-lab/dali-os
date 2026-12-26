@@ -1,3 +1,5 @@
+import { Settings2, Users } from "lucide-react";
+import { Table } from "~/components/ui/Table";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, EyeOff, Pencil, Plus } from "lucide-react";
 import { Menu } from "~/components/ui/floating";
@@ -31,7 +33,6 @@ export type ColumnControls = {
   extraItems?: (key: string) => { label: string; onSelect: () => void }[];
 };
 
-const TH = "text-left font-medium px-4 py-3";
 
 // The responses table shared by form results and the staffing boards.
 export function ResponseTable<R>({
@@ -57,17 +58,16 @@ export function ResponseTable<R>({
 }) {
   const span = lead.length + columns.length + trailing.length + (controls ? 1 : 0);
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm min-w-[640px]">
-        <thead className="text-os-grey text-xs">
+    <Table card={false} minWidth={640}>
+        <thead>
           <tr>
             {lead.map((c) => (
-              <th key={c.key} className={TH}>
+              <th key={c.key}>
                 {c.label}
               </th>
             ))}
             {columns.map((c, i) => (
-              <th key={c.key} className={TH}>
+              <th key={c.key}>
                 {controls ? (
                   <ColumnMenu
                     column={c}
@@ -83,12 +83,12 @@ export function ResponseTable<R>({
               </th>
             ))}
             {trailing.map((c) => (
-              <th key={c.key} className={TH}>
+              <th key={c.key}>
                 {c.label}
               </th>
             ))}
             {controls && (
-              <th className="w-10 px-2 py-1.5 text-right">
+              <th className="w-10 text-right">
                 <AddColumnMenu
                   available={controls.available}
                   onAdd={(id) => controls.edit({ op: "show", id })}
@@ -99,8 +99,8 @@ export function ResponseTable<R>({
         </thead>
         <tbody>
           {rows.length === 0 && empty != null && (
-            <tr className="border-t border-os-container">
-              <td colSpan={span} className="px-4 py-8 text-center text-sm text-muted-foreground">
+            <tr>
+              <td colSpan={span} className="text-center text-muted-foreground">
                 {empty}
               </td>
             </tr>
@@ -109,7 +109,7 @@ export function ResponseTable<R>({
             <tr
               key={rowKey(r)}
               onClick={() => onOpen(r)}
-              className="border-t border-os-container hover:bg-os-card-hover cursor-pointer"
+              className="cursor-pointer"
             >
               {lead.map((c, i) => (
                 <td
@@ -127,7 +127,7 @@ export function ResponseTable<R>({
               {columns.map((c) => {
                 const v = value(r, c.key);
                 return (
-                  <td key={c.key} className="px-4 py-2.5 text-foreground">
+                  <td key={c.key} className="text-foreground">
                     <div className="max-w-[16rem] truncate" title={v || undefined}>
                       {v || "—"}
                     </div>
@@ -147,8 +147,7 @@ export function ResponseTable<R>({
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
   );
 }
 
@@ -222,25 +221,25 @@ function ColumnMenu({
         </button>
       }
     >
-      <Menu.Item icon={<Pencil className="h-3.5 w-3.5" />} onSelect={() => void rename()}>
+      <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => void rename()}>
         Rename
       </Menu.Item>
       <Menu.Item
-        icon={<ArrowLeft className="h-3.5 w-3.5" />}
+        icon={<ArrowLeft className="size-icon-sm" />}
         disabled={first}
         onSelect={() => controls.edit({ op: "move", id, dir: -1 })}
       >
         Move left
       </Menu.Item>
       <Menu.Item
-        icon={<ArrowRight className="h-3.5 w-3.5" />}
+        icon={<ArrowRight className="size-icon-sm" />}
         disabled={last}
         onSelect={() => controls.edit({ op: "move", id, dir: 1 })}
       >
         Move right
       </Menu.Item>
       {roles && (
-        <Menu.Sub label="Feeds staffing as">
+        <Menu.Sub icon={<Users />} label="Feeds staffing as">
           {roles.choices.map((r) => (
             <Menu.Item
               key={r.value}
@@ -253,13 +252,13 @@ function ColumnMenu({
         </Menu.Sub>
       )}
       {controls.extraItems?.(id).map((x) => (
-        <Menu.Item key={x.label} onSelect={x.onSelect}>
+        <Menu.Item key={x.label} icon={<Settings2 />} onSelect={x.onSelect}>
           {x.label}
         </Menu.Item>
       ))}
       <Menu.Separator />
       <Menu.Item
-        icon={<EyeOff className="h-3.5 w-3.5" />}
+        icon={<EyeOff className="size-icon-sm" />}
         onSelect={() => controls.edit({ op: "hide", id })}
       >
         Hide column

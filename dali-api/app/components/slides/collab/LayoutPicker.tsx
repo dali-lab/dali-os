@@ -27,7 +27,7 @@ export function LayoutGlyph({ layout }: { layout: LayoutDef }) {
 /** A layout drawn the way a slide using it looks in the deck's theme, with hints in the empty boxes. */
 export function LayoutThumb({ layout, themeId }: { layout: LayoutDef; themeId: string }) {
   return (
-    <span className="block overflow-hidden rounded-[3px]" data-layout-thumb={layout.id}>
+    <span className="block overflow-hidden rounded-[3px] ring-1 ring-border" data-layout-thumb={layout.id}>
       <ScaledSlide slide={{ id: layout.id, pos: 0, layoutId: layout.id, elements: [] }} theme={themeId} placeholders className="pointer-events-none" />
     </span>
   );
@@ -44,11 +44,11 @@ export function LayoutGrid({ value, onPick, themeId, columns = 2 }: { value?: st
           aria-pressed={value === layout.id}
           className={cn(
             "flex flex-col gap-1.5 rounded-lg border p-1.5 text-left text-xs transition-colors",
-            value === layout.id ? "border-os-accent bg-os-hover" : "border-os-container hover:bg-os-hover",
+            value === layout.id ? "border-os-accent-ink bg-os-hover" : "border-border hover:bg-os-hover",
           )}
         >
           {themeId ? <LayoutThumb layout={layout} themeId={themeId} /> : <LayoutGlyph layout={layout} />}
-          <span className="px-0.5 text-os-grey">{layout.name}</span>
+          <span className="px-0.5 text-muted-foreground">{layout.name}</span>
         </button>
       ))}
     </div>
@@ -57,8 +57,8 @@ export function LayoutGrid({ value, onPick, themeId, columns = 2 }: { value?: st
 
 export function LayoutGalleryModal({ title, themeId, value, onPick, onClose }: { title: string; themeId: string; value?: string; onPick: (layoutId: string) => void; onClose: () => void }) {
   return (
-    <Modal open onClose={onClose} labelledBy="slide-layouts-title" containerClassName={modalCardClass("max-w-3xl")}>
-      <ModalHeader titleId="slide-layouts-title" title={title} onClose={onClose} className="mb-3" />
+    <Modal open onClose={onClose} labelledBy="slide-layouts-title" containerClassName={modalCardClass("wide")}>
+      <ModalHeader titleId="slide-layouts-title" title={title} onClose={onClose} />
       <div className="max-h-[70vh] overflow-y-auto">
         <LayoutGrid value={value} themeId={themeId} columns={3} onPick={onPick} />
       </div>

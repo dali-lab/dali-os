@@ -1,3 +1,5 @@
+import { Spinner } from "~/components/ui/Spinner";
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { LayoutTemplate } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useId } from "react";
 import { Modal } from "~/components/Modal";
@@ -100,13 +102,13 @@ export function TemplatePicker({
         From template
       </h2>
       {loading && (
-        <p className="text-sm text-muted-foreground py-6 text-center">Loading templates…</p>
+        <SkeletonRows rows={4} label="Loading templates" />
       )}
       {error && (
         <p className="text-sm text-destructive py-2">{error}</p>
       )}
       {!loading && !error && groups.length === 0 && (
-        <p className="text-sm text-muted-foreground italic py-4 text-center">
+        <p className="py-4 text-center text-sm text-muted-foreground">
           No page templates are available yet.
         </p>
       )}
@@ -150,7 +152,7 @@ export function TemplateGroup({
   return (
     <div className="flex flex-col gap-1">
       {label && (
-        <p className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="px-2 text-xs font-semibold text-muted-foreground">
           {label}
         </p>
       )}
@@ -166,13 +168,13 @@ export function TemplateGroup({
               {t.iconEmoji ? (
                 <span className="text-base leading-none shrink-0">{t.iconEmoji}</span>
               ) : (
-                <LayoutTemplate className="w-4 h-4 text-muted-foreground shrink-0" />
+                <LayoutTemplate className="size-icon text-muted-foreground shrink-0" />
               )}
               <span className="text-sm font-medium text-foreground truncate">
                 {t.title || "Untitled template"}
               </span>
               {creating === t.id && (
-                <span className="ml-auto text-xs text-muted-foreground shrink-0">Creating…</span>
+                <span className="ml-auto shrink-0"><Spinner size="sm" label="Creating" /></span>
               )}
             </button>
           </li>

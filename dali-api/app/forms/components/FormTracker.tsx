@@ -1,3 +1,6 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { ProgressBar } from "~/components/ui/ProgressBar";
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -33,20 +36,8 @@ export function FormTracker({
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <div
-        role="progressbar"
-        aria-label="Expected people who responded"
-        aria-valuemin={0}
-        aria-valuemax={counts.expected}
-        aria-valuenow={counts.responded}
-        className="h-1.5 w-40 overflow-hidden rounded-full bg-os-well"
-      >
-        <div
-          className="h-full rounded-full bg-os-accent"
-          style={{ width: `${(counts.responded / counts.expected) * 100}%` }}
-        />
-      </div>
-      <span className="text-os-grey">
+      <ProgressBar label="Expected people who responded" pct={(counts.responded / counts.expected) * 100} className="w-40" />
+      <span className="text-muted-foreground">
         <strong className="font-semibold text-foreground">
           {counts.responded} of {counts.expected}
         </strong>{" "}
@@ -56,7 +47,7 @@ export function FormTracker({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="font-medium text-os-accent hover:underline"
+          className="font-medium text-os-accent-ink hover:underline"
         >
           {notResponded} not responded
         </button>
@@ -67,6 +58,7 @@ export function FormTracker({
 }
 
 function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void }) {
+  const timeZone = useUserTimeZone();
   const loader = useFetcher<{ list: TrackerList | null }>();
   const sender = useFetcher<{ ok?: true; sent?: number; error?: string }>();
   const toast = useToast();
@@ -111,13 +103,15 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("medium")}>
       {!list ? (
         <>
           <ModalHeader titleId={TITLE_ID} title="Not responded" onClose={onClose} />
-          <p className="text-sm text-os-grey">
-            {loader.state === "idle" && loader.data ? "Nobody is expected to respond." : "Loading…"}
-          </p>
+          {loader.state === "idle" && loader.data ? (
+            <p className="text-sm text-muted-foreground">Nobody is expected to respond.</p>
+          ) : (
+            <SkeletonRows rows={4} lines={1} label="Loading people" />
+          )}
         </>
       ) : composing ? (
         <>
@@ -142,11 +136,11 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
             <Button variant="ghost" onClick={() => setComposing(false)} disabled={sending}>
               Back
             </Button>
-            <Button
+            <Button pending={sending}
               onClick={() => sender.submit({ intent: "send-form-reminder", message }, { method: "post", action: `/forms/edit/${formId}` })}
               disabled={sending || message.trim() === ""}
             >
-              {sending ? "Sending…" : "Send reminder"}
+              Send reminder
             </Button>
           </div>
         </>
@@ -167,19 +161,19 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
                 <Avatar photoUrl={p.photoUrl} name={p.name} size="compact" />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{p.name}</span>
                 {p.dismissed && (
-                  <span className="rounded-full bg-os-well px-2 py-0.5 text-[11px] text-os-grey">
+                  <span className="rounded-full bg-os-well px-2 py-0.5 text-xs text-muted-foreground">
                     Dismissed
                   </span>
                 )}
-                <span className="max-w-[40%] truncate text-right text-xs text-os-grey">
+                <span className="max-w-[40%] truncate text-right text-xs text-muted-foreground">
                   {p.sources.join(", ")}
                 </span>
               </li>
             ))}
           </ul>
           <div className="mt-6 flex items-center justify-between gap-4">
-            <p className="text-xs text-os-grey">
-              {block ? reminderBlockMessage(block, lastRemindedAt, now) : dismissedNote(dismissed)}
+            <p className="text-xs text-muted-foreground">
+              {block ? reminderBlockMessage(block, lastRemindedAt, now, timeZone) : dismissedNote(dismissed)}
             </p>
             <Button className="shrink-0" onClick={startComposing} disabled={block !== null}>
               {remindLabel(remindable)}

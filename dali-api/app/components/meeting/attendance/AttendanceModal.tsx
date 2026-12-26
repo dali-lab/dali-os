@@ -1,3 +1,4 @@
+import { STATUS_DOT as STATUS_DOT_CLASS } from "~/lib/status-meaning";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -5,7 +6,6 @@ import { modalCardClass } from "~/components/os-chrome";
 import { AttendeeScanner } from "~/components/AttendeeScanner";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
-import { DOT_TONES } from "~/components/ui/Pill";
 import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -33,9 +33,9 @@ import {
 import type { AttendancePanelData, PanelRow } from "./types";
 
 const DOT: Record<AttendanceStatus, string> = {
-  Here: DOT_TONES.success,
-  Absent: DOT_TONES.danger,
-  Excused: DOT_TONES.warning,
+  Here: STATUS_DOT_CLASS.done,
+  Absent: STATUS_DOT_CLASS.stopped,
+  Excused: STATUS_DOT_CLASS.waiting,
 };
 const JUST_NOW_MS = 60_000;
 const NOTE_MAX = 500;
@@ -208,7 +208,7 @@ export function AttendanceModal({
       onClose={onClose}
       labelledBy={titleId}
       initialFocusRef={summaryRef}
-      containerClassName={modalCardClass("max-w-[560px]")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId={titleId}
@@ -217,20 +217,20 @@ export function AttendanceModal({
           canScan ? "Scan passes or tap names, whichever is faster." : "Tap the people who are here."
         }`}
         onClose={onClose}
-        className="mb-4"
+       
       />
 
       <div className="flex items-center justify-between gap-3">
         <p
           ref={summaryRef}
           tabIndex={-1}
-          className="text-xl font-normal tabular-nums text-os-grey focus:outline-none"
+          className="text-lg font-normal tabular-nums text-muted-foreground focus:outline-none"
           data-testid="attendance-prompt-summary"
         >
           <span className="font-medium text-foreground">{summary.here}</span> of {summary.of} here
           {summary.excused > 0 && ` · ${summary.excused} excused`}
         </p>
-        <Button variant="secondary" size="sm" disabled={targets.length === 0 || bulkBusy} onClick={() => void markEveryone()}>
+        <Button variant="secondary" disabled={targets.length === 0 || bulkBusy} onClick={() => void markEveryone()}>
           Mark everyone here
         </Button>
       </div>
@@ -256,7 +256,7 @@ export function AttendanceModal({
               {scans.map((s) => (
                 <li key={`${s.userId}-${s.at}`} className="flex items-center gap-2.5 text-sm">
                   <Avatar photoUrl={rowById.get(s.userId)?.photoUrl ?? null} name={s.name} size="compact" />
-                  <span className={cn("min-w-0 flex-1 truncate", s.already ? "text-os-grey" : "font-medium text-foreground")}>
+                  <span className={cn("min-w-0 flex-1 truncate", s.already ? "text-muted-foreground" : "font-medium text-foreground")}>
                     {s.already ? `${s.name} was already here` : `${s.name} is here`}
                   </span>
                   <span className="shrink-0 text-xs text-os-muted">{relativeAgo(s.at, nowMs)}</span>
@@ -269,14 +269,14 @@ export function AttendanceModal({
         <>
           {panel.pendingRequests.length > 0 && (
             <section className="mt-4" aria-label="Can’t make it">
-              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-os-grey">
+              <h3 className="mb-2 text-sm font-semibold text-foreground">
                 Can’t make it · {panel.pendingRequests.length}
               </h3>
               <ul className="flex flex-col gap-2">
                 {panel.pendingRequests.map((req) => {
                   const photoUrl = rowById.get(req.userId)?.photoUrl ?? null;
                   return (
-                    <li key={req.id} className="rounded-os-item border border-os-container bg-os-bg px-3">
+                    <li key={req.id} className="rounded-os-item border border-border bg-popover px-3">
                       {canDecide ? (
                         <PendingRequestRow
                           meetingId={panel.meetingId}
@@ -289,7 +289,7 @@ export function AttendanceModal({
                           <Avatar photoUrl={photoUrl} name={req.name} size="compact" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-medium text-foreground">{shortName(req.name)}</span>
-                            <span className="block truncate text-xs text-os-grey">“{req.reason}”</span>
+                            <span className="block truncate text-xs text-muted-foreground">“{req.reason}”</span>
                           </span>
                         </div>
                       )}
@@ -313,7 +313,7 @@ export function AttendanceModal({
                     "flex h-11 items-center gap-1 rounded-os-item border pr-1 transition-colors",
                     here
                       ? "border-[color-mix(in_srgb,var(--color-os-accent-ink)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-accent)_35%,transparent)]"
-                      : "border-os-container bg-os-bg",
+                      : "border-border bg-popover",
                   )}
                 >
                   <AttendanceHoverCard row={row} startIso={panel.startIso}>
@@ -330,19 +330,19 @@ export function AttendanceModal({
                         <span
                           className={cn(
                             "block truncate text-sm",
-                            here ? "font-semibold text-os-accent-ink" : "text-os-grey",
+                            here ? "font-semibold text-os-accent-ink" : "text-muted-foreground",
                           )}
                         >
                           {shortName(row.name)}
                         </span>
                         {note && (
-                          <span className="flex items-center gap-1 truncate text-[11px] text-os-grey">
+                          <span className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                             {note.dot && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", DOT[note.dot])} aria-hidden />}
                             {note.text}
                           </span>
                         )}
                       </span>
-                      {here && !note && <Check className="h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />}
+                      {here && !note && <Check className="size-icon shrink-0 text-os-accent-ink" aria-hidden />}
                     </button>
                   </AttendanceHoverCard>
                   <StatusMenu

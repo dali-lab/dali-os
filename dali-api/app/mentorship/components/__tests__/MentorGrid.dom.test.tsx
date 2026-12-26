@@ -84,6 +84,28 @@ describe("MentorGrid cards", () => {
   const formPills = () =>
     [...container.querySelectorAll("button")].filter((b) => b.getAttribute("aria-label")?.startsWith("Open Week 5 forms"));
 
+  it("says each week's rating in words and not only in color", () => {
+    const rated = {
+      ...row("a", "Ada", "dev", "DEV"),
+      cells: (["Good", "Bad", null] as const).map((vibe, i) => ({
+        week: i + 1,
+        weekOfIso: "2026-10-05T00:00:00Z",
+        state: "submitted" as const,
+        noteId: `n${i}`,
+        vibe,
+        due: true,
+        canCreate: false,
+      })),
+    };
+    render({ mentor: person("m1", "Mo"), rows: [rated] }, forms({}), [1, 2, 3]);
+    const names = [...container.querySelectorAll('a[href^="/mentorship/notes/"]')].map((a) => a.querySelector(".sr-only")!.textContent);
+    expect(names).toEqual([
+      "Open note for week 1, Excellent",
+      "Open note for week 2, Concerning",
+      "Open note for week 3, not filled in",
+    ]);
+  });
+
   it("collapses and re-expands a mentor group, open by default", () => {
     render(twoMentees(), forms({}));
     expect(container.textContent).toContain("Ada");

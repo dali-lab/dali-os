@@ -1,5 +1,5 @@
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
 
 // A filter value kept in one search param, so a filtered view survives reload
 // and the back button and can be shared as a link. Writes replace the history
@@ -8,9 +8,9 @@ import { useSearchParams } from "react-router";
 // waits until typing stops.
 export function useSearchParamState(
   key: string,
-  { debounceMs = 0 }: { debounceMs?: number } = {},
+  { debounceMs = 0, resets }: { debounceMs?: number; /** Params a new value makes stale, such as the page. */ resets?: string } = {},
 ): [string, (next: string) => void] {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const urlValue = searchParams.get(key) ?? "";
   const [value, setValue] = useState(urlValue);
   // Our writes the URL hasn't caught up to yet. The URL landing on one of them
@@ -45,12 +45,13 @@ export function useSearchParamState(
           const params = new URLSearchParams(prev);
           if (next === "") params.delete(key);
           else params.set(key, next);
+          if (resets) params.delete(resets);
           return params;
         },
         { replace: true, preventScrollReset: true },
       );
     },
-    [key, setSearchParams],
+    [key, resets, setSearchParams],
   );
 
   const set = useCallback(
@@ -72,8 +73,9 @@ export function useSearchParamChoice<T extends string>(
   key: string,
   choices: readonly T[],
   fallback: T,
+  options: { resets?: string } = {},
 ): [T, (next: T) => void] {
-  const [raw, setRaw] = useSearchParamState(key);
+  const [raw, setRaw] = useSearchParamState(key, options);
   const value = (choices as readonly string[]).includes(raw) ? (raw as T) : fallback;
   const set = useCallback((next: T) => setRaw(next === fallback ? "" : next), [fallback, setRaw]);
   return [value, set];

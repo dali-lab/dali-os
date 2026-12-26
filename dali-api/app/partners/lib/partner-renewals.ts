@@ -102,7 +102,11 @@ export function isNextStepOverdue(dueIso: string | null, now: Date): boolean {
   );
 }
 
-export function matchesRenewalQuery(card: RenewalCardModel, query: string): boolean {
+export const NO_PI = "none";
+
+/** `pis` are user ids, or `NO_PI`. None picked means every project. */
+export function matchesRenewal(card: RenewalCardModel, query: string, pis: readonly string[] = []): boolean {
+  if (pis.length > 0 && !pis.includes(card.piUserId ?? NO_PI)) return false;
   const q = query.trim().toLowerCase();
   if (!q) return true;
   return card.name.toLowerCase().includes(q) || (card.orgName ?? "").toLowerCase().includes(q);

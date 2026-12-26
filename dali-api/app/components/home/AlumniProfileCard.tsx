@@ -34,7 +34,7 @@ export function AlumniProfileCard({ profile }: { profile: AlumniProfileState }) 
   return (
     <section
       aria-label="Alumni profile"
-      className="mt-4 flex items-center gap-4 rounded-xl bg-os-card py-3.5 pl-3.5 pr-5"
+      className="mt-4 flex items-center gap-4 rounded-xl bg-card py-3.5 pl-3.5 pr-5"
     >
       <div className="grid shrink-0 grid-cols-3 gap-1" aria-hidden>
         {FILLED.map((id) => (
@@ -50,8 +50,8 @@ export function AlumniProfileCard({ profile }: { profile: AlumniProfileState }) 
       </div>
       <div className="flex min-w-0 grow flex-col gap-0.5">
         <div className="text-sm font-bold text-os-muted">Alumni profile</div>
-        <div className="text-md font-bold text-foreground">{heading}</div>
-        <div className="text-sm text-os-grey">{line}</div>
+        <div className="text-base font-bold text-foreground">{heading}</div>
+        <div className="text-sm text-muted-foreground">{line}</div>
       </div>
       <Link to="/alumni/onboarding" className={buttonClasses("primary", "md", "shrink-0")}>
         Continue

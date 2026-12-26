@@ -20,7 +20,7 @@ export function PresentPage({ data, view }: { data: PresentPageData; view: "pres
   const navigate = useNavigate();
   const leave = () => navigate(deckUrl(pageId));
   return (
-    <div className={`fixed inset-0 ${Z.modal} bg-os-bg`}>
+    <div className={`fixed inset-0 ${Z.modal} bg-background`}>
       <DeckSource pageId={pageId} token={token} fallback={deck}>
         {(live) =>
           canDrive ? (

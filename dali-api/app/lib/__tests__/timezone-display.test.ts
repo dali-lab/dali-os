@@ -10,6 +10,7 @@ import {
   formatDualTime,
   formatInstantWithZoneLabel,
   zonedDateTimeLocalToUtc,
+  zoneName,
   zonesKeepSameTime,
   shouldOfferZoneChange,
 } from "~/lib/timezone";
@@ -184,6 +185,13 @@ describe("zonedDateTimeLocalToUtc", () => {
     );
   });
 
+  it.each(["2026-07-01T14:00:00Z", "2026-07-01T10:00-04:00", "2026-07-01T14:00:00.000+0000"])(
+    "keeps the offset a string names: %s",
+    (value) => {
+      expect(zonedDateTimeLocalToUtc(value, "America/New_York")!.toISOString()).toBe("2026-07-01T14:00:00.000Z");
+    },
+  );
+
   it("returns null for empty or malformed input", () => {
     expect(zonedDateTimeLocalToUtc("", APPLICATION_TZ)).toBeNull();
     expect(zonedDateTimeLocalToUtc(null, APPLICATION_TZ)).toBeNull();
@@ -265,5 +273,15 @@ describe("shouldOfferZoneChange", () => {
     expect(
       shouldOfferZoneChange("America/Chicago", "America/New_York", "Europe/London", WINTER),
     ).toBe(true);
+  });
+});
+
+describe("zoneName", () => {
+  it("names the zone for a sentence, whatever the season", () => {
+    expect(zoneName("America/New_York")).toBe("Eastern time");
+  });
+
+  it("falls back to the zone itself where it has no name", () => {
+    expect(zoneName("UTC")).toBe("UTC");
   });
 });

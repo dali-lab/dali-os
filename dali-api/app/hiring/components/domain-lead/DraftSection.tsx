@@ -5,10 +5,9 @@ import { Plus } from "lucide-react";
 import { HiringFormEmbed } from "~/hiring/components/HiringFormEmbed";
 import { formatVersionLabel } from "~/lib/formatVersion";
 import { Select, Tooltip } from "~/components/ui/floating";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
-import { rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "~/hiring/components/cycle-setup/DomainSubRow";
 import { ChallengeFormPicker } from "~/hiring/components/cycle-setup/ChallengeLine";
 import type { DomainCycle, LinkedChallengeForm, RubricOption } from "~/hiring/components/domain-lead/table-shared";
@@ -58,7 +57,7 @@ export function DraftSection({ cycle, domainId, linkedChallengeForms, allForms, 
         </div>
         <Form method="post" preventScrollReset>
           {hidden("unmark-ready")}
-          <button type="submit" className={buttonClasses("secondary", "md")}>
+          <button type="submit" className={buttonClasses("secondary")}>
             Edit challenges
           </button>
         </Form>
@@ -93,21 +92,20 @@ export function DraftSection({ cycle, domainId, linkedChallengeForms, allForms, 
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!picking && (
-          <button
-            type="button"
-            disabled={creatingChallenge}
+          <Button
+            pending={creatingChallenge}
             onClick={() => setPicking(true)}
-            className={buttonClasses("secondary", "md")}
+            variant="secondary"
           >
-            <Plus className="h-4 w-4" aria-hidden />
-            {creatingChallenge ? "Adding…" : "Add challenge form"}
-          </button>
+            <Plus className="size-icon" aria-hidden />
+            Add challenge form
+          </Button>
         )}
         {hasLinked && (
           <Form method="post" preventScrollReset>
             {hidden("mark-ready")}
             <Tooltip content="Tells the hiring lead this domain's challenge is set.">
-              <button type="submit" className={buttonClasses("primary", "md")}>
+              <button type="submit" className={buttonClasses("primary")}>
                 Mark as ready
               </button>
             </Tooltip>
@@ -125,7 +123,6 @@ export function RubricPicker({ cycleId, domainId, options, selectedId, locked }:
   selectedId: string | null;
   locked: boolean;
 }) {
-  const { formTrigger } = useOsChrome();
   const version = (rv: RubricOption) => ({
     name: rv.rubric?.name ?? "Rubric",
     versionNumber: rv.versionNumber,
@@ -154,10 +151,10 @@ export function RubricPicker({ cycleId, domainId, options, selectedId, locked }:
           defaultValue={selectedId ?? ""}
           placeholder="No rubric"
           options={[{ value: "", label: "No rubric" }, ...options.map((rv: RubricOption) => ({ value: rv.id as string, label: formatVersionLabel(version(rv)) }))]}
-          buttonClassName={rowTrigger(formTrigger)}
+          buttonClassName="w-full"
         />
       </div>
-      <button type="submit" className={buttonClasses("primary", "md")}>
+      <button type="submit" className={buttonClasses("primary")}>
         Save
       </button>
     </Form>

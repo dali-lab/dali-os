@@ -1,8 +1,9 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
 import { Outlet, useLoaderData, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useDesktopVersion } from "~/lib/desktop";
 import { loadSettingsPageData } from "~/lib/settings-page.server";
-import { OsSectionHead } from "~/components/os-section";
+import { OsTabStrip } from "~/components/os-section";
 import { settingsRedirectTarget, visibleSettingsTabs } from "~/components/settings/settings-tabs";
 import type { Route } from "./+types/settings";
 
@@ -47,14 +48,12 @@ export default function SettingsLayout() {
   }, [location.pathname, location.hash, navigate]);
 
   return (
-    <main className="flex flex-col gap-8">
-      <OsSectionHead
-        title="Settings"
-        description="How DALI OS looks, what it tells you about, and what it's connected to. Your profile has its own page."
-        tabsLabel="Settings"
-        tabs={visibleSettingsTabs(data.canUseDeveloper)}
-      />
-      <Outlet context={data} />
+    <main className="flex flex-col gap-6">
+      <PageTitle hidden>Settings</PageTitle>
+      <OsTabStrip label="Settings" tabs={visibleSettingsTabs(data.canUseDeveloper)} />
+      <div className="max-w-reading">
+        <Outlet context={data} />
+      </div>
       {desktopVersion && (
         <p className="text-xs text-os-muted">DALI OS Desktop v{desktopVersion}</p>
       )}

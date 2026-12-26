@@ -1,10 +1,9 @@
+import { useTabHref } from "~/hooks/useTabHref";
+import { Notice } from "~/components/ui/Notice";
 import { useMemo } from "react";
-import {
-  redirect,
-  useActionData,
-  useSearchParams,
-  type ShouldRevalidateFunctionArgs,
-} from "react-router";
+import { Settings } from "lucide-react";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { useActionData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { cn } from "~/lib/cn";
@@ -17,7 +16,6 @@ import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { ProjectMentorshipTab } from "~/mentorship/components/ProjectMentorshipTab";
-import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import { LEGACY_TAB_TO_TAB } from "../lib/project-tabs";
 import { loadProjectDetail } from "../lib/project-detail.server";
 import { runProjectDetailAction } from "../lib/project-detail-actions.server";
@@ -159,7 +157,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   // returns { ok }), so narrow to the error-bearing shape for the page banner.
   const actionError = actionData && "error" in actionData ? actionData.error : undefined;
   const overviewLayout = useFeatureFlag("project-overview");
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const partnerNames = project.partners.map((p) => p.org.name);
   const tabParam = searchParams.get("tab");
   // Read the param under whichever tab set is live, translating one written in
@@ -177,21 +175,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   };
   const tab = resolveTab();
   const settingsOpen = tabParam === "settings" && canViewScope;
-  // Sub-tabs are a ?tab= param, so switching one is a navigation and
-  // <ScrollRestoration> would land it at the top — you'd lose your place in the
-  // page every time you looked at another tab. The tab strip stays put, so the
-  // view should too; the other hubs (education, the board's own filters) pass
-  // this for the same reason.
-  const setTab = (next: Tab | OsTab | "settings") => {
-    if (next === tab && !settingsOpen) return;
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", next);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  };
+  const { tabHref, openTab } = useTabHref();
 
   const headerPeople = useMemo(() => {
     const seen = new Set<string>();
@@ -206,6 +190,9 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     // figure was measured on a narrower shell than this one, and capping here
     // left every uncapped block on the page hanging past the right edge.
     <PageRowControlsScope>
+    <PageBarMenuItems
+      items={[canViewScope && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") }]}
+    />
     <div className={cn("flex flex-col", "gap-6")}>
       <PresenceBar className="self-end" />
 
@@ -219,23 +206,23 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
 
       <PageTabRow
         label="Project sections"
+        className="max-sm:[&_[data-slot=tabs]_svg]:hidden"
         tabs={OS_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
           label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
           icon: OS_TAB_ICONS[t],
           active: !settingsOpen && tab === t,
-          onClick: () => setTab(t),
+          href: tabHref(t),
         }))}
-        onSettings={canViewScope ? () => setTab("settings") : undefined}
-        settingsActive={settingsOpen}
+        settings={canViewScope && { active: settingsOpen, href: tabHref("settings") }}
       />
 
       {/* Page-level action errors — above the tab content so a failed save
           (e.g. the header form) is visible from any tab. The settings modal
           keeps its own inline copy. */}
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <Notice tone="danger">
           {actionError}
-        </div>
+        </Notice>
       )}
 
       {!settingsOpen && (tab === "overview" || tab === "details") && (
@@ -289,7 +276,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
 
       {settingsOpen && (
         <div className="flex flex-col gap-6 motion-safe:animate-fade-rise">
-          <h2 className="font-heading text-base font-semibold text-foreground">Project settings</h2>
+          <h2 className="sr-only">Project settings</h2>
           <ScopeTab
             project={project}
             allDomainOptions={allDomainOptions}
@@ -308,7 +295,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
       )}
 
       {/* One panel well for every tab, with a floor under it. Switching tabs
-          keeps your scroll position (see setTab's preventScrollReset), but only
+          keeps your scroll position (see Tabs), but only
           while there is somewhere to keep it: a short tab used to collapse the
           document under the current offset, and the browser clamped you back to
           the top — the header scrolling itself into view again read as the page

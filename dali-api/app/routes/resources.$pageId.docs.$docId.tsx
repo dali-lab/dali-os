@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { ChevronRight, Pencil, Share2 } from "lucide-react";
@@ -98,7 +99,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   };
 }
 
-const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const dateLabel = (iso: string) => formatDateShort(iso);
 
 function MembersBanner({ doc, banner }: { doc: { id: string; title: string }; banner: { scope: string; canShare: boolean; workspaceType: string } }) {
   const [open, setOpen] = useState(false);
@@ -110,8 +111,8 @@ function MembersBanner({ doc, banner }: { doc: { id: string; title: string }; ba
       </p>
       {banner.canShare && (
         <>
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Share2 className="h-3.5 w-3.5" aria-hidden /> Share
+          <Button onClick={() => setOpen(true)}>
+            <Share2 className="size-icon-sm" aria-hidden /> Share
           </Button>
           <ShareDialog
             page={{ id: doc.id, title: doc.title, workspaceType: banner.workspaceType as never }}
@@ -150,8 +151,8 @@ function TrashState({ docId }: { docId: string }) {
       art="default"
       title="This doc is in the trash"
       actions={
-        <Button size="sm" onClick={() => void restore()} disabled={busy}>
-          {busy ? "Restoring…" : "Restore"}
+        <Button onClick={() => void restore()} pending={busy}>
+          Restore
         </Button>
       }
     >
@@ -179,14 +180,14 @@ export default function ResourcesHubDoc() {
       )}
       {state === "trash" && doc && (
         <>
-          <h2 className="font-heading text-2xl font-semibold text-foreground">{doc.title}</h2>
+          <h2 className="text-2xl font-semibold text-foreground">{doc.title}</h2>
           <TrashState docId={doc.id} />
         </>
       )}
       {(state === "ready" || state === "empty") && doc && (
         <>
           <div className="flex flex-col gap-1 pb-4 pt-2">
-            <h2 className="font-heading text-2xl font-semibold text-foreground [overflow-wrap:anywhere]">{doc.title}</h2>
+            <h2 className="text-2xl font-semibold text-foreground [overflow-wrap:anywhere]">{doc.title}</h2>
             <p className="text-sm text-os-muted">Updated {dateLabel(doc.updatedAt)}</p>
           </div>
           {state === "empty" ? (
@@ -195,7 +196,7 @@ export default function ResourcesHubDoc() {
               title="Nothing written yet"
               actions={
                 canEditDoc ? (
-                  <Button size="sm" onClick={() => void navigate(`/documents/${doc.id}`)}>
+                  <Button onClick={() => void navigate(`/documents/${doc.id}`)}>
                     Write it in Drive
                   </Button>
                 ) : undefined
@@ -224,11 +225,11 @@ export default function ResourcesHubDoc() {
               <li key={m.id} className="min-w-0">
                 <Link
                   to={hubDocPath(hub.id, m.id)}
-                  className="flex h-11 items-center gap-2.5 rounded-os-item bg-os-card px-3 text-sm font-semibold text-foreground transition-colors hover:bg-os-card-hover"
+                  className="flex h-11 items-center gap-2.5 rounded-os-item bg-card px-3 text-sm font-semibold text-foreground transition-colors hover:bg-os-card-hover"
                 >
                   <PageIcon iconEmoji={m.iconEmoji} />
                   <span className="min-w-0 flex-1 truncate">{m.title}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-os-muted" aria-hidden />
+                  <ChevronRight className="size-icon shrink-0 text-os-muted" aria-hidden />
                 </Link>
               </li>
             ))}

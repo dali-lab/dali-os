@@ -1,3 +1,5 @@
+import { quoted } from "~/lib/confirm-copy";
+import { Segmented } from "~/components/ui/Segmented";
 import React, { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useFetcher, useRevalidator } from "react-router";
@@ -27,6 +29,7 @@ import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhit
 import { AddGoogleMeetButton } from "~/calendar/components/AddGoogleMeetButton";
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
+import { NowLine } from "~/calendar/components/NowLine";
 import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
 import { SeriesEndNotice } from "~/calendar/components/SeriesEndNotice";
 import { LinkArtIcon } from "~/components/LinkArt";
@@ -35,8 +38,8 @@ import type {
   EventBlock, EventAttendeeDTO, EventLinkDTO, EventRsvpTarget, RsvpStatus, WhDay,
 } from "~/calendar/lib/types";
 import {
-  HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
-  DAY_KEYS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
+  HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, PHONE_DAY_START_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
+  DAY_LABELS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
   formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
 } from "~/calendar/lib/event-block";
 import type { EventLane } from "~/calendar/lib/event-block";
@@ -110,7 +113,7 @@ function DetailSection({
 }) {
   return (
     <section className="mt-3.5">
-      <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-os-grey">
+      <h4 className="mb-1.5 text-[11px] font-semibold text-foreground">
         {label}
       </h4>
       {children}
@@ -123,7 +126,7 @@ const GUEST_STATUS: Record<
   { label: string; icon: React.ComponentType<{ className?: string }>; className: string }
 > = {
   Accepted: { label: "going", icon: Check, className: "text-os-green" },
-  Declined: { label: "can't go", icon: X, className: "text-os-red" },
+  Declined: { label: "can't go", icon: X, className: "text-destructive" },
   Tentative: { label: "maybe", icon: HelpCircle, className: "text-os-amber" },
   Pending: { label: "awaiting", icon: Clock, className: "text-os-muted" },
 };
@@ -133,7 +136,7 @@ function GuestStatusIcon({ status }: { status: RsvpStatus }) {
   return (
     <Tooltip content={s.label}>
       <span className="inline-flex" role="img" aria-label={s.label}>
-        <s.icon className={cn("h-3.5 w-3.5", s.className)} />
+        <s.icon className={cn("size-icon-sm", s.className)} />
       </span>
     </Tooltip>
   );
@@ -144,36 +147,36 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
   const accepted = attendees.filter((a) => a.status === "Accepted").length;
 
   return (
-    <section className="mt-3 border-t border-os-container pt-2">
+    <section className="mt-3 border-t border-border pt-2">
       <button
         type="button"
         aria-expanded={expanded}
         onPointerDown={(ev) => ev.stopPropagation()}
         onClick={() => setExpanded((v) => !v)}
-        className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 text-left transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none"
+        className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 text-left transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none"
       >
         <span className="flex shrink-0 -space-x-1.5">
           {attendees.slice(0, GUESTS_COLLAPSED).map((a, i) => (
-            <span key={`${a.name}-${i}`} className="rounded-full ring-2 ring-os-card">
+            <span key={`${a.name}-${i}`} className="rounded-full ring-2 ring-card">
               <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
             </span>
           ))}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-os-grey">
+        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">
             {attendees.length} {attendees.length === 1 ? "guest" : "guests"}
           </span>{" "}
           · {accepted} going
         </span>
         <ChevronDown
-          className={cn("h-4 w-4 shrink-0 text-os-muted transition-transform", expanded && "rotate-180")}
+          className={cn("size-icon shrink-0 text-os-muted transition-transform", expanded && "rotate-180")}
           aria-hidden
         />
       </button>
       {expanded && (
         <ul className="mb-1 mt-0.5 flex flex-col">
           {attendees.map((a, i) => (
-            <li key={`${a.name}-${i}`} className="flex h-7 items-center gap-2 text-[13px]">
+            <li key={`${a.name}-${i}`} className="flex h-7 items-center gap-2 text-sm">
               <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
               <Tooltip content={a.email && a.email !== a.name ? `${a.name} · ${a.email}` : a.name}>
                 <span
@@ -187,7 +190,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
                 </span>
               </Tooltip>
               <span className="flex shrink-0 items-center justify-end gap-1.5">
-                {a.optional && <span className="text-[11px] text-os-grey">optional</span>}
+                {a.optional && <span className="text-[11px] text-muted-foreground">optional</span>}
                 {a.organizer && <span className="text-[11px] text-os-muted">organizer</span>}
                 <GuestStatusIcon status={a.status} />
               </span>
@@ -318,42 +321,29 @@ export function EventRsvpControl({
 
   return (
     <section className="mt-3.5">
-      <p className="text-[13px] font-semibold text-foreground">
+      <p className="text-sm font-semibold text-foreground">
         {status === "Pending" ? "Are you going?" : "Your answer"}
       </p>
-      <div className="mt-2 flex gap-0.5 rounded-os-item bg-os-well p-0.5">
-        {RSVP_CHOICES.map((choice) => {
-          const active = status === choice.status;
-          return (
-            <button
-              key={choice.response}
-              type="button"
-              disabled={busy}
-              aria-pressed={active}
-              onClick={() => answer(choice.response)}
-              className={cn(
-                "flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] text-[13px] transition-[background-color,color,transform] duration-100 ease-out disabled:opacity-60 motion-safe:active:scale-[0.97] motion-reduce:transition-none",
-                active
-                  ? "bg-os-card font-semibold text-foreground shadow-[0_0_0_1px_var(--color-os-container)]"
-                  : "text-os-grey hover:bg-os-hover hover:text-foreground",
-              )}
-            >
-              <choice.icon className={cn("h-3.5 w-3.5", active && "text-os-accent")} />
-              {choice.label}
-            </button>
-          );
-        })}
-      </div>
+      <Segmented
+        fullWidth
+        className="mt-2"
+        ariaLabel={status === "Pending" ? "Are you going?" : "Your answer"}
+        activation="manual"
+        disabled={busy}
+        value={RSVP_CHOICES.find((c) => c.status === status)?.response ?? ""}
+        onChange={answer}
+        options={RSVP_CHOICES.map((c) => ({ value: c.response, label: c.label, icon: c.icon }))}
+      />
       {(error ?? fetcher.data?.error) && (
-        <p className="mt-1.5 text-[12px] text-os-red">{error ?? fetcher.data?.error}</p>
+        <p className="mt-1.5 text-xs text-destructive">{error ?? fetcher.data?.error}</p>
       )}
       {showPropose && (
         <button
           type="button"
           onClick={() => setProposeOpen(true)}
-          className="mt-2 inline-flex items-center gap-1 text-[13px] text-os-accent hover:underline"
+          className="mt-2 inline-flex items-center gap-1 text-sm text-os-accent-ink hover:underline"
         >
-          <Clock className="h-3.5 w-3.5" />
+          <Clock className="size-icon-sm" />
           Propose new time
         </button>
       )}
@@ -382,12 +372,12 @@ export function EventRsvpControl({
             </div>
           </div>
           <ModalFooter onCancel={() => setProposeOpen(false)}>
-            <Button variant="primary" size="md"
+            <Button variant="primary"
               type="button"
-              disabled={proposing || !proposeDate || !proposeTime}
+              pending={proposing} disabled={!proposeDate || !proposeTime}
               onClick={submitProposal}
             >
-              {proposing ? "Proposing…" : "Propose time"}
+              Propose time
             </Button>
           </ModalFooter>
         </Modal>
@@ -450,12 +440,12 @@ export function EventDetailBody({
 
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
-        <h3 className="font-heading text-[17px] font-semibold leading-snug text-foreground break-words">
+        <h3 className="text-lg font-semibold leading-snug text-foreground break-words">
           {title}
         </h3>
-        <p className="mt-1 text-[13px] text-os-grey">{timeRange}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{timeRange}</p>
         {sourceLabel && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-os-grey">
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <span
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: accentColor || "var(--color-os-accent)" }}
@@ -469,14 +459,7 @@ export function EventDetailBody({
         <span className="-mt-1 -mr-1 flex shrink-0 items-center">
           {headerActions}
           {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close event details"
-              className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <IconButton label="Close event details" icon={X} onClick={onClose} />
           )}
         </span>
       )}
@@ -490,14 +473,14 @@ export function EventDetailBody({
         onPointerDown={(ev) => ev.stopPropagation()}
         className={buttonClasses("primary", "md", "mt-3.5 w-full")}
       >
-        <Video className="h-4 w-4" />
+        <Video className="size-icon" />
         {videoLink.label}
       </a>
     )}
 
     {location && (
       <DetailSection label="Location">
-        <p className="text-[13px] text-foreground whitespace-pre-wrap break-words">{location}</p>
+        <p className="text-sm text-foreground whitespace-pre-wrap break-words">{location}</p>
       </DetailSection>
     )}
 
@@ -507,7 +490,7 @@ export function EventDetailBody({
 
     {description && (
       <DetailSection label="Description">
-        <p className="text-[13px] text-foreground whitespace-pre-wrap break-words">
+        <p className="text-sm text-foreground whitespace-pre-wrap break-words">
           {description}
         </p>
       </DetailSection>
@@ -522,12 +505,12 @@ export function EventDetailBody({
             target={l.kind === "notes" ? undefined : "_blank"}
             rel="noreferrer noopener"
             onPointerDown={(ev) => ev.stopPropagation()}
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-os-accent hover:underline break-all"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent-ink hover:underline break-all"
           >
             {l.kind === "notes" ? (
-              <FileText className="h-3.5 w-3.5 shrink-0" />
+              <FileText className="size-icon-sm shrink-0" />
             ) : (
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              <ExternalLink className="size-icon-sm shrink-0" />
             )}
             {l.label}
           </a>
@@ -536,11 +519,11 @@ export function EventDetailBody({
     )}
     {footer}
     {(organizerName || footerEnd) && (
-      <div className="mt-3.5 border-t border-os-container pt-2">
+      <div className="mt-3.5 border-t border-border pt-2">
         {organizerName && (
           <Tooltip content={organizerName}>
             <p data-testid="event-organizer" className="line-clamp-2 text-xs text-os-muted [overflow-wrap:anywhere]">
-              Organized by <span className="font-medium text-os-grey">{organizerName}</span>
+              Organized by <span className="font-medium text-muted-foreground">{organizerName}</span>
             </p>
           </Tooltip>
         )}
@@ -682,12 +665,12 @@ export function CalendarEventDetailPopover({
  *  than a control on the popover's raised dark surface, so these carry a filled
  *  ground of their own in both themes. */
 export const popoverActionBtn =
-  "inline-flex items-center gap-1.5 rounded-full border border-os-container bg-os-well px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-os-container-hi";
+  buttonClasses("secondary");
 
 /** A full-width row in the detail popover's meeting section — the note,
  *  attendance and whiteboard entries all wear it. */
 export const popoverRowBtn =
-  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-[13px] font-medium leading-5 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none";
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-sm font-medium leading-5 text-foreground transition-[background-color,transform] hover:bg-os-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none";
 
 // Per-meeting controls in the event detail popover: log the meeting on your own
 // timesheet. The timesheet toggle writes
@@ -720,7 +703,7 @@ export function MeetingDetailToggles({ meeting }: { meeting: NonNullable<EventBl
         label="Timesheet"
       />
       {timesheetFetcher.data?.error && (
-        <p className="text-[12px] text-os-red">{timesheetFetcher.data.error}</p>
+        <p className="text-xs text-destructive">{timesheetFetcher.data.error}</p>
       )}
     </div>
   );
@@ -752,6 +735,8 @@ type BlockDragState =
   | { kind: "resize-top"; fixed: number; colEl: HTMLElement }
   | { kind: "resize-bottom"; fixed: number; colEl: HTMLElement };
 
+// Under this a block has room for its title and nothing else.
+const SHORT_EVENT_PX = 24;
 const LONG_PRESS_MS = 400;
 const LONG_PRESS_SLOP_PX = 8;
 // Empty strip kept clear on the right of each day column when drag-to-create is
@@ -794,11 +779,7 @@ export function WeekGridEvent({
     setDetailOpen(false);
     if (!e.recurring) {
       const ok = await dialog.confirm({
-        title: e.label
-          ? `${tracked ? STOP_TRACKING_LABEL : "Delete"} "${e.label}"?`
-          : tracked
-            ? "Stop tracking this meeting?"
-            : "Delete this event?",
+        title: `${tracked ? STOP_TRACKING_LABEL : "Delete"} ${quoted(e.label, tracked ? "this meeting" : "this event")}?`,
         description: tracked ? STOP_TRACKING_DESCRIPTION : "The event is removed from the calendar. This can't be undone.",
         confirmLabel: tracked ? STOP_TRACKING_LABEL : "Delete",
         tone: "destructive",
@@ -1129,8 +1110,9 @@ export function WeekGridEvent({
       <div
         ref={setAnchorEl}
         className={cn(
-          "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden",
-          "transition-[box-shadow,transform,filter] duration-150 ease-out motion-reduce:transition-none",
+          "absolute left-0 right-0 px-1.5 font-semibold overflow-hidden",
+          displayBodyHeight < SHORT_EVENT_PX ? "flex items-center text-[11px] leading-none" : "py-1 text-xs leading-tight",
+          "transition-[box-shadow,transform,filter] motion-reduce:transition-none",
           displayBufferBefore === 0 && "rounded-t-md",
           displayBufferAfter === 0 && "rounded-b-md",
           // The inset left bar reads as a stray grey stripe on a hollow block
@@ -1144,7 +1126,7 @@ export function WeekGridEvent({
           skin.className,
           (clickable || movable) &&
             cn(
-              "motion-safe:hover:-translate-y-px motion-safe:hover:brightness-[1.04] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]",
+              "motion-safe:hover:-translate-y-px motion-safe:hover:brightness-[1.04] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
               skin.outlined
                 ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20 hover:shadow-[0_4px_10px_-3px_color-mix(in_srgb,var(--color-os-shadow)_60%,transparent)]"
                 : skin.pastel
@@ -1232,17 +1214,11 @@ export function WeekGridEvent({
           headerActions={
             (e.onEdit || e.onDuplicate || e.onDelete) && (
               <span onPointerDown={(ev) => ev.stopPropagation()} className="flex items-center">
-                {e.onEdit && e.editLockedReason && (
-                  <Tooltip content={e.editLockedReason} placement="bottom">
-                    <span className="inline-flex">
-                      <IconButton label="Edit event" icon={Pencil} disabled />
-                    </span>
-                  </Tooltip>
-                )}
-                {e.onEdit && !e.editLockedReason && (
+                {e.onEdit && (
                   <IconButton
                     label="Edit event"
                     icon={Pencil}
+                    disabledReason={e.editLockedReason}
                     onClick={(ev) => {
                       // The composer opens where this popover card sits, so
                       // editing reads as the card flipping into edit mode.
@@ -1254,7 +1230,7 @@ export function WeekGridEvent({
                   />
                 )}
                 {(e.onDuplicate || e.onDelete) && (
-                  <Menu align="right" ariaLabel="More event actions" trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+                  <Menu align="right" ariaLabel="Actions for this event" trigger={<IconButton label="Actions for this event" icon={MoreHorizontal} />}>
                     {e.onDuplicate && (
                       <Menu.Item
                         onSelect={() => {
@@ -1263,7 +1239,7 @@ export function WeekGridEvent({
                           e.onDuplicate?.(anchor);
                         }}
                       >
-                        <Copy className="h-3.5 w-3.5 text-os-grey" /> Duplicate
+                        <Copy className="size-icon-sm text-muted-foreground" /> Duplicate
                       </Menu.Item>
                     )}
                     {e.onDelete && (
@@ -1271,7 +1247,7 @@ export function WeekGridEvent({
                       // scope and confirms there. One-off deletes confirm here.
                       <Menu.Item onSelect={() => void requestDelete()}>
                         <span className="flex items-center gap-2 text-destructive">
-                          <Trash2 className="h-3.5 w-3.5" /> {tracked ? STOP_TRACKING_LABEL : "Delete"}
+                          <Trash2 className="size-icon-sm" /> {tracked ? STOP_TRACKING_LABEL : "Delete"}
                           {e.recurring ? "…" : ""}
                         </span>
                       </Menu.Item>
@@ -1288,12 +1264,12 @@ export function WeekGridEvent({
               {e.meeting && <SeriesEndNotice meeting={e.meeting} />}
               {e.meeting && (
                 <div
-                  className="mt-3 border-t border-os-container pt-2"
+                  className="mt-3 border-t border-border pt-2"
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
                   {e.meeting.notePageId ? (
                     <Link to={`/documents/${e.meeting.notePageId}`} className={popoverRowBtn}>
-                      <NotebookPen className="h-4 w-4 shrink-0 text-os-grey" /> Meeting note
+                      <NotebookPen className="size-icon shrink-0 text-muted-foreground" /> Meeting note
                     </Link>
                   ) : e.meeting.canOpenNote ? (
                     <OpenMeetingNoteButton
@@ -1323,11 +1299,11 @@ export function WeekGridEvent({
                     to={meetingOccurrenceHref(e.meeting.meetingId, e.meeting.occurrenceStart)}
                     className={popoverRowBtn}
                   >
-                    <Users className="h-4 w-4 shrink-0 text-os-grey" /> Attendance
+                    <Users className="size-icon shrink-0 text-muted-foreground" /> Attendance
                   </Link>
                   {e.meeting.whiteboardPageId ? (
                     <Link to={`/whiteboard/${e.meeting.whiteboardPageId}`} className={popoverRowBtn}>
-                      <Shapes className="h-4 w-4 shrink-0 text-os-grey" /> Whiteboard
+                      <Shapes className="size-icon shrink-0 text-muted-foreground" /> Whiteboard
                     </Link>
                   ) : e.meeting.canAddWhiteboard ? (
                     <AddMeetingWhiteboardButton
@@ -1344,7 +1320,7 @@ export function WeekGridEvent({
                 // An external event with nothing behind it yet. Tracking it is
                 // what gives the popover the note + attendance rows.
                 <div
-                  className="mt-3 border-t border-os-container pt-2"
+                  className="mt-3 border-t border-border pt-2"
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
                   {e.trackable && <TrackEventButton trackable={e.trackable} className={popoverRowBtn} />}
@@ -1381,6 +1357,8 @@ function tzAbbrev(timezone: string): string {
     return "";
   }
 }
+
+const PHONE_DAY_CLASS = "max-md:h-[calc(100dvh-23rem)] max-md:min-h-[320px] max-md:items-start max-md:overflow-y-auto";
 
 export function WeekGrid({
   days,
@@ -1547,6 +1525,8 @@ export function WeekGrid({
   // scroll isn't yanked back). Assigning scrollTop in the ref callback runs on
   // the client before paint — no midnight-then-jump flash, no SSR effect.
   const didInitScroll = useRef(false);
+  const didInitPhoneScroll = useRef(false);
+  const phoneDay = fillAndScroll && fitWidth;
   const scrollElRef = useRef<HTMLDivElement | null>(null);
 
   // Width of the scrollable grid's vertical scrollbar, measured live. The header
@@ -1570,7 +1550,10 @@ export function WeekGrid({
   const scrollRef = useCallback(
     (el: HTMLDivElement | null) => {
       scrollElRef.current = el;
-      if (fillAndScroll && el && !didInitScroll.current) {
+      if (phoneDay && el) {
+        if (!didInitPhoneScroll.current) el.scrollTop = PHONE_DAY_START_HOUR * HOUR_PX;
+        didInitPhoneScroll.current = true;
+      } else if (fillAndScroll && el && !didInitScroll.current) {
         // Centre midday in whatever height the grid actually got, rather than
         // parking a fixed hour at the top: on a short window that put the whole
         // afternoon below the fold. Reading clientHeight here forces layout, so
@@ -1581,7 +1564,7 @@ export function WeekGrid({
       }
       if (el) measureScrollbar();
     },
-    [fillAndScroll, measureScrollbar],
+    [fillAndScroll, phoneDay, measureScrollbar],
   );
 
   // Re-measure on any width change (viewport resize, breakpoint crossing, the
@@ -1759,17 +1742,17 @@ export function WeekGrid({
         view in fillAndScroll mode — no sticky needed. Same scrollbar-width
         reservation as the band so its columns line up with the grid's. */}
     <div
-      className={`flex bg-background select-none ${
+      className={`flex border-b border-border bg-card select-none ${
         stickyHeader ? "sticky top-0 z-[4]" : ""
       }`}
       style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
     >
       {/* Left gutter — matches the hour-axis width */}
       <div
-        className={`sticky left-0 z-[5] bg-background w-14 shrink-0 flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
+        className={`sticky left-0 z-[5] bg-card w-14 shrink-0 border-r border-border flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
       >
         {timezone && (
-          <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground leading-none">
+          <span className="text-[10px] font-semibold text-muted-foreground leading-none">
             {tzAbbrev(timezone)}
           </span>
         )}
@@ -1781,22 +1764,30 @@ export function WeekGrid({
         return (
           <div
             key={idx}
-            className={`flex-1 min-w-0 flex flex-col items-center justify-center ${
-              showProviderRow ? "h-20" : "h-12"
-            } ${
-              // Periods end on a Saturday, which is the week's last column, and
-              // the edge has to survive there.
-              periodEnd ? "border-r-2 border-r-os-accent-ink" : ""
-            } ${periodStart ? "border-l-2 border-l-os-accent-ink" : ""} ${
-              periodStart || periodEnd ? "bg-os-accent/10" : ""
-            }`}
+            aria-current={isToday ? "date" : undefined}
+            className={cn(
+              "flex min-w-0 flex-1 flex-col items-center justify-center border-border",
+              showProviderRow ? "h-20" : "h-12",
+              periodEnd ? "border-r-2 border-r-os-accent-ink" : "border-r last:border-r-0",
+              periodStart && "border-l-2 border-l-os-accent-ink",
+              (periodStart || periodEnd) && "bg-os-accent-ink/10",
+            )}
           >
-            <div className={`mb-0.5 text-[10px] font-semibold tracking-wide ${isToday ? "text-os-accent" : "text-muted-foreground"}`}>{DAY_KEYS[d.dayOfWeek]}</div>
-            <div className={isToday ? "flex items-center justify-center w-6 h-6 rounded-full bg-os-accent text-sm font-bold text-os-on-accent" : "text-sm font-bold text-foreground"}>{d.num}</div>
+            <span className={cn("text-[10px] font-semibold", isToday ? "text-os-accent-ink" : "text-muted-foreground")}>
+              {DAY_LABELS[d.dayOfWeek]}
+            </span>{" "}
+            <span
+              className={cn(
+                "flex h-6 min-w-6 items-center justify-center text-sm font-bold",
+                isToday ? "rounded-full bg-os-accent text-os-on-accent" : "text-foreground",
+              )}
+            >
+              {d.num}
+            </span>
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">
                 <span
-                  className="text-[8px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
+                  className="text-[10px] font-semibold text-os-accent-ink leading-none"
                 >
                   Pay starts
                 </span>
@@ -1805,16 +1796,16 @@ export function WeekGrid({
             {periodEnd && !showProviderRow && (
               <Tooltip content="Last day of this pay period" placement="bottom">
                 <span
-                  className="text-[8px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
+                  className="text-[10px] font-semibold text-os-accent-ink leading-none"
                 >
                   Pay ends
                 </span>
               </Tooltip>
             )}
             {showProviderRow && (
-              <div className="flex items-center gap-0.5 mt-0.5 text-muted-foreground/50">
-                <Building2 className="w-2.5 h-2.5" />
-                <Wifi className="w-2.5 h-2.5" />
+              <div className="flex items-center gap-0.5 mt-0.5 text-os-muted">
+                <Building2 className="size-icon-sm" />
+                <Wifi className="size-icon-sm" />
               </div>
             )}
           </div>
@@ -1828,13 +1819,13 @@ export function WeekGrid({
         // Measured live (scrollbarWidth) rather than via CSS scrollbar-gutter,
         // which the desktop WKWebView doesn't honor on this band — see the
         // measureScrollbar note above.
-        className="flex border-b border-border bg-background select-none"
+        className="flex border-b border-border bg-card select-none"
         style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
       >
         {/* Left gutter — matches the hour-axis width */}
-        <div className="sticky left-0 z-[5] bg-background w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
-          <span className="text-[9px] font-medium uppercase tracking-wide text-muted-foreground leading-none">
-            all-day
+        <div className="sticky left-0 z-[5] bg-card w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
+          <span className="text-[10px] font-semibold text-muted-foreground leading-none">
+            All day
           </span>
         </div>
         {/* One cell per day column */}
@@ -1907,10 +1898,10 @@ export function WeekGrid({
         // the scrollbar toggles; the all-day band above matches its columns to
         // ours by measuring our real scrollbar width (see measureScrollbar).
         fillAndScroll ? "md:flex-1 md:min-h-0 md:items-start md:overflow-y-auto md:overflow-x-hidden md:[scrollbar-gutter:stable]" : ""
-      }`}
+      } ${phoneDay ? PHONE_DAY_CLASS : ""}`}
     >
       {/* Hour axis */}
-      <div className="sticky left-0 z-[5] flex flex-col w-14 shrink-0 border-r border-border bg-background text-[11px] text-muted-foreground">
+      <div className="sticky left-0 z-[5] flex flex-col w-14 shrink-0 border-r border-border bg-card text-[11px] text-muted-foreground">
         {HOURS.map((h) => (
           <div key={h} style={{ height: HOUR_PX }} className="shrink-0 px-2 pt-1 text-right">
             {formatHour(h)}
@@ -1994,15 +1985,7 @@ export function WeekGrid({
                     ))}
                 </Fragment>
               ))}
-            {isToday && nowLineTop != null && (
-              <div
-                className="absolute left-0 right-0 h-0.5 bg-os-accent pointer-events-none z-[3]"
-                style={{ top: nowLineTop }}
-                aria-label="Current time"
-              >
-                <div className="absolute left-0 -top-[3px] w-2 h-2 rounded-full bg-os-accent" />
-              </div>
-            )}
+            {isToday && nowLineTop != null && <NowLine top={nowLineTop} />}
             {drag && drag.dayIdx === idx && (() => {
               const lo = Math.min(drag.anchor, drag.hover);
               const hi = Math.max(drag.anchor, drag.hover);
@@ -2015,11 +1998,11 @@ export function WeekGrid({
               const captionBelow = top < 16;
               return (
                 <div
-                  className="absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 pointer-events-none rounded-sm z-[3] shadow-md"
+                  className="absolute left-0 right-0 border-2 border-os-accent-ink bg-os-accent-ink/15 pointer-events-none rounded-md z-[3] shadow-md"
                   style={{ top, height: heightHours * HOUR_PX }}
                 >
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-card/90 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink ${
                       captionBelow ? "top-1" : "bottom-full mb-1"
                     }`}
                   >
@@ -2045,14 +2028,14 @@ export function WeekGrid({
                   // Body drag moves the whole block; the edge handles below
                   // resize it (they stopPropagation so they win over this).
                   onPointerDown={resizable ? startMove : undefined}
-                  className={`absolute left-0 right-0 rounded-sm z-[3] ${entryColor ? "" : "border-2 border-os-accent bg-os-accent/15"} ${
+                  className={`absolute left-0 right-0 rounded-md z-[3] ${entryColor ? "" : "border-2 border-os-accent-ink bg-os-accent-ink/15"} ${
                     resizable ? (move ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
                   }`}
                   style={{ top, height }}
                 >
                   {/* Caption above the top edge — see drag-preview note. */}
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent pointer-events-none ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-card/90 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink pointer-events-none ${
                       top < 16 ? "top-1" : "bottom-full mb-1"
                     }`}
                   >

@@ -16,7 +16,7 @@ describe("expiryNote", () => {
   });
 
   it("shows the date further out", () => {
-    expect(expiryNote("2027-03-14T12:00:00Z", "America/New_York", NOW)).toEqual({ text: "Expires Mar 14", soon: false });
+    expect(expiryNote("2027-03-14T12:00:00Z", "America/New_York", NOW)).toEqual({ text: "Expires Mar 14, 2027", soon: false });
   });
 
   it("counts whole days up", () => {
@@ -85,10 +85,10 @@ function delivery(over: Partial<DeliveryRowDTO>): DeliveryRowDTO {
 
 describe("deliveries", () => {
   it("colours the dot by how it went", () => {
-    expect(deliveryTone(delivery({}))).toBe("success");
-    expect(deliveryTone(delivery({ attempts: 3 }))).toBe("warning");
-    expect(deliveryTone(delivery({ status: "pending", attempts: 1 }))).toBe("warning");
-    expect(deliveryTone(delivery({ status: "gave_up", attempts: 5 }))).toBe("danger");
+    expect(deliveryTone(delivery({}))).toBe("done");
+    expect(deliveryTone(delivery({ attempts: 3 }))).toBe("waiting");
+    expect(deliveryTone(delivery({ status: "pending", attempts: 1 }))).toBe("waiting");
+    expect(deliveryTone(delivery({ status: "gave_up", attempts: 5 }))).toBe("stopped");
   });
 
   it("explains retries and gave-up deliveries, and marks test events", () => {

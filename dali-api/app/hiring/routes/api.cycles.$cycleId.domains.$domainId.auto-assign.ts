@@ -5,7 +5,8 @@ import { logAuditEvent } from "~/lib/audit";
 import { createReviews } from "~/hiring/lib/reviews.server";
 import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { inReviewPipelineFilter, submittedDomainApplicationFilter } from "~/hiring/lib/application-pipeline-filter";
+import { submittedDomainApplicationFilter } from "~/hiring/lib/application-pipeline-filter";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
@@ -76,10 +77,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       selected: true,
       domainId: domainId!,
       ...submittedDomainApplicationFilter,
-      application: {
-        applicationCycleId: cycleId!,
-        ...inReviewPipelineFilter,
-      },
+      application: await inReviewWhere({ applicationCycleId: cycleId! }),
       ...(applicationIdsFilter && applicationIdsFilter.length > 0
         ? { id: { in: applicationIdsFilter } }
         : {}),

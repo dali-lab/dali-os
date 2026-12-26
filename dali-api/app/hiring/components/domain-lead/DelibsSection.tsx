@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { DomainRoundSummary } from "~/hiring/lib/domain-lead-types";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import type { DelibsSession } from "~/hiring/components/domain-lead/table-shared";
 
 // One row per delib round, in timeline order.
@@ -38,31 +38,31 @@ export function DelibsSection({ cycleId, domainId, sessions, rounds }: {
     const countLabel = ` (${count})`;
     if (session?.status === "Active") {
       return (
-        <a href={`/hiring/domain-lead/delibs/${session.id}`} className={buttonClasses("primary", "sm")}>
+        <a href={`/hiring/domain-lead/delibs/${session.id}`} className={buttonClasses("secondary")}>
           Continue{countLabel}
         </a>
       );
     }
     const reopen = session?.status === "Closed";
     return (
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         onClick={() => openDelibs(round.id)}
-        disabled={loading === round.id || count === 0}
-        className={buttonClasses("secondary", "sm")}
+        pending={loading === round.id}
+        disabled={count === 0}
       >
-        {loading === round.id ? (reopen ? "Reopening…" : "Starting…") : `${reopen ? "Reopen" : "Start"}${countLabel}`}
-      </button>
+        {`${reopen ? "Reopen" : "Start"}${countLabel}`}
+      </Button>
     );
   }
 
   return (
     <div className="flex flex-col gap-2">
       {rounds.map((round) => (
-        <div key={round.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3">
+        <div key={round.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-sm font-semibold text-foreground">{round.label}</span>
-            <span className="text-sm text-os-grey">{roundPurpose(round)}</span>
+            <span className="text-sm text-muted-foreground">{roundPurpose(round)}</span>
           </div>
           {renderButton(round, sessions.find((s) => s.roundId === round.id))}
         </div>

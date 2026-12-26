@@ -32,7 +32,6 @@ export function QuestionEditor({
         <h3 className="text-2xl font-semibold tracking-tight">Question {index + 1}</h3>
         <Segmented
           ariaLabel="Question type"
-          size="md"
           value={question.type}
           options={TYPES}
           onChange={(type) => onChange(changeQuestionType(question, type))}
@@ -73,9 +72,9 @@ export function QuestionEditor({
                         options: question.options.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)),
                       })
                     }
-                    className={cn("flex-1", correct && "border-os-accent/60")}
+                    className={cn("flex-1", correct && "border-os-accent-ink/60")}
                   />
-                  <span className={cn("w-14 shrink-0 text-xs", correct ? "text-os-accent" : "invisible")} aria-hidden={!correct}>
+                  <span className={cn("w-14 shrink-0 text-xs", correct ? "text-os-accent-ink" : "invisible")} aria-hidden={!correct}>
                     Correct
                   </span>
                   <IconButton
@@ -95,9 +94,9 @@ export function QuestionEditor({
           <button
             type="button"
             onClick={() => onChange({ ...question, options: [...question.options, { id: createId("opt"), text: "" }] })}
-            className={buttonClasses("ghost", "sm", "mt-3")}
+            className={buttonClasses("ghost", "md", "mt-3")}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add option
           </button>
         </section>
@@ -135,9 +134,9 @@ export function QuestionEditor({
           <button
             type="button"
             onClick={() => onChange({ ...question, acceptedAnswers: [...question.acceptedAnswers, ""] })}
-            className={buttonClasses("ghost", "sm", "mt-3")}
+            className={buttonClasses("ghost", "md", "mt-3")}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus className="size-icon-sm" aria-hidden />
             Add accepted answer
           </button>
         </section>

@@ -1,7 +1,7 @@
 import { FileText, ClipboardList, FileSignature, FolderOpen, Plus, ChevronDown, LayoutTemplate, Upload, Shapes, Presentation, NotebookPen } from "lucide-react";
 import { useState, useRef } from "react";
 import type { ReactNode } from "react";
-import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
+import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { uploadEditorImage, uploadErrorMessage } from "~/components/doc/upload";
@@ -241,18 +241,14 @@ export function NewMenu({
       align="right"
       ariaLabel={`New in ${label}`}
       trigger={
-        <button
-          type="button"
-          data-testid={`drive-new-menu-${scope.id}`}
-          className={DRIVE_TOOLBAR_BTN}
-        >
-          <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} /> New
-          <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-        </button>
+        <Button data-testid={`drive-new-menu-${scope.id}`}>
+          <Plus className="size-icon" aria-hidden /> New
+          <ChevronDown className="size-icon-sm" aria-hidden />
+        </Button>
       }
     >
       <Menu.Item
-        icon={<FileText className="w-3.5 h-3.5" />}
+        icon={<FileText className="size-icon-sm" />}
         disabled={docBlock !== null}
         onSelect={() => void actions.createDoc()}
       >
@@ -261,7 +257,7 @@ export function NewMenu({
         </CreateLabel>
       </Menu.Item>
       <Menu.Item
-        icon={<FolderOpen className="w-3.5 h-3.5" />}
+        icon={<FolderOpen className="size-icon-sm" />}
         disabled={folderBlock !== null}
         onSelect={() => void actions.createFolder()}
       >
@@ -270,7 +266,7 @@ export function NewMenu({
         </CreateLabel>
       </Menu.Item>
       <Menu.Item
-        icon={<Shapes className="w-3.5 h-3.5" />}
+        icon={<Shapes className="size-icon-sm" />}
         disabled={docBlock !== null}
         onSelect={() => void actions.createWhiteboard()}
       >
@@ -278,7 +274,7 @@ export function NewMenu({
           New whiteboard
         </CreateLabel>
       </Menu.Item>
-      <Menu.Sub label="New slide deck" icon={<Presentation className="w-3.5 h-3.5" />} disabled={docBlock !== null}>
+      <Menu.Sub label="New slide deck" icon={<Presentation className="size-icon-sm" />} disabled={docBlock !== null}>
         <Menu.Item onSelect={() => void actions.createSlides()}>
           <CreateLabel testId={`drive-new-slides-${scope.id}`} blockedReason={docBlock}>
             Blank deck
@@ -297,7 +293,7 @@ export function NewMenu({
       </Menu.Sub>
       {notebook.kind !== "unavailable" && (
         <Menu.Item
-          icon={<NotebookPen className="w-3.5 h-3.5" />}
+          icon={<NotebookPen className="size-icon-sm" />}
           disabled={notebook.kind === "blocked"}
           onSelect={() => void createNotebook()}
         >
@@ -309,25 +305,25 @@ export function NewMenu({
           </CreateLabel>
         </Menu.Item>
       )}
-      <Menu.Item icon={<ClipboardList className="w-3.5 h-3.5" />} disabled={rootBlock !== null} onSelect={() => void createForm()}>
+      <Menu.Item icon={<ClipboardList className="size-icon-sm" />} disabled={rootBlock !== null} onSelect={() => void createForm()}>
         <CreateLabel testId="drive-new-form" blockedReason={rootBlock}>
           New form
         </CreateLabel>
       </Menu.Item>
       {scope.id === "core" && canManageAgreements && (
-        <Menu.Item icon={<FileSignature className="w-3.5 h-3.5" />} onSelect={() => void createAgreement()}>
+        <Menu.Item icon={<FileSignature className="size-icon-sm" />} onSelect={() => void createAgreement()}>
           <span data-testid="drive-new-agreement">New agreement</span>
         </Menu.Item>
       )}
       {scope.id === "core" && canManageAgreements && (
-        <Menu.Item icon={<ClipboardList className="w-3.5 h-3.5" />} onSelect={() => void createRubric()}>
+        <Menu.Item icon={<ClipboardList className="size-icon-sm" />} onSelect={() => void createRubric()}>
           <span data-testid="drive-new-rubric">New rubric</span>
         </Menu.Item>
       )}
       {scope.id !== "mine" && (
         <>
           <Menu.Separator />
-          <Menu.Item icon={<LayoutTemplate className="w-3.5 h-3.5" />} disabled={rootBlock !== null} onSelect={onTemplate}>
+          <Menu.Item icon={<LayoutTemplate className="size-icon-sm" />} disabled={rootBlock !== null} onSelect={onTemplate}>
             <CreateLabel testId="drive-new-template" blockedReason={rootBlock}>
               From template…
             </CreateLabel>
@@ -335,7 +331,7 @@ export function NewMenu({
         </>
       )}
       <Menu.Separator />
-      <Menu.Item icon={<Upload className="w-3.5 h-3.5" />} disabled={uploading || rootBlock !== null} onSelect={onUploadClick}>
+      <Menu.Item icon={<Upload className="size-icon-sm" />} disabled={uploading || rootBlock !== null} onSelect={onUploadClick}>
         <CreateLabel testId={`drive-new-upload-${scope.id}`} blockedReason={rootBlock}>
           {uploading ? "Uploading…" : "Upload files"}
         </CreateLabel>

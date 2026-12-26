@@ -1,20 +1,27 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateShort, formatSessionWhen } from "~/lib/display";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { Layers, ListChecks } from "lucide-react";
+import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS } from "~/hiring/lib/labels";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "~/lib/cn";
-import { Select, type SelectOption, Tooltip } from "~/components/ui/floating";
+import { Select, type SelectOption } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
-import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
-import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { NavSection } from "~/components/SectionNav";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { NoInterviewsState } from "~/hiring/components/HiringEmptyStates";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
-import { DURATION_OPTIONS, BUFFER_OPTIONS, HOUR_OPTIONS, formatHour, BookableSlotsCard, FilterSelect, CoverageHeatmap } from "~/hiring/components/lead-cycle/InterviewCoverage";
+import { DURATION_OPTIONS, BUFFER_OPTIONS, HOUR_OPTIONS, formatHour, BookableSlotsCard, CoverageHeatmap } from "~/hiring/components/lead-cycle/InterviewCoverage";
 import { RoomHoldConflictModal } from "~/hiring/components/lead-cycle/LeadCycleModals";
 import { reassignInterviewer, type ReassignTarget } from "~/hiring/components/lead-cycle/interview-actions";
 import type { LeadCycleDataState } from "~/hiring/components/lead-cycle/use-lead-cycle-data";
@@ -25,28 +32,28 @@ import type { LeadCycleData } from "~/hiring/lib/lead-cycle.server";
 
 type InterviewsState = Pick<
   LeadCycleDataState,
-  | "config" | "setConfig" | "configSaved" | "configSaving" | "availableRooms" | "holdConflicts"
+  | "config" | "setConfig" | "savedConfig" | "configSaving" | "configError" | "clearConfigError" | "availableRooms" | "holdConflicts"
   | "interviewers" | "interviews" | "setInterviews" | "pendingInvites" | "coverage"
   | "loadInterviews" | "loadInterviewers" | "loadCoverage" | "saveConfig" | "keepTheirBookings"
 >;
 
 function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData["hiringEmails"]; state: InterviewsState }) {
+  const tz = useUserTimeZone();
   const os = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
   const { config, interviewers, interviews, setInterviews, pendingInvites, coverage, loadInterviews, loadInterviewers, loadCoverage } = state;
   const [resendingInviteId, setResendingInviteId] = useState<string | null>(null);
   const [reopeningId, setReopeningId] = useState<string | null>(null);
-  const [interviewDomainFilter, setInterviewDomainFilter] = useState<string>("all");
-  const [interviewStatusFilter, setInterviewStatusFilter] = useState<string>("all");
-  const [showCancelledInterviews, setShowCancelledInterviews] = useState<boolean>(false);
+  const [cancelledParam, setCancelledParam] = useSearchParamChoice("cancelled", ["hide", "show"], "hide");
+  const showCancelledInterviews = cancelledParam === "show";
   // Filter inputs derived from current data so empty options never show.
   const domainFor = (p: PendingInviteRow) => p.domainApplication.domain.name
-  const pendingStatus = (p: PendingInviteRow) => (p.withdrawn ? 'Withdrawn' : 'Awaiting schedule')
+  const pendingStatus = (p: PendingInviteRow) => (p.withdrawn ? 'Withdrawn' : 'Invited')
   const isCancelled = (status: string) =>
     status === 'CancelledByApplicant' || status === 'CancelledByAdmin'
   // Hide cancelled interviews unless the user opted in. A cancelled-only
-  // applicant still surfaces via the pending list ("Awaiting Schedule"),
+  // applicant still surfaces via the pending list ("Invited"),
   // so the dashboard keeps 1 row per applicant.
   const visibleInterviews = showCancelledInterviews
     ? interviews
@@ -60,6 +67,8 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
     ...new Set(pendingInvites.map(pendingStatus)),
     ...visibleInterviews.map(i => i.status),
   ]))
+  const [interviewDomainFilter, setInterviewDomainFilter] = useSearchParamChoice<string>("domain", availableDomains, "all");
+  const [interviewStatusFilter, setInterviewStatusFilter] = useSearchParamChoice<string>("status", availableStatuses, "all");
   const filtersActive = interviewDomainFilter !== 'all' || interviewStatusFilter !== 'all'
   const filteredInterviews = visibleInterviews.filter(i => {
     if (interviewDomainFilter !== 'all' && i.domainApplication.domain.name !== interviewDomainFilter) return false
@@ -136,7 +145,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
       !(await dialog.confirm({
         title: 'Change interview location?',
         description: 'Emails the applicant and both interviewers a location-change notice.',
-        confirmLabel: 'Change location',
+        confirmLabel: 'Change',
         tone: 'destructive',
       }))
     )
@@ -199,47 +208,33 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
       {u.firstName} {u.lastName}
     </Link>
   )
-  const statusTone = (status: string) =>
-    status === 'Scheduled' ? 'success' : status === 'Completed' ? 'accent' : 'neutral'
-  const smallTrigger = cn(rowTrigger(os.formTrigger), 'h-8 w-auto text-xs')
   const showDomainFilter = availableDomains.length > 1
   const showStatusFilter = availableStatuses.length > 1
   return (
     <div className="flex flex-col gap-6">
       <SetupCard
         title="Schedule"
-        description={
-          totalAll === 0
-            ? undefined
-            : filtersActive
-              ? `Showing ${totalRows} of ${totalAll}.`
-              : `${totalAll} applicant${totalAll === 1 ? '' : 's'}.`
-        }
       >
         {hasAnyRows && (
-          <div className="flex flex-wrap items-center gap-3">
-            {showDomainFilter && (
-              <FilterSelect label="Domain" value={interviewDomainFilter} onChange={setInterviewDomainFilter} allLabel="All domains" values={availableDomains} />
-            )}
-            {showStatusFilter && (
-              <FilterSelect label="Status" value={interviewStatusFilter} onChange={setInterviewStatusFilter} allLabel="All statuses" values={availableStatuses} />
-            )}
-            {filtersActive && (
-              <button
-                type="button"
-                onClick={() => { setInterviewDomainFilter('all'); setInterviewStatusFilter('all') }}
-                className={buttonClasses('ghost', 'sm')}
-              >
-                Clear
-              </button>
-            )}
-            <Checkbox
-              checked={showCancelledInterviews}
-              onChange={(e) => setShowCancelledInterviews(e.target.checked)}
-              label={`Show cancelled${hiddenCancelledCount > 0 && !showCancelledInterviews ? ` (${hiddenCancelledCount})` : ''}`}
-              className="text-sm text-os-grey select-none"
-            />
-          </div>
+          <FilterBar
+            columns={[
+              ...(showDomainFilter
+                ? [choiceFilter({ key: 'domain', label: 'Domain', icon: Layers, value: interviewDomainFilter === 'all' ? null : interviewDomainFilter, options: availableDomains.map(asOption), onChange: (v) => setInterviewDomainFilter(v ?? 'all') })]
+                : []),
+              ...(showStatusFilter
+                ? [choiceFilter({ key: 'status', label: 'Status', icon: ListChecks, value: interviewStatusFilter === 'all' ? null : interviewStatusFilter, options: availableStatuses.map((s) => ({ value: s, label: INTERVIEW_STATUS_LABELS[s] ?? s })), onChange: (v) => setInterviewStatusFilter(v ?? 'all') })]
+                : []),
+            ]}
+            count={filterCountText(totalRows, totalAll, ['applicant', 'applicants'])}
+            end={
+              <Checkbox
+                checked={showCancelledInterviews}
+                onChange={(e) => setCancelledParam(e.target.checked ? "show" : "hide")}
+                label={`Show cancelled${hiddenCancelledCount > 0 && !showCancelledInterviews ? ` (${hiddenCancelledCount})` : ''}`}
+                className="text-sm text-muted-foreground select-none"
+              />
+            }
+          />
         )}
         {!hasAnyRows && <NoInterviewsState filtered={false} />}
         {hasAnyRows && (
@@ -248,37 +243,32 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
               const u = p.domainApplication.application.user
               const invited = new Date(p.invitedAt)
               return (
-                <div key={`pending-${p.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3">
+                <div key={`pending-${p.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     {applicantLink(p.domainApplication.id, u)}
-                    <span className="text-sm text-os-grey">
-                      {[domainFor(p), `Invited ${invited.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`].filter(Boolean).join(' · ')}
+                    <span className="text-sm text-muted-foreground">
+                      {[domainFor(p), `Invited ${formatDateShort(invited)}`].filter(Boolean).join(' · ')}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Pill dot={p.withdrawn ? 'danger' : 'warning'}>{pendingStatus(p)}</Pill>
+                    <StatusTag word={pendingStatus(p)} />
                     {p.withdrawn ? (
-                      <button
-                        type="button"
+                      <Button
                         onClick={() => reopenScheduling(p.domainApplication.id, u.firstName ?? undefined)}
-                        disabled={reopeningId === p.domainApplication.id}
-                        className={buttonClasses('secondary', 'sm')}
+                        pending={reopeningId === p.domainApplication.id}
+                        variant="secondary"
                       >
-                        {reopeningId === p.domainApplication.id ? 'Saving…' : 'Let them rebook'}
-                      </button>
+                        Let them rebook
+                      </Button>
                     ) : (
-                      <Tooltip content={!reminderTemplateBound ? 'Write the invite reminder email on Setup to resend invites.' : null} variant="rich">
-                        <span>
-                          <button
-                            type="button"
-                            onClick={() => resendInvite(p.domainApplication.id, u.firstName ?? undefined)}
-                            disabled={!reminderTemplateBound || resendingInviteId === p.domainApplication.id}
-                            className={buttonClasses('secondary', 'sm')}
-                          >
-                            {resendingInviteId === p.domainApplication.id ? 'Sending…' : 'Resend invite'}
-                          </button>
-                        </span>
-                      </Tooltip>
+                      <Button
+                        onClick={() => resendInvite(p.domainApplication.id, u.firstName ?? undefined)}
+                        pending={resendingInviteId === p.domainApplication.id}
+                        disabledReason={!reminderTemplateBound && 'Write the invite reminder email on Setup to resend invites.'}
+                        variant="secondary"
+                      >
+                        Resend invite
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -289,22 +279,22 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
               const domainName = interview.domainApplication.domain.name
               const start = new Date(interview.startTime)
               const end = new Date(interview.endTime)
-              const when = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} to ${end.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+              const when = formatSessionWhen(start, end, tz)
               const meetUrl = !interview.room ? (interview.videoUrl ?? interview.zoomJoinUrl) : null
               return (
-                <div key={interview.id} className="flex flex-col gap-3 rounded-os-item bg-os-well px-4 py-3">
+                <div key={interview.id} className="flex flex-col gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-0.5">
                       {applicantLink(interview.domainApplication.id, interview.domainApplication.application.user)}
-                      <span className="text-sm text-os-grey">{[domainName, when].filter(Boolean).join(' · ')}</span>
+                      <span className="text-sm text-muted-foreground">{[domainName, when].filter(Boolean).join(' · ')}</span>
                     </div>
                     <span className="inline-flex items-center gap-2">
-                      <Pill dot={statusTone(interview.status)}>{interview.status}</Pill>
+                      <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>{INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}</Pill>
                       {editable && (
                         <button
                           type="button"
                           onClick={() => cancelInterview(interview)}
-                          className={buttonClasses('ghost', 'sm')}
+                          className={buttonClasses('ghost')}
                         >
                           Cancel interview
                         </button>
@@ -313,7 +303,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                   </div>
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
                     <span className="inline-flex items-center gap-2">
-                      <span className="text-os-grey">Location</span>
+                      <span className="text-muted-foreground">Location</span>
                       {editable ? (
                         <Select
                           ariaLabel="Location"
@@ -323,13 +313,13 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                             ...(config.rooms ?? []).map((r) => ({ value: r.id, label: r.name })),
                             { value: "", label: "Online" },
                           ]}
-                          buttonClassName={smallTrigger}
+                          size="sm"
                         />
                       ) : (
                         <span className="text-foreground">{locationLabel(interview.room)}</span>
                       )}
                       {meetUrl && (
-                        <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="text-os-accent hover:underline">
+                        <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="text-os-accent-ink hover:underline">
                           Join Google Meet
                         </a>
                       )}
@@ -363,7 +353,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                         return (
                           <span key={a.id} className="inline-flex items-center gap-2">
                             <span className="text-foreground">{name}</span>
-                            <span className="text-os-grey">{roleLabel}</span>
+                            <span className="text-muted-foreground">{roleLabel}</span>
                             {editable && (
                               <Select
                                 value=""
@@ -380,7 +370,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                                   description: AVAILABILITY_NOTE[c.availability],
                                   disabled: c.availability === 'booked',
                                 }))}
-                                buttonClassName={smallTrigger}
+                                size="sm"
                               />
                             )}
                           </span>
@@ -390,7 +380,13 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                 </div>
               )
             })}
-            {tableEmpty && <NoInterviewsState filtered={totalAll > 0} />}
+            {tableEmpty && <NoInterviewsState
+                filtered={totalAll > 0}
+                onClear={() => {
+                  setInterviewDomainFilter('all')
+                  setInterviewStatusFilter('all')
+                }}
+              />}
           </div>
         )}
       </SetupCard>
@@ -412,9 +408,9 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
           <SetupCard title="Coverage by domain" description="Interviewers and free hours per domain.">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {rows.map(([name, e]) => (
-                <div key={name} className="flex flex-col gap-0.5 rounded-os-item bg-os-well px-4 py-3">
+                <div key={name} className="flex flex-col gap-0.5 rounded-os-item bg-popover px-4 py-3 border border-border">
                   <span className="text-sm font-semibold text-foreground">{name}</span>
-                  <span className="text-sm text-os-grey">
+                  <span className="text-sm text-muted-foreground">
                     {e.count} interviewer{e.count === 1 ? '' : 's'} · {e.hours.toFixed(0)}h free
                   </span>
                   {e.submitted < e.count && (
@@ -432,6 +428,8 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
   );
 }
 
+const asOption = (v: string) => ({ value: v, label: v })
+
 export function InterviewsTab({
   data,
   cycleId,
@@ -444,7 +442,8 @@ export function InterviewsTab({
   state: InterviewsState;
 }) {
   const os = useOsChrome();
-  const { config, setConfig, configSaved, configSaving, availableRooms, holdConflicts, saveConfig, keepTheirBookings } = state;
+  const { config, setConfig, savedConfig, configSaving, configError, clearConfigError, availableRooms, holdConflicts, saveConfig, keepTheirBookings } = state;
+  const configChanged = JSON.stringify(config) !== JSON.stringify(savedConfig);
   return (
     <>
       <NavSection id="interview-config" title="Interview schedule">
@@ -457,7 +456,7 @@ export function InterviewsTab({
               value={String(config.slotDurationMinutes)}
               onChange={(value) => setConfig(c => ({ ...c, slotDurationMinutes: Number(value) }))}
               options={DURATION_OPTIONS.map((d): SelectOption => ({ value: String(d), label: `${d} minutes` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -467,7 +466,7 @@ export function InterviewsTab({
               value={String(config.bufferMinutes)}
               onChange={(value) => setConfig(c => ({ ...c, bufferMinutes: Number(value) }))}
               options={BUFFER_OPTIONS.map((b): SelectOption => ({ value: String(b), label: `${b} minutes` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -477,7 +476,7 @@ export function InterviewsTab({
               value={String(config.dayStartHour)}
               onChange={(value) => setConfig(c => ({ ...c, dayStartHour: Number(value) }))}
               options={HOUR_OPTIONS.map((h): SelectOption => ({ value: String(h), label: formatHour(h) }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -487,7 +486,7 @@ export function InterviewsTab({
               value={String(config.dayEndHour)}
               onChange={(value) => setConfig(c => ({ ...c, dayEndHour: Number(value) }))}
               options={HOUR_OPTIONS.map((h): SelectOption => ({ value: String(h), label: formatHour(h) }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <div className={os.fieldLabel}>
@@ -497,7 +496,7 @@ export function InterviewsTab({
               value={config.interviewStartDate}
               onChange={(value) => setConfig(c => ({ ...c, interviewStartDate: value }))}
               className="w-full"
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
               ariaLabel="Interview start date"
             />
           </div>
@@ -508,7 +507,7 @@ export function InterviewsTab({
               value={config.interviewEndDate}
               onChange={(value) => setConfig(c => ({ ...c, interviewEndDate: value }))}
               className="w-full"
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
               ariaLabel="Interview end date"
             />
           </div>
@@ -519,7 +518,7 @@ export function InterviewsTab({
               value={String(config.bookingNoticeHours)}
               onChange={(value) => setConfig(c => ({ ...c, bookingNoticeHours: Number(value) }))}
               options={[0, 1, 2, 4, 6, 8, 12, 24, 48].map((h): SelectOption => ({ value: String(h), label: h === 0 ? 'No minimum' : `${h} hours ahead` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -529,7 +528,7 @@ export function InterviewsTab({
               value={String(config.rescheduleNoticeHours)}
               onChange={(value) => setConfig(c => ({ ...c, rescheduleNoticeHours: Number(value) }))}
               options={[0, 2, 4, 6, 8, 12, 24, 48].map((h): SelectOption => ({ value: String(h), label: h === 0 ? 'No minimum' : `${h} hours before` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -539,7 +538,7 @@ export function InterviewsTab({
               value={String(config.cancelNoticeHours)}
               onChange={(value) => setConfig(c => ({ ...c, cancelNoticeHours: Number(value) }))}
               options={[0, 2, 4, 6, 8, 12, 24, 48].map((h): SelectOption => ({ value: String(h), label: h === 0 ? 'Up until start' : `${h} hours before` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
         </div>
@@ -574,16 +573,6 @@ export function InterviewsTab({
             onChange={(e) => setConfig(c => ({ ...c, holdRooms: e.target.checked }))}
           />
         </div>
-        <div>
-          <button
-            type="button"
-            onClick={() => saveConfig()}
-            disabled={configSaving || !config.interviewStartDate || !config.interviewEndDate}
-            className={buttonClasses('primary', 'md')}
-          >
-            {configSaving ? 'Saving…' : configSaved ? 'Saved' : 'Save'}
-          </button>
-        </div>
         {holdConflicts && (
           <RoomHoldConflictModal
             conflicts={holdConflicts}
@@ -594,6 +583,22 @@ export function InterviewsTab({
           />
         )}
       </SetupCard>
+        <SaveBar
+          dirty={configChanged || config.id === null}
+          note={configChanged ? undefined : 'Copied from the last round. Save to use these settings.'}
+          saving={configSaving}
+          disabled={!config.interviewStartDate || !config.interviewEndDate}
+          error={!config.interviewStartDate || !config.interviewEndDate ? 'Pick the first and last interview day to save.' : configError}
+          onDiscard={
+            configChanged
+              ? () => {
+                  clearConfigError()
+                  setConfig(savedConfig)
+                }
+              : undefined
+          }
+          onSave={() => saveConfig()}
+        />
       </NavSection>
       <NavSection id="schedule" title="Schedule">
         {data.confidentialityRequired ? (

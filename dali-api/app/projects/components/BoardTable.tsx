@@ -10,7 +10,7 @@ import { ResponsePanel, RESPONSE_PANEL, type PanelResponse } from "~/forms/compo
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { SIDE_PARAM, formatSidePanel } from "~/lib/side-panel";
 import { CsvLink } from "~/forms/components/ResultsControls";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
@@ -79,8 +79,8 @@ function DeleteResponse({ row, onDeleted }: { row: BoardRow; onDeleted: () => vo
     >
       <input type="hidden" name="intent" value="delete-response" />
       <input type="hidden" name="submissionId" value={row.submissionId} />
-      <Button type="submit" variant="destructive" size="sm" disabled={fetcher.state !== "idle"}>
-        {fetcher.state !== "idle" ? "Deleting…" : "Delete response"}
+      <Button type="submit" variant="secondary" tone="danger" pending={fetcher.state !== "idle"}>
+        Delete response
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </fetcher.Form>
@@ -98,7 +98,7 @@ function StatusAnswersDialog({
 }) {
   const [statusMap, setStatusMap] = useState(column.status?.statusMap ?? {});
   return (
-    <Modal open onClose={onClose} labelledBy="status-answers-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="status-answers-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId="status-answers-title"
         title="Status answers"
@@ -113,12 +113,9 @@ function StatusAnswersDialog({
         onChange={setStatusMap}
       />
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="secondary" size="sm" onClick={onClose}>
-          Cancel
-        </Button>
+        <ModalCancel onCancel={onClose} />
         <Button
           variant="primary"
-          size="sm"
           onClick={() => {
             onSave(statusMap);
             onClose();
@@ -155,7 +152,7 @@ export function BoardTable<R extends BoardRow>({
   trailing?: FixedColumn<R>[];
   drawerFooter?: (row: R) => ReactNode;
   listLabel?: string;
-  emptyMessage: string;
+  emptyMessage: ReactNode;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const edit = useColumnEdits();

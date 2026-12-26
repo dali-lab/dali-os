@@ -1,15 +1,22 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Table } from "~/components/ui/Table";
+import { PageTitle } from "~/components/PageTitle";
+import { Layers, Shield } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { buttonClasses } from "~/components/ui/Button";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronRight, Plus, Settings2, Trash2, X } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
-import { OsPageHeader } from "~/components/os-section";
 import { Avatar } from "~/components/ui/Avatar";
-import { Drawer } from "~/components/ui/Drawer";
+import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
+import { panelNav } from "~/components/side-panel/PanelFrame";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { IconButton } from "~/components/ui/IconButton";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Checkbox } from "~/components/ui/Checkbox";
-import { Combobox, Select, Tooltip } from "~/components/ui/floating";
+import { Combobox, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -33,6 +40,7 @@ import {
   type RoleFilter,
 } from "~/core/lib/access";
 import { TextInput } from "~/components/ui/TextInput";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
 type Data = { members: AccessMember[]; domains: AccessDomain[]; term: string | null; viewerIsAdmin: boolean };
 
@@ -59,16 +67,22 @@ function useAccessAction() {
 
 export function RolesDomainsPage({ data }: { data: Data }) {
   const os = useOsChrome();
-  const [query, setQuery] = useState("");
-  const [role, setRole] = useState<RoleFilter>("all");
-  const [domainId, setDomainId] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [role, setRole] = useSearchParamChoice("role", Object.keys(ROLE_FILTERS) as RoleFilter[], "all");
+  const [domainParam, setDomainParam] = useSearchParamState("domain");
+  const domainId = domainParam || null;
+  const setDomainId = (id: string | null) => setDomainParam(id ?? "");
+  const clearFilters = () => {
+    setRole("all");
+    setDomainId(null);
+  };
+  const panel = useRecordPanel("member");
   const [manageOpen, setManageOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);
 
   const domainName = (id: string) => data.domains.find((d) => d.id === id)?.name ?? "Domain";
   const cards = data.domains.filter((d) => d.active && !d.isSystem);
-  const selected = data.members.find((m) => m.id === selectedId) ?? null;
+  const selected = data.members.find((m) => m.id === panel.id) ?? null;
   const activeDomain = data.domains.find((d) => d.id === domainId) ?? null;
 
   const visible = useMemo(
@@ -87,12 +101,12 @@ export function RolesDomainsPage({ data }: { data: Data }) {
   const count = (f: RoleFilter) => data.members.filter(ROLE_FILTERS[f]).length;
 
   return (
-    <div className="flex flex-col gap-8">
-      <OsPageHeader title="Roles & domains" />
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>Roles and domains</PageTitle>
 
       <section aria-labelledby="domains-heading" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3 px-1">
-          <h2 id="domains-heading" className="text-sm font-semibold text-os-grey">
+          <h2 id="domains-heading" className="text-sm font-semibold text-muted-foreground">
             <button
               type="button"
               aria-expanded={domainsOpen}
@@ -100,12 +114,12 @@ export function RolesDomainsPage({ data }: { data: Data }) {
               onClick={() => setDomainsOpen((o) => !o)}
               className="flex items-center gap-1.5"
             >
-              <ChevronRight className={cn("h-4 w-4 text-os-muted transition-transform", domainsOpen && "rotate-90")} aria-hidden />
+              <ChevronRight className={cn("size-icon text-os-muted transition-transform", domainsOpen && "rotate-90")} aria-hidden />
               Domains <span className="font-normal text-os-muted">· pick one to see who's in it</span>
             </button>
           </h2>
           {data.viewerIsAdmin && (
-            <button type="button" className={os.actionBtn()} onClick={() => setManageOpen(true)}>
+            <button type="button" className={buttonClasses("secondary")} onClick={() => setManageOpen(true)}>
               <Settings2 className={os.actionIcon} /> Manage domains
             </button>
           )}
@@ -121,15 +135,15 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                 aria-pressed={on}
                 onClick={() => setDomainId(on ? null : d.id)}
                 className={cn(
-                  "flex flex-col gap-2 rounded-os-card border bg-os-card px-5 py-4 text-left transition-colors",
-                  on ? "border-os-accent" : "border-transparent hover:bg-os-card-hover",
+                  "flex flex-col gap-2 rounded-os-card border bg-card px-5 py-4 text-left transition-colors",
+                  on ? "border-os-accent-ink" : "border-transparent hover:bg-os-card-hover",
                 )}
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="font-semibold text-foreground">{d.name}</span>
-                  <span className="text-sm tabular-nums text-os-grey">{people.length}</span>
+                  <span className="text-sm tabular-nums text-muted-foreground">{people.length}</span>
                 </span>
-                <span className="truncate text-sm text-os-grey">
+                <span className="truncate text-sm text-muted-foreground">
                   {leads.length ? (
                     `Led by ${leads.map((m) => m.name.split(" ")[0]).join(", ")}`
                   ) : (
@@ -149,45 +163,42 @@ export function RolesDomainsPage({ data }: { data: Data }) {
         </div>
       </section>
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, email or Core title"
-          containerClassName="w-full md:w-80"
-        />
-        <SegmentedTabButtons
-          label="Role"
-          className="no-scrollbar max-w-full overflow-x-auto"
-          items={(
-            [
-              ["all", "Everyone"],
-              ["admins", "Admin & staff"],
-              ["core", "Core"],
-              ["leads", "Domain leads"],
-            ] as const
-          ).map(([key, label]) => ({ label, count: count(key), active: role === key, onClick: () => setRole(key) }))}
-        />
-      </div>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search by name, email or Core title" }}
+        columns={[
+          choiceFilter({
+            key: "role",
+            label: "Role",
+            icon: Shield,
+            value: role === "all" ? null : role,
+            options: [
+              { value: "admins", label: "Admin and staff", count: count("admins") },
+              { value: "core", label: "Core", count: count("core") },
+              { value: "leads", label: "Domain leads", count: count("leads") },
+            ],
+            onChange: (next) => setRole(next ?? "all"),
+          }),
+          choiceFilter({
+            key: "domain",
+            label: "Domain",
+            icon: Layers,
+            value: domainId,
+            options: cards.map((d) => ({ value: d.id, label: d.name, count: domainRoster(data.members, d.id).people.length })),
+            onChange: setDomainId,
+          }),
+        ]}
+        onClearAll={clearFilters}
+        count={filterCountText(visible.length, data.members.length, ["person", "people"])}
+      />
 
-      {activeDomain && (
-        <p className="-mt-4 flex items-center gap-2 px-1 text-sm text-os-grey">
-          Showing people in <span className="font-semibold text-foreground">{activeDomain.name}</span>
-          <button type="button" onClick={() => setDomainId(null)} className="text-os-accent transition-colors hover:text-os-accent-hover">
-            Show all domains
-          </button>
-        </p>
-      )}
-
-      <div className={cn(os.panel, "relative no-scrollbar overflow-x-auto")}>
-        <table className="w-full min-w-[820px]">
+      <Table minWidth={820}>
           <thead>
-            <tr className="text-left text-xs font-semibold text-os-muted">
-              <th className="whitespace-nowrap px-4 py-3 pl-6">Member</th>
-              <th className="whitespace-nowrap px-4 py-3">Lab access</th>
-              <th className="whitespace-nowrap px-4 py-3">Core</th>
-              <th className="whitespace-nowrap px-4 py-3">Domains</th>
-              <th className="px-4 py-3 pr-6">
+            <tr>
+              <th>Member</th>
+              <th>Lab access</th>
+              <th>Core</th>
+              <th>Domains</th>
+              <th>
                 <span className="sr-only">Edit</span>
               </th>
             </tr>
@@ -196,10 +207,10 @@ export function RolesDomainsPage({ data }: { data: Data }) {
             {shown.map((m) => (
               <tr
                 key={m.id}
-                className="cursor-pointer border-t border-os-container/70 transition-colors hover:bg-os-card-hover"
-                onClick={() => setSelectedId(m.id)}
+                className="cursor-pointer"
+                onClick={() => panel.open(m.id)}
               >
-                <td className="px-4 py-3.5 pl-6">
+                <td>
                   <div className="flex items-center gap-3">
                     <Avatar photoUrl={m.photoUrl} name={m.name} size="sm" userId={m.id} />
                     <div className="min-w-0">
@@ -207,9 +218,9 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedId(m.id);
+                          panel.open(m.id);
                         }}
-                        className="text-left font-semibold text-foreground hover:underline"
+                        className={cn("text-left font-semibold text-foreground hover:underline", TOUCH_HIT_AREA)}
                       >
                         {m.name}
                       </button>
@@ -221,33 +232,33 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3.5">
+                <td>
                   {m.access === "none" ? (
                     <span className="text-sm text-os-muted">Member</span>
                   ) : (
-                    <Pill dot={m.access === "admin" ? "accent" : "neutral"}>
+                    <Pill dot={m.access === "admin" ? "active" : "unset"}>
                       {ACCESS_OPTIONS.find((o) => o.value === m.access)?.label}
                     </Pill>
                   )}
                 </td>
-                <td className="px-4 py-3.5 text-sm">
+                <td>
                   {m.coreTitles.length ? (
                     <span className="text-foreground">{coreLabel(m.coreTitles)}</span>
                   ) : (
-                    <span className="text-os-muted">None</span>
+                    EMPTY_VALUE
                   )}
                 </td>
-                <td className="px-4 py-3.5">
+                <td>
                   {m.domains.length === 0 ? (
-                    <span className="text-sm text-os-muted">None</span>
+                    EMPTY_VALUE
                   ) : (
                     <span className="flex flex-wrap gap-1.5">
                       {m.domains.map((d) => (
                         <span
                           key={d.domainId}
                           className={cn(
-                            "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs",
-                            d.leadAssignmentId ? "bg-os-accent/15 text-os-accent" : "bg-os-well text-os-grey",
+                            "whitespace-nowrap rounded-full bg-os-tag px-2.5 py-0.5 text-xs",
+                            d.leadAssignmentId ? "font-medium text-foreground" : "text-muted-foreground",
                             domainId === d.domainId && "ring-1 ring-os-accent-ink/60",
                           )}
                         >
@@ -259,32 +270,28 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-3.5 pr-6 text-right">
-                  <ChevronRight className="ml-auto h-4 w-4 text-os-muted" aria-hidden />
+                <td className="text-right">
+                  <ChevronRight className="ml-auto size-icon text-os-muted" aria-hidden />
                 </td>
               </tr>
             ))}
-            {visible.length === 0 && (
-              <tr className="border-t border-os-container/70">
-                <td colSpan={5} className="px-6 py-12 text-center text-sm text-os-muted">
-                  No one matches these filters.
-                </td>
-              </tr>
-            )}
           </tbody>
-        </table>
-      </div>
+        </Table>
+      {visible.length === 0 && <NoResults title="No one matches" onClear={clearFilters} />}
       <LoadMore {...pager} />
 
-      <MemberAccessDrawer
+      {selected && <MemberAccessPanel
+        key={selected.id}
         member={selected}
+        ids={visible.map((m) => m.id)}
+        onOpen={panel.open}
         members={data.members}
         domains={data.domains.filter((d) => d.active || selected?.domains.some((x) => x.domainId === d.id))}
         term={data.term}
         viewerIsAdmin={data.viewerIsAdmin}
         domainName={domainName}
-        onClose={() => setSelectedId(null)}
-      />
+        onClose={panel.close}
+      />}
 
       {data.viewerIsAdmin && (
         <ManageDomainsModal
@@ -298,8 +305,10 @@ export function RolesDomainsPage({ data }: { data: Data }) {
   );
 }
 
-function MemberAccessDrawer({
+function MemberAccessPanel({
   member: m,
+  ids,
+  onOpen,
   members,
   domains,
   term,
@@ -307,7 +316,9 @@ function MemberAccessDrawer({
   domainName,
   onClose,
 }: {
-  member: AccessMember | null;
+  member: AccessMember;
+  ids: string[];
+  onOpen: (id: string) => void;
   members: AccessMember[];
   domains: AccessDomain[];
   term: string | null;
@@ -319,15 +330,12 @@ function MemberAccessDrawer({
   const dialog = useDialog();
   const act = useAccessAction();
   const [title, setTitle] = useState("");
-  useEffect(() => setTitle(""), [m?.id]);
 
   // Titles other people already hold, offered as suggestions.
   const knownTitles = useMemo(
     () => [...new Set(members.flatMap((x) => x.coreTitles.map((t) => t.title).filter((t): t is string => !!t)))].sort(),
     [members],
   );
-
-  if (!m) return <Drawer open={false} onClose={onClose} title="Member">{null}</Drawer>;
 
   const first = m.name.split(" ")[0];
   const setAccess = async (to: LabAccess) => {
@@ -371,19 +379,49 @@ function MemberAccessDrawer({
     );
   };
 
+  const removeTitle = async (id: string, name: string) => {
+    const ok = await dialog.confirm({
+      title: `Remove the “${name}” Core title from ${m.name}?`,
+      description: "This ends their Core assignment, which affects pay. Admins will be notified.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) act.run({ intent: "remove-core-title", assignmentId: id }, `Removed ${name} from ${m.name}`);
+  };
+
+  const removeLead = async (assignmentId: string, domainId: string, done: string, term?: string) => {
+    const ok = await dialog.confirm({
+      title: `Remove ${m.name} as ${domainName(domainId)} lead${term ? ` for ${term}` : ""}?`,
+      description: "They lose the domain lead dashboard and any reviews assigned to them there. Their level and other roles stay as they are.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) act.run({ intent: "remove-domain-lead", assignmentId }, done);
+  };
+
   const setLead = (domainId: string, lead: boolean) => {
     const membership = m.domains.find((d) => d.domainId === domainId);
     if (lead) act.run({ intent: "add-domain-lead", userId: m.id, domainId }, `${m.name} now leads ${domainName(domainId)}`);
     else if (membership?.leadAssignmentId)
-      act.run({ intent: "remove-domain-lead", assignmentId: membership.leadAssignmentId }, `${m.name} no longer leads ${domainName(domainId)}`);
+      void removeLead(membership.leadAssignmentId, domainId, `${m.name} no longer leads ${domainName(domainId)}`);
   };
 
   const help = ACCESS_OPTIONS.find((o) => o.value === m.access)?.help;
 
   return (
-    <Drawer open onClose={onClose} title={m.name}>
-      <div className="flex min-h-0 flex-col gap-8 overflow-y-auto px-6 pb-6">
-        <p className="-mt-2 text-sm text-os-muted">{m.email ?? "No DALI email"} · changes save as you make them</p>
+    <SidePanelContent
+      type="member"
+      id={m.id}
+      title={m.name}
+      crumbs={[
+        { id: "roles", label: "Roles and domains", onSelect: onClose },
+        { id: m.id, label: m.name },
+      ]}
+      nav={panelNav(ids, m.id, onOpen)}
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-8 px-2 py-3">
+        <p className="text-sm text-os-muted">{m.email ?? "No DALI email"} · changes save as you make them</p>
 
         <section className="flex flex-col gap-3" aria-labelledby="lab-access-title">
           <h3 id="lab-access-title" className="text-sm font-semibold text-foreground">
@@ -392,7 +430,6 @@ function MemberAccessDrawer({
           {viewerIsAdmin && !m.envAdmin ? (
             <Segmented<LabAccess>
               ariaLabel="Lab access"
-              size="md"
               value={m.access}
               onChange={setAccess}
               options={ACCESS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
@@ -417,24 +454,22 @@ function MemberAccessDrawer({
             {term && <span className="text-xs text-os-muted">{term}</span>}
           </div>
           {m.coreTitles.length === 0 ? (
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               {viewerIsAdmin ? "Not on Core this term. Add a title to make them Core." : "Not on Core this term."}
             </p>
           ) : (
             <ul className="flex flex-wrap gap-2">
               {m.coreTitles.map((t) => (
-                <li key={t.id} className="flex items-center gap-1 rounded-full bg-os-accent/15 py-1 pl-3 pr-1 text-sm text-os-accent">
+                <li key={t.id} className="flex items-center gap-1 rounded-full bg-os-tag py-1 pl-3 pr-1 text-sm text-foreground">
                   {t.title ?? "Core"}
                   {viewerIsAdmin ? (
-                    <button
-                      type="button"
+                    <IconButton
+                      size="sm"
+                      label={`Remove ${t.title ?? "Core"}`}
+                      icon={X}
                       disabled={act.busy}
-                      onClick={() => act.run({ intent: "remove-core-title", assignmentId: t.id }, `Removed ${t.title ?? "Core"} from ${m.name}`)}
-                      aria-label={`Remove ${t.title ?? "Core"}`}
-                      className="rounded-full p-1 transition-colors hover:bg-os-accent/20"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
+                      onClick={() => void removeTitle(t.id, t.title ?? "Core")}
+                    />
                   ) : (
                     <span className="w-2" />
                   )}
@@ -457,7 +492,7 @@ function MemberAccessDrawer({
                 onChange={setTitle}
               />
             </div>
-            <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={addTitle}>
+            <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={addTitle}>
               <Plus className={os.actionIcon} /> Add
             </button>
           </div>
@@ -478,7 +513,7 @@ function MemberAccessDrawer({
               Level decides staffing and notifies them{term ? ` · leads are for ${term}` : ""}
             </span>
           </div>
-          <ul className="flex flex-col divide-y divide-os-container/70 rounded-os-item bg-os-well">
+          <ul className="flex flex-col divide-y divide-border rounded-os-item bg-os-well">
             {domains.map((d) => {
               const membership = m.domains.find((x) => x.domainId === d.id);
               const options: { value: Level | ""; label: string }[] = [
@@ -487,12 +522,12 @@ function MemberAccessDrawer({
               ];
               return (
                 <li key={d.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 px-4 py-3">
-                  <span className={cn("text-sm", membership ? "font-semibold text-foreground" : "text-os-grey")}>{d.name}</span>
+                  <span className={cn("text-sm", membership ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.name}</span>
                   <Select<Level | "">
                     value={membership?.level ?? ""}
                     ariaLabel={`${d.name} level`}
                     disabled={act.busy}
-                    buttonClassName={os.formTrigger}
+                    buttonClassName="w-full"
                     options={options}
                     onChange={(v) => setLevel(d.id, v)}
                     align="right"
@@ -514,18 +549,16 @@ function MemberAccessDrawer({
               <p className="text-xs text-os-muted">Lead roles from other terms</p>
               <ul className="flex flex-wrap gap-2">
                 {m.otherLeads.map((l) => (
-                  <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-well py-1 pl-3 pr-1 text-sm text-os-grey">
+                  <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-tag py-1 pl-3 pr-1 text-sm text-muted-foreground">
                     {domainName(l.domainId)} · {l.term}
                     {viewerIsAdmin ? (
-                    <button
-                      type="button"
+                    <IconButton
+                      size="sm"
+                      label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
+                      icon={X}
                       disabled={act.busy}
-                      onClick={() => act.run({ intent: "remove-domain-lead", assignmentId: l.id }, "Lead role removed")}
-                      aria-label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
-                      className="rounded-full p-1 transition-colors hover:bg-os-container"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
+                      onClick={() => void removeLead(l.id, l.domainId, "Lead role removed", l.term)}
+                    />
                     ) : (
                       <span className="w-2" />
                     )}
@@ -536,7 +569,7 @@ function MemberAccessDrawer({
           )}
         </section>
       </div>
-    </Drawer>
+    </SidePanelContent>
   );
 }
 
@@ -563,14 +596,14 @@ function ManageDomainsModal({
     const ok = await dialog.confirm({
       title: `Delete ${d.name}?`,
       description: "This removes the domain for good.",
-      confirmLabel: "Delete domain",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) act.run({ intent: "delete-domain", domainId: d.id }, `${d.name} deleted`);
   };
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={MANAGE_TITLE} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy={MANAGE_TITLE} containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId={MANAGE_TITLE}
         title="Manage domains"
@@ -578,7 +611,7 @@ function ManageDomainsModal({
         onClose={onClose}
       />
       <div className="flex flex-col gap-5">
-        <ul className="flex flex-col divide-y divide-os-container/70 rounded-os-item bg-os-well">
+        <ul className="flex flex-col divide-y divide-border rounded-os-item bg-os-well">
           {domains.map((d) => (
             <li key={d.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
@@ -591,17 +624,14 @@ function ManageDomainsModal({
                   {d.usage.length ? `Used by ${d.usage.join(", ")}` : "Not used by anything"} · {memberCount(d.id)} members
                 </p>
               </div>
-              <Tooltip content={d.usage.length ? "In use, so it can't be deleted" : `Delete ${d.name}`}>
-                <span>
-                  <IconButton
-                    label={`Delete ${d.name}`}
-                    icon={Trash2}
-                    tone="destructive"
-                    disabled={d.usage.length > 0 || act.busy}
-                    onClick={() => remove(d)}
-                  />
-                </span>
-              </Tooltip>
+              <IconButton
+                label={`Delete ${d.name}`}
+                icon={Trash2}
+                tone="destructive"
+                disabled={act.busy}
+                disabledReason={d.usage.length > 0 && "In use, so it can't be deleted"}
+                onClick={() => remove(d)}
+              />
             </li>
           ))}
         </ul>
@@ -622,7 +652,7 @@ function ManageDomainsModal({
               aria-label="New domain name"
               className="flex-1"
             />
-            <button type="submit" className={os.actionBtn()} disabled={!name.trim() || taken || act.busy}>
+            <button type="submit" className={buttonClasses("secondary")} disabled={!name.trim() || taken || act.busy}>
               <Plus className={os.actionIcon} /> Add domain
             </button>
           </div>

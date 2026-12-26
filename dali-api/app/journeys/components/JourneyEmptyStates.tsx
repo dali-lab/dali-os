@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export function NoJourneysState() {
@@ -16,10 +17,10 @@ export function NoReviewsWaitingState() {
   );
 }
 
-export function NoJourneysMatchState() {
+export function NoJourneysMatchState({ onClear }: { onClear?: () => void }) {
   return (
-    <EmptyState art="search" title="No journeys match this search">
+    <NoResults title="No journeys match" onClear={onClear}>
       Try a different word from a journey's title or description.
-    </EmptyState>
+    </NoResults>
   );
 }

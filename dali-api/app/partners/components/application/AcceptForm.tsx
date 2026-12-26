@@ -31,14 +31,14 @@ export function AcceptForm({
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-3">
+    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-os-well p-3">
       <p className="text-xs text-muted-foreground">
         This marks the application Accepted and emails the partner.
       </p>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button variant="primary" size="sm" onClick={() => void confirm()} disabled={saving}>
-          {saving ? "Accepting…" : "Confirm accept"}
+        <Button variant="primary" onClick={() => void confirm()} pending={saving}>
+          Confirm accept
         </Button>
         <button type="button" onClick={onCancel} className="text-xs text-muted-foreground hover:underline">
           Cancel

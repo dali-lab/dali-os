@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { useLoaderData } from "react-router";
 import type { Route } from "./+types/education.$offeringId.assignments.$assignmentId";
 import { AssignmentView } from "~/education/components/AssignmentView";
@@ -9,11 +10,6 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  // Offering pages name themselves in their own headers, so the trail above
-  // them only repeated where you already are.
-  hideBreadcrumbs: true,
-  // Flat routes drop the opaque middle :offeringId, so the course would vanish
-  // from the trail — declare the full trail back to the offering's assignments.
   breadcrumbTrail: (
     data:
       | {
@@ -24,9 +20,9 @@ export const handle = {
       | undefined,
   ) => {
     if (!data) return null;
-    const hub = `/education/${data.offeringId}/hub`;
+    const hub = `/education/${data.offeringId}`;
     return [
-      { label: "Education", to: "/education" },
+      LISTS.offerings,
       { label: data.offeringTitle, to: hub },
       { label: "Sessions", to: `${hub}?tab=sessions` },
       { label: data.assignment.title },

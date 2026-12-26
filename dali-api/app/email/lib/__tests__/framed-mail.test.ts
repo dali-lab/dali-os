@@ -194,7 +194,7 @@ describe("letterBody", () => {
 
   it("sets a short closing paragraph as the sign-off above a hairline", () => {
     const html = letterBody("<p>Body.</p>\n<p>Best,<br/>DALI Hiring Team<br/>Questions? Reply to this email.</p>");
-    expect(html).toContain("border-top:1px solid #eaeff5");
+    expect(html).toContain("border-top:1px solid #e3e9f0");
     expect(html).toMatch(/font-weight:700;[^>]*>DALI Hiring Team</);
     expect(html).toMatch(/font-size:13px;[^>]*>Questions\? Reply to this email\.</);
   });

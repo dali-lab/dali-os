@@ -4,6 +4,8 @@ import { renderDom } from "~/test-utils/render";
 import { dotOf } from "~/projects/progress/__tests__/status-dots";
 import { PartnerEpicModal, epicDatesLabel } from "../PartnerEpicModal";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const epic = {
   id: "e1",
   title: "Mentor matching",
@@ -32,8 +34,8 @@ describe("PartnerEpicModal", () => {
 
   it("colors the epic's and each story's status", () => {
     renderDom(<PartnerEpicModal epic={epic} onClose={() => {}} />);
-    expect(dotOf(document.querySelector("dl"))).toBe("progress");
-    expect([...document.querySelectorAll("li")].map(dotOf)).toEqual(["progress", "backlog"]);
+    expect(dotOf(document.querySelector("dl"))).toBe("active");
+    expect([...document.querySelectorAll("li")].map(dotOf)).toEqual(["active", "unset"]);
   });
 
   it("renders nothing without an epic and closes from the close button", () => {

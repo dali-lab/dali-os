@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -13,7 +14,7 @@ export function fetcherError(data: unknown): string | null {
 
 export function noteMeta(note: PlanningNoteView | null): string | null {
   if (!note) return null;
-  const when = new Date(note.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const when = formatDateShort(note.updatedAt);
   return note.updatedByName ? `Last edited by ${note.updatedByName} on ${when}` : `Last edited on ${when}`;
 }
 
@@ -57,7 +58,7 @@ export function SavedTextField({
   if (!canEdit) {
     return value ? (
       <section className="flex flex-col gap-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         <p className="whitespace-pre-line text-sm text-foreground">{value}</p>
         {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
       </section>
@@ -73,7 +74,7 @@ export function SavedTextField({
 
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <div className={formClass}>
         <TextArea
@@ -94,11 +95,11 @@ export function SavedTextField({
         )}
         {dirty && (
           <>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDraft(value ?? "")}>
+            <Button variant="ghost" disabled={busy} onClick={() => setDraft(value ?? "")}>
               Cancel
             </Button>
-            <Button size="sm" disabled={busy} onClick={save}>
-              {busy ? "Saving" : saveLabel}
+            <Button pending={busy} onClick={save}>
+              {saveLabel}
             </Button>
           </>
         )}

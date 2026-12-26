@@ -1,34 +1,33 @@
+import { PANEL_FIELD, PanelFact, PanelFieldValue, PanelRow } from "~/components/PanelField";
+import { SkeletonText } from "~/components/ui/Skeleton";
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, Plus, X } from "lucide-react";
+import { Archive, ArchiveRestore, Plus, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
+import { ProgressBar } from "~/components/ui/ProgressBar";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
+import { CommentBox } from "~/components/CommentBox";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
-import { Combobox, MenuItem } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import type { BoardStoryOwner } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { Markdown } from "~/components/Markdown";
+import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { CHECKLIST_MAX_ITEMS, CHECKLIST_MAX_TEXT, type ChecklistItem } from "~/projects/lib/task-checklist";
 import { DescriptionField } from "../DescriptionField";
 import { sendJson, useDraft } from "./autosave";
 import { archivedNote, type ArchivedBy } from "./model";
 
-export const PANEL_VALUE =
-  "-mx-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-os-hover disabled:opacity-100 disabled:hover:bg-transparent";
+export { PanelRow };
 
-export function PanelRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid min-h-8 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2">
-      <span className="text-[13px] text-muted-foreground">{label}</span>
-      <div className="flex min-w-0 items-center gap-2.5">{children}</div>
-    </div>
-  );
-}
+/** Open text that lines up with the headings around it and gets its box on hover. */
+const QUIET_TEXT = "-mx-[10px] w-[calc(100%+20px)] max-w-none disabled:opacity-100";
 
 export function AddFieldRow<K extends string>({
   fields,
@@ -45,9 +44,9 @@ export function AddFieldRow<K extends string>({
           key={f.key}
           type="button"
           onClick={() => onAdd(f.key)}
-          className="inline-flex h-[26px] items-center gap-1 rounded-md border border-os-well px-2 text-xs font-semibold text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+          className={buttonClasses("secondary", "sm")}
         >
-          <Plus className="h-3 w-3 text-muted-foreground" aria-hidden />
+          <Plus className="size-icon-sm text-muted-foreground" aria-hidden />
           {f.label}
         </button>
       ))}
@@ -55,23 +54,79 @@ export function AddFieldRow<K extends string>({
   );
 }
 
-export function PanelSection({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+export function PanelSection({
+  title,
+  count,
+  ruled = false,
+  children,
+}: {
+  title: string;
+  count?: ReactNode;
+  /** A line above, between what the record is and what people said about it. */
+  ruled?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="flex flex-col gap-2.5 border-t border-os-well pt-4">
-      <h3 className="text-sm font-bold text-foreground">
+    <section className={cn("flex flex-col gap-1.5", ruled && "border-t border-border pt-4")}>
+      <h3 className="text-base font-semibold text-foreground">
         {title}
-        {count !== undefined && <span className="ml-1.5 font-medium text-muted-foreground">{count}</span>}
+        {count !== undefined && <span className="ml-2 text-sm font-normal text-muted-foreground">{count}</span>}
       </h3>
       {children}
     </section>
   );
 }
 
-export function PanelEyebrow({ tone, children }: { tone: "task" | "story" | "epic"; children: ReactNode }) {
+export function PanelEyebrow({ children }: { children: ReactNode }) {
+  return <span className="text-xs font-semibold text-muted-foreground">{children}</span>;
+}
+
+/** What a field's button shows. A viewer sees the value with nothing to press. */
+export function PanelTrigger({
+  editable,
+  add,
+  children,
+}: {
+  editable: boolean;
+  add: string;
+  children?: ReactNode;
+}) {
+  if (editable) return <PanelFieldValue add={add}>{children}</PanelFieldValue>;
+  return <PanelFact>{children && <span className="flex min-w-0 items-center gap-1.5">{children}</span>}</PanelFact>;
+}
+
+/** A "+ Add task" under a list in a panel. */
+export function PanelAdd({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
-    <span className="px-1 text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ color: `var(--os-${tone}-title)` }}>
+    <Button variant="ghost" className="-ml-2.5 self-start text-muted-foreground" onClick={onClick}>
+      <Plus className="size-icon-sm" aria-hidden />
       {children}
-    </span>
+    </Button>
+  );
+}
+
+const PANEL_LIST_ROW =
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-os-hover-strong touch:min-h-[44px]";
+
+/** A record in a panel's list: its name, and what `children` say about it at the right. */
+export function PanelListRow({
+  title,
+  onOpen,
+  children,
+  ...rest
+}: {
+  title: string;
+  onOpen: () => void;
+  children?: ReactNode;
+  "data-story-row"?: string;
+}) {
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className={PANEL_LIST_ROW} {...rest}>
+        <span className="min-w-0 flex-1 truncate text-foreground">{title}</span>
+        {children}
+      </button>
+    </li>
   );
 }
 
@@ -109,7 +164,7 @@ export function TitleField({
         reverting.current = e.key === "Escape";
         e.currentTarget.blur();
       }}
-      className="text-2xl font-bold leading-tight tracking-[-0.01em] disabled:opacity-100"
+      className={cn(QUIET_TEXT, "text-2xl font-bold leading-tight tracking-[-0.01em]")}
     />
   );
 }
@@ -119,11 +174,10 @@ export function TextAreaField({
   disabled,
   ariaLabel,
   placeholder,
-  rows = 4,
+  rows = 1,
   onCommit,
   markdown = false,
   images = false,
-  className = "w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground",
 }: {
   value: string;
   disabled: boolean;
@@ -133,7 +187,6 @@ export function TextAreaField({
   onCommit: (next: string) => void;
   markdown?: boolean;
   images?: boolean;
-  className?: string;
 }) {
   const [draft, setDraft] = useDraft(value);
   if (markdown && disabled) {
@@ -160,7 +213,8 @@ export function TextAreaField({
           onImagesChange={onCommit}
           disabled={disabled}
           placeholder={placeholder}
-          className={className}
+          variant="quiet"
+          className={QUIET_TEXT}
         />
       ) : (
         <MentionTextInput
@@ -172,7 +226,8 @@ export function TextAreaField({
           onChange={setDraft}
           disabled={disabled}
           placeholder={placeholder}
-          className={className}
+          variant="quiet"
+          className={QUIET_TEXT}
         />
       )}
     </div>
@@ -183,15 +238,12 @@ export function ChecklistField({
   items,
   disabled,
   onChange,
-  title,
 }: {
   items: ChecklistItem[];
   disabled: boolean;
   onChange: (next: ChecklistItem[]) => void;
-  title?: string;
 }) {
   const [draft, setDraft] = useState("");
-  const done = items.filter((i) => i.done).length;
   function add() {
     const text = draft.trim().slice(0, CHECKLIST_MAX_TEXT);
     if (!text || items.length >= CHECKLIST_MAX_ITEMS) return;
@@ -200,22 +252,6 @@ export function ChecklistField({
   }
   return (
     <div className="flex flex-col gap-1.5">
-      {title ? (
-        <p className="flex items-baseline gap-2">
-          <span className="text-xs font-extrabold uppercase tracking-[0.06em] text-os-grey">{title}</span>
-          {items.length > 0 && (
-            <span className="text-xs text-muted-foreground">
-              {done} of {items.length}
-            </span>
-          )}
-        </p>
-      ) : (
-        items.length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {done} of {items.length} done
-          </p>
-        )
-      )}
       <ul className="flex flex-col gap-1">
         {items.map((item, i) => (
           <li key={`${i}:${item.text}`} className="flex items-center gap-2">
@@ -234,7 +270,7 @@ export function ChecklistField({
       </ul>
       {!disabled && (
         <div className="flex items-center gap-2">
-          <Plus className="h-3.5 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Plus className="size-icon shrink-0 text-muted-foreground" aria-hidden />
           <TextInput
             variant="bare"
             aria-label="Add checklist item"
@@ -248,12 +284,16 @@ export function ChecklistField({
               }
             }}
             placeholder="Add item"
-            className="h-7 flex-1 text-sm"
+            className="flex-1 text-sm"
           />
         </div>
       )}
     </div>
   );
+}
+
+export function checklistCount(items: readonly ChecklistItem[]): string | undefined {
+  return items.length > 0 ? `${items.filter((i) => i.done).length} of ${items.length}` : undefined;
 }
 
 export type ThreadComment = {
@@ -263,11 +303,16 @@ export type ThreadComment = {
   author: { id: string; name: string; photoUrl: string | null };
 };
 
-export function formatCommentTime(iso: string): string {
-  return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
-export function CommentThread({ url, canPost }: { url: string; canPost: boolean }) {
+export function CommentThread({
+  url,
+  canPost,
+  lead,
+}: {
+  url: string;
+  canPost: boolean;
+  /** What happened before anyone commented, such as who made it. */
+  lead?: string;
+}) {
   const [comments, setComments] = useState<ThreadComment[] | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -308,15 +353,19 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
 
   return (
     <div className="flex flex-col gap-3">
-      {comments === null && <p className="text-xs text-muted-foreground">Loading comments</p>}
-      {comments?.length === 0 && <p className="text-xs text-muted-foreground">No comments yet.</p>}
+      {(lead || comments?.length === 0) && (
+        <p className="text-xs text-muted-foreground">
+          {[lead, comments?.length === 0 && "No comments yet."].filter(Boolean).join(" ")}
+        </p>
+      )}
+      {comments === null && <SkeletonText lines={2} label="Loading comments" />}
       <ul className="flex flex-col gap-3">
         {comments?.map((c) => (
           <li key={c.id} className="flex gap-2">
             <Avatar photoUrl={c.author.photoUrl} name={c.author.name} size="compact" />
             <div className="min-w-0 flex-1">
               <p className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{c.author.name}</span> · {formatCommentTime(c.createdAt)}
+                <span className="font-medium text-foreground">{c.author.name}</span>, {relativeTime(c.createdAt)}
               </p>
               <div className="text-sm text-foreground">
                 <Markdown>{c.body}</Markdown>
@@ -326,30 +375,11 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
         ))}
       </ul>
       {canPost && (
-        <div className="flex flex-col gap-2">
-          <MentionTextInput
-            multiline
-            rows={2}
-            ariaLabel="Write a comment"
-            value={draft}
-            onChange={setDraft}
-            maxLength={10_000}
-            placeholder="Write a comment. Type @ to mention someone."
-            className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground"
-          />
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <div className="flex justify-end">
-            <Button variant="secondary" size="sm" onClick={() => void post()} disabled={!draft.trim() || posting}>
-              Comment
-            </Button>
-          </div>
-        </div>
+        <CommentBox value={draft} onChange={setDraft} onPost={() => void post()} pending={posting} maxLength={10_000} error={error} />
       )}
     </div>
   );
 }
-
-export const FIELD_CAPTION = "text-xs font-extrabold uppercase tracking-[0.06em] text-os-grey";
 
 export function EmptyAvatar() {
   return <span aria-hidden className="inline-block h-5 w-5 shrink-0 rounded-full border border-dashed border-os-container-hi" />;
@@ -372,25 +402,28 @@ export function OwnerField({
 }) {
   const team = useProgress().options.owners;
   const people = owner && !team.some((m) => m.id === owner.id) ? [...team, owner] : team;
+  const name = owner && (
+    <>
+      <OwnerAvatar owner={owner} />
+      <span className="truncate">{owner.name}</span>
+    </>
+  );
   if (disabled) {
-    return (
-      <span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
-        <OwnerAvatar owner={owner} />
-        <span className="truncate">{owner?.name ?? "No owner"}</span>
-      </span>
-    );
+    return <PanelFact>{name && <span className="flex min-w-0 items-center gap-1.5">{name}</span>}</PanelFact>;
   }
   return (
-    <Combobox
+    <Select
       ariaLabel="Owner"
       value={owner?.id ?? NO_OWNER}
-      placeholder="No owner"
-      icon={<OwnerAvatar owner={owner} />}
+      searchable
+      searchPlaceholder="Search the team"
+      bare
+      buttonClassName={PANEL_FIELD}
+      trigger={<PanelFieldValue add="Add owner">{name}</PanelFieldValue>}
       options={[
         { value: NO_OWNER, label: "No owner" },
         ...people.map((m) => ({ value: m.id, label: m.name, icon: <Avatar name={m.name} photoUrl={m.image} size="xs" /> })),
       ]}
-      className="h-8 max-w-full self-start rounded-md border border-border bg-background px-2.5 text-sm text-foreground hover:bg-muted/40"
       onChange={(id) => onChange(people.find((m) => m.id === id) ?? null)}
     />
   );
@@ -410,17 +443,22 @@ export function MetricField({
       ariaLabel="Success metric"
       value={value ?? ""}
       disabled={disabled}
-      rows={2}
       placeholder="How will you know it worked? Add a number to check."
-      className={cn(
-        "w-full rounded-md border bg-background px-2.5 py-2 text-sm text-foreground",
-        value ? "border-border" : "border-dashed border-os-container-hi",
-      )}
       onCommit={(draft) => {
         const next = draft.trim() || null;
         if (next !== (value ?? null)) onCommit(next);
       }}
     />
+  );
+}
+
+export function ProgressFact({ done, total, label }: { done: number; total: number; label: string }) {
+  if (total === 0) return <PanelFact />;
+  return (
+    <>
+      <ProgressBar label="Tasks done" pct={(done / total) * 100} className="w-24 shrink-0" />
+      <PanelFact>{label}</PanelFact>
+    </>
   );
 }
 
@@ -438,14 +476,14 @@ export function ArchivedBanner({
   onRestore: () => void;
 }) {
   return (
-    <div role="status" className="flex items-start gap-3 rounded-lg border border-os-container bg-os-well px-3 py-2.5">
-      <Archive className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+    <div role="status" className="flex items-start gap-3 rounded-lg border border-border bg-popover px-3 py-2.5">
+      <Archive className="mt-0.5 size-icon shrink-0 text-muted-foreground" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-foreground">This {kind} is archived</p>
         <p className="text-xs text-muted-foreground">{archivedNote(archivedAt, archivedBy)}</p>
       </div>
       {canRestore && (
-        <Button variant="secondary" size="sm" onClick={onRestore}>
+        <Button variant="secondary" onClick={onRestore}>
           Restore
         </Button>
       )}
@@ -453,12 +491,32 @@ export function ArchivedBanner({
   );
 }
 
-export function ArchiveMenuItem({ archived, onSet }: { archived: boolean; onSet: (archived: boolean) => void }) {
+export function ArchiveMenuItem({
+  kind,
+  archived,
+  onSet,
+}: {
+  kind: "epic" | "story";
+  archived: boolean;
+  onSet: (archived: boolean) => Promise<boolean>;
+}) {
+  const toast = useToast();
+  const toggle = async () => {
+    if (!(await onSet(!archived)) || archived) return;
+    toast.success(`Archived this ${kind}`, { actions: [{ label: "Undo", onClick: () => void onSet(false) }] });
+  };
   return (
-    <PageBarMenuItems>
-      <MenuItem icon={<Archive className="h-3.5 w-3.5" />} onSelect={() => onSet(!archived)}>
-        {archived ? "Restore" : "Archive"}
-      </MenuItem>
-    </PageBarMenuItems>
+    <PageBarMenuItems
+      items={[
+        {
+          group: "end",
+          key: "archive",
+          label: archived ? "Restore" : "Archive",
+          icon: archived ? ArchiveRestore : Archive,
+          safety: "undo",
+          onSelect: () => void toggle(),
+        },
+      ]}
+    />
   );
 }

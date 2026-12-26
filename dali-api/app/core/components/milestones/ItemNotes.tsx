@@ -2,11 +2,19 @@ import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { DocEditor } from "~/components/doc";
 import { IconButton } from "~/components/ui/IconButton";
+import { useDialog } from "~/components/ui/dialog";
 
 export const NOTES_SAVE_DELAY_MS = 700;
 
+export const REMOVE_NOTES_CONFIRM = {
+  title: "Remove these notes?",
+  description: "What's written here is deleted. You can't undo this.",
+  confirmLabel: "Remove",
+  tone: "destructive" as const,
+};
+
 export const NOTES_EDITOR_CLASS =
-  "min-w-0 flex-1 rounded-os-item border border-os-container/60 bg-os-bg py-1 [&_.bn-editor]:!min-h-[2.75rem] [&_.bn-editor]:!px-2.5 [&_.bn-editor]:!text-[13px] [&_.bn-editor]:!leading-relaxed";
+  "min-w-0 flex-1 rounded-os-item border border-border bg-os-field py-1 [&_.bn-editor]:!min-h-[2.75rem] [&_.bn-editor]:!px-2.5 [&_.bn-editor]:!text-sm [&_.bn-editor]:!leading-relaxed";
 
 export function ItemNotes({
   initial,
@@ -17,6 +25,7 @@ export function ItemNotes({
   onSave: (blocks: unknown[] | null) => void;
   onClose: () => void;
 }) {
+  const dialog = useDialog();
   const hasSaved = useRef(initial.length > 0);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelPending = () => {
@@ -34,7 +43,9 @@ export function ItemNotes({
     }, NOTES_SAVE_DELAY_MS);
   }
 
-  function remove() {
+  async function remove() {
+    const hasNotes = hasSaved.current || pending.current !== null;
+    if (hasNotes && !(await dialog.confirm(REMOVE_NOTES_CONFIRM))) return;
     cancelPending();
     if (hasSaved.current) onSave(null);
     hasSaved.current = false;

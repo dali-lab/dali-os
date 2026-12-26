@@ -1,5 +1,7 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDay } from "~/lib/display";
 import { useState } from "react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
@@ -15,15 +17,7 @@ import {
   reminderBlockMessage,
 } from "~/forms/lib/form-tracker";
 import { postTermFormAction } from "~/projects/lib/term-forms-client";
-import {
-  combineLocal,
-  dayBefore,
-  longDate,
-  nameList,
-  splitLocal,
-  toast as copy,
-  type TermFormSlot,
-} from "~/projects/lib/term-forms-copy";
+import { combineLocal, dayBefore, nameList, splitLocal, toast as copy, type TermFormSlot } from "~/projects/lib/term-forms-copy";
 
 const OPEN_TITLE = "term-form-open-title";
 const REMIND_TITLE = "term-form-remind-title";
@@ -81,7 +75,7 @@ export function OpenDialog(props: OpenDialogProps) {
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={OPEN_TITLE} disableEscape={pending} containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={OPEN_TITLE} disableEscape={pending} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={OPEN_TITLE} title={title} subtitle={subtitle} onClose={onClose} />
       <div className="os-form flex flex-col gap-4">
         {mode === "open" && (
@@ -105,18 +99,16 @@ export function OpenDialog(props: OpenDialogProps) {
             onChange={(e) => setRemind(e.target.checked)}
             tone="os"
             label="Remind missing members the day before"
-            description={closesAt ? `Sent ${longDate(dayBefore(closesAt))} to whoever hasn't responded` : undefined}
+            description={closesAt ? `Sent ${formatDay(dayBefore(closesAt))} to whoever hasn't responded` : undefined}
           />
         )}
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
       </div>
       {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
       <div className="mt-6 flex items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Cancel
-        </Button>
-        <Button onClick={() => void submit()} disabled={pending}>
-          {pending ? `${label === "Open" ? "Opening" : "Reopening"}…` : label}
+        <ModalCancel onCancel={onClose} disabled={pending} />
+        <Button onClick={() => void submit()} pending={pending}>
+          {label}
         </Button>
       </div>
     </Modal>
@@ -137,6 +129,7 @@ export type RemindDialogProps = {
 };
 
 export function RemindDialog({ slot, termId, formName, closesAt, published, lastRemindedAt, names, intentGroup, onClose, onDone }: RemindDialogProps) {
+  const timeZone = useUserTimeZone();
   const toast = useToast();
   const [message, setMessage] = useState(() => defaultReminderMessage(formName, closesAt ? new Date(closesAt) : null));
   const [pending, setPending] = useState(false);
@@ -159,7 +152,7 @@ export function RemindDialog({ slot, termId, formName, closesAt, published, last
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={REMIND_TITLE} disableEscape={pending} containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={REMIND_TITLE} disableEscape={pending} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={REMIND_TITLE} title={remindLabel(names.length)} subtitle={nameList(names)} onClose={onClose} />
       <div className="os-form">
         <FormField
@@ -172,14 +165,12 @@ export function RemindDialog({ slot, termId, formName, closesAt, published, last
         />
       </div>
       {(error || block) && (
-        <p className="mt-2 text-sm text-destructive">{error ?? reminderBlockMessage(block!, last, now)}</p>
+        <p className="mt-2 text-sm text-destructive">{error ?? reminderBlockMessage(block!, last, now, timeZone)}</p>
       )}
       <div className="mt-6 flex items-center justify-end gap-2">
-        <Button variant="ghost" onClick={onClose} disabled={pending}>
-          Cancel
-        </Button>
-        <Button onClick={() => void send()} disabled={pending || block !== null || message.trim() === ""}>
-          {pending ? "Sending…" : "Send reminder"}
+        <ModalCancel onCancel={onClose} disabled={pending} />
+        <Button pending={pending} onClick={() => void send()} disabled={pending || block !== null || message.trim() === ""}>
+          Send reminder
         </Button>
       </div>
     </Modal>

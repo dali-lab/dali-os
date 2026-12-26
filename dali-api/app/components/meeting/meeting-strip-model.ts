@@ -1,4 +1,4 @@
-import { formatInTimeZone, APPLICATION_TZ } from "~/lib/timezone";
+import { formatDateTime } from "~/lib/display";
 
 export type MeetingStripSource = {
   startIso: string;
@@ -7,9 +7,7 @@ export type MeetingStripSource = {
 };
 
 export function meetingTimeLabel(startIso: string): string {
-  const day = formatInTimeZone(startIso, APPLICATION_TZ, { weekday: "short", month: "short", day: "numeric" });
-  const time = formatInTimeZone(startIso, APPLICATION_TZ, { hour: "numeric", minute: "2-digit" });
-  return `${day}, ${time}`;
+  return formatDateTime(startIso);
 }
 
 export function meetingPlaceLabel({ location, roomNames }: Pick<MeetingStripSource, "location" | "roomNames">): string | null {

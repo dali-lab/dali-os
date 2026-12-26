@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { X } from "lucide-react";
 import { useNavigate } from "react-router";
 import { Segmented } from "~/components/ui/Segmented";
@@ -13,15 +14,14 @@ export function RangeSegmented({ value, customLabel }: { value: InsightsRangeKey
   return (
     <div className="flex flex-wrap items-center gap-2">
       {value === null && customLabel && (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
           onClick={() => go("?")}
-          className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-os-accent/40 bg-os-accent/10 px-2.5 text-xs font-medium text-foreground hover:bg-os-accent/15"
           aria-label={`Clear range ${customLabel}`}
         >
           {customLabel}
-          <X className="h-3 w-3 text-os-muted" />
-        </button>
+          <X className="size-icon-sm text-os-muted" />
+        </Button>
       )}
       <Segmented<InsightsRangeKey>
         ariaLabel="Date range"

@@ -1,6 +1,19 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 
+type Row = { label: string; onSelect: () => void };
+const menu = vi.hoisted(() => ({ rows: [] as Row[] }));
+const menuRow = (label: string) => menu.rows.find((r) => r.label === label);
+vi.mock("~/components/shell/page-bar-slot", () => ({
+  PageBarMenuItems: ({ items }: { items: Row[] }) => {
+    useEffect(() => {
+      menu.rows = items;
+      return () => void (menu.rows = []);
+    }, [items]);
+    return null;
+  },
+}));
+
 vi.mock("react-router", async (orig) => ({
   ...(await orig<typeof import("react-router")>()),
   useSubmit: () => vi.fn(),
@@ -9,14 +22,12 @@ vi.mock("react-router", async (orig) => ({
 
 vi.mock("~/projects/components/ProjectCoverModal", () => ({ ProjectCoverModal: () => <div data-testid="cover-modal" /> }));
 vi.mock("~/projects/components/ProjectIconPicker", () => ({
-  ProjectIconPicker: ({ tone }: { tone?: string }) => (
-    <button type="button" data-tone={tone}>
-      icon
-    </button>
-  ),
+  ProjectIconPicker: () => <button type="button">icon</button>,
+  ProjectIconDialog: () => <div data-testid="icon-dialog" />,
 }));
 
-import { renderDom, click } from "~/test-utils/render";
+import { act, useEffect } from "react";
+import { renderDom } from "~/test-utils/render";
 import { ProjectHeader } from "./ProjectHeader";
 import type { LoaderData } from "./types";
 
@@ -59,11 +70,11 @@ describe("ProjectHeader", () => {
     );
     const band = container.querySelector('[data-testid="project-band"]')!;
     expect(band.querySelector("h1")!.textContent).toBe("Atlas");
-    expect(band.textContent).toContain("Outing Club · 26F");
-    expect(band.textContent).toContain("AL");
+    expect(band.textContent).toContain("Outing Club, 26F");
+    expect(band.querySelector("[aria-label='Ada Lovelace']")!.textContent).toBe("A");
   });
 
-  it("dresses the icon picker for the band and spaces the team avatars apart on phones", () => {
+  it("spaces the team avatars apart so every name can be read", () => {
     const { container } = renderDom(
       <ProjectHeader
         project={project}
@@ -75,9 +86,8 @@ describe("ProjectHeader", () => {
         ]}
       />,
     );
-    expect(container.querySelector("[data-tone]")!.getAttribute("data-tone")).toBe("band");
-    const stack = [...container.querySelectorAll("div")].find((d) => d.textContent === "ALMC")!;
-    expect(stack.className.split(" ")).toEqual(expect.arrayContaining(["gap-1", "md:gap-0", "md:-space-x-1.5"]));
+    const stack = [...container.querySelectorAll("div")].find((d) => d.textContent === "AM")!;
+    expect(stack.className).not.toContain("-space-x");
   });
 
   it("paints the band from tokens and names the roles", () => {
@@ -130,11 +140,13 @@ describe("ProjectHeader", () => {
 
   it("offers the cover picker only to editors", () => {
     const viewer = renderDom(<ProjectHeader project={project} partnerNames={[]} canEdit={false} />);
-    expect(viewer.container.textContent).not.toContain("Change cover");
+    expect(menuRow("Change cover")).toBeUndefined();
+    viewer.unmount();
     const editor = renderDom(<ProjectHeader project={project} partnerNames={[]} canEdit />);
     expect(editor.container.querySelector('[data-testid="cover-modal"]')).toBeNull();
-    const btn = Array.from(editor.container.querySelectorAll("button")).find((b) => b.textContent?.includes("Change cover"))!;
-    click(btn);
+    act(() => menuRow("Change cover")!.onSelect());
     expect(editor.container.querySelector('[data-testid="cover-modal"]')).not.toBeNull();
+    act(() => menuRow("Add icon")!.onSelect());
+    expect(editor.container.querySelector('[data-testid="icon-dialog"]')).not.toBeNull();
   });
 });

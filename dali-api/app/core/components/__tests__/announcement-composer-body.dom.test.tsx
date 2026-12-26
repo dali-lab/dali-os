@@ -13,7 +13,7 @@ vi.mock("~/components/doc", () => ({
 
 const { Composer } = await import("../AnnouncementsPage");
 
-const data = { members: [], groups: [], publishedForms: [], scheduled: [], sent: [], sentNextCursor: null, sentTotal: 0 };
+const data = { members: [], groups: [], publishedForms: [], pending: [], sent: [], sentNextCursor: null, matching: 0, total: 0 };
 
 function Host() {
   const [open, setOpen] = useState(true);
@@ -40,7 +40,7 @@ async function sendWithTitle() {
   });
   await click(byText("Send now")[0]);
   await flush();
-  await click(byText("Send now").at(-1)!);
+  await click(byText("Send").at(-1)!);
   await flush();
 }
 

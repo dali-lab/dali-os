@@ -1,14 +1,11 @@
+import { Button } from "~/components/ui/Button";
 import { useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { Select } from "~/components/ui/floating";
 import { Upload, X } from "lucide-react";
 import { uploadFileToS3 } from "~/lib/upload-client";
+import { IconButton } from "~/components/ui/IconButton";
 
-
-// What a session's materials are, and the place to change them. The Sessions
-// tab used to state them read-only, which meant filing week 3's slides under
-// week 3 was a trip to the Materials tab and back for every session. Pages and
-// uploaded files are one list here; only the intent they post differs.
 export function SessionMaterials({
   offeringId,
   sessionId,
@@ -26,9 +23,6 @@ export function SessionMaterials({
 }) {
   const fetcher = useFetcher();
   const revalidator = useRevalidator();
-  // Upload straight onto the session. Going via the Materials tab to upload and
-  // then back here to file it was the long way round to "here are week 3's
-  // slides", which is the one thing this row is for.
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -59,8 +53,6 @@ export function SessionMaterials({
     }
   }
   const attached = materials.filter((m) => m.sessionId === sessionId);
-  // Anything not already on this session, including material attached to
-  // another one — moving it here is the same edit as attaching a loose file.
   const available = materials.filter((m) => m.sessionId !== sessionId);
 
   const setSession = (m: { id: string; kind: "page" | "file" }, to: string) =>
@@ -83,40 +75,36 @@ export function SessionMaterials({
         aria-hidden
         tabIndex={-1}
       />
-      <button
-        type="button"
-        disabled={uploading}
+      <Button
+        pending={uploading}
         onClick={() => fileInputRef.current?.click()}
-        className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground disabled:opacity-60"
+        variant="secondary"
       >
-        <Upload className="h-3.5 w-3.5" aria-hidden />
-        {uploading ? "Uploading…" : "Upload"}
-      </button>
+        <Upload className="size-icon-sm" aria-hidden />
+        Upload
+      </Button>
     </>
   );
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-os-grey">Materials:</span>
+      <span className="text-muted-foreground">Materials</span>
       {attached.map((m) => (
         <span
           key={m.id}
-          className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1"
+          className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1"
         >
-          <a href={m.href} className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline">
+          <a href={m.href} className="text-foreground hover:underline">
             {m.title}
           </a>
-          <button
-            type="button"
+          <IconButton
+            label={`Remove ${m.title} from this session`}
+            icon={X}
             onClick={() => setSession(m, "")}
-            aria-label={`Remove ${m.title} from this session`}
-            className="text-os-grey transition-colors hover:text-destructive"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          />
         </span>
       ))}
-      {attached.length === 0 && <span className="text-os-grey">None yet.</span>}
+      {attached.length === 0 && <span className="text-muted-foreground">None yet.</span>}
       {available.length > 0 && (
         <Select
           value=""
@@ -124,12 +112,12 @@ export function SessionMaterials({
             const m = available.find((x) => x.id === id);
             if (m) setSession(m, sessionId);
           }}
-          placeholder="Attach existing"
+          placeholder="Add from this course"
+          ariaLabel="Add material from this course"
           options={available.map((m) => ({
             value: m.id,
             label: m.sessionId ? `${m.title} (move here)` : m.title,
           }))}
-          buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground"
         />
       )}
       {uploadButton}

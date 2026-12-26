@@ -16,7 +16,7 @@ export function Spinner({
 }) {
   return (
     <span role="status" className="inline-flex items-center">
-      <Loader2 className={cn(SIZES[size], "animate-spin text-os-grey motion-reduce:animate-none", className)} aria-hidden />
+      <Loader2 className={cn(SIZES[size], "animate-spin text-muted-foreground motion-reduce:animate-none", className)} aria-hidden />
       <span className="sr-only">{label}</span>
     </span>
   );

@@ -1,6 +1,6 @@
 import { forwardRef, useLayoutEffect, useRef, type CSSProperties, type TextareaHTMLAttributes } from "react";
 import { cn } from "~/lib/cn";
-import { fieldClass, mergeRefs, type FieldSize, type FieldTone, type FieldVariant } from "./field-styles";
+import { fieldClass, mergeRefs, type FieldSize, type FieldVariant } from "./field-styles";
 
 export interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   size?: FieldSize;
@@ -8,7 +8,6 @@ export interface TextAreaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
   mono?: boolean;
   align?: "left" | "right";
   variant?: FieldVariant;
-  tone?: FieldTone;
   resize?: "none" | "vertical" | "both";
   /** Grow with the content up to `maxRows`. */
   autosize?: boolean;
@@ -20,7 +19,7 @@ const PAD: Record<FieldSize, string> = { sm: "0.75rem", md: "1rem", lg: "1.375re
 const supportsFieldSizing = () => typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
 
 export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea(
-  { size = "md", invalid, mono, align, variant = "field", tone, resize, autosize, maxRows, rows = 3, className, style, value, onInput, ...props },
+  { size = "md", invalid, mono, align, variant = "field", resize, autosize, maxRows, rows = 3, className, style, value, onInput, ...props },
   ref,
 ) {
   const inner = useRef<HTMLTextAreaElement | null>(null);
@@ -55,7 +54,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
         onInput?.(e);
       }}
       className={cn(
-        fieldClass({ variant, size, mono, align, tone }),
+        fieldClass({ variant, size, mono, align }),
         variant !== "bare" && !autosize && "os-input--area",
         autosize && "overflow-y-auto [field-sizing:content]",
         `os-input--resize-${resolvedResize === "vertical" ? "y" : resolvedResize}`,

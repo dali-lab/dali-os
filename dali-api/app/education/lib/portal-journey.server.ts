@@ -8,7 +8,7 @@ import { loadMySubmission } from "~/journeys/lib/studio.server";
 import { progressAction } from "~/journeys/lib/progress-action.server";
 import { portalJourneyPath } from "~/journeys/lib/paths";
 
-const hubPath = (offeringId: string) => `/portal/education/${offeringId}/hub`;
+const hubPath = (offeringId: string) => `/portal/education/${offeringId}`;
 
 export async function requirePortalJourney(request: Request, offeringId: string) {
   const { auth } = await requireEnrollment(request, offeringId, "portal");

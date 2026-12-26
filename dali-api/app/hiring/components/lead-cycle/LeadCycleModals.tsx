@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { formatSessionWhen } from "~/lib/display";
+import { Notice } from "~/components/ui/Notice";
+import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { renderEmail } from "~/lib/email";
 import { lintTemplate, type TemplateSlot } from "~/hiring/lib/email-variables";
@@ -6,26 +8,21 @@ import type { RoomHoldConflict, RoomHoldConflictItem } from "~/hiring/lib/lead-c
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { type DecisionEmailDates } from "~/hiring/lib/decision-email-vars";
-import { AlertTriangle } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
-import { formatInTimeZone } from "~/lib/timezone";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { decisionEmailVars } from "~/hiring/lib/decision-email-vars";
 import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 
 export function PreviewLintWarning({ unknown, unfilled }: { unknown: string[]; unfilled: string[] }) {
   return (
-    <div className="rounded-md border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-xs text-os-amber space-y-1">
-      <div className="flex items-center gap-1.5 font-semibold">
-        <AlertTriangle className="w-3.5 h-3.5" />
-        Template warnings
-      </div>
+    <Notice tone="warning">
+      <p className="font-semibold">Template warnings</p>
       {unknown.length > 0 && (
         <p>
           Unknown placeholder{unknown.length > 1 ? 's' : ''}:{' '}
           {unknown.map((t, i) => (
             <span key={t}>
               {i > 0 && ', '}
-              <code className="font-mono bg-os-amber/15 px-1 rounded">{`{{${t}}}`}</code>
+              <code className="font-mono bg-os-amber/15 px-1 rounded-md">{`{{${t}}}`}</code>
             </span>
           ))}
           . Will ship as literal text.
@@ -37,13 +34,13 @@ export function PreviewLintWarning({ unknown, unfilled }: { unknown: string[]; u
           {unfilled.map((t, i) => (
             <span key={t}>
               {i > 0 && ', '}
-              <code className="font-mono bg-os-amber/15 px-1 rounded">{`{{${t}}}`}</code>
+              <code className="font-mono bg-os-amber/15 px-1 rounded-md">{`{{${t}}}`}</code>
             </span>
           ))}
           . Will render as empty.
         </p>
       )}
-    </div>
+    </Notice>
   );
 }
 
@@ -89,7 +86,7 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
       open
       onClose={onClose}
       labelledBy="email-preview-title"
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <>
         <ModalHeader
@@ -106,7 +103,7 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
           }
           onClose={onClose}
           closeLabel="Close preview"
-          className="px-4 sm:px-6 py-3 sm:py-4 border-b border-border mb-0"
+          className="px-4 sm:px-6 py-3 sm:py-4 mb-0"
         />
         <div className="px-4 sm:px-6 py-4 space-y-4">
           {tmpl ? (
@@ -115,21 +112,21 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
                 <PreviewLintWarning unknown={lint.unknown} unfilled={lint.unfilled} />
               )}
               <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">From</h3>
+                <h3 className="text-sm font-semibold text-foreground">From</h3>
                 <p className="mt-1 text-sm text-foreground">applications@dali.dartmouth.edu</p>
               </div>
               <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">To</h3>
+                <h3 className="text-sm font-semibold text-foreground">To</h3>
                 <p className="mt-1 text-sm text-foreground">
                   {recipient.to ?? '(no address on file)'}
                 </p>
               </div>
               <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Subject</h3>
+                <h3 className="text-sm font-semibold text-foreground">Subject</h3>
                 <p className="mt-1 text-sm text-foreground">{rendered?.subject ?? ''}</p>
               </div>
               <div>
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Body</h3>
+                <h3 className="text-sm font-semibold text-foreground">Body</h3>
                 <div
                   className="mt-1 prose prose-sm dark:prose-invert max-w-none text-foreground"
                   dangerouslySetInnerHTML={{ __html: rendered?.html ?? '' }}
@@ -143,11 +140,11 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
             </div>
           )}
         </div>
-        <div className="px-4 sm:px-6 py-3 border-t border-border bg-muted/30 flex justify-end">
+        <div className="px-4 sm:px-6 py-3 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-2 text-sm font-medium text-foreground/80 bg-card border border-border rounded-md hover:bg-muted/50"
+            className={buttonClasses("secondary")}
           >
             Close
           </button>
@@ -164,11 +161,7 @@ export function RoomHoldConflictModal({ conflicts, timezone, saving, onKeep, onO
   onKeep: () => void;
   onOverride: () => void;
 }) {
-  const when = (item: RoomHoldConflictItem) => {
-    const start = formatInTimeZone(item.start, timezone, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-    const end = formatInTimeZone(item.end, timezone, { hour: 'numeric', minute: '2-digit' })
-    return `${start} to ${end}`
-  }
+  const when = (item: RoomHoldConflictItem) => formatSessionWhen(item.start, item.end, timezone)
   const who = (item: RoomHoldConflictItem) =>
     [item.organizer.firstName, item.organizer.lastName].filter(Boolean).join(' ') || 'Unknown'
 
@@ -195,14 +188,13 @@ export function RoomHoldConflictModal({ conflicts, timezone, saving, onKeep, onO
         ))}
       </div>
       <ModalFooter onCancel={onKeep} cancelLabel="Keep their bookings">
-        <button
-          type="button"
+        <Button
           onClick={onOverride}
-          disabled={saving}
-          className={buttonClasses('destructive', 'md')}
+          pending={saving}
+          variant="destructive"
         >
-          {saving ? 'Releasing…' : 'Release them and hold the rooms'}
-        </button>
+          Release them and hold the rooms
+        </Button>
       </ModalFooter>
     </Modal>
   )
@@ -211,54 +203,32 @@ export function RoomHoldConflictModal({ conflicts, timezone, saving, onKeep, onO
 export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }: {
   cycleId: string;
   onClose: () => void;
-  onCompleted: (forced: boolean) => void;
+  onCompleted: () => void;
   onError: (msg: string) => void;
 }) {
-  const [checking, setChecking] = useState(true);
-  const [pendingInterviews, setPendingInterviews] = useState(0);
-  const [undecidedApps, setUndecidedApps] = useState(0);
-  const [hasBlockers, setHasBlockers] = useState(false);
+  const [unfinished, setUnfinished] = useState<{ interviews: number; undecided: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Try without force first to check for blockers
-  useEffect(() => {
-    (async () => {
+  async function complete(force: boolean) {
+    setSubmitting(true);
+    try {
       const res = await fetch(`/api/hiring/cycles/${cycleId}/status`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newStatus: 'Completed', force: false }),
+        body: JSON.stringify({ newStatus: 'Completed', force }),
       });
-      if (res.ok) {
-        // No blockers — cycle completed
-        onCompleted(false);
-        return;
-      }
+      if (res.ok) return onCompleted();
       const body = await res.json().catch(() => ({}));
       if (res.status === 409 && (body.pendingInterviews > 0 || body.undecidedApplications > 0)) {
-        setPendingInterviews(body.pendingInterviews ?? 0);
-        setUndecidedApps(body.undecidedApplications ?? 0);
-        setHasBlockers(true);
+        setUnfinished({ interviews: body.pendingInterviews ?? 0, undecided: body.undecidedApplications ?? 0 });
       } else {
-        onError(body.error ?? 'Failed to complete cycle.');
+        onError(body.error ?? "Couldn't complete the cycle.");
       }
-      setChecking(false);
-    })();
-  }, [cycleId]);
-
-  async function forceComplete() {
-    setSubmitting(true);
-    const res = await fetch(`/api/hiring/cycles/${cycleId}/status`, {
-      method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ newStatus: 'Completed', force: true }),
-    });
-    if (res.ok) {
-      onCompleted(true);
-    } else {
-      const body = await res.json().catch(() => ({}));
-      onError(body.error ?? 'Failed to force-complete cycle.');
+    } catch {
+      onError("Couldn't complete the cycle. Check your connection and try again.");
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
 
   return (
@@ -267,51 +237,46 @@ export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }:
       onClose={onClose}
       labelledBy="complete-confirm-title"
       disableEscape={submitting}
-      containerClassName={cn(modalCardClass("max-w-md"), "space-y-4")}
+      containerClassName={cn(modalCardClass("small"), "space-y-4")}
     >
-      <>
-        {checking ? (
-          <div className="text-center py-4">
-            <p className="text-sm text-muted-foreground">Checking cycle readiness...</p>
-          </div>
-        ) : hasBlockers ? (
-          <>
-            <h2 id="complete-confirm-title" className="text-lg font-semibold text-foreground">Cycle has unfinished work</h2>
-            <div className="space-y-2">
-              {pendingInterviews > 0 && (
-                <div className="flex items-center gap-2 text-sm bg-os-amber/10 border border-os-amber/40 rounded-lg px-4 py-3">
-                  <span className="font-semibold text-os-amber">{pendingInterviews}</span>
-                  <span className="text-os-amber">interview{pendingInterviews !== 1 ? 's' : ''} not yet completed</span>
-                </div>
-              )}
-              {undecidedApps > 0 && (
-                <div className="flex items-center gap-2 text-sm bg-os-amber/10 border border-os-amber/40 rounded-lg px-4 py-3">
-                  <span className="font-semibold text-os-amber">{undecidedApps}</span>
-                  <span className="text-os-amber">applicant{undecidedApps !== 1 ? 's' : ''} without a released decision</span>
-                </div>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Resolve these before completing the cycle, or force-close if you're sure.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={onClose}
-                className="px-3 py-2 text-sm font-medium text-foreground/80 bg-card border border-border rounded-md hover:bg-muted/50"
-              >
-                Go back
-              </button>
-              <button
-                onClick={forceComplete}
-                disabled={submitting}
-                className="px-3 py-2 text-sm font-medium text-destructive bg-destructive/10 border border-destructive/40 rounded-md hover:bg-destructive/15 disabled:opacity-50"
-              >
-                {submitting ? 'Closing...' : 'Force Close'}
-              </button>
-            </div>
-          </>
-        ) : null}
-      </>
+      <h2 id="complete-confirm-title" className="text-lg font-semibold text-foreground">
+        {unfinished ? 'Cycle has unfinished work' : 'Complete this cycle?'}
+      </h2>
+      {unfinished && (
+        <div className="space-y-2">
+          {unfinished.interviews > 0 && (
+            <Notice tone="warning">
+              <span className="font-semibold text-os-amber">{unfinished.interviews}</span>
+              <span className="text-os-amber">interview{unfinished.interviews !== 1 ? 's' : ''} not yet completed</span>
+            </Notice>
+          )}
+          {unfinished.undecided > 0 && (
+            <Notice tone="warning">
+              <span className="font-semibold text-os-amber">{unfinished.undecided}</span>
+              <span className="text-os-amber">applicant{unfinished.undecided !== 1 ? 's' : ''} without a released decision</span>
+            </Notice>
+          )}
+        </div>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {unfinished
+          ? "Finish these first, or complete the cycle anyway. You can't reopen it."
+          : "This marks the cycle as finished. You can't reopen it."}
+      </p>
+      <div className="flex justify-end gap-2 pt-2">
+        <Button variant="secondary" onClick={onClose} disabled={submitting}>
+          {unfinished ? 'Go back' : 'Cancel'}
+        </Button>
+        {unfinished ? (
+          <Button variant="secondary" tone="danger" onClick={() => complete(true)} pending={submitting}>
+            Complete anyway
+          </Button>
+        ) : (
+          <Button onClick={() => complete(false)} pending={submitting}>
+            Complete cycle
+          </Button>
+        )}
+      </div>
     </Modal>
   );
 }

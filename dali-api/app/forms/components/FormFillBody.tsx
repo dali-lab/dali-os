@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FormFieldList } from "~/forms/components/FormField";
 import { useFormPager, FormPagerNav, FormPageHeading } from "~/forms/components/FormPager";
@@ -23,7 +24,6 @@ export function FormFillBody({
   uploadUrl,
   header,
   submitLabel = "Submit",
-  submittingLabel = "Submitting…",
   submitting = false,
   serverError = null,
   draft,
@@ -35,7 +35,6 @@ export function FormFillBody({
   uploadUrl?: string;
   header?: React.ReactNode;
   submitLabel?: string;
-  submittingLabel?: string;
   submitting?: boolean;
   serverError?: string | null;
   draft?: FillDraft;
@@ -115,18 +114,15 @@ export function FormFillBody({
       {header}
 
       {shownError && (
-        <div
-          role="alert"
-          className="mt-4 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
+        <Notice tone="danger" className="mt-4">
           {shownError}
-        </div>
+        </Notice>
       )}
 
       {progress.restored && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-os-item bg-os-well px-3 py-2 text-sm text-muted-foreground">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-os-item bg-popover px-3 py-2 text-sm text-muted-foreground border border-border">
           <span>Your answers from last time are filled in</span>
-          <Button type="button" variant="secondary" size="sm" onClick={startOver}>
+          <Button type="button" variant="secondary" onClick={startOver}>
             Start over
           </Button>
         </div>
@@ -147,8 +143,8 @@ export function FormFillBody({
           onInvalid={(q) => setError(`"${q.data.label}" is required.`)}
           onAdvance={() => setError(null)}
           submitSlot={
-            <Button type="submit" variant="primary" size="sm" disabled={pending} className="self-start">
-              {pending ? submittingLabel : submitLabel}
+            <Button type="submit" variant="primary" pending={pending} className="self-start">
+              {submitLabel}
             </Button>
           }
         />

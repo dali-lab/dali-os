@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const submit = vi.fn();
+const confirm = vi.fn(async (_opts: { title: string }) => true);
 vi.mock("react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) => (
     <a href={to} {...rest}>
@@ -15,7 +16,7 @@ vi.mock("react-router", () => ({
 vi.mock("~/components/ReactionBar", () => ({ ReactionBar: () => null, useReactionToggle: () => ({ reactions: [], react: vi.fn() }) }));
 vi.mock("~/components/PostComments", () => ({ PostComments: () => null }));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(async () => true) }) }));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: (opts: { title: string }) => confirm(opts) }) }));
 vi.mock("~/components/ui/floating", () => ({
   Menu: ({ trigger, children }: { trigger: React.ReactNode; children: React.ReactNode }) => (
     <div>
@@ -29,6 +30,9 @@ vi.mock("~/components/ui/floating", () => ({
 }));
 vi.mock("~/components/ui/IconButton", () => ({ IconButton: ({ label }: { label: string }) => <button aria-label={label} /> }));
 vi.mock("~/components/Modal", () => ({
+  ModalCancel: ({ onCancel, children = "Cancel" }: { onCancel: () => void; children?: React.ReactNode }) => (
+    <button type="button" onClick={onCancel}>{children}</button>
+  ),
   Modal: ({ children }: { children: React.ReactNode }) => <div role="dialog">{children}</div>,
 }));
 vi.mock("~/components/os-chrome", () => ({
@@ -138,6 +142,18 @@ describe("job post", () => {
     expect(buttons()).toContain("Delete");
   });
 
+  it("asks before closing a post", async () => {
+    render({ isOwn: true, canClose: true });
+    confirm.mockResolvedValueOnce(false);
+    click("Mark as filled");
+    await act(async () => {});
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Mark as filled?" }));
+    expect(submit).not.toHaveBeenCalled();
+    click("Mark as filled");
+    await act(async () => {});
+    expect(submit).toHaveBeenCalledExactlyOnceWith({ intent: "close", postId: "p1" }, { method: "post" });
+  });
+
   it("shows no controls to a non-author, and only Delete to Core", () => {
     render();
     expect(host.querySelector("[aria-label=More]")).toBeNull();
@@ -146,13 +162,19 @@ describe("job post", () => {
     expect(buttons()).not.toContain("Mark as filled");
   });
 
-  it("asks the author whether it is still open", () => {
+  it("asks the author whether it is still open, and before closing it for good", async () => {
     render({ isOwn: true, askStillOpen: true });
     expect(host.textContent).toContain("Is this still open?");
     click("Still open");
     expect(submit).toHaveBeenCalledWith({ intent: "keep-open", postId: "p1" }, { method: "post" });
+    confirm.mockResolvedValueOnce(false);
     click("Filled");
-    expect(submit).toHaveBeenCalledWith({ intent: "close", postId: "p1" }, { method: "post" });
+    await act(async () => {});
+    expect(confirm).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Mark as filled?" }));
+    expect(submit).toHaveBeenCalledOnce();
+    click("Filled");
+    await act(async () => {});
+    expect(submit).toHaveBeenLastCalledWith({ intent: "close", postId: "p1" }, { method: "post" });
   });
 
   it("doesn't show the prompt to anyone but the author", () => {

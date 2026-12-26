@@ -1,9 +1,10 @@
+import { Notice } from "~/components/ui/Notice";
 // Which Gmail send-as identity backs each outbound email purpose. Purposes
 // with no integration of their own fall back to Hiring, so the page shows both
 // the connected state and what actually happens today. Below them, the
 // shared-inbox categories for the Email tab (see ~/email/lib/categories.server).
 
-import { formatMonthDayTime } from "~/lib/display";
+import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { PowerOff } from "lucide-react";
@@ -28,12 +29,9 @@ import {
   handleInboxCategoryAction,
   loadInboxCategories,
 } from "~/email/lib/categories.server";
-import {
-  EMAIL_PURPOSES,
-  EMAIL_PURPOSE_KEYS,
-  type EmailPurposeKey,
-} from "~/lib/email-identities";
-import { buttonClasses } from "~/components/ui/Button";
+import { EMAIL_PURPOSES, EMAIL_PURPOSE_KEYS } from "~/lib/email-identities";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 export const handle = adminHandle("senders");
 
@@ -164,7 +162,6 @@ function DailyUsage({
   capped: boolean;
 }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const { actionBtn } = useOsChrome();
   const busy = fetcher.state !== "idle";
   const pct = dailyCap ? Math.round((todayCount / dailyCap) * 100) : null;
 
@@ -196,7 +193,7 @@ function DailyUsage({
       <fetcher.Form method="post" className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="intent" value="save-cap" />
         <input type="hidden" name="id" value={integrationId} />
-        <label className="flex items-center gap-1.5 text-xs text-os-grey">
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           Daily cap
           <InfoTip content="Maximum emails this sender may send per UTC day. Leave blank for uncapped." />
           <TextInput
@@ -211,9 +208,9 @@ function DailyUsage({
             className="w-24"
           />
         </label>
-        <button type="submit" disabled={busy} className={cn(actionBtn(), "px-2.5 py-1 text-xs disabled:opacity-50")}>
-          {busy ? "Saving…" : "Save"}
-        </button>
+        <Button type="submit" variant="secondary" size="sm" pending={busy}>
+          Save
+        </Button>
         {fetcher.data?.error && <span className="text-xs text-destructive">{fetcher.data.error}</span>}
         {fetcher.data?.ok && !busy && <span className="text-xs text-os-green">Saved</span>}
       </fetcher.Form>
@@ -236,7 +233,6 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher();
   const dialog = useDialog();
-  const { actionBtn, iconBtn } = useOsChrome();
   const state = senderState(s);
 
   const disable = async () => {
@@ -254,13 +250,13 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
   };
 
   return (
-    <li className="grid items-start gap-4 border-t border-os-container/70 px-6 py-5 first:border-t-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_auto]">
+    <li className="grid items-start gap-4 border-t border-border px-6 py-5 first:border-t-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_auto]">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold text-foreground">{s.label}</p>
           <Pill tone={state.tone}>{state.label}</Pill>
         </div>
-        <p className="mt-0.5 text-sm text-os-grey">{s.description}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{s.description}</p>
         {s.sendAsEmail ? (
           <p className="mt-1 truncate font-mono text-xs text-os-muted">{s.sendAsEmail}</p>
         ) : (
@@ -268,23 +264,23 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
         )}
         {s.sendAsEmail && (
           <p className="mt-1 text-xs text-os-muted">
-            Connected {formatMonthDayTime(s.linkedAt, timeZone)} · last used {formatMonthDayTime(s.lastUsedAt, timeZone)}
+            Connected {formatDateTime(s.linkedAt, timeZone)} · last used {formatDateTime(s.lastUsedAt, timeZone)}
             {s.readsInbox ? " · reads inbox" : ""}
             {s.purpose === "Hiring" && s.hostsMeet ? " · hosts interview Meet links" : ""}
           </p>
         )}
         {s.syncError && (
-          <p className="mt-2 break-all rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive">
+          <Notice tone="danger" className="mt-2">
             {s.syncError}
-          </p>
+          </Notice>
         )}
         {s.sendAsEmail && s.purpose === "Hiring" && !s.hostsMeet && (
-          <p className="mt-2 text-xs text-os-grey">
+          <p className="mt-2 text-xs text-muted-foreground">
             Reconnect to grant Calendar access. Online interviews get their Google Meet links from this account.
           </p>
         )}
         {s.sendAsEmail && s.purpose === "Hiring" && !s.readsInbox && (
-          <p className="mt-2 text-xs text-os-grey">
+          <p className="mt-2 text-xs text-muted-foreground">
             Reconnect to grant inbox read access. The applicant email index and thread viewer use it instead of a
             member&apos;s own sign-in.
           </p>
@@ -309,23 +305,19 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
         {canConnect && (
           <a
             href={`/admin/authorize-gmail?purpose=${s.purpose}`}
-            className={s.sendAsEmail ? actionBtn() : buttonClasses("primary", "sm")}
+            className={buttonClasses("secondary")}
           >
             {s.sendAsEmail ? "Reconnect" : "Connect"}
           </a>
         )}
         {s.integrationId && (
-          <Tooltip content="Disable">
-            <button
-              type="button"
-              onClick={disable}
-              disabled={fetcher.state !== "idle"}
-              aria-label={`Disable ${s.label} sender`}
-              className={cn(iconBtn, "ml-1 disabled:opacity-50")}
-            >
-              <PowerOff className="h-4 w-4" />
-            </button>
-          </Tooltip>
+          <IconButton
+            label={`Disable ${s.label} sender`}
+            icon={PowerOff}
+            className="ml-1"
+            onClick={disable}
+            disabled={fetcher.state !== "idle"}
+          />
         )}
       </div>
     </li>
@@ -339,20 +331,20 @@ export default function EmailSendersAdmin() {
   const gmailError = params.get("gmail_error");
   const { panel, sectionTitle, bodyText } = useOsChrome();
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
       <AdminSectionHeader section="messaging" />
 
       {justAuthorized && (
-        <p role="status" className="rounded-os-item bg-os-green/10 px-4 py-3 text-sm text-os-green">
+        <Notice tone="success">
           Account connected.
-        </p>
+        </Notice>
       )}
       {gmailError && (
-        <p role="alert" className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Notice tone="danger">
           {gmailError === "wrong_account"
             ? "That Google account is not an approved sender. Sign in to Google as one of the lab sender mailboxes and try again."
             : `Connecting failed (${gmailError}). Try again.`}
-        </p>
+        </Notice>
       )}
 
       <section className="flex flex-col gap-3" aria-labelledby="senders-title">

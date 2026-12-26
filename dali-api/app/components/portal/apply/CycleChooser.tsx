@@ -1,5 +1,5 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
-import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -17,7 +17,7 @@ export function CycleChooser({
   const title = requested ? "That application round is closed" : "Pick a cycle";
   return (
     <div className="py-10 px-6">
-      <h1 className={cn(chrome.pageTitle, "mb-2")}>{title}</h1>
+      <PageTitle className="mb-2">{title}</PageTitle>
       {requested && (
         <p className="text-sm text-muted-foreground mb-6">
           {requested.name ? `${requested.name} isn't taking applications anymore.` : "That link isn't taking applications."}
@@ -29,7 +29,7 @@ export function CycleChooser({
           art="job"
           title="No applications are open right now"
           actions={
-            <Link to="/portal" className={buttonClasses("secondary", "md")}>
+            <Link to="/portal" className={buttonClasses("secondary")}>
               Back to portal
             </Link>
           }
@@ -42,7 +42,7 @@ export function CycleChooser({
             <li key={c.id}>
               <Link
                 to={c.href}
-                className="flex items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4 hover:bg-os-card-hover transition-colors"
+                className="flex items-center justify-between gap-4 rounded-os-card bg-card px-5 py-4 hover:bg-os-card-hover transition-colors border border-border"
               >
                 <span className="font-medium text-foreground">{c.name}</span>
                 {c.closesOn && <span className="text-sm text-muted-foreground">Closes {c.closesOn}</span>}

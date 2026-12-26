@@ -45,7 +45,7 @@ Tell everyone in the meeting you are recording. A **Recording** badge with your 
 
 While you record, the top bar shows a red timer. Click it to open the recording panel beside the note, where the clock, the microphone and call audio levels, and **Stop** are. Click **Stop** when you finish. On other pages, a small recording badge in the top bar shows the timer and links back to the note. The person who started the recording, or Core, can use the bin button (**Discard recording**) to throw it away. If your microphone is silent or no call audio is coming through, a notice appears while you record so you can fix it.
 
-Core or Admin can turn recording off for a project: open the project, click **Project settings** (the gear), and switch off **Allow recording this project's meetings** under **Meeting recording**. In that project's meetings there is no **Record** button, and the **This meeting is starting** banner does not appear. Once a recording has a transcript, anyone who can open the note can open it, from the **Transcript** button in the note's top bar.
+Core or Admin can turn recording off for a project: open the project, open **Settings** (the gear at the right end of the tab row), and switch off **Allow recording this project's meetings** under **Meeting recording**. In that project's meetings there is no **Record** button, and the **This meeting is starting** banner does not appear. Once a recording has a transcript, anyone who can open the note can open it, from the **Transcript** button in the note's top bar.
 
 ## Turn the recording into notes
 

@@ -123,31 +123,24 @@ describe("empty status columns", () => {
 });
 
 describe("search and filters match nobody", () => {
-  it("names the query and clears it with Clear search", async () => {
-    await mount("/?q=zzz", [initiative]);
-    expect(container.textContent).toContain("No alumni match “zzz”");
-    expect(container.querySelector("[data-empty-state-art=search]")).not.toBeNull();
+  it.each([
+    ["?q=zzz", "No alumni match “zzz”"],
+    ["?initiative=missing", "No alumni match these filters"],
+    ["?q=zzz&initiative=missing", "No alumni match “zzz”"],
+  ])("clears %s and shows the board again", async (search, title) => {
+    await mount(`/${search}`, [initiative]);
+    expect(container.textContent).toContain(title);
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     expect(container.querySelector("[data-view=board]")).toBeNull();
-    expect(buttonByText("Clear filters")).toBeUndefined();
-    await click(buttonByText("Clear search")!);
-    expect(params().get("q")).toBeNull();
-    expect(container.querySelector("[data-view=board]")).not.toBeNull();
-  });
-
-  it("uses the filters title with only Clear filters when no query is set", async () => {
-    await mount("/?initiative=missing", [initiative]);
-    expect(container.textContent).toContain("No alumni match these filters");
-    expect(buttonByText("Clear search")).toBeUndefined();
     await click(buttonByText("Clear filters")!);
+    expect(params().get("q")).toBeNull();
     expect(params().get("initiative")).toBeNull();
     expect(container.querySelector("[data-view=board]")).not.toBeNull();
   });
 
-  it("offers both actions when a query and a filter are on, and shows the list the same way", async () => {
+  it("shows in the list view too", async () => {
     await mount("/?view=list&q=zzz&initiative=missing", [initiative]);
-    expect(container.textContent).toContain("No alumni match “zzz”");
-    expect(buttonByText("Clear search")).toBeDefined();
-    expect(buttonByText("Clear filters")).toBeDefined();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     expect(container.querySelector("[data-view=list]")).toBeNull();
   });
 

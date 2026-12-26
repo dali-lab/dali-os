@@ -1,12 +1,13 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState, useEffect } from "react";
 import { useRevalidator } from "react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { getReviewStatus } from "~/hiring/lib/review-status";
 import { useToast } from "~/components/ui/toast";
 import { Select, Tooltip } from "~/components/ui/floating";
-import { buttonClasses } from "~/components/ui/Button";
+import { buttonClasses, Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { ReviewModal } from "~/hiring/components/domain-lead/ReviewModal";
 import type { DomainAppReview, CycleReviewerRow, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
 
@@ -97,7 +98,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
       description: submitted
         ? `${who} has already submitted. Removing them permanently deletes their scores and feedback.`
         : `${who} has a review in progress. Removing them discards it.`,
-      confirmLabel: submitted ? "Remove and delete review" : "Discard review",
+      confirmLabel: "Remove",
       tone: "destructive",
     });
     if (!ok) return;
@@ -105,7 +106,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
   }
 
   const cellClass = editable && adding
-    ? "flex flex-wrap items-center gap-1 rounded-os-item bg-os-well p-1.5"
+    ? "flex flex-wrap items-center gap-1 rounded-os-item bg-popover p-1.5 border border-border"
     : "flex flex-wrap items-center gap-1";
   return (
     <div className={cellClass}>
@@ -118,15 +119,15 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
           ? `${m.firstName} ${m.lastName}`
           : m?.daliEmail ?? "Reviewer";
         const status = getReviewStatus(r);
-        const dot: PillTone =
-          status === "submitted" ? "success" : status === "inProgress" ? "warning" : "neutral";
+        const dot: StatusMeaning =
+          status === "submitted" ? "done" : status === "inProgress" ? "active" : "unset";
         const recommendation = r.overallRecommendation ? `, recommends ${r.overallRecommendation.toLowerCase()}` : "";
         const tooltip =
           status === "submitted"
-            ? `${fullName} — submitted${recommendation}. Click to view scores and feedback.`
+            ? `${fullName}. Review done${recommendation}. Opens the scores and feedback.`
             : status === "inProgress"
-              ? `${fullName} — review in progress. Click to view partial scores.`
-              : `${fullName} — assigned but not started yet.`;
+              ? `${fullName}. Review in progress. Opens the scores so far.`
+              : `${fullName}. Review not started.`;
         return (
           <Tooltip key={r.id} content={tooltip} variant="rich">
           <span
@@ -151,10 +152,10 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
                   void requestRemoveReview(r);
                 }}
                 disabled={removing === r.id}
-                className="ml-0.5 text-os-grey hover:text-destructive transition-colors"
+                className="ml-0.5 text-muted-foreground hover:text-destructive transition-colors"
                 aria-label={status === "submitted" ? "Remove reviewer (deletes submitted review)" : "Remove reviewer"}
               >
-                <Trash2 className="w-3 h-3" />
+                <Trash2 className="size-icon-sm" />
               </button>
             )}
             </Pill>
@@ -164,7 +165,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
       })}
       {editable && adding ? (
         <div className="inline-flex items-center gap-1">
-          <span className="text-[10px] uppercase tracking-wide font-bold text-os-accent">
+          <span className="text-xs font-semibold text-os-accent-ink">
             Adding reviewer
           </span>
           <Select
@@ -180,31 +181,27 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
                   : m?.daliEmail ?? cr.id,
               };
             })}
-            buttonClassName="rounded-full border border-os-container bg-os-card px-2.5 py-1 text-xs text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi"
+            buttonClassName="rounded-full border border-border bg-card px-2.5 py-1 text-xs text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi" bare
           />
           <button
             onClick={addReviewer}
             disabled={!selectedReviewerId}
-            className={buttonClasses("primary", "xs")}
+            className={buttonClasses("primary", "sm")}
           >
             Add
           </button>
           <button
             type="button"
             onClick={() => { setAdding(false); setSelectedReviewerId(""); }}
-            className={buttonClasses("ghost", "xs")}
+            className={buttonClasses("ghost", "sm")}
           >
             Cancel
           </button>
         </div>
       ) : editable ? (
-        <button
-          onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1 rounded-full border border-dashed border-os-container px-2.5 py-1 text-xs text-os-grey transition-colors hover:border-os-accent hover:text-os-accent"
-          title="Add reviewer"
-        >
-          <Plus className="w-3 h-3" /> Add
-        </button>
+        <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
+          <Plus className="size-icon-sm" /> Add reviewer
+        </Button>
       ) : null}
       {openReview && (
         <ReviewModal

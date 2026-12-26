@@ -121,7 +121,27 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
+describe("domain lead delibs header", () => {
+  it("says a round is closed beside its title, with no Close button", async () => {
+    loaderData.session.status = "Closed";
+    await mount();
+    loaderData.session.status = "Active";
+    expect(container.querySelector("h1")!.parentElement!.textContent).toBe("Round 1 · EngineeringClosed");
+    expect(container.textContent).not.toContain("Close delibs");
+  });
+});
+
 describe("domain lead delibs board applicant panel", () => {
+  it("lets a narrow card's badges wrap, so the average score stays in it", async () => {
+    const [first] = domainApplications as { reviews: unknown[] }[];
+    first.reviews = [{ id: "r1", submittedAt: null, isActive: true, reviewer: { firstName: "Mira", lastName: "Chen" } }];
+    await mount();
+    first.reviews = [];
+    const pill = [...card("Ada Lovelace").querySelectorAll("span")].find((s) => s.textContent === "1 of 1 review missing")!;
+    expect([...pill.classList]).toEqual(expect.arrayContaining(["max-w-full", "whitespace-normal!"]));
+    expect(pill.parentElement!.classList).toContain("flex-wrap");
+  });
+
   it("opens a side panel from a card, not a modal", async () => {
     await mount();
     await act(async () => card("Alan Turing").click());

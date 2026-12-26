@@ -1,3 +1,5 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Table } from "~/components/ui/Table";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import { OutreachBulkBar } from "~/alumni/components/outreach/OutreachBulkBar";
 import { useOutreachOptional } from "~/alumni/components/outreach/outreach-context";
@@ -7,6 +9,7 @@ import { useRevalidator } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useRowSelection } from "~/hooks/useRowSelection";
+import { Tooltip } from "~/components/ui/floating";
 import { Pill } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { useToast } from "~/components/ui/toast";
@@ -15,7 +18,7 @@ import { type TaskStatus } from "~/projects/lib/task-board";
 import type { DependencyNode } from "~/projects/lib/blocked";
 import { useProgress } from "../context";
 import { flattenSprints, formatDay, type FlatSprint } from "../sprints";
-import { useDueFilter } from "../hooks";
+import { useBoardFilters, useDueFilter } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
 import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
 import type { ProgressTask } from "../types";
@@ -33,7 +36,6 @@ import {
   type ListSort,
 } from "../list/list-model";
 import type { ListViewProps } from "./props";
-import { TD, TH } from "../list/table-styles";
 import { carryLabel } from "../board/model";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ArchivedTag } from "../ArchivedTag";
@@ -52,8 +54,8 @@ function ParentName({ id, names, archived, dash }: {
   const name = id ? names.get(id) : undefined;
   if (!id || !name) return <>{dash}</>;
   return (
-    <span className="flex max-w-[14rem] items-center gap-1.5">
-      <span className="min-w-0 truncate">{name}</span>
+    <span className="flex max-w-[8.5rem] items-center gap-1.5 2xl:max-w-[14rem]">
+      <span className="min-w-0 truncate" title={name}>{name}</span>
       {archived.has(id) && <ArchivedTag />}
     </span>
   );
@@ -114,7 +116,7 @@ function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos,
         <button
           type="button"
           onClick={onOpen}
-          className="block max-w-[20rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="block max-w-[20rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {alumName}
           {classYear && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{classYear}</span>}
@@ -133,7 +135,16 @@ function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos,
       return blockers.length > 0 ? <span className="block max-w-[16rem] truncate">{blockers.map((b) => b.title).join(", ")}</span> : dash;
     case "moved": {
       const carry = carryLabel(task, task.sprintStartsOn, sprints);
-      return carry ? <Pill size="xs">{carry.label}</Pill> : null;
+      return carry ? (
+        <Tooltip content={carry.label}>
+          <span tabIndex={0} className="inline-flex rounded-full">
+            <Pill>
+              <span aria-hidden className="2xl:hidden">{task.carryCount}×</span>
+              <span className="sr-only 2xl:not-sr-only 2xl:whitespace-nowrap">{carry.label}</span>
+            </Pill>
+          </span>
+        </Tooltip>
+      ) : null;
     }
     default:
       return dash;
@@ -159,7 +170,6 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   );
   const lookups = useMemo(() => buildListLookups(options, sprints, alumNames), [options, sprints, alumNames]);
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
-  const columns = visibleListColumns(boardKind, display);
   const { scope: scopeByDue } = useDueFilter();
   const sprintStart = sprint.all ? null : (sprint.selected?.startsOn ?? null);
   const rows = useMemo(
@@ -179,6 +189,10 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
     [tasks, sprintStart, display.showDone, boardKind, sort, lookups, scopeByDue],
   );
 
+  const anyMoved = rows.some((t) => carryLabel(t, t.sprintStartsOn, sprints));
+  const columns = visibleListColumns(boardKind, display).filter((c) => c !== "moved" || anyMoved);
+
+  const { clear: clearFilters } = useBoardFilters();
   const boardHasTasks = allTasks.length > 0;
   const filtered = allTasks.some((t) => sprintStart === null || t.sprintStartsOn === sprintStart);
   const emptySprint = boardHasTasks && !filtered;
@@ -211,12 +225,11 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   return (
     <div data-view="list" className="min-w-0">
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <Table card={false} minWidth={640}>
           <thead>
-            <tr className="border-b border-border">
+            <tr>
               {canEdit && (
-                <th className={cn(TH, "w-10")}>
+                <th data-check className="w-10">
                   <Checkbox
                     tone="os"
                     aria-label="Select all tasks"
@@ -226,14 +239,14 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                   />
                 </th>
               )}
-              {!isOutreach && <SortableTh className={TH} label="Task" sortKey="task" sort={sort} onSort={onSort} />}
+              {!isOutreach && <SortableTh label="Task" sortKey="task" sort={sort} onSort={onSort} />}
               {columns.map((c) =>
                 c === "blockedBy" ? (
-                  <th key={c} scope="col" className={TH}>
+                  <th key={c} scope="col">
                     {LIST_COLUMN_LABELS[c]}
                   </th>
                 ) : (
-                  <SortableTh key={c} className={TH} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
+                  <SortableTh key={c} label={c === "moved" ? "Moved" : LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
                 ),
               )}
             </tr>
@@ -245,36 +258,34 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
               return (
                 <tr
                   key={t.id}
-                  data-selected={isSelected || undefined}
                   data-attention={reason || undefined}
-                  className={cn(
-                    "border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-muted/40",
-                    isSelected && "bg-os-accent/10",
-                    reason && "[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-os-amber)_55%,transparent)]",
-                  )}
+                  data-selected={isSelected || undefined}
+                  className={reason && !isSelected ? "os-needs-look" : undefined}
                 >
                   {canEdit && (
-                    <td className={cn(TD, "w-10")}>
+                    <td data-check className="w-10">
                       <Checkbox tone="os" aria-label={`Select ${isOutreach ? alumNameOf(t, outreach?.alumni ?? new Map()) : t.title}`} checked={isSelected} onChange={onRowChange(t.id)} />
                     </td>
                   )}
-                  {!isOutreach && <td className={cn(TD, "min-w-[14rem]")}>
+                  {!isOutreach && <td className="w-full min-w-[18rem] max-w-0 lg:min-w-[21.75rem]">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => openTask(t.id)}
-                        className="block max-w-[28rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+                        className="block min-w-0 truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {t.title}
                       </button>
-                      <BlockedMark blockers={blockersFor(t.id)} />
+                      <span className="flex min-w-0 shrink-0 empty:hidden 2xl:min-w-[5.5rem] 2xl:max-w-fit 2xl:shrink 2xl:grow 2xl:basis-0">
+                        <BlockedMark compact blockers={blockersFor(t.id)} />
+                      </span>
                       {attention && reason && reason !== "carried" && (
                         <AttentionChip reason={reason} task={t} nowMs={attention.nowMs} />
                       )}
                     </div>
                   </td>}
                   {columns.map((c) => (
-                    <td key={c} className={TD}>
+                    <td key={c}>
                       <Cell
                         task={t}
                         column={c}
@@ -294,14 +305,13 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
               );
             })}
           </tbody>
-        </table>
-        </div>
+        </Table>
         {rows.length === 0 && (
           <div data-testid="list-empty">
             {filtered ? (
-              <EmptyState art="search" title={isOutreach ? "No alumni match" : "No tasks match"}>
-                Try different filters.
-              </EmptyState>
+              <NoResults title={isOutreach ? "No alumni match" : "No tasks match"} onClear={clearFilters}>
+                Nothing fits the filters.
+              </NoResults>
             ) : emptySprint ? (
               <EmptyState art="checkboxes" title={isOutreach ? "No alumni here" : "No tasks here"}>
                 {isOutreach ? "Alumni for this view will show up here." : "Tasks for this sprint will show up here."}

@@ -1,6 +1,7 @@
 import { Minus, Plus } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { addDomainRole, stepSlots, type RenewalRole } from "../lib/partner-renewals";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function SpotsStepper({
   roles,
@@ -22,25 +23,21 @@ export function SpotsStepper({
         <div key={r.domainId} className="flex items-center justify-between gap-2 text-sm">
           <span className="min-w-0 truncate">{r.name}</span>
           <span className="flex items-center gap-1">
-            <button
-              type="button"
-              aria-label={`${labelPrefix}Fewer ${r.name}`}
-              className="os-icon-btn"
+            <IconButton
+              label={`${labelPrefix}Fewer ${r.name}`}
+              icon={Minus}
+              size="md"
               disabled={disabled}
               onClick={() => onChange(stepSlots(roles, r.domainId, -1))}
-            >
-              <Minus className="h-4 w-4" aria-hidden />
-            </button>
+            />
             <span className="w-6 text-center tabular-nums">{r.slots}</span>
-            <button
-              type="button"
-              aria-label={`${labelPrefix}More ${r.name}`}
-              className="os-icon-btn"
+            <IconButton
+              label={`${labelPrefix}More ${r.name}`}
+              icon={Plus}
+              size="md"
               disabled={disabled}
               onClick={() => onChange(stepSlots(roles, r.domainId, 1))}
-            >
-              <Plus className="h-4 w-4" aria-hidden />
-            </button>
+            />
           </span>
         </div>
       ))}

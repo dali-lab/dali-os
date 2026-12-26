@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Pencil, Plus } from "lucide-react";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/floating";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { useProgress } from "~/projects/progress/context";
 import { useBoardFilters } from "~/projects/progress/hooks";
 import { InitiativeDialog } from "./InitiativeDialog";
@@ -22,10 +21,10 @@ export function InitiativeFilter() {
         trigger={
           <button
             type="button"
-            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
           >
             {current ? current.title : listed.length === 0 ? "None yet" : "All initiatives"}
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+            <ChevronDown className="size-icon-sm" aria-hidden />
           </button>
         }
       >
@@ -39,12 +38,12 @@ export function InitiativeFilter() {
         ))}
         {canEdit && <MenuSeparator />}
         {canEdit && current && !current.archived && (
-          <MenuItem icon={<Pencil className="h-4 w-4" aria-hidden />} onSelect={() => setDialog("edit")}>
+          <MenuItem icon={<Pencil className="size-icon" aria-hidden />} onSelect={() => setDialog("edit")}>
             Edit initiative
           </MenuItem>
         )}
         {canEdit && (
-          <MenuItem icon={<Plus className="h-4 w-4" aria-hidden />} onSelect={() => setDialog("new")}>
+          <MenuItem icon={<Plus className="size-icon" aria-hidden />} onSelect={() => setDialog("new")}>
             New initiative
           </MenuItem>
         )}
@@ -58,19 +57,5 @@ export function InitiativeFilter() {
         />
       )}
     </div>
-  );
-}
-
-export function OutreachSearch() {
-  const { filters, setFilters } = useBoardFilters();
-  return (
-    <SearchInput
-      size="sm"
-      containerClassName="w-48"
-      aria-label="Search alumni"
-      placeholder="Search"
-      value={filters.query}
-      onChange={(e) => setFilters({ query: e.target.value })}
-    />
   );
 }

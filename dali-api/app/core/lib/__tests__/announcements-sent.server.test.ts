@@ -10,9 +10,9 @@ vi.mock("~/lib/db.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import {
+  NO_ANNOUNCEMENT_FILTER,
   SENT_PAGE_SIZE,
-  SENT_WHERE,
-  countSentAnnouncements,
+  loadPendingAnnouncements,
   loadSentAnnouncements,
 } from "~/core/lib/announcements-sent.server";
 
@@ -37,6 +37,7 @@ function row(id: string, over: Record<string, unknown> = {}) {
     dueAt: null,
     ccDartmouth: false,
     sentCount: 7,
+    lastError: null,
     ...over,
   };
 }
@@ -48,14 +49,9 @@ beforeEach(() => {
   p.user.findMany.mockResolvedValue([{ id: "ada", firstName: "Ada", lastName: "Lovelace" }]);
 });
 
-describe("countSentAnnouncements", () => {
-  it("counts with the same where clause the list uses", async () => {
-    p.scheduledAnnouncement.count.mockResolvedValue(41);
-    expect(await countSentAnnouncements()).toBe(41);
-    expect(p.scheduledAnnouncement.count).toHaveBeenCalledWith({ where: SENT_WHERE });
-    await loadSentAnnouncements(null, groups);
-    expect(p.scheduledAnnouncement.findMany.mock.calls[0][0].where.AND[0]).toBe(SENT_WHERE);
-  });
+it("lists what is still to go out soonest first", async () => {
+  await loadPendingAnnouncements([], new Map(), NO_ANNOUNCEMENT_FILTER);
+  expect(p.scheduledAnnouncement.findMany.mock.calls[0][0].orderBy).toEqual([{ sendAt: "asc" }, { id: "asc" }]);
 });
 
 describe("loadSentAnnouncements", () => {
@@ -64,12 +60,12 @@ describe("loadSentAnnouncements", () => {
     const args = p.scheduledAnnouncement.findMany.mock.calls[0][0];
     expect(args.take).toBe(SENT_PAGE_SIZE + 1);
     expect(args.orderBy).toEqual([{ sentAt: "desc" }, { id: "desc" }]);
-    expect(args.where.AND[1]).toEqual({});
+    expect(args.where.AND[2]).toEqual({});
   });
 
   it("continues after a cursor", async () => {
     await loadSentAnnouncements("2026-02-01T00:00:00.000Z|a9", groups);
-    expect(p.scheduledAnnouncement.findMany.mock.calls[0][0].where.AND[1].OR[1]).toEqual({
+    expect(p.scheduledAnnouncement.findMany.mock.calls[0][0].where.AND[2].OR[1]).toEqual({
       sentAt: new Date("2026-02-01T00:00:00.000Z"),
       id: { lt: "a9" },
     });

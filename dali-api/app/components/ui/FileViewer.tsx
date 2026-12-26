@@ -130,7 +130,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
       {files.length > 1 && (
         <>
           <IconButton label="Previous" icon={ChevronLeft} disabled={index === 0} onClick={() => go(-1)} />
-          <span className="text-sm tabular-nums text-os-grey">
+          <span className="text-sm tabular-nums text-muted-foreground">
             {index + 1} of {files.length}
           </span>
           <IconButton label="Next" icon={ChevronRight} disabled={index === files.length - 1} onClick={() => go(1)} />
@@ -139,7 +139,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
       {zoomable && (
         <>
           <IconButton label="Zoom out" shortcut="-" icon={ZoomOut} disabled={zoom.scale <= MIN_SCALE} onClick={() => setZoom((z) => zoomBy(z, 1 / ZOOM_STEP))} />
-          <span className="w-12 text-center text-sm tabular-nums text-os-grey" aria-live="polite">
+          <span className="w-12 text-center text-sm tabular-nums text-muted-foreground" aria-live="polite">
             {Math.round(zoom.scale * 100)}%
           </span>
           <IconButton label="Zoom in" shortcut="+" icon={ZoomIn} disabled={zoom.scale >= MAX_SCALE} onClick={() => setZoom((z) => zoomBy(z, ZOOM_STEP))} />
@@ -158,7 +158,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
       className={`fixed inset-0 ${Z.modal} flex bg-os-overlay p-4 sm:p-6`}
       containerClassName="os-modal-card flex min-h-0 w-full flex-col"
     >
-      <ModalHeader titleId={titleId} title={file.title} onClose={onClose} actions={controls} className="mb-3" />
+      <ModalHeader titleId={titleId} title={file.title} onClose={onClose} actions={controls} />
       <div
         ref={setStage}
         data-testid="file-viewer-stage"
@@ -174,7 +174,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
         onDoubleClick={(e) => zoomable && setZoom((z) => toggleZoom(z, fromCenter(e.clientX, e.clientY)))}
       >
         {!file.src ? (
-          <p className="text-sm text-os-grey">Preview isn't available right now.</p>
+          <p className="text-sm text-muted-foreground">Preview isn't available right now.</p>
         ) : file.kind === "pdf" ? (
           <iframe src={file.src} title={file.title} className="h-full w-full" />
         ) : (
@@ -182,7 +182,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
             src={file.src}
             alt={file.title}
             draggable={false}
-            className={cn("max-h-full max-w-full select-none object-contain", !dragging && "transition-transform duration-100")}
+            className={cn("max-h-full max-w-full select-none object-contain", !dragging && "transition-transform")}
             style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` }}
           />
         )}

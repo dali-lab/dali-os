@@ -76,18 +76,18 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
   const isMobile = os === "mobile";
 
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground flex items-center justify-center px-4 py-12">
+    <div className="os-shell min-h-screen bg-background text-foreground flex items-center justify-center px-4 py-12">
       <main className="w-full max-w-lg text-center">
-        <span className="font-os-logo text-2xl font-semibold text-os-accent">dali.os</span>
+        <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">dali.os</span>
         <h1 className="mt-8 font-heading text-3xl font-semibold text-foreground">
         A better experience on DALI OS Desktop.
         </h1>
-        <p className="mt-2 text-os-grey">Fast, minimal, and browser-free.</p>
+        <p className="mt-2 text-muted-foreground">Fast, minimal, and browser-free.</p>
 
-        <div className="mt-8 rounded-os-card bg-os-card p-8">
+        <div className="mt-8 rounded-os-card bg-card p-8 border border-border">
           {isMobile ? (
             <div data-testid="download-mobile" className="flex flex-col gap-4">
-              <p className="text-sm text-os-grey">
+              <p className="text-sm text-muted-foreground">
                 The desktop app runs on a computer. Open this page on your Mac, Windows or Linux computer to install it.
               </p>
               <p className="text-xs text-os-muted">
@@ -107,9 +107,9 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
             <>
               <a
                 href={isLinux ? appImageUrl : isWindows ? windowsUrl : dmgUrl}
-                className={buttonClasses("primary", "md", "gap-2")}
+                className={buttonClasses("primary", "md")}
               >
-                <Download className="h-5 w-5" />
+                <Download className="size-icon-lg" />
                 {isLinux ? "Download for Linux" : isWindows ? "Download for Windows" : "Download for macOS"}
               </a>
               {version ? (
@@ -122,10 +122,10 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
                 </p>
               ) : null}
 
-              <div className="mt-6 border-t border-os-container pt-5 text-left">
-                <p className="text-xs font-semibold text-os-grey">Installing</p>
+              <div className="mt-6 border-t border-border pt-5 text-left">
+                <p className="text-xs font-semibold text-muted-foreground">Installing</p>
                 {isLinux ? (
-                  <p className="mt-1 text-xs text-os-grey">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Make the downloaded{" "}
                     <code className="rounded bg-os-well px-1">.AppImage</code>{" "}
                     executable (<code className="rounded bg-os-well px-1">chmod +x</code>
@@ -133,7 +133,7 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
                     <code className="rounded bg-os-well px-1">~/.local/bin</code>.
                   </p>
                 ) : isWindows ? (
-                  <p className="mt-1 text-xs text-os-grey">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Run the downloaded{" "}
                     <code className="rounded bg-os-well px-1">.exe</code> and follow
                     the setup wizard. If Windows SmartScreen warns about an unknown
@@ -141,7 +141,7 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
                     <strong>Run anyway</strong>.
                   </p>
                 ) : (
-                  <p className="mt-1 text-xs text-os-grey">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Open the downloaded{" "}
                     <code className="rounded bg-os-well px-1">.dmg</code> and drag DALI
                     OS to your Applications folder, then open it from there.

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { pickCount, statusCounts } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -7,6 +8,8 @@ import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import type { RosterRow } from "~/alumni/lib/roster-rows";
 import { AlumniPage, type AlumniOutreachData } from "../AlumniPage";
+
+vi.setSystemTime(new Date("2026-12-20T16:00:00Z"));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,8 +74,6 @@ async function render(url = "/core/alumni?tab=roster") {
 
 const text = () => container.textContent ?? "";
 const names = () => [...container.querySelectorAll("[data-testid=roster-name]")].map((e) => e.textContent);
-const stageChip = (label: string) =>
-  [...container.querySelectorAll<HTMLButtonElement>("[aria-label='Filter by stage'] button")].find((b) => b.textContent!.startsWith(label))!;
 const buttonOrNull = (label: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === label) ?? null;
 const button = (label: string) => buttonOrNull(label)!;
 const click = (el: Element) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -95,12 +96,12 @@ describe("Alumni page", () => {
     expect(container.querySelector("table")).toBeNull();
   });
 
-  it("shows the roster on ?tab=roster with each stage count in the strip", async () => {
+  it("shows the roster on ?tab=roster with each stage count above the list", async () => {
     await render();
     expect(names()).toEqual(["Ada", "Alan", "Edsger", "Grace"]);
-    expect(stageChip("Not invited").textContent).toContain("1");
-    expect(stageChip("Onboarded").textContent).toContain("1");
-    expect(stageChip("Link expired").textContent).toContain("1");
+    expect(statusCounts("Stage")[0]).toBe("All4");
+    expect(statusCounts("Stage")).toEqual(expect.arrayContaining(["Not invited1", "Onboarded1", "Link expired1"]));
+    expect(container.querySelectorAll('[data-slot="bar"] [data-value]')).toHaveLength(4);
   });
 
   it("marks an alum whose only address is a Dartmouth one", async () => {
@@ -109,41 +110,38 @@ describe("Alumni page", () => {
     expect(text()).toContain("alan@dali.dartmouth.edu");
   });
 
-  it("filters by a stage chip and clears it on a second click", async () => {
+  it("filters by stage, and All brings everyone back", async () => {
     await render();
-    await click(stageChip("Invited"));
+    await pickCount("Stage", "Invited");
     expect(names()).toEqual(["Grace"]);
-    await click(stageChip("Invited"));
+    await pickCount("Stage", "All");
     expect(names()).toHaveLength(4);
   });
 
-  it("says which stage and search match nobody and clears each on its own", async () => {
+  it("says which stage and search match nobody, and clears both", async () => {
     await render("/core/alumni?tab=roster&stage=linkExpired&q=zzz");
     expect(names()).toEqual([]);
     expect(text()).toContain("No alumni with expired links match “zzz”");
-    expect(container.querySelector("[data-empty-state-art=search]")).not.toBeNull();
-    await click(button("Clear search"));
-    expect(names()).toEqual(["Edsger"]);
-  });
-
-  it("offers Show every stage when only a stage is on and nobody is in it", async () => {
-    await render("/core/alumni?tab=roster&stage=signedIn");
-    expect(text()).toContain("No alumni who signed in");
-    expect(buttonOrNull("Clear search")).toBeNull();
-    await click(button("Show every stage"));
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
+    await click(button("Clear filters"));
     expect(names()).toHaveLength(4);
   });
 
-  it("offers only Clear search when a query matches nobody and no stage is on", async () => {
-    await render("/core/alumni?tab=roster&q=zzz");
-    expect(text()).toContain("No alumni match “zzz”");
-    expect(buttonOrNull("Show every stage")).toBeNull();
+  it.each([
+    ["stage=signedIn", "No alumni who signed in"],
+    ["q=zzz", "No alumni match “zzz”"],
+    ["year=1901&q=zzz", "No alumni match “zzz”"],
+  ])("clears from %s alone", async (params, title) => {
+    await render(`/core/alumni?tab=roster&${params}`);
+    expect(text()).toContain(title);
+    await click(button("Clear filters"));
+    expect(names()).toHaveLength(4);
   });
 
   it("shows last sign-in as Never when there is none", async () => {
     await render();
     expect(text()).toContain("Never");
-    expect(text()).toContain("Nov 20, 2026");
+    expect(text()).toContain("Nov 20");
   });
 
   it("sorts by a column header", async () => {

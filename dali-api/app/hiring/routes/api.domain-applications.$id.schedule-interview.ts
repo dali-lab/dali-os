@@ -8,6 +8,7 @@ import { parseJson } from "~/lib/validate";
 import { sendInterviewInviteEmails } from "~/hiring/lib/interview-emails";
 import { notifyInterviewAssigned } from "~/hiring/lib/interview-notifications";
 import { invitedRoundId } from "~/hiring/lib/interview-rounds.server";
+import { isReopenedDraft, isWithdrawn } from "~/hiring/lib/application-pipeline-filter";
 import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
 import {
   BOOKING_FAILED,
@@ -34,7 +35,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const da = await prisma.domainApplication.findUnique({
     where: { id: params.id },
     include: {
-      application: { include: { statusUpdates: { select: { newStatus: true } } } },
+      application: { include: { statusUpdates: { select: { newStatus: true, createdAt: true } } } },
       interviews: { where: { status: { in: ["Scheduled", "Completed", "CancelledByApplicant"] } } },
     },
   });
@@ -47,8 +48,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Not your application" }, { status: 403 });
   }
 
-  if (da.application.statusUpdates.some((u) => u.newStatus === "Withdrawn")) {
+  if (isWithdrawn(da.application.statusUpdates)) {
     return Response.json({ error: "You withdrew this application, so you can't book an interview." }, { status: 403 });
+  }
+
+  if (isReopenedDraft(da.application.statusUpdates)) {
+    return Response.json({ error: "Submit your reopened application before you book an interview." }, { status: 403 });
   }
 
   const roundId = await invitedRoundId(da.id);

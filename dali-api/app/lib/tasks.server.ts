@@ -511,7 +511,7 @@ export type NotificationHistoryItem = {
   clearedAt: string | null;
   link: string | null;
   // Present when this row is a MeetingInvite that still needs Accept/Decline.
-  // History Open filter surfaces these with the same RSVP UI as Home / My Tasks.
+  // History Open filter surfaces these with the same RSVP UI as Home / My tasks.
   canRsvp: boolean;
 };
 

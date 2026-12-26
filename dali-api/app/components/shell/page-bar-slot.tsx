@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import type { PageMenuEntry, PageMenuItems } from '~/components/shell/page-menu'
 
 export type PageBarSlotName = 'status' | 'actions' | 'presence'
 
 /** A labelled action sitting in the page bar (a page's header action, the doc toolbar). */
 export function pageBarTextButton(active = false): string {
   return active
-    ? 'inline-flex h-os-pagebar-btn items-center justify-center gap-1.5 rounded-lg bg-os-hover-strong px-2 text-[13px] text-foreground transition-colors'
-    : 'inline-flex h-os-pagebar-btn items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] text-os-grey transition-colors hover:bg-os-hover hover:text-foreground'
+    ? 'inline-flex h-os-pagebar-btn whitespace-nowrap items-center justify-center gap-1.5 rounded-lg bg-os-hover-strong px-2 text-sm text-foreground transition-colors'
+    : 'inline-flex h-os-pagebar-btn whitespace-nowrap items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground'
 }
 
 export const PAGE_BAR_ICON_ON_PHONE = 'relative max-md:w-os-pagebar-btn max-md:px-0 touch:min-h-[40px] touch:min-w-[40px]'
@@ -20,12 +21,13 @@ type PageBarContextValue = {
 const PageBarContext = createContext<PageBarContextValue | null>(null)
 
 type MenuItemsRegistry = {
-  register: (id: string, items: ReactNode) => void
+  register: (id: string, entry: PageMenuEntry) => void
   unregister: (id: string) => void
 }
 
 const MenuItemsRegistryContext = createContext<MenuItemsRegistry | null>(null)
-const MenuItemsContext = createContext<ReactNode[]>([])
+const NO_ENTRIES: PageMenuEntry[] = []
+const MenuItemsContext = createContext<PageMenuEntry[]>(NO_ENTRIES)
 export type PageBarTitleValue = {
   title: string
   onRename?: (name: string) => void | Promise<void>
@@ -51,10 +53,10 @@ export function PageBarSlotProvider({ children }: { children: ReactNode }) {
       return prev?.id === id ? null : prev
     })
   }, [])
-  const [menuItems, setMenuItems] = useState<ReadonlyMap<string, ReactNode>>(() => new Map())
+  const [menuItems, setMenuItems] = useState<ReadonlyMap<string, PageMenuEntry>>(() => new Map())
   const registry = useMemo<MenuItemsRegistry>(
     () => ({
-      register: (id, items) => setMenuItems((prev) => new Map(prev).set(id, items)),
+      register: (id, entry) => setMenuItems((prev) => new Map(prev).set(id, entry)),
       unregister: (id) =>
         setMenuItems((prev) => {
           if (!prev.has(id)) return prev
@@ -108,15 +110,14 @@ export function PageBarVisibility({ hidden, children }: { hidden: boolean; child
 }
 
 /**
- * Entries a page adds to the page bar's single overflow menu. They render
- * inside the bar's own Menu, so they must be Menu.Item / Menu.LinkItem; state
- * a chosen item opens (a dialog) belongs in the page, not in the item.
+ * Rows a page adds to its one ⋯ menu, and so to ⌘K. Each row names its group;
+ * the menu puts the groups in order.
  */
-export function PageBarMenuItems({ children }: { children: ReactNode }) {
+export function PageBarMenuItems({ items, facts }: PageMenuEntry) {
   const registry = useContext(MenuItemsRegistryContext)
   const id = useId()
   useEffect(() => {
-    registry?.register(id, children)
+    registry?.register(id, { items, facts })
   })
   useEffect(() => () => registry?.unregister(id), [registry, id])
   return null
@@ -137,9 +138,13 @@ export function usePageBarTitle(): PageBarTitleValue | null {
   return useContext(TitleContext)
 }
 
-/** The page's registered overflow-menu entries, in registration order. */
-export function usePageBarMenuItems(): ReactNode[] {
-  return useContext(MenuItemsContext)
+/** Everything the open page added to its ⋯ menu, unsorted. */
+export function usePageMenu(): { items: PageMenuItems; facts: string[] } {
+  const entries = useContext(MenuItemsContext)
+  return useMemo(
+    () => ({ items: entries.flatMap((e) => e.items), facts: entries.flatMap((e) => e.facts ?? []) }),
+    [entries],
+  )
 }
 
 export function usePageBarSlot(): boolean {

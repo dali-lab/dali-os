@@ -48,7 +48,6 @@ const card = (page: Page, title: string) =>
 
 test.describe('Blocked work (flag on)', () => {
   test.beforeEach(async ({ page, loginAs }) => {
-    await page.addInitScript(() => window.localStorage.setItem('dali:desktop-banner:dismissed', '1'));
     await loginAs({ daliEmail: MEMBER_A.email });
   });
 
@@ -72,7 +71,8 @@ test.describe('Blocked work (flag on)', () => {
     await expect(card(page, BLOCKER).locator('[data-blocked-mark]')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Filter' }).click();
-    await page.getByRole('radio', { name: 'Blocked' }).click();
+    await page.getByRole('group', { name: 'Filter by' }).getByRole('button', { name: 'Dependencies' }).click();
+    await page.getByRole('option', { name: /^Blocked/ }).click();
     await page.keyboard.press('Escape');
     await expect(card(page, WAITER)).toBeVisible();
     await expect(card(page, BLOCKER)).toHaveCount(0);

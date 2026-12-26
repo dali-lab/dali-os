@@ -2,6 +2,7 @@ import { Fragment, useRef, useState } from "react";
 import { ImageIcon, MapPin, MousePointer2, Square, StickyNote, Target, Type, Upload, type LucideIcon } from "lucide-react";
 import { IMAGE_UPLOAD_ACCEPT, uploadEditorImage } from "~/components/doc";
 import { buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 import { Tooltip } from "~/components/ui/floating/Tooltip";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
@@ -85,11 +86,11 @@ function ImageForm({ onAdd }: { onAdd: (src: string, alt: string) => void }) {
         }}
       />
       <Tooltip content="Upload an image">
-        <button type="button" aria-label="Upload an image" disabled={uploading} onClick={() => fileRef.current?.click()} className={buttonClasses("ghost", "sm")}>
-          <Upload className="h-4 w-4" aria-hidden />
+        <button type="button" aria-label="Upload an image" disabled={uploading} onClick={() => fileRef.current?.click()} className={buttonClasses("ghost")}>
+          <Upload className="size-icon" aria-hidden />
         </button>
       </Tooltip>
-      <button type="submit" disabled={!src.trim() || uploading} className={buttonClasses("primary", "sm")}>
+      <button type="submit" disabled={!src.trim() || uploading} className={buttonClasses("primary")}>
         Add
       </button>
     </form>
@@ -121,25 +122,12 @@ export function CanvasToolbar({
       )}
       {tool === "image" && <ImageForm onAdd={onAddImage} />}
       <div role="toolbar" aria-label="Board tools" className={cn(PANEL, "pointer-events-auto flex items-center gap-0.5 p-1.5")}>
-        {visible.map(({ id, label, key, icon: Icon }, i) => (
+        {visible.map(({ id, label, key, icon }, i) => (
           <Fragment key={id}>
             {!toolAllowed(id, "learner") && toolAllowed(visible[i - 1]?.id ?? "select", "learner") && (
-              <span className="mx-1 h-6 w-px bg-os-container" aria-hidden />
+              <span className="mx-1 h-6 w-px bg-muted" aria-hidden />
             )}
-            <Tooltip content={`${label} · ${key}`} placement="top">
-              <button
-                type="button"
-                aria-label={`${label} (${key})`}
-                aria-pressed={tool === id}
-                onClick={() => onTool(id)}
-                className={cn(
-                  "grid h-10 w-10 place-items-center rounded-os-item transition-colors",
-                  tool === id ? "bg-os-accent text-os-on-accent" : "text-os-grey hover:bg-os-hover-strong hover:text-foreground",
-                )}
-              >
-                <Icon className="h-[18px] w-[18px]" />
-              </button>
-            </Tooltip>
+            <IconButton label={label} shortcut={key} icon={icon} size="md" tooltipSide="top" aria-pressed={tool === id} onClick={() => onTool(id)} />
           </Fragment>
         ))}
       </div>

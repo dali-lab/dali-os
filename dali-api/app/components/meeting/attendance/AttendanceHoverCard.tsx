@@ -16,11 +16,11 @@ export function AttendanceHoverCardBody({ row, startIso }: { row: PanelRow; star
     <div className="flex flex-col gap-1" data-testid="attendance-hover-card">
       <p className="font-semibold text-foreground">{card.title}</p>
       {card.lines.map((line) => (
-        <p key={line} className="text-os-grey">
+        <p key={line} className="text-muted-foreground">
           {line}
         </p>
       ))}
-      {card.footnote && <p className="mt-1 border-t border-os-container pt-1.5 text-os-muted">{card.footnote}</p>}
+      {card.footnote && <p className="mt-1 border-t border-border pt-1.5 text-os-muted">{card.footnote}</p>}
     </div>
   );
 }

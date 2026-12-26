@@ -69,7 +69,7 @@ describe("ManageProject Fly", () => {
   it("asks for the app's name before destroying it", async () => {
     await mount();
     await click(aria("Destroy app") ?? undefined);
-    expect(text()).toContain('Destroy app "deserto-web"?');
+    expect(text()).toContain("Destroy app “deserto-web”?");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -97,7 +97,7 @@ describe("ManageProject Neon", () => {
   it("deletes a branch only after its name is typed", async () => {
     await mount();
     await click(aria("Delete branch feature-x") ?? undefined);
-    expect(text()).toContain('Delete branch "feature-x"?');
+    expect(text()).toContain("Delete branch “feature-x”?");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -118,7 +118,7 @@ describe("ManageProject Neon", () => {
       compute.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click(button("Save limits"));
-    await click(confirmButton("Set limits"));
+    await click(confirmButton("Set"));
     expect(bodies()[0]).toEqual({ intent: "neon.quota", projectId: "p1", neonProjectId: "np-1", quota: { compute_time_seconds: 5_400_000 } });
     expect(text()).toContain("Saved the limits for Deserto db");
   });

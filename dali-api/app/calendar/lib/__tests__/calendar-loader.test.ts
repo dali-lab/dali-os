@@ -181,7 +181,7 @@ describe("loadCalendarData", () => {
       "Intro to Design: Session 1",
       "DALI interview: Design",
     ]);
-    expect(data.externalEvents[0].links[0].href).toBe("/portal/education/off1/hub");
+    expect(data.externalEvents[0].links[0].href).toBe("/portal/education/off1");
   });
 
   it("shows a session once when its Google invite is already on the member's calendar", async () => {

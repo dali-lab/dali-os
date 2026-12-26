@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Form } from "react-router";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 
@@ -40,7 +40,7 @@ export function AddFormModal({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
     >
       <ModalHeader titleId={titleId} title={title} subtitle={subtitle} onClose={onClose} />
       {/* `os-form` dresses every field the caller passes — native inputs and
@@ -57,9 +57,7 @@ export function AddFormModal({
         ))}
         {children}
         <div className="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="os-btn-ghost">
-            Cancel
-          </button>
+          <ModalCancel onCancel={onClose} />
           <Button type="submit">{submitLabel}</Button>
         </div>
       </Form>

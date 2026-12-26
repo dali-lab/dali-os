@@ -58,7 +58,7 @@ describe("ResponsesEmptyState", () => {
   it("offers Clear filters when a filtered list is empty", () => {
     const out = renderToStaticMarkup(createElement(ResponsesEmptyState, { filtered: true, onClear: () => {} }));
     expect(out).toContain("No responses match");
-    expect(out).toContain('data-empty-state-art="search"');
+    expect(out).toContain("data-no-results");
     expect(out).toContain("Clear filters");
   });
 });

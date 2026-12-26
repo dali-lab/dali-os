@@ -4,7 +4,7 @@ import { usePersistedState } from "~/hooks/usePersistedState";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useEpicManagement, useProgress } from "../context";
-import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel } from "../hooks";
+import { useBoardFilters, useDisplayPrefs, useSidePanel } from "../hooks";
 import { applyPlanFilters } from "../state";
 import { useDependencyIndex } from "../dependencies";
 import { useNewTask } from "../new-task";
@@ -120,7 +120,7 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
     onDelete: async (row, note) => {
       const kind = row.kind === "epic" ? "epic" : "story";
       const ok = await dialog.confirm({
-        title: `Delete "${row.title}"?`,
+        title: `Delete “${row.title}”?`,
         description: `${note} This can't be undone.`,
         confirmLabel: "Delete",
         tone: "destructive",

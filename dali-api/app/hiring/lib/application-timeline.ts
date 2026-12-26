@@ -1,4 +1,4 @@
-import type { PillTone } from "~/components/ui/Pill";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { DECISION_TONES, STAGE_LABELS } from "./labels";
 
 // One applicant's stage changes as a single ordered list: what the applicant
@@ -17,7 +17,7 @@ export type TimelineEntry = {
   label: string;
   /** The chip on the right of the label: the stage, or where it came from. */
   badge: string;
-  tone: PillTone;
+  tone: StatusMeaning;
   /** Secondary line: the delib column, a decision's notes, the interview time. */
   detail?: string | null;
   /** Who made it happen, when a person did. */
@@ -68,10 +68,10 @@ const DECISION_EVENT_LABELS: Record<string, string> = {
   Rejected: "Rejected",
 };
 
-const APPLICATION_EVENTS: Record<string, { label: string; tone: PillTone }> = {
-  Submitted: { label: "Application submitted", tone: "success" },
-  Withdrawn: { label: "Application withdrawn", tone: "danger" },
-  Draft: { label: "Application started", tone: "neutral" },
+const APPLICATION_EVENTS: Record<string, { label: string; tone: StatusMeaning }> = {
+  Submitted: { label: "Application submitted", tone: "active" },
+  Withdrawn: { label: "Application withdrawn", tone: "unset" },
+  Draft: { label: "Application started", tone: "unset" },
 };
 
 const iso = (v: string | Date) => (v instanceof Date ? v.toISOString() : v);
@@ -85,7 +85,10 @@ export function buildApplicationTimeline(input: {
   const entries: TimelineEntry[] = [];
 
   for (const [i, u] of (input.statusUpdates ?? []).entries()) {
-    const event = APPLICATION_EVENTS[u.newStatus];
+    const reopened =
+      u.newStatus === "Draft" &&
+      input.statusUpdates!.some((o) => o.newStatus === "Withdrawn" && iso(o.createdAt) < iso(u.createdAt));
+    const event = reopened ? { label: "Application reopened", tone: "unset" as const } : APPLICATION_EVENTS[u.newStatus];
     if (!event) continue;
     entries.push({
       id: `status-${i}-${u.newStatus}`,
@@ -105,7 +108,7 @@ export function buildApplicationTimeline(input: {
       at: iso(s.updatedAt),
       label: s.label,
       badge: s.status === "Closed" ? "Delibs closed" : "In delibs",
-      tone: s.status === "Closed" ? "neutral" : "accent",
+      tone: s.status === "Closed" ? "unset" : "waiting",
       detail: `In "${s.column}"`,
       leadsOnly: true,
     });
@@ -118,7 +121,7 @@ export function buildApplicationTimeline(input: {
         at: iso(iv.endTime),
         label: "Interview completed",
         badge: "Interview",
-        tone: "success",
+        tone: "done",
         leadsOnly: false,
       });
       continue;
@@ -129,7 +132,7 @@ export function buildApplicationTimeline(input: {
       at: iso(iv.startTime),
       label: cancelled ? "Interview cancelled" : "Interview scheduled",
       badge: "Interview",
-      tone: cancelled ? "danger" : "accent",
+      tone: cancelled ? "stopped" : "queued",
       leadsOnly: false,
     });
   }
@@ -141,7 +144,7 @@ export function buildApplicationTimeline(input: {
       at: iso(d.createdAt),
       label: `${DECISION_EVENT_LABELS[d.type] ?? d.type}${rank}`,
       badge: STAGE_LABELS[d.stage] ?? d.stage,
-      tone: DECISION_TONES[d.type] ?? "neutral",
+      tone: DECISION_TONES[d.type] ?? "unset",
       detail: d.notes?.trim() || null,
       by: d.madeByName ?? null,
       leadsOnly: isLeadsOnlyDecision(d),

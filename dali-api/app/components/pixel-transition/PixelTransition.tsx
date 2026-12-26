@@ -161,7 +161,7 @@ export function PixelTransitionHost() {
     <div
       aria-hidden
       data-pixel-transition="fade"
-      className={`pointer-events-auto fixed inset-0 ${Z.top} bg-os-bg transition-opacity`}
+      className={`pointer-events-auto fixed inset-0 ${Z.top} bg-background transition-opacity`}
       style={{ opacity: fadeIn ? 1 : 0, transitionDuration: `${FADE_MS / 2}ms` }}
     />
   ) : (

@@ -1,8 +1,9 @@
+import { applyConfirmationKey } from "~/lib/outbound-keys.server";
 import { redirect } from "react-router";
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { submitApplication } from "~/hiring/lib/application-status.server";
+import { reopenApplication, submitApplication } from "~/hiring/lib/application-status.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { notificationSlot } from "~/hiring/lib/email-variables";
 import { type ActiveCycle } from "~/hiring/lib/cycles";
@@ -426,6 +427,22 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     return { error: "Every domain you picked has closed. Add an open domain to submit." };
   }
 
+  // The domains being sent now. Without the field, every open one.
+  const postedSubmit = formData.get("submitDomainIds");
+  const asked = postedSubmit === null ? null : new Set(JSON.parse(postedSubmit as string) as string[]);
+  const submittingDomainIds = selectedDomainIds.filter(
+    id => !closedDomainIds.has(id) && (asked === null || asked.has(id)),
+  );
+  if (asked !== null && submittingDomainIds.length === 0) {
+    return { error: "Finish at least one domain to submit." };
+  }
+  // Saving overwrites every open domain, so one reviewers can already read has to stay complete too.
+  const checkedDomainIds = selectedDomainIds.filter(
+    id =>
+      submittingDomainIds.includes(id) ||
+      (!closedDomainIds.has(id) && allDas.some(da => da.domainId === id && da.submittedAt)),
+  );
+
   const continued = await loadContinued(applicationId);
   const generalQuestions = generalFrozen
     ? []
@@ -453,7 +470,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   };
   for (const da of domainAnswers) {
     const dbDa = allDas.find(d => d.id === da.domainApplicationId);
-    if (!dbDa) continue;
+    if (!dbDa || !checkedDomainIds.includes(dbDa.domainId)) continue;
     Object.assign(wordCountErrors, validateWordLimits(visibleByDa.get(dbDa.id) ?? [], postedAnswers(da)));
   }
   if (Object.keys(wordCountErrors).length > 0) {
@@ -474,8 +491,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
       }
     }
   }
-  for (const domainId of selectedDomainIds) {
-    if (closedDomainIds.has(domainId)) continue;
+  for (const domainId of checkedDomainIds) {
     const dbDa = allDas.find(d => d.domainId === domainId);
     if (!dbDa) {
       missingRequired.push(`selected domain has no application record`);
@@ -499,8 +515,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   const answerSets: { questions: Question[]; answers: Record<string, string>; stored: Record<string, unknown> }[] = [
     { questions: visibleGeneral, answers, stored: storedOf(application.answers) },
   ];
-  for (const domainId of selectedDomainIds) {
-    if (closedDomainIds.has(domainId)) continue;
+  for (const domainId of checkedDomainIds) {
     const dbDa = allDas.find(d => d.domainId === domainId);
     if (!dbDa) continue;
     answerSets.push({
@@ -576,7 +591,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   await updateDomainApplications({ ids: toDeselect.map(da => da.id), data: { selected: false }, change: "deselected", ...by });
 
   const newlySubmittedDaIds = allDas
-    .filter(da => selectedDomainIds.includes(da.domainId) && !closedDomainIds.has(da.domainId) && !da.submittedAt)
+    .filter(da => submittingDomainIds.includes(da.domainId) && !da.submittedAt)
     .map(da => da.id);
   if (newlySubmittedDaIds.length > 0) {
     await prisma.domainApplication.updateMany({
@@ -590,10 +605,9 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     applicationId,
     cycleId: application.applicationCycleId,
     userId,
-    domainIds: selectedDomainIds,
+    domainIds: selectedDomainIds.filter(id => closedDomainIds.has(id) || submittingDomainIds.includes(id)),
     request,
   });
-  const existingSubmitted = !firstSubmission;
   if (firstSubmission) {
     // Best-effort confirmation email — enqueued to the outbox (keyed per
     // application so a resubmit/retry can't double-send).
@@ -616,7 +630,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
             const { id } = await enqueueOutbound({
               channel: "email",
               purpose: "Hiring",
-              dedupKey: `hiring.apply.confirmation:${application.applicationCycleId}:${userId}`,
+              dedupKey: applyConfirmationKey(application.applicationCycleId, userId),
               target: to,
               subject,
               bodyHtml: html,
@@ -633,10 +647,10 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     }
   }
 
-  // Signal first-time submission so the tracker can play a one-shot confetti.
-  // Subsequent edit-saves keep the plain redirect so the animation does not replay.
-  const tracker = `/portal/hiring?cycle=${cycle.id}`;
-  return redirect(existingSubmitted ? tracker : `${tracker}&just-submitted=1`);
+  const params = new URLSearchParams({ cycle: cycle.id });
+  if (newlySubmittedDaIds.length > 0 || firstSubmission) params.set("submitted", "1");
+  if (firstSubmission) params.set("just-submitted", "1");
+  return redirect(`/portal/hiring?${params}`);
 };
 
 export const NEW_APPLICATION_ACTIONS = {
@@ -646,10 +660,8 @@ export const NEW_APPLICATION_ACTIONS = {
 
 export type NewApplicationIntent = keyof typeof NEW_APPLICATION_ACTIONS;
 
-const reopen: OwnedApplicationHandler = async ({ userId, applicationId }) => {
-  await prisma.applicationStatusUpdate.create({
-    data: { applicationId, newStatus: "Draft", userId },
-  });
+const reopen: OwnedApplicationHandler = async ({ userId, applicationId, cycle }) => {
+  await reopenApplication({ applicationId, cycleId: cycle.id, userId });
   return { reopened: true };
 };
 

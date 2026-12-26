@@ -225,3 +225,27 @@ describe("applications.$domainApplicationId loader — interview rounds", () => 
     expect(result.interviews[0].jointNotes).toEqual({ blocks: [], updatedAt: null });
   });
 });
+
+describe("applications.$domainApplicationId loader: where the application stands", () => {
+  const released = (type: string, at: string) => ({ id: type, type, stage: "Released", notes: null, waitlistRank: null, interviewRoundId: null, createdAt: new Date(at), madeBy: null });
+
+  it("reads the newest released decision, as the list does", async () => {
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({ ...baseDa(), submittedAt: new Date("2026-01-01") });
+    mockPrisma.decision.findMany.mockResolvedValue([
+      released("InvitedToInterview", "2026-01-05"),
+      released("Accepted", "2026-01-20"),
+    ]);
+    const result: any = await callLoader();
+    expect(result.status.label).toBe("Accepted");
+  });
+
+  it("does not give away a decision that hasn't been sent", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: false, isCore: false, isDomainLead: false } as any);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr-1" });
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({ ...baseDa(), submittedAt: new Date("2026-01-01") });
+    mockPrisma.decision.findMany.mockResolvedValue([{ ...released("Rejected", "2026-01-05"), stage: "Final" }]);
+    const result: any = await callLoader();
+    expect(result.status.label).toBe("In review");
+    expect(result.timeline.map((e: { label: string }) => e.label)).not.toContain("Rejected");
+  });
+});

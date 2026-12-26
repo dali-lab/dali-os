@@ -4,7 +4,7 @@ import { cn } from "~/lib/cn";
 
 const LEVEL_STYLES: Record<ConsoleEntry["level"], string> = {
   log: "text-foreground/85",
-  info: "text-os-accent",
+  info: "text-os-accent-ink",
   warn: "text-os-amber bg-os-amber/5",
   error: "text-destructive bg-destructive/10",
 };
@@ -12,8 +12,8 @@ const LEVEL_STYLES: Record<ConsoleEntry["level"], string> = {
 export function LabConsole({ logs, onClear }: { logs: ConsoleEntry[]; onClear: () => void }) {
   return (
     <section aria-label="Console" className="flex h-full flex-col bg-os-well">
-      <div className="flex h-9 shrink-0 items-center justify-between border-b border-os-container px-4">
-        <h3 className="text-xs font-medium text-os-grey">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-4">
+        <h3 className="text-xs font-medium text-muted-foreground">
           Console{logs.length > 0 && <span className="ml-1.5 tabular-nums text-os-muted">{logs.length}</span>}
         </h3>
         <button

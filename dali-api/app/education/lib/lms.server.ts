@@ -618,7 +618,7 @@ export async function listSessionsWithMyAttendance(
 }
 
 /**
- * Everything the course hub renders, assembled server-side so the member and
+ * Everything the course page renders, assembled server-side so the member and
  * portal hub loaders stay thin. Callers gate access (requireEnrollment)
  * before calling.
  */

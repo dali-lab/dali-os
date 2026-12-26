@@ -7,7 +7,6 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
-import { Menu } from "~/components/ui/floating";
 import type { Route } from "./+types/documents.$pageId";
 import { prisma } from "~/lib/db.server";
 import { ensureOccurrenceRoster, resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
@@ -621,12 +620,12 @@ function TrashedNoteBanner({ pageId, canRestore }: { pageId: string; canRestore:
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-border bg-muted px-4 py-3">
       <p className="flex items-center gap-2 text-sm text-foreground">
-        <Trash2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Trash2 className="size-icon shrink-0 text-muted-foreground" aria-hidden />
         This note is in the trash, so it's read-only.
       </p>
       {canRestore && (
-        <Button size="sm" onClick={() => void restore()} disabled={restoring}>
-          {restoring ? "Restoring…" : "Restore"}
+        <Button onClick={() => void restore()} pending={restoring}>
+          Restore
         </Button>
       )}
     </div>
@@ -638,15 +637,11 @@ function WhiteboardLink({ pageId }: { pageId: string }) {
   const to = `/whiteboard/${pageId}`;
   if (usePageBarSlot()) {
     return (
-      <PageBarMenuItems>
-        <Menu.LinkItem to={to} icon={<Shapes className="h-3.5 w-3.5" />}>
-          Whiteboard
-        </Menu.LinkItem>
-      </PageBarMenuItems>
+      <PageBarMenuItems items={[{ group: "overflow", key: "whiteboard", label: "Whiteboard", icon: Shapes, to }]} />
     );
   }
   return (
-    <Link to={to} aria-label="Whiteboard" className={buttonClasses("primary", "sm", "gap-1.5")}>
+    <Link to={to} aria-label="Whiteboard" className={buttonClasses("primary", "md")}>
       <Shapes className={actionIcon} />
       <span className="hidden sm:inline">Whiteboard</span>
     </Link>

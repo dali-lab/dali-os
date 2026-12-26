@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export function NoApplicationCyclesState({ isCore }: { isCore: boolean }) {
@@ -22,9 +23,9 @@ export function NoAcceptedApplicantsState({ inDomain, allCycles }: { inDomain: b
   );
 }
 
-export function NoInterviewsState({ filtered }: { filtered: boolean }) {
+export function NoInterviewsState({ filtered, onClear }: { filtered: boolean; onClear?: () => void }) {
   return filtered ? (
-    <EmptyState art="search" title="No interviews match these filters" />
+    <NoResults title="No interviews match" onClear={onClear} />
   ) : (
     <EmptyState art="week-slot" title="No interviews scheduled yet">
       Interviews booked for this cycle show up here with their reviewers.

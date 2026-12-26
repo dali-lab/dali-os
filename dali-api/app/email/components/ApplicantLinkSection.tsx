@@ -95,7 +95,7 @@ export function ApplicantLinkSection({
 
   async function unlink() {
     const ok = await dialog.confirm({
-      title: "Unlink this applicant?",
+      title: `Unlink ${link?.name ?? "this applicant"}?`,
       description: "You can relink it later, or auto-linking will pick it up again on the next sync.",
       confirmLabel: "Unlink",
       tone: "destructive",
@@ -107,21 +107,21 @@ export function ApplicantLinkSection({
   const listId = "applicant-link-suggestions";
 
   return (
-    <section className="flex items-center gap-2 rounded-os-card bg-os-card px-4 py-3">
+    <section className="flex items-center gap-2 rounded-os-card bg-card px-4 py-3 border border-border">
       {link ? (
         <>
           <Avatar name={link.name} photoUrl={link.photoUrl} userId={link.userId} size="xs" />
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">
             <span className="font-semibold">{link.name}</span>
           </span>
-          <span className="shrink-0 rounded-full bg-os-container px-2 py-0.5 text-[11px] font-medium text-os-muted">
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {link.source === "Auto" ? "Matched by address" : "Linked by hand"}
           </span>
           <IconButton label="Unlink applicant" icon={Unlink} onClick={unlink} />
         </>
       ) : (
         <>
-          <Link2 className="h-4 w-4 shrink-0 text-os-muted" />
+          <Link2 className="size-icon shrink-0 text-os-muted" />
           <div className="relative min-w-0 flex-1">
             <TextInput
               ref={(node) => {
@@ -168,7 +168,7 @@ export function ApplicantLinkSection({
                       }}
                       className={cn(
                         "flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors",
-                        i === activeIndex ? "bg-os-container" : "hover:bg-os-container",
+                        i === activeIndex ? "bg-muted" : "hover:bg-muted",
                       )}
                       {...getItemProps({
                         onMouseDown: (e) => e.preventDefault(),

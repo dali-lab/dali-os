@@ -1,70 +1,41 @@
-import { useState, useEffect, useRef } from "react";
-import { QuestionSourceNote } from "~/components/form-builder/QuestionSourceNote";
-import { Link, useLoaderData, useFetcher, useSearchParams } from "react-router";
-import {
-  Plus,
-  Pencil,
-  FileText,
-  Clock,
-  UserIcon,
-  Lock,
-  Copy,
-  Eye,
-  Loader2,
-  Trash2,
-  ChevronDown,
-  CornerDownRight,
-  QrCode,
-  Settings,
-  Unlink,
-  Undo2,
-} from "lucide-react";
-import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
-import { useToast } from "~/components/ui/toast";
-import { ResultsSwitch, resultsViewParams, type ResultsView } from "~/forms/components/ResultsControls";
-import { PageBarTitle, PageBarMenuItems, PageBarPortal, pageBarTextButton } from "~/components/shell/page-bar-slot";
-import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { Link, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { ArrowRight, Copy, History, Lock, Plus, QrCode, Settings, Undo2 } from "lucide-react";
+import { DocEditor } from "~/components/doc";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
-import { FormQrDialog } from "~/forms/components/FormQrDialog";
-import type { HiringFormLink } from "~/forms/lib/form-links.server";
-import { BADGE, FormBuilderTab } from "~/components/form-builder/FormBuilder";
-import { InfoBody } from "~/components/form-builder/info-body";
-import { isLayoutOnly } from "~/forms/lib/form-answers";
-import { questionNumbers, ruleDepths, showIfSentence } from "~/forms/lib/form-logic";
-import { FormPreviewModal } from "~/forms/components/FormPreviewModal";
+import { ItemMenu } from "~/components/drive/ItemMenu";
+import { AddComponentMenu, FormBuilderTab, offeredGroups, type BuilderAction } from "~/components/form-builder/FormBuilder";
+import { QuestionCard, QuestionIndent } from "~/components/form-builder/QuestionCard";
+import type { PageRowControl } from "~/components/os-page";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
-import { FormSettingsDialog } from "~/forms/components/FormSettings";
+import { EditorBar } from "~/components/shell/EditorBar";
+import { PageBarMenuItems, PageBarTitle } from "~/components/shell/page-bar-slot";
+import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
+import { Button } from "~/components/ui/Button";
+import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { Tooltip } from "~/components/ui/floating";
+import { Notice } from "~/components/ui/Notice";
+import { SkeletonRows } from "~/components/ui/Skeleton";
+import { useToast } from "~/components/ui/toast";
+import { FormPreviewModal } from "~/forms/components/FormPreviewModal";
+import { FormQrDialog } from "~/forms/components/FormQrDialog";
+import { FormSettingsView } from "~/forms/components/FormSettings";
+import { FormVersionMenu } from "~/forms/components/FormVersionMenu";
+import { formViewOf, ResultsTabs, type FormView } from "~/forms/components/ResultsControls";
 import { VersionResults } from "~/forms/components/VersionResults";
 import { VersionSummary } from "~/forms/components/VersionSummary";
-import { DocEditor } from "~/components/doc";
-import { isEmptyBlocks } from "~/lib/blocks";
-import { useDraftAutosave, type AutosaveStatus } from "~/forms/lib/use-draft-autosave";
-import { Button } from "~/components/ui/Button";
-import { Menu, Popover, Tooltip } from "~/components/ui/floating";
-import type { Question } from "~/types";
+import { isLayoutOnly } from "~/forms/lib/form-answers";
+import type { HiringFormLink } from "~/forms/lib/form-links.server";
+import { questionNumbers, ruleDepths, showIfSentence } from "~/forms/lib/form-logic";
+import { useDraftAutosave } from "~/forms/lib/use-draft-autosave";
 import type { loader } from "~/forms/routes/forms.edit.$formId";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { formatInTimeZone } from "~/lib/timezone";
-import { cn } from "~/lib/cn";
-import { useOsChrome } from "~/components/os-chrome";
-import { Z } from "~/components/ui/z";
-
-function formatDateTime(iso: string, tz: string) {
-  return (
-    formatInTimeZone(iso, tz, { month: "short", day: "numeric", year: "numeric" }) +
-    " at " +
-    formatInTimeZone(iso, tz, { hour: "numeric", minute: "2-digit" })
-  );
-}
-
-// Compact one-line form for the versions menu, e.g. "May 24, 11:49 AM".
-function formatDateShort(iso: string, tz: string) {
-  return (
-    formatInTimeZone(iso, tz, { month: "short", day: "numeric" }) +
-    ", " +
-    formatInTimeZone(iso, tz, { hour: "numeric", minute: "2-digit" })
-  );
-}
+import { isEmptyBlocks } from "~/lib/blocks";
+import { quoted } from "~/lib/confirm-copy";
+import { formatDateShort } from "~/lib/display";
+import type { Question } from "~/types";
 
 type DraftPayload = { questions: Question[]; description: unknown };
 
@@ -72,14 +43,9 @@ function serializeDraft({ questions, description }: DraftPayload) {
   return JSON.stringify([questions, isEmptyBlocks(description) ? "" : description]);
 }
 
-type FormVersion = ReturnType<
+export type FormVersion = ReturnType<
   typeof useLoaderData<typeof loader>
 >["form"]["versions"][number];
-
-function nestingStyle(questions: Question[], q: Question) {
-  const depth = ruleDepths(questions).get(q.key) ?? 0;
-  return depth > 0 ? { marginLeft: depth * 32 } : undefined;
-}
 
 // Editor page for a single form. A top bar (name, versions, settings, preview,
 // share, publish) over either the builder — component library on the left,
@@ -105,7 +71,6 @@ export function FormDetail() {
   const dialog = useDialog();
   const toast = useToast();
   const renameFetcher = useFetcher();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
 
@@ -124,11 +89,11 @@ export function FormDetail() {
   const hasDraft = form.draft != null;
   const hasEmailQuestion = (latestVersion?.questions ?? []).some((q) => q.type === "email");
 
-  // A version's results view lives in the URL (`?view=results&version=N`) so
-  // the loader can fetch that version's responses and links can deep-link.
   const [searchParams, setSearchParams] = useSearchParams();
-  const view = searchParams.get("view") === "results" ? "results" : "questions";
-  const showSummary = searchParams.get("show") !== "responses";
+  const tab = formViewOf(searchParams);
+  const view = tab === "summary" || tab === "responses" ? "results" : "questions";
+  const settingsOpen = tab === "settings";
+  const showSummary = tab !== "responses";
 
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     () =>
@@ -152,10 +117,10 @@ export function FormDetail() {
     const version = form.versions.find((v) => v.id === id);
     if (nextView === "results" && version) {
       setSearchParams(
-        { view: "results", version: String(version.versionNumber) },
+        { tab: "summary", version: String(version.versionNumber) },
         { replace: true, preventScrollReset: true },
       );
-    } else if (searchParams.has("view")) {
+    } else if (searchParams.has("tab")) {
       setSearchParams({}, { replace: true, preventScrollReset: true });
     }
   }
@@ -163,6 +128,8 @@ export function FormDetail() {
   const selectedVersion = form.versions.find(
     (v) => v.id === selectedVersionId,
   );
+  const depths = ruleDepths(selectedVersion?.questions ?? []);
+  const numbers = questionNumbers(selectedVersion?.questions ?? []);
 
   // Seed the builder: resume the draft if present, else duplicate the version
   // the user chose to branch from, else start blank.
@@ -265,11 +232,22 @@ export function FormDetail() {
     return () => void autosave.flush();
   }, [isEditing, editKey]);
 
+  const [startWith, setStartWith] = useState<BuilderAction | null>(null);
+  const builderRun = useRef<((action: BuilderAction) => void) | null>(null);
+  /** Adds, opens or removes a question, in the draft: a saved version never changes. */
+  function changeQuestions(action: BuilderAction) {
+    if (isEditing && builderRun.current) {
+      if (searchParams.has("tab")) setSearchParams({}, { replace: true, preventScrollReset: true });
+      builderRun.current(action);
+    } else startEditing(undefined, action);
+  }
+
   // Open the builder and switch to it, seeded from (in order): an explicit
   // source version, the resumable draft, the latest frozen version (so "New
   // version" carries the current questions forward to add to), else blank.
-  function startEditing(from?: DraftPayload) {
-    if (searchParams.has("view")) {
+  function startEditing(from?: DraftPayload, action?: BuilderAction) {
+    setStartWith(action ?? null);
+    if (searchParams.has("tab")) {
       setSearchParams({}, { replace: true, preventScrollReset: true });
     }
     const next = from ?? form.draft ?? blankSeed();
@@ -279,15 +257,16 @@ export function FormDetail() {
     setIsEditing(true);
   }
 
-  function editVersion(version: (typeof form.versions)[number]) {
+  function editVersion(version: (typeof form.versions)[number], action?: BuilderAction) {
     startEditing(
       hasDraft ? undefined : { questions: version.questions, description: version.description },
+      action,
     );
   }
 
   async function publishEdits() {
     await autosave.flush();
-    const snapshot = builderSnapshot.current?.();
+    const snapshot = isEditing ? builderSnapshot.current?.() : form.draft;
     if (!snapshot) return;
     const fd = new FormData();
     fd.set("id", form.id);
@@ -300,9 +279,9 @@ export function FormDetail() {
 
   async function discardDraft() {
     const confirmed = await dialog.confirm({
-      title: "Discard this draft?",
-      description: "Your unpublished changes are deleted. The live version stays as it is.",
-      confirmLabel: "Discard draft",
+      title: `Discard changes to ${quoted(form.name, "this form")}?`,
+      description: latestVersion ? "Your unpublished changes are deleted. The last version stays as it is." : "The questions you added are deleted.",
+      confirmLabel: "Discard",
       tone: "destructive",
     });
     if (!confirmed) return;
@@ -322,11 +301,20 @@ export function FormDetail() {
     }
   }, [discardFetcher.state, discardFetcher.data]);
 
-  const busySaving = publishingEdits;
   const builderSnapshot = useRef<
     (() => { questions: Question[]; description: unknown }) | null
   >(null);
 
+  const [edited, setEdited] = useState<{ count: number; changed: boolean } | null>(null);
+  const onBuilderChange = (payload: DraftPayload) => {
+    setEdited({ count: payload.questions.length, changed: serializeDraft(payload) !== serializeDraft(seed) });
+    autosave.schedule(payload);
+  };
+  const live = managing ? form.versions.length > 0 : form.published;
+  const unpublished = hasDraft || (isEditing && !!edited?.changed);
+  const draftCount = isEditing ? (edited?.count ?? seed.questions.length) : (form.draft?.questions.length ?? 0);
+
+  const canPreview = !previewResolving && (isEditing || !!selectedVersion);
   function preview() {
     if (isEditing && builderSnapshot.current) {
       requestPreview(builderSnapshot.current());
@@ -339,43 +327,21 @@ export function FormDetail() {
   }
 
   const nextVersionNumber = (latestVersion?.versionNumber ?? 0) + 1;
-  const autosaveSuffix =
-    autosave.status === "saving" ? " · Saving…" : autosave.status === "saved" ? " · Saved" : "";
-  const statusLabel = isEditing
-    ? `Editing v${nextVersionNumber} draft${autosaveSuffix}`
+  const versionLine = isEditing
+    ? latestVersion
+      ? `Draft of version ${nextVersionNumber}`
+      : "First draft"
     : selectedVersion
-      ? `v${selectedVersion.versionNumber}${
-          selectedVersion.id === latestVersion?.id && !managing
-            ? ` · ${form.published ? "Published" : "Not published"}`
-            : ""
-        }`
-      : "Versions";
+      ? `Version ${selectedVersion.versionNumber}, ${live ? "published" : "saved"} by ${selectedVersion.createdByName} on ${formatDateShort(selectedVersion.createdAt, tz)}`
+      : "No versions yet";
 
-  const resultsView: ResultsView = view === "results" ? (showSummary ? "summary" : "responses") : "questions";
-  const lead = selectedVersion ? (
-    <ResultsSwitch
-      view={resultsView}
-      responseCount={selectedVersion.submissionCount}
-      byline={`v${selectedVersion.versionNumber} · published by ${selectedVersion.createdByName}, ${formatInTimeZone(
-        selectedVersion.createdAt,
-        tz,
-        { month: "short", day: "numeric", year: "numeric" },
-      )}`}
-      onChange={(next) => {
-        setIsEditing(false);
-        setSearchParams(resultsViewParams(searchParams, next, selectedVersion.versionNumber), {
-          replace: true,
-          preventScrollReset: true,
-        });
-      }}
-    />
-  ) : null;
+  const formView: FormView = isEditing && view === "results" ? "questions" : tab;
 
   const fillUrl =
     form.published && form.publicToken
       ? `${typeof window !== "undefined" ? window.location.origin : ""}/forms/fill/${form.publicToken}`
       : null;
-  const publishToggle = usePublishToggle({ formId: form.id, published: form.published, inUse: usages.length > 0 });
+  const publishToggle = usePublishToggle({ formId: form.id, name: form.name, published: form.published, inUse: usages.length > 0 });
 
   async function copyFillLink() {
     if (!fillUrl) return;
@@ -392,30 +358,28 @@ export function FormDetail() {
   useEffect(() => setIcon(form.iconEmoji ?? null), [form.iconEmoji]);
   const iconFetcher = useFetcher();
 
-  const primary = isEditing ? (
-    <Tooltip
-      content={
-        managing
-          ? "Save your changes as a new version. The managing feature uses the latest one."
-          : "Save your changes as a new version and make it live at the share link."
+  const publish: ComponentProps<typeof EditorBar>["publish"] = unpublished || isEditing
+    ? {
+        label: live ? "Publish changes" : "Publish",
+        pending: publishingEdits || publishToggle.busy,
+        onClick: () => void publishEdits(),
+        disabledReason: draftCount === 0 ? "Add a question first" : !unpublished && live && "There are no changes to publish",
       }
-    >
-      <Button variant="primary" size="sm" disabled={busySaving} onClick={() => void publishEdits()}>
-        {publishingEdits ? (managing ? "Saving…" : "Publishing…") : managing ? "Save version" : "Publish"}
-      </Button>
-    </Tooltip>
-  ) : managing ? null : !form.published && form.versions.length > 0 ? (
-    <Tooltip content={publishToggle.error ?? "Make the latest version live at the share link."} placement="bottom">
-      <Button variant="primary" size="sm" disabled={publishToggle.busy} onClick={() => void publishToggle.toggle()}>
-        {publishToggle.busy ? "Saving…" : "Publish"}
-      </Button>
-    </Tooltip>
-  ) : form.published && selectedVersion ? (
-    <Button variant="primary" size="sm" onClick={() => startEditing()}>
-      {hasDraft ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-      {hasDraft ? "Continue editing draft" : "New version"}
-    </Button>
-  ) : null;
+    : live
+      ? { label: "Publish changes", onClick: () => {}, disabledReason: "There are no changes to publish" }
+      : form.versions.length > 0 && { label: "Publish", pending: publishToggle.busy, onClick: () => void publishToggle.toggle() };
+
+  const phone = useIsMobile();
+  const versionLineRef = useRef<HTMLDivElement>(null);
+  const addQuestion: PageRowControl = {
+    kind: "menu",
+    key: "add-question",
+    label: "Add question",
+    icon: Plus,
+    items: offeredGroups(true).flatMap((g) =>
+      g.items.map((c) => ({ key: c.type, label: c.label, icon: c.icon, onSelect: () => changeQuestions({ add: c.type }) })),
+    ),
+  };
 
   return (
     <div className="space-y-6">
@@ -430,116 +394,66 @@ export function FormDetail() {
           iconFetcher.submit({ intent: "set-form-icon", id: form.id, iconEmoji: next ?? "" }, { method: "post" });
         }}
       />
-      <PageBarPortal slot="status">
-        <div className="flex items-center gap-2">
-          <FormVersionMenu
-            formId={form.id}
-            versions={form.versions}
-            draftQuestionCount={hasDraft ? (form.draft?.questions.length ?? 0) : null}
-            currentLabel={statusLabel}
-            selectedVersionId={isEditing ? null : (selectedVersionId ?? null)}
-            editingDraft={isEditing}
-            tz={tz}
-            onOpenDraft={() => startEditing()}
-            onNewVersion={() => startEditing()}
-            onSelect={(v) => showVersion(v.id, "questions")}
-            onResults={(v) => showVersion(v.id, "results")}
-            onEdit={(v) => editVersion(v)}
-            deleteFetcher={deleteFetcher}
-            confirmSubmit={confirmSubmit}
-          />
-          {isEditing && autosave.status === "error" && <DraftStatus status={autosave.status} onRetry={autosave.retry} />}
-        </div>
-      </PageBarPortal>
-      <PageBarPortal slot="actions">
-        <button
-          type="button"
-          onClick={preview}
-          disabled={previewResolving || (!isEditing && !selectedVersion)}
-          className={cn(pageBarTextButton(), "disabled:opacity-40")}
-        >
-          {previewResolving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
-          Preview
-        </button>
-        {!managing && (
-          <>
-            {fillUrl ? (
-              <button type="button" onClick={() => void copyFillLink()} className={pageBarTextButton()}>
-                <Copy className="h-4 w-4" />
-                Copy form link
-              </button>
-            ) : (
-              <Tooltip content="Publish to get a link">
-                <span>
-                  <button type="button" disabled className={cn(pageBarTextButton(), "opacity-40")}>
-                    <Copy className="h-4 w-4" />
-                    Copy form link
-                  </button>
-                </span>
-              </Tooltip>
-            )}
-            <PageBarShareButton onClick={() => setShareOpen(true)} />
-          </>
-        )}
+      <EditorBar
+        status={live ? "Live" : "Draft"}
+        hasChanges={live && unpublished}
+        save={isEditing && autosave.status !== "idle" ? autosave.status : undefined}
+        onRetrySave={autosave.retry}
+        preview={(isEditing || !!selectedVersion) && { onClick: () => canPreview && preview(), pending: previewResolving }}
+        publish={publish}
+      >
+        {!managing && <PageBarShareButton onClick={() => setShareOpen(true)} />}
+      </EditorBar>
+      <div ref={versionLineRef} className="-mt-3 md:-mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <FormVersionMenu
+          formId={form.id}
+          versions={form.versions}
+          live={live}
+          draftQuestionCount={hasDraft ? (form.draft?.questions.length ?? 0) : null}
+          currentLabel={versionLine}
+          selectedVersionId={isEditing ? null : (selectedVersionId ?? null)}
+          editingDraft={isEditing}
+          tz={tz}
+          onOpenDraft={() => startEditing()}
+          onNewVersion={() => startEditing()}
+          onSelect={(v) => showVersion(v.id, "questions")}
+          onResults={(v) => showVersion(v.id, "results")}
+          onEdit={(v) => editVersion(v)}
+          deleteFetcher={deleteFetcher}
+          confirmSubmit={confirmSubmit}
+        />
         {managing && (
-          <Tooltip content="This feature decides who can fill the form and when, so publishing and sharing happen there.">
+          <Tooltip content="That feature decides who can fill in the form and when, so you share it there.">
             {managing.href ? (
-              <Link to={managing.href} className={pageBarTextButton()}>
-                <Lock className="h-4 w-4" />
+              <Link to={managing.href} className="inline-flex items-center gap-1.5 hover:text-foreground">
+                <Lock className="size-icon-sm" aria-hidden />
                 Managed by {managing.label}
               </Link>
             ) : (
-              <span className={pageBarTextButton()}>
-                <Lock className="h-4 w-4" />
+              <span tabIndex={0} className="inline-flex items-center gap-1.5">
+                <Lock className="size-icon-sm" aria-hidden />
                 Managed by {managing.label}
               </span>
             )}
           </Tooltip>
         )}
-        {primary}
-      </PageBarPortal>
-      <PageBarMenuItems>
-        <Menu.Item icon={<Settings className="h-3.5 w-3.5" />} onSelect={() => setSettingsOpen(true)}>
-          Form settings
-        </Menu.Item>
-        {fillUrl && !managing && (
-          <Menu.Item icon={<QrCode className="h-3.5 w-3.5" />} onSelect={() => setQrOpen(true)}>
-            QR code
-          </Menu.Item>
-        )}
-        {form.published && !managing && (
-          <Menu.Item icon={<Unlink className="h-3.5 w-3.5" />} onSelect={() => void publishToggle.toggle()}>
-            Unpublish
-          </Menu.Item>
-        )}
-        {hasDraft && (
-          <Menu.Item icon={<Undo2 className="h-3.5 w-3.5" />} onSelect={() => void discardDraft()}>
-            Discard draft
-          </Menu.Item>
-        )}
-      </PageBarMenuItems>
-      <FormSettingsDialog
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        managing={managing}
-        usages={usages}
-        hiringLinks={hiringLinks}
-        rankedChoices={{
-          questions: form.versions[form.versions.length - 1]?.questions ?? [],
-          blocks: form.rankedChoiceBlocks,
-        }}
-        formId={form.id}
-        oneResponsePerMember={form.oneResponsePerMember}
-        allowResponseEdit={form.allowResponseEdit}
-        remindBeforeClose={form.remindBeforeClose}
-        confirmationMessage={form.confirmationMessage}
-        sendReceipt={form.sendReceipt}
-        audience={form.audience}
-        hasEmailQuestion={hasEmailQuestion}
-        notifyOnSubmission={form.notifyOnSubmission}
-        listed={form.listed}
-        opensAt={form.opensAt}
-        closesAt={form.closesAt}
+      </div>
+      <PageBarMenuItems
+        items={[
+          form.published && !managing && form.publicToken && { group: "overflow", key: "view-live", label: "View live", icon: ArrowRight, to: `/forms/fill/${form.publicToken}` },
+          fillUrl && !managing && { group: "contents", key: "copy-form-link", label: "Copy form link", icon: Copy, onSelect: () => void copyFillLink() },
+          fillUrl && !managing && { group: "contents", key: "qr", label: "QR code", icon: QrCode, onSelect: () => setQrOpen(true) },
+          form.versions.length > 0 && { group: "contents", key: "history", label: "Version history", icon: History, onSelect: () => versionLineRef.current?.querySelector("button")?.click() },
+          { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setSearchParams({ tab: "settings" }) },
+          hasDraft && { group: "end", key: "discard-draft", label: "Discard changes", icon: Undo2, safety: "asks", onSelect: () => void discardDraft() },
+          form.published && !managing && { group: "end", key: "unpublish", label: "Unpublish", icon: Lock, safety: "asks", onSelect: () => void publishToggle.toggle() },
+        ]}
+      />
+      <ItemMenu
+        item={{ id: form.id, title: form.name, type: "form", workspaceType: page.workspaceType ?? "Lab", workspaceId: page.workspaceId }}
+        noun="form"
+        canManage
+        askFirst={form.published ? "Its link stops working. You can restore the form from Trash." : null}
       />
       {!managing && (
         <ShareDialog
@@ -553,194 +467,129 @@ export function FormDetail() {
         <FormQrDialog open={qrOpen} onClose={() => setQrOpen(false)} fillUrl={fillUrl} formName={form.name} />
       )}
 
-      {(deleteError || saveError) && (
-        <p className="text-sm text-destructive">{deleteError ?? saveError}</p>
+      {(deleteError || saveError || publishToggle.error) && (
+        <Notice tone="danger">{deleteError ?? saveError ?? publishToggle.error}</Notice>
       )}
 
-      {isEditing ? (
-        <FormBuilderTab
-          // Tells the question editor what {{term}} resolves to here, and
-          // warns when the form drives no slot so the token can't resolve.
-          termBinding={staffingBinding}
-          // Remount only on a deliberate re-seed (startEditing bumps
-          // editKey), so a draft save's revalidation doesn't blow away
-          // in-progress edits. FormBuilderTab reads its initial* props
-          // only on mount.
-          key={editKey}
+      <ResultsTabs
+        controls={formView === "questions" && !phone ? [addQuestion] : []}
+        view={formView}
+        version={selectedVersion && !isEditing ? { number: selectedVersion.versionNumber, responseCount: selectedVersion.submissionCount } : null}
+      />
+
+      {settingsOpen && (
+        <FormSettingsView
+          managing={managing}
+          usages={usages}
+          hiringLinks={hiringLinks}
+          rankedChoices={{
+            questions: form.versions[form.versions.length - 1]?.questions ?? [],
+            blocks: form.rankedChoiceBlocks,
+          }}
           formId={form.id}
-          collabToken={collabToken ?? null}
-          initialQuestions={seed.questions}
-          initialDescription={seed.description}
-          terms={terms}
-          projects={projects}
-          mappedQuestions={mappedQuestions}
-          fillers={fillers}
-          allowCheckbox
-          onChange={autosave.schedule}
-          snapshotRef={builderSnapshot}
+          oneResponsePerMember={form.oneResponsePerMember}
+          allowResponseEdit={form.allowResponseEdit}
+          remindBeforeClose={form.remindBeforeClose}
+          confirmationMessage={form.confirmationMessage}
+          sendReceipt={form.sendReceipt}
+          audience={form.audience}
+          hasEmailQuestion={hasEmailQuestion}
+          notifyOnSubmission={form.notifyOnSubmission}
+          listed={form.listed}
+          opensAt={form.opensAt}
+          closesAt={form.closesAt}
         />
-      ) : selectedVersion ? (
-        <div className="space-y-4">
-          {view !== "results" && lead}
-
-          {view === "results" && showSummary ? (
-            summary && summary.versionId === selectedVersion.id ? (
-              <VersionSummary
-                key={selectedVersion.id}
-                formId={form.id}
-                versionNumber={selectedVersion.versionNumber}
-                data={summary}
-                tracker={tracker}
-                lead={lead}
-                totalCount={selectedVersion.submissionCount}
-              />
-            ) : (
-              <>
-                {lead}
-                <div className="py-12 flex justify-center">
-                  <Loader2 className="w-5 h-5 animate-spin text-os-grey" />
-                </div>
-              </>
-            )
-          ) : view === "results" ? (
-            results && results.versionId === selectedVersion.id ? (
-              <VersionResults
-                key={selectedVersion.id}
-                formId={form.id}
-                versionNumber={selectedVersion.versionNumber}
-                results={results}
-                tracker={tracker}
-                lead={lead}
-              />
-            ) : (
-              <>
-                {lead}
-                <div className="py-12 flex justify-center">
-                  <Loader2 className="w-5 h-5 animate-spin text-os-grey" />
-                </div>
-              </>
-            )
-          ) : (
-            <div className="rounded-os-card bg-os-card p-5 space-y-4">
-              {!isEmptyBlocks(selectedVersion.description) && (
-                <div className="px-4 py-3 rounded-os-item bg-os-well">
-                  {/* Keyed per version: DocEditor reads initialContent once,
-                      so switching versions must remount it. */}
-                  <DocEditor
-                    key={selectedVersion.id}
-                    features="notes"
-                    density="compact"
-                    editable={false}
-                    initialContent={selectedVersion.description}
-                  />
-                </div>
-              )}
-              {selectedVersion.questions.map((q, index) => (
-                <Tooltip key={q.key} content={hasDraft ? "Continue editing draft" : "Edit in a new version"}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => startEditing()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        startEditing();
-                      }
-                    }}
-                    className="relative p-4 rounded-os-item border border-os-container cursor-pointer transition-colors hover:border-os-container-hi hover:bg-os-well/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
-                    style={nestingStyle(selectedVersion.questions, q)}
-                  >
-                    {nestingStyle(selectedVersion.questions, q) && (
-                      <CornerDownRight aria-hidden className="absolute -left-7 top-4 w-[18px] h-[18px] text-os-accent" />
-                    )}
-                    {q.type === "info" ? (
-                      <div className="text-sm text-muted-foreground">
-                        <InfoBody body={q.data.body} />
-                      </div>
-                    ) : (
-                    <div className="flex items-center gap-3 mb-1 flex-wrap">
-                      {q.type === "pageBreak" ? (
-                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Page break
-                        </span>
-                      ) : (
-                        <span className="text-sm font-medium text-muted-foreground">
-                          Q{selectedVersion.questions.slice(0, index + 1).filter((qq) => !isLayoutOnly(qq.type)).length}
-                        </span>
-                      )}
-                      <h4 className="text-base font-medium text-foreground">
-                        {q.data.label}
-                      </h4>
-                      {q.required && (
-                        <span className={BADGE.accent}>
-                          Required
-                        </span>
-                      )}
-                    </div>
-                    )}
-                    {q.data.description && (
-                      <p className="text-sm text-muted-foreground mb-2">
-                        {q.data.description}
-                      </p>
-                    )}
-                    {q.data.showIf && (
-                      <p className="text-sm text-os-accent mb-2">
-                        Shown when {showIfSentence(q.data.showIf, questionNumbers(selectedVersion.questions), selectedVersion.questions)}
-                      </p>
-                    )}
-                    <QuestionSourceNote question={q} />
-                    {(q.type === "select" ||
-                      q.type === "radio" ||
-                      q.type === "skills_rating" ||
-                      q.type === "checkbox") &&
-                      q.data.options && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {[...q.data.options, ...(q.data.allowOther ? ["Other"] : [])].map((opt) => (
-                            <span
-                              key={opt}
-                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-os-grey border border-os-container"
-                            >
-                              {opt}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    {q.type === "scale" && (q.data.scaleLow || q.data.scaleHigh) && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        1 to 5: {[q.data.scaleLow, q.data.scaleHigh].filter(Boolean).join(" to ")}
-                      </p>
-                    )}
-                    {q.type === "number" &&
-                      (q.data.min !== undefined || q.data.max !== undefined) && (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {q.data.min !== undefined && `Min ${q.data.min}`}
-                          {q.data.min !== undefined && q.data.max !== undefined && ", "}
-                          {q.data.max !== undefined && `Max ${q.data.max}`}
-                        </p>
-                      )}
-                    {q.type === "file" && q.data.accept && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Accepts: {q.data.accept}
-                      </p>
-                    )}
-                  </div>
-                </Tooltip>
-              ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="text-center py-12 rounded-os-card bg-os-card">
-          <FileText className="mx-auto h-12 w-12 text-muted-foreground/70" />
-          <h3 className="mt-2 text-sm font-medium text-foreground">No versions</h3>
-          <div className="mt-6">
-            <Button variant="primary" size="sm" onClick={() => startEditing()}>
-              <Plus className="w-4 h-4" />
-              Build form
-            </Button>
-          </div>
-        </div>
       )}
+
+      {/* Hidden, not unmounted, so edits to the draft survive a look at settings. */}
+      <div hidden={settingsOpen}>
+        {isEditing ? (
+          <FormBuilderTab
+            // Tells the question editor what {{term}} resolves to here, and
+            // warns when the form drives no slot so the token can't resolve.
+            termBinding={staffingBinding}
+            // Remount only on a deliberate re-seed (startEditing bumps
+            // editKey), so a draft save's revalidation doesn't blow away
+            // in-progress edits. FormBuilderTab reads its initial* props
+            // only on mount.
+            key={editKey}
+            formId={form.id}
+            collabToken={collabToken ?? null}
+            initialQuestions={seed.questions}
+            initialDescription={seed.description}
+            terms={terms}
+            projects={projects}
+            mappedQuestions={mappedQuestions}
+            fillers={fillers}
+            allowCheckbox
+            onChange={onBuilderChange}
+            snapshotRef={builderSnapshot}
+            runRef={builderRun}
+            startWith={startWith}
+          />
+        ) : selectedVersion ? (
+          <div className="space-y-4">
+            {view === "results" && showSummary ? (
+              summary && summary.versionId === selectedVersion.id ? (
+                <VersionSummary
+                  key={selectedVersion.id}
+                  formId={form.id}
+                  versionNumber={selectedVersion.versionNumber}
+                  data={summary}
+                  tracker={tracker}
+                  totalCount={selectedVersion.submissionCount}
+                />
+              ) : (
+                <SkeletonRows rows={6} label="Loading responses" />
+              )
+            ) : view === "results" ? (
+              results && results.versionId === selectedVersion.id ? (
+                <VersionResults
+                  key={selectedVersion.id}
+                  formId={form.id}
+                  versionNumber={selectedVersion.versionNumber}
+                  results={results}
+                  tracker={tracker}
+                />
+              ) : (
+                <SkeletonRows rows={6} label="Loading responses" />
+              )
+            ) : (
+              <div className="max-w-reading space-y-3">
+                {!isEmptyBlocks(selectedVersion.description) && (
+                  <div className="rounded-os-card border border-border bg-card p-4">
+                    {/* Keyed per version: DocEditor reads initialContent once,
+                        so switching versions must remount it. */}
+                    <DocEditor
+                      key={selectedVersion.id}
+                      features="notes"
+                      density="compact"
+                      editable={false}
+                      initialContent={selectedVersion.description}
+                    />
+                  </div>
+                )}
+                {selectedVersion.questions.map((q) => (
+                  <QuestionIndent key={q.key} depth={depths.get(q.key) ?? 0}>
+                    <QuestionCard
+                      question={q}
+                      number={isLayoutOnly(q.type) ? undefined : numbers.get(q.key)}
+                      showIf={q.data.showIf ? showIfSentence(q.data.showIf, numbers, selectedVersion.questions) : null}
+                      onEdit={() => editVersion(selectedVersion, { edit: q.key })}
+                      onRemove={() => editVersion(selectedVersion, { remove: q.key })}
+                    />
+                  </QuestionIndent>
+                ))}
+                {phone && <AddComponentMenu allowCheckbox onAdd={(type) => changeQuestions({ add: type })} />}
+              </div>
+            )}
+          </div>
+        ) : (
+          <EmptyState art="answer-card" title="No questions yet" actions={<Button onClick={() => startEditing()}>Build the form</Button>}>
+            Questions you add show up here.
+          </EmptyState>
+        )}
+      </div>
 
       {previewData && (
         <FormPreviewModal
@@ -758,223 +607,16 @@ export function FormDetail() {
   );
 }
 
-function DraftStatus({ status, onRetry }: { status: AutosaveStatus; onRetry: () => void }) {
-  if (status === "error") {
-    return (
-      <button
-        type="button"
-        onClick={onRetry}
-        className="text-sm text-os-amber hover:underline"
-      >
-        Couldn't save · Retry
-      </button>
-    );
-  }
-  if (status === "saving") return <span className="text-sm text-os-grey">Saving…</span>;
-  if (status === "saved") return <span className="text-sm text-os-grey">Saved</span>;
-  return null;
-}
-
-// The clock button: the draft, every saved version (newest first) with its
-// response count, and in-place edit/delete for versions nobody has used yet.
-function FormVersionMenu({
-  formId,
-  versions,
-  draftQuestionCount,
-  currentLabel,
-  selectedVersionId,
-  editingDraft,
-  tz,
-  onOpenDraft,
-  onNewVersion,
-  onSelect,
-  onResults,
-  onEdit,
-  deleteFetcher,
-  confirmSubmit,
-}: {
-  formId: string;
-  versions: FormVersion[];
-  draftQuestionCount: number | null;
-  currentLabel: string;
-  selectedVersionId: string | null;
-  editingDraft: boolean;
-  tz: string;
-  onOpenDraft: () => void;
-  onNewVersion: () => void;
-  onSelect: (v: FormVersion) => void;
-  onResults: (v: FormVersion) => void;
-  onEdit: (v: FormVersion) => void;
-  deleteFetcher: ReturnType<typeof useFetcher<{ ok?: boolean; error?: string }>>;
-  confirmSubmit: ReturnType<typeof useConfirmSubmit>;
-}) {
-  const { popover } = useOsChrome();
-  const latestId = versions[versions.length - 1]?.id;
-  const rowClass = (active: boolean) =>
-    cn(
-      "w-full text-left px-3 py-2.5 rounded-os-item transition-colors",
-      active ? "bg-os-accent/15" : "hover:bg-os-container",
-    );
-  return (
-    <Popover
-      align="right"
-      ariaLabel="Versions"
-      panelClassName={cn(
-        `${Z.popover} w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overflow-x-hidden p-2 focus:outline-none`,
-        popover,
-      )}
-      trigger={
-        <button type="button" className={pageBarTextButton()}>
-          {currentLabel}
-          <ChevronDown className="h-3.5 w-3.5" />
-        </button>
-      }
-    >
-      {(close) => (
-        <div className="flex flex-col gap-1">
-          {draftQuestionCount !== null ? (
-            <button
-              type="button"
-              onClick={() => {
-                onOpenDraft();
-                close();
-              }}
-              className={rowClass(editingDraft)}
-            >
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Pencil className="w-3.5 h-3.5 text-os-accent" />
-                Draft
-              </div>
-              <div className="text-xs text-os-grey mt-0.5">
-                {draftQuestionCount} {draftQuestionCount === 1 ? "question" : "questions"} · saved automatically
-              </div>
-            </button>
-          ) : (
-            versions.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  onNewVersion();
-                  close();
-                }}
-                className={cn(rowClass(false), "flex items-center gap-2 text-sm font-semibold text-foreground")}
-              >
-                <Plus className="w-4 h-4 text-os-accent" />
-                New version
-              </button>
-            )
-          )}
-          {versions.length > 0 && <div className="h-px bg-os-container my-1" />}
-          {versions.length === 0 && (
-            <p className="px-3 py-2 text-sm text-os-grey">No versions yet.</p>
-          )}
-          {[...versions].reverse().map((v) => (
-            <div key={v.id} className={cn(rowClass(v.id === selectedVersionId), "group")}>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelect(v);
-                  close();
-                }}
-                className="w-full text-left"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">
-                    v{v.versionNumber}
-                  </span>
-                  {v.id === latestId && (
-                    <span className={BADGE.accent}>
-                      Live
-                    </span>
-                  )}
-                  <span className="text-xs text-os-grey">
-                    {v.questions.length} {v.questions.length === 1 ? "question" : "questions"}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center gap-3 text-xs text-os-grey">
-                  <span className="inline-flex items-center gap-1 min-w-0">
-                    <Clock className="w-3 h-3 shrink-0" />
-                    <span className="truncate">{formatDateShort(v.createdAt, tz)}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 min-w-0">
-                    <UserIcon className="w-3 h-3 shrink-0" />
-                    <span className="truncate">{v.createdByName}</span>
-                  </span>
-                </div>
-              </button>
-              <div className="mt-2 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResults(v);
-                    close();
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-os-container text-foreground hover:bg-os-container-hi transition-colors"
-                >
-                  Results
-                  <span className="tabular-nums opacity-70">{v.submissionCount}</span>
-                </button>
-                <Tooltip content="Edit in a draft">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onEdit(v);
-                      close();
-                    }}
-                    aria-label={`Edit v${v.versionNumber}`}
-                    className="ml-auto p-1.5 rounded-full text-os-grey hover:bg-os-container-hi hover:text-foreground"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                </Tooltip>
-                {!v.locked && (
-                  <>
-                    <deleteFetcher.Form
-                      method="post"
-                      onSubmit={confirmSubmit({
-                        title: `Delete v${v.versionNumber}?`,
-                        description:
-                          "This version has no responses yet. Deleting it can't be undone.",
-                        confirmLabel: "Delete",
-                        tone: "destructive",
-                      })}
-                    >
-                      <input type="hidden" name="intent" value="delete-version" />
-                      <input type="hidden" name="id" value={formId} />
-                      <input type="hidden" name="versionId" value={v.id} />
-                      <Tooltip content="Delete version">
-                        <button
-                          type="submit"
-                          aria-label={`Delete v${v.versionNumber}`}
-                          className="p-1.5 rounded-full text-os-grey hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </Tooltip>
-                    </deleteFetcher.Form>
-                  </>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </Popover>
-  );
-}
-
-function usePublishToggle({ formId, published, inUse }: { formId: string; published: boolean; inUse: boolean }) {
+function usePublishToggle({ formId, name, published, inUse }: { formId: string; name: string; published: boolean; inUse: boolean }) {
   const fetcher = useFetcher<{ error?: string }>();
   const dialog = useDialog();
 
   async function toggle() {
     if (
       published &&
-      inUse &&
       !(await dialog.confirm({
-        title: "Unpublish this form?",
-        tone: "destructive",
-        description: "It's in use elsewhere. Unpublishing hides it there until you publish again.",
+        title: `Unpublish ${quoted(name, "this form")}?`,
+        description: `Its link stops working${inUse ? ", and it's hidden where it's in use," : ""} until you publish it again.`,
         confirmLabel: "Unpublish",
       }))
     ) {

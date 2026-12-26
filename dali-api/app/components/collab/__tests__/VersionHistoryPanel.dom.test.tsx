@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
+
 const { VersionHistoryPanel } = await import("~/components/collab/VersionHistoryPanel");
 const { ToastProvider } = await import("~/components/ui/toast");
 const { DialogProvider } = await import("~/components/ui/dialog");

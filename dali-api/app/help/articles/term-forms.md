@@ -11,7 +11,7 @@ Term forms is where Core runs the three forms members fill out each term: **Inte
 
 ## The overview
 
-Open [Term forms](/core/term-forms). The top of the page, **Needs Core**, lists what is waiting on you:
+Open [Term forms](/core/term-forms). The page starts on **Latest forms**, the round each form is on now. Pick a term first in the row to see how all three went that term. Under it, **Needs Core** lists what is waiting on you:
 
 - Level up requests that are neither promoted nor dismissed.
 - A form closing within 3 days with members missing.
@@ -28,7 +28,7 @@ The sidebar badge on **Term forms** counts everything under Needs Core, across e
 3. Turn on **Remind missing members the day before** if you want an automatic reminder before it closes.
 4. Choose **Open**.
 
-Opening copies the current form's questions and columns for the new term, so last term's responses stay as they were. The form picker on its page shows the next term under **Not open yet** and every earlier term under **Collected**. Looking at a term never opens it. Use **Change form** to start from a different form.
+Opening copies the current form's questions and columns for the new term, so last term's responses stay as they were. The term picker on its page lists the next term as **Not open**, then every earlier term with how many people responded. Looking at a term never opens it. Use **Change form** to start from a different form.
 
 If last term's form is still open, opening the next term stops it collecting. The dialog tells you.
 
@@ -38,13 +38,13 @@ A form that is still open once its term has started shows **Still open** with a 
 
 ## Responses and missing members
 
-On a form's page, **Responded** shows the table, with search, domain and column filters, **Export CSV** and **Add response**. For intent to work and project bids, **Missing** lists the active members who aren't staff and haven't responded. Level up has no Missing tab, because nobody is expected to submit.
+On a form's page, **Responded** shows the table, with search, domain and column filters, and **Export CSV**. **Add response** is at the right end of the tab row. For intent to work and project bids, **Missing** lists the active members who aren't staff and haven't responded. Level up has no Missing tab, because nobody is expected to submit.
 
 For a closed term, the totals come from who was expected when it closed. Terms closed before this page existed show how many responded, with no total.
 
 ## Compare project bids with intent to work
 
-For project bids, **Missing** also includes anyone who said yes or unsure on intent to work for that term, even if they aren't on the active member list. Once anyone has answered intent to work for the term, the list starts on **Said yes**, the people who said they'll work this term and haven't bid. Switch to **Unsure**, **No intent response** or **Everyone** to see the rest. Under **Everyone**, each person shows what they answered.
+For project bids, **Missing** also includes anyone who said yes or unsure on intent to work for that term, even if they aren't on the active member list. Once anyone has answered intent to work for the term, the list starts filtered to **Said yes**, the people who said they'll work this term and haven't bid. Use **Filter** to pick **Unsure** or **No intent response**, or remove the filter to see everyone and what each person answered.
 
 Below the list, a line names anyone who bid without saying yes, so you can check with them.
 
@@ -58,7 +58,7 @@ If some projects collect bids on a separate form, such as an engineering bid for
 
 ## Form settings
 
-On a form's page, the settings gear at the right of the **Responded** and **Missing** row opens the form's settings for that term:
+On a form's page, the gear at the right end of the tab row opens **Settings**, which holds the form's settings for that term. It is also in the ⋯ menu.
 
 - **Form** changes which form the term collects with. Responses already in keep the old form's questions. Members who haven't responded get the new form.
 - **Close date** moves or clears the close date while the form is open, without closing it.

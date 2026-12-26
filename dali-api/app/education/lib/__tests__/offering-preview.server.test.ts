@@ -44,7 +44,7 @@ describe("offeringPreviewFor", () => {
   it.each(["/education/o1", "/portal/education/o1", "/portal/education/o1/apply", "/education/o1?ref=mail"])("describes %s", async (next) => {
     expect(await offeringPreviewFor(next)).toMatchObject({
       title: "Intro to Figma",
-      description: "Workshop · Jan 12 to Feb 9 · Tuesdays, 5:00 PM · Sign up by Fri, Jan 8",
+      description: "Workshop · Jan 12 – Feb 9 · Tuesdays, 5:00 PM · Sign up by Fri, Jan 8",
       image: { url: expect.stringMatching(/^https:\/\/os\.test\/education\/o1\/preview\.png\?v=\w{16}$/) },
     });
     expect(h.find.mock.calls[0][0].where).toEqual({ id: "o1" });
@@ -98,7 +98,7 @@ describe("the picture", () => {
     const before = await draw({});
     const after = await draw({ title: "HTML <& you>" });
     expect(after.html).toContain("HTML &lt;&amp; you&gt;");
-    for (const text of ["Jan 12 to Feb 9 · Tuesdays, 5:00 PM", "Sign up by Fri, Jan 8", "Workshop", "2 sessions", "Room 101"]) {
+    for (const text of ["Jan 12 – Feb 9 · Tuesdays, 5:00 PM", "Sign up by Fri, Jan 8", "Workshop", "2 sessions", "Room 101"]) {
       expect(after.html).toContain(text);
     }
     expect(after.version).not.toBe(before.version);

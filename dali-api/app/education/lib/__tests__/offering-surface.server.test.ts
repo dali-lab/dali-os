@@ -142,7 +142,7 @@ describe("loadHub / hubAction", () => {
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
     await loadHub(args(), MEMBER_SURFACE);
     expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "member");
-    expect(m.recordRouteVisit).toHaveBeenCalledWith("u1", "/education/o1/hub", "Intro", expect.any(Request));
+    expect(m.recordRouteVisit).toHaveBeenCalledWith("u1", "/education/o1", "Intro", expect.any(Request));
     m.recordRouteVisit.mockClear();
     await loadHub(args(), PORTAL_SURFACE);
     expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "portal");
@@ -156,6 +156,12 @@ describe("loadHub / hubAction", () => {
     expect(m.getHubData).toHaveBeenLastCalledWith(expect.objectContaining({ isManager: false }));
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
     expect((await loadHub(args("http://x/hub?as=student"), PORTAL_SURFACE)).previewAsStudent).toBe(false);
+  });
+
+  it("treats a manager taking the course as a student", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: true });
+    await loadHub(args(), MEMBER_SURFACE);
+    expect(m.getHubData).toHaveBeenLastCalledWith(expect.objectContaining({ applicationId: "ap", isManager: false }));
   });
 
   it("404s when there is no hub", async () => {

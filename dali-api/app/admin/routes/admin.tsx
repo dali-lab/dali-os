@@ -1,5 +1,8 @@
+import { SectionHeading } from "~/components/SectionHeading";
+import { PageTitle } from "~/components/PageTitle";
+import { buttonClasses } from "~/components/ui/Button";
 import { Link, redirect, useLoaderData } from "react-router";
-import { AlertCircle, AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertCircle, AlertTriangle } from "lucide-react";
 import type { Route } from "./+types/admin";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -158,30 +161,30 @@ function HealthTile({
   secondary: string;
 }) {
   return (
-    <Link to={to} className="flex flex-col gap-1.5 bg-os-card p-5 transition-colors hover:bg-os-card-hover">
+    <Link to={to} className="flex flex-col gap-1.5 bg-card p-5 transition-colors hover:bg-os-card-hover">
       <span className="flex items-center gap-2 text-xs font-semibold text-os-muted">
         <StatusDot tone={tone} />
         {label}
       </span>
-      <span className="font-heading text-[28px] font-semibold leading-none tabular-nums text-foreground">
+      <span className="text-3xl font-semibold leading-none tabular-nums text-foreground">
         {primary}
       </span>
-      <span className="text-xs tabular-nums text-os-grey">{secondary}</span>
+      <span className="text-xs tabular-nums text-muted-foreground">{secondary}</span>
     </Link>
   );
 }
 
 export default function AdminOverview() {
   const { health, senders, recent, attention } = useLoaderData<typeof loader>();
-  const { panel, sectionTitle, actionBtn } = useOsChrome();
+  const { panel, sectionTitle } = useOsChrome();
 
   return (
     <div className="flex flex-col gap-10">
-      <h1 className="sr-only">Admin</h1>
+      <PageTitle hidden>Admin overview</PageTitle>
 
       <section
         aria-label="System health"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-os-card bg-os-container/60 sm:grid-cols-3 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-os-card bg-muted/60 sm:grid-cols-3 lg:grid-cols-5"
       >
         <HealthTile
           to="/members"
@@ -236,7 +239,7 @@ export default function AdminOverview() {
                 Nothing needs attention. No failed messages and no failing jobs.
               </p>
             ) : (
-              <ul className={cn(panel, "divide-y divide-os-container/70")}>
+              <ul className={cn(panel, "divide-y divide-border")}>
                 {attention.map((item) => {
                   const Icon = item.severity === "red" ? AlertCircle : AlertTriangle;
                   return (
@@ -247,14 +250,14 @@ export default function AdminOverview() {
                           item.severity === "red" ? "bg-destructive/15 text-destructive" : "bg-os-amber/15 text-os-amber",
                         )}
                       >
-                        <Icon className="h-[18px] w-[18px]" />
+                        <Icon className="size-icon-lg" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-foreground">{item.title}</p>
-                        <p className="mt-1 break-words text-sm text-os-grey">{item.detail}</p>
+                        <p className="mt-1 break-words text-sm text-muted-foreground">{item.detail}</p>
                         <p className="mt-2 text-xs text-os-muted">{item.where}</p>
                       </div>
-                      <Link to={item.to} className={cn(actionBtn(), "shrink-0")}>
+                      <Link to={item.to} className={cn(buttonClasses("secondary"), "shrink-0")}>
                         {item.action}
                       </Link>
                     </li>
@@ -265,23 +268,13 @@ export default function AdminOverview() {
           </section>
 
           <section aria-labelledby="senders-title" className="flex flex-col gap-3">
-            <div className="flex items-baseline justify-between">
-              <h2 id="senders-title" className={sectionTitle}>
-                Email senders
-              </h2>
-              <Link
-                to="/admin/messaging/senders"
-                className="inline-flex items-center gap-1 text-sm text-os-accent transition-colors hover:text-os-accent-hover"
-              >
-                Configure <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-            <ul className={cn(panel, "divide-y divide-os-container/70")}>
+            <SectionHeading id="senders-title" title="Email senders" link={{ label: "Configure", to: "/admin/messaging/senders" }} />
+            <ul className={cn(panel, "divide-y divide-border")}>
               {senders.map((s) => (
                 <li key={s.purpose} className="grid items-center gap-3 px-6 py-4 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
                   <span className="font-semibold text-foreground">{s.label}</span>
                   <UsageGauge value={s.today} max={s.connected ? s.cap : null} />
-                  <span className="text-sm tabular-nums text-os-grey">
+                  <span className="text-sm tabular-nums text-muted-foreground">
                     {!s.connected ? "Off" : s.cap ? `${s.today.toLocaleString()} / ${s.cap.toLocaleString()} today` : `${s.today.toLocaleString()} today`}
                   </span>
                 </li>
@@ -291,17 +284,7 @@ export default function AdminOverview() {
         </div>
 
         <section aria-labelledby="activity-title" className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between">
-            <h2 id="activity-title" className={sectionTitle}>
-              Recent activity
-            </h2>
-            <Link
-              to="/admin/insights/audit-log"
-              className="inline-flex items-center gap-1 text-sm text-os-accent transition-colors hover:text-os-accent-hover"
-            >
-              Audit log <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          <SectionHeading id="activity-title" title="Recent activity" link={{ label: "Audit log", to: "/admin/insights/audit-log" }} />
           {recent.length === 0 ? (
             <p className={cn(panel, "px-6 py-10 text-center text-sm text-os-muted")}>No recent activity.</p>
           ) : (
@@ -310,7 +293,7 @@ export default function AdminOverview() {
                 <li key={e.id} className="flex items-start gap-3 rounded-os-item px-3 py-3">
                   <AuditActorAvatar actor={e.actor} actorId={e.actorId} />
                   <div className="min-w-0 flex-1 text-sm leading-snug">
-                    <p className="text-os-grey">
+                    <p className="text-muted-foreground">
                       <AuditActorName actor={e.actor} actorId={e.actorId} />{" "}
                       <span className="font-mono text-xs">{e.action}</span>
                       {e.target && (

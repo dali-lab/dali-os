@@ -1,7 +1,11 @@
+import { relativeTime } from "~/lib/relative-time";
+import { quoted } from "~/lib/confirm-copy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useNavigate, useRevalidator } from "react-router";
-import { ChevronDown, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
+import { PANEL_FIELD, PanelFieldValue } from "~/components/PanelField";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { Avatar } from "~/components/ui/Avatar";
 import { BoardCardChip } from "~/components/board/BoardCard";
 import { cn } from "~/lib/cn";
@@ -11,7 +15,6 @@ import { Combobox, MultiSelect, Select } from "~/components/ui/floating";
 import { boardBasePath } from "~/lib/task-href";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
-import { DependencyLinks } from "~/projects/components/DependencyLinks";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import { type TaskStatus } from "~/projects/lib/task-board";
 import { useToast } from "~/components/ui/toast";
@@ -23,9 +26,11 @@ import { NO_OFFERING, offeringPickerOptions } from "../offerings";
 import { flattenSprints, formatRange, sprintPickerOptions, sprintTitle } from "../sprints";
 import { blockedByOptions } from "../dependencies";
 import { carryLabel } from "../board/model";
-import { ParentChipLabel, StatusChipLabel, TASK_STATUS_OPTIONS } from "../PropertyChip";
+import { ArchivedTag } from "../ArchivedTag";
+import { TaskStatusPill, TASK_STATUS_OPTIONS } from "../PropertyChip";
 import { sendJson, useDraft, useSave } from "./autosave";
-import { AddFieldRow, ChecklistField, CommentThread, PANEL_VALUE, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
+import { AddFieldRow, ChecklistField, checklistCount, CommentThread, PanelEyebrow, PanelRow, PanelSection, PanelTrigger, TextAreaField, TitleField } from "./fields";
+import { DependencyRows, type DependencyItem } from "./DependencyRows";
 import { parentArchived, parentIds, parentOptions, parentValue } from "./parent";
 import { StartsPicker } from "./StartsPicker";
 import type { TaskPanelProps } from "./props";
@@ -41,6 +46,8 @@ export function TaskPanel({ id, onClose }: TaskPanelProps) {
 
 function MissingTask({ id }: { id: string }) {
   const navigate = useNavigate();
+  const { projectId } = useProgress();
+  const { revalidate } = useRevalidator();
   const [state, setState] = useState<"loading" | "missing">("loading");
   useEffect(() => {
     let alive = true;
@@ -49,6 +56,12 @@ function MissingTask({ id }: { id: string }) {
         const res = await fetch(`/api/tasks/${id}`, { credentials: "include" });
         const j = (await res.json().catch(() => ({}))) as { projectId?: string; projectKind?: string };
         if (!alive) return;
+        if (res.ok && j.projectId === projectId) {
+          // Opening a task just after adding it cancels the reload that would have listed it.
+          await revalidate();
+          if (alive) setState("missing");
+          return;
+        }
         if (res.ok && j.projectId) {
           const base = boardBasePath(j.projectId, j.projectKind);
           const standard = j.projectKind !== "CoreBoard" && j.projectKind !== "EducationBoard";
@@ -63,7 +76,7 @@ function MissingTask({ id }: { id: string }) {
     return () => {
       alive = false;
     };
-  }, [id, navigate]);
+  }, [id, navigate, projectId, revalidate]);
   return (
     <p className="text-sm text-muted-foreground">
       {state === "loading" ? "Opening the task's board." : "This task is not on this board."}
@@ -117,8 +130,19 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
       }),
     [tasks, options.stories, id, task.storyId, task.epicId, blockedBy],
   );
-  const blocks = tasks.filter((t) => t.dependsOn.includes(id));
-  const blockedByLinks = tasks.filter((t) => task.dependsOn.includes(t.id));
+  const toItem = (t: (typeof tasks)[number]): DependencyItem => ({ id: t.id, label: t.title, status: t.status });
+  const blockers = tasks.filter((t) => blockedBy.includes(t.id));
+  const offerings = offeringPickerOptions(options.offerings, task.offeringId);
+
+  const remove = async () => {
+    const ok = await dialog.confirm({
+      title: `Delete ${quoted(task.title, "this task")}?`,
+      description: "The task and its comments are removed. This cannot be undone.",
+      confirmLabel: "Delete",
+      tone: "destructive",
+    });
+    if (ok && (await save(`/api/tasks/${id}`, "DELETE"))) onClose();
+  };
 
   const carry = carryLabel(task, task.sprintStartsOn, sprints);
   const selectedSprint = sprints.find((s) => String(s.startsOn) === sprint) ?? null;
@@ -140,7 +164,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="task">
       <div className="flex flex-col gap-1.5">
-        <PanelEyebrow tone="task">Task</PanelEyebrow>
+        <PanelEyebrow>Task</PanelEyebrow>
         <TitleField value={task.title} disabled={!canEdit} onCommit={(title) => void patch({ title })} />
       </div>
 
@@ -151,12 +175,15 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             value={status}
             options={TASK_STATUS_OPTIONS}
             disabled={!canEdit}
-            buttonClassName={cn(PANEL_VALUE, "mx-0 bg-os-card hover:bg-os-well")}
+            buttonClassName={cn(PANEL_FIELD, "py-0.5")} bare
             trigger={
-              <>
-                <StatusChipLabel status={status} />
-                {canEdit && <ChevronDown className="h-3 w-3 text-os-grey" aria-hidden />}
-              </>
+              canEdit ? (
+                <PanelFieldValue add="Set status" arrow="always">
+                  <TaskStatusPill status={status} />
+                </PanelFieldValue>
+              ) : (
+                <TaskStatusPill status={status} />
+              )
             }
             onChange={(next) => {
               setStatus(next);
@@ -166,6 +193,39 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             }}
           />
         </PanelRow>
+        <PanelRow label="Assignees">
+          <div className="min-w-0 flex-1">
+            <MultiSelect
+              ariaLabel="Assignees"
+              values={assignees}
+              options={memberOptions}
+              disabled={!canEdit}
+              chips={false}
+              buttonClassName={PANEL_FIELD}
+              bare
+              renderTrigger={() => (
+                <PanelTrigger editable={canEdit} add="Add assignee">
+                  {chosen.length > 0 && (
+                    <>
+                      <span className="inline-flex shrink-0 -space-x-1">
+                        {chosen.slice(0, 3).map((m) => (
+                          <Avatar key={m.value} name={m.label} photoUrl={memberPhotos.get(m.value) ?? null} size="xs" />
+                        ))}
+                      </span>
+                      <span className="truncate">
+                        {chosen.length === 1 ? chosen[0]!.label : `${chosen[0]!.label} and ${chosen.length - 1} more`}
+                      </span>
+                    </>
+                  )}
+                </PanelTrigger>
+              )}
+              onChange={(next) => {
+                setAssignees(next);
+                void patch({ assigneeIds: next });
+              }}
+            />
+          </div>
+        </PanelRow>
         {hasSprints && sprints.length > 0 && (
           <PanelRow label="Sprint">
             <Select
@@ -173,18 +233,18 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               value={sprint}
               options={sprintOptions}
               disabled={!canEdit}
-              buttonClassName={PANEL_VALUE}
+              buttonClassName={PANEL_FIELD} bare
               trigger={
-                selectedSprint ? (
-                  <span className="truncate">
-                    {sprintTitle(selectedSprint)}{" "}
-                    <span className="font-normal text-muted-foreground">
-                      {formatRange(selectedSprint.startsOn, selectedSprint.endsOn)}
+                <PanelTrigger editable={canEdit} add="Set sprint">
+                  {selectedSprint && (
+                    <span className="truncate">
+                      {sprintTitle(selectedSprint)}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        {formatRange(selectedSprint.startsOn, selectedSprint.endsOn)}
+                      </span>
                     </span>
-                  </span>
-                ) : (
-                  <span className="font-normal text-muted-foreground">No sprint</span>
-                )
+                  )}
+                </PanelTrigger>
               }
               onChange={(next) => {
                 setSprint(next);
@@ -192,94 +252,26 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               }}
             />
             {carry && (
-              <span className="shrink-0 text-[11px] font-bold">
-                <BoardCardChip tone={carry.heavy ? "bad" : "warn"} title="Moved from an earlier sprint">
+              <span className="shrink-0 text-xs font-bold">
+                <BoardCardChip dot={carry.heavy ? "stopped" : "waiting"} title="Moved from an earlier sprint">
                   {carry.label}
                 </BoardCardChip>
               </span>
             )}
           </PanelRow>
         )}
-        <PanelRow label="Deadline">
-          <DeadlinePicker
-            value={task.dueAt}
-            context={deadlineContext}
-            disabled={!canEdit}
-            buttonClassName={cn(PANEL_VALUE, "border-0 bg-transparent")}
-            onChange={(next) => void patch({ dueAt: next.dueAt, dueAtDefault: next.dueAtDefault })}
-          />
-        </PanelRow>
-        <PanelRow label="Assignees">
-          <div className="min-w-0 flex-1">
-          <MultiSelect
-            ariaLabel="Assignees"
-            values={assignees}
-            options={memberOptions}
-            disabled={!canEdit}
-            chips={false}
-            placeholder="Unassigned"
-            buttonClassName={PANEL_VALUE}
-            renderTrigger={() =>
-              chosen.length === 0 ? (
-                <span className="font-normal text-muted-foreground">Unassigned</span>
-              ) : (
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="inline-flex shrink-0 -space-x-1">
-                    {chosen.slice(0, 3).map((m) => (
-                      <Avatar key={m.value} name={m.label} photoUrl={memberPhotos.get(m.value) ?? null} size="xs" />
-                    ))}
-                  </span>
-                  <span className="truncate">{chosen.length === 1 ? chosen[0]!.label : `${chosen[0]!.label} and ${chosen.length - 1} more`}</span>
-                </span>
-              )
-            }
-            onChange={(next) => {
-              setAssignees(next);
-              void patch({ assigneeIds: next });
-            }}
-          />
-          </div>
-        </PanelRow>
         {hasOffering && (
           <PanelRow label="Offering">
             <Select
               ariaLabel="Offering"
               value={offering}
-              options={offeringPickerOptions(options.offerings, task.offeringId)}
+              options={offerings}
               disabled={!canEdit}
-              buttonClassName={PANEL_VALUE}
+              buttonClassName={PANEL_FIELD} bare
+              trigger={<PanelTrigger editable={canEdit} add="Set offering">{offering !== NO_OFFERING && offerings.find((o) => o.value === offering)?.label}</PanelTrigger>}
               onChange={(next) => {
                 setOffering(next);
                 void patch({ offeringId: next === NO_OFFERING ? null : next });
-              }}
-            />
-          </PanelRow>
-        )}
-        {hasParent && (
-          <PanelRow label="Part of">
-            <Select
-              ariaLabel="Part of"
-              searchable
-              searchPlaceholder="Search epics and stories"
-              value={parent}
-              options={parentOptions(options)}
-              disabled={!canEdit}
-              buttonClassName={PANEL_VALUE}
-              trigger={
-                storyTitle || parentEpic ? (
-                  <ParentChipLabel
-                    story={storyTitle}
-                    epic={parentEpic}
-                    archived={parentArchived({ storyId: task.storyId ?? "", epicId: task.epicId ?? "" }, options)}
-                  />
-                ) : (
-                  <span className="font-normal text-muted-foreground">None</span>
-                )
-              }
-              onChange={(next) => {
-                setParent(next);
-                const ids = parentIds(next, options.stories);
-                void patch({ storyId: ids.storyId || null, epicId: ids.epicId || null });
               }}
             />
           </PanelRow>
@@ -289,44 +281,61 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             <StartsPicker
               value={task.startsAt}
               context={deadlineContext}
-              blockers={blockedByLinks}
+              blockers={blockers}
               disabled={!canEdit}
               onChange={(startsAt) => void patch({ startsAt })}
             />
           </PanelRow>
         )}
-        <PanelRow label="Blocked by">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <MultiSelect
-              ariaLabel="Blocked by"
-              values={blockedBy}
-              options={blockOptions}
-              disabled={!canEdit}
-              placeholder="None"
-              chips={false}
-              buttonClassName={PANEL_VALUE}
-              onChange={(next) => {
-                setBlockedBy(next);
-                void patch({ dependsOn: next });
-              }}
-            />
-            {blockedByLinks.length > 0 && (
-<DependencyLinks
-              items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, status: t.status }))}
-              onSelect={openTask}
-             
-            />
-            )}
-          </div>
+        <PanelRow label="Deadline">
+          <DeadlinePicker
+            value={task.dueAt}
+            context={deadlineContext}
+            disabled={!canEdit}
+            inPanel
+            onChange={(next) => void patch({ dueAt: next.dueAt, dueAtDefault: next.dueAtDefault })}
+          />
         </PanelRow>
-        {blocks.length > 0 && (
-          <PanelRow label="Blocks">
-            <DependencyLinks
-              items={blocks.map((t) => ({ id: t.id, label: t.title, status: t.status }))}
-              onSelect={openTask}
+        {hasParent && (
+          <PanelRow label="Part of">
+            <Select
+              ariaLabel="Part of"
+              searchable
+              searchPlaceholder="Search epics and stories"
+              value={parent}
+              options={parentOptions(options)}
+              disabled={!canEdit}
+              buttonClassName={PANEL_FIELD} bare
+              trigger={
+                <PanelTrigger editable={canEdit} add="Add to an epic">
+                  {(storyTitle ?? parentEpic) && (
+                    <>
+                      <span className="truncate">{storyTitle ?? parentEpic}</span>
+                      {parentArchived({ storyId: task.storyId ?? "", epicId: task.epicId ?? "" }, options) && <ArchivedTag />}
+                    </>
+                  )}
+                </PanelTrigger>
+              }
+              onChange={(next) => {
+                setParent(next);
+                const ids = parentIds(next, options.stories);
+                void patch({ storyId: ids.storyId || null, epicId: ids.epicId || null });
+              }}
             />
           </PanelRow>
         )}
+        <DependencyRows
+          options={blockOptions}
+          dependsOn={blockedBy}
+          blockedBy={blockers.map(toItem)}
+          blocks={tasks.filter((t) => t.dependsOn.includes(id)).map(toItem)}
+          disabled={!canEdit}
+          onChange={(next) => {
+            setBlockedBy(next);
+            void patch({ dependsOn: next });
+          }}
+          onOpen={openTask}
+        />
         {visible("domain") && (
           <PanelRow label="Domain">
             <Select
@@ -334,7 +343,8 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               value={domain}
               options={[{ value: "", label: "No domain" }, ...options.domains.map((d) => ({ value: d.id, label: d.name }))]}
               disabled={!canEdit}
-              buttonClassName={PANEL_VALUE}
+              buttonClassName={PANEL_FIELD} bare
+              trigger={<PanelTrigger editable={canEdit} add="Set domain">{options.domains.find((d) => d.id === domain)?.name ?? (domain ? task.domain?.name : null)}</PanelTrigger>}
               onChange={(next) => {
                 setDomain(next);
                 void patch({ domainId: next || null });
@@ -356,7 +366,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
 
       <AddFieldRow fields={addable} onAdd={(key) => setAdded((cur) => [...cur, key])} />
 
-      <div className="flex flex-col gap-3 rounded-[10px] bg-os-card px-4 py-3.5">
+      <PanelSection title="Description">
         <TextAreaField
           key={task.id}
           images
@@ -364,46 +374,35 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           value={task.description ?? ""}
           disabled={!canEdit}
           markdown
-          rows={2}
-          placeholder="Add a description"
-          className="w-full resize-none bg-transparent text-[15px] leading-[22px] text-foreground outline-none placeholder:text-muted-foreground"
+          placeholder={canEdit ? "Add a description" : "No description."}
           onCommit={(next) => void patch({ description: next.trim() ? next : null })}
         />
+      </PanelSection>
+
+      <PanelSection title="Checklist" count={checklistCount(task.checklist ?? [])}>
         <ChecklistField
-          title="Checklist"
           items={task.checklist ?? []}
           disabled={!canEdit}
           onChange={(next) => void patch({ checklist: next.length > 0 ? next : null })}
         />
-      </div>
+      </PanelSection>
 
-      <PanelSection title="Activity">
-        <p className="text-xs text-muted-foreground">
-          Created by {task.createdBy.name} on {new Date(task.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}.
-          {task.carryCount > 0 ? ` Carried over ${task.carryCount} ${task.carryCount === 1 ? "time" : "times"}.` : ""}
-        </p>
-        <CommentThread url={`/api/tasks/${id}/comments`} canPost={canEdit} />
+      <PanelSection title="Activity" ruled>
+        <CommentThread
+          url={`/api/tasks/${id}/comments`}
+          canPost={canEdit}
+          lead={`Created by ${task.createdBy.name} ${relativeTime(task.createdAt)}.${
+            task.carryCount > 0 ? ` Carried over ${task.carryCount} ${task.carryCount === 1 ? "time" : "times"}.` : ""
+          }`}
+        />
       </PanelSection>
 
       {canEdit && (
-        <div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={async () => {
-              const ok = await dialog.confirm({
-                title: "Delete this task?",
-                description: "The task and its comments are removed. This cannot be undone.",
-                confirmLabel: "Delete task",
-                tone: "destructive",
-              });
-              if (ok && (await save(`/api/tasks/${id}`, "DELETE"))) onClose();
-            }}
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden />
-            Delete task
-          </Button>
-        </div>
+        <PageBarMenuItems
+          items={[
+            { group: "end", key: "delete", label: "Delete task", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void remove() },
+          ]}
+        />
       )}
       <ViewStamp taskId={id} />
     </div>
@@ -444,7 +443,7 @@ function GithubField({
           <span>Issue #{task.githubIssueNumber}</span>
         )}
         {canEdit && (
-          <Button variant="ghost" size="xs" onClick={() => void save(`/api/tasks/${taskId}/github`, "DELETE")}>
+          <Button variant="ghost" size="sm" onClick={() => void save(`/api/tasks/${taskId}/github`, "DELETE")}>
             Unlink
           </Button>
         )}
@@ -455,7 +454,7 @@ function GithubField({
   return (
     <div className="flex items-center gap-2">
       <Select ariaLabel="Repository" value={repo} options={repos.map((r) => ({ value: r, label: r }))} onChange={setRepo} />
-      <Button variant="secondary" size="sm" onClick={() => void save(`/api/tasks/${taskId}/github`, "POST", { repo })}>
+      <Button variant="secondary" onClick={() => void save(`/api/tasks/${taskId}/github`, "POST", { repo })}>
         Create issue
       </Button>
     </div>
@@ -508,7 +507,7 @@ function FilesField({
               {f.title}
             </Link>
             {canEdit && (
-              <Button variant="ghost" size="xs" onClick={() => void save(`/api/tasks/${taskId}/files`, "DELETE", { fileId: f.id })}>
+              <Button variant="ghost" size="sm" onClick={() => void save(`/api/tasks/${taskId}/files`, "DELETE", { fileId: f.id })}>
                 Unlink
               </Button>
             )}

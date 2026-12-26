@@ -29,15 +29,15 @@ export function DocsOutline({ items }: { items: OutlineItem[] }) {
   if (items.length === 0) return null;
   return (
     <nav aria-label="On this page" className="hidden w-44 shrink-0 flex-col gap-2 self-start pt-2 xl:flex">
-      <div className="pb-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">On this page</div>
+      <div className="pb-0.5 text-xs font-semibold text-os-muted">On this page</div>
       {items.map((item) => (
         <a
           key={item.id}
           href={`#${item.id}`}
           aria-current={item.id === active ? "location" : undefined}
           className={cn(
-            "text-[13px] leading-4",
-            item.id === active ? "font-semibold text-os-accent" : "text-os-grey hover:text-os-fg",
+            "text-sm leading-4",
+            item.id === active ? "font-semibold text-os-accent-ink" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {item.text}

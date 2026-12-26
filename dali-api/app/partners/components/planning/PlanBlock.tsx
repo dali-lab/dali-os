@@ -70,7 +70,7 @@ export function PlanBlock({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-os-card bg-os-container/40 p-3">
+    <div className="flex flex-col gap-3 rounded-os-card bg-os-well p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-semibold text-foreground">{title}</div>
         <span className="text-xs text-muted-foreground">
@@ -122,19 +122,18 @@ export function PlanBlock({
           {error && <p className="mr-auto text-xs text-destructive">{error}</p>}
           {dirty && spotsFields && (
             <>
-              <Button variant="ghost" size="sm" disabled={savingSpots} onClick={() => setDraft(spots)}>
+              <Button variant="ghost" disabled={savingSpots} onClick={() => setDraft(spots)}>
                 Cancel
               </Button>
               <Button
-                size="sm"
-                disabled={savingSpots}
+                pending={savingSpots}
                 onClick={() =>
                   post(spotsFetcher, spotsFields, {
                     roles: JSON.stringify(draft.map((r) => ({ domainId: r.domainId, slots: r.slots }))),
                   })
                 }
               >
-                {savingSpots ? "Saving" : (saveSpotsLabel ?? `Save ${label} spots`)}
+                {(saveSpotsLabel ?? `Save ${label} spots`)}
               </Button>
             </>
           )}

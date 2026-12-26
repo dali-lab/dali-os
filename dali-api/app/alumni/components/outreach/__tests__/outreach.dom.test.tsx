@@ -250,7 +250,7 @@ describe("OutreachCard", () => {
 });
 
 describe("status menus", () => {
-  const TOKENS = { Backlog: "backlog", Todo: "todo", InProgress: "progress", InReview: "review", Done: "done", Cancelled: "cancelled" };
+  const TOKENS = { Backlog: "unset", Todo: "queued", InProgress: "active", InReview: "waiting", Done: "done", Cancelled: "stopped" };
   const policy = boardPolicy("AlumniOutreach");
   const expected = Object.fromEntries(
     TASK_STATUSES.filter((s) => !policy.rejectedStatuses.includes(s)).map((s) => [policy.statusLabels[s], TOKENS[s]]),
@@ -270,14 +270,14 @@ describe("status menus", () => {
     await mount(<ProgressProvider value={shell}><AlumPanel id="t1" onClose={() => undefined} /></ProgressProvider>);
     await flush();
     const trigger = document.querySelector('button[aria-label="Status"]');
-    expect(dotOf(trigger)).toBe("todo");
+    expect(dotOf(trigger)).toBe("queued");
     await open(trigger);
     expect(menuDots()).toEqual(expected);
   });
 
   it("shows status colors in the card's status menu", async () => {
     await mount(<OutreachStatusChip status="Todo" editable onChange={() => undefined} />);
-    expect(dotOf(document.querySelector('button[aria-label^="Status:"]'))).toBe("todo");
+    expect(dotOf(document.querySelector('button[aria-label^="Status:"]'))).toBe("queued");
     await open(document.querySelector('button[aria-label^="Status:"]'));
     expect(menuDots()).toEqual(expected);
   });
@@ -286,7 +286,7 @@ describe("status menus", () => {
     await mount(<ProgressProvider value={shell}><AlumPanel id="t1" onClose={() => undefined} /></ProgressProvider>);
     await flush();
     const rows = [...document.querySelectorAll("li")].filter((li) => /Career panel|Old dinner/.test(li.textContent ?? ""));
-    expect(rows.map(dotOf)).toEqual(["done", "review"]);
+    expect(rows.map(dotOf)).toEqual(["done", "waiting"]);
     expect(rows[1]!.textContent).toContain("· archived");
   });
 

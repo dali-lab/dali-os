@@ -1,21 +1,12 @@
-// The Partner CRM board — built the way TaskBoard is built
-// (app/projects/components/TaskBoard.tsx): same KanbanBoard, same filter
-// Popover kit, same optimistic-move hook, same column collapse/menu
-// conventions. specs/partner-crm.md §4.
-
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useCallback, useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { ChevronsLeft, ChevronsRight, MoreHorizontal } from "lucide-react";
-import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { Tooltip } from "~/components/ui/floating";
+import { IconButton } from "~/components/ui/IconButton";
 import { Confetti } from "~/components/Confetti";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
-import {
-  BOARD_TITLE_CLASS,
-  boardTitleStyle,
-  osStatusAccent,
-  type StatusAccent,
-} from "~/components/board/status-accent";
 import { cn } from "~/lib/cn";
 import { isList, listCodec, usePersistedState } from "~/hooks/usePersistedState";
 import { useOptimisticBoardMove } from "~/components/board/useOptimisticBoardMove";
@@ -33,27 +24,13 @@ import {
   type PartnerCardSort,
   type PartnerFilters,
 } from "../lib/partner-board";
+import { STAGE_TONE } from "../lib/partner-home";
 import { PartnerCard } from "./PartnerCard";
 
 const META_TEXT = "text-xs";
 
 const COLLAPSED_KEY = "partnerboard:collapsedCols";
 const stageListCodec = listCodec<PartnerStage>((v): v is PartnerStage => PARTNER_STAGES.includes(v as PartnerStage));
-
-// The os shell's accent reads the same status-token families TaskBoard draws
-// its columns from, so the two boards share a palette. Backlog~backlog,
-// New~todo (not yet worked), Interview~progress, Deciding~review,
-// Accepted~done, Rejected~cancelled.
-const STAGE_ACCENT: Record<PartnerStage, StatusAccent> = {
-  Backlog: osStatusAccent("backlog"),
-  New: osStatusAccent("todo"),
-  Interview: osStatusAccent("progress"),
-  Deciding: osStatusAccent("review"),
-  Accepted: osStatusAccent("done"),
-  Rejected: osStatusAccent("cancelled"),
-};
-
-export const stageAccent = (stage: PartnerStage): StatusAccent => STAGE_ACCENT[stage];
 
 export function PartnerBoard({
   cards: initialCards,
@@ -62,6 +39,7 @@ export function PartnerBoard({
   currentTermStartIso,
   query,
   filters,
+  onClearFilters,
   sort,
   onOpen,
 }: {
@@ -71,6 +49,7 @@ export function PartnerBoard({
   currentTermStartIso: string | null;
   query: string;
   filters: PartnerFilters;
+  onClearFilters: () => void;
   sort: PartnerCardSort;
   onOpen: (id: string) => void;
 }) {
@@ -158,45 +137,41 @@ export function PartnerBoard({
   }
 
   const columns: KanbanColumn<PartnerCardModel>[] = PARTNER_STAGES.map((stage) => {
-    const accent = stageAccent(stage);
     const label = PARTNER_STAGE_LABELS[stage];
     const stageCards = board[stage] ?? [];
     const collapsed = collapsedCols.includes(stage);
-    const roundedTop = "rounded-t-os-item";
-    const shell = "flex-shrink-0 border border-transparent rounded-os-item bg-os-card flex flex-col";
 
     if (collapsed) {
       return {
         id: stage,
-        title: null,
-        className: cn(shell, "w-11"),
-        headerClassName: cn("flex items-center justify-center px-1 py-2", roundedTop),
-        headerStyle: { background: accent.fill, color: accent.ink },
+        collapsed: true,
+        meaning: STAGE_TONE[stage],
+        tint: "status",
+        className: "w-full md:w-11",
         headerExtra: (
           <Tooltip content={`Expand ${label}`}>
             <button
               type="button"
               onClick={() => toggleCollapsed(stage)}
-              className="rounded p-0.5 text-current hover:bg-current/10"
+              className="rounded-md p-0.5 text-muted-foreground hover:bg-muted"
               aria-label={`Expand ${label} column`}
             >
-              <ChevronsRight className="h-4 w-4" aria-hidden />
+              <ChevronsRight className="size-icon" aria-hidden />
             </button>
           </Tooltip>
         ),
         cards: [],
-        listClassName: "flex flex-1 flex-col items-center gap-2 py-3",
+        listClassName: "flex flex-1 flex-row items-center gap-2 p-2 md:flex-col md:px-0 md:py-3",
         renderEmpty: () => (
           <Tooltip content={`Expand ${label}`}>
             <button
               type="button"
               onClick={() => toggleCollapsed(stage)}
-              className="flex flex-1 flex-col items-center gap-2 text-muted-foreground hover:text-foreground"
+              className="flex flex-1 items-center gap-2 text-muted-foreground hover:text-foreground md:flex-col"
             >
               <span className={cn(META_TEXT, "font-medium")}>{stageCards.length}</span>
               <span
-                className="whitespace-nowrap text-sm"
-                style={{ writingMode: "vertical-rl" }}
+                className="whitespace-nowrap text-sm md:[writing-mode:vertical-rl]"
               >
                 {label}
               </span>
@@ -208,46 +183,16 @@ export function PartnerBoard({
 
     return {
       id: stage,
-      title: (
-        <span className={cn("text-sm font-medium", BOARD_TITLE_CLASS)} style={boardTitleStyle(accent)}>
-          {label}
-        </span>
-      ),
-      className: cn(shell, "w-full md:flex-1 md:min-w-[15rem]"),
-      headerClassName: cn("flex items-center justify-between gap-2 px-3 py-2", roundedTop),
-      headerStyle: { background: accent.fill, color: accent.ink },
+      title: label,
+      meaning: STAGE_TONE[stage],
+      tint: "status",
+      className: "w-full md:flex-1 md:min-w-[15rem]",
       headerExtra: (
-        <div className="flex shrink-0 items-center gap-1 text-current">
-          <span
-            className={cn(
-              "rounded-full border border-current/30 px-2 py-0.5 font-medium tabular-nums",
-              META_TEXT,
-            )}
-            style={{ color: accent.ink }}
-          >
-            {stageCards.length}
-          </span>
-          <Menu
-            align="right"
-            ariaLabel={`${label} column actions`}
-            trigger={
-              <button
-                type="button"
-                className="rounded p-0.5 text-current hover:bg-current/10"
-                aria-label={`${label} column actions`}
-              >
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
-              </button>
-            }
-          >
-            <MenuItem
-              icon={<ChevronsLeft className="h-4 w-4" aria-hidden />}
-              onSelect={() => toggleCollapsed(stage)}
-            >
-              Collapse column
-            </MenuItem>
-          </Menu>
-        </div>
+          <IconButton
+            label={`Collapse ${label}`}
+            icon={ChevronsLeft}
+            onClick={() => toggleCollapsed(stage)}
+          />
       ),
       cards: stageCards,
       // Below md the columns stack and cap themselves; from md up the
@@ -261,12 +206,6 @@ export function PartnerBoard({
     <div className={"flex flex-col gap-4 md:min-h-0 md:flex-1"}>
       <Confetti trigger={celebrate} onFire={() => setCelebrate(false)} />
 
-      {query.trim() && filteredCards.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No applications match &ldquo;{query.trim()}&rdquo;.
-        </p>
-      )}
-
       <KanbanBoard<PartnerCardModel>
         id="partner-board"
         fillHeight
@@ -278,18 +217,22 @@ export function PartnerBoard({
         dropPlaceholder={manualSort}
         onDragEnd={handleDragEnd}
         error={error}
+        emptyLabel="No applications here"
+        noResults={
+          cards.length > 0 && filteredCards.length === 0 && <NoResults title="No applications match" onClear={onClearFilters} />
+        }
         renderOverlay={(activeId) => {
           const c = activeId ? cards.find((x) => x.id === activeId) : null;
           return c ? (
             <div className="w-64 rotate-1 shadow-xl">
-              <PartnerCard card={c} accentEdge={stageAccent(c.stage).edge} staleDays={staleDays} isDragging={false} onOpen={() => {}} />
+              <PartnerCard card={c} staleDays={staleDays} isDragging={false} onOpen={() => {}} />
             </div>
           ) : null;
         }}
         renderCard={(c, { isDragging, dragHandleProps }) => (
           <PartnerCard
             card={c}
-            accentEdge={stageAccent(c.stage).edge}
+           
             staleDays={staleDays}
             dragHandleProps={dragHandleProps}
             isDragging={isDragging}

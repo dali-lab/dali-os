@@ -1,3 +1,5 @@
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.partners.reports";
@@ -5,14 +7,12 @@ import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, isCore } from "~/lib/roles";
 import { Popover } from "~/components/ui/floating";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { ALL_TERMS } from "~/lib/terms.shared";
 import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { formatUsd } from "~/lib/money";
-import { PageRowControls } from "~/components/os-page";
-import { CalendarRange } from "lucide-react";
 import {
   resolveReportsTerm,
   loadFunnelSection,
@@ -33,7 +33,7 @@ import {
 } from "../lib/partner-reports";
 import { PARTNER_STAGE_LABELS, PARTNER_REJECT_REASON_LABELS } from "../lib/partner-application";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/reports"), areaSubnav: true };
 
 export const meta: Route.MetaFunction = () => [{ title: "Partner reports · DALI OS" }];
 
@@ -86,7 +86,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 const ROW_BASE =
   "grid w-full grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm";
 const ROW_CLICKABLE =
-  "transition-colors hover:bg-os-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
+  "transition-colors hover:bg-os-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function Panel({
   title,
@@ -186,7 +186,7 @@ function ApplicationList({
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="rounded-md px-2 py-1.5 text-left text-sm text-os-accent hover:bg-os-hover"
+          className="rounded-md px-2 py-1.5 text-left text-sm text-os-accent-ink hover:bg-os-hover"
         >
           Show all {rows.length}
         </button>
@@ -254,17 +254,7 @@ export default function PartnerReports() {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="sr-only">Reports</h2>
-      <PageRowControls
-        controls={[
-          {
-            kind: "custom",
-            key: "term",
-            label: "Term",
-            icon: CalendarRange,
-            render: () => <TermFilter terms={terms} selected={selectedTermId ?? ALL_TERMS} />,
-          },
-        ]}
-      />
+      <FilterBar lead={<TermPicker terms={terms} selected={selectedTermId ?? ALL_TERMS} />} columns={[]} count={filterCountText(funnel.total, funnel.total, ["application", "applications"])} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Funnel" caption="Percent is the share of the stage before.">
@@ -302,7 +292,7 @@ export default function PartnerReports() {
                     value={String(row.count)}
                     percent={barPercent(row.count, sourceMax)}
                     hint={
-                      <span className="text-xs text-os-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                      <span className="text-xs text-os-accent-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                         Open →
                       </span>
                     }
@@ -314,7 +304,7 @@ export default function PartnerReports() {
         </Panel>
 
         <Panel title="Time to decision">
-          <div className="flex flex-col divide-y divide-os-container/70">
+          <div className="flex flex-col divide-y divide-border">
             {[
               {
                 label: "Applied to accepted",

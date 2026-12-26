@@ -27,7 +27,7 @@ describe("hiring empty states", () => {
     expect(none).toContain('data-empty-state-art="week-slot"');
     expect(none).toContain("No interviews scheduled yet");
     const filtered = renderToStaticMarkup(<NoInterviewsState filtered />);
-    expect(filtered).toContain('data-empty-state-art="search"');
-    expect(filtered).toContain("No interviews match these filters");
+    expect(filtered).toContain("data-no-results");
+    expect(filtered).toContain("No interviews match");
   });
 });

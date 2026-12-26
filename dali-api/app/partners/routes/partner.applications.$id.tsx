@@ -1,8 +1,12 @@
+import { LISTS } from "~/lib/page-trails";
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
+import { STAGE_TONE } from "../lib/partner-home";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { Form, Link, useLoaderData, useNavigation, useRevalidator } from "react-router";
-import { FileSignature, Download, Maximize2, ShieldCheck, ScrollText, Home } from "lucide-react";
+import { FileSignature, Download, Maximize2, ShieldCheck } from "lucide-react";
 import { RequestMeetingModal } from "~/partners/components/RequestMeetingModal";
 import { PartnerMeetingsSection } from "~/partners/components/PartnerMeetingsSection";
 import { PartnerPeopleCard } from "~/partners/components/PartnerPeopleCard";
@@ -13,7 +17,7 @@ import type { Route } from "./+types/partner.applications.$id";
 import { prisma } from "~/lib/db.server";
 import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { fullName, termCodeLabel } from "~/lib/display";
+import { fullName, termCodeLabel, formatDateShort } from "~/lib/display";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import {
   listPartnerApplicationMeetings,
@@ -32,12 +36,14 @@ import { sowStatus } from "~/partners/lib/partner-sow";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import { formAnswerRows, type FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
-import { Button } from "~/components/ui/Button";
+import { buttonClasses } from "~/components/ui/Button";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { useFormDirty } from "~/hooks/useFormDirty";
 import { Pill } from "~/components/ui/Pill";
-import { Tooltip } from "~/components/ui/floating";
 import { PresenceBar } from "~/components/collab/PresenceBar";
-import { NOT_APPLICANT_ERROR, PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_STAGE_PILL, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
+import { NOT_APPLICANT_ERROR, PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconLink } from "~/components/ui/IconButton";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const t = (data as { application?: { title: string } } | undefined)?.application?.title;
@@ -48,11 +54,10 @@ export const handle = {
   breadcrumbTrail: (data: unknown) => {
     const app = (data as { application?: { iconEmoji: string | null; title: string } } | undefined)?.application;
     return [
-      { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
+      LISTS.partnerHome,
       {
         label: app?.title ?? "Application",
         emoji: app?.iconEmoji ?? null,
-        icon: <ScrollText className="h-3.5 w-3.5" />,
       },
     ];
   },
@@ -154,24 +159,19 @@ function StageTimeline({ stage, resultingProjectId }: { stage: PartnerStage; res
   const activeIndex = partnerTrackIndex({ stage, resultingProjectId });
   const declinedHere = stage === "Rejected" && activeIndex === DECISION_NODE_INDEX;
   return (
-    <ol className="flex items-center gap-2 text-xs">
+    <ol className="flex flex-wrap items-center gap-2 text-xs">
       {PARTNER_TRACK_NODES.map((label, i) => {
         const atDecision = i === DECISION_NODE_INDEX && i === activeIndex;
         const displayLabel = atDecision ? PARTNER_STAGE_LABELS[stage] : label;
         return (
           <li key={label} className="flex items-center gap-2">
-            {i > 0 && <span className="h-px w-6 bg-border" />}
-            <span
-              className={`rounded-full px-2.5 py-1 ${
-                declinedHere && atDecision
-                  ? PARTNER_STAGE_PILL.Rejected
-                  : i <= activeIndex
-                    ? PARTNER_STAGE_PILL.Accepted
-                    : "bg-muted/40 text-muted-foreground"
-              }`}
+            {i > 0 && <span className="h-px w-6 bg-border max-sm:hidden" />}
+            <Pill
+              dot={declinedHere && atDecision ? "stopped" : i < activeIndex ? "done" : i === activeIndex ? STAGE_TONE[stage] : "unset"}
+              className={i > activeIndex ? "text-os-muted" : undefined}
             >
               {displayLabel}
-            </span>
+            </Pill>
           </li>
         );
       })}
@@ -180,7 +180,7 @@ function StageTimeline({ stage, resultingProjectId }: { stage: PartnerStage; res
 }
 
 const shortDate = (iso: string | Date) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  formatDateShort(iso);
 
 export default function PartnerApplicationDetail({ actionData }: Route.ComponentProps) {
   const chrome = useOsChrome();
@@ -203,8 +203,9 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
   } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
-  const submitting = navigation.state === "submitting";
-  const error = actionData && "error" in actionData ? actionData.error : null;
+  const saving = navigation.state !== "idle" && navigation.formMethod?.toLowerCase() === "post";
+  const error = actionData && "error" in actionData ? (actionData.error ?? null) : null;
+  const form = useFormDirty({ saving, error });
   const [requestingMeeting, setRequestingMeeting] = useState(false);
 
   const canRequestMeeting = meetingStage && isApplicant;
@@ -226,42 +227,48 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm text-os-grey">{submitted}</p>
-          <h1 className={chrome.pageTitle}>{application.title}</h1>
-          {summary && <p className="mt-1 text-sm text-os-grey">{summary}</p>}
+          <p className="text-sm text-muted-foreground">{submitted}</p>
+          <PageTitle>{application.title}</PageTitle>
+          {summary && <p className="mt-1 text-sm text-muted-foreground">{summary}</p>}
         </div>
         <StageTimeline stage={application.stage as PartnerStage} resultingProjectId={application.resultingProjectId} />
       </div>
 
       {application.stage === "Accepted" && application.resultingProjectId && (
-        <Link
-          to={`/partner/projects/${application.resultingProjectId}`}
-          className="rounded-os-card border border-os-accent/30 bg-os-accent/10 px-5 py-4 text-sm font-medium text-os-accent transition hover:bg-os-accent/15"
+        <Notice
+          tone="success"
+          action={
+            <Link to={`/partner/projects/${application.resultingProjectId}`} className={buttonClasses("secondary", "sm")}>
+              Open the project
+            </Link>
+          }
         >
-          This application became a project. Open the project
-        </Link>
+          This application became a project.
+        </Notice>
       )}
 
-      {error && <p className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
+      {error && !form.dirty && <Notice tone="danger">{error}</Notice>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           {canEditDetails && (
-            <section className="rounded-os-card bg-os-card p-5">
-              <Form method="post" className="os-form flex flex-col gap-4">
-                <div>
+              <Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
+                <div className="rounded-os-card bg-card p-5 border border-border">
                   <label className="os-field-label mb-1.5 block">Title</label>
                   <TextInput name="title" defaultValue={application.title} required />
                 </div>
-                <Button type="submit" disabled={submitting} className="self-start">
-                  {submitting ? "Saving…" : "Save changes"}
-                </Button>
+                <SaveBar
+                  dirty={form.dirty}
+                  changed={form.changed}
+                  saving={saving}
+                  error={form.error}
+                  onDiscard={form.discard}
+                />
               </Form>
-            </section>
           )}
 
           {status && approval && session && (
-            <section className="rounded-os-card bg-os-card p-5">
+            <section className="rounded-os-card bg-card p-5 border border-border">
               <PartnerSowEditor
                 applicationId={application.id}
                 collabToken={session.collabToken}
@@ -272,31 +279,23 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <h2 className={chrome.sectionTitle}>Statement of work</h2>
-                      <Pill tone={status.pill.tone} size="sm">{status.pill.label}</Pill>
+                      <Pill dot={status.pill.tone}>{status.pill.label}</Pill>
                     </div>
                     <div className="flex items-center gap-2">
                       <PresenceBar />
-                      <Tooltip content="Open as full page">
-                        <Link
-                          to={`/partner/applications/${application.id}/sow`}
-                          aria-label="Open as full page"
-                          className="inline-flex rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-                        >
-                          <Maximize2 className="h-4 w-4" aria-hidden />
-                        </Link>
-                      </Tooltip>
+                      <IconLink label="Open as full page" icon={Maximize2} to={`/partner/applications/${application.id}/sow`} />
                     </div>
                   </div>
                 }
-                className="rounded-md border border-border bg-card py-2"
+                className="rounded-lg border border-border bg-card py-2"
               />
               <div className="mt-3 flex items-center justify-end gap-3">
                 {status.approveLabel && isApplicant ? (
                   <SowApproveButton label={status.approveLabel} />
                 ) : status.approveLabel ? (
-                  <p className="text-sm text-os-grey">Waiting for {submitter} to approve</p>
+                  <p className="text-sm text-muted-foreground">Waiting for {submitter} to approve</p>
                 ) : (
-                  status.approvedNote && <p className="text-sm text-os-grey">{status.approvedNote}</p>
+                  status.approvedNote && <p className="text-sm text-muted-foreground">{status.approvedNote}</p>
                 )}
               </div>
             </section>
@@ -305,7 +304,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           <PartnerEmailsSection emails={emails} replyTo={daliContact?.email ?? null} />
 
           {formAnswers.length > 0 && (
-            <section className="rounded-os-card bg-os-card p-5">
+            <section className="rounded-os-card bg-card p-5 border border-border">
               <h2 className={cn(chrome.sectionTitle, "mb-3")}>Application answers</h2>
               <dl className="flex flex-col gap-4">
                 {formAnswers.map((row) => (
@@ -330,30 +329,30 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           />
           <PartnerPeopleCard title="DALI contact" people={daliContact ? [daliContact] : []} />
           {contractStatus.state !== "NotSent" && (
-            <section className="rounded-os-card bg-os-card p-5">
+            <section className="rounded-os-card bg-card p-5 border border-border">
               <h2 className={cn(chrome.sectionTitle, "mb-3")}>Contract</h2>
               {contractStatus.state === "Sent" && !isContractSigner && (
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   Waiting for {contractSignerName ?? "the primary contact"} to sign
                 </p>
               )}
               {contractStatus.state === "Sent" && isContractSigner && (
                 <Link
                   to={`/partner/applications/${application.id}/sign-contract`}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent-ink hover:underline"
                 >
-                  <FileSignature className="h-4 w-4" /> Review and sign
+                  <FileSignature className="size-icon" /> Review and sign
                 </Link>
               )}
               {contractStatus.state === "Signed" && (
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <span className="inline-flex items-center gap-1.5 text-os-green">
-                    <ShieldCheck className="h-4 w-4" />
+                    <ShieldCheck className="size-icon" />
                     Signed{contractStatus.signedAt ? ` ${shortDate(contractStatus.signedAt)}` : ""}
                   </span>
                   {contractStatus.pdfUrl && (
-                    <a href={contractStatus.pdfUrl} className="inline-flex items-center gap-1 text-os-accent hover:underline">
-                      <Download className="h-3.5 w-3.5" /> PDF
+                    <a href={contractStatus.pdfUrl} className="inline-flex items-center gap-1 text-os-accent-ink hover:underline">
+                      <Download className="size-icon-sm" /> PDF
                     </a>
                   )}
                 </div>

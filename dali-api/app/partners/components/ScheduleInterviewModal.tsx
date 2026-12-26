@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { Modal } from "~/components/Modal";
 import { CreateEventModal } from "~/calendar/components/CreateEventModal";
@@ -66,7 +67,7 @@ export function ScheduleInterviewModal({
         <h2 id="schedule-interview-title" className="text-lg font-semibold text-foreground mb-2">
           Schedule interview
         </h2>
-        <p className="text-sm text-muted-foreground">{error ?? "Loading your calendar…"}</p>
+        {error ? <p className="text-sm text-muted-foreground">{error}</p> : <SkeletonRows rows={4} label="Loading your calendar" />}
         {error && (
           <button
             type="button"

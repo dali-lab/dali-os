@@ -1,11 +1,14 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTime } from "~/lib/display";
+import { quoted } from "~/lib/confirm-copy";
+import { PageTitle } from "~/components/PageTitle";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useActionData, useNavigation, useSubmit } from "react-router";
-import { ChevronLeft, Image as ImageIcon, Maximize2, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
-import { Segmented } from "~/components/ui/Segmented";
+import { useActionData, useNavigation, useSubmit } from "react-router";
+import { Image as ImageIcon, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
+import { Segmented, type SegmentedOption } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { Radio } from "~/components/ui/Radio";
 import { DateField } from "~/components/ui/DateField";
-import { IconButton } from "~/components/ui/IconButton";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { Combobox, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -13,7 +16,8 @@ import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { BANNER_CARD_WIDTH, BANNER_CROP_ASPECT, BannerContent, BannerFooter, BannerOverlay, bannerCardWidth } from "~/components/banners/BannerContent";
 import { MediaField } from "./MediaField";
-import { Pill } from "~/components/ui/Pill";
+import { EditorBar } from "~/components/shell/EditorBar";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { cn } from "~/lib/cn";
 import {
   BANNER_PAGES,
@@ -22,7 +26,6 @@ import {
   FORM_AUDIENCE_LABEL,
   FORM_CTA_LABEL,
   FREQUENCY_HELP,
-  STATUS_DOT,
   STATUS_LABEL,
   UNTIL_FORM_HELP,
   bannerStatus,
@@ -101,13 +104,16 @@ const FORMATS: { value: BannerKind; label: string; help: string; icon: typeof Im
   { value: "Text", label: "Text", help: "A bold block of words", icon: Type },
 ];
 
-const TONES: { value: BannerTone; label: string; swatch: string }[] = [
-  { value: "Accent", label: "Sky", swatch: "bg-os-accent" },
-  { value: "Amber", label: "Amber", swatch: "bg-os-amber" },
-  { value: "Card", label: "Neutral", swatch: "bg-os-container" },
+const swatch = (fill: string) => ({ className }: { className?: string }) => <span aria-hidden className={cn("rounded-full", fill, className)} />;
+
+const TONES: SegmentedOption<BannerTone>[] = [
+  { value: "Accent", label: "Blue", icon: swatch("bg-os-accent") },
+  { value: "Amber", label: "Amber", icon: swatch("bg-os-amber") },
+  { value: "Card", label: "Neutral", icon: swatch("bg-muted") },
 ];
 
 export function BannerEditor({ data }: { data: EditorData }) {
+  const tz = useUserTimeZone();
   const os = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
@@ -117,6 +123,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
   const existing = data.banner;
   const [draft, setDraft] = useState<Draft>(() => initialDraft(existing));
   const [errors, setErrors] = useState<BannerErrors>({});
+  const [savingAs, setSavingAs] = useState<boolean | null>(null);
   const [fullPreview, setFullPreview] = useState(false);
   const busy = nav.state !== "idle";
   const shownError = useRef<unknown>(null);
@@ -155,14 +162,15 @@ export function BannerEditor({ data }: { data: EditorData }) {
       toast.error("Fix the highlighted sections before publishing");
       return;
     }
+    setSavingAs(published);
     submit({ intent: "save", banner: JSON.stringify(input) }, { method: "post" });
   };
 
   const remove = async () => {
     const ok = await dialog.confirm({
-      title: "Delete this banner?",
+      title: `Delete ${quoted(draft.name, "this banner")}?`,
       description: "It stops showing right away and its view counts are removed.",
-      confirmLabel: "Delete banner",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) submit({ intent: "delete" }, { method: "post" });
@@ -170,30 +178,27 @@ export function BannerEditor({ data }: { data: EditorData }) {
 
   const status = existing ? bannerStatus(existing) : null;
   const when = (v: string) =>
-    v ? new Date(v).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "not set";
+    v ? formatDateTime(v, tz) : "not set";
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link to="/core/communications/banners" className={os.iconBtn} aria-label="Back to banners">
-            <ChevronLeft className="h-5 w-5" />
-          </Link>
-          <h2 className="truncate font-heading text-2xl font-semibold text-foreground">
-            {draft.name || (existing ? "Untitled banner" : "New banner")}
-          </h2>
-          {status && <Pill dot={STATUS_DOT[status]}>{STATUS_LABEL[status]}</Pill>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {existing && <IconButton label="Delete banner" icon={Trash2} tone="destructive" onClick={remove} disabled={busy} />}
-          <button type="button" className={os.actionBtn()} disabled={busy} onClick={() => persist(false)}>
-            {existing?.published ? "Unpublish" : "Save draft"}
-          </button>
-          <Button variant="primary" size="sm" type="button" disabled={busy} onClick={() => persist(true)}>
-            {existing?.published ? "Save changes" : startsLater ? "Schedule" : "Publish now"}
-          </Button>
-        </div>
-      </div>
+      <EditorBar
+        status={status ? STATUS_LABEL[status] : "Draft"}
+        preview={{ onClick: () => setFullPreview(true) }}
+        publish={{
+          label: existing?.published ? "Save changes" : startsLater ? "Schedule" : "Publish now",
+          onClick: () => persist(true),
+          pending: busy && savingAs === true,
+        }}
+      >
+        <Button variant="secondary" disabled={busy} pending={busy && savingAs === false} onClick={() => persist(false)}>
+          {existing?.published ? "Unpublish" : "Save draft"}
+        </Button>
+      </EditorBar>
+      <PageBarMenuItems
+        items={[existing && { group: "end", key: "delete", label: "Delete banner", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void remove() }]}
+      />
+      <PageTitle className="truncate">{draft.name || (existing ? "Untitled banner" : "New banner")}</PageTitle>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className={cn(os.formClass, "flex flex-col gap-6")}>
@@ -214,11 +219,11 @@ export function BannerEditor({ data }: { data: EditorData }) {
                     aria-checked={on}
                     onClick={() => patch({ kind: f.value })}
                     className={cn(
-                      "flex flex-col gap-1.5 rounded-os-item border bg-os-well p-3 text-left transition-colors",
-                      on ? "border-os-accent" : "border-os-container hover:border-os-container-hi",
+                      "flex flex-col gap-1.5 rounded-os-item border bg-popover p-3 text-left transition-colors",
+                      on ? "border-os-accent-ink" : "border-border hover:border-os-container-hi",
                     )}
                   >
-                    <f.icon className={cn("h-5 w-5", on ? "text-os-accent" : "text-os-grey")} />
+                    <f.icon className={cn("size-icon-lg", on ? "text-os-accent-ink" : "text-muted-foreground")} />
                     <span className="text-sm font-semibold text-foreground">{f.label}</span>
                     <span className="text-xs leading-snug text-os-muted">{f.help}</span>
                   </button>
@@ -255,7 +260,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                         aria-label="Use this image"
                         className={cn(
                           "overflow-hidden rounded-md border-2 transition-colors",
-                          draft.mediaUrl === url ? "border-os-accent" : "border-transparent hover:border-os-container-hi",
+                          draft.mediaUrl === url ? "border-os-accent-ink" : "border-transparent hover:border-os-container-hi",
                         )}
                       >
                         <img src={url} alt="" className="h-10 w-14 object-cover" />
@@ -266,25 +271,8 @@ export function BannerEditor({ data }: { data: EditorData }) {
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                <span className="text-sm text-os-grey">Color</span>
-                <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2">
-                  {TONES.map((t) => (
-                    <button
-                      key={t.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={draft.tone === t.value}
-                      onClick={() => patch({ tone: t.value })}
-                      className={cn(
-                        "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
-                        draft.tone === t.value ? "border-os-accent text-foreground" : "border-os-container text-os-grey hover:border-os-container-hi",
-                      )}
-                    >
-                      <span className={cn("h-3.5 w-3.5 rounded-full", t.swatch)} />
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
+                <span className="text-sm text-muted-foreground">Color</span>
+                <Segmented ariaLabel="Color" value={draft.tone} onChange={(tone) => patch({ tone })} options={TONES} className="self-start" />
               </div>
             )}
 
@@ -385,7 +373,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                   <Select
                     value={draft.triggerPath ?? undefined}
                     ariaLabel="Page"
-                    buttonClassName={os.formTrigger}
+                    buttonClassName="w-full"
                     options={BANNER_PAGES.map((p) => ({ value: p.path, label: p.label }))}
                     onChange={(triggerPath) => patch({ triggerPath })}
                   />
@@ -394,10 +382,9 @@ export function BannerEditor({ data }: { data: EditorData }) {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm text-os-grey">How often</span>
+              <span className="text-sm text-muted-foreground">How often</span>
               <Segmented<BannerFrequency>
                 ariaLabel="How often"
-                size="md"
                 value={draft.frequency}
                 onChange={(frequency) => patch({ frequency })}
                 options={draft.untilFormId ? frequencyOptions.filter((o) => o.value !== "Once") : frequencyOptions}
@@ -405,7 +392,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
               <p className="text-xs text-os-muted">{FREQUENCY_HELP[draft.frequency]}</p>
             </div>
 
-            <div className="flex items-center justify-between gap-6 rounded-os-item bg-os-well px-4 py-3">
+            <div className="flex items-center justify-between gap-6 rounded-os-item bg-popover px-4 py-3 border border-border">
               <div>
                 <p className="text-sm text-foreground">Offer "Don't show again today"</p>
                 <p className="text-xs text-os-muted">
@@ -427,7 +414,6 @@ export function BannerEditor({ data }: { data: EditorData }) {
           <Panel title="Show until">
             <Segmented<"always" | "form">
               ariaLabel="Show until"
-              size="md"
               value={draft.untilFormId === null ? "always" : "form"}
               onChange={(v) =>
                 patch(v === "always" ? { untilFormId: null } : { untilFormId: data.forms[0]?.id ?? "" })
@@ -444,7 +430,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                     value={draft.untilFormId || undefined}
                     ariaLabel="Form"
                     placeholder="Pick a form"
-                    buttonClassName={os.formTrigger}
+                    buttonClassName="w-full"
                     options={data.forms.map((f) => ({
                       value: f.id,
                       label: f.name,
@@ -467,11 +453,11 @@ export function BannerEditor({ data }: { data: EditorData }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className={os.fieldLabel}>
                 Starts showing
-                <DateField mode="datetime-local" value={draft.startsAt} onChange={(startsAt) => patch({ startsAt })} ariaLabel="Starts showing" buttonClassName={os.formTrigger} />
+                <DateField mode="datetime-local" value={draft.startsAt} onChange={(startsAt) => patch({ startsAt })} ariaLabel="Starts showing" buttonClassName="w-full" />
               </div>
               <div className={os.fieldLabel}>
                 Stops showing
-                <DateField mode="datetime-local" value={draft.endsAt} onChange={(endsAt) => patch({ endsAt })} ariaLabel="Stops showing" buttonClassName={os.formTrigger} />
+                <DateField mode="datetime-local" value={draft.endsAt} onChange={(endsAt) => patch({ endsAt })} ariaLabel="Stops showing" buttonClassName="w-full" />
               </div>
             </div>
           </Panel>
@@ -479,14 +465,9 @@ export function BannerEditor({ data }: { data: EditorData }) {
 
         <aside className="lg:sticky lg:top-8 lg:self-start">
           <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h2 className={os.sectionTitle}>Preview</h2>
-              <button type="button" className={os.actionBtn()} onClick={() => setFullPreview(true)}>
-                <Maximize2 className={os.actionIcon} /> Full size
-              </button>
-            </div>
+            <h2 className={os.sectionTitle}>Preview</h2>
             <BannerPreview banner={view} />
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               {draft.trigger === "AppOpen" ? "Opens over DALI OS" : `Opens over ${pageLabel(draft.triggerPath)}`} for the chosen
               audience, {when(draft.startsAt)} to {when(draft.endsAt)}.
             </p>
@@ -538,7 +519,7 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
   return (
     <div
       ref={frameRef}
-      className="relative w-full overflow-hidden rounded-os-item border border-os-container bg-os-bg"
+      className="relative w-full overflow-hidden rounded-os-item border border-border bg-background"
       style={{ height: cardHeight * scale + PAD * 2 }}
       aria-label="Banner preview"
     >
@@ -547,16 +528,16 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
           <div className="h-2 w-2/3 rounded-full bg-os-accent/50" />
           <div className="mt-4 flex flex-col gap-2">
             {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-1.5 rounded-full bg-os-container" />
+              <div key={i} className="h-1.5 rounded-full bg-muted" />
             ))}
           </div>
         </div>
         <div className="flex flex-1 flex-col gap-3 p-5">
-          <div className="h-3 w-1/3 rounded-full bg-os-container" />
+          <div className="h-3 w-1/3 rounded-full bg-muted" />
           <div className="grid flex-1 grid-cols-3 gap-3">
-            <div className="rounded-lg bg-os-card" />
-            <div className="rounded-lg bg-os-card" />
-            <div className="rounded-lg bg-os-card" />
+            <div className="rounded-lg bg-card" />
+            <div className="rounded-lg bg-card" />
+            <div className="rounded-lg bg-card" />
           </div>
         </div>
       </div>
@@ -564,11 +545,11 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
       <div
         ref={cardRef}
         inert
-        className="absolute left-1/2 top-6 isolate overflow-hidden rounded-os-card border border-os-container bg-os-card"
+        className="absolute left-1/2 top-6 isolate overflow-hidden rounded-os-card border border-border bg-card"
         style={{ width: cardWidth, transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }}
       >
         <span className="absolute right-4 top-4 z-[1] flex h-9 w-9 items-center justify-center rounded-full bg-[var(--os-on-art-chip)] text-[var(--os-on-art-ink)]">
-          <X className="h-4 w-4" />
+          <X className="size-icon" />
         </span>
         <BannerContent banner={banner} inert />
         <BannerFooter banner={banner} />

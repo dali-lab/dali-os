@@ -1,3 +1,7 @@
+import { GALLERY_TAB_LABELS } from "~/community/components/GalleryNavRow";
+import { LISTS, tabCrumb } from "~/lib/page-trails";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Z } from "~/components/ui/z";
@@ -46,9 +50,10 @@ import { isTextEmbedConfigured } from "~/lib/gallery-embed.server";
 export const meta: Route.MetaFunction = () => [{ title: "Gallery · DALI OS" }];
 
 export const handle = {
-  breadcrumb: (data: unknown) => {
-    const album = (data as { album?: { title: string } | null } | undefined)?.album;
-    return album ? [{ label: "Gallery", to: GALLERY_FEED }, { label: album.title }] : "Gallery";
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
+    const { album } = data as { album?: { title: string } | null };
+    if (album) return [LISTS.gallery, { label: GALLERY_TAB_LABELS.albums, to: galleryFeedHref({ view: "albums" }) }, { label: album.title }];
+    return [LISTS.gallery, tabCrumb(params, "view", GALLERY_TAB_LABELS, "feed")];
   },
 };
 
@@ -161,6 +166,7 @@ export default function CommunityGallery() {
   const albums = [...(data.albums ?? []), ...more.albums.filter((a) => !data.albums?.some((x) => x.id === a.id))];
   const loading = pager.state !== "idle";
 
+  const clearSearch = () => navigate(galleryFeedHref({ by: query.by, term: query.term, album: query.album, view }));
   const pageHref = () => galleryFeedHref({ by: query.by, term: query.term, q: query.q, album: query.album, view });
   const loadMore = () => {
     if (pager.state !== "idle" || !more.nextCursor) return;
@@ -194,7 +200,7 @@ export default function CommunityGallery() {
           onSlideshow={() => setPlaying(true)}
         />
       ) : (
-        <h1 className="sr-only">Gallery</h1>
+        <PageTitle hidden>Gallery</PageTitle>
       )}
       <NewPostsPill newestAt={data.tiles[0]?.feedAt ?? null} enabled={!filtered && view === "feed"} />
       <section className="flex flex-col gap-6">
@@ -228,7 +234,7 @@ export default function CommunityGallery() {
             {data.yearAgo && <YearAgoStrip yearAgo={data.yearAgo} />}
             {tiles.length === 0 ? (
               query.q && person ? (
-                <EmptyState art="search" className="py-16" title="No posts match">{`No posts by ${you ? "you" : person.name} match "${query.q}".`}</EmptyState>
+                <NoResults className="py-16" title="No posts match" onClear={clearSearch}>{`No posts by ${you ? "you" : person.name} match "${query.q}".`}</NoResults>
               ) : query.term && !query.q ? (
                 <NoPhotosInTerm
                   term={query.term}
@@ -243,9 +249,9 @@ export default function CommunityGallery() {
                   <EmptyState art="photo" className="py-16" title={`${person.name} hasn't posted yet`} />
                 )
               ) : album ? (
-                <EmptyAlbum q={query.q} onPost={() => setComposing(true)} />
+                <EmptyAlbum q={query.q} onPost={() => setComposing(true)} onClear={clearSearch} />
               ) : (
-                <EmptyFeed mine={false} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} />
+                <EmptyFeed mine={false} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} onClear={clearSearch} />
               )
             ) : (
               <GalleryMasonry posts={tiles} hideBylines={person !== null} hideAlbum={album !== null} />
@@ -256,8 +262,8 @@ export default function CommunityGallery() {
           <>
             <div ref={sentinel} aria-hidden />
             {loading && (
-              <div className="flex justify-center py-6 text-os-grey">
-                <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading more" />
+              <div className="flex justify-center py-6 text-muted-foreground">
+                <Loader2 className="size-icon-lg animate-spin" aria-label="Loading more" />
               </div>
             )}
             {!more.nextCursor && !filtered && view === "feed" && (
@@ -317,10 +323,10 @@ function AlbumsGrid({ albums }: { albums: AlbumCard[] }) {
 function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
   const href = galleryFeedHref({ album: yearAgo.albumId });
   return (
-    <section aria-label={`This week in ${yearAgo.year}`} className="flex flex-col gap-3 border-b border-os-container pb-6">
+    <section aria-label={`This week in ${yearAgo.year}`} className="flex flex-col gap-3 border-b border-border pb-6">
       <h2 className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-heading text-base font-semibold text-foreground">This week in {yearAgo.year}</span>
-        <span className="text-sm text-os-grey">
+        <span className="text-base font-semibold text-foreground">This week in {yearAgo.year}</span>
+        <span className="text-sm text-muted-foreground">
           {yearAgo.title} · {photoCount(yearAgo.count)}
         </span>
       </h2>
@@ -330,7 +336,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
             key={p.id}
             to={href}
             aria-label={`Open ${yearAgo.title}`}
-            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{ aspectRatio: `${p.width} / ${p.height}`, backgroundColor: p.color }}
           >
             {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
@@ -338,7 +344,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
         ))}
         <Link
           to={href}
-          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-muted px-2 text-center text-sm font-semibold text-os-accent-ink hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Open album
         </Link>
@@ -385,12 +391,12 @@ function FeedEnd({ firstPostAt, onPost }: { firstPostAt: string | null; onPost: 
     : null;
   return (
     <div className="flex flex-col items-center gap-4 pb-4 pt-6">
-      <div className="flex w-full max-w-md items-center gap-4 text-sm text-os-grey">
-        <span className="h-px flex-1 bg-os-container" aria-hidden />
+      <div className="flex w-full max-w-md items-center gap-4 text-sm text-muted-foreground">
+        <span className="h-px flex-1 bg-muted" aria-hidden />
         <span className="shrink-0" suppressHydrationWarning>
           That's everything.{since ? ` First post: ${since}.` : ""}
         </span>
-        <span className="h-px flex-1 bg-os-container" aria-hidden />
+        <span className="h-px flex-1 bg-muted" aria-hidden />
       </div>
       <GalleryPostButton onClick={onPost} />
     </div>
@@ -424,7 +430,6 @@ function NewPostsPill({ newestAt, enabled }: { newestAt: string | null; enabled:
       {show && (
         <Button
           variant="primary"
-          size="md"
           onClick={() => {
             setDismissedFor(newestAt);
             anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -432,7 +437,7 @@ function NewPostsPill({ newestAt, enabled }: { newestAt: string | null; enabled:
           }}
           className="pointer-events-auto animate-gallery-pill shadow-[0_16px_40px_var(--color-os-shadow)]"
         >
-          <ArrowUp className="h-4 w-4" aria-hidden />
+          <ArrowUp className="size-icon" aria-hidden />
           {count === 1 ? "1 new post" : `${count} new posts`}
         </Button>
       )}

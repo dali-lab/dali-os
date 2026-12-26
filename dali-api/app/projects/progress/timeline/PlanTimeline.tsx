@@ -122,7 +122,7 @@ const ROW_H = 60;
 const STORY_ROW_H = 46;
 const BAR_H = 36;
 const STORY_BAR_H = 28;
-const MILESTONE_LANE_H = 60;
+const MILESTONE_LANE_H = 68;
 const GROUP_H = 28;
 
 function useElementWidth(override: number | undefined) {
@@ -381,11 +381,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
           actions={
             planEdit ? (
               <>
-                <Button size="sm" onClick={startEpic}>
+                <Button onClick={startEpic}>
                   New epic
                 </Button>
                 {plan.onBringOver && (
-                  <Button size="sm" variant="secondary" onClick={plan.onBringOver}>
+                  <Button variant="secondary" onClick={plan.onBringOver}>
                     Bring over unfinished epics
                   </Button>
                 )}
@@ -427,7 +427,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
         )}
         {lines.map((line) =>
           line.type === "group" ? (
-            <div key="group-unscheduled" data-group="unscheduled" style={{ height: GROUP_H }} className="flex items-end border-t border-border/60 pb-1 text-xs font-medium text-muted-foreground">
+            <div key="group-unscheduled" data-group="unscheduled" style={{ height: GROUP_H }} className="flex items-end border-t border-border pb-1 text-xs font-medium text-muted-foreground">
               {line.label}
             </div>
           ) : line.type === "pick-story" ? (
@@ -447,7 +447,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               />
             </div>
           ) : line.type === "add-story" ? (
-            <div key={`add-${line.epicId}`} data-add-story={line.epicId} style={{ height: STORY_ROW_H }} className="flex items-center border-t border-border/60 pl-5 pr-1">
+            <div key={`add-${line.epicId}`} data-add-story={line.epicId} style={{ height: STORY_ROW_H }} className="flex items-center border-t border-border pl-5 pr-1">
               <NameField
                 key={`story-${focusNonce}`}
                 label="New story"
@@ -484,14 +484,14 @@ export function PlanTimeline(props: PlanTimelineProps) {
           ),
         )}
         {planEdit && (
-          <div data-new-epic style={{ height: ROW_H }} className="flex items-center gap-1 border-t border-border/60 pr-1">
+          <div data-new-epic style={{ height: ROW_H }} className="flex items-center gap-1 border-t border-border pr-1">
             {newEpicField || (
               <button
                 type="button"
                 onClick={startEpic}
-                className="flex items-center gap-1.5 rounded px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
+                className="flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden />
+                <Plus className="size-icon-sm" aria-hidden />
                 New epic
               </button>
             )}
@@ -518,7 +518,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                   style={{ flexGrow: c.weight, flexBasis: 0 }}
                   className={cn(
                     "min-w-0 snap-start border-l border-border px-1 pb-1.5 pt-1 text-center text-xs",
-                    c.current ? "bg-os-accent/15 font-semibold text-foreground" : "text-muted-foreground",
+                    c.current ? "bg-os-accent-ink/15 font-semibold text-foreground" : "text-muted-foreground",
                     c.muted && "opacity-60",
                     props.onColumnClick && "cursor-pointer hover:bg-muted/40",
                   )}
@@ -556,13 +556,13 @@ export function PlanTimeline(props: PlanTimelineProps) {
 
           {lines.map((line) => {
             if (line.type === "group") {
-              return <div key="group-unscheduled" style={{ height: GROUP_H }} className="relative border-t border-border/60" />;
+              return <div key="group-unscheduled" style={{ height: GROUP_H }} className="relative border-t border-border" />;
             }
             if (line.type === "pick-story") {
               return <div key="pick-story" style={{ height: STORY_ROW_H }} className="relative" />;
             }
             if (line.type === "add-story") {
-              return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border/60" />;
+              return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border" />;
             }
             const row = line.row;
             const live = drag?.id === row.id ? drag.span : null;
@@ -583,7 +583,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               .filter(Boolean)
               .join("  ");
             return (
-              <div key={row.id} data-row={row.id} style={{ height: h }} className="relative border-t border-border/60">
+              <div key={row.id} data-row={row.id} style={{ height: h }} className="relative border-t border-border">
                 {placement && (
                   <HoverCard model={row.hover}>
                     <div
@@ -614,9 +614,9 @@ export function PlanTimeline(props: PlanTimelineProps) {
                           row.tone === "done" ? TONE_INK.done : "text-foreground",
                         )}
                       >
-                        {placement.clippedStart && <ChevronLeft aria-hidden className="h-3 w-3 shrink-0" />}
+                        {placement.clippedStart && <ChevronLeft aria-hidden className="size-icon-sm shrink-0" />}
                         {!compact && barPx >= MIN_BAR_LABEL_PX && <span className="truncate">{text}</span>}
-                        {(placement.clippedEnd || carry) && <ChevronRight aria-hidden className="ml-auto h-3 w-3 shrink-0" />}
+                        {(placement.clippedEnd || carry) && <ChevronRight aria-hidden className="ml-auto size-icon-sm shrink-0" />}
                       </button>
                       {draggable && (
                         <>
@@ -647,12 +647,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
                     actions={
                       <>
                         {overrun.onExtend && (
-                          <Button variant="secondary" size="xs" onClick={overrun.onExtend}>
+                          <Button variant="secondary" size="sm" onClick={overrun.onExtend}>
                             {overrun.extendLabel ?? "Extend"}
                           </Button>
                         )}
                         {overrun.onMarkDone && (
-                          <Button variant="secondary" size="xs" onClick={overrun.onMarkDone}>
+                          <Button variant="secondary" size="sm" onClick={overrun.onMarkDone}>
                             Mark done
                           </Button>
                         )}
@@ -668,7 +668,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       }}
                       className="absolute top-1/2 z-[1] flex -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border border-dashed border-os-amber bg-os-amber/[0.08] px-1.5 text-xs text-os-amber"
                     >
-                      <Clock aria-hidden className="h-3 w-3 shrink-0" />
+                      <Clock aria-hidden className="size-icon-sm shrink-0" />
                       <span className="truncate">{weeksOverLabel(overrun.weeksOver)}</span>
                     </div>
                   </HoverCard>
@@ -693,7 +693,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             >
               <defs>
                 <marker id="dep-arrow-ok" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
-                  <path d="M0 0 L9 4.5 L0 9 Z" className="fill-os-grey" />
+                  <path d="M0 0 L9 4.5 L0 9 Z" className="fill-muted-foreground" />
                 </marker>
                 <marker id="dep-arrow-conflict" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
                   <path d="M0 0 L9 4.5 L0 9 Z" className="fill-os-amber" />
@@ -706,7 +706,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                 const copy = conflict ? conflictCopy(dependent, blocker, columns) : null;
                 return (
                   <g key={a.key} data-arrow={a.state} data-blocker={a.blockerId} data-dependent={a.dependentId}>
-                    <path d={a.d} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-os-bg" data-arrow-halo />
+                    <path d={a.d} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-background" data-arrow-halo />
                     <path
                       d={a.d}
                       fill="none"
@@ -714,7 +714,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       strokeLinejoin="round"
                       strokeDasharray={conflict ? "6 4" : undefined}
                       markerEnd={`url(#dep-arrow-${a.state})`}
-                      className={conflict ? "stroke-os-amber" : "stroke-os-grey"}
+                      className={conflict ? "stroke-os-amber" : "stroke-muted-foreground"}
                       data-arrow-line
                     />
                     <circle
@@ -722,7 +722,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       cy={a.start.y}
                       r={3}
                       strokeWidth={1.5}
-                      className={cn("stroke-os-bg", conflict ? "fill-os-amber" : "fill-os-grey")}
+                      className={cn("stroke-background", conflict ? "fill-os-amber" : "fill-muted-foreground")}
                       data-arrow-start
                     />
                     {copy && (
@@ -745,7 +745,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
           )}
 
           {planEdit && (
-            <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border/60 px-2 text-xs text-muted-foreground">
+            <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border px-2 text-xs text-muted-foreground">
               {addingEpic && NEW_EPIC_HINT}
             </div>
           )}
@@ -754,7 +754,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             {columns.map((c, i) => (
               <span
                 key={c.key}
-                className="absolute inset-y-0 border-l border-border/50"
+                className="absolute inset-y-0 border-l border-border"
                 style={{ left: `${(starts[i]! / total) * 100}%`, width: `${(c.weight / total) * 100}%` }}
               />
             ))}
@@ -822,7 +822,7 @@ function LabelCell({
       style={{ height: nested ? STORY_ROW_H : ROW_H }}
       onKeyDown={plan ? openContextMenuFromKeyboard : undefined}
       className={cn(
-        "group/label flex items-center gap-1 border-t border-border/60 pr-1",
+        "group/label flex items-center gap-1 border-t border-border pr-1",
         nested && "pl-5",
         selected && "bg-muted/40",
       )}
@@ -833,9 +833,9 @@ function LabelCell({
           aria-label={open ? `Collapse ${row.title}` : `Expand ${row.title}`}
           aria-expanded={open}
           onClick={onToggle}
-          className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
+          className="shrink-0 rounded-md p-0.5 text-muted-foreground hover:text-foreground"
         >
-          {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          {open ? <ChevronDown className="size-icon-sm" /> : <ChevronRight className="size-icon-sm" />}
         </button>
       ) : (
         <span className="w-[22px] shrink-0" />
@@ -868,17 +868,17 @@ function LabelCell({
       {plan && !compact && !plan.renaming && (
         <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
           {row.kind === "epic" && <IconButton label="Add story" icon={Plus} onClick={plan.onAddStory} />}
-          <Menu ariaLabel={`${row.title} actions`} trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+          <Menu ariaLabel={`Actions for ${row.title}`} trigger={<IconButton label={`Actions for ${row.title}`} icon={MoreHorizontal} />}>
             {plan.items}
           </Menu>
         </span>
       )}
       {!plan && canEdit && row.kind === "epic" && !compact && (
-        <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100">
+        <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
           <IconButton label="Add story" icon={Plus} onClick={() => onAddStory?.(row.id)} />
           <Menu
-            ariaLabel={`${row.title} actions`}
-            trigger={<IconButton label="More" icon={MoreHorizontal} />}
+            ariaLabel={`Actions for ${row.title}`}
+            trigger={<IconButton label={`Actions for ${row.title}`} icon={MoreHorizontal} />}
           >
             <MenuItem onSelect={onOpen}>Open epic</MenuItem>
             <MenuItem onSelect={() => onAddStory?.(row.id)}>Add story</MenuItem>
@@ -889,7 +889,7 @@ function LabelCell({
   );
   if (!plan) return cell;
   return (
-    <ContextMenu ariaLabel={`${row.title} actions`} items={plan.items}>
+    <ContextMenu ariaLabel={`Actions for ${row.title}`} items={plan.items}>
       {cell}
     </ContextMenu>
   );

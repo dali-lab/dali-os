@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Clock } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { fieldTriggerClass } from "~/components/ui/field-styles";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Z } from "~/components/ui/z";
 
@@ -209,7 +210,8 @@ export function TimeField({
       <div
         data-time-field
         className={cn(
-          "flex w-full items-center rounded-md border border-border bg-background focus-within:border-os-accent",
+          fieldTriggerClass(),
+          "flex w-full items-center",
           disabled && "opacity-60",
         )}
       >
@@ -224,9 +226,9 @@ export function TimeField({
           placeholder={placeholder}
           onFocus={(e) => {
             setFocused(true);
-            setOpen(true);
             e.currentTarget.select();
           }}
+          onClick={() => setOpen(true)}
           onBlur={() => {
             setFocused(false);
             commitText();
@@ -257,7 +259,7 @@ export function TimeField({
             // Escape is handled by a native document listener (see effect) so it
             // can stopPropagation before a parent popover's window listener sees it.
           }}
-          className="w-full min-w-0 bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:outline-none"
+          className="w-full min-w-0 bg-transparent text-foreground focus:outline-none"
         />
         <button
           type="button"
@@ -269,9 +271,9 @@ export function TimeField({
             setOpen((o) => !o);
             inputRef.current?.focus();
           }}
-          className="pr-2 text-muted-foreground"
+          className="text-muted-foreground"
         >
-          <Clock className="h-4 w-4" />
+          <Clock className="size-icon" />
         </button>
       </div>
 
@@ -307,7 +309,7 @@ export function TimeField({
                   className={cn(
                     "block w-full px-3 py-1.5 text-left text-sm",
                     active ? "bg-muted" : "",
-                    selected ? "font-semibold text-os-accent" : "text-foreground",
+                    selected ? "font-semibold text-os-accent-ink" : "text-foreground",
                   )}
                 >
                   {o.label}

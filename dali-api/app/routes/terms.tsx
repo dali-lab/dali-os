@@ -6,7 +6,7 @@ import type { Route } from "./+types/terms";
 import { useOsShellRoot } from "~/lib/os-shell";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Terms of Service · DALI OS" },
+  { title: "Terms of service · DALI OS" },
 ];
 
 const LAST_UPDATED = "May 20, 2026";
@@ -14,9 +14,9 @@ const LAST_UPDATED = "May 20, 2026";
 export default function TermsOfService() {
   useOsShellRoot(true);
   return (
-    <main className="os-shell min-h-screen bg-os-bg mx-auto max-w-3xl px-6 py-12 text-foreground">
-      <h1 className="font-heading text-3xl font-bold">Terms of Service</h1>
-      <p className="mt-1 text-sm text-os-grey">
+    <main className="os-shell min-h-screen bg-background mx-auto max-w-reading px-6 py-12 text-foreground">
+      <h1 className="font-heading text-3xl font-bold">Terms of service</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
         Last updated: {LAST_UPDATED}
       </p>
 
@@ -25,7 +25,7 @@ export default function TermsOfService() {
           DALI OS is an internal application operated by the{" "}
           <a
             href="https://dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             DALI Lab
           </a>{" "}
@@ -78,7 +78,7 @@ export default function TermsOfService() {
       <Section title="Privacy">
         <p>
           Use of DALI OS is also governed by our{" "}
-          <a href="/privacy" className="text-accent-coral underline">
+          <a href="/privacy" className="text-os-accent-ink underline">
             Privacy Policy
           </a>
           , which describes what data the application collects and how it is
@@ -140,7 +140,7 @@ export default function TermsOfService() {
           Questions about these terms:{" "}
           <a
             href="mailto:staff@dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             staff@dali.dartmouth.edu
           </a>

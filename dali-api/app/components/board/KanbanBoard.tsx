@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import {
   DndContext,
@@ -22,31 +23,34 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown } from "lucide-react";
+import { BOARD_COLUMN_CLASS, BOARD_HEADER_CLASS, ColumnTitle, QUIET_COLUMN_CLASS } from "~/components/board/column";
 import { cn } from "~/lib/cn";
+import type { StatusMeaning } from "~/lib/status-meaning";
 
 export type KanbanColumn<TCard> = {
   /** Droppable id (status, projectId, UNASSIGNED, delib column). */
   id: string;
-  title: ReactNode;
-  /** e.g. "3 assigned", a count, a StatusPill. */
-  subtitle?: ReactNode;
+  title?: ReactNode;
+  /** The dot before the name, on boards whose columns are statuses. */
+  meaning?: StatusMeaning;
+  /** `status` washes the header in its dot's color. `quiet` sets a column apart that isn't one of the steps. */
+  tint?: "status" | "quiet";
   cards: TCard[];
-  /** Override shell classes per column (delibs color theming, staffing tone). */
+  /** Width and layout. The look comes from BOARD_COLUMN_CLASS. */
   className?: string;
-  /** Override the header container classes (delibs header theming). */
-  headerClassName?: string;
-  /** Inline header styles, for theming that comes from CSS variables rather
-   *  than utility classes (the task board's per-status bands). */
-  headerStyle?: CSSProperties;
+  /** Replaces the name and count, for headers that say more than that. */
+  header?: ReactNode;
+  /** A narrow strip that holds only `headerExtra` and `renderEmpty`. */
+  collapsed?: boolean;
   /** Override the card-list container classes (staffing scroll, delibs spacing). */
   listClassName?: string;
-  /** Finalize button, count badge — rendered on the right of the header. */
+  /** Controls at the right end of the header. */
   headerExtra?: ReactNode;
   /** Rendered inside the card list, above the cards (TaskBoard's per-column Add task). */
   listHeader?: ReactNode;
   /** Rendered inside the card list, below the cards (an inline add row). */
   listFooter?: ReactNode;
-  /** Per-column count badge content. Defaults to the card count. */
+  /** The number after the name. Defaults to the card count. */
   count?: ReactNode;
   /** Custom empty-state markup (delibs dashed box, staffing tall drop target). */
   renderEmpty?: () => ReactNode;
@@ -92,7 +96,10 @@ export type KanbanBoardProps<TCard> = {
    */
   dropPlaceholder?: boolean;
   error?: string | null;
-  emptyLabel?: ReactNode;
+  /** What an empty column says, naming this board's things. `null` for a bare drop slot. */
+  emptyLabel: ReactNode;
+  /** Shown in place of the columns when a search or filter hides every card. */
+  noResults?: ReactNode;
   /**
    * Stretch the board to fill its flex parent (a `fitViewport` page) so columns
    * take the remaining viewport height and scroll internally. Each column's
@@ -140,7 +147,8 @@ export function KanbanBoard<TCard>({
   collisionDetection,
   dropPlaceholder = false,
   error,
-  emptyLabel = "No tasks in this column",
+  emptyLabel,
+  noResults,
   fillHeight = false,
 }: KanbanBoardProps<TCard>) {
   // A small activation distance disambiguates a click from a drag: a press that
@@ -177,24 +185,25 @@ export function KanbanBoard<TCard>({
 
   const containerClass =
     layout === "grid"
-      ? "grid gap-4"
+      ? "grid grid-cols-1 gap-4 md:[grid-template-columns:var(--board-columns)]"
       : cn(
           "flex flex-col gap-3 pt-1 pb-3 px-0.5 md:flex-row md:overflow-x-auto",
           fillHeight && "md:min-h-0 md:flex-1",
         );
   const containerStyle: CSSProperties | undefined =
     layout === "grid"
-      ? { gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }
+      ? ({ "--board-columns": `repeat(${columns.length}, minmax(0, 1fr))` } as CSSProperties)
       : undefined;
 
   return (
     <div className={cn("flex flex-col gap-3", fillHeight && "md:min-h-0 md:flex-1")}>
       {error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <Notice tone="danger">
           {error}
-        </div>
+        </Notice>
       )}
 
+      {noResults || (
       <DndContext
         id={id}
         sensors={sensors}
@@ -230,6 +239,7 @@ export function KanbanBoard<TCard>({
               renderCard(activeCard, { isDragging: false, dragHandleProps: {} })}
         </DragOverlay>
       </DndContext>
+      )}
     </div>
   );
 }
@@ -274,16 +284,6 @@ function BoardColumn<TCard>({
         ? column.cards.length
         : overCardIndex;
 
-  // The flex-row shell every dnd-kit board shared (the three near-identical
-  // spellings the boards had drifted into); grid columns (delibs) bring their
-  // own shape via `className`. The coral `isOver` ring is applied uniformly.
-  const shellClass =
-    column.className ??
-    // 12px, not the 24px card corner: a column runs the height of the
-    // board, and the bigger radius reads as a bubble at that size.
-    // w-full md:w-64 = stack single-column on mobile, fixed width at md+.
-    "flex-shrink-0 w-full md:w-64 border border-transparent rounded-os-item bg-os-card flex flex-col";
-
   // The dashed "it lands here" outline, spliced in at `dropIndex`. On an empty
   // column it stands in for the Empty label entirely, so a drop target that
   // looks like nothing still looks like somewhere to drop.
@@ -291,7 +291,7 @@ function BoardColumn<TCard>({
     <div
       key="drop-placeholder"
       aria-hidden
-      className="h-16 shrink-0 border-2 border-dashed rounded-os-item border-os-accent/50 bg-os-accent/5"
+      className="h-16 shrink-0 border-2 border-dashed rounded-lg border-os-accent-ink/50 bg-os-accent-ink/5"
     />
   );
 
@@ -304,9 +304,9 @@ function BoardColumn<TCard>({
           ) : (
             <div
               data-empty-column
-              className="flex flex-col items-center gap-1.5 rounded-os-item border border-dashed border-os-container px-3 py-6 text-center text-sm text-muted-foreground"
+              className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground"
             >
-              {emptyLabel && <ArrowDown className="h-4 w-4" strokeWidth={1.5} aria-hidden />}
+              {emptyLabel && <ArrowDown className="size-icon" aria-hidden />}
               {emptyLabel}
             </div>
           )
@@ -336,51 +336,28 @@ function BoardColumn<TCard>({
     <div
       ref={setNodeRef}
       data-testid="board-column"
+      data-tint={column.tint === "status" ? column.meaning : column.tint}
       className={cn(
-        shellClass,
+        column.tint === "quiet" ? QUIET_COLUMN_CLASS : BOARD_COLUMN_CLASS,
+        layout === "row" && "flex-shrink-0",
+        column.className ?? (layout === "row" && "w-full md:w-64"),
         (isOver || dropIndex >= 0) && "ring-2 ring-os-accent-ink/50",
       )}
     >
-      <div
-        style={column.headerStyle}
-        className={
-          column.headerClassName ??
-          "px-3 py-2 border-b border-border flex items-center justify-between"
-        }
-      >
-        {/* Only take the growing slot when there's a title/subtitle to show.
-            A collapsed column has none, so an empty flex-1 spacer here would
-            shove its headerExtra (the expand button) off-centre. */}
-        {(column.title != null || column.subtitle != null) && (
-          <div className="min-w-0 flex-1">
-            {/* The os type scale starts a step up from the brand shell's: a
-                column name is 16px there, its counts 12px, not 14/11. */}
-            <div
-              className="text-foreground truncate text-base font-medium"
-              title={typeof column.title === "string" ? column.title : undefined}
-            >
+      <div data-slot="header" className={column.collapsed ? "hidden items-center justify-center px-1 py-2 md:flex" : BOARD_HEADER_CLASS}>
+        {column.header ??
+          (!column.collapsed && (
+            <ColumnTitle meaning={column.meaning} count={column.count ?? column.cards.length}>
               {column.title}
-            </div>
-            {column.subtitle != null && (
-              <div className="text-muted-foreground text-xs">
-                {column.subtitle}
-              </div>
-            )}
-          </div>
-        )}
-        {column.headerExtra ?? (
-          <div
-            className="text-muted-foreground flex-shrink-0 text-xs"
-          >
-            {column.count ?? column.cards.length}
-          </div>
-        )}
+            </ColumnTitle>
+          ))}
+        {column.headerExtra}
       </div>
 
       <div
         className={
           column.listClassName ??
-          (layout === "grid" ? "space-y-2" : "flex flex-col gap-2 p-2 min-h-[120px]")
+          "flex flex-col gap-2 p-2 min-h-[120px]"
         }
       >
         {column.listHeader}
@@ -452,6 +429,7 @@ function DraggableCardWrapper<TCard>({
     id: getCardId(card),
     data: getCardData(card),
     disabled: !draggable,
+    attributes: { role: "group" },
   });
 
   const dragHandleProps = draggable
@@ -485,6 +463,7 @@ function SortableCardWrapper<TCard>({
       id: getCardId(card),
       data: getCardData(card),
       disabled: !draggable,
+      attributes: { role: "group" },
     });
 
   const style: CSSProperties = {

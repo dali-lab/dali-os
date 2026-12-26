@@ -30,6 +30,11 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `manage_education_session` and `manage_education_offering` keep the offset in a date such as `2026-10-01T18:00:00Z`, which was read as Eastern time before. `manage_education_assignment` reads a `dueAt` with no offset as Eastern time.
+- `list_applications` returns `submittedAt` as null for an application that was withdrawn and reopened but not submitted again.
+- `manage_journey` `publish` works on a journey that is already live, and the journey tools can edit its draft without unpublishing. People who already started keep their version until they choose the new one, and `offered` counts them.
+- `get_application` hides identifying answers from a reviewer during blind review: they read "Hidden in blind review", names and links are masked in prose, and uploads and links come as DALI OS addresses (the links from a prose answer sit under its key with `~links` added). `search` leaves out applications the reviewer sees blind. Leads get the same data as before.
+- The `close_out_education_offering` preview lists who already has a certificate in `issuedTo`.
 - `list_infrastructure`, `get_project_infrastructure`, the `attention` fields and filters, and `manage_task` `acknowledge_attention` no longer depend on a feature flag. Role checks stay the same.
 - `create_member` returns `warnings` when the person it promotes has an open hiring application, because making them a member doesn't accept it.
 - `close_out_education_offering` no longer issues certificates for workshops. It still archives them and grants instructor CE credits.

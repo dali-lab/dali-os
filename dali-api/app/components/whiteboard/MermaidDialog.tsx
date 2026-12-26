@@ -108,7 +108,7 @@ export function MermaidDialog({
       onClose={onClose}
       labelledBy={titleId}
       initialFocusRef={textareaRef}
-      containerClassName={modalCardClass("max-w-3xl")}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
         titleId={titleId}
@@ -140,7 +140,7 @@ export function MermaidDialog({
           <span className="mb-1 text-xs font-medium text-muted-foreground">Preview</span>
           <div
             ref={previewRef}
-            className="flex min-h-[280px] flex-1 items-center justify-center overflow-auto rounded-md border border-border bg-card p-3 text-sm text-muted-foreground"
+            className="flex min-h-[280px] flex-1 items-center justify-center overflow-auto rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground"
           />
         </div>
       </div>

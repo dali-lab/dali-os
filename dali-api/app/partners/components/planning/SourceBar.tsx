@@ -27,7 +27,7 @@ export function SourceBar({
         )}
         {fresh > 0 && (
           <div
-            className="h-full bg-os-card"
+            className="h-full bg-card"
             style={{
               width: pct(fresh),
               backgroundImage: HATCH,
@@ -38,8 +38,8 @@ export function SourceBar({
       </div>
       {intent !== undefined && intent > 0 && (
         <div className="flex items-center gap-1.5" aria-hidden>
-          <div className="h-1.5 rounded-full bg-os-grey/50" style={{ width: pct(intent) }} />
-          <span className="text-[10px] font-medium leading-none tabular-nums text-muted-foreground">
+          <div className="h-1.5 rounded-full bg-muted-foreground/50" style={{ width: pct(intent) }} />
+          <span className="text-xs font-medium leading-none tabular-nums text-muted-foreground">
             {intent}
           </span>
         </div>

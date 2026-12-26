@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Trash2, LoaderCircle } from "lucide-react";
 import { uploadEditorImage, IMAGE_UPLOAD_ACCEPT } from "~/components/doc";
+import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 
 // Notion-style page cover banner. Surfaces Page.coverImageUrl; uploads reuse
@@ -39,19 +40,11 @@ export function PageCover({
   if (!coverImageUrl && !editable) return null;
 
   if (!coverImageUrl) {
-    // Editable, no cover yet: the "Add cover" affordance is revealed via
-    // parent hover — this component just renders the button, the parent
-    // controls opacity via the hover-reveal row.
     return (
       <>
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          disabled={uploading}
-          className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs text-muted-foreground/70 hover:bg-muted hover:text-foreground disabled:opacity-50"
-        >
-          <ImagePlus className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Add cover"}
-        </button>
+        <Button variant="ghost" size="sm" onClick={() => inputRef.current?.click()} pending={uploading}>
+          Add cover
+        </Button>
         <input
           ref={inputRef}
           type="file"
@@ -72,16 +65,17 @@ export function PageCover({
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-1 rounded bg-[var(--os-on-art-chip)] px-2 py-1 text-xs text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)] disabled:opacity-50 touch:min-h-10 touch:px-3"
+            aria-busy={uploading || undefined}
+            className="inline-flex items-center gap-1 rounded-md bg-[var(--os-on-art-chip)] px-2 py-1 text-xs text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)] disabled:opacity-50 touch:min-h-10 touch:px-3"
           >
-            <ImagePlus className="h-3.5 w-3.5" /> {uploading ? "Uploading…" : "Change"}
+            {uploading ? <LoaderCircle className="size-icon-sm animate-spin" aria-hidden /> : <ImagePlus className="size-icon-sm" />} Change
           </button>
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="inline-flex items-center gap-1 rounded bg-[var(--os-on-art-chip)] px-2 py-1 text-xs text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)] touch:min-h-10 touch:px-3"
+            className="inline-flex items-center gap-1 rounded-md bg-[var(--os-on-art-chip)] px-2 py-1 text-xs text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)] touch:min-h-10 touch:px-3"
           >
-            <Trash2 className="h-3.5 w-3.5" /> Remove
+            <Trash2 className="size-icon-sm" /> Remove
           </button>
           <input
             ref={inputRef}

@@ -1,7 +1,8 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Form } from "react-router";
 import { Repeat } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
@@ -12,8 +13,9 @@ import { MultiSelect } from "~/components/ui/floating";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { NO_REPEAT, RepeatField, repeatSpecToRRule, type RepeatSpec } from "~/calendar/components/RepeatField";
 import type { TermLite } from "~/calendar/lib/series-end";
-import { FIELD_COL } from "./manage-ui";
-import { formatDayLabel, minutesOf, timeFromMinutes } from "./session-calendar";
+import { formatDayLabel, minutesOf, timeFromMinutes } from "./session-times";
+
+const FIELD_COL = "flex flex-col gap-2";
 
 export type SessionDraft = {
   date: string;
@@ -46,7 +48,7 @@ export function SessionDialog({
   const titleId = useId();
   const formId = useId();
   const confirmDelete = useConfirmSubmit()({
-    title: "Delete this session?",
+    title: `Delete ${quoted(state?.kind === "edit" ? state.label : "", "this session")}?`,
     description: "Its assignments are deleted and its calendar invite is cancelled. Materials stay with the course.",
     confirmLabel: "Delete",
     tone: "destructive",
@@ -74,7 +76,7 @@ export function SessionDialog({
   const close = () => queueMicrotask(onClose);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-xl")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId={titleId}
         title={draft.date ? formatDayLabel(draft.date) : "Pick a date"}
@@ -116,7 +118,7 @@ export function SessionDialog({
         {isNew && (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-start gap-2">
-              <Repeat className="mt-2 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+              <Repeat className="mt-2 size-icon shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
                 <RepeatField
                   value={repeat}
@@ -124,12 +126,11 @@ export function SessionDialog({
                   anchorLocal={anchor}
                   terms={terms}
                   labelClassName="sr-only"
-                  fieldClassName="h-9 w-full max-w-xs rounded-lg px-3 text-sm"
                 />
               </div>
             </div>
             {rule && (
-              <p className="pl-6 text-xs text-os-grey">
+              <p className="pl-6 text-xs text-muted-foreground">
                 Each repeat becomes its own session, up to 60. Rename or move any of them afterward.
               </p>
             )}
@@ -167,7 +168,7 @@ export function SessionDialog({
               ariaLabel="Journey modules"
             />
             {rule && draft.journeyModuleIds.length > 0 && (
-              <p className="text-xs text-os-grey">Every repeat gets these modules. Change any session afterward.</p>
+              <p className="text-xs text-muted-foreground">Every repeat gets these modules. Change any session afterward.</p>
             )}
           </div>
         )}
@@ -205,10 +206,10 @@ export function SessionDialog({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" form={formId} disabled={!draft.date || !draft.start || !draft.end || draft.end <= draft.start}>
+          <ModalCancel onCancel={onClose} />
+          <Button type="submit" form={formId} disabledReason={
+              !draft.date || !draft.start || !draft.end ? "Pick a day and both times." : draft.end <= draft.start && "The end has to be after the start."
+            }>
             {isNew ? (rule ? "Add sessions" : "Add session") : "Save"}
           </Button>
         </div>

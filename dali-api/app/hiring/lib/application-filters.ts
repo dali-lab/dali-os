@@ -1,3 +1,5 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
+import { PIPELINE_STAGE_LABELS, PIPELINE_STAGE_ORDER, pipelineStageMeaning, type PipelineStage } from "~/hiring/lib/pipeline-stage";
 import { matchesAllWords } from "~/lib/person-search";
 import { readSortParams, writeSortParams } from "~/lib/sort-params";
 
@@ -15,7 +17,6 @@ export type EngagementFilter = (typeof ENGAGEMENT_FILTERS)[number]["key"];
 export type ApplicationFilters = {
   domainIds: string[];
   statuses: string[];
-  stage: string | null;
   // Every selected signal must hold (AND), so narrowing stays predictable.
   engagement: EngagementFilter[];
   // Application events (help hours, socials) the applicant attended. Any
@@ -28,23 +29,56 @@ export const APPLICATION_SORT_COLUMNS = [
   { key: "name", label: "Applicant" },
   { key: "domain", label: "Domain" },
   { key: "status", label: "Status" },
-  { key: "submittedAt", label: "Submitted" },
+  { key: "reviewsIn", label: "Reviews in" },
   { key: "reviewers", label: "Reviewers" },
   { key: "interviewers", label: "Interviewers" },
+  { key: "submittedAt", label: "Submitted" },
 ] as const;
 export type ApplicationSortKey = (typeof APPLICATION_SORT_COLUMNS)[number]["key"];
 export type ApplicationSort = { key: ApplicationSortKey; dir: "asc" | "desc" };
 
 export const DEFAULT_SORT: ApplicationSort = { key: "name", dir: "asc" };
 
-// While a cycle is under review the table tracks who is on each applicant;
-// otherwise it shows when they submitted.
-export function applicationColumns(cycleStatus: string) {
-  const keys: ApplicationSortKey[] =
-    cycleStatus === "UnderReview"
-      ? ["name", "domain", "status", "reviewers", "interviewers"]
-      : ["name", "domain", "status", "submittedAt"];
-  return APPLICATION_SORT_COLUMNS.filter((c) => keys.includes(c.key));
+export function applicationColumns(cycleStatus: string, showPipeline = false) {
+  const hidden = new Set<ApplicationSortKey>();
+  if (!countsReviews(cycleStatus, showPipeline)) hidden.add("reviewsIn");
+  if (cycleStatus !== "UnderReview") {
+    hidden.add("reviewers");
+    hidden.add("interviewers");
+  }
+  return APPLICATION_SORT_COLUMNS.filter((c) => !hidden.has(c.key));
+}
+
+/** Core and domain leads see how many reviews are in once applications close. */
+export function countsReviews(cycleStatus: string, showPipeline: boolean): boolean {
+  return showPipeline && cycleStatus !== "Draft" && cycleStatus !== "Open";
+}
+
+// Links and remembered views from before one Status filter covered both.
+const OLD_STATUS: Record<string, string> = { Draft: "InProgress" };
+
+/** The picked statuses this viewer's list can show. People who don't see stages filter by the application's own status. */
+export function knownStatuses(values: readonly string[], showPipeline: boolean): string[] {
+  const known: readonly string[] = showPipeline ? PIPELINE_STAGE_ORDER : APPLICATION_STATUSES;
+  return [...new Set(values.map((v) => (showPipeline ? (OLD_STATUS[v] ?? v) : v)))].filter((v) => known.includes(v));
+}
+
+export const APPLICATION_STATUSES = ["Submitted", "Draft", "Withdrawn"] as const;
+
+const APPLICATION_STATUS_LOOK: Record<string, { label: string; dot: StatusMeaning }> = {
+  Submitted: { label: "Submitted", dot: "active" },
+  Draft: { label: "Not submitted", dot: "unset" },
+  Withdrawn: { label: "Withdrawn", dot: "unset" },
+};
+
+/** A status or a stage as the list words it. */
+export function applicationStatusLook(status: string): { label: string; dot: StatusMeaning } {
+  return (
+    APPLICATION_STATUS_LOOK[status] ?? {
+      label: PIPELINE_STAGE_LABELS[status as PipelineStage] ?? status,
+      dot: pipelineStageMeaning(status),
+    }
+  );
 }
 
 // A remembered sort on a column the current cycle doesn't show falls back to
@@ -75,8 +109,7 @@ const SORT_KEYS = APPLICATION_SORT_COLUMNS.map((c) => c.key);
 export function filtersFromParams(params: URLSearchParams): ApplicationFilters {
   return {
     domainIds: params.getAll(LIST_PARAMS.domainIds),
-    statuses: params.getAll(LIST_PARAMS.statuses),
-    stage: params.get("stage") || null,
+    statuses: [...params.getAll(LIST_PARAMS.statuses), ...params.getAll("stage").filter(Boolean)],
     engagement: params.getAll(LIST_PARAMS.engagement).filter(isEngagement),
     eventIds: params.getAll(LIST_PARAMS.eventIds),
     pieIncludesInProgress: params.get("pie") === "all",
@@ -98,10 +131,7 @@ export function writeViewParams(
     params.delete(LIST_PARAMS[field]);
     for (const v of values) params.append(LIST_PARAMS[field], v);
   }
-  if (next.stage !== undefined) {
-    if (next.stage) params.set("stage", next.stage);
-    else params.delete("stage");
-  }
+  if (next.statuses !== undefined) params.delete("stage");
   if (next.pieIncludesInProgress !== undefined) {
     if (next.pieIncludesInProgress) params.set("pie", "all");
     else params.delete("pie");
@@ -115,6 +145,7 @@ type SortableApplication = {
   domain: string;
   status: string;
   submittedAt: string | null;
+  reviewsIn: string | null;
   reviewers: string | null;
   interviewers: string | null;
 };
@@ -132,7 +163,7 @@ export function sortApplications<T extends SortableApplication>(
     if (x === y) return 0;
     if (x === null) return 1;
     if (y === null) return -1;
-    return sign * x.localeCompare(y);
+    return sign * x.localeCompare(y, undefined, { numeric: true });
   });
 }
 

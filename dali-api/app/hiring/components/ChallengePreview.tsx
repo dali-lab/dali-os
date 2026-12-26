@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { useMemo, useState } from "react";
 import type { Question } from "~/types";
 import { FormFieldList } from "~/forms/components/FormField";
@@ -22,11 +23,11 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
   return (
     <div className="space-y-6">
       <p className="text-xs text-muted-foreground italic">
-        Preview — fields are disabled. Applicants will see this exactly.
+        Preview. Applicants see exactly this.
       </p>
 
       {!isEmptyBlocks(description) && (
-        <div className="text-foreground px-4 py-3 rounded-lg border border-border bg-muted/30">
+        <div className="text-foreground px-4 py-3 rounded-lg border border-border bg-os-well">
           <DocEditor
             features="notes"
             density="compact"
@@ -37,7 +38,7 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
       )}
 
       {questions.length === 0 ? (
-        <p className="text-sm text-muted-foreground/70 italic">No questions in this version.</p>
+        <p className="text-sm text-muted-foreground">No questions in this version.</p>
       ) : (
         <div className="space-y-6">
           <FormPageHeading page={page} />
@@ -47,9 +48,7 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
             labelClassName="font-semibold"
             labelSuffix={q =>
               q.data.afterDomains ? (
-                <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-os-amber/15 text-os-amber align-middle">
-                  Shown after domain questions
-                </span>
+                <Pill className="ml-2 align-middle">Shown after domain questions</Pill>
               ) : null
             }
           />
@@ -59,7 +58,6 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
                   onClick={() => setIndex((i) => Math.max(0, i - 1))}
                 >
                   Back
@@ -72,7 +70,6 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
                 <Button
                   type="button"
                   variant="primary"
-                  size="sm"
                   className="ml-auto"
                   onClick={() => setIndex((i) => Math.min(pages.length - 1, i + 1))}
                 >

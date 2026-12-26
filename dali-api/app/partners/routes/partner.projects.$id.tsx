@@ -1,5 +1,4 @@
 import { useLoaderData } from "react-router";
-import { FolderKanban } from "lucide-react";
 import type { Route } from "./+types/partner.projects.$id";
 import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
@@ -23,7 +22,6 @@ export const handle = {
       {
         label: project?.name ?? "Project",
         emoji: project?.iconEmoji ?? null,
-        icon: <FolderKanban className="h-3.5 w-3.5" />,
       },
     ];
   },

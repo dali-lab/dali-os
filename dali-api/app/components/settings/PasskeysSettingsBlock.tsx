@@ -1,14 +1,15 @@
+import { formatDateShort } from "~/lib/display";
+import { SkeletonRows } from "~/components/ui/Skeleton";
+import { Notice } from "~/components/ui/Notice";
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { KeyRound, Pencil, Plus } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
-import { useOsChrome } from "~/components/os-chrome";
 import { getAuthenticatorLabel } from "~/lib/passkey-authenticators";
 import {
   SettingsEmptyRow,
   SettingsIconTile,
-  settingsDangerBtn,
   settingsList,
 } from "~/components/settings/SettingsSection";
 import { TextInput } from "~/components/ui/TextInput";
@@ -37,7 +38,7 @@ function formatAdded(value: string | Date | null | undefined): string | null {
   const d = value instanceof Date ? value : new Date(value);
   return Number.isNaN(d.getTime())
     ? null
-    : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    : formatDateShort(d);
 }
 
 export function usePasskeys() {
@@ -180,29 +181,27 @@ export type PasskeysState = ReturnType<typeof usePasskeys>;
 
 export function AddPasskeyButton({ state }: { state: PasskeysState }) {
   return (
-    <button
-      type="button"
-      className="os-add-btn"
+    <Button
+      variant="secondary"
       onClick={() => void state.addPasskey()}
-      disabled={state.busy}
+      pending={state.busy}
     >
-      <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
-      {state.busy ? "Waiting for device…" : "Passkey"}
-    </button>
+      <Plus className="size-icon" aria-hidden />
+      Add passkey
+    </Button>
   );
 }
 
 export function PasskeysList({ state }: { state: PasskeysState }) {
-  const { actionBtn } = useOsChrome();
   const { passkeys, error, editingId, editValue, setEditValue, savingRename } = state;
 
   return (
     <div className="flex flex-col gap-3">
       {error && (
-        <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
+        <Notice tone="danger">{error}</Notice>
       )}
       <ul className={settingsList}>
-        {passkeys === null && <SettingsEmptyRow>Loading…</SettingsEmptyRow>}
+        {passkeys === null && <li className="px-4"><SkeletonRows rows={1} label="Loading passkeys" /></li>}
         {passkeys?.length === 0 && (
           <SettingsEmptyRow>No passkeys yet.</SettingsEmptyRow>
         )}
@@ -212,7 +211,7 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
           return (
             <li key={pk.id} className="flex items-center gap-4 px-6 py-4">
               <SettingsIconTile>
-                <KeyRound className="h-4 w-4" />
+                <KeyRound className="size-icon" />
               </SettingsIconTile>
               <div className="min-w-0 flex-1">
                 {editing ? (
@@ -233,10 +232,10 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
                       aria-label="Passkey name"
                       className="min-w-48 flex-1"
                     />
-                    <Button type="submit" variant="primary" size="sm" disabled={savingRename}>
+                    <Button type="submit" variant="primary" disabled={savingRename}>
                       Save
                     </Button>
-                    <button type="button" className={actionBtn()} onClick={state.cancelRename}>
+                    <button type="button" className={buttonClasses("ghost")} onClick={state.cancelRename}>
                       Cancel
                     </button>
                   </form>
@@ -256,13 +255,9 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
                 )}
               </div>
               {!editing && (
-                <button
-                  type="button"
-                  className={settingsDangerBtn}
-                  onClick={() => void state.removePasskey(pk.id, labelFor(pk))}
-                >
+                <Button variant="secondary" tone="danger" size="sm" onClick={() => void state.removePasskey(pk.id, labelFor(pk))}>
                   Remove
-                </button>
+                </Button>
               )}
             </li>
           );

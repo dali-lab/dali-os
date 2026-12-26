@@ -1,5 +1,8 @@
+import { useTabHref } from "~/hooks/useTabHref";
+import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
-import { useOsChrome } from "~/components/os-chrome";
 import {
   Form,
   Link,
@@ -8,21 +11,17 @@ import {
   useLoaderData,
   useNavigate,
   useRevalidator,
-  useSearchParams,
+  type ShouldRevalidateFunctionArgs,
 } from "react-router";
-import {
-  Pencil,
-  Calendar,
-  LayoutGrid,
-  ClipboardList,
-  Info,
-  FileText,
-  Mail,
-} from "lucide-react";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { FolderKanban, Pencil } from "lucide-react";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { PageTabRow } from "~/components/os-page";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { IconButton } from "~/components/ui/IconButton";
 import { deletePartnerApplication } from "../lib/partner-application-delete.server";
-import { DeleteApplicationButton } from "../components/application/DeleteApplicationButton";
+import { useDeleteApplicationRow } from "../components/application/useDeleteApplicationRow";
+import { PageBarMenuItems, PageBarTitle } from "~/components/shell/page-bar-slot";
+import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/core.partners.applications.$id";
@@ -32,6 +31,7 @@ import { updatePartnerApplication } from "../lib/partner-application-update.serv
 import { BadRequestError, NotFoundError } from "~/lib/http-error";
 import { promotePartnerApplication } from "../lib/partner-promote.server";
 import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import { debriefPartnerMeeting, logPartnerMeeting } from "../lib/partner-meetings.server";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -73,13 +73,15 @@ import { ProjectIcon } from "~/components/ProjectIcon";
 import { postPartnerApplicationIntent } from "../lib/partner-detail-fetch";
 import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { listActiveCoreMembers, resolveApplicationIcon } from "~/lib/core-members.server";
-import { DetailsLayout, RailGroup, STAGE_TONE } from "../components/application/rail";
-import { initialRecordTab, type RecordTab } from "../lib/record-tab";
+import { STAGE_TONE } from "../lib/partner-home";
+import { DetailsLayout, RailGroup } from "../components/application/rail";
+import { SummarySection } from "../components/application/SummarySection";
+import { APPLICATION_TABS, RECORD_TABS, type RecordTab } from "../lib/record-tab";
 import { EvaluationTab } from "../components/application/EvaluationTab";
 import { ActivityTab } from "../components/application/ActivityTab";
 import { EmailTab } from "../components/application/EmailTab";
 import { MeetingsTab } from "../components/application/MeetingsTab";
-import { StageActions } from "../components/application/StageActions";
+import { splitStageControls, useStageActions } from "../components/application/StageActions";
 import { SowTab } from "../components/application/SowTab";
 import { ScheduleInterviewModal } from "../components/ScheduleInterviewModal";
 import { TextArea } from "~/components/ui/TextArea";
@@ -91,7 +93,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
   return [
     {
       title: a
-        ? `${a.title} · Partner Applications · DALI OS`
+        ? `${a.title} · Partner applications · DALI OS`
         : "Partner Application · DALI OS",
     },
   ];
@@ -100,9 +102,13 @@ export const meta: Route.MetaFunction = ({ data }) => {
 // The trailing crumb reads the application title off `trailLabel`, set below,
 // so the trail is "Core › Partner CRM › <application title>".
 export const handle = {
-  ...coreHandle("partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
+  ...partnerRecordHandle("/core/partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
@@ -663,8 +669,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     } else if (intent === "meeting-create") {
       const dateRaw = (form.get("meetingDate") as string | null)?.trim() ?? "";
       if (!dateRaw) return { error: "Meeting date is required." };
-      const scheduledAt = new Date(dateRaw);
-      if (isNaN(scheduledAt.getTime())) return { error: "Invalid meeting date." };
+      const scheduledAt = zonedDateTimeLocalToUtc(dateRaw, APPLICATION_TZ);
+      if (!scheduledAt || isNaN(scheduledAt.getTime())) return { error: "Invalid meeting date." };
       const attendeeUserIds = form
         .getAll("attendeeUserIds")
         .map((v) => String(v).trim())
@@ -690,10 +696,10 @@ export async function action({ request, params }: Route.ActionArgs) {
 
       const notifyPartner = form.get("notifyPartner") === "on";
       if (notifyPartner && app?.applicantContact?.email) {
-        const when = scheduledAt.toLocaleString("en-US", {
+        const when = `${formatInTimeZone(scheduledAt, APPLICATION_TZ, {
           dateStyle: "long",
           timeStyle: "short",
-        });
+        })} ${APPLICATION_TZ_LABEL}`;
         await sendMeetingInviteEmail(
           app.applicantContact.email,
           app.applicantContact.name,
@@ -809,7 +815,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   } else {
     return { error: "Unknown action." };
   }
-  return redirect(`/core/partners/applications/${params.id}`);
+  return redirect(`/core/partners/applications/${params.id}${new URL(request.url).search}`);
 }
 
 // loader returns redirect() (a Response) on auth-fail branches; the component
@@ -838,32 +844,27 @@ export default function PartnerApplicationDetail() {
   const actionData = useActionData<typeof action>();
   const revalidator = useRevalidator();
   const refresh = () => revalidator.revalidate();
-  const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<RecordTab>(() => initialRecordTab(searchParams.get("tab")));
+  const { tabHref } = useTabHref();
+  const [tab] = useSearchParamChoice<RecordTab>("tab", RECORD_TABS, "overview");
   const [showScheduler, setShowScheduler] = useState(false);
 
   const topBar = actionData?.error ? (
-    <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+    <Notice tone="danger">
       {actionData.error}
-    </div>
+    </Notice>
   ) : null;
 
   const header = <Header application={application} canEdit={canEdit} />;
   const details = (
-    <DetailsSection application={application} canEdit={canEdit} />
+    <SummarySection application={application} canEdit={canEdit} />
   );
-  // CRM working sections (only meaningful with edit permission). StageActions
-  // is the same stage-aware footer the modal uses (specs/partner-crm.md §5) —
-  // it also covers the Accepted-stage "Create project" action, so there is no
-  // separate promote block here any more.
-  const stageActions = canEdit ? (
-    <StageActions
-      application={application}
-      canEdit={canEdit}
-      onOpenSchedule={() => setShowScheduler(true)}
-      onChanged={refresh}
-    />
-  ) : null;
+  const stageActions = useStageActions({
+    application,
+    canEdit,
+    onOpenSchedule: () => setShowScheduler(true),
+    onChanged: refresh,
+  });
+  const stageControls = splitStageControls(stageActions.controls);
   const evaluation = canEdit ? (
     <EvaluationTab
       applicationId={application.id}
@@ -890,7 +891,7 @@ export default function PartnerApplicationDetail() {
         <div className="flex flex-col gap-3">
           {formAnswers.map((row) => (
             <div key={row.key}>
-              <p className="mb-0.5 text-sm text-os-grey">{row.label}</p>
+              <p className="mb-0.5 text-sm text-muted-foreground">{row.label}</p>
               <p className="whitespace-pre-wrap text-sm text-foreground"><AnswerValue value={row.value} files={row.files} kind={row.kind} /></p>
             </div>
           ))}
@@ -915,6 +916,7 @@ export default function PartnerApplicationDetail() {
   // details) is the default, front-and-center, like every CRM record page.
   const activityFeed = (
     <ActivityTab
+      card
       applicationId={application.id}
       activities={activities}
       actorNames={actorNames}
@@ -963,35 +965,26 @@ export default function PartnerApplicationDetail() {
     <EmailTab contactId={application.applicant?.id ?? ""} threads={emailThreads} />
   );
 
-  const TABS = [
-    { key: "overview", label: "Overview", icon: LayoutGrid },
-    { key: "evaluation", label: "Evaluation", icon: ClipboardList },
-    { key: "meetings", label: "Meetings", icon: Calendar },
-    { key: "details", label: "Details", icon: Info },
-    { key: "sow", label: "Statement of work", icon: FileText },
-    { key: "email", label: "Email", icon: Mail },
-  ] as const;
-
   return (
     <>
     <div className="flex flex-col gap-6">
       {topBar}
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        {header}
-        {stageActions}
-      </div>
+      {header}
+      <PageBarMenuItems items={stageControls.menu} />
 
-      <SegmentedTabButtons
+      <PageTabRow
         label="Record sections"
-        className="self-start"
-        items={TABS.map((t) => ({
+        controls={stageControls.row}
+        tabs={APPLICATION_TABS.map((t) => ({
           label: t.label,
           icon: t.icon,
           active: tab === t.key,
-          onClick: () => setTab(t.key),
+          href: tabHref(t.key === "overview" ? null : t.key),
         }))}
       />
+
+      {stageActions.panel}
 
       {tab === "overview" && activityFeed}
       {tab === "evaluation" &&
@@ -1007,7 +1000,7 @@ export default function PartnerApplicationDetail() {
           </p>
         ))}
       {tab === "details" && (
-        <div className="rounded-os-card bg-os-card p-5">
+        <div className="rounded-os-card bg-card p-5 border border-border">
           <DetailsLayout>
             {propertyRail}
             {details}
@@ -1045,76 +1038,57 @@ function Header({
   application: LoaderData["application"];
   canEdit: boolean;
 }) {
-  const chrome = useOsChrome();
   const revalidator = useRevalidator();
   const navigate = useNavigate();
-  const [editing, setEditing] = useState(false);
+  const toast = useToast();
+  const deleteRow = useDeleteApplicationRow({
+    application,
+    canEdit,
+    onDeleted: () => navigate("/core/partners"),
+  });
+
+  async function save(intent: "title" | "icon", fields: Record<string, string | null>) {
+    const result = await postPartnerApplicationIntent(application.id, intent, fields);
+    if (!result.ok) toast.error(result.error ?? "Couldn't save that.");
+    await revalidator.revalidate();
+  }
 
   return (
     <header className="flex min-w-0 flex-col gap-3">
+      <PageBarTitle title={application.title} onRename={canEdit ? (title) => save("title", { title }) : undefined} />
+      <PageBarMenuItems
+        items={[
+          application.resultingProjectId && {
+            group: "overflow",
+            key: "project",
+            label: "Open project",
+            icon: FolderKanban,
+            to: `/projects/${application.resultingProjectId}`,
+          },
+          deleteRow,
+        ]}
+      />
       <div className="flex items-center gap-2 flex-wrap">
-        {editing ? (
-          <Form
-            method="post"
-            onSubmit={() => setEditing(false)}
-            className="flex items-center gap-2"
-          >
-            <input type="hidden" name="intent" value="title" />
-            <TextInput
-              size="lg"
-              name="title"
-              defaultValue={application.title}
-              autoFocus
-              aria-label="Application title"
-              className="min-w-0 flex-1 font-heading text-xl font-bold"
-            />
-            <button type="submit" className={buttonClasses("primary", "sm")}>
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              className={buttonClasses("secondary", "sm")}
-            >
-              Cancel
-            </button>
-          </Form>
+        {canEdit ? (
+          <ProjectIconPicker
+            iconEmoji={application.iconEmoji}
+            editing
+            onChange={(iconEmoji) => void save("icon", { iconEmoji })}
+          />
         ) : (
-          <>
-            {canEdit ? (
-              <ProjectIconPicker
-                iconEmoji={application.iconEmoji}
-                editing
-                onChange={(emoji) => {
-                  void postPartnerApplicationIntent(application.id, "icon", { iconEmoji: emoji }).then(() => revalidator.revalidate());
-                }}
-              />
-            ) : (
-              application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
-            )}
-            <h1 className={chrome.pageTitle}>{application.title}</h1>
-            {canEdit && (
-              <IconButton label="Edit title" icon={Pencil} onClick={() => setEditing(true)} />
-            )}
-            {canEdit && !application.resultingProjectId && (
-              <DeleteApplicationButton
-                applicationId={application.id}
-                title={application.title}
-                onDeleted={() => navigate("/core/partners")}
-              />
-            )}
-          </>
+          application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
         )}
+        <PageTitle>{application.title}</PageTitle>
+        <Pill dot={STAGE_TONE[application.stage]} className="ml-1">{STAGE_LABEL[application.stage]}</Pill>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-os-grey">
-        <Pill dot={STAGE_TONE[application.stage]}>{STAGE_LABEL[application.stage]}</Pill>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <span className="min-w-0">
           {application.applicant?.name ?? "Unknown applicant"}
           {application.partner && (
             <>
               {" · "}
-              <Link to={`/core/partners/orgs/${application.partner.id}`} className="text-os-accent hover:underline">
+              <Link to={`/core/partners/orgs/${application.partner.id}`} className="text-os-accent-ink hover:underline">
                 {application.partner.name}
               </Link>
             </>
@@ -1122,55 +1096,6 @@ function Header({
         </span>
       </div>
     </header>
-  );
-}
-
-function DetailsSection({
-  application,
-  canEdit,
-}: {
-  application: LoaderData["application"];
-  canEdit: boolean;
-}) {
-  return (
-    <RailGroup title="Summary">
-    <Form method="post" className="flex flex-col gap-3">
-      <input type="hidden" name="intent" value="details" />
-      {/* The details intent replaces the term set wholesale, so the terms the
-          rail owns ride along unchanged or saving the summary would clear them. */}
-      {application.targetTerms.map((t) => (
-        <input key={t.termId} type="hidden" name="targetTermId" value={t.termId} />
-      ))}
-
-      {/* Core-written synopsis — partners never see or set this (their prose
-          lives in the application answers). Hidden in read mode when empty
-          so partner-submitted applications don't render a blank row. */}
-      {(canEdit || application.summary !== null) && (
-        canEdit ? (
-          <TextArea
-            name="summary"
-            rows={3}
-            defaultValue={application.summary ?? ""}
-            aria-label="Internal summary"
-            placeholder="A short synopsis for the lab. Partners don't see this."
-          />
-        ) : (
-          <p className="whitespace-pre-wrap text-sm text-foreground">{application.summary}</p>
-        )
-      )}
-
-      {canEdit && (
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            className={buttonClasses("primary", "sm")}
-          >
-            Save changes
-          </button>
-        </div>
-      )}
-    </Form>
-    </RailGroup>
   );
 }
 
@@ -1216,7 +1141,7 @@ function DomainScopeBlock({
   return (
     <RailGroup title="Domain scope">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-col divide-y divide-os-container">
+      <div className="flex flex-col divide-y divide-border">
         {domains.map((d) =>
           editId === d.id ? (
             <DomainScopeEditRow key={d.id} row={d} busy={busy} onCancel={() => setEditId(null)} onSave={(c) => void save(d, c)} />
@@ -1231,10 +1156,10 @@ function DomainScopeBlock({
                     density="compact"
                     editable={false}
                     initialContent={d.expectedChallenges}
-                    className="mt-1 text-sm text-os-grey"
+                    className="mt-1 text-sm text-muted-foreground"
                   />
                 ) : (
-                  <p className="mt-1 text-sm text-os-grey">Not described yet</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Not described yet</p>
                 )}
               </div>
               {canEdit && <IconButton label={`Edit ${d.domainName}`} icon={Pencil} onClick={() => setEditId(d.id)} />}
@@ -1273,13 +1198,13 @@ function DomainScopeEditRow({
         initialContent={row.expectedChallenges}
         onChange={setChallenges}
         placeholder="What should this domain deliver?"
-        className="rounded-xl border bg-os-card py-2"
+        className="rounded-xl border bg-card py-2"
       />
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={onCancel} className={buttonClasses("ghost")}>
           Cancel
         </button>
-        <button type="submit" disabled={busy} className={buttonClasses("primary", "sm")}>
+        <button type="submit" disabled={busy} className={buttonClasses("primary")}>
           Save
         </button>
       </div>

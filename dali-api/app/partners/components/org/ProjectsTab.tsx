@@ -1,15 +1,16 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { Form, Link } from "react-router";
 import { Plus, Settings2, Unlink } from "lucide-react";
 import { Select } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
 import { maintenanceLabel } from "../../lib/partner-renewals";
-import { DotPill } from "./OrgStatusPill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
 
 type Props = Pick<PartnerOrgLoaderData, "org" | "linkableProjects" | "canEdit">;
@@ -25,20 +26,20 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={os.sectionTitle}>Funded projects</h2>
         {canEdit && linkableProjects.length > 0 && (
-          <button type="button" onClick={() => setLinking((v) => !v)} className={os.quietBtn}>
-            <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+          <button type="button" onClick={() => setLinking((v) => !v)} className={buttonClasses("secondary", "sm")}>
+            <Plus className="size-icon-sm" aria-hidden />
             Link project
           </button>
         )}
       </div>
 
-      <div className="rounded-os-card bg-os-card px-5">
+      <div className="rounded-os-card bg-card px-5 border border-border">
         {linking && canEdit && (
           <Form
             method="post"
             className={cn(
               os.formClass,
-              "flex flex-wrap items-end gap-3 border-b border-os-container py-4",
+              "flex flex-wrap items-end gap-3 border-b border-border py-4",
             )}
           >
             <input type="hidden" name="intent" value="project-link" />
@@ -59,13 +60,13 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
         )}
 
         {org.projects.length === 0 ? (
-          <p className="py-6 text-sm text-os-grey">No linked projects.</p>
+          <p className="py-6 text-sm text-muted-foreground">No linked projects.</p>
         ) : (
           <ul>
             {org.projects.map((pp) => (
               <li
                 key={pp.id}
-                className="flex flex-col gap-2 border-b border-os-container py-3 last:border-0"
+                className="flex flex-col gap-2 border-b border-border py-3 last:border-0"
               >
                 <div className="flex items-center gap-3">
                   <ProjectIcon iconEmoji={pp.project.iconEmoji} />
@@ -77,25 +78,19 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
                       >
                         {pp.project.name}
                       </Link>
-                      <DotPill dot={pp.active ? "bg-os-green" : "bg-os-muted"}>
-                        {pp.active
-                          ? "Active"
-                          : pp.project.status === "Archived"
-                            ? "Archived"
-                            : "Ended"}
-                      </DotPill>
+                      <StatusTag word={pp.active ? "Active" : pp.project.status === "Archived" ? "Archived" : "Ended"} />
                       {pp.project.maintenancePlans[0] && (
-                        <DotPill dot="bg-os-accent">
+                        <Pill>
                           {maintenanceLabel(pp.project.maintenancePlans[0].plan)}
-                        </DotPill>
+                        </Pill>
                       )}
                     </span>
-                    <div className="text-xs text-os-grey">
+                    <div className="text-xs text-muted-foreground">
                       {pp.startedAt
-                        ? `Since ${new Date(pp.startedAt).toLocaleDateString()}`
+                        ? `Since ${formatDateShort(pp.startedAt)}`
                         : "No start date"}
                       {pp.endedAt
-                        ? ` · Ended ${new Date(pp.endedAt).toLocaleDateString()}`
+                        ? ` · Ended ${formatDateShort(pp.endedAt)}`
                         : ""}
                     </div>
                   </div>
@@ -110,8 +105,8 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
                 {/* End/Unlink change what the partner can see — kept behind a
                     disclosure + confirm so neither is a stray one-click. */}
                 {canEdit && managingId === pp.id && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-os-item bg-os-well p-3">
-                    <p className="min-w-[220px] flex-1 text-xs text-os-grey">
+                  <div className="flex flex-wrap items-center gap-3 rounded-os-item bg-popover p-3 border border-border">
+                    <p className="min-w-[220px] flex-1 text-xs text-muted-foreground">
                       Ending keeps the history and closes the partner's live access.
                       Unlinking deletes the partnership record entirely.
                     </p>
@@ -122,13 +117,13 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
                           title: `End the partnership on ${pp.project.name}?`,
                           description:
                             "The partner loses live access to it; the record stays.",
-                          confirmLabel: "End partnership",
+                          confirmLabel: "End",
                           tone: "destructive",
                         })}
                       >
                         <input type="hidden" name="intent" value="project-end" />
                         <input type="hidden" name="projectPartnerId" value={pp.id} />
-                        <Button type="submit" variant="secondary" size="sm">
+                        <Button type="submit" variant="secondary">
                           End partnership
                         </Button>
                       </Form>

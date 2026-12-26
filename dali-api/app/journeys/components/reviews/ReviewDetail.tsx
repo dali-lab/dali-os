@@ -1,19 +1,19 @@
+import type { StatusWord } from "~/lib/status-meaning";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Check, FlaskConical, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { buttonClasses } from "~/components/ui/Button";
-import { Pill, type PillTone } from "~/components/ui/Pill";
-import { cn } from "~/lib/cn";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { StatusTag } from "~/components/ui/Pill";
 import { relativeTime } from "~/lib/relative-time";
 import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { SubmissionStatus } from "~/journeys/lib/studio-types";
 import { TextArea } from "~/components/ui/TextArea";
 
-const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: PillTone }>> = {
-  submitted: { label: "Waiting for review", dot: "warning" },
-  approved: { label: "Approved", dot: "success" },
-  "changes-requested": { label: "Changes requested", dot: "danger" },
+const STATUS_WORD: Partial<Record<SubmissionStatus, StatusWord>> = {
+  submitted: "In review",
+  approved: "Approved",
+  "changes-requested": "Needs changes",
 };
 
 /** One submission: open the lab to see the work, leave feedback, decide. */
@@ -24,7 +24,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
   const pending = submission.status === "submitted";
   const mentorIds = studio.criteria.filter((c) => c.mode === "mentor").map((c) => c.id);
   const busy = fetcher.state !== "idle";
-  const pill = STATUS_PILLS[submission.status];
+  const word = STATUS_WORD[submission.status];
   const firstName = learner.name.split(" ")[0] || "the learner";
 
   const decide = (decision: "approved" | "changes-requested") => {
@@ -37,29 +37,29 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
   };
 
   return (
-    <div className="flex flex-col overflow-hidden os-glass rounded-os-card">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-os-container px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
+    <div className="flex flex-col overflow-hidden border border-border bg-card rounded-os-card">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-border px-4 py-3">
+        <div className="flex min-w-0 max-w-full items-center max-sm:basis-full gap-3">
           <Avatar photoUrl={learner.photoUrl} name={learner.name} size="sm" />
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold">{studio.title}</h2>
             <p className="truncate text-xs text-os-muted">
-              {learner.name} · {entry.moduleTitle} · {entry.journeyTitle}
-              {submission.submittedAt && <> · Submitted {relativeTime(submission.submittedAt)}</>}
+              {learner.name}, {entry.moduleTitle}, {entry.journeyTitle}
+              {submission.submittedAt && `. Submitted ${relativeTime(submission.submittedAt)}`}
             </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {pill && <Pill dot={pill.dot}>{pill.label}</Pill>}
-          <Link to={entry.labHref} className={buttonClasses("primary", "sm")}>
-            <FlaskConical className="h-3.5 w-3.5" aria-hidden />
+          {word && <StatusTag word={word} />}
+          <Link to={entry.labHref} className={buttonClasses("secondary")}>
+            <FlaskConical className="size-icon-sm" aria-hidden />
             Try the lab
           </Link>
         </div>
       </header>
 
       <div className="os-form px-5 py-5">
-        <label className="flex flex-col gap-1.5 text-sm text-os-grey">
+        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
           <span>Feedback for {firstName}</span>
           <TextArea
             rows={4}
@@ -73,34 +73,28 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
         {fetcher.data && !fetcher.data.ok && <p className="mt-2 text-sm text-destructive">{fetcher.data.error}</p>}
       </div>
 
-      <div className="shrink-0 border-t border-os-container px-4 py-3">
+      <div className="shrink-0 border-t border-border px-4 py-3">
         {pending ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              disabled={!note.trim() || busy}
-              title={note.trim() ? undefined : "Say what to change in the feedback"}
-              onClick={() => decide("changes-requested")}
-              className={buttonClasses("ghost", "md")}
-            >
-              <X className="h-4 w-4" aria-hidden />
-              Request changes
-            </button>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
               disabled={busy}
-              onClick={() => decide("approved")}
-              className={buttonClasses("primary", "md")}
+              disabledReason={!note.trim() && "Say what to change in the feedback."}
+              onClick={() => decide("changes-requested")}
             >
-              <Check className="h-4 w-4" aria-hidden />
+              <X className="size-icon" aria-hidden />
+              Request changes
+            </Button>
+            <Button disabled={busy} onClick={() => decide("approved")}>
+              <Check className="size-icon" aria-hidden />
               Approve
-            </button>
+            </Button>
           </div>
         ) : (
-          <p className={cn("text-sm", submission.status === "approved" ? "text-os-green" : "text-destructive")}>
-            {submission.status === "approved" ? "Approved" : "Changes requested"}
-            {submission.reviewerName && <span className="text-os-grey"> by {submission.reviewerName}</span>}
-            {submission.reviewedAt && <span className="text-os-muted"> · {relativeTime(submission.reviewedAt)}</span>}
+          <p className="flex flex-wrap items-center gap-1.5 text-sm">
+            <StatusTag word={submission.status === "approved" ? "Approved" : "Needs changes"} />
+            {submission.reviewerName && <span className="text-muted-foreground"> by {submission.reviewerName}</span>}
+            {submission.reviewedAt && <span className="text-muted-foreground"> {relativeTime(submission.reviewedAt)}</span>}
           </p>
         )}
       </div>

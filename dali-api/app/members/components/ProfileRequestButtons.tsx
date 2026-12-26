@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Coffee, FileText } from "lucide-react";
 import { useFetcher } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
@@ -13,7 +14,7 @@ const REQUEST_BUTTONS = {
     title: (name: string) => `Invite ${name} to a coffee chat?`,
     description: (name: string) =>
       `${name} gets an email and a notification with your name, class and role, asking to grab coffee.`,
-    confirmLabel: "Send invite",
+    confirmLabel: "Send",
   },
   ResumeReview: {
     intent: "resume-review",
@@ -23,7 +24,7 @@ const REQUEST_BUTTONS = {
     title: (name: string) => `Ask ${name} to review your resume?`,
     description: (name: string) =>
       `${name} gets an email and a notification with your name, class and role, asking for a resume review.`,
-    confirmLabel: "Send request",
+    confirmLabel: "Send",
   },
 } as const;
 
@@ -59,12 +60,12 @@ function RequestButton({
         type="button"
         onClick={() => void send()}
         disabled={disabled}
-        className="inline-flex items-center gap-1.5 rounded-full border border-os-container px-3 py-1 text-[12px] font-semibold text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground disabled:pointer-events-none disabled:opacity-70"
+        className={buttonClasses("secondary", "sm")}
       >
-        <Icon className="h-3.5 w-3.5" />
+        <Icon className="size-icon-sm" />
         {done ? copy.sentLabel : copy.label}
       </button>
-      {state.state === "cooldown" && <p className="max-w-[16rem] text-right text-xs text-os-grey">{cooldownCopy(kind, state.opensAt)}</p>}
+      {state.state === "cooldown" && <p className="max-w-[16rem] text-right text-xs text-muted-foreground">{cooldownCopy(kind, state.opensAt)}</p>}
       {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
     </div>
   );

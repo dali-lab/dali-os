@@ -1,6 +1,7 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { X } from "lucide-react";
+import { Tabs } from "~/components/ui/Tabs";
 import { IconButton } from "~/components/ui/IconButton";
 import { moduleTitle } from "~/journeys/lib/journey";
 import { updateModule } from "~/journeys/lib/journey-edit";
@@ -41,15 +42,15 @@ export function ModuleEditorPanel({
 
   return (
     <>
-      <div className="shrink-0 border-b border-os-container px-6 pb-4 pt-5">
+      <div className="shrink-0 border-b border-border px-6 pb-4 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-os-muted">Editing module</p>
-            <h2 className="mt-0.5 truncate font-heading text-lg font-semibold">{moduleTitle(mod)}</h2>
+            <h2 className="mt-0.5 truncate text-lg font-semibold">{moduleTitle(mod)}</h2>
           </div>
           <IconButton label="Close module editor" icon={X} onClick={onClose} />
         </div>
-        <SegmentedTabButtons
+        <Tabs
           className="mt-4"
           size="sm"
           stretch
@@ -60,17 +61,14 @@ export function ModuleEditorPanel({
 
       <div className="os-form p-6">
         {issues.length > 0 && (
-          <div className="mb-5 rounded-os-item bg-os-amber/10 px-4 py-3">
-            <p className="flex items-center gap-2 text-sm font-medium text-os-amber">
-              <AlertTriangle className="h-4 w-4" aria-hidden />
-              Fix before publishing
-            </p>
-            <ul className="mt-1.5 space-y-0.5 pl-6 text-sm text-foreground/85">
+          <Notice tone="warning" className="mb-5">
+            <p className="font-semibold">Fix before publishing</p>
+            <ul className="mt-1.5 space-y-0.5">
               {issues.map((issue) => (
                 <li key={issue.message}>{issue.message}</li>
               ))}
             </ul>
-          </div>
+          </Notice>
         )}
         {tab === "details" && <DetailsTab journey={journey} module={mod} onChange={onChange} onDeleted={onClose} />}
         {tab === "pages" && <PagesTab module={mod} onChange={updateMod} />}

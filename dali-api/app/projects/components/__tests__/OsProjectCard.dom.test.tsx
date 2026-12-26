@@ -23,22 +23,23 @@ function mount(partners: OsProjectCardProject["partners"]) {
   );
 }
 
-describe("OsProjectCard partner line", () => {
-  it("shows the partner's initials when it has no logo", () => {
-    const { container } = mount([{ name: "Acme Labs", logoUrl: null }]);
-    expect(container.textContent).toContain("AL");
-    expect(container.textContent).toContain("Acme Labs");
-    expect(container.querySelectorAll("img[src='https://example.com/logo.png']")).toHaveLength(0);
+describe("OsProjectCard", () => {
+  const facts = (partners: OsProjectCardProject["partners"]) => mount(partners).container.querySelector("p")!.textContent;
+
+  it("says its partners and first term in one line", () => {
+    expect(facts([{ name: "Acme Labs", logoUrl: null }, { name: "Tuck", logoUrl: null }])).toBe("Acme Labs, Tuck, 26F");
+    expect(facts([])).toBe("No partners, 26F");
   });
 
-  it("shows the partner's logo when it has one", () => {
-    const { container } = mount([{ name: "Acme Labs", logoUrl: "https://example.com/logo.png" }]);
-    expect(container.querySelector("img[src='https://example.com/logo.png']")).not.toBeNull();
-    expect(container.textContent).not.toContain("AL");
-  });
-
-  it("says no partners when there are none", () => {
+  it("keeps its status beside the name, never on the picture", () => {
     const { container } = mount([]);
-    expect(container.textContent).toContain("No partners");
+    const [cover, body] = [...container.querySelector("article")!.children];
+    expect(cover.textContent).not.toContain("Active");
+    expect(body.textContent).toContain("Active");
+  });
+
+  it("is one link", () => {
+    const links = mount([]).container.querySelectorAll("a");
+    expect([...links].map((a) => a.getAttribute("href"))).toEqual(["/projects/p1"]);
   });
 });

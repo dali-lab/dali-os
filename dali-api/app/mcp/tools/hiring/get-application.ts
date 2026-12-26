@@ -4,12 +4,13 @@ import {
   buildApplicationContext,
   findApplicationForContext,
 } from "~/hiring/lib/application-full-context.server";
+import { getApiBaseUrl } from "~/lib/app-env";
 import { McpNotFoundError, McpForbiddenError } from "../../registry";
 
 export const GET_APPLICATION_TOOL = {
   name: "get_application",
   description:
-    "Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. Requires cycle access and a signed confidentiality agreement.",
+    "Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. During blind review a reviewer gets no identifying answers, and uploads and links come as DALI OS addresses. Requires cycle access and a signed confidentiality agreement.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -45,9 +46,10 @@ export async function runGetApplication(userId: string, input: Input): Promise<u
     );
   }
 
-  const context = await buildApplicationContext(da, access.canSeeLeadsOnly);
+  const context = await buildApplicationContext(da, access.canSeeLeadsOnly, getApiBaseUrl());
+  const { blinded: _blinded, ...shown } = context;
   return {
-    ...context,
+    ...shown,
     interviews: context.interviews.map((iv) => ({
       id: iv.id,
       status: iv.status,

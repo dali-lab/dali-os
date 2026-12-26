@@ -72,7 +72,7 @@ export function TaskOwnerChip({
         placeholder={placeholder}
         emptyLabel={rosterOnly || isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
         icon={selectedName ? <Avatar name={selectedName} size="xs" /> : undefined}
-        className={className ?? cn("w-48", TASK_CHIP_CLASS)}
+        className={className ?? cn("w-48", TASK_CHIP_CLASS)} bare
       />
     </div>
   );
@@ -101,7 +101,7 @@ export function TaskDueChip({
         onChange={onChange}
         placeholder="Add date"
         ariaLabel={ariaLabel}
-        buttonClassName={buttonClassName}
+        buttonClassName={buttonClassName} bare
         formatValue={formatValue}
       />
     </div>
@@ -127,7 +127,7 @@ export function TaskStatusChip({
       ariaLabel={ariaLabel}
       triggerIcon={<StatusDot status={value} />}
       insideEditor
-      buttonClassName={className}
+      buttonClassName={className} bare
     />
   );
 }

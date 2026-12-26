@@ -9,7 +9,7 @@ import {
   listOpenSlotForms,
   loadExpectedRoster,
   loadTermFormPage,
-  loadTermFormsOverview,
+  loadTermFormsForTerm,
   resolveFormRoster,
 } from "~/projects/lib/term-forms.server";
 
@@ -84,6 +84,7 @@ function setup(
   db.user.findMany.mockResolvedValue((opts.roster ?? []).map((id) => ({ id })));
 }
 
+const loadTermFormsOverview = async (now: Date) => (await loadTermFormsForTerm(null, now)).rows;
 const row = (rows: Awaited<ReturnType<typeof loadTermFormsOverview>>, slot: string) => rows.find((r) => r.slot === slot)!;
 
 beforeEach(() => {
@@ -159,6 +160,42 @@ describe("row term", () => {
     await loadTermFormsOverview(new Date("2026-12-04"));
     expect(db.staffingCycle.findUnique).not.toHaveBeenCalled();
     expect(db.staffingCycleFormBinding.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("picking a term", () => {
+  const now = new Date("2027-01-10");
+  const past = () =>
+    setup(
+      [
+        binding({ id: "b1", slot: "intent-to-work", term: T26F, closedAt: new Date("2026-10-20") }),
+        binding({ id: "b2", slot: "intent-to-work", term: T27W, closedAt: new Date("2026-11-20") }),
+        binding({ id: "b3", slot: "level-up", term: T27W, published: true }),
+      ],
+      { next: T27S as never },
+    );
+
+  it("shows all three forms for that term, newest term first in the picker with the next one on top", async () => {
+    past();
+    const { rows, terms, termId } = await loadTermFormsForTerm("t27w", now);
+    expect(termId).toBe("t27w");
+    expect(terms.map((t) => t.code)).toEqual(["27S", "27W", "26F"]);
+    expect(rows.map((r) => [r.term?.code, r.state])).toEqual([["27W", "closed"], ["27W", "open"], ["27W", "not-open"]]);
+  });
+
+  it("marks a form that never ran as too late once the term is over or a later term has it", async () => {
+    past();
+    const byTerm = async (id: string) => Object.fromEntries((await loadTermFormsForTerm(id, now)).rows.map((r) => [r.slot, r.tooLate]));
+    expect(await byTerm("t26f")).toEqual({ "intent-to-work": false, "level-up": true, "project-bids": true });
+    expect(await byTerm("t27w")).toEqual({ "intent-to-work": false, "level-up": false, "project-bids": false });
+    expect(await byTerm("t27s")).toEqual({ "intent-to-work": false, "level-up": false, "project-bids": false });
+  });
+
+  it("falls back to each form's own round for no term or one that isn't there", async () => {
+    past();
+    const { rows, termId } = await loadTermFormsForTerm("nope", now);
+    expect(termId).toBeNull();
+    expect(rows).toEqual(await loadTermFormsOverview(now));
   });
 });
 

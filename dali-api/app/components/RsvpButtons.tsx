@@ -26,7 +26,7 @@ export function RsvpButtons({
   onResponded,
   onFailed,
   onSaved,
-  size = "xs",
+  size = "sm",
   className = "mt-2 gap-1",
 }: {
   notificationId: string;
@@ -69,7 +69,7 @@ export function RsvpButtons({
     }
   }
 
-  const iconCls = size === "xs" ? "w-3 h-3" : "w-4 h-4";
+  const iconCls = size === "sm" ? "size-icon-sm" : "size-icon";
   const options: { answer: Answer; label: string; Icon: typeof Check }[] = [
     { answer: "accepted", label: "Going", Icon: Check },
     { answer: "tentative", label: "Maybe", Icon: HelpCircle },
@@ -85,7 +85,7 @@ export function RsvpButtons({
           onClick={() => sendRsvp(answer)}
           disabled={chosen !== null}
           aria-pressed={chosen === answer}
-          className={buttonClasses((chosen ?? "accepted") === answer ? "primary" : "secondary", size, "gap-1")}
+          className={buttonClasses((chosen ?? "accepted") === answer ? "primary" : "secondary", size)}
         >
           <Icon className={iconCls} />
           {label}

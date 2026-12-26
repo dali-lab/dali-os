@@ -1,7 +1,4 @@
-// Assigned project tasks as the My Tasks surfaces show them (the "Project
-// work" tab). Client-safe: the query lives
-// in ~/lib/tasks, this file is the shape plus the card's status line.
-
+import { formatDay } from "~/lib/display";
 import { DEFAULT_ATTENTION_SETTINGS } from "~/projects/lib/attention";
 
 export const OPEN_WORK_STATUSES = ["Todo", "InProgress", "InReview"] as const;
@@ -15,8 +12,9 @@ export type ProjectWorkItem = {
   dueAt: string | null;
   activityAt: string;
   link: string;
+  /** Known once it's marked done: an assignee outside the project can finish a task but not reopen it. */
+  canReopen?: boolean;
 };
-
 
 export type ProjectWorkMeta = {
   kind: "overdue" | "stale" | "review" | "due" | "none";
@@ -25,14 +23,6 @@ export type ProjectWorkMeta = {
 };
 
 const DAY_MS = 86_400_000;
-
-function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 // One line per card, most pressing first: overdue beats stale beats review.
 // Thresholds match the project status bar (computeProjectStatus).
@@ -54,4 +44,21 @@ export function projectWorkMeta(
   if (item.status === "InReview") return { kind: "review", warn: false, text: "In review" };
   if (item.dueAt) return { kind: "due", warn: false, text: `Due ${formatDay(item.dueAt)}` };
   return { kind: "none", warn: false, text: "No due date" };
+}
+
+const DUE_GROUPS = ["Overdue", "Next 7 days", "Later", "No due date"] as const;
+
+function dueGroup(dueAt: string | null, nowMs: number): (typeof DUE_GROUPS)[number] {
+  if (!dueAt) return "No due date";
+  const due = new Date(dueAt).getTime();
+  if (due < nowMs) return "Overdue";
+  return due < nowMs + 7 * DAY_MS ? "Next 7 days" : "Later";
+}
+
+/** Rows under when they are due, empty groups left out. Rows keep their order inside a group. */
+export function groupByDue<T>(rows: T[], dueAt: (row: T) => string | null, now: Date = new Date()) {
+  return DUE_GROUPS.map((label) => ({
+    label,
+    rows: rows.filter((row) => dueGroup(dueAt(row), now.getTime()) === label),
+  })).filter((group) => group.rows.length > 0);
 }

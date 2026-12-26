@@ -127,9 +127,7 @@ describe("moving to a room", () => {
   it("releases the old booking, books the room for the in-domain interviewer, and stores both ids", async () => {
     const res = await patch({ roomId: "room1" });
     expect(res.status).toBe(200);
-    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: "Serializable",
-    });
+    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ isolationLevel: "Serializable" }));
     expect(releaseInterviewRoom).toHaveBeenCalledWith(INTERVIEW, tx);
     expect(tx.interviewAssignment.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({

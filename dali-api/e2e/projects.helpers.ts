@@ -72,6 +72,13 @@ export async function cleanupTagged(tag: string) {
   });
 }
 
+/** Make a task look untouched for `days`, so the board flags it. */
+export async function ageTask(id: string, days: number) {
+  await withDb((c) =>
+    c.query(`UPDATE "Task" SET "activityAt" = now() - make_interval(days => $2::int) WHERE id = $1`, [id, days]),
+  );
+}
+
 /** Rows the page-level assertions check against, read straight from Postgres. */
 export async function taskRow(title: string) {
   return withDb(async (c) => {

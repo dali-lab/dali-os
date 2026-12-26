@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export function NoAttendanceEventsState() {
@@ -8,6 +9,6 @@ export function NoAttendanceEventsState() {
   );
 }
 
-export function NoAttendanceMatchState() {
-  return <EmptyState art="search" title="No events match this search" />;
+export function NoAttendanceMatchState({ onClear }: { onClear?: () => void }) {
+  return <NoResults title="No events match" onClear={onClear} />;
 }

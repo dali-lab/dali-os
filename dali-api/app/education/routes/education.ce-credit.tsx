@@ -1,3 +1,5 @@
+import { PageTitle } from "~/components/PageTitle";
+import { SectionHeading } from "~/components/SectionHeading";
 import { useEffect, useState } from "react";
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Check } from "lucide-react";
@@ -12,7 +14,7 @@ import {
   myCeStatus,
   submitReflection,
 } from "~/education/lib/ce-credits.server";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { Button } from "~/components/ui/Button";
 import { TextArea } from "~/components/ui/TextArea";
 import { Card } from "~/components/ui/Card";
@@ -22,7 +24,7 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
-import { SEASON_NAMES } from "~/lib/display";
+import { formatDateShort } from "~/lib/display";
 
 export const meta: Route.MetaFunction = () => [{ title: "CE credit · DALI OS" }];
 
@@ -100,7 +102,7 @@ function ProgressTracker({ steps }: { steps: TrackStep[] }) {
               aria-hidden="true"
               className={cn(
                 "absolute right-[calc(50%+20px)] top-[14px] h-1 w-[calc(100%-40px)] rounded-full",
-                step.done ? "bg-[var(--os-status-done-fill)]" : "bg-os-container",
+                step.done ? "bg-[var(--os-status-done-fill)]" : "bg-muted",
               )}
             />
           )}
@@ -109,10 +111,10 @@ function ProgressTracker({ steps }: { steps: TrackStep[] }) {
               "relative flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold",
               step.done
                 ? "bg-[var(--os-status-done-fill)] text-[var(--os-status-done-ink)]"
-                : "border-2 border-os-container bg-background text-os-grey",
+                : "border-2 border-border bg-popover text-muted-foreground",
             )}
           >
-            {step.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
+            {step.done ? <Check className="size-icon" strokeWidth={3} /> : i + 1}
             <span className="sr-only">{step.done ? " done" : " to do"}</span>
           </span>
           <p className="text-sm font-semibold text-foreground">{step.title}</p>
@@ -128,7 +130,6 @@ export default function CeCreditPage() {
   const navigation = useNavigation();
   const chrome = useOsChrome();
   const tz = useUserTimeZone();
-  const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: tz });
 
   const attended = status?.attended ?? [];
   const grant = status?.grants[0];
@@ -183,18 +184,11 @@ export default function CeCreditPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          {term && (
-            <p className={chrome.heading}>
-              {SEASON_NAMES[term.season]} {term.code}
-            </p>
-          )}
-          <h1 className="sr-only">CE credit</h1>
-        </div>
-        <TermFilter terms={terms} selected={selected} includeAll={false} replace />
-      </header>
+    <div className="flex max-w-reading flex-col gap-6">
+      <PageTitle hidden>CE credit</PageTitle>
+      <div className="flex">
+        <TermPicker terms={terms} selected={selected} includeAll={false} replace />
+      </div>
 
       {!term ? (
         <CeCreditNoTermState />
@@ -210,9 +204,9 @@ export default function CeCreditPage() {
               <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">Your reflection</p>
-                  <p className="text-xs text-os-grey">
-                    {reflectedOn} · submitted {fmt.format(new Date(reflection.createdAt))}
-                    {ended ? " · read only" : ` · you can edit until ${fmt.format(new Date(term.endDate))}`}
+                  <p className="text-xs text-muted-foreground">
+                    {reflectedOn}. Submitted {formatDateShort(reflection.createdAt, tz)}
+                    {ended ? "" : `. You can edit it until ${formatDateShort(term.endDate, "UTC")}`}
                   </p>
                 </div>
                 {ended ? (
@@ -225,7 +219,7 @@ export default function CeCreditPage() {
                   </Button>
                 )}
               </Card>
-              <Modal open={viewing} onClose={() => setViewing(false)} labelledBy="my-reflection-title" containerClassName={modalCardClass("max-w-lg")}>
+              <Modal open={viewing} onClose={() => setViewing(false)} labelledBy="my-reflection-title" containerClassName={modalCardClass("medium")}>
                 <ModalHeader
                   titleId="my-reflection-title"
                   title="Your reflection"
@@ -236,8 +230,8 @@ export default function CeCreditPage() {
               </Modal>
             </>
           ) : (
-          <section className={chrome.sectionShell}>
-            <h2 className={chrome.sectionTitle}>Reflection</h2>
+          <section className="flex flex-col gap-3">
+            <SectionHeading title="Reflection" />
             <Form method="post" className={cn(chrome.panel, chrome.panelPad, chrome.formClass, "flex flex-col gap-5")}>
               <input type="hidden" name="intent" value="submit-reflection" />
               <input type="hidden" name="termId" value={term.id} />
@@ -276,7 +270,7 @@ export default function CeCreditPage() {
                 </p>
               )}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-os-grey">
+                <p className="text-xs text-muted-foreground">
                   Goes to the education leads. Only they can see it.
                 </p>
                 <div className="flex items-center gap-2">
@@ -285,7 +279,11 @@ export default function CeCreditPage() {
                       Cancel
                     </Button>
                   )}
-                  <Button type="submit" disabled={!canWrite || !choice || submitting}>
+                  <Button
+                    type="submit"
+                    pending={submitting}
+                    disabledReason={ended ? "This term is over." : !didAttend ? "Attend a session first." : !choice && "Pick what you attended."}
+                  >
                     {reflected ? "Update reflection" : "Submit reflection"}
                   </Button>
                 </div>
@@ -296,8 +294,8 @@ export default function CeCreditPage() {
         </>
       )}
 
-      <section className={chrome.sectionShell}>
-        <h2 className={chrome.sectionTitle}>Why CE credit?</h2>
+      <section className="flex flex-col gap-3">
+        <SectionHeading title="Why CE credit?" />
         <p className={chrome.bodyText}>
           DALI wants the lab to be a place to learn and grow, not just ship projects. CE sessions
           are how that happens.
@@ -305,7 +303,7 @@ export default function CeCreditPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {WHY.map((w, i) => (
             <div key={w.title} className={cn("flex items-start gap-3 rounded-os-card p-4", w.tone)}>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-background/60 text-xs font-semibold">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-popover/60 text-xs font-semibold">
                 {i + 1}
               </span>
               <div>

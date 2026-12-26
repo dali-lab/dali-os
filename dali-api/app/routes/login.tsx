@@ -153,7 +153,7 @@ function LoginBetterAuth({ next, actionData }: {
   next: string | null;
   actionData: Awaited<ReturnType<typeof action>> | undefined;
 }) {
-  const link = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";
+  const link = "font-semibold text-os-accent-ink transition-colors hover:text-os-accent-hover";
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting";
   const submittingProvider = submitting ? navigation.formData?.get("provider") : null;
@@ -237,7 +237,7 @@ function LoginBetterAuth({ next, actionData }: {
             mistyped address gets nothing but sees the same screen. Honest
             phrasing keeps the no-account case from waiting on a code that will
             never arrive. */}
-        <p className="rounded-xl border border-os-container bg-os-card p-4 text-sm leading-relaxed text-muted-foreground">
+        <p className="rounded-os-card border border-border bg-card p-4 text-sm leading-relaxed text-muted-foreground">
           If there's a DALI OS account for{" "}
           <span className="font-medium text-foreground">{codeSent.email}</span>,
           we've emailed a 6-digit code. Enter it below. Codes expire in{" "}
@@ -255,7 +255,6 @@ function LoginBetterAuth({ next, actionData }: {
           <AuthButton
             type="submit"
             loading={submittingProvider === "verify-code"}
-            loadingLabel="Verifying…"
             disabled={submitting}
           >
             Verify code
@@ -263,7 +262,7 @@ function LoginBetterAuth({ next, actionData }: {
         </Form>
         <div className="flex items-center justify-between text-sm">
           <a href="/login" className={cn("group inline-flex items-center gap-1.5", link)}>
-            <ArrowLeft className="h-4 w-4 transition-transform duration-150 ease-out group-hover:-translate-x-0.5" aria-hidden />
+            <ArrowLeft className="size-icon transition-transform motion-safe:group-hover:-translate-x-0.5" aria-hidden />
             Use a different email
           </a>
           <Form method="post">
@@ -273,9 +272,10 @@ function LoginBetterAuth({ next, actionData }: {
             <button
               type="submit"
               disabled={submitting || resent}
+              aria-busy={submittingProvider === "email-code" || undefined}
               className={cn(link, "disabled:text-muted-foreground")}
             >
-              {submittingProvider === "email-code" ? "Sending…" : resent ? "Code sent" : "Resend code"}
+              {resent ? "Code sent" : "Resend code"}
             </button>
           </Form>
         </div>
@@ -323,7 +323,6 @@ function LoginBetterAuth({ next, actionData }: {
           type="submit"
           icon={Mail}
           loading={submittingProvider === "email-code"}
-          loadingLabel="Sending…"
           disabled={submitting}
         >
           Email me a 6-digit code
@@ -344,7 +343,6 @@ function LoginBetterAuth({ next, actionData }: {
         icon={KeyRound}
         onClick={() => void signInWithPasskey()}
         loading={passkeyBusy}
-        loadingLabel="Waiting for passkey…"
         disabled={submitting || passkeyBusy}
       >
         Sign in with a passkey
@@ -385,7 +383,7 @@ export default function Login() {
   return (
     <AuthShellV2
       title={onCodeStep ? "Check your email" : "Sign in to DALI OS"}
-      error={urlError}
+      error={actionData ? null : urlError}
       stepKey={onCodeStep ? "code" : "email"}
     >
       <LoginBetterAuth next={next} actionData={actionData} />

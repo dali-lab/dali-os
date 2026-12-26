@@ -62,7 +62,7 @@ export function EvaluationTab({
         Score each criterion 1 (low) – 5 (high) after the discovery meeting.
       </p>
 
-      <div className="mb-4 rounded-md bg-muted/30 p-3">
+      <div className="mb-4 rounded-lg bg-os-well p-3">
         <p className="mb-2 text-xs font-medium text-muted-foreground">Discovery meeting prompts</p>
         <ol className="list-inside list-decimal space-y-1">
           {FIRST_MEETING_PROMPTS.map((p, i) => (
@@ -114,8 +114,8 @@ export function EvaluationTab({
 
         {canEdit && (
           <div className="flex justify-end">
-            <Button variant="primary" size="sm" onClick={() => void save()} disabled={saving}>
-              {saving ? "Saving…" : "Save evaluation"}
+            <Button variant="primary" onClick={() => void save()} pending={saving}>
+              Save evaluation
             </Button>
           </div>
         )}

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
 import { DateField } from "~/components/ui/DateField";
@@ -223,7 +223,7 @@ export function NewGalleryPostsDialog({
   );
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[760px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("wide")}>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -261,23 +261,23 @@ export function NewGalleryPostsDialog({
             type="button"
             onClick={() => fileRef.current?.click()}
             className={cn(
-              "flex w-full flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed px-6 py-14 text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground",
-              dragging ? "border-os-accent bg-os-accent/5" : "border-os-container",
+              "flex w-full flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed px-6 py-14 text-sm text-muted-foreground transition-colors hover:border-os-container-hi hover:text-foreground",
+              dragging ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border",
             )}
           >
-            <ImagePlus className="h-7 w-7" aria-hidden />
+            <ImagePlus className="size-icon-xl" aria-hidden />
             <span className="font-semibold text-foreground">Choose photos or drop them here</span>
             <span>Up to {GALLERY_MAX_PHOTOS} at a time</span>
           </button>
         ) : (
           <ul className={cn("os-form flex flex-col gap-3", dragging && "opacity-60")}>
             {rows.map((r) => (
-              <li key={r.id} className="flex items-start gap-4 rounded-os-item bg-os-well p-3">
-                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-os-item bg-os-container">
+              <li key={r.id} className="flex items-start gap-4 rounded-os-item bg-popover p-3 border border-border">
+                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-os-item bg-muted">
                   <img src={r.previewUrl} alt="" className="h-full w-full object-cover" />
                   {r.status === "uploading" && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-os-card/70 text-foreground">
-                      <Loader2 className="h-5 w-5 animate-spin" aria-label="Uploading" />
+                    <div className="absolute inset-0 flex items-center justify-center bg-card/70 text-foreground">
+                      <Loader2 className="size-icon-lg animate-spin" aria-label="Uploading" />
                     </div>
                   )}
                 </div>
@@ -326,16 +326,14 @@ export function NewGalleryPostsDialog({
         <div className="mt-6 flex items-center gap-2">
           {rows.length > 0 && rows.length < GALLERY_MAX_PHOTOS && (
             <Button variant="ghost" onClick={() => fileRef.current?.click()}>
-              <ImagePlus className="h-4 w-4" aria-hidden />
+              <ImagePlus className="size-icon" aria-hidden />
               Add photos
             </Button>
           )}
-          <button type="button" onClick={onClose} className="os-btn-ghost ml-auto">
-            Cancel
-          </button>
+          <ModalCancel onCancel={onClose} className="ml-auto" />
           <CoinBadge reason="photo" />
-          <Button variant="primary" size="md" onClick={post} disabled={!canPost}>
-            {posting ? "Posting…" : ready.length > 1 ? `Post ${ready.length}` : "Post"}
+          <Button pending={posting} variant="primary" onClick={post} disabled={!canPost}>
+            {ready.length > 1 ? `Post ${ready.length}` : "Post"}
           </Button>
         </div>
       </div>

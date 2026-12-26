@@ -1,11 +1,23 @@
+import { formatDateShort } from "~/lib/display";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { Notice } from "~/components/ui/Notice";
+import { SectionHeading } from "~/components/SectionHeading";
+import { PageRowControls } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { SaveBar } from "~/components/ui/SaveBar";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
-import { useSearchParamChoice } from "~/hooks/useSearchParamState";
-import { useFetcher } from "react-router";
-import { Check, Copy, Hourglass, MessageSquareWarning, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
-import { PageTabRow } from "~/components/os-page";
+import { useSaveError } from "~/hooks/useSaveError";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
+import { useFetcher, useSearchParams } from "react-router";
+import { Check, Copy, ListChecks, MessageSquareWarning, Pencil, Plus, Settings, Trash2, Undo2 } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Drawer } from "~/components/ui/Drawer";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
+import { panelNav } from "~/components/side-panel/PanelFrame";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
 import { Combobox } from "~/components/ui/floating";
@@ -15,6 +27,7 @@ import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import {
+  LISTSERV_SETTINGS_PATH,
   STATUS_DOT,
   URGENCY_TEXT,
   bySendBy,
@@ -32,7 +45,7 @@ import type { ListservRow } from "~/core/lib/listserv.server";
 import { AttachmentsField, EmailBody, EmailBodyEditor, SubmissionList, newBlockId } from "./parts";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export type ListservData = {
   viewerId: string;
@@ -46,11 +59,46 @@ export type ListservData = {
 };
 
 type ActionData = { ok: true; done: string; count?: number; sentOn?: string } | { ok: false; error: string };
-const VIEWS = ["queue", "sent"] as const;
-type View = (typeof VIEWS)[number];
+const STATUS_BY_PARAM = {
+  submitted: "Submitted",
+  changes: "ChangesRequested",
+  ready: "Approved",
+  sent: "Sent",
+} as const satisfies Record<string, ListservStatus>;
+type StatusParam = keyof typeof STATUS_BY_PARAM;
+const STATUS_PARAMS = Object.keys(STATUS_BY_PARAM) as StatusParam[];
+
+const LEAD_GROUPS: [ListservStatus, string][] = [
+  ["Submitted", "To review"],
+  ["ChangesRequested", "Waiting on the submitter"],
+  ["Approved", "Ready to send"],
+  ["Sent", "Sent"],
+];
+const MEMBER_GROUPS: [ListservStatus, string][] = [
+  ["ChangesRequested", "Needs changes"],
+  ["Submitted", "In review"],
+  ["Approved", "Approved, going out soon"],
+  ["Sent", "Sent"],
+];
+
+/** What needs someone first, each group by send-by date and sent mail newest first. A member's own come first. */
+export function groupSubmissions<T extends Pick<ListservRow, "status" | "sendBy" | "sentOn"> & { submitter: { id: string } }>(
+  rows: readonly T[],
+  { isLead, viewerId }: { isLead: boolean; viewerId: string },
+): { title: string; items: T[] }[] {
+  const mine = (s: T) => Number(!isLead && s.submitter.id === viewerId);
+  return (isLead ? LEAD_GROUPS : MEMBER_GROUPS)
+    .map(([status, title]) => ({
+      title,
+      items: rows
+        .filter((s) => s.status === status)
+        .sort((a, b) => (status === "Sent" ? (b.sentOn ?? "").localeCompare(a.sentOn ?? "") : mine(b) - mine(a) || bySendBy(a, b))),
+    }))
+    .filter((g) => g.items.length > 0);
+}
 
 /** Runs one listserv action and toasts its outcome once. */
-function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => void) {
+function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => void, { toastErrors = true } = {}) {
   const fetcher = useFetcher<ActionData>();
   const toast = useToast();
   const handled = useRef<ActionData | null>(null);
@@ -58,9 +106,9 @@ function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => vo
     const d = fetcher.data;
     if (fetcher.state !== "idle" || !d || handled.current === d) return;
     handled.current = d;
-    if (!d.ok) toast.error(d.error);
-    else onDone?.(d);
-  }, [fetcher.state, fetcher.data, toast, onDone]);
+    if (d.ok) onDone?.(d);
+    else if (toastErrors) toast.error(d.error);
+  }, [fetcher.state, fetcher.data, toast, onDone, toastErrors]);
   const run = (fields: Record<string, string | string[]>) => {
     const body = new FormData();
     for (const [k, v] of Object.entries(fields)) {
@@ -68,7 +116,8 @@ function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => vo
     }
     fetcher.submit(body, { method: "post" });
   };
-  return { run, busy: fetcher.state !== "idle" };
+  const error = fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
+  return { run, error, busy: fetcher.state !== "idle" };
 }
 
 export function ListservPage({ data }: { data: ListservData }) {
@@ -76,11 +125,13 @@ export function ListservPage({ data }: { data: ListservData }) {
   const toast = useToast();
   const { isLead, viewerId, today } = data;
   const leadName = data.lead?.name ?? "The outreach lead";
-  const [view, setView] = useSearchParamChoice<View>("view", VIEWS, "queue");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [status, setStatus] = useSearchParamChoice<StatusParam | "">("view", STATUS_PARAMS, "");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const panel = useRecordPanel("submission");
   const [composer, setComposer] = useState<{ open: boolean; editing: ListservRow | null }>({ open: false, editing: null });
   const [markOpen, setMarkOpen] = useState(false);
-  const [configOpen, setConfigOpen] = useState(false);
+  const [searchParams] = useSearchParams();
+  const settingsOpen = data.isAdmin && searchParams.get("tab") === "settings";
 
   const queue = useMemo(() => data.submissions.filter((s) => s.status !== "Sent"), [data.submissions]);
   const sent = useMemo(() => data.submissions.filter((s) => s.status === "Sent" && s.sentOn), [data.submissions]);
@@ -88,54 +139,79 @@ export function ListservPage({ data }: { data: ListservData }) {
   const overdue = queue.filter((s) => s.sendBy && urgency(s.sendBy, today) === "overdue");
   const mine = queue.filter((s) => s.submitter.id === viewerId);
   const lastSentOn = sent.map((s) => s.sentOn!).sort().pop();
-  const selected = data.submissions.find((s) => s.id === selectedId) ?? null;
+  const selected = data.submissions.find((s) => s.id === panel.id) ?? null;
 
-  const groups: { status: ListservStatus; title: string; empty: string }[] = isLead
-    ? [
-        { status: "Submitted", title: "Needs review", empty: "Nothing waiting for review." },
-        { status: "ChangesRequested", title: "Waiting on the submitter", empty: "" },
-        { status: "Approved", title: "Ready to send", empty: "Approve emails to add them here." },
-      ]
-    : [
-        { status: "ChangesRequested", title: "Changes requested", empty: "" },
-        { status: "Submitted", title: "In review", empty: "" },
-        { status: "Approved", title: "Approved, going out soon", empty: "" },
-      ];
+  const q = query.trim().toLowerCase();
+  const groups = useMemo(
+    () =>
+      groupSubmissions(
+        data.submissions.filter(
+          (s) =>
+            (!status || s.status === STATUS_BY_PARAM[status]) &&
+            (!q || s.subject.toLowerCase().includes(q) || s.submitter.name.toLowerCase().includes(q)),
+        ),
+        { isLead, viewerId },
+      ),
+    [data.submissions, status, q, isLead, viewerId],
+  );
+  const visible = groups.flatMap((g) => g.items);
 
   const marked = useListservAction((d) => {
     setMarkOpen(false);
-    setSelectedId(null);
+    panel.close();
     const n = d.count ?? 0;
     toast.success(
       `${n} ${n === 1 ? "email" : "emails"} recorded as sent ${d.sentOn === today ? "today" : formatDay(d.sentOn!)}`,
     );
   });
 
+  const menu = (
+    <PageBarMenuItems
+      items={[data.isAdmin && { group: "contents", key: "settings", label: "Listserv settings", icon: Settings, to: LISTSERV_SETTINGS_PATH }]}
+    />
+  );
+  if (settingsOpen)
+    return (
+      <>
+        {menu}
+        <ListservSettings data={data} />
+      </>
+    );
+
   return (
     <div className="flex flex-col gap-6">
-      <PageTabRow
-        label="Listserv view"
-        tabs={[
-          { label: "In progress", icon: Hourglass, count: queue.length, active: view === "queue", onClick: () => setView("queue") },
-          { label: "Sent", icon: Send, count: sent.length, active: view === "sent", onClick: () => setView("sent") },
-        ]}
+      {menu}
+      <PageRowControls
         controls={[
-          { key: "submit", label: "Submit an email", icon: Plus, primary: true, onClick: () => setComposer({ open: true, editing: null }) },
+          { key: "new", label: "Submit an email", icon: Plus, primary: true, onClick: () => setComposer({ open: true, editing: null }) },
         ]}
-        onSettings={data.isAdmin ? () => setConfigOpen(true) : undefined}
+      />
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search by subject or person" }}
+        columns={[
+          choiceFilter({
+            key: "status",
+            label: "Status",
+            icon: ListChecks,
+            value: status || null,
+            options: STATUS_PARAMS.map((value) => ({
+              value,
+              label: statusLabel(STATUS_BY_PARAM[value]),
+              count: data.submissions.filter((s) => s.status === STATUS_BY_PARAM[value]).length,
+            })),
+            onChange: (next) => setStatus(next ?? ""),
+          }),
+        ]}
+        count={filterCountText(visible.length, data.submissions.length, ["email", "emails"])}
       />
 
-      {view === "sent" ? (
-        <SentHistory sent={sent} isLead={isLead} viewerId={viewerId} today={today} onOpen={setSelectedId} />
-      ) : (
-        <>
           <section className={cn(os.panel, "grid gap-6 p-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:items-center")}>
             {isLead ? (
               <div>
-                <p className="font-heading text-3xl font-semibold text-foreground">
+                <p className="text-3xl font-semibold text-foreground">
                   {ready.length} {ready.length === 1 ? "email" : "emails"} ready to send
                 </p>
-                <p className="mt-1.5 max-w-xl text-sm text-os-grey">
+                <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
                   Send them from {data.fromAddress} in Gmail (open one and use Copy email), then mark them as sent here
                   so submitters know they went out.
                 </p>
@@ -147,19 +223,19 @@ export function ListservPage({ data }: { data: ListservData }) {
               </div>
             ) : (
               <div>
-                <p className="font-heading text-3xl font-semibold text-foreground">
+                <p className="text-3xl font-semibold text-foreground">
                   {mine.length === 0
                     ? "Nothing of yours in progress"
                     : `${mine.length} of your ${mine.length === 1 ? "emails is" : "emails are"} in progress`}
                 </p>
-                <p className="mt-1.5 max-w-xl text-sm text-os-grey">
+                <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
                   {data.lead
                     ? `${leadName} reviews submissions and sends approved ones from ${data.fromAddress}.`
                     : `No outreach lead is set yet. An admin reviews submissions and sends them from ${data.fromAddress}.`}
                 </p>
               </div>
             )}
-            <div className="flex flex-col gap-3 md:border-l md:border-os-container/70 md:pl-6">
+            <div className="flex flex-col gap-3 md:border-l md:border-border md:pl-6">
               <div className="text-sm">
                 <p className="text-os-muted">Last sent</p>
                 <p className="text-foreground">
@@ -167,8 +243,11 @@ export function ListservPage({ data }: { data: ListservData }) {
                 </p>
               </div>
               {isLead && (
-                <Button variant="primary" size="sm" type="button"
-                  className="self-start" disabled={ready.length === 0}
+                <Button
+                  variant={ready.length > 0 ? "primary" : "secondary"}
+                  className="self-start"
+                  disabled={ready.length === 0}
+                  disabledReason={ready.length === 0 && "No emails are ready to send"}
                   onClick={() => setMarkOpen(true)}
                 >
                   <Check className={os.actionIcon} /> Mark as sent
@@ -177,48 +256,39 @@ export function ListservPage({ data }: { data: ListservData }) {
             </div>
           </section>
 
-          {queue.length === 0 ? (
-            <div className={cn(os.panel, "px-6 py-14 text-center")}>
-              <p className="font-semibold text-foreground">All caught up</p>
-              <p className="mt-1 text-sm text-os-muted">New submissions show up here.</p>
-            </div>
-          ) : (
-            groups.map((g) => {
-              const items = queue
-                .filter((s) => s.status === g.status)
-                .sort(
-                  (a, b) =>
-                    (isLead ? 0 : Number(b.submitter.id === viewerId) - Number(a.submitter.id === viewerId)) ||
-                    bySendBy(a, b),
-                );
-              if (items.length === 0 && !g.empty) return null;
-              return (
-                <section key={g.status} className="flex flex-col gap-2" aria-label={g.title}>
-                  <h2 className="px-1 text-sm font-semibold text-os-grey">
-                    {g.title} <span className="font-normal text-os-muted">· {items.length}</span>
-                  </h2>
-                  {items.length === 0 ? (
-                    <div className={cn(os.panel, "px-6 py-5 text-sm text-os-muted")}>{g.empty}</div>
-                  ) : (
-                    <SubmissionList submissions={items} isLead={isLead} viewerId={viewerId} today={today} onOpen={setSelectedId} />
-                  )}
-                </section>
-              );
-            })
-          )}
-        </>
+      {data.submissions.length === 0 ? (
+        <EmptyState art="inbox-tray" title="No emails yet">
+          Emails submitted for the listserv show up here.
+        </EmptyState>
+      ) : visible.length === 0 ? (
+        <NoResults title="No emails match" onClear={() => {
+              setQuery("");
+              setStatus("");
+            }}>
+          Nothing fits the search and filter.
+        </NoResults>
+      ) : (
+        groups.map((g) => (
+          <section key={g.title} className="flex flex-col gap-3" aria-label={g.title}>
+            <SectionHeading title={g.title} count={g.items.length} />
+            <SubmissionList submissions={g.items} isLead={isLead} viewerId={viewerId} today={today} onOpen={panel.open} />
+          </section>
+        ))
       )}
 
-      <SubmissionDetail
+      {selected && <SubmissionDetail
+        key={selected.id}
         submission={selected}
+        ids={visible.map((s) => s.id)}
+        onOpen={panel.open}
         data={data}
-        onClose={() => setSelectedId(null)}
+        onClose={panel.close}
         onEdit={(s) => {
-          setSelectedId(null);
+          panel.close();
           setComposer({ open: true, editing: s });
         }}
         onMarkSent={(id) => marked.run({ intent: "mark-sent", ids: [id], sentOn: today })}
-      />
+      />}
 
       <SubmissionComposer
         open={composer.open}
@@ -229,7 +299,10 @@ export function ListservPage({ data }: { data: ListservData }) {
         onClose={() => setComposer((c) => ({ ...c, open: false }))}
         onDone={(edited) => {
           setComposer({ open: false, editing: null });
-          setView("queue");
+          if (!edited) {
+            setQuery("");
+            setStatus("");
+          }
           toast.success(edited ? "Submission updated" : `Submitted. ${leadName} will review it`);
         }}
       />
@@ -244,59 +317,22 @@ export function ListservPage({ data }: { data: ListservData }) {
         onConfirm={(ids, sentOn) => marked.run({ intent: "mark-sent", ids, sentOn })}
       />
 
-      {data.isAdmin && <ConfigModal open={configOpen} data={data} onClose={() => setConfigOpen(false)} />}
-    </div>
-  );
-}
-
-function SentHistory({
-  sent,
-  isLead,
-  viewerId,
-  today,
-  onOpen,
-}: {
-  sent: ListservRow[];
-  isLead: boolean;
-  viewerId: string;
-  today: string;
-  onOpen: (id: string) => void;
-}) {
-  const os = useOsChrome();
-  const days = [...new Set(sent.map((s) => s.sentOn!))].sort().reverse();
-  if (days.length === 0) {
-    return <div className={cn(os.panel, "px-6 py-14 text-center text-sm text-os-muted")}>Nothing has been marked as sent yet.</div>;
-  }
-  return (
-    <div className="flex flex-col gap-6">
-      {days.map((day) => {
-        const items = sent.filter((s) => s.sentOn === day);
-        return (
-          <section key={day} className="flex flex-col gap-2" aria-label={`Sent ${formatDay(day)}`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
-              <h2 className="text-sm font-semibold text-os-grey">
-                Sent {formatDay(day)} <span className="font-normal text-os-muted">· {daysAgo(day, today)}</span>
-              </h2>
-              <span className="text-xs text-os-muted">
-                {items.length} {items.length === 1 ? "email" : "emails"}
-              </span>
-            </div>
-            <SubmissionList submissions={items} isLead={isLead} viewerId={viewerId} today={today} onOpen={onOpen} />
-          </section>
-        );
-      })}
     </div>
   );
 }
 
 function SubmissionDetail({
   submission: s,
+  ids,
+  onOpen,
   data,
   onClose,
   onEdit,
   onMarkSent,
 }: {
-  submission: ListservRow | null;
+  submission: ListservRow;
+  ids: string[];
+  onOpen: (id: string) => void;
   data: ListservData;
   onClose: () => void;
   onEdit: (s: ListservRow) => void;
@@ -308,29 +344,24 @@ function SubmissionDetail({
   const { isLead, today } = data;
   const [asking, setAsking] = useState(false);
   const [feedback, setFeedback] = useState("");
-  useEffect(() => {
-    setAsking(false);
-    setFeedback("");
-  }, [s?.id]);
-
   const act = useListservAction((d) => {
     const messages: Record<string, string> = {
       approve: "Approved. It moved to Ready to send",
       unapprove: "Approval undone",
-      "request-changes": `Feedback sent to ${s?.submitter.name ?? "the submitter"}`,
+      "request-changes": `Feedback sent to ${s.submitter.name}`,
       "unmark-sent": "Moved back to Ready to send",
       withdraw: "Submission withdrawn",
     };
     toast(messages[d.done] ?? "Done");
     setAsking(false);
+    setFeedback("");
     if (d.done === "withdraw") onClose();
   });
 
-  const isOwn = s?.submitter.id === data.viewerId;
-  const sent = s?.status === "Sent";
+  const isOwn = s.submitter.id === data.viewerId;
+  const sent = s.status === "Sent";
 
   const copy = async () => {
-    if (!s) return;
     try {
       await navigator.clipboard.writeText(toPlainText(s));
       toast.success("Email copied. Paste it into Gmail");
@@ -340,9 +371,8 @@ function SubmissionDetail({
   };
 
   const withdraw = async () => {
-    if (!s) return;
     const ok = await dialog.confirm({
-      title: "Withdraw this submission?",
+      title: `Withdraw “${s.subject}”?`,
       description: "It's removed from the queue. You can submit it again later.",
       confirmLabel: "Withdraw",
       tone: "destructive",
@@ -351,15 +381,15 @@ function SubmissionDetail({
   };
 
   let footer: ReactNode = undefined;
-  if (s && sent) {
+  if (sent) {
     footer = isLead ? (
       <div className="flex justify-end">
-        <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={() => act.run({ intent: "unmark-sent", id: s.id })}>
+        <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={() => act.run({ intent: "unmark-sent", id: s.id })}>
           <Undo2 className={os.actionIcon} /> Mark as not sent
         </button>
       </div>
     ) : undefined;
-  } else if (s && asking) {
+  } else if (asking) {
     footer = (
       <form
         className="flex flex-col gap-2"
@@ -377,25 +407,25 @@ function SubmissionDetail({
           aria-label="Requested changes"
         />
         <div className="flex justify-end gap-2">
-          <button type="button" className={os.actionBtn()} onClick={() => setAsking(false)}>
+          <button type="button" className={buttonClasses("ghost")} onClick={() => setAsking(false)}>
             Cancel
           </button>
-          <Button variant="primary" size="sm" type="submit" disabled={!feedback.trim() || act.busy}>
+          <Button variant="primary" type="submit" disabled={!feedback.trim() || act.busy}>
             Send feedback
           </Button>
         </div>
       </form>
     );
-  } else if (s && (isLead || isOwn)) {
+  } else if (isLead || isOwn) {
     footer = (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           {isOwn && (
             <>
-              <button type="button" className={os.actionBtn()} onClick={() => onEdit(s)}>
+              <button type="button" className={buttonClasses("secondary")} onClick={() => onEdit(s)}>
                 <Pencil className={os.actionIcon} /> Edit
               </button>
-              <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={withdraw}>
+              <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={withdraw}>
                 <Trash2 className={os.actionIcon} /> Withdraw
               </button>
             </>
@@ -405,21 +435,21 @@ function SubmissionDetail({
           <div className="flex gap-2">
             {s.status === "Approved" ? (
               <>
-                <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={() => act.run({ intent: "unapprove", id: s.id })}>
+                <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={() => act.run({ intent: "unapprove", id: s.id })}>
                   Undo approval
                 </button>
-                <Button variant="primary" size="sm" type="button" onClick={() => onMarkSent(s.id)}>
+                <Button variant="primary" type="button" onClick={() => onMarkSent(s.id)}>
                   <Check className={os.actionIcon} /> Mark as sent
                 </Button>
               </>
             ) : (
               <>
                 {s.status !== "ChangesRequested" && (
-                  <button type="button" className={os.actionBtn()} onClick={() => setAsking(true)}>
+                  <button type="button" className={buttonClasses("secondary")} onClick={() => setAsking(true)}>
                     <MessageSquareWarning className={os.actionIcon} /> Request changes
                   </button>
                 )}
-                <Button variant="primary" size="sm" type="button" disabled={act.busy} onClick={() => act.run({ intent: "approve", id: s.id })}>
+                <Button variant="primary" type="button" disabled={act.busy} onClick={() => act.run({ intent: "approve", id: s.id })}>
                   <Check className={os.actionIcon} /> Approve
                 </Button>
               </>
@@ -431,14 +461,25 @@ function SubmissionDetail({
   }
 
   return (
-    <Drawer open={s !== null} onClose={onClose} title="Submission" footer={footer}>
-      {s && (
-        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto px-6 pb-6">
+    <SidePanelContent
+      type="submission"
+      id={s.id}
+      title={s.subject}
+      crumbs={[
+        { id: "listserv", label: "Listserv", onSelect: onClose },
+        { id: s.id, label: s.subject },
+      ]}
+      nav={panelNav(ids, s.id, onOpen)}
+      isDirty={() => asking && feedback.trim() !== ""}
+      onClose={onClose}
+      footer={footer && <div className="border-t border-border px-2 py-4">{footer}</div>}
+    >
+        <div className="flex flex-col gap-6 px-2 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>
+              <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status)}</Pill>
               {sent && s.sentOn ? (
-                <span className="text-sm text-os-grey">Sent {formatDay(s.sentOn)}</span>
+                <span className="text-sm text-muted-foreground">Sent {formatDay(s.sentOn)}</span>
               ) : (
                 s.sendBy && (
                   <span className={cn("text-sm", URGENCY_TEXT[urgency(s.sendBy, today)])}>{sendByLabel(s.sendBy, today)}</span>
@@ -446,21 +487,21 @@ function SubmissionDetail({
               )}
             </div>
             {isLead && (
-              <button type="button" className={os.actionBtn()} onClick={copy}>
+              <button type="button" className={buttonClasses("secondary")} onClick={copy}>
                 <Copy className={os.actionIcon} /> Copy email
               </button>
             )}
           </div>
 
           {s.feedback && !sent && (
-            <div className="rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
-              <p className="font-semibold">Changes requested</p>
+            <Notice tone="warning">
+              <p className="font-semibold">Needs changes</p>
               <p className="mt-0.5 whitespace-pre-line">{s.feedback}</p>
-            </div>
+            </Notice>
           )}
 
-          <article className="overflow-hidden rounded-os-item border border-os-container bg-os-well">
-            <dl className="flex flex-col gap-1.5 border-b border-os-container px-5 py-4 text-sm">
+          <article className="overflow-hidden rounded-os-item border border-border bg-os-well">
+            <dl className="flex flex-col gap-1.5 border-b border-border px-5 py-4 text-sm">
               <div className="flex gap-3">
                 <dt className="w-14 shrink-0 text-os-muted">From</dt>
                 <dd className="text-foreground">DALI Lab &lt;{data.fromAddress}&gt;</dd>
@@ -481,20 +522,19 @@ function SubmissionDetail({
             <div>
               <dt className="text-xs text-os-muted">Submitted</dt>
               <dd className="text-foreground">
-                {new Date(s.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                {formatDateShort(s.submittedAt)}
               </dd>
             </div>
           </dl>
 
           {s.note && (
-            <div className="rounded-os-item bg-os-container/50 px-4 py-3 text-sm">
+            <div className="rounded-os-item bg-os-well px-4 py-3 text-sm">
               <p className="text-xs text-os-muted">Note for the outreach lead</p>
               <p className="mt-0.5 whitespace-pre-line text-foreground">{s.note}</p>
             </div>
           )}
         </div>
-      )}
-    </Drawer>
+    </SidePanelContent>
   );
 }
 
@@ -564,10 +604,8 @@ function SubmissionComposer({
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-os-muted">Sent from {fromAddress}</p>
           <div className="flex gap-2">
-            <button type="button" className={os.actionBtn()} onClick={onClose}>
-              Cancel
-            </button>
-            <Button variant="primary" size="sm" type="button" disabled={save.busy} onClick={submit}>
+            <ModalCancel onCancel={onClose} />
+            <Button variant="primary" type="button" disabled={save.busy} onClick={submit}>
               {editing?.status === "ChangesRequested" ? "Resubmit" : editing ? "Save changes" : "Submit for review"}
             </Button>
           </div>
@@ -582,13 +620,13 @@ function SubmissionComposer({
         }}
       >
         {editing?.feedback && (
-          <div className="rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
+          <Notice tone="warning">
             <p className="font-semibold">{leadName} asked for changes</p>
             <p className="mt-0.5 whitespace-pre-line">{editing.feedback}</p>
-          </div>
+          </Notice>
         )}
         {editing?.status === "Approved" && (
-          <p className="text-sm text-os-grey">Saving sends it back to review, since it changed after approval.</p>
+          <p className="text-sm text-muted-foreground">Saving sends it back to review, since it changed after approval.</p>
         )}
 
         <label className={os.fieldLabel}>
@@ -603,7 +641,7 @@ function SubmissionComposer({
         </label>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm text-os-grey">Email</span>
+          <span className="text-sm text-muted-foreground">Email</span>
           <EmailBodyEditor
             blocks={draft.content}
             onChange={(content) => setDraft((d) => ({ ...d, content }))}
@@ -624,10 +662,10 @@ function SubmissionComposer({
               onChange={(sendBy) => setDraft((d) => ({ ...d, sendBy }))}
               ariaLabel="Send by"
               className="sm:w-56"
-              buttonClassName={os.formTrigger}
+              buttonClassName="w-full"
             />
             {draft.sendBy && (
-              <button type="button" className={os.actionBtn()} onClick={() => setDraft((d) => ({ ...d, sendBy: "" }))}>
+              <button type="button" className={buttonClasses("secondary")} onClick={() => setDraft((d) => ({ ...d, sendBy: "" }))}>
                 Clear
               </button>
             )}
@@ -680,14 +718,14 @@ function MarkSentModal({
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={MARK_TITLE} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy={MARK_TITLE} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={MARK_TITLE} title="Mark emails as sent" onClose={onClose} />
       <div className="flex flex-col gap-5">
         <p className={os.bodyText}>
           Tick the emails you sent from <span className="text-foreground">{fromAddress}</span>. Submitters see they went
           out, and they move to Sent.
         </p>
-        <ul className="flex flex-col divide-y divide-os-container/70 rounded-os-item bg-os-well">
+        <ul className="flex flex-col divide-y divide-border rounded-os-item bg-os-well">
           {ready.map((s) => (
             <li key={s.id} className="px-4 py-3">
               <Checkbox
@@ -714,14 +752,12 @@ function MarkSentModal({
             onChange={(v) => v && setSentOn(v)}
             ariaLabel="Sent on"
             className="sm:w-56"
-            buttonClassName={os.formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" className={os.actionBtn()} onClick={onClose}>
-            Cancel
-          </button>
-          <Button variant="primary" size="sm" type="button"
+          <ModalCancel onCancel={onClose} />
+          <Button variant="primary" type="button"
             disabled={picked.length === 0 || busy}
             onClick={() => onConfirm(picked, sentOn)}>
             <Check className={os.actionIcon} /> Mark {picked.length} as sent
@@ -732,51 +768,49 @@ function MarkSentModal({
   );
 }
 
-const CONFIG_TITLE = "listserv-config-title";
-
-function ConfigModal({ open, data, onClose }: { open: boolean; data: ListservData; onClose: () => void }) {
+function ListservSettings({ data }: { data: ListservData }) {
   const os = useOsChrome();
   const toast = useToast();
-  const [leadUserId, setLeadUserId] = useState(data.lead?.id ?? "");
+  const savedLead = data.lead?.id ?? "";
+  const [leadUserId, setLeadUserId] = useState(savedLead);
   const [fromAddress, setFromAddress] = useState(data.fromAddress);
-  const save = useListservAction(() => {
-    toast.success("Listserv settings saved");
-    onClose();
-  });
+  const save = useListservAction(() => toast.success("Listserv settings saved"), { toastErrors: false });
+  const [saveError, clearError] = useSaveError(save.error, save.busy);
   return (
-    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} containerClassName={modalCardClass("max-w-md")}>
-      <ModalHeader
-        titleId={CONFIG_TITLE}
-        title="Listserv settings"
-        subtitle="Who reviews submissions and where they go out from. Admins can always review too."
-        onClose={onClose}
-      />
-      <div className={cn(os.formClass, "flex flex-col gap-5")}>
-        <div className={os.fieldLabel}>
-          Outreach lead
-          <Combobox
-            value={leadUserId}
-            ariaLabel="Outreach lead"
-            placeholder="Pick a member"
-            options={data.candidates.map(personOption)}
-            onChange={setLeadUserId}
-          />
-        </div>
-        <label className={os.fieldLabel}>
-          Sends from
-          <TextInput value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
-        </label>
-        <div className="flex justify-end gap-2">
-          <button type="button" className={os.actionBtn()} onClick={onClose}>
-            Cancel
-          </button>
-          <Button variant="primary" size="sm" type="button"
-            disabled={save.busy}
-            onClick={() => save.run({ intent: "set-config", leadUserId, fromAddress })}>
-            Save
-          </Button>
-        </div>
+    <section
+      aria-label="Listserv settings"
+      className={cn("flex max-w-reading flex-col gap-4", os.formClass)}
+    >
+      <div className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-5")}>
+      <p className="text-sm text-muted-foreground">
+        Who reviews submissions and where they go out from. Admins can always review too.
+      </p>
+      <div className={os.fieldLabel}>
+        Outreach lead
+        <Combobox
+          value={leadUserId}
+          ariaLabel="Outreach lead"
+          placeholder="Pick a member"
+          options={data.candidates.map(personOption)}
+          onChange={setLeadUserId}
+        />
       </div>
-    </Modal>
+      <label className={os.fieldLabel}>
+        Sends from
+        <TextInput value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
+      </label>
+      </div>
+      <SaveBar
+        dirty={leadUserId !== savedLead || fromAddress !== data.fromAddress}
+        saving={save.busy}
+        error={saveError}
+        onDiscard={() => {
+          clearError();
+          setLeadUserId(savedLead);
+          setFromAddress(data.fromAddress);
+        }}
+        onSave={() => save.run({ intent: "set-config", leadUserId, fromAddress })}
+      />
+    </section>
   );
 }

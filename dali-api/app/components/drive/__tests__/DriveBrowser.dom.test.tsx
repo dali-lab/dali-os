@@ -490,8 +490,8 @@ describe("DriveBrowser columns: layout follows the URL", () => {
 
   it("marks the open folder in its column from the location, not from a separate highlight", async () => {
     await mount({ folderId: "f1" });
-    expect(row("folder", "f1").className).toContain("bg-os-container");
-    expect(row("doc", "d1").className).not.toContain("bg-os-container");
+    expect(row("folder", "f1").className).toContain("bg-muted");
+    expect(row("doc", "d1").className).not.toContain("bg-muted");
   });
 
   it("moves between columns with left and right, focusing the open folder going left", async () => {
@@ -550,7 +550,7 @@ describe("DriveBrowser: drag past the threshold selects (marquee)", () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 40));
     });
-    expect(byTestId("drive-marquee").className).toContain("border-os-accent");
+    expect(byTestId("drive-marquee").className).toContain("border-os-accent-ink");
     await pointer(col, "pointerup", 10, 75);
     expect(byTestId("drive-marquee")).toBeNull();
     expect(["f1", "d1", "d2", "d3"].map(isSelected)).toEqual([false, false, true, true]);
@@ -633,13 +633,13 @@ describe("DriveBrowser: drives that are still loading", () => {
 
   it.each(["columns", "list"] as const)("says a drive is loading in the %s view, never that it is empty", async (view) => {
     await mount({ view, scopeId: "projects", scopes: [lab, unloaded("projects")] });
-    expect(container.textContent).toContain("Loading…");
+    expect(container.querySelector(".os-skeleton")).not.toBeNull();
     expect(container.textContent).not.toContain("This folder is empty");
   });
 
   it("shows the drive as empty once it has loaded with nothing in it", async () => {
     await mount({ view: "list", scopeId: "projects", scopes: [lab, { ...unloaded("projects"), loaded: undefined }] });
-    expect(container.textContent).not.toContain("Loading…");
+    expect(container.querySelector(".os-skeleton")).toBeNull();
     expect(container.textContent).toContain("This folder is empty");
   });
 
@@ -798,8 +798,8 @@ describe("DriveBrowser bulk bar", () => {
     const el = bar()!;
     expect(el.className).toContain("absolute");
     expect(el.className).toContain("-translate-x-1/2");
-    expect(el.className).toContain("bg-os-card");
-    expect(el.className).not.toContain("bg-os-accent/10");
+    expect(el.className).toContain("bg-card");
+    expect(el.className).not.toContain("bg-os-accent-ink/10");
     expect(el.querySelector('[data-testid="drive-bulk-move"]')?.textContent).toContain("Move");
     expect(el.querySelector('[data-testid="drive-bulk-delete"]')?.textContent).toContain("Delete");
     expect(el.querySelector('[aria-label="Clear selection"]')).not.toBeNull();
@@ -854,7 +854,7 @@ describe("DriveBrowser bulk bar", () => {
       await click(button()!);
 
       expect((button() as HTMLButtonElement).disabled).toBe(true);
-      expect(button()!.textContent).toContain("Preparing");
+      expect(button()!.getAttribute("aria-busy")).toBe("true");
       await act(async () => {
         finish(Response.json({ error: "No" }, { status: 413 }));
         await new Promise((r) => setTimeout(r, 0));
@@ -1075,8 +1075,8 @@ describe("DriveBrowser drag: dropping on a folder", () => {
     place(row("folder", to), 100);
     await carry(row("doc", from), 100);
     expect(row("folder", to).className).toContain("ring-2");
-    expect(row("folder", to).className).toContain("ring-os-accent");
-    expect(row("folder", to).className).toContain("bg-os-accent/10");
+    expect(row("folder", to).className).toContain("ring-os-accent-ink");
+    expect(row("folder", to).className).toContain("bg-os-accent-ink/10");
     await release();
     expect(onMove).toHaveBeenCalledWith("lab", [expect.objectContaining({ id: from })], to);
   });
@@ -1097,9 +1097,9 @@ describe("DriveBrowser drag: dropping on a folder", () => {
     place(row("doc", "d1"), 0);
     place(row("folder", "f1"), 100);
     await carry(row("doc", "d1"), 100);
-    expect(row("folder", "f1").className).toContain("ring-os-accent");
+    expect(row("folder", "f1").className).toContain("ring-os-accent-ink");
     await mouse(document, "mousemove", 300);
-    expect(row("folder", "f1").className).not.toContain("ring-os-accent");
+    expect(row("folder", "f1").className).not.toContain("ring-os-accent-ink");
     await release();
     expect(onMove).not.toHaveBeenCalled();
   });
@@ -1121,8 +1121,8 @@ describe("DriveBrowser drag: dropping on a folder", () => {
     await act(async () => {
       document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, cancelable: true, button: 0, clientX: 150, clientY: 110 }));
     });
-    expect(row("folder", "f3").className).toContain("ring-os-accent");
-    expect(row("folder", "f1").className).not.toContain("ring-os-accent");
+    expect(row("folder", "f3").className).toContain("ring-os-accent-ink");
+    expect(row("folder", "f1").className).not.toContain("ring-os-accent-ink");
     await release();
     expect(onMove).toHaveBeenCalledWith("lab", [expect.objectContaining({ id: "d1" })], "f3");
   });
@@ -1157,7 +1157,7 @@ describe("DriveBrowser drag: dropping on a notebook", () => {
       place(row("doc", "nb1"), 100);
       await carry(row("doc", "d1"), 100);
       expect(row("doc", "nb1").className).toContain("ring-2");
-      expect(row("doc", "nb1").className).toContain("ring-os-accent");
+      expect(row("doc", "nb1").className).toContain("ring-os-accent-ink");
       await release();
     });
 
@@ -1223,7 +1223,7 @@ describe("DriveBrowser drag: dropping on a notebook", () => {
     place(row("doc", "d1"), 0);
     place(row("doc", "d2"), 100);
     await carry(row("doc", "d1"), 100);
-    expect(row("doc", "d2").className).not.toContain("ring-os-accent");
+    expect(row("doc", "d2").className).not.toContain("ring-os-accent-ink");
     await release();
   });
 });
@@ -1234,7 +1234,7 @@ describe("DriveBrowser drag: dropping on the breadcrumb", () => {
     place(row("doc", "d4"), 0);
     place(byTestId("drive-crumb-scope"), 100);
     await carry(row("doc", "d4"), 100);
-    expect(byTestId("drive-crumb-scope").className).toContain("ring-os-accent");
+    expect(byTestId("drive-crumb-scope").className).toContain("ring-os-accent-ink");
     await release();
     expect(onMove).toHaveBeenCalledWith("lab", [expect.objectContaining({ id: "d4" })], null);
   });
@@ -1244,7 +1244,7 @@ describe("DriveBrowser drag: dropping on the breadcrumb", () => {
     place(row("doc", "d4"), 0);
     place(crumbRoot()!, 100);
     await carry(row("doc", "d4"), 100);
-    expect(crumbRoot()!.className).not.toContain("ring-os-accent");
+    expect(crumbRoot()!.className).not.toContain("ring-os-accent-ink");
     await release();
     expect(onMove).not.toHaveBeenCalled();
     expect(onMoveToScope).not.toHaveBeenCalled();
@@ -1260,7 +1260,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
     place(byTestId("drive-scope-core"), 100);
     await carry(row("doc", "d1"), 100);
     expect(byTestId("drive-scope-core").className).toContain("ring-2");
-    expect(byTestId("drive-scope-core").className).toContain("ring-os-accent");
+    expect(byTestId("drive-scope-core").className).toContain("ring-os-accent-ink");
     await release();
     expect(onMoveToScope).toHaveBeenCalledWith("lab", "core", [expect.objectContaining({ id: "d1" })]);
   });
@@ -1270,7 +1270,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
     place(row("doc", "d1"), 0);
     place(byTestId("drive-scope-mine"), 100);
     await carry(row("doc", "d1"), 100);
-    expect(byTestId("drive-scope-mine").className).not.toContain("ring-os-accent");
+    expect(byTestId("drive-scope-mine").className).not.toContain("ring-os-accent-ink");
     await release();
     expect(onMoveToScope).not.toHaveBeenCalled();
   });
@@ -1319,7 +1319,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       place(byTestId(`drive-scope-${id}`), 100);
       await carry(byTestId("src"), 100);
       expect(byTestId(`drive-scope-${id}`).className).toContain("ring-2");
-      expect(byTestId(`drive-scope-${id}`).className).toContain("ring-os-accent");
+      expect(byTestId(`drive-scope-${id}`).className).toContain("ring-os-accent-ink");
       await release();
       expect(dropped).toHaveBeenCalledWith({ destScopeId: id });
     });
@@ -1329,7 +1329,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       place(byTestId("src"), 0);
       place(byTestId(`drive-scope-${id}`), 100);
       await carry(byTestId("src"), 100);
-      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent");
+      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent-ink");
       await release();
       expect(dropped).toHaveBeenCalledWith(undefined);
     });
@@ -1351,7 +1351,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       place(byTestId("src"), 0);
       place(byTestId(`drive-scope-${id}`), 100);
       await carry(byTestId("src"), 100);
-      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent");
+      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent-ink");
       await release();
       expect(dropped).toHaveBeenCalledWith(undefined);
     });
@@ -1713,8 +1713,8 @@ describe("DriveBrowser columns: the open trail is not a selection", () => {
     await click(row("folder", "f1"));
     await click(row("folder", "f2"));
     for (const id of ["f1", "f2"]) {
-      expect(row("folder", id).className).toContain("bg-os-container");
-      expect(row("folder", id).className).not.toContain("text-os-accent");
+      expect(row("folder", id).className).toContain("bg-muted");
+      expect(row("folder", id).className).not.toContain("text-os-accent-ink");
     }
     expect(selectedCount()).toBe(0);
   });
@@ -1722,8 +1722,8 @@ describe("DriveBrowser columns: the open trail is not a selection", () => {
   it("tints a row as selected only when it is actually selected", async () => {
     await mount({ folderId: "f1" });
     await click(row("doc", "d4"));
-    expect(row("doc", "d4").className).toContain("text-os-accent");
-    expect(row("folder", "f1").className).not.toContain("text-os-accent");
+    expect(row("doc", "d4").className).toContain("text-os-accent-ink");
+    expect(row("folder", "f1").className).not.toContain("text-os-accent-ink");
   });
 });
 
@@ -1806,7 +1806,7 @@ function fileDrag(
   return ev;
 }
 const overlayText = () => container.textContent?.includes("Drop files to upload") ?? false;
-const lit = (el: Element) => el.className.includes("ring-os-accent");
+const lit = (el: Element) => el.className.includes("ring-os-accent-ink");
 
 describe.each(["columns", "list"] as const)("DriveBrowser %s: dropping OS files uploads", (view) => {
   it("drops on the pane into the current folder", async () => {
@@ -2022,8 +2022,8 @@ describe("DriveBrowser open to the side", () => {
 
   it("tints the row whose document is open in the side panel, without a label", async () => {
     await mount({ view: "list", beside: true, entry: "/?side=doc:d2" });
-    expect(row("doc", "d2").className).toContain("bg-os-accent/10");
-    expect(row("doc", "d1").className).not.toContain("bg-os-accent/10");
+    expect(row("doc", "d2").className).toContain("bg-os-accent-ink/10");
+    expect(row("doc", "d1").className).not.toContain("bg-os-accent-ink/10");
     expect(row("doc", "d2").textContent).not.toContain("Open beside");
   });
 });
@@ -2034,7 +2034,7 @@ describe("DriveBrowser columns: empty folder", () => {
     const empty = container.querySelector('[data-empty-state-art="folder-upload"]');
     expect(empty).not.toBeNull();
     expect(empty!.getAttribute("aria-hidden")).toBe("true");
-    expect(empty!.parentElement!.textContent).toContain("This folder is empty");
+    expect(empty!.closest(".text-center")!.textContent).toContain("This folder is empty");
   });
 
   it("keeps a full folder's column free of the empty art", async () => {
@@ -2146,11 +2146,20 @@ describe("DriveBrowser on touch", () => {
     expect(isSelected("d1")).toBe(true);
   });
 
+  it("offers Select to a mouse too, where a click then picks instead of replacing the selection", async () => {
+    await mount({ view: "list" });
+    await click(byTestId("drive-select-mode"));
+    for (const id of ["d1", "d2"]) {
+      await pointerDown(row("doc", id), "mouse");
+      await plainClick(row("doc", id));
+    }
+    expect(bar()?.textContent).toContain("2 selected");
+  });
+
   it("Select mode turns taps into a multi-selection with the bulk bar, and Done clears it", async () => {
     await mount({ view: "list" });
     const selectBtn = byTestId("drive-select-mode");
     expect(selectBtn.textContent).toBe("Select");
-    expect(selectBtn.parentElement!.className).toContain("hidden touch:inline-flex");
     await click(selectBtn);
     expect(selectBtn.textContent).toBe("Done");
     await tap(row("doc", "d1"));

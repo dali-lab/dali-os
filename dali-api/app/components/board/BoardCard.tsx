@@ -1,31 +1,31 @@
-// The card shell every kanban uses: accent edge, drag surface, click-to-open
-// body, and the borderless icon+value meta items on its bottom line. Boards
-// supply the content; this keeps the task board and the partner CRM board
-// reading as one system.
-
 import type { ReactNode } from "react";
 import { Tooltip } from "~/components/ui/floating";
+import { BOARD_CARD_CLASS } from "~/components/board/column";
+import { StatusMark } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
+import type { StatusMeaning } from "~/lib/status-meaning";
 
 const BOARD_META_TEXT = "text-xs";
 
 export function BoardCard({
-  accentEdge,
   selected = false,
   dragHandleProps = {},
   isDragging,
   onOpen,
   testId,
+  hasControls,
   attention = false,
   children,
 }: {
-  accentEdge?: string;
+  /** An amber outline. The card says why, with an `AttentionChip` or its own words. */
   attention?: boolean;
   selected?: boolean;
   dragHandleProps?: Record<string, unknown>;
   isDragging: boolean;
   onOpen: () => void;
   testId?: string;
+  /** The card holds buttons of its own, so its body is a group and not one big button. */
+  hasControls?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -35,19 +35,19 @@ export function BoardCard({
       data-selected={selected || undefined}
       data-attention={attention || undefined}
       style={{
-        ...(selected ? { borderColor: "var(--color-os-accent)" } : accentEdge ? { borderLeftColor: accentEdge } : {}),
-        ...(attention ? { boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, var(--color-os-amber) 55%, transparent)" } : {}),
+        ...(selected ? { borderColor: "var(--color-os-accent)" } : {}),
       }}
       className={cn(
-        "relative flex rounded-os-item border border-transparent bg-os-bg text-[15px] transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-focus",
-        accentEdge && !selected && "border-l-4",
+        BOARD_CARD_CLASS,
+        "relative flex text-base transition-[background-color,box-shadow,transform,opacity] focus-within:ring-2 focus-within:ring-ring",
+        attention && !selected && "os-needs-look",
         isDragging
           ? "opacity-40"
           : "hover:bg-os-card-hover motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_2px_8px_var(--color-os-shadow)]",
       )}
     >
       <div
-        role="button"
+        role={hasControls ? "group" : "button"}
         tabIndex={0}
         onClick={onOpen}
         onKeyDown={(e) => {
@@ -102,34 +102,20 @@ export function BoardCardMetaRow({ children }: { children: ReactNode }) {
   );
 }
 
-// A small labelled chip on the meta row (Blocked, Paused, Project, a domain).
+/** A small label on the meta row. A `dot` says what the state means; a plain one is a tag. */
 export function BoardCardChip({
-  tone = "neutral",
-  icon,
+  dot,
   title,
   children,
 }: {
-  tone?: "neutral" | "accent" | "warn" | "good" | "bad";
-  icon?: ReactNode;
+  dot?: StatusMeaning;
   title?: string;
   children: ReactNode;
 }) {
-  const toneClass = {
-    neutral: "border-transparent bg-os-container text-muted-foreground",
-    accent: "border-transparent bg-os-accent/15 text-os-accent",
-    warn: "border-transparent bg-os-amber/15 text-os-amber",
-    good: "border-transparent bg-os-green/15 text-os-green",
-    bad: "border-transparent bg-destructive/10 text-destructive",
-  }[tone];
   return (
     <Tooltip content={title ?? null}>
-      <span
-        className={cn(
-          "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 border font-medium",
-          toneClass,
-        )}
-      >
-        {icon}
+      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-os-tag px-2 py-0.5 text-xs font-medium text-foreground">
+        {dot && <StatusMark meaning={dot} className="h-[6px] w-[6px]" />}
         {children}
       </span>
     </Tooltip>

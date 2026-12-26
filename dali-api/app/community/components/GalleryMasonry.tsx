@@ -3,7 +3,7 @@ import { Link, useFetcher } from "react-router";
 import { EyeOff, Layers, MessageCircle } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Avatar } from "~/components/ui/Avatar";
-import { Tooltip } from "~/components/ui/floating/Tooltip";
+import { IconLink } from "~/components/ui/IconButton";
 import { ReactionEmoji, ReactionPicker } from "~/components/ReactionBar";
 import { hasRoomForReaction, toggleReaction } from "~/lib/reactions";
 import type { FeedTile, GalleryTileData } from "~/community/lib/gallery.server";
@@ -95,7 +95,7 @@ function GalleryTile({
           <Link
             to={href}
             className={cn(
-              "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+              "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               post.hidden && "opacity-50",
             )}
             style={{ aspectRatio: `${post.width} / ${post.height}`, backgroundColor: post.color }}
@@ -106,18 +106,18 @@ function GalleryTile({
               loading={firstRow ? "eager" : "lazy"}
               fetchPriority={firstRow ? "high" : "auto"}
               decoding="async"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-[1.02]"
+              className="h-full w-full object-cover transition-transform duration-open motion-safe:group-hover/tile:scale-[1.02]"
             />
           </Link>
         </GalleryImageMenu>
         {post.hidden && (
-          <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-os-bg/90 px-2 py-0.5 text-xs font-semibold text-foreground">
-            <EyeOff className="h-3.5 w-3.5" aria-hidden />
+          <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-popover/90 px-2 py-0.5 text-xs font-semibold text-foreground">
+            <EyeOff className="size-icon-sm" aria-hidden />
             Hidden
           </span>
         )}
         <div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between opacity-0 transition-opacity focus-within:opacity-100 group-hover/tile:opacity-100 touch:hidden">
-          <div className="flex items-center gap-1 rounded-full bg-os-card/95 p-0.5 shadow-sm">
+          <div className="flex items-center gap-1 rounded-full bg-card/95 p-0.5 shadow-sm">
             <ReactionPicker
               palette={GALLERY_EMOJI}
               onReact={(emoji, imageUrl) => {
@@ -129,17 +129,9 @@ function GalleryTile({
                 );
               }}
             />
-            <Tooltip content="Comment" placement="bottom">
-              <Link
-                to={href}
-                aria-label="Comment"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-1"
-              >
-                <MessageCircle className="h-4 w-4" aria-hidden />
-              </Link>
-            </Tooltip>
+            <IconLink label="Comment" icon={MessageCircle} to={href} size="md" className="rounded-full" />
           </div>
-          <div className="rounded-full bg-os-card/95 p-0.5 shadow-sm">
+          <div className="rounded-full bg-card/95 p-0.5 shadow-sm">
             <GalleryPostMenu post={post} similar />
           </div>
         </div>
@@ -153,14 +145,14 @@ function GalleryTile({
       {post.albumId && post.albumTitle && !hideAlbum && (
         <Link
           to={galleryFeedHref({ album: post.albumId })}
-          className="inline-flex min-w-0 items-center gap-1 px-0.5 text-xs text-os-accent hover:underline"
+          className="inline-flex min-w-0 items-center gap-1 px-0.5 text-xs text-os-accent-ink hover:underline"
         >
-          <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <Layers className="size-icon-sm shrink-0" aria-hidden />
           <span className="truncate">{post.albumTitle}</span>
         </Link>
       )}
       {(!hideByline || top || post.commentCount > 0) && (
-        <div className="flex items-center gap-2 px-0.5 text-xs text-os-grey">
+        <div className="flex items-center gap-2 px-0.5 text-xs text-muted-foreground">
           {hideByline ? (
             <span className="flex-1" />
           ) : (
@@ -178,7 +170,7 @@ function GalleryTile({
             <span
               className={cn(
                 "inline-flex shrink-0 items-center gap-1 tabular-nums",
-                top.mine && "text-os-accent",
+                top.mine && "text-os-accent-ink",
               )}
             >
               <ReactionEmoji emoji={top.emoji} imageUrl={top.imageUrl} /> {top.count}
@@ -186,7 +178,7 @@ function GalleryTile({
           )}
           {post.commentCount > 0 && (
             <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
-              <MessageCircle className="h-3.5 w-3.5" aria-hidden />
+              <MessageCircle className="size-icon-sm" aria-hidden />
               {post.commentCount}
             </span>
           )}

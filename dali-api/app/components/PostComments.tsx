@@ -3,8 +3,10 @@ import { useFetcher } from "react-router";
 import { Trash2 } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
+import { CommentBox } from "~/components/CommentBox";
 import { MentionText } from "~/components/MentionText";
 import { MentionTextInput } from "~/components/MentionTextInput";
+import { SectionHeading } from "~/components/SectionHeading";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -26,6 +28,7 @@ export function PostComments<C extends PostComment>({
   maxLength,
   avatarSize = "sm",
   fill = false,
+  page = false,
   renderAuthor = (c) => <span className="font-semibold text-foreground">{c.author.name}</span>,
 }: {
   postId: string;
@@ -34,6 +37,8 @@ export function PostComments<C extends PostComment>({
   avatarSize?: ComponentProps<typeof Avatar>["size"];
   /** Take the rest of a fixed-height panel: a count header and a list that scrolls. */
   fill?: boolean;
+  /** On a page of its own: a heading, the box to write in, then what people said. */
+  page?: boolean;
   renderAuthor?: (comment: C) => ReactNode;
 }) {
   const fetcher = useFetcher<{ ok: boolean }>();
@@ -75,12 +80,16 @@ export function PostComments<C extends PostComment>({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 border-t border-os-container pt-4",
+        "flex flex-col gap-3 border-t border-border pt-4",
         fill && "min-h-0 flex-1",
       )}
     >
+      {page && <SectionHeading title="Comments" count={comments.length || undefined} />}
+      {page && (
+        <CommentBox value={draft} onChange={setDraft} onPost={send} pending={busy} maxLength={maxLength} />
+      )}
       {fill && (
-        <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+        <p className="text-xs font-semibold text-muted-foreground">
           {comments.length === 0
             ? "Comments"
             : `${comments.length} ${comments.length === 1 ? "comment" : "comments"}`}
@@ -95,7 +104,7 @@ export function PostComments<C extends PostComment>({
           )}
         >
           {fill && comments.length === 0 && (
-            <p className="text-sm text-os-muted">No comments yet.</p>
+            <p className="text-sm text-muted-foreground">No comments yet.</p>
           )}
           {comments.map((c) => (
             <div key={c.id} className="group flex items-start gap-2.5">
@@ -103,7 +112,7 @@ export function PostComments<C extends PostComment>({
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                   {renderAuthor(c)}
-                  <span className="text-xs text-os-grey" suppressHydrationWarning>
+                  <span className="text-xs text-muted-foreground" suppressHydrationWarning>
                     {relativeTime(c.createdAt)}
                   </span>
                 </p>
@@ -124,7 +133,7 @@ export function PostComments<C extends PostComment>({
           ))}
         </div>
       )}
-      <form
+      {!page && <form
         className="os-form flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
@@ -138,13 +147,13 @@ export function PostComments<C extends PostComment>({
           placeholder="Add a comment, @ to mention"
           ariaLabel="Add a comment"
           dropUp
+          size="sm"
           wrapperClassName="relative min-w-0 flex-1"
-          className="w-full"
         />
         <Button type="submit" variant="secondary" disabled={busy || !draft.trim()}>
           Send
         </Button>
-      </form>
+      </form>}
     </div>
   );
 }

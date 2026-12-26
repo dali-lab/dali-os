@@ -26,7 +26,7 @@ export function BasedInFeedback({ value }: { value: BasedInValue }) {
   if (value.currentLocationLat == null) {
     return (
       <p className="mt-1.5 flex items-center gap-1.5 text-xs text-os-amber">
-        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <MapPin className="size-icon-sm shrink-0" aria-hidden />
         Not found on the map. Try a city and country.
       </p>
     );
@@ -37,7 +37,7 @@ export function BasedInFeedback({ value }: { value: BasedInValue }) {
       .join(", ") || value.currentLocation;
   return (
     <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-      <MapPin className="h-3.5 w-3.5 shrink-0 text-os-accent" aria-hidden />
+      <MapPin className="size-icon-sm shrink-0 text-os-accent-ink" aria-hidden />
       <span>
         On the map as <strong className="font-semibold text-foreground">{as}</strong>
       </span>
@@ -65,7 +65,7 @@ export function BasedInField({ value, variant = "based-in" }: { value: BasedInVa
     value: `${CITY_PREFIX}${p.geonameId}`,
     label: p.name,
     description: [p.region, p.country].filter(Boolean).join(", "),
-    icon: <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />,
+    icon: <MapPin className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />,
   }));
 
   function choose(v: string) {
@@ -102,7 +102,7 @@ export function BasedInField({ value, variant = "based-in" }: { value: BasedInVa
           allowCustom={(q) => ({
             value: `${FREE_PREFIX}${q}`,
             label: `Use “${q}”`,
-            icon: <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />,
+            icon: <Plus className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />,
           })}
           renderLabel={renderLabel}
           className="w-full"

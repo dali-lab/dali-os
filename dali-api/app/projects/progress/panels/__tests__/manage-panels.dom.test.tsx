@@ -136,11 +136,17 @@ describe("panels on boards without epic management", () => {
   it("hides the planning controls", async () => {
     await render({ url: "/?side=story:s1", options, timeline, kind: "CoreBoard" });
     expect(byLabel("Owner")).toBeNull();
-    expect(byLabel("Epic")).toBeNull();
+    expect(byLabel("Part of")).toBeNull();
   });
 });
 
 describe("EpicPanel with epic management", () => {
+  it("steps through the live epics and names its project above", async () => {
+    await render({ url: "/?side=epic:e1", options, timeline });
+    expect(q("[data-side-panel=epic]")!.textContent).toContain("1 of 2");
+    expect(q("[data-side-panel=epic] nav[aria-label=Breadcrumb]")!.textContent).toBe("Dalimap");
+  });
+
   it("labels the span by the board's sprints in a Thursday-start term", async () => {
     await render({ url: "/?side=epic:e1", options, timeline, data: thursdayTermData() });
     const panel = q("[data-panel-body=epic]")!;
@@ -190,10 +196,13 @@ describe("EpicPanel with epic management", () => {
     expect(q("[data-panel-body=epic]")!.textContent).toContain("Sprints 2 – 5");
   });
 
-  it("says Not scheduled for an epic without dates", async () => {
+  it("offers Set sprints for an epic without dates, and shows viewers a dash", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, startsAt: null, endsAt: null } });
     await render({ url: "/?side=epic:e1", options, timeline, data: thursdayTermData() });
-    expect(q("[data-panel-body=epic]")!.textContent).toContain("Not scheduled");
+    expect(q("[aria-label='Sprints: Not scheduled']")!.textContent).toBe("Set sprints");
+    cleanup();
+    await render({ url: "/?side=epic:e1", options, timeline, canEdit: false });
+    expect(q("[data-panel-body=epic]")!.textContent).toContain("Sprints—");
   });
 
   it("offers the project team, mentors included, as owners and saves or clears the owner", async () => {
@@ -205,17 +214,17 @@ describe("EpicPanel with epic management", () => {
     data.members = [...data.members, { id: "u9", name: "Not On Team", photoUrl: null }];
     await render({ url: "/?side=epic:e1", options, timeline, data });
     await click(byLabel("Owner"));
-    expect(optionLabels()).toEqual(["No owner", "ALAda Lovelace", "GHGrace Hopper", "MMMo Mentor"]);
+    expect(optionLabels()).toEqual(["No owner", "AAda Lovelace", "GGrace Hopper", "MMo Mentor"]);
     await click(byLabel("Owner"));
     await pickPerson(byLabel("Owner"), "Grace Hopper");
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { ownerId: "u2" } }]);
-    expect(byLabel<HTMLInputElement>("Owner")!.value).toBe("Grace Hopper");
+    expect(byLabel("Owner")!.textContent).toBe("GGrace Hopper");
     calls.length = 0;
     await pick(byLabel("Owner"), "No owner");
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { ownerId: null } }]);
   });
 
-  it("edits the outcome and the success metric, with a dashed prompt while the metric is empty", async () => {
+  it("edits the outcome and the success metric", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, successMetric: "Half sign in" } });
     await render({ url: "/?side=epic:e1", options, timeline });
     expect(byLabel("Description")).toBeNull();
@@ -242,7 +251,7 @@ describe("EpicPanel with epic management", () => {
     await click([...document.querySelectorAll<HTMLElement>("[aria-label='Add a field'] button")].find((b) => b.textContent === "Success metric")!);
     const metric = byLabel<HTMLTextAreaElement>("Success metric")!;
     expect(metric.placeholder).toBe("How will you know it worked? Add a number to check.");
-    expect(metric.className).toContain("border-dashed");
+    expect(metric.value).toBe("");
     expect(add()).toEqual(["Outcome"]);
   });
 
@@ -308,6 +317,16 @@ describe("EpicPanel with epic management", () => {
     expect(panel.textContent).not.toContain("This epic is archived");
   });
 
+  it.each(["epic", "story"] as const)("offers Undo after archiving the %s", async (kind) => {
+    await render({ url: kind === "epic" ? "/?side=epic:e1" : "/?side=story:s1", options, timeline });
+    await pick(menu(kind), "Archive");
+    await flush();
+    expect(document.body.textContent).toContain(`Archived this ${kind}`);
+    await click(buttonNamed(document.body, "Undo")!);
+    expect(writes().at(-1)).toMatchObject({ body: { archived: false } });
+    expect(q(`[data-panel-body=${kind}]`)!.textContent).not.toContain(`This ${kind} is archived`);
+  });
+
   it("opens an archived epic from a link with its banner and its own stories", async () => {
     calls = mockFetch({ "GET /api/epics/e3": { ...epicDetail, id: "e3", archivedAt: "2026-12-01T15:00:00.000Z" } });
     const archived = {
@@ -348,7 +367,7 @@ describe("EpicPanel with epic management", () => {
     await pickPerson(byLabel("Owner"), "Grace Hopper");
     await flush();
     expect(log.filter((c) => c.method === "POST")).toEqual([{ url: "/api/epics/e1", method: "POST", body: { ownerId: "u2" } }]);
-    expect(byLabel<HTMLInputElement>("Owner")!.value).toBe("Ada Lovelace");
+    expect(byLabel("Owner")!.textContent).toBe("AAda Lovelace");
   });
 
   it("names who archived the epic by first name", async () => {
@@ -371,7 +390,8 @@ describe("EpicPanel with epic management", () => {
     const panel = q("[data-panel-body=epic]")!;
     expect(panel.textContent).toContain("This epic is archived");
     expect(buttonNamed(panel, "Restore")).toBeUndefined();
-    expect(menu("epic")).toBeNull();
+    await click(menu("epic"));
+    expect(menuItems()).toEqual(["Copy link"]);
     expect(byLabel("Owner")).toBeNull();
     expect(q("[aria-label^='Sprints:']")).toBeNull();
     expect(panel.textContent).toContain("Sep 28 – Oct 11");
@@ -379,15 +399,22 @@ describe("EpicPanel with epic management", () => {
 });
 
 describe("StoryPanel with epic management", () => {
+  it("steps through the live stories of its epic", async () => {
+    const { router } = await render({ url: "/?side=story:s1", options, timeline });
+    expect(q("[data-side-panel=story]")!.textContent).toContain("1 of 2");
+    await click(byLabel("Next"));
+    expect(new URLSearchParams(router.state.location.search).get("side")).toBe("story:s2");
+  });
+
   it("moves the story to another live epic", async () => {
     await render({ url: "/?side=story:s1", options, timeline });
-    await click(byLabel("Epic"));
+    await click(byLabel("Part of"));
     expect(optionLabels()).toEqual(["Accounts", "Billing"]);
     await type(q<HTMLInputElement>("input[aria-label='Search epics']")!, "bil");
     await flush();
     expect(optionLabels()).toEqual(["Billing"]);
-    await click(byLabel("Epic"));
-    await pick(byLabel("Epic"), "Billing");
+    await click(byLabel("Part of"));
+    await pick(byLabel("Part of"), "Billing");
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { epicId: "e2" } }]);
   });
 
@@ -407,7 +434,7 @@ describe("StoryPanel with epic management", () => {
     expect(add().map((b) => b.textContent)).toEqual(["Done when", "Success metric"]);
     await click(add().find((b) => b.textContent === "Success metric")!);
     const metric = byLabel<HTMLTextAreaElement>("Success metric")!;
-    expect(metric.className).toContain("border-dashed");
+    expect(metric.value).toBe("");
     expect(add().map((b) => b.textContent)).toEqual(["Done when"]);
     await type(metric, "Sign in under 5 seconds");
     await blur(metric);
@@ -436,7 +463,7 @@ describe("StoryPanel with epic management", () => {
     expect(panel.textContent).not.toContain("This story is archived");
     await pickPerson(byLabel("Owner"), "Ada Lovelace");
     await flush();
-    expect(byLabel<HTMLInputElement>("Owner")!.value).toBe("Grace Hopper");
+    expect(byLabel("Owner")!.textContent).toBe("GGrace Hopper");
   });
 
   it("hides Add task on an archived story and on a story in an archived epic", async () => {
@@ -474,79 +501,86 @@ describe("StoryPanel with epic management", () => {
   });
 });
 
-describe("Depends on with epic management", () => {
-  const chipLabels = (list: string) =>
-    [...document.querySelectorAll<HTMLElement>(`ul[aria-label='${list}'] > li > button:not([aria-label])`)].map((b) => b.textContent?.trim());
+describe("Blocked by with epic management", () => {
+  const blockers = () => [...document.querySelectorAll("[data-blocker]")].map((b) => b.textContent);
+  const row = (label: string) =>
+    [...document.querySelectorAll("[data-panel-body] span")].find((s) => s.textContent === label)!.parentElement!;
 
-  it("shows one Depends on row for an epic, with its chips and Add, and no Blocks row when nothing waits on it", async () => {
+  it("names what an epic waits on, and shows a dash when nothing waits on it", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: ["e2"], blocks: [] } });
     await render({ url: "/?side=epic:e1", options, timeline });
-    const panel = q("[data-panel-body=epic]")!;
-    expect(byLabel("Blocked by")).toBeNull();
-    expect(chipLabels("Depends on")).toEqual(["Billing"]);
-    expect(byLabel("Add an epic this depends on")!.textContent).toBe("Add");
-    expect(byLabel("Blocks")).toBeNull();
-    expect(panel.textContent).not.toContain("Blocks");
+    expect(blockers()).toEqual(["Billing"]);
+    expect(q("[data-panel-body=epic]")!.textContent).not.toContain("Depends on");
+    expect(row("Blocks").textContent).toBe("Blocks—");
   });
 
-  it("adds an epic it depends on from Add, leaving archived epics and itself out", async () => {
+  it("adds a blocking epic, leaving archived epics and itself out", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: [], blocks: [] } });
     await render({ url: "/?side=epic:e1", options, timeline });
-    await click(byLabel("Add an epic this depends on"));
+    expect(byLabel("Blocked by")!.textContent).toBe("Add blocker");
+    await click(byLabel("Blocked by"));
     expect(optionLabels()).toEqual(["Billing"]);
-    await click([...document.querySelectorAll<HTMLElement>("[role=option]")][0]!);
+    await click(document.querySelector("[role=option]"));
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { dependsOn: ["e2"] } }]);
-    expect(chipLabels("Depends on")).toEqual(["Billing"]);
+    expect(blockers()).toEqual(["Billing"]);
   });
 
-  it("removes a dependency with its remove button", async () => {
+  it("takes a blocker off by picking it again", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: ["e2"], blocks: [] } });
     await render({ url: "/?side=epic:e1", options, timeline });
-    await click(byLabel("Remove Billing"));
+    await pick(byLabel("Blocked by"), "Billing");
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { dependsOn: [] } }]);
-    expect(chipLabels("Depends on")).toEqual([]);
+    expect(blockers()).toEqual([]);
   });
 
-  it("opens a dependency from its chip", async () => {
+  it("opens a blocker from the button beside it", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: ["e2"], blocks: [] } });
     const { router } = await render({ url: "/?side=epic:e1", options, timeline });
-    await click(document.querySelector("ul[aria-label='Depends on'] > li > button:not([aria-label])"));
+    await click(byLabel("Open Billing"));
     expect(new URLSearchParams(router.state.location.search).get("side")).toBe("epic:e2");
   });
 
-  it("keeps a read-only Blocks line when other epics wait on this one", async () => {
+  it("opens an epic that waits on this one from Blocks", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: [], blocks: ["e2"] } });
-    await render({ url: "/?side=epic:e1", options, timeline });
-    expect(chipLabels("Blocks")).toEqual(["Billing"]);
-    expect(q("ul[aria-label='Blocks']")!.querySelector("[aria-label^='Remove']")).toBeNull();
+    const { router } = await render({ url: "/?side=epic:e1", options, timeline });
+    expect(row("Blocks").textContent).toBe("BlocksBilling");
+    await click(row("Blocks").querySelector("button"));
+    expect(new URLSearchParams(router.state.location.search).get("side")).toBe("epic:e2");
   });
 
-  it("shows dependencies without Add or remove to viewers", async () => {
+  it("shows viewers the blockers with nothing to change", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: ["e2"], blocks: [] } });
     await render({ url: "/?side=epic:e1", options, timeline, canEdit: false });
-    expect(chipLabels("Depends on")).toEqual(["Billing"]);
-    expect(byLabel("Add an epic this depends on")).toBeNull();
-    expect(byLabel("Remove Billing")).toBeNull();
+    expect(blockers()).toEqual(["Billing"]);
+    expect(byLabel("Blocked by")).toBeNull();
+    expect(byLabel("Open Billing")).not.toBeNull();
   });
 
-  it("says None to viewers when an epic depends on nothing", async () => {
+  it("shows viewers a dash when nothing blocks an epic", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, dependsOn: [], blocks: [] } });
     await render({ url: "/?side=epic:e1", options, timeline, canEdit: false });
-    expect(q("ul[aria-label='Depends on']")!.textContent).toBe("None");
+    expect(row("Blocked by").textContent).toBe("Blocked by—");
   });
 
-  it("shows Depends on for a story, offering only live stories in the same epic", async () => {
+  it("offers a story only the live stories in its epic", async () => {
     calls = mockFetch({ "GET /api/stories/s1": { ...storyDetail, dependsOn: [], blocks: ["s2"] } });
     await render({ url: "/?side=story:s1", options, timeline });
-    expect(byLabel("Blocked by")).toBeNull();
-    expect(chipLabels("Blocks")).toEqual(["Reset password"]);
-    await click(byLabel("Add a story this depends on"));
+    expect(row("Blocks").textContent).toBe("BlocksReset password");
+    await click(byLabel("Blocked by"));
     expect(optionLabels()).toEqual(["Reset password"]);
-    await click([...document.querySelectorAll<HTMLElement>("[role=option]")][0]!);
+    await click(document.querySelector("[role=option]"));
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { dependsOn: ["s2"] } }]);
-    expect(chipLabels("Depends on")).toEqual(["Reset password"]);
-    calls.length = 0;
-    await click(byLabel("Remove Reset password"));
-    expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { dependsOn: [] } }]);
+    expect(blockers()).toEqual(["Reset password"]);
+  });
+
+  it("sets a story's own sprints, which its tasks stand in for until then", async () => {
+    calls = mockFetch({ "GET /api/stories/s1": { ...storyDetail, startsAt: null, endsAt: null } });
+    await render({ url: "/?side=story:s1", options, timeline, data: thursdayTermData() });
+    await click(q("[aria-label^='Sprints:']"));
+    await click(document.querySelectorAll("[aria-label='Sprint ranges'] button")[0]!);
+    expect(writes()).toEqual([
+      { url: "/api/stories/s1", method: "POST", body: { startsAt: "2026-11-02T00:00:00.000Z", endsAt: "2026-11-08T00:00:00.000Z" } },
+    ]);
+    expect(q("[aria-label^='Sprints:']")!.textContent).toBe("Sprint 9");
   });
 });

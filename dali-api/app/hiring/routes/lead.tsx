@@ -1,3 +1,6 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { termChoices } from "~/lib/terms.shared";
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Form, Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/lead";
@@ -6,7 +9,7 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin, getUserRoles, currentTerm } from "~/lib/roles";
 import { ChevronRight, ChevronDown, Plus } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -134,14 +137,14 @@ export default function HiringLeadDashboard() {
   const data = useLoaderData<typeof loader>();
   const cycles = data?.cycles ?? [];
   const [showModal, setShowModal] = useState(false);
-  const { formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel } = useOsChrome();
 
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center justify-end gap-4">
-        <h1 className="sr-only">Cycles</h1>
-        <button type="button" className="os-add-btn" onClick={() => setShowModal(true)}>
-          <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
+        <PageTitle hidden>Cycles</PageTitle>
+        <button type="button" className={buttonClasses("primary")} onClick={() => setShowModal(true)}>
+          <Plus className="size-icon" aria-hidden />
           New cycle
         </button>
       </header>
@@ -150,7 +153,7 @@ export default function HiringLeadDashboard() {
         open={showModal}
         onClose={() => setShowModal(false)}
         labelledBy="new-cycle-title"
-        containerClassName={modalCardClass("max-w-md")}
+        containerClassName={modalCardClass("small")}
       >
         <ModalHeader
           titleId="new-cycle-title"
@@ -178,11 +181,11 @@ export default function HiringLeadDashboard() {
               name="termId"
               ariaLabel="Term"
               defaultValue={data?.currentTermId ?? ""}
-              options={(data?.terms ?? []).map((t: { id: string; code: string }) => ({
-                value: t.id,
-                label: t.id === data?.currentTermId ? `${t.code} (current)` : t.code,
-              }))}
-              buttonClassName={formTrigger}
+              options={termChoices(
+                (data?.terms ?? []).map((t: { id: string; code: string }) => ({ ...t, isCurrent: t.id === data?.currentTermId })),
+                { includeAll: false },
+              )}
+              buttonClassName="w-full"
             />
             <span className="text-xs">Phase weeks count from this term's start.</span>
           </div>
@@ -196,17 +199,11 @@ export default function HiringLeadDashboard() {
                 // Lab members cycles are Admin-only to create.
                 .filter((a) => data?.pillRoles?.isAdmin || !isAdminOnlyCycle(a))
                 .map((a) => ({ value: a, label: APPLICANTS_LABELS[a] }))}
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowModal(false)}
-              className={buttonClasses("secondary")}
-            >
-              Cancel
-            </button>
+            <ModalCancel onCancel={() => setShowModal(false)} />
             <button type="submit" className={buttonClasses("primary")}>
               Create
             </button>
@@ -232,7 +229,7 @@ function isCurrentCycle(cycle: any): boolean {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  return <Pill dot={STATUS_TONES[status] ?? "neutral"}>{STATUS_LABELS[status]}</Pill>;
+  return <Pill dot={STATUS_TONES[status] ?? "unset"}>{STATUS_LABELS[status]}</Pill>;
 }
 
 function cycleMeta(cycle: any): string {
@@ -254,10 +251,9 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
     <section className={sectionShell}>
       <h2 className={sectionTitle}>Active</h2>
       {current.length === 0 ? (
-        <div className={cn(panel, "p-10 text-center")}>
-          <p className="font-heading font-semibold text-foreground">No active cycle</p>
-          <p className={cn(bodyText, "mt-1")}>Create a cycle to get started.</p>
-        </div>
+        <EmptyState art="application-stack" title="No active cycle">
+          A cycle you create shows up here until it's complete.
+        </EmptyState>
       ) : (
         <div className="grid gap-4">
           {current.map((c) => {
@@ -272,11 +268,11 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
                 )}
               >
                 <div className="flex min-w-0 flex-col gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+                  <span className="text-xs font-semibold text-muted-foreground">
                     {APPLICANTS_LABELS[c.applicants as CycleApplicants]}
                   </span>
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-heading text-2xl font-medium text-foreground">
+                    <span className="text-2xl font-medium text-foreground">
                       {c.name}
                     </span>
                     <StatusBadge status={currentStatus} />
@@ -284,7 +280,7 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
                   <span className={bodyText}>{cycleMeta(c)}</span>
                 </div>
                 <ChevronRight
-                  className="h-5 w-5 shrink-0 text-os-grey transition-colors group-hover:text-os-accent"
+                 className="size-icon-lg shrink-0 text-muted-foreground transition-colors group-hover:text-os-accent-ink"
                   aria-hidden
                 />
               </Link>
@@ -313,9 +309,9 @@ function PastCycles({ cycles }: { cycles: any[] }) {
         className={cn(sectionTitle, "inline-flex items-center gap-2 self-start")}
       >
         Past
-        <span className="tabular-nums text-os-grey">{pastCycles.length}</span>
+        <span className="tabular-nums text-muted-foreground">{pastCycles.length}</span>
         <ChevronDown
-          className={cn("h-4 w-4 text-os-grey transition-transform", open && "rotate-180")}
+          className={cn("size-icon text-muted-foreground transition-transform", open && "rotate-180")}
           aria-hidden
         />
       </button>
@@ -324,20 +320,20 @@ function PastCycles({ cycles }: { cycles: any[] }) {
           {pastCycles.map((cycle: any) => {
             const currentStatus = cycle.statusUpdates[0]?.newStatus ?? "Draft";
             return (
-              <li key={cycle.id} className="border-t border-os-container first:border-t-0">
+              <li key={cycle.id} className="border-t border-border first:border-t-0">
                 <Link
                   to={setupLinkFor(cycle)}
                   className="flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-os-card-hover"
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-3">
                     <span className="font-medium text-foreground">{cycle.name}</span>
-                    <span className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+                    <span className="text-xs font-semibold text-muted-foreground">
                       {APPLICANTS_LABELS[cycle.applicants as CycleApplicants]}
                     </span>
                     <StatusBadge status={currentStatus} />
                     <span className={bodyText}>{cycleMeta(cycle)}</span>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+                  <ChevronRight className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                 </Link>
               </li>
             );

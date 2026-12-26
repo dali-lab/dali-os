@@ -1,7 +1,7 @@
 import { FloatingPortal, autoUpdate, offset, size, useFloating } from "@floating-ui/react";
 import { Z } from "~/components/ui/z";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { Avatar } from "~/components/ui/Avatar";
 import { Calendar, GraduationCap, User } from "lucide-react";
 import { MultiSelect, Select, isInFloatingLayer } from "~/components/ui/floating";
@@ -31,7 +31,7 @@ import {
 } from "./task-composer-state";
 import { TextInput } from "~/components/ui/TextInput";
 
-const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
+const OFFERING_ICON = <GraduationCap className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />;
 
 /** The /task composer, floated over the line it was typed on. It lives outside
  *  the editor's DOM so ProseMirror never sees its keystrokes. */
@@ -196,7 +196,7 @@ export function TaskComposer({
         role="group"
         aria-label="New task"
         data-task-composer
-        className={cn(Z.modal, "flex flex-col gap-3 rounded-os-card border border-os-container bg-os-bg p-3 shadow-lg")}
+        className={cn(Z.modal, "flex flex-col gap-3 rounded-os-card border border-border bg-popover p-3 shadow-lg")}
         onKeyDown={(e) => {
           if (e.key === "Escape" && e.currentTarget.contains(e.target as Node) && !e.defaultPrevented) {
             e.preventDefault();
@@ -217,7 +217,7 @@ export function TaskComposer({
           }}
           placeholder="Task title"
           aria-label="Task title"
-          className="text-[15px] leading-6"
+          className="text-base leading-6"
         />
         <div className="flex flex-wrap items-center gap-1.5">
           {!config.projectId && <BoardPicker projects={config.projects} value={projectId} onChange={pickBoard} />}
@@ -225,14 +225,14 @@ export function TaskComposer({
             ariaLabel="Status"
             value={status}
             options={TASK_STATUS_OPTIONS}
-            buttonClassName={PROPERTY_CHIP}
+            buttonClassName={PROPERTY_CHIP} bare
             trigger={<StatusChipLabel status={status} />}
             onChange={setStatus}
             insideEditor
           />
           {fields.sprint && dated && options?.sprint && (
             <span className={cn(PROPERTY_CHIP, "hover:bg-transparent")} data-chip="sprint">
-              <Calendar className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />
+              <Calendar className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
               Sprint {options.sprint.number}
             </span>
           )}
@@ -241,10 +241,10 @@ export function TaskComposer({
             values={ownerIds}
             options={memberOptions}
             chips={false}
-            buttonClassName={cn(PROPERTY_CHIP, "pl-2")}
+            buttonClassName={cn(PROPERTY_CHIP, "pl-2")} bare
             renderTrigger={() => (
               <>
-                {firstOwner ? <Avatar name={firstOwner.name} size="xs" /> : <User className="h-3.5 w-3.5 text-os-grey" aria-hidden />}
+                {firstOwner ? <Avatar name={firstOwner.name} size="xs" /> : <User className="size-icon-sm text-muted-foreground" aria-hidden />}
                 {ownerLabel(ownerIds, members, viewerId)}
               </>
             )}
@@ -256,7 +256,7 @@ export function TaskComposer({
               ariaLabel="Offering"
               value={offeringKey ?? NO_OFFERING}
               options={offeringOptions}
-              buttonClassName={PROPERTY_CHIP}
+              buttonClassName={PROPERTY_CHIP} bare
               trigger={
                 <>
                   {OFFERING_ICON}
@@ -276,7 +276,7 @@ export function TaskComposer({
               searchPlaceholder="Search epics and stories"
               value={parentValue(parent)}
               options={partOfOptions}
-              buttonClassName={cn(PROPERTY_CHIP, "max-w-full")}
+              buttonClassName={cn(PROPERTY_CHIP, "max-w-full")} bare
               trigger={<ParentChipLabel story={storyTitle} epic={epicTitle} />}
               onChange={(next) => setParent(parentIds(next === NO_PARENT ? "" : next, options?.stories ?? []))}
               insideEditor
@@ -295,12 +295,12 @@ export function TaskComposer({
         </div>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         <div className="flex items-center gap-2">
-          <span className={cn("ml-auto pr-1.5 text-xs", error ? "text-os-red" : "text-muted-foreground")} role={error ? "alert" : undefined}>
+          <span className={cn("ml-auto pr-1.5 text-xs", error ? "text-destructive" : "text-muted-foreground")} role={error ? "alert" : undefined}>
             {error ?? "Esc to cancel"}
           </span>
-          <button type="button" onClick={() => void submit()} disabled={!canSubmit} className={buttonClasses("primary", "sm")}>
-            {busy ? "Adding…" : error ? "Try again" : "Add task"}
-          </button>
+          <Button pending={busy} onClick={() => void submit()} disabled={!canSubmit}>
+            {error ? "Try again" : "Add task"}
+          </Button>
         </div>
       </div>
     </FloatingPortal>

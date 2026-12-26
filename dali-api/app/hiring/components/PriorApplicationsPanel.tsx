@@ -57,8 +57,8 @@ export function PriorApplicationsPanel({
             <li key={entry.id} className={PANEL_ROW}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-foreground">{entry.cycleName}</span>
-                {typeLabel && <Pill outline>{typeLabel}</Pill>}
-                <span className="text-xs text-os-grey">
+                {typeLabel && <Pill>{typeLabel}</Pill>}
+                <span className="text-xs text-muted-foreground">
                   {entry.applicationStatus === "Withdrawn"
                     ? "Withdrawn"
                     : entry.submittedAt
@@ -84,7 +84,7 @@ export function PriorApplicationsPanel({
                     <Link
                       key={href}
                       to={href}
-                      className="text-xs font-semibold text-os-accent hover:text-os-accent-hover"
+                      className="text-xs font-semibold text-os-accent-ink hover:text-os-accent-hover"
                     >
                       View submission{links.length > 1 ? ` · ${domainNames.join(", ")}` : ""}
                     </Link>

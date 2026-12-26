@@ -69,14 +69,14 @@ let container: HTMLDivElement;
 let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks, boardOptions = options) {
+async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks, boardOptions = options, board = data) {
   const router = createMemoryRouter(
     [
       {
         path: "/",
         element: (
           <ToastProvider>
-            <ProgressTab data={data} tasks={boardTasks} options={boardOptions} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
+            <ProgressTab data={board} tasks={boardTasks} options={boardOptions} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
           </ToastProvider>
         ),
       },
@@ -118,6 +118,13 @@ describe("ListView", () => {
     expect(titles()).toEqual(["Zeta task", "Alpha task", "Finished task"]);
   });
 
+  it("gives the task column only the room the others leave, so Status and Deadline stay in view", async () => {
+    await render();
+    const cell = container.querySelector("tbody td:nth-child(2)")!;
+    expect([...cell.classList]).toEqual(expect.arrayContaining(["w-full", "max-w-0"]));
+    expect(cell.querySelector("button")!.classList).toContain("min-w-0");
+  });
+
   it("hides finished tasks when Show done is off", async () => {
     window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ showDone: false }));
     await render();
@@ -145,7 +152,7 @@ describe("ListView", () => {
 
   it("shows the search art when filters leave no tasks", async () => {
     await render("/?view=list&owner=nobody");
-    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
   });
 
   it("still calls an empty sprint empty when a filter is on", async () => {
@@ -157,7 +164,7 @@ describe("ListView", () => {
   it("says filters matched nothing when Show done off hides every task in the sprint", async () => {
     window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ showDone: false }));
     await render("/?view=list", true, tasks.filter((t) => t.id === "c"));
-    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     expect(container.textContent).toContain("No tasks match");
     expect(container.textContent).not.toContain("No tasks here");
   });
@@ -187,7 +194,16 @@ describe("ListView", () => {
 
   it("shows the default columns with Epic off and Task always present", async () => {
     await render();
-    expect(headers()).toEqual(["", "Task", "Story", "Status", "Sprint", "Deadline", "Owner", "Moved count"]);
+    expect(headers()).toEqual(["", "Task", "Story", "Status", "Sprint", "Deadline", "Owner", "Moved"]);
+  });
+
+  it("leaves Moved count out when nothing moved", async () => {
+    const still = {
+      ...data,
+      taskFields: Object.fromEntries(Object.entries(data.taskFields).map(([id, f]) => [id, { ...f, carryCount: 0 }])),
+    };
+    await render("/?view=list", true, tasks, options, still);
+    expect(headers()).not.toContain("Moved");
   });
 
   it("tags the story and epic cells of a task whose epic is archived", async () => {
@@ -225,7 +241,17 @@ describe("ListView", () => {
     await render();
     const tones = [...container.querySelectorAll("[data-tone]")].map((n) => n.getAttribute("data-tone"));
     expect(tones).toEqual(["overdue", "soon"]);
-    expect(container.textContent).toContain("From sprint 5 · 2×");
+    const label = [...container.querySelectorAll("tbody span")].find((n) => n.textContent === "From sprint 5 · 2×")!;
+    expect(label.className).toContain("2xl:not-sr-only");
+    expect(label.previousElementSibling!.textContent).toBe("2×");
+  });
+
+  it("gives a shortened story name in full on hover, and the task name the most room", async () => {
+    await render();
+    const row = [...container.querySelectorAll("tbody tr")].find((r) => r.textContent!.includes("Zeta task"))!;
+    const story = row.querySelector("td:nth-child(3) [title]")!;
+    expect(story.getAttribute("title")).toBe(story.textContent);
+    expect(row.querySelector("td:nth-child(2)")!.className).toContain("w-full");
   });
 
   it("opens the task panel from the title button", async () => {
@@ -298,12 +324,12 @@ describe("ListView", () => {
     await click(checkbox("Select Zeta task"));
     await click([...bar()!.querySelectorAll("button")].find((b) => b.textContent === "Status")!);
     expect(menuDots()).toEqual({
-      Backlog: "backlog",
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      Backlog: "unset",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 

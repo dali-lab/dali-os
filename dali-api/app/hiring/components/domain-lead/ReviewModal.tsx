@@ -1,9 +1,11 @@
+import { RecommendationPill } from "~/hiring/components/RecommendationPill";
+import { formatDateShort } from "~/lib/display";
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import type { DomainAppReview, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
+import { IconButton } from "~/components/ui/IconButton";
 
 export function ReviewModal({ review, rubricCriteria, onClose }: {
   review: DomainAppReview;
@@ -32,38 +34,29 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
       open
       onClose={onClose}
       labelledBy="reviewer-detail-title"
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <>
-        <div className="flex items-start justify-between pb-4 border-b border-border">
+        <div className="flex items-start justify-between pb-4">
           <div>
             <h2 id="reviewer-detail-title" className="text-lg font-semibold text-foreground">{reviewerName}</h2>
             <div className="mt-1 flex items-center gap-2 text-xs">
               {isSubmitted ? (
-                <Pill dot="success">
-                  Submitted
+                <StatusTag word="Done">
+                  Done
                   {review.submittedAt && (
-                    <> · {new Date(review.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</>
+                    <> · {formatDateShort(review.submittedAt)}</>
                   )}
-                </Pill>
+                </StatusTag>
               ) : (
-                <Pill dot="warning">In progress</Pill>
+                <StatusTag word="In progress" />
               )}
               {review.overallRecommendation && (
-                <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "neutral"}>
-                  {review.overallRecommendation}
-                </Pill>
+                <RecommendationPill value={review.overallRecommendation} />
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-muted-foreground/70 hover:text-foreground rounded p-1 hover:bg-muted"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" aria-hidden />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         <div className="pt-5 space-y-5">
@@ -75,24 +68,22 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
             <>
               {review.overallRecommendation && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                  <h3 className="text-sm font-semibold text-foreground mb-2">
                     Recommendation
                   </h3>
-                  <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "neutral"}>
-                    {review.overallRecommendation}
-                  </Pill>
+                  <RecommendationPill value={review.overallRecommendation} />
                 </div>
               )}
               {scoreEntries.length > 0 && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                  <h3 className="text-sm font-semibold text-foreground mb-2">
                     Scores
                   </h3>
                   <div className="space-y-2">
                     {scoreEntries.map(([key, score]) => {
                       const criterion = criteriaByKey[key];
                       return (
-                        <div key={key} className="bg-muted/50 rounded px-3 py-2">
+                        <div key={key} className="bg-os-well rounded-lg px-3 py-2">
                           <div className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-foreground/80">
                               {criterion?.label ?? key}
@@ -115,20 +106,20 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
               )}
               {review.feedback && review.feedback.trim() !== "" && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                  <h3 className="text-sm font-semibold text-foreground mb-2">
                     Feedback
                   </h3>
-                  <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded p-3">
+                  <p className="text-sm text-foreground whitespace-pre-wrap bg-os-well rounded-lg p-3">
                     {review.feedback}
                   </p>
                 </div>
               )}
               {review.rejectionRationale && review.rejectionRationale.trim() !== "" && (
                 <div>
-                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
-                    Rejection rationale
+                  <h3 className="text-sm font-semibold text-foreground mb-2">
+                    Reason, if we say no
                   </h3>
-                  <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded p-3">
+                  <p className="text-sm text-foreground whitespace-pre-wrap bg-os-well rounded-lg p-3">
                     {review.rejectionRationale}
                   </p>
                 </div>

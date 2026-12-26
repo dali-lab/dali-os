@@ -1,3 +1,5 @@
+import { SaveStatus } from "~/components/ui/SaveStatus";
+import { buttonClasses } from "~/components/ui/Button";
 import {
   useCallback,
   useEffect,
@@ -10,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { useNavigate, useRevalidator } from "react-router";
-import { BookOpen, Check, CloudOff, Copy, Download, FileDown, FolderInput, FolderSearch, History, LayoutTemplate, Link, Loader2, List, MessageSquare, MoreHorizontal, Printer, Search, Upload, Users } from "lucide-react";
+import { BookOpen, Download, FileDown, History, LayoutTemplate, Link, List, MessageSquare, MoreHorizontal, Printer, Replace, Search, Type, Upload } from "lucide-react";
 import { DocEditor, appendBlocks, stripBlockIds, type DocSyncState, type TocHeading } from "~/components/doc";
 import type { DocEditorInstance } from "~/components/doc/schema/build";
 import { DocCommentsPanel, useDocThreadCount } from "~/components/doc/comments";
@@ -21,6 +23,8 @@ import { FIND_SHORTCUT, isFindShortcut, isVersionHistoryShortcut, VERSION_HISTOR
 import { VersionHistoryPanel } from "./collab/VersionHistoryPanel";
 import { TagPicker, canManageDocTags, type DocTag } from "./TagPicker";
 import { PageBarTitle } from "~/components/shell/page-bar-slot";
+import { PageMenuRows } from "~/components/shell/OverflowMenu";
+import type { PageMenuItems } from "~/components/shell/page-menu";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { PageBarMenuItems, PageBarPortal, SHELL_HEADER_VAR, pageBarTextButton, usePageBarSlot } from "~/components/shell/page-bar-slot";
 import { useTaskProjects } from "~/components/doc/task/task-api";
@@ -29,21 +33,18 @@ import { PageIconPicker } from "./doc-chrome/PageIconPicker";
 import { PageCover } from "./doc-chrome/PageCover";
 import { DocToc } from "./doc-chrome/DocToc";
 import { relativeTime } from "~/lib/relative-time";
-import { Menu, Select, Tooltip } from "~/components/ui/floating";
-import { revealInDriveHref } from "~/drive/lib/drive-crumbs";
+import { Menu, Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
-import { Spinner } from "~/components/ui/Spinner";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
-import { FolderPicker } from "~/components/drive/FolderPicker";
-import { useDriveDestinations } from "~/components/drive/use-drive-destinations";
-import { useMovePage } from "~/components/drive/use-move-page";
+import { useItemMenu } from "~/components/drive/ItemMenu";
+import { EditorBar } from "~/components/shell/EditorBar";
 import { useToast } from "~/components/ui/toast";
 import { MARKDOWN_IMPORT_ACCEPT, importMarkdownFile } from "~/lib/markdown-import-client";
 import { createNotebookRequest, notebookRequest, sendJson } from "~/components/notebooks/notebook-requests";
 import { ImportTemplateDialog } from "./doc-chrome/ImportTemplateDialog";
-import { labMeetingNoteDefaultOptions, templateToggleLabel, type MeetingNoteType } from "./doc-chrome/template-menu";
+import { labMeetingNoteDefaultOptions, type MeetingNoteType } from "./doc-chrome/template-menu";
 import { FindReplaceBar } from "./doc/find";
 import {
   DEFAULT_TYPOGRAPHY,
@@ -53,7 +54,7 @@ import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { Drawer } from "~/components/ui/Drawer";
 import { RECORDING_RAIL_TITLE_ID } from "~/components/meeting-recorder/RecordingRail";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 
 // Reusable, abstract document surface: a Notion-style large title, a
 // collaborative rich-text body, lab tags, doc-level comments, and PDF/Word
@@ -79,6 +80,18 @@ const DOWNLOAD_FORMATS = [
   { format: "md", label: "Markdown" },
 ] as const;
 
+const FONTS = [
+  { key: "default", label: "Default font" },
+  { key: "serif", label: "Serif font" },
+  { key: "mono", label: "Mono font" },
+] as const;
+
+const TYPOGRAPHY_SWITCHES = [
+  { key: "smallText", label: "Small text" },
+  { key: "fullWidth", label: "Full width" },
+  { key: "nestingGuides", label: "Nesting guides" },
+] as const;
+
 type HistoryEditor = { surface: { current: HTMLElement | null }; panel: boolean };
 const historyEditors = new Set<HistoryEditor>();
 
@@ -91,7 +104,6 @@ export function pickHistoryEditor(active: Element | null): HistoryEditor | undef
   );
 }
 
-const SYNC_LABELS = { saving: "Saving…", saved: "Saved", offline: "Offline" } as const;
 
 export function DocumentEditor({
   pageId,
@@ -232,10 +244,8 @@ export function DocumentEditor({
   const pendingTitleRef = useRef(initialTitle);
   const titleFocusedRef = useRef(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
   const toast = useToast();
   const docProjectId = workspaceType === "Project" ? workspaceId : null;
   const taskProjects = useTaskProjects(canEdit);
@@ -244,23 +254,11 @@ export function DocumentEditor({
     () => taskBlockConfig(taskProjects, docProjectId, docOfferingId),
     [taskProjects, docProjectId, docOfferingId],
   );
-  const moveDestinations = useDriveDestinations({
-    enabled: moveOpen,
-    movingIds: [pageId],
-    onError: () => {
-      toast.error("Couldn't load destinations.");
-      setMoveOpen(false);
-    },
-  });
-  const movePage = useMovePage({
-    pageId,
-    title: initialTitle,
-    current: { type: workspaceType, id: workspaceId },
-    rows: moveDestinations.rows,
-    onMoved: () => {
-      setMoveOpen(false);
-      revalidator.revalidate();
-    },
+  const item = useItemMenu({
+    item: { id: pageId, title: initialTitle, type: "doc", workspaceType, workspaceId },
+    noun: "document",
+    canManage: canManageAccess,
+    copyKind: "FreeForm",
   });
   const [templateImportOpen, setTemplateImportOpen] = useState(false);
   // Optimistic local reflection of isTemplate — revalidator syncs server truth.
@@ -287,12 +285,12 @@ export function DocumentEditor({
   // document was the last surface still wearing the brand shell's dress — 6px
   // corners, 14px glyphs and a coral "on" state — beside os pages that had all
   // moved to the design's roomier pills and its accent.
-  const { actionBtn: pillBtn, actionIcon, popover, pageTitle, bodyText } = useOsChrome();
+  const { actionIcon, popover, pageTitle, bodyText } = useOsChrome();
   // A box exactly as tall as the title's first line (same type classes, one of
   // its own line heights: 1lh), so what sits beside the title stays centered
   // on line one even when the title wraps, whatever the typography setting.
   const titleLineBox = cn(pageTitle, "doc-title flex h-[1lh] shrink-0 items-center leading-tight");
-  const actionBtn = (active = false) => (docked ? pageBarTextButton(active) : pillBtn(active));
+  const headerBtn = (active = false) => (docked ? pageBarTextButton(active) : buttonClasses("secondary"));
   // Page style (the ⋯ menu's last section): per-page font / small-text /
   // full-width, persisted on Page.typography via the API route.
   // Optimistic local state — the revalidator syncs server truth.
@@ -514,19 +512,7 @@ export function DocumentEditor({
     }
   }
 
-  async function duplicateDoc() {
-    setMoreMenuOpen(false);
-    const res = await fetch(`/api/pages/${pageId}/duplicate`, {
-      method: "POST",
-      credentials: "include",
-    });
-    if (!res.ok) return;
-    const { id } = (await res.json()) as { id: string };
-    navigate(`/documents/${id}`);
-  }
-
   async function convertToNotebook() {
-    setMoreMenuOpen(false);
     const title = titleRef.current?.textContent?.trim() || initialTitle;
     const created = await sendJson<{ id: string }>(
       createNotebookRequest({
@@ -552,7 +538,6 @@ export function DocumentEditor({
   async function toggleTemplate() {
     const next = !templateMarked;
     setTemplateMarked(next);
-    setMoreMenuOpen(false);
     await fetch(`/api/pages/${pageId}/template`, {
       method: "POST",
       credentials: "include",
@@ -565,7 +550,6 @@ export function DocumentEditor({
   async function toggleProjectMeetingNoteTemplate() {
     const next = !projectMeetingNoteActive;
     setProjectMeetingNoteActive(next);
-    setMoreMenuOpen(false);
     await fetch(`/api/pages/${pageId}/template`, {
       method: "POST",
       credentials: "include",
@@ -656,7 +640,7 @@ export function DocumentEditor({
   }, []);
 
   // Title contenteditable ref — needed to focus from the editor's back-tab.
-  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const titleRef = useRef<HTMLSpanElement | null>(null);
 
   // "Enter" in the title moves focus into the first editor block.
   function onTitleKeyDown(e: KeyboardEvent<HTMLHeadingElement>) {
@@ -693,19 +677,6 @@ export function DocumentEditor({
     }
   }
 
-  // ⋯ More menu dismiss on outside click.
-  const moreMenuRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!moreMenuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
-        setMoreMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [moreMenuOpen]);
-
   useEffect(() => {
     if (!backlinksOpen) return;
     const onDown = (e: MouseEvent) => {
@@ -724,208 +695,120 @@ export function DocumentEditor({
       : null;
 
   // ── Top bar ───────────────────────────────────────────────────────────────
-  const row = (
-    key: string,
-    icon: ReactNode,
-    label: ReactNode,
-    onSelect: () => void,
-    shortcut?: string,
-  ) =>
-    docked ? (
-      <Menu.Item key={key} icon={icon} shortcut={shortcut} onSelect={onSelect}>
-        {label}
-      </Menu.Item>
-    ) : (
-      <button
-        key={key}
-        type="button"
-        onClick={() => { onSelect(); setMoreMenuOpen(false); }}
-        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-foreground hover:bg-muted"
-      >
-        <span className="shrink-0 text-muted-foreground">{icon}</span>
-        {label}
-      </button>
-    );
-  const smallIcon = "h-3.5 w-3.5";
+  const download = (format: string) => window.location.assign(`/documents/${pageId}/export?format=${format}`);
+  const turnInto = [
+    ...(notebookConversion ? [{ key: "notebook", label: "Notebook", icon: BookOpen, onSelect: () => void convertToNotebook() }] : []),
+    ...(canEdit && !templateMarked
+      ? [{ key: "template", label: workspaceType === "Member" ? "Private template" : "Template", icon: LayoutTemplate, onSelect: () => void toggleTemplate() }]
+      : []),
+  ];
+  const menuItems: PageMenuItems = [
+    inPanel && hasComments && { group: "overflow", key: "comments", label: commentsOpen ? "Hide comments" : "Show comments", icon: MessageSquare, onSelect: () => setCommentsOpen((o) => !o) },
+    ...item.rows,
+    docked && headings.length > 0 && { group: "contents", key: "contents", label: "Contents", icon: List, keywords: ["outline", "headings"], onSelect: () => setTocOpen(true) },
+    {
+      group: "contents",
+      key: "find",
+      label: "Find and replace",
+      icon: Search,
+      shortcut: docked ? FIND_SHORTCUT : undefined,
+      onSelect: () => {
+        setFindInitialQuery("");
+        setFindOpen(true);
+      },
+    },
+    canEdit && {
+      group: "contents",
+      key: "page-style",
+      label: "Page style",
+      icon: Type,
+      keywords: ["font"],
+      rows: [
+        ...FONTS.map((f) => ({
+          key: `font-${f.key}`,
+          label: f.label,
+          keywords: ["font"],
+          checked: typo.font === f.key,
+          keepOpen: true,
+          onSelect: () => void saveTypography({ ...typo, font: f.key }),
+        })),
+        ...TYPOGRAPHY_SWITCHES.map((t) => ({
+          key: t.key,
+          label: t.label,
+          checked: typo[t.key],
+          keepOpen: true,
+          onSelect: () => void saveTypography({ ...typo, [t.key]: !typo[t.key] }),
+        })),
+      ],
+    },
+    turnInto.length > 0 && { group: "contents", key: "turn-into", label: "Turn into", icon: Replace, rows: turnInto },
+    canEdit && templateMarked && { group: "contents", key: "unmark-template", label: "Unmark as template", icon: LayoutTemplate, onSelect: () => void toggleTemplate() },
+    templateMarked && meetingNoteTemplateAction?.scope === "project" && {
+      group: "contents",
+      key: "project-template",
+      label: `Use for ${meetingNoteTemplateAction.projectName}'s meeting notes`,
+      icon: LayoutTemplate,
+      checked: projectMeetingNoteActive,
+      onSelect: () => void toggleProjectMeetingNoteTemplate(),
+    },
+    templateMarked && meetingNoteTemplateAction?.scope === "lab" && {
+      group: "contents",
+      key: "lab-default",
+      label: "Lab default for meeting notes",
+      icon: LayoutTemplate,
+      rows: labMeetingNoteDefaultOptions(meetingNoteTemplateAction.current).map(({ value, label }) => ({
+        key: `lab-default-${value}`,
+        label,
+        checked: (labMeetingNoteDefault ?? "none") === value,
+        onSelect: () => void applyLabMeetingNoteDefault(value === "none" ? null : value),
+      })),
+    },
+    collabToken && { group: "contents", key: "history", label: "Version history", icon: History, shortcut: docked ? VERSION_HISTORY_SHORTCUT : undefined, onSelect: () => setHistoryOpen(true) },
+    canEdit && {
+      group: "contents",
+      key: "import",
+      label: "Import",
+      icon: Upload,
+      rows: [
+        {
+          key: "import-md",
+          label: importingMarkdown ? "Importing…" : "Markdown",
+          icon: Upload,
+          disabled: importingMarkdown,
+          onSelect: () => mdImportInputRef.current?.click(),
+        },
+        { key: "import-template", label: "Template", icon: LayoutTemplate, onSelect: () => setTemplateImportOpen(true) },
+      ],
+    },
+    {
+      group: "contents",
+      key: "download",
+      label: "Download",
+      icon: Download,
+      rows: [
+        ...DOWNLOAD_FORMATS.map((f) => ({ key: `download-${f.format}`, label: f.label, icon: FileDown, onSelect: () => download(f.format) })),
+        { key: "print", label: "Print or save as PDF", icon: Printer, onSelect: () => window.print() },
+      ],
+    },
+  ];
+  const menuFacts = [
+    `${wordCount.toLocaleString("en-US")} ${wordCount === 1 ? "word" : "words"}`,
+    ...(editedLabel ? [editedLabel] : []),
+  ];
 
-  const overflowRows = (
-    <>
-      {docked && headings.length > 0 && row("contents", <List className={smallIcon} />, "Contents", () => setTocOpen(true))}
-      {inPanel && hasComments && row(
-        "comments",
-        <MessageSquare className={smallIcon} />,
-        commentsOpen ? "Hide comments" : "Show comments",
-        () => setCommentsOpen((o) => !o),
-      )}
-      {row("find", <Search className={smallIcon} />, <>Find &amp; replace</>, () => { setFindInitialQuery(""); setFindOpen(true); }, docked ? FIND_SHORTCUT : undefined)}
-      {collabToken && row("history", <History className={smallIcon} />, "Version history", () => setHistoryOpen(true), docked ? VERSION_HISTORY_SHORTCUT : undefined)}
-      {row("duplicate", <Copy className={smallIcon} />, "Duplicate", () => void duplicateDoc())}
-      {row("reveal", <FolderSearch className={smallIcon} />, "Reveal in Drive", () => window.location.assign(revealInDriveHref(pageId)))}
-      {canManageAccess && row("move", <FolderInput className={smallIcon} />, "Move to…", () => setMoveOpen(true))}
-      {notebookConversion && row("notebook", <BookOpen className={smallIcon} />, "Convert to notebook", () => void convertToNotebook())}
-      {canEdit && row("template", <LayoutTemplate className={smallIcon} />, templateToggleLabel(templateMarked, workspaceType), () => void toggleTemplate())}
-      {templateMarked && meetingNoteTemplateAction?.scope === "project" && row(
-        "project-template",
-        <LayoutTemplate className={smallIcon} />,
-        projectMeetingNoteActive
-          ? `In use for ${meetingNoteTemplateAction.projectName}'s meeting notes`
-          : `Use for ${meetingNoteTemplateAction.projectName}'s meeting notes`,
-        () => void toggleProjectMeetingNoteTemplate(),
-      )}
-            {templateMarked && meetingNoteTemplateAction?.scope === "lab" && (
-              <div className="flex flex-col gap-1 px-2 py-1.5">
-                <span className="text-xs text-muted-foreground">Lab default for meeting notes</span>
-                <Select
-                  value={labMeetingNoteDefault ?? "none"}
-                  onChange={(v) =>
-                    void applyLabMeetingNoteDefault(v === "none" ? null : (v as MeetingNoteType))
-                  }
-                  options={labMeetingNoteDefaultOptions(meetingNoteTemplateAction.current)}
-                  ariaLabel="Lab default for meeting notes"
-                />
-              </div>
-            )}
-      {docked && DOWNLOAD_FORMATS.map((f) =>
-        row(`download-${f.format}`, <FileDown className={smallIcon} />, `Download ${f.label}`, () =>
-          window.location.assign(`/documents/${pageId}/export?format=${f.format}`),
-        ),
-      )}
-      {row("print", <Printer className={smallIcon} />, "Print / Save as PDF", () => window.print())}
-      {canEdit && row("import-md", <Upload className={smallIcon} />, importingMarkdown ? "Importing…" : "Import Markdown", () => { if (!importingMarkdown) mdImportInputRef.current?.click(); })}
-      {canEdit && row("import-template", <LayoutTemplate className={smallIcon} />, "Import template", () => setTemplateImportOpen(true))}
-            {canEdit && (
-              <>
-                <div className="my-1 border-t border-border" />
-                <div className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">Page style</div>
-            <div className="grid grid-cols-3 gap-1">
-              {(
-                [
-                  { key: "default", label: "Default", preview: "font-sans" },
-                  { key: "serif", label: "Serif", preview: "font-serif" },
-                  { key: "mono", label: "Mono", preview: "font-mono" },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => void saveTypography({ ...typo, font: f.key })}
-                  aria-pressed={typo.font === f.key}
-                  className={cn(
-                    "rounded-md border px-1 py-1.5 text-center transition-colors",
-                    typo.font === f.key
-                      ? "border-os-accent/40 bg-os-accent/10"
-                      : "border-border hover:bg-muted",
-                  )}
-                >
-                  <span className={`block text-lg leading-none text-foreground ${f.preview}`}>
-                    Ag
-                  </span>
-                  <span className="mt-1 block text-[10px] text-muted-foreground">
-                    {f.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="my-2 border-t border-border" />
-            <TypographyToggle
-              label="Small text"
-              checked={typo.smallText}
-              onToggle={() =>
-                void saveTypography({ ...typo, smallText: !typo.smallText })
-              }
-            />
-            <TypographyToggle
-              label="Full width"
-              checked={typo.fullWidth}
-              onToggle={() =>
-                void saveTypography({ ...typo, fullWidth: !typo.fullWidth })
-              }
-            />
-            <TypographyToggle
-              label="Nesting guides"
-              checked={typo.nestingGuides}
-              onToggle={() =>
-                void saveTypography({
-                  ...typo,
-                  nestingGuides: !typo.nestingGuides,
-                })
-              }
-            />
-              </>
-            )}
-            <div className="my-1 border-t border-border" />
-            <div className="px-2 py-1.5 text-muted-foreground text-xs tabular-nums">
-              {wordCount} {wordCount === 1 ? "word" : "words"}
-            </div>
-    </>
+  const statusNodes = syncState ? (
+    <span data-testid="doc-sync-status" className="inline-flex shrink-0">
+      <SaveStatus
+        state={savingTitle ? "saving" : syncState}
+        savedNote={editedLabel}
+        title={syncState === "offline" ? "Changes are saved on this device and will sync when you reconnect." : undefined}
+      />
+    </span>
+  ) : (
+    editedLabel && <span className="shrink-0 max-sm:hidden">{editedLabel}</span>
   );
 
-  const SYNC_ICONS = {
-    saving: <Loader2 className={cn(actionIcon, "animate-spin")} />,
-    saved: <Check className={actionIcon} />,
-    offline: <CloudOff className={actionIcon} />,
-  } as const;
-
-  const statusNodes = (
-    <>
-      {editedLabel && (
-        <span className="shrink-0 hidden sm:inline">{editedLabel}</span>
-      )}
-      {savingTitle && <Spinner label="Saving" size="sm" />}
-      {syncState && docked && (
-        <Tooltip content={SYNC_LABELS[syncState]}>
-          <span
-            data-testid="doc-sync-status"
-            tabIndex={0}
-            className={cn("shrink-0 inline-flex items-center", syncState === "offline" && "mr-1.5 text-os-amber")}
-          >
-            {SYNC_ICONS[syncState]}
-            <span className="sr-only">{SYNC_LABELS[syncState]}</span>
-          </span>
-        </Tooltip>
-      )}
-      {syncState && !docked && (
-        <span
-          data-testid="doc-sync-status"
-          className="shrink-0 inline-grid"
-          title={
-            syncState === "offline"
-              ? "You're offline — changes are saved on this device and will sync when you reconnect."
-              : syncState === "saving"
-                ? "Syncing your changes…"
-                : "All changes saved"
-          }
-        >
-          {(["saving", "saved", "offline"] as const).map((state) => (
-            <span
-              key={state}
-              aria-hidden={state !== syncState}
-              className={cn(
-                "[grid-area:1/1] inline-flex items-center gap-1",
-                state !== syncState && "invisible",
-                state === "offline" && "text-os-amber",
-              )}
-            >
-              {SYNC_ICONS[state]} <span className={state === "saved" ? "sr-only" : "hidden sm:inline"}>{SYNC_LABELS[state]}</span>
-            </span>
-          ))}
-        </span>
-      )}
-
-    </>
-  );
-
-  const shareButton = canManageAccess && (inPageBar ? <PageBarShareButton onClick={() => setAccessOpen(true)} /> : (
-    <button
-      type="button"
-      onClick={() => setAccessOpen(true)}
-      aria-label="Share"
-      className={actionBtn()}
-    >
-      <Users className={actionIcon} />
-      <span className="hidden sm:inline">Share</span>
-    </button>
-  ));
+  const shareButton = canManageAccess && <PageBarShareButton onClick={() => setAccessOpen(true)} />;
 
   const commentsToggle = hasComments && (
     <Tooltip content={commentsOpen ? "Hide comments" : "Show comments"}>
@@ -934,7 +817,7 @@ export function DocumentEditor({
         onClick={() => setCommentsOpen((o) => !o)}
         aria-pressed={commentsOpen}
         aria-label={commentsOpen ? "Hide comments" : "Show comments"}
-        className={actionBtn(commentsOpen)}
+        className={headerBtn(commentsOpen)}
       >
         <MessageSquare className={actionIcon} />
       </button>
@@ -943,22 +826,19 @@ export function DocumentEditor({
 
   const topBar = inPageBar ? (
     <>
-      <PageBarPortal slot="status">
-        <div className="flex items-center gap-1 text-[13px] text-os-muted">{statusNodes}</div>
-      </PageBarPortal>
       <PageBarPortal slot="presence">
         <PresenceBar />
       </PageBarPortal>
-      <PageBarPortal slot="actions">
-        <div ref={topBarRef} className="flex items-center gap-1 text-[13px] text-os-muted">
+      <EditorBar save={savingTitle ? "saving" : (syncState ?? undefined)} savedNote={editedLabel}>
+        <div ref={topBarRef} className="flex items-center gap-1 text-sm text-os-muted">
           {commentsToggle}
           {topBarActions}
           {shareButton}
         </div>
-      </PageBarPortal>
+      </EditorBar>
     </>
   ) : inPanel ? (
-    <div ref={topBarRef} className="flex items-center justify-end gap-1 text-[13px] text-os-grey">
+    <div ref={topBarRef} className="flex items-center justify-end gap-1 text-sm text-muted-foreground">
       {statusNodes}
       <PresenceBar />
       {topBarActions}
@@ -979,42 +859,16 @@ export function DocumentEditor({
 
       <Menu
         align="right"
-        ariaLabel="Download"
+        tall
+        ariaLabel={`Actions for ${initialTitle || "Untitled"}`}
         trigger={
-          <button type="button" aria-label="Download" className={actionBtn()}>
-            <Download className={actionIcon} />
-            <span className="hidden sm:inline">Download</span>
+          <button type="button" aria-label={`Actions for ${initialTitle || "Untitled"}`} className={headerBtn()}>
+            <MoreHorizontal className={actionIcon} />
           </button>
         }
       >
-        {DOWNLOAD_FORMATS.map((f) => (
-          <Menu.Item
-            key={f.format}
-            icon={<FileDown className="h-3.5 w-3.5" />}
-            onSelect={() => window.location.assign(`/documents/${pageId}/export?format=${f.format}`)}
-          >
-            {f.label}
-          </Menu.Item>
-        ))}
+        <PageMenuRows items={menuItems} facts={menuFacts} />
       </Menu>
-
-      <div ref={moreMenuRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setMoreMenuOpen((o) => !o)}
-          aria-haspopup="true"
-          aria-expanded={moreMenuOpen}
-          aria-label="More options"
-          className={actionBtn(moreMenuOpen)}
-        >
-          <MoreHorizontal className={actionIcon} />
-        </button>
-        {moreMenuOpen && (
-          <div className={cn("absolute right-0 mt-1 w-56 max-w-[calc(100vw-1rem)] p-1 text-sm", Z.chrome, popover)}>
-            {overflowRows}
-          </div>
-        )}
-      </div>
     </div>
   );
 
@@ -1031,7 +885,7 @@ export function DocumentEditor({
               setTocOpen(false);
             }}
             style={{ paddingLeft: `${(h.level - 1) * 12 + 8}px` }}
-            className="block w-full truncate rounded py-1 pr-2 text-left text-sm text-foreground hover:bg-muted"
+            className="block w-full truncate rounded-md py-1 pr-2 text-left text-sm text-foreground hover:bg-muted"
           >
             {h.text || "Untitled heading"}
           </button>
@@ -1078,11 +932,6 @@ export function DocumentEditor({
           </div>
         )}
 
-        {/* Cover lives at the top edge of the canvas, full-bleed.
-            FIX 6: Only render PageCover here when a cover IS set (so it shows
-            the image + change/remove controls). When no cover, the hover-reveal
-            row below owns the "Add cover" affordance — rendering PageCover here
-            with no cover would produce a second "Add cover" button. */}
         {coverImageUrl && (
           <PageCover
             coverImageUrl={coverImageUrl}
@@ -1094,37 +943,15 @@ export function DocumentEditor({
         {/* Chosen, not layered: cn doesn't resolve conflicting utilities, so
             an override would lose to the sm: padding by stylesheet order.
             A flat meeting note starts at the canvas edge with a short top. */}
-        <div className={inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : "px-4 sm:px-7 pt-12 pb-6"}>
-          {/* Hover-reveal row: icon · Add icon · Add cover · Add tag
-              The header/title block's left padding matches the .bn-editor
+        <div
+          className={
+            inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : cn("px-4 pb-6 pt-12 sm:px-7", !typo.fullWidth && "mx-auto max-w-[calc(var(--container-reading)+2*(54px+1.75rem))]")
+          }
+        >
+          {/* The title block's left padding matches the .bn-editor
               drag-handle gutter (54px in BlockNote's core CSS, 28px in the
               side panel) so title and body text share a left edge. */}
           <div className={cn("group/header relative mb-1 pl-3", inPanel ? "sm:pl-[28px]" : "sm:pl-[54px]")}>
-            {/* FIX 6: One source of truth for the icon + cover affordances.
-                - When icon IS set: show it always (not in the hover row).
-                - When icon is NOT set: show "Add icon" only in the hover row.
-                - When cover is NOT set: show "Add cover" only in the hover row.
-                The hover-reveal row is always reserved (h-6) so the title does
-                not shift when hovering; items appear with opacity transition. */}
-            {canEdit && (
-              <div className={cn("flex items-center gap-1 h-6 opacity-0 transition-opacity duration-150 group-hover/header:opacity-100 touch:opacity-100", flat ? "mb-4" : "mb-2")}>
-                {!iconEmoji && (
-                  <PageIconPicker
-                    iconEmoji={null}
-                    canEdit={true}
-                    onChange={(e) => savePageMeta({ iconEmoji: e })}
-                  />
-                )}
-                {!coverImageUrl && (
-                  <PageCover
-                    coverImageUrl={null}
-                    canEdit={true}
-                    onChange={(url) => savePageMeta({ coverImageUrl: url })}
-                  />
-                )}
-              </div>
-            )}
-
             {/* Title — FIX 5: rendered uncontrolled (no children re-rendered
                 from state) so React never resets textContent mid-keystroke.
                 useLayoutEffect seeds DOM text on mount/pageId change. */}
@@ -1140,7 +967,8 @@ export function DocumentEditor({
                 </div>
               )}
               {canEdit ? (
-                <h1
+                <h1 className={cn(pageTitle, "doc-title min-w-0 leading-tight")}>
+                <span
                   ref={titleRef}
                   contentEditable
                   suppressContentEditableWarning
@@ -1157,11 +985,9 @@ export function DocumentEditor({
                   }}
                   onInput={(e) => scheduleTitleSave((e.currentTarget.textContent ?? "").replace(/\n/g, ""))}
                   onKeyDown={onTitleKeyDown}
-                  className={cn(
-                    pageTitle,
-                    "doc-title doc-title-editable min-w-0 leading-tight outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground/50",
-                  )}
+                  className="doc-title-editable block min-w-0 outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-os-muted"
                 />
+                </h1>
               ) : (
                 <h1 className={cn(pageTitle, "doc-title min-w-0 leading-tight select-text")}>
                   {initialTitle}
@@ -1169,8 +995,7 @@ export function DocumentEditor({
               )}
             </div>
 
-            {/* Tags row — just below the title */}
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-1">
               <TagPicker
                 targetType="doc"
                 targetId={pageId}
@@ -1180,6 +1005,12 @@ export function DocumentEditor({
                 canCreate={canManageDocTags(isCore, workspaceType)}
                 onChange={() => revalidator.revalidate()}
               />
+              {canEdit && !iconEmoji && (
+                <PageIconPicker iconEmoji={null} canEdit onChange={(e) => savePageMeta({ iconEmoji: e })} />
+              )}
+              {canEdit && !coverImageUrl && (
+                <PageCover coverImageUrl={null} canEdit onChange={(url) => savePageMeta({ coverImageUrl: url })} />
+              )}
             </div>
 
             {/* Backlinks affordance — shown only when N > 0 (Notion-style) */}
@@ -1188,11 +1019,11 @@ export function DocumentEditor({
                 <button
                   type="button"
                   onClick={() => setBacklinksOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                   aria-expanded={backlinksOpen}
                   aria-label={`${backlinks.length} backlink${backlinks.length === 1 ? "" : "s"}`}
                 >
-                  <Link className="h-3 w-3 shrink-0" />
+                  <Link className="size-icon-sm shrink-0" />
                   {backlinks.length} backlink{backlinks.length === 1 ? "" : "s"}
                 </button>
                 {backlinksOpen && (
@@ -1201,7 +1032,7 @@ export function DocumentEditor({
                       <a
                         key={bl.id}
                         href={`/documents/${bl.id}`}
-                        className="flex items-center gap-2 rounded px-2 py-1.5 text-foreground hover:bg-muted truncate"
+                        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-foreground hover:bg-muted truncate"
                       >
                         <span className="shrink-0 text-base leading-none">
                           {bl.iconEmoji ?? "📄"}
@@ -1291,7 +1122,7 @@ export function DocumentEditor({
                 Word count starts at 0 before the collab doc loads, so we also
                 wait for a mounted collab connection (collabToken present). */}
             {!canEdit && collabToken && wordCount === 0 && (
-              <p className="mt-12 text-center text-sm text-muted-foreground/60 italic select-none">
+              <p className="mt-12 text-center text-sm text-os-muted italic select-none">
                 This page is empty.
               </p>
             )}
@@ -1311,7 +1142,7 @@ export function DocumentEditor({
               // A flex column, so the panel inside can fill the height it is given.
               showRecordingInColumn && "dali-recording-rail-sticky dali-recording-rail-width flex flex-col",
               showRecordingInColumn && flat &&
-                "dali-recording-rail-width-flat rounded-xl border border-os-container bg-os-card",
+                "dali-recording-rail-width-flat rounded-xl border border-border bg-card",
             )}
             // A flat note starts partway down the page, so a full-viewport panel would
             // run off the bottom and scroll the page; this leaves room for what sits above it.
@@ -1319,7 +1150,7 @@ export function DocumentEditor({
           >
             {hasComments && commentsOpen && railOpen && (
               <div className="p-2">
-                <SegmentedTabButtons
+                <Tabs
                   label="Rail"
                   size="sm"
                   items={[
@@ -1372,7 +1203,7 @@ export function DocumentEditor({
   // Live states (recording/stopping) never render here; the top-bar Popover
   // carries those (specs/archive/meeting-recording-rail.md "Wiring").
   const recordingDrawer = rail && !containerWide && !rail.live && (
-    <Drawer open={rail.open} onClose={rail.onClose} labelledBy={RECORDING_RAIL_TITLE_ID} width={360}>
+    <Drawer open={rail.open} isDirty={false} onClose={rail.onClose} labelledBy={RECORDING_RAIL_TITLE_ID} width={360}>
       {rail.node}
     </Drawer>
   );
@@ -1396,7 +1227,7 @@ export function DocumentEditor({
         />
       )}
       {inPanel ? <PageBarPortal slot="actions">{topBar}</PageBarPortal> : topBar}
-      {docked && <PageBarMenuItems>{overflowRows}</PageBarMenuItems>}
+      {docked && <PageBarMenuItems items={menuItems} facts={menuFacts} />}
       {tocDialog}
       {canvas}
       {inlineComments}
@@ -1410,14 +1241,7 @@ export function DocumentEditor({
           onChanged={() => revalidator.revalidate()}
         />
       )}
-      {canManageAccess && moveOpen && moveDestinations.status === "ready" && (
-        <FolderPicker
-          open
-          heading={`Move “${initialTitle}”`}
-          {...movePage.pickerProps}
-          onClose={() => setMoveOpen(false)}
-        />
-      )}
+      {item.picker}
       {canEdit && (
         <ImportTemplateDialog
           open={templateImportOpen}
@@ -1449,38 +1273,5 @@ export function DocumentEditor({
     </PresenceProvider>
   ) : (
     body
-  );
-}
-
-function TypographyToggle({
-  label,
-  checked,
-  onToggle,
-}: {
-  label: string;
-  checked: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={onToggle}
-      className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-foreground hover:bg-muted"
-    >
-      <span>{label}</span>
-      <span
-        className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-os-accent" : "bg-muted-foreground/30"
-        }`}
-      >
-        <span
-          className={`absolute left-0 top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${
-            checked ? "translate-x-3.5" : "translate-x-0.5"
-          }`}
-        />
-      </span>
-    </button>
   );
 }

@@ -7,7 +7,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { fullName } from "~/lib/display";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 
 export function ConfidentialityAgreementPicker({
   currentBinding,
@@ -27,7 +27,7 @@ export function ConfidentialityAgreementPicker({
   const signatureCount = signatures.length;
   const [searchParams] = useSearchParams();
   const removeBlocked = searchParams.get("notice") === "confidentiality-signed";
-  const { fieldLabel, formTrigger } = useOsChrome();
+  const { fieldLabel } = useOsChrome();
 
   return (
     <SetupCard
@@ -35,31 +35,31 @@ export function ConfidentialityAgreementPicker({
       description="Everyone must sign this before seeing applications. Without one, no one can."
       action={
         currentBinding && !editing ? (
-          <button type="button" onClick={() => setEditing(true)} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={() => setEditing(true)} className={buttonClasses("secondary")}>
             Change
           </button>
         ) : null
       }
     >
       {currentBinding && !editing ? (
-        <div className="flex flex-col gap-2 rounded-os-item bg-os-well px-4 py-3">
+        <div className="flex flex-col gap-2 rounded-os-item bg-popover px-4 py-3 border border-border">
           <div className="flex items-center gap-2 text-sm text-foreground">
-            <CheckCircle className="w-4 h-4 text-os-green" aria-hidden />
+            <CheckCircle className="size-icon text-os-green" aria-hidden />
             {currentName ?? "Set"} v{currentVersion}
           </div>
           <button
             type="button"
             onClick={() => setSignersOpen((o) => !o)}
             aria-expanded={signersOpen}
-            className="flex items-center gap-1 self-start text-sm text-os-grey hover:text-foreground"
+            className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground"
           >
-            <ChevronRight className={cn("w-3.5 h-3.5 transition-transform", signersOpen && "rotate-90")} />
+            <ChevronRight className={cn("size-icon-sm transition-transform", signersOpen && "rotate-90")} />
             {signatureCount} signature{signatureCount === 1 ? "" : "s"}
           </button>
           {signersOpen && (
             <ul className="ml-5 flex flex-col gap-1 text-sm">
               {signatures.length === 0 ? (
-                <li className="text-os-grey">No one has signed yet.</li>
+                <li className="text-muted-foreground">No one has signed yet.</li>
               ) : (
                 signatures.map((sig, i) => (
                   <li key={i} className="text-foreground">
@@ -88,22 +88,22 @@ export function ConfidentialityAgreementPicker({
                   })),
                 ),
               ]}
-              buttonClassName={rowTrigger(formTrigger)}
+              buttonClassName="w-full"
             />
           </div>
-          <button type="submit" className={buttonClasses("primary", "md", "h-9")}>
+          <button type="submit" className={buttonClasses("primary", "md")}>
             Save
           </button>
           {currentBinding && (
-            <button type="button" onClick={() => setEditing(false)} className={buttonClasses("secondary", "md", "h-9")}>
+            <button type="button" onClick={() => setEditing(false)} className={buttonClasses("ghost", "md")}>
               Cancel
             </button>
           )}
         </Form>
       )}
-      {!currentBinding && !editing && <Pill tone="warning">No agreement, cycle data is hidden</Pill>}
+      {!currentBinding && !editing && <Pill dot="waiting">No agreement, cycle data is hidden</Pill>}
       {removeBlocked && (
-        <Pill tone="warning">People have signed this agreement, so it can only be changed to another version.</Pill>
+        <Pill dot="waiting">People have signed this agreement, so it can only be changed to another version.</Pill>
       )}
     </SetupCard>
   );

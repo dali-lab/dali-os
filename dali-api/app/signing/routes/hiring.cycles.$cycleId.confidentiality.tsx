@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Form, Link, redirect, useLoaderData } from "react-router";
 import { ShieldCheck, AlertTriangle } from "lucide-react";
 import type { Route } from "./+types/hiring.cycles.$cycleId.confidentiality";
@@ -102,21 +103,21 @@ export default function CycleConfidentialityPage() {
 
   if (state.status === "no_agreement") {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
-          <AlertTriangle className="w-6 h-6 text-os-amber" />
-          <h1 className="text-2xl font-bold text-foreground">
+          <AlertTriangle className="size-icon-xl text-os-amber" />
+          <PageTitle>
             Confidentiality agreement unavailable
-          </h1>
+          </PageTitle>
         </div>
         <p className="text-muted-foreground">
           The hiring lead has not yet attached a confidentiality agreement to
           the {cycle.name} cycle. Until they do, sensitive cycle data is hidden
-          from everyone — please ask the hiring lead to bind one.
+          from everyone. Ask the hiring lead to attach one.
         </p>
         <Link
           to="/"
-          className="inline-block text-sm font-medium text-os-accent hover:text-os-accent-hover"
+          className="inline-block text-sm font-medium text-os-accent-ink hover:text-os-accent-hover"
         >
           Open home
         </Link>
@@ -126,12 +127,12 @@ export default function CycleConfidentialityPage() {
 
   if (state.status === "signed") {
     return (
-      <div className="max-w-3xl mx-auto py-10 space-y-6">
+      <div className="max-w-reading mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="w-6 h-6 text-os-green" />
-          <h1 className="text-2xl font-bold text-foreground">
+          <ShieldCheck className="size-icon-xl text-os-green" />
+          <PageTitle>
             You have signed the confidentiality agreement
-          </h1>
+          </PageTitle>
         </div>
         <p className="text-muted-foreground">
           You have already signed the current version of the confidentiality
@@ -140,7 +141,7 @@ export default function CycleConfidentialityPage() {
         {next && (
           <Link
             to={next}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary")}
           >
             Continue
           </Link>
@@ -153,17 +154,17 @@ export default function CycleConfidentialityPage() {
   const empty = !agreementVersion || isEmptyBody(agreementVersion.body);
 
   return (
-    <div className="max-w-3xl mx-auto py-10 space-y-6">
+    <div className="max-w-reading mx-auto py-10 space-y-6">
       <div className="flex items-center gap-3">
-        <ShieldCheck className="w-6 h-6 text-os-accent" />
-        <h1 className="text-2xl font-bold text-foreground">
+        <ShieldCheck className="size-icon-xl text-os-accent-ink" />
+        <PageTitle>
           Confidentiality agreement
-        </h1>
+        </PageTitle>
       </div>
       <p className="text-sm text-muted-foreground">
-        To view sensitive data for the <strong>{cycle.name}</strong> cycle —
-        submitted applications, reviews, scheduled interviews, interview notes,
-        and decisions — you must read and sign the agreement below. This applies
+        To view sensitive data for the <strong>{cycle.name}</strong> cycle
+        (submitted applications, reviews, scheduled interviews, interview notes
+        and decisions), you must read and sign the agreement below. This applies
         to everyone, including hiring leads and admins.
       </p>
 
@@ -189,7 +190,7 @@ export default function CycleConfidentialityPage() {
         <button
           type="submit"
           disabled={empty}
-          className={buttonClasses("primary", "md")}
+          className={buttonClasses("primary")}
         >
           I agree and sign
         </button>

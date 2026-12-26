@@ -1,8 +1,9 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Check, Download, MoreHorizontal, Play } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -60,7 +61,7 @@ export function GalleryAlbumHeader({
 
   async function remove() {
     const ok = await dialog.confirm({
-      title: `Delete "${album.title}"?`,
+      title: `Delete “${album.title}”?`,
       description: "Photos stay in the gallery.",
       confirmLabel: "Delete",
       tone: "destructive",
@@ -72,24 +73,24 @@ export function GalleryAlbumHeader({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className={cn(chrome.pageTitle, "break-words")}>{album.title}</h1>
-        <p className="text-sm text-os-grey" suppressHydrationWarning>
+        <PageTitle className="break-words">{album.title}</PageTitle>
+        <p className="text-sm text-muted-foreground" suppressHydrationWarning>
           {albumMetaLine(album)}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" onClick={onSlideshow} disabled={album.count === 0}>
-          <Play className="h-4 w-4" aria-hidden />
+          <Play className="size-icon" aria-hidden />
           Slideshow
         </Button>
         {album.count === 0 ? (
           <Button variant="secondary" disabled>
-            <Download className="h-4 w-4" aria-hidden />
+            <Download className="size-icon" aria-hidden />
             Download all
           </Button>
         ) : (
           <a href={`/community/gallery/albums/${album.id}/download`} className={buttonClasses("secondary")}>
-            <Download className="h-4 w-4" aria-hidden />
+            <Download className="size-icon" aria-hidden />
             Download all
           </a>
         )}
@@ -97,7 +98,7 @@ export function GalleryAlbumHeader({
           <Menu
             align="right"
             ariaLabel="Album actions"
-            trigger={<IconButton label="Album actions" icon={MoreHorizontal} className="h-9 w-9" />}
+            trigger={<IconButton label="Album actions" icon={MoreHorizontal} size="md" />}
           >
             <Menu.Item onSelect={rename}>Rename</Menu.Item>
             <Menu.Item onSelect={() => setChoosingCover(true)}>Change cover</Menu.Item>
@@ -137,7 +138,7 @@ function ChangeCoverDialog({
   const [picked, setPicked] = useState<string | null>(album.coverPostId ?? photos[0]?.id ?? null);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[520px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId={titleId}
         title="Change cover"
@@ -153,7 +154,7 @@ function ChangeCoverDialog({
               aria-pressed={picked === p.id}
               onClick={() => setPicked(p.id)}
               className={cn(
-                "relative block aspect-[4/3] w-full overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+                "relative block aspect-[4/3] w-full overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 picked === p.id && "ring-2 ring-os-accent-ink",
               )}
               style={{ backgroundColor: p.color }}
@@ -161,7 +162,7 @@ function ChangeCoverDialog({
               <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
               {picked === p.id && (
                 <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
-                  <Check className="h-3 w-3" aria-hidden />
+                  <Check className="size-icon-sm" aria-hidden />
                 </span>
               )}
             </button>
@@ -169,12 +170,9 @@ function ChangeCoverDialog({
         ))}
       </ul>
       <div className="mt-6 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} className="os-btn-ghost">
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <Button
           variant="primary"
-          size="md"
           disabled={!picked || picked === album.coverPostId}
           onClick={() => picked && onPick(picked)}
         >

@@ -1,35 +1,34 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IconButton } from "~/components/ui/IconButton";
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, X } from 'lucide-react'
+import { Bell, Home, Menu, PanelLeft, Search, Settings, X } from 'lucide-react'
 import { Tooltip } from '~/components/ui/floating'
 import { userInitials } from '~/lib/display'
 import { useAttentionFeed } from '~/components/NotificationBell'
 import { TasksDrawer, attentionTotal } from '~/components/AttentionPanel'
 import { CommandPalette } from '~/components/CommandPalette'
 import { useShellNav } from '~/components/shell-nav'
+import { useCopyPageLink } from '~/components/shell/useCopyPageLink'
 import { useOsShellRoot } from '~/lib/os-shell'
-import {
-  osMenuClass,
-  osMenuItemClass,
-  railRowClass,
-  useAccountMenuStyle,
-} from '~/components/os-shell-chrome'
+import { AccountAvatar } from '~/components/shell/AccountMenu'
+import { PageBar } from '~/components/shell/PageBar'
+import { PageBarSlotProvider } from '~/components/shell/page-bar-slot'
+import { Rail } from '~/components/shell/Rail'
+import { RailEdgeHandle } from '~/components/shell/RailEdgeHandle'
+import { areaInk, areaTint, areaToneVars, type NavArea } from '~/lib/nav-areas'
 import { PORTAL_NAV, isPortalNavActive, type PortalNavItem } from '~/lib/portal-nav'
 import { ImpersonationBanner } from '~/components/ImpersonationBanner'
 import { cn } from '~/lib/cn'
-import { PageBarTrail, useHandleTrail } from '~/components/Breadcrumbs'
+import { useHandleTrail } from '~/components/Breadcrumbs'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
+import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
+import { useToggleSidebarShortcut } from '~/components/shell/useToggleSidebarShortcut'
 import { Z } from '~/components/ui/z'
 
-/* ------------------------------------------------------------------ */
-/* The dali.os shell for non-members. Same rail, same material and the  */
-/* same ⌘K as the member shell — a student is in the same product, not  */
-/* a cut-down copy of it — with the parts that describe lab membership  */
-/* left out rather than shown empty: no area switcher (their four       */
-/* surfaces are all direct rows), no Drive, no favourites strip. The    */
-/* top bar keeps the task bell, which is how an offering reaches them.  */
-/* ------------------------------------------------------------------ */
+/* The shell for people outside the lab: applicants and partners. It is the
+   member shell's own rail and page bar with one flat list of rows. */
 
+const PORTAL_AREA = 'projects'
 const SIDEBAR_COLLAPSED_KEY = 'dali:sidebar:collapsed'
 
 interface LayoutPortalOSProps {
@@ -52,8 +51,8 @@ interface LayoutPortalOSProps {
   /** A second identity line under the user's name in the rail foot — the
    *  partner's org name. Applicant portal has none. */
   subtitle?: string | null
-  /** Show the route's `handle.breadcrumbTrail` on the left of the top bar. */
-  crumbs?: boolean
+  /** What the bar says when no page names itself, such as an error. */
+  fallbackTitle?: string
   children: React.ReactNode
 }
 
@@ -67,7 +66,7 @@ export function LayoutPortalOS({
   homeHref = '/portal',
   settingsHref = '/portal/settings',
   subtitle = null,
-  crumbs = false,
+  fallbackTitle,
   children,
 }: LayoutPortalOSProps) {
   const location = useLocation()
@@ -77,50 +76,26 @@ export function LayoutPortalOS({
   const { paletteOpen, setPaletteOpen, openInWorkspace, openFromPalette, tabClickProps } =
     useShellNav()
 
-  const [collapsed, setCollapsed] = useState(false)
+  const [railHidden, setRailHidden] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const userMenuRef = useRef<HTMLDivElement | null>(null)
-  const userMenuStyle = useAccountMenuStyle(userMenuRef, userMenuOpen)
 
   useEffect(() => {
-    setCollapsed(readStorage(SIDEBAR_COLLAPSED_KEY) === '1')
+    setRailHidden(readStorage(SIDEBAR_COLLAPSED_KEY) === '1')
   }, [])
 
-  useEffect(() => {
-    setMobileNavOpen(false)
-    setUserMenuOpen(false)
-  }, [path])
+  useEffect(() => setMobileNavOpen(false), [path])
 
-  // The rail sits in a fixed `Z.shell` stacking context, so an overlay would cover
-  // the account menu and swallow its clicks — document listeners instead,
-  // matching the member shell.
-  useEffect(() => {
-    if (!userMenuOpen) return
-    const onDown = (e: MouseEvent) => {
-      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setUserMenuOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setUserMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [userMenuOpen])
-
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
+  const toggleRail = () => {
+    setRailHidden((prev) => {
       const next = !prev
       writeStorage(SIDEBAR_COLLAPSED_KEY, next ? '1' : null)
       return next
     })
   }
+  useToggleSidebarShortcut(true, toggleRail)
+  const copyPageLink = useCopyPageLink()
 
   const initials = userInitials(user)
-  const accountMenuLabel = `Account menu for ${user.firstName ?? user.email}`
   const paletteNav = useMemo(
     () => [...nav, { label: 'Settings', href: settingsHref, icon: Settings }],
     [nav, settingsHref],
@@ -133,209 +108,57 @@ export function LayoutPortalOS({
   const [bellOpen, setBellOpen] = useState(false)
   const closeBellPanel = useCallback(() => setBellOpen(false), [])
 
-  /* ---------------- Rail ---------------- */
+  const activeItem = nav.find((item) => isPortalNavActive(path, item, homeHref))
+  const pageLabel = fallbackTitle ?? activeItem?.label ?? (location.pathname === settingsHref ? 'Settings' : null)
+  const crumbTrail = handleTrail ?? (pageLabel ? [{ label: pageLabel }] : [])
+  const area: NavArea = { key: PORTAL_AREA, label: 'Portal', icon: Home, hubPath: homeHref, subtabs: [] }
 
-  const avatar = (size: string) =>
-    photoUrl ? (
-      <img src={photoUrl} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
-    ) : (
-      <span
-        className={`${size} flex shrink-0 items-center justify-center rounded-full bg-os-container text-[10px] font-bold text-foreground`}
-      >
-        {initials}
-      </span>
-    )
-
-  // `collapsed` is passed as a parameter so the mobile drawer can render full
-  // labels (force false) while the desktop rail keeps its own state.
-  const renderSidebar = (collapsed: boolean) => (
-    <div data-sidebar-scroll className="flex h-full flex-col justify-between overflow-y-auto px-5 py-6">
-      <div className={cn('flex min-h-0 flex-col', collapsed ? 'gap-4' : 'gap-6')}>
-        {/* Brand + collapse */}
-        <div className={cn('flex shrink-0 items-center', collapsed ? 'justify-center' : 'justify-between')}>
-          {!collapsed && (
-            <button
-              type="button"
-              {...tabClickProps({ url: homeHref, label: 'Home' })}
-              className="font-os-logo text-2xl font-semibold text-os-accent focus:outline-none"
-            >
-              dali.os
-            </button>
-          )}
-          <Tooltip content={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} placement="right">
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            >
-              {collapsed ? (
-                <PanelLeftOpen className="h-[18px] w-[18px]" />
-              ) : (
-                <PanelLeftClose className="h-[18px] w-[18px]" />
-              )}
-            </button>
-          </Tooltip>
-        </div>
-
-        {/* Search — the visible affordance for the ⌘K palette. */}
-        <Tooltip content={collapsed ? 'Search (⌘K)' : ''} placement="right">
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            aria-label="Search"
-            className={cn(
-              'flex shrink-0 items-center rounded-os-item bg-os-card text-base text-os-grey transition-colors hover:text-foreground',
-              collapsed ? 'justify-center p-2.5' : 'gap-3 p-3',
-            )}
-          >
-            <Search className="h-[18px] w-[18px] flex-shrink-0 opacity-80" />
-            {!collapsed && (
-              <>
-                <span>Search</span>
-                <kbd className="ml-auto rounded bg-os-container px-1.5 py-0.5 font-mono text-[10px] text-os-muted">
-                  ⌘K
-                </kbd>
-              </>
-            )}
-          </button>
-        </Tooltip>
-
-        {/* The four surfaces, as direct rows. */}
-        <div className="flex shrink-0 flex-col gap-3">
-          {nav.map((item) => {
-            const Icon = item.icon
-            return (
-              <Tooltip key={item.href} content={collapsed ? item.label : ''} placement="right">
-                <button
-                  type="button"
-                  {...tabClickProps({ url: item.href, label: item.label })}
-                  className={railRowClass(isPortalNavActive(path, item, homeHref), collapsed)}
-                >
-                  {item.emoji ? (
-                    <span aria-hidden className="flex h-5 w-5 flex-shrink-0 items-center justify-center text-base leading-none">
-                      {item.emoji}
-                    </span>
-                  ) : (
-                    <Icon className="h-5 w-5 flex-shrink-0 opacity-85" />
-                  )}
-                  {!collapsed && <span className="truncate">{item.label}</span>}
-                </button>
-              </Tooltip>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* User row — the foot of the rail, carrying the rows the design has no
-          other home for (settings, log out). */}
-      <div ref={userMenuRef} className="relative shrink-0 pt-6">
-        {userMenuStyle && (
-          <div
-            role="menu"
-            style={userMenuStyle}
-            className={cn(`fixed ${Z.chromeTop} motion-safe:animate-area-menu`, osMenuClass)}
-          >
-            <button
-              type="button"
-              role="menuitem"
-              {...tabClickProps({ url: settingsHref, label: 'Settings' })}
-              className={osMenuItemClass}
-            >
-              <Settings className="h-4 w-4 flex-shrink-0 text-os-grey" />
-              Settings
-            </button>
-            <form method="post" action="/logout" className="contents">
-              <button type="submit" role="menuitem" className={osMenuItemClass}>
-                <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
-                Log out
-              </button>
-            </form>
-          </div>
-        )}
-        <Tooltip content={collapsed ? accountMenuLabel : ''} placement="right">
-          <button
-            type="button"
-            onClick={() => setUserMenuOpen((v) => !v)}
-            aria-haspopup="menu"
-            aria-expanded={userMenuOpen}
-            aria-label={accountMenuLabel}
-            className={cn(
-              'flex w-full items-center gap-3 rounded-os-item py-2 transition-colors hover:bg-os-hover',
-              collapsed ? 'justify-center px-0' : 'px-3',
-            )}
-          >
-            {avatar('h-6 w-6')}
-            {!collapsed && (
-              <span className="min-w-0 flex-1 text-left">
-                <span className="block truncate text-base font-medium text-os-grey">
-                  {[user.firstName, user.lastName].filter(Boolean).join(' ') || user.email}
-                </span>
-                {subtitle && (
-                  <span className="block truncate text-xs text-os-muted">{subtitle}</span>
-                )}
-              </span>
-            )}
-          </button>
-        </Tooltip>
-      </div>
-    </div>
+  const renderRail = (hideable: boolean) => (
+    <Rail
+      userName={[user.firstName, user.lastName].filter(Boolean).join(' ') || user.email}
+      subtitle={subtitle}
+      initials={initials}
+      photoUrl={photoUrl}
+      path={path}
+      navFlags={{}}
+      hasAlumniView
+      home={{ label: 'Home', href: homeHref, icon: Home }}
+      pinned={[]}
+      tabClickProps={tabClickProps}
+      emailUnread={0}
+      taskCount={taskCount}
+      bellOpen={bellOpen}
+      onToggleBell={() => setBellOpen((o) => !o)}
+      onOpenSearch={() => setPaletteOpen(true)}
+      onHideRail={hideable ? toggleRail : undefined}
+      animated={hideable}
+      favorites={[]}
+      favoritesActiveHref={null}
+      areas={[area]}
+      activeArea={area}
+      activeSubtabs={nav}
+      activeHref={activeItem?.href}
+      onSelectArea={() => {}}
+      userMenuItems={[{ url: settingsHref, label: 'Settings', icon: Settings }]}
+      topInset
+    />
   )
 
-  /* ---------------- Top bar ---------------- */
-
-  const topBar = (
-    <div className="os-nav-edge-b flex items-center justify-between gap-4 border-l-2 border-os-bg bg-os-nav px-6 py-4">
-      <div className="min-w-0">
-        {crumbs && handleTrail && <PageBarTrail crumbs={handleTrail} />}
-      </div>
-      <Tooltip content={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}>
-        <button
-          type="button"
-          onClick={() => setBellOpen((o) => !o)}
-          aria-haspopup="dialog"
-          aria-expanded={bellOpen}
-          aria-label={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}
-          className="os-topbar-btn pl-3"
-        >
-          <Bell className="h-5 w-5" />
-          <span
-            className={cn(
-              'flex h-6 w-6 items-center justify-center rounded-full text-sm font-black',
-              taskCount > 0 ? 'bg-os-accent text-os-on-accent' : 'bg-os-container text-os-grey',
-            )}
-          >
-            {taskCount > 99 ? '99+' : taskCount}
-          </span>
-        </button>
-      </Tooltip>
-      {/* No "See all": the browsable history lives at /notifications, which
-          is a member route. The drawer is the whole feed here. */}
-      <TasksDrawer
-        open={bellOpen}
-        onClose={closeBellPanel}
-        tasks={openTasks}
-        notifications={feedItems}
-        projectTasks={projectTasks}
-        totals={feedTotals}
-        allTasksLink={false}
-        singleFeed
-        title="Notifications"
-        onOpen={(url, label) => {
-          closeBellPanel()
-          openInWorkspace({ url, label })
-        }}
-      />
-    </div>
+  const railToggle = (
+    <IconButton label="Show sidebar" tooltip={`Show sidebar · ${TOGGLE_SIDEBAR_SHORTCUT}`} icon={PanelLeft} iconClassName="size-icon-lg" onClick={toggleRail} />
   )
-
-  const sidebarWidth = collapsed ? 'w-[76px]' : 'w-[276px]'
-  const mainPad = collapsed ? 'md:pl-[76px]' : 'md:pl-[276px]'
 
   return (
     <div
+      style={
+        {
+          '--area-tint': areaTint(PORTAL_AREA),
+          '--area-ink': areaInk(PORTAL_AREA),
+          ...areaToneVars(PORTAL_AREA),
+        } as React.CSSProperties
+      }
       className={cn(
-        'os-shell flex min-h-screen min-h-dvh flex-col bg-os-bg pt-os-topbar text-foreground md:flex-row md:pt-0',
+        'os-shell flex min-h-screen min-h-dvh flex-col bg-background pt-os-topbar text-foreground md:flex-row md:pt-0',
         // A *definite* height, not just a floor, so a `fitViewport` page's own
         // scrollports do the scrolling instead of the window. Desktop only —
         // below `md` the shell goes mobile and those pages fall back to page
@@ -343,32 +166,30 @@ export function LayoutPortalOS({
         fitViewport && 'md:h-dvh md:overflow-hidden',
       )}
     >
-      <aside
-        className={cn(
-          `os-nav-edge-r fixed inset-y-0 left-0 ${Z.shell} hidden flex-col bg-os-nav transition-[width] duration-200 md:flex`,
-          sidebarWidth,
-        )}
-      >
-        {renderSidebar(collapsed)}
-      </aside>
+      {!railHidden && (
+        <aside className={`fixed inset-y-0 left-0 ${Z.shell} hidden w-[264px] flex-col border-r border-border bg-os-nav md:flex`}>
+          <div className="os-rail-scale h-full">{renderRail(true)}</div>
+          <RailEdgeHandle onToggle={toggleRail} />
+        </aside>
+      )}
 
       {/* Mobile top bar */}
       <div className={`os-nav-edge-b fixed inset-x-0 top-0 ${Z.shell} flex h-os-topbar items-center justify-between bg-os-nav px-4 md:hidden`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-portal-mobile-nav"
             onClick={() => setMobileNavOpen((v) => !v)}
           >
-            {mobileNavOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileNavOpen ? <X className="size-icon-lg" /> : <Menu className="size-icon-lg" />}
           </button>
           <button
             type="button"
             {...tabClickProps({ url: homeHref, label: 'Home' })}
-            className="font-os-logo text-xl font-semibold text-os-accent"
+            className="font-os-logo text-lg font-semibold text-os-accent-ink"
           >
             dali.os
           </button>
@@ -377,11 +198,11 @@ export function LayoutPortalOS({
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label="Search"
             title="Search (⌘K)"
           >
-            <Search className="h-5 w-5" />
+            <Search className="size-icon-lg" />
           </button>
           <button
             type="button"
@@ -389,23 +210,21 @@ export function LayoutPortalOS({
             aria-haspopup="dialog"
             aria-expanded={bellOpen}
             aria-label={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}
-            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="relative inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
           >
-            <Bell className="h-5 w-5" />
+            <Bell className="size-icon-lg" />
             {taskCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-black text-os-on-accent">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-bold text-os-on-accent">
                 {taskCount > 9 ? '9+' : taskCount}
               </span>
             )}
           </button>
           <Link to={settingsHref} aria-label="Settings" className="flex items-center">
-            {avatar('h-8 w-8')}
+            <AccountAvatar photoUrl={photoUrl} initials={initials} />
           </Link>
         </div>
       </div>
 
-      {/* Mobile drawer — force collapsed=false so it always shows full labels
-          even when the desktop rail is in its icon-only state. */}
       {mobileNavOpen && (
         <>
           <div
@@ -417,16 +236,17 @@ export function LayoutPortalOS({
             id="os-portal-mobile-nav"
             className={`os-nav-edge-r fixed inset-y-0 left-0 ${Z.chromeTop} flex w-[276px] flex-col bg-os-nav shadow-xl md:hidden`}
           >
-            {renderSidebar(false)}
+            <div className="os-rail-scale h-full">{renderRail(false)}</div>
           </aside>
         </>
       )}
 
+      <PageBarSlotProvider>
       <main
         className={cn(
-          'flex min-w-0 flex-1 flex-col transition-[padding] duration-200',
+          'flex min-w-0 flex-1 flex-col transition-[padding] duration-slide',
           fitViewport && 'min-h-0',
-          mainPad,
+          !railHidden && 'md:pl-[264px]',
         )}
       >
         {impersonating && (
@@ -434,9 +254,32 @@ export function LayoutPortalOS({
             userName={`${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email}
           />
         )}
-        {/* `shrink-0` so a bounded shell takes the height out of the page's own
-            scrollport rather than squashing the bar. */}
-        <div className="hidden shrink-0 md:block">{topBar}</div>
+        <div className={`sticky top-os-topbar ${Z.shell} shrink-0 bg-background md:top-0`}>
+          <PageBar
+            tabs={false}
+            leading={railHidden ? railToggle : undefined}
+            areaKey={PORTAL_AREA}
+            icon={activeItem?.icon ?? (location.pathname === settingsHref ? Settings : Home)}
+            crumbs={crumbTrail}
+            onCopyLink={() => void copyPageLink()}
+          />
+        </div>
+        {/* No "See all": the full history lives at /notifications, a member route. */}
+        <TasksDrawer
+          open={bellOpen}
+          onClose={closeBellPanel}
+          tasks={openTasks}
+          notifications={feedItems}
+          projectTasks={projectTasks}
+          totals={feedTotals}
+          allTasksLink={false}
+          singleFeed
+          title="Notifications"
+          onOpen={(url, label) => {
+            closeBellPanel()
+            openInWorkspace({ url, label })
+          }}
+        />
         {/* Portal pages pad themselves; a `fitViewport` page (the calendar) is
             written for the member shell, which supplies this gutter for it. */}
         <div
@@ -455,8 +298,10 @@ export function LayoutPortalOS({
         focusMode={false}
         portalNav={paletteNav}
         searchEndpoint="/api/portal/search"
+        onCopyLink={() => void copyPageLink()}
         onOpen={openFromPalette}
       />
+      </PageBarSlotProvider>
     </div>
   )
 }

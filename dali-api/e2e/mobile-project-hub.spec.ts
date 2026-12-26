@@ -19,7 +19,7 @@ async function hydrated(locator: Locator) {
 
 async function openHub(page: Page, query = '', project = PROJECT) {
   await page.goto(`${project}${query}`, { waitUntil: 'domcontentloaded' });
-  const tabs = page.getByRole('tablist', { name: 'Project sections' });
+  const tabs = page.getByRole('navigation', { name: 'Project sections' });
   await hydrated(tabs);
   return tabs;
 }
@@ -44,8 +44,8 @@ test.describe('project hub on phones @mobile', () => {
 
   test('an open tab past the edge of the section strip scrolls into view', async ({ page }) => {
     const tabs = await openHub(page, '?tab=mentorship');
-    const mentorship = tabs.getByRole('tab', { name: 'Mentorship' });
-    await expect(mentorship).toHaveAttribute('aria-selected', 'true');
+    const mentorship = tabs.getByRole('link', { name: 'Mentorship' });
+    await expect(mentorship).toHaveAttribute('aria-current', 'page');
     await expect.poll(() => mentorship.evaluate((el) => {
       const strip = el.parentElement!.getBoundingClientRect();
       const tab = el.getBoundingClientRect();
@@ -60,19 +60,30 @@ test.describe('project hub on phones @mobile', () => {
     await expect(tabs).not.toHaveAttribute('data-overflow-start', 'true');
   });
 
-  test('the settings gear sits on the tab row, not on a row of its own', async ({ page }) => {
+  test('the settings tab stays at the right edge however far the tabs scroll', async ({ page }) => {
     const tabs = await openHub(page);
-    const gear = page.getByRole('button', { name: 'Settings', exact: true });
-    const tabsBox = (await tabs.boundingBox())!;
-    const gearBox = (await gear.boundingBox())!;
-    expect(Math.abs(gearBox.y + gearBox.height / 2 - (tabsBox.y + tabsBox.height / 2))).toBeLessThan(8);
-    await expectInViewport(page, gear, 'Settings gear');
-    await expectTouchTarget(gear, 40, 'Settings gear');
+    const settings = page.getByRole('link', { name: 'Settings', exact: true });
+    const strip = (await tabs.boundingBox())!;
+    const box = (await settings.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(strip.x + strip.width);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    expect(Math.abs(box.y + box.height - (strip.y + strip.height))).toBeLessThanOrEqual(1);
+    await expectTouchTarget(settings, 40, 'Settings tab');
+    await settings.tap();
+    await expect(settings).toHaveAttribute('aria-current', 'page');
+    await expect(page).toHaveURL(/[?&]tab=settings/);
+  });
+
+  test('settings also open from the page menu', async ({ page }) => {
+    await openHub(page);
+    await page.getByRole('button', { name: 'More actions' }).tap();
+    await page.getByRole('menuitem', { name: 'Settings', exact: true }).tap();
+    await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
   test('section tabs and the area and layout switches are big enough to tap', async ({ page }) => {
     const tabs = await openHub(page);
-    await expectTouchTarget(tabs.getByRole('tab', { name: 'Progress' }), 40, 'Progress tab');
+    await expectTouchTarget(tabs.getByRole('link', { name: 'Progress' }), 40, 'Progress tab');
     for (const [group, names] of [['Progress area', ['Tasks', 'Plan']], ['Layout', ['Board', 'List']]] as const) {
       const radios = page.getByRole('radiogroup', { name: group });
       await hydrated(radios);
@@ -83,28 +94,37 @@ test.describe('project hub on phones @mobile', () => {
     }
   });
 
-  test('Help and Ask show as icons so the breadcrumb keeps room for the project name', async ({ page }) => {
+  test('Ask shows as an icon and Help is in the page menu, so the breadcrumb keeps room for the project name', async ({ page }) => {
     await openHub(page);
     const ask = page.getByRole('button', { name: 'Ask', exact: true });
     await expectTouchTarget(ask, 40, 'Ask');
     await expect(ask.locator('span.max-md\\:sr-only')).toHaveCSS('position', 'absolute');
+    await expect(page.locator('[data-page-bar]').getByRole('button', { name: 'Help', exact: true })).toHaveCount(0);
     const crumb = page.locator('[data-page-bar] span.truncate', { hasText: 'DALI OS' }).first();
     await expect(crumb).toBeVisible();
     const fits = await crumb.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(fits, 'project crumb shows the whole name').toBe(true);
   });
 
+  test('a long title in the trail gives way before the page buttons do', async ({ page }) => {
+    await page.goto('/documents/agreement/ca-fall-2026');
+    const ask = page.locator('[data-page-bar]').getByRole('button', { name: 'Ask', exact: true });
+    await expectTouchTarget(ask, 40, 'Ask');
+    const strip = page.locator('[data-page-bar] .overflow-x-auto');
+    expect(await strip.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
+
   test('empty board columns stay short and the page, not each column, scrolls', async ({ page }) => {
     await openHub(page, '', EMPTY_PROJECT);
     await pickView(page, 'Board');
-    const columns = page.locator('.flex-shrink-0.rounded-os-item.bg-os-card');
+    const columns = page.getByTestId('board-column');
     const count = await columns.count();
     expect(count).toBeGreaterThan(1);
     for (let i = 0; i < count; i++) {
       const box = (await columns.nth(i).boundingBox())!;
       expect(box.height, `column ${i} height`).toBeLessThan(200);
     }
-    const scrollers = await page.locator('.flex-shrink-0.rounded-os-item.bg-os-card *').evaluateAll((els) =>
+    const scrollers = await page.locator('[data-testid="board-column"] *').evaluateAll((els) =>
       els.filter((el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY)).length,
     );
     expect(scrollers).toBe(0);
@@ -185,11 +205,11 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('the projects list filter pill is tap-sized and cards are shorter', async ({ page }) => {
-    await page.goto('/projects', { waitUntil: 'domcontentloaded' });
+    await page.goto('/projects?f.status=Active', { waitUntil: 'domcontentloaded' });
     const remove = page.getByRole('button', { name: /^Remove .* filter$/ }).first();
     await hydrated(remove);
     await expectTouchTarget(remove, 40, 'Remove filter');
-    const cover = page.locator('a[href^="/projects/"] img, a[href^="/projects/"] [class*="h-[120px]"]').first();
+    const cover = page.locator('article.os-cover-card > div').first();
     const box = (await cover.boundingBox())!;
     expect(box.height).toBeLessThanOrEqual(121);
   });
@@ -199,7 +219,7 @@ async function openBand(page: Page) {
   const band = page.getByTestId('project-band');
   await openHub(page);
   await expect(band).toBeVisible();
-  await hydrated(page.getByRole('tablist', { name: 'Project sections' }));
+  await hydrated(page.getByRole('navigation', { name: 'Project sections' }));
   return band;
 }
 
@@ -208,7 +228,7 @@ test.describe('project band header on phones @mobile', () => {
     await loginAs({ daliEmail: ADMIN });
   });
 
-  test('team avatars sit apart and Add icon reads on the band', async ({ page }) => {
+  test('team avatars sit apart and Add icon is in the page menu', async ({ page }) => {
     const band = await openBand(page);
     const avatars = band.locator('.ring-os-band');
     const n = await avatars.count();
@@ -217,16 +237,14 @@ test.describe('project band header on phones @mobile', () => {
       const cur = (await avatars.nth(i).boundingBox())!;
       expect(cur.x, `avatar ${i} overlaps`).toBeGreaterThanOrEqual(prev.x + prev.width - 0.5);
     }
-    const addIcon = band.getByRole('button', { name: 'Add icon' });
-    await expectTouchTarget(addIcon, 40, 'Add icon');
-    await expect(addIcon).toHaveClass(/text-os-on-band-meta/);
+    await page.getByRole('button', { name: 'More actions' }).tap();
+    await expect(page.getByRole('menuitem', { name: 'Add icon' })).toBeVisible();
   });
 
   test('the cover dialog shows Save without scrolling', async ({ page }) => {
-    const band = await openBand(page);
-    const change = band.getByRole('button', { name: 'Change cover' });
-    await hydrated(change);
-    await change.tap();
+    await openBand(page);
+    await page.getByRole('button', { name: 'More actions' }).tap();
+    await page.getByRole('menuitem', { name: 'Change cover' }).tap();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Save cover' })).toBeInViewport({ ratio: 1 });

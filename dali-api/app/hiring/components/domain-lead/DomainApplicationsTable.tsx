@@ -1,16 +1,18 @@
-import { useState } from "react";
-import { Link, useSearchParams, useRevalidator } from "react-router";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { Table } from "~/components/ui/Table";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { Link, useRevalidator } from "react-router";
+import { ChevronDown, ChevronUp, Gavel } from "lucide-react";
 import { useToast } from "~/components/ui/toast";
-import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId } from "~/hiring/lib/decision-pills";
+import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId, findFinalizableDraft } from "~/hiring/lib/decision-pills";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { buttonClasses } from "~/components/ui/Button";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { StatusMark } from "~/components/ui/Pill";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import type { EngagementSummary } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEngagementChip } from "~/hiring/components/ApplicantEmailPanel";
 import { canAssignReviewersIn } from "~/hiring/lib/domain-windows";
 import { OS_TABLE_HEAD, OS_TABLE_ROW } from "~/hiring/components/domain-lead/table-shared";
+import { useFinalizeDecisions } from "~/hiring/components/domain-lead/use-finalize-decisions";
 import { DecisionPillBadge, PrePipelinePillBadge } from "~/hiring/components/domain-lead/DecisionPills";
 import { ReviewerAssignmentCell } from "~/hiring/components/domain-lead/ReviewerAssignmentCell";
 import type { DomainApp, DraftDecision, CycleReviewerRow, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
@@ -33,29 +35,12 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
   // already exists does not. Keeping the two apart is what lets a closed
   // cycle's leftover Drafts still be finalized. See canFinalize above.
   const canFinalize = true;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const revalidator = useRevalidator();
   // Which draft is currently being finalized — disables its Finalize button so a
   // double-click can't POST twice (the append-only Decision model would otherwise
   // create duplicate Final rows before the revalidate lands).
-  const [finalizingId, setFinalizingId] = useState<string | null>(null);
-  const handleFinalize = async (draftId: string) => {
-    if (finalizingId) return;
-    setFinalizingId(draftId);
-    try {
-      const res = await fetch(`/api/hiring/decisions/${draftId}/finalize`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!res.ok && res.status !== 409) {
-        const body = await res.json().catch(() => null);
-        toast.error(body?.error ?? "Failed to finalize. Please try again.");
-      }
-    } finally {
-      setFinalizingId(null);
-      revalidator.revalidate();
-    }
-  };
+  const { finalize, finalizing } = useFinalizeDecisions();
   const filter: "all" | "finalize" = searchParams.get("app_filter") === "finalize" ? "finalize" : "all";
   const query = searchParams.get("q") ?? "";
   // Default sort is "none" — preserves the loader's order (newest application
@@ -156,68 +141,53 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {/* The way into the finalize filter, so it outlives the cycle being
-            live: a closed cycle still shows it while anything is left to
-            finalize, and drops it once nothing is. */}
-        {(isUnderReview || finalizableApps.length > 0) && (
-          <SegmentedTabButtons
-            label="Applicants"
-            size="sm"
-            items={[
-              { label: "All applicants", count: apps.length, active: filter === "all", onClick: () => setFilter("all") },
-              { label: "Needs finalization", count: finalizableApps.length, active: filter === "finalize", onClick: () => setFilter("finalize") },
-            ]}
-          />
-        )}
-        <SearchInput
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Search applicants..."
-          aria-label="Search applicants by name"
-          size="sm"
-          containerClassName="flex-1 min-w-[12rem] max-w-xs"
-        />
-        {(query || sortKey !== "none") && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearchParams(prev => {
-                const sp = new URLSearchParams(prev);
-                sp.delete("q");
-                sp.delete("sort");
-                sp.delete("dir");
-                return sp;
-              }, { preventScrollReset: true });
-            }}
-            className="text-xs text-os-grey hover:text-foreground"
-          >
-            Reset
-          </button>
-        )}
-        <span className="text-xs text-os-grey tabular-nums">
-          {displayedApps.length} of {baseApps.length}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
+      {filter === "all" && finalizableApps.length > 0 && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-foreground">
+          <StatusMark meaning="waiting" />
+          {finalizableApps.length === 1 ? "1 decision needs" : `${finalizableApps.length} decisions need`} finalization.
+          <Button variant="ghost" size="sm" onClick={() => setFilter("finalize")}>
+            Show {finalizableApps.length === 1 ? "it" : "them"}
+          </Button>
+        </p>
+      )}
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search applicants", label: "Search applicants by name" }}
+        columns={
+          isUnderReview || finalizableApps.length > 0 || filter === "finalize"
+            ? [
+                choiceFilter({
+                  key: "finalize",
+                  label: "Decision",
+                  icon: Gavel,
+                  value: filter === "finalize" ? "finalize" : null,
+                  options: [{ value: "finalize", label: "Needs finalization", count: finalizableApps.length }],
+                  onChange: (v) => setFilter(v ?? "all"),
+                }),
+              ]
+            : []
+        }
+        onClearAll={() =>
+          setSearchParams(
+            (prev) => {
+              const sp = new URLSearchParams(prev);
+              for (const key of ["app_filter", "q"]) sp.delete(key);
+              return sp;
+            },
+            { replace: true, preventScrollReset: true },
+          )
+        }
+        count={filterCountText(displayedApps.length, apps.length, ["applicant", "applicants"])}
+        end={
+          <>
           {canFinalize && filter === "finalize" && finalizableApps.length > 0 && (
             <button
-              onClick={async () => {
-                for (const app of finalizableApps) {
-                  const da = app.domainApplications[0];
-                  const allDecisions = da?.decisions ?? [];
-                  const draft = allDecisions.find((d) => {
-                    if (d.stage !== "Draft") return false;
-                    return !allDecisions.some(
-                      (other) => other.type === d.type && (other.stage === "Final" || other.stage === "Released")
-                    );
-                  });
-                  if (draft) {
-                    await fetch(`/api/hiring/decisions/${draft.id}/finalize`, { method: "POST", credentials: "include" });
-                  }
-                }
-                revalidator.revalidate();
-              }}
-              className={buttonClasses("primary", "sm")}
+              disabled={finalizing.length > 0}
+              onClick={() =>
+                void finalize(
+                  finalizableApps.flatMap((app) => findFinalizableDraft(app.domainApplications[0]?.decisions ?? [])?.id ?? []),
+                )
+              }
+              className={buttonClasses("primary")}
             >
               Finalize all ({finalizableApps.length})
             </button>
@@ -225,18 +195,15 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
           {canAssignReviewersIn(currentStatus) && (
             <Tooltip
               content={
-                !canAssignReviewers
-                  ? "A rubric must be set before reviewers can be auto-assigned to applications."
-                  : cycleReviewersForDomain.length === 0
-                    ? "Add reviewers to this domain first."
-                    : !isUnderReview
-                      ? "Applications are still coming in. Run this again after the close to cover new ones."
-                      : null
+                canAssignReviewers && cycleReviewersForDomain.length > 0 && !isUnderReview
+                  ? "Applications are still coming in. Run this again after the close to cover new ones."
+                  : null
               }
               variant="rich"
             >
               <span>
-                <button
+                <Button
+                  variant="secondary"
                   onClick={async () => {
                     const res = await fetch(`/api/hiring/cycles/${cycleId}/domains/${domainId}/auto-assign`, {
                       method: "POST", credentials: "include",
@@ -248,21 +215,25 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                       toast.error(body.error ?? "Auto-assign failed. Check that rubrics are set and reviewers are added.");
                     }
                   }}
-                  disabled={!canAssignReviewers || cycleReviewersForDomain.length === 0}
-                  className={buttonClasses("secondary", "sm")}
+                  disabledReason={
+                    !canAssignReviewers
+                      ? "A rubric must be set before reviewers can be auto-assigned to applications."
+                      : cycleReviewersForDomain.length === 0 && "Add reviewers to this domain first."
+                  }
                 >
                   Auto-assign reviewers
-                </button>
+                </Button>
               </span>
             </Tooltip>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
       <div className="hidden sm:block -mx-6 overflow-x-auto">
-      <table className="w-full text-sm min-w-[640px]">
+      <Table card={false} minWidth={640}>
         <thead className={OS_TABLE_HEAD}>
           <tr>
-            <th className="px-6 py-3 text-left font-medium">
+            <th>
               <button
                 type="button"
                 onClick={() => toggleSort("name")}
@@ -271,11 +242,11 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
               >
                 Applicant
                 {sortKey === "name" && (sortDir === "asc"
-                  ? <ChevronUp className="w-3 h-3" />
-                  : <ChevronDown className="w-3 h-3" />)}
+                  ? <ChevronUp className="size-icon-sm" />
+                  : <ChevronDown className="size-icon-sm" />)}
               </button>
             </th>
-            <th className="px-6 py-3 text-left font-medium">
+            <th>
               <button
                 type="button"
                 onClick={() => toggleSort("reviewers")}
@@ -284,17 +255,17 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
               >
                 Reviewers
                 {sortKey === "reviewers" && (sortDir === "asc"
-                  ? <ChevronUp className="w-3 h-3" />
-                  : <ChevronDown className="w-3 h-3" />)}
+                  ? <ChevronUp className="size-icon-sm" />
+                  : <ChevronDown className="size-icon-sm" />)}
               </button>
             </th>
-            <th className="px-6 py-3 text-left font-medium">
+            <th>
               <span className="inline-flex items-center gap-1">
                 Decisions
-                <InfoTip content="Pre-pipeline pills show where this application stands before a formal decision — Reviewing, Interview scheduled, or Post-interview. Formal decision pills (Draft → Final → Released) appear once a decision is made." />
+                <InfoTip content="Before a decision, this shows where the application stands: Reviewing, Interview scheduled or Post-interview. After one, it shows the decision and whether it is a draft, final or released." />
               </span>
             </th>
-            <th className="px-6 py-3 text-right font-medium">Actions</th>
+            <th className="text-right">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -323,12 +294,12 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             const daId = da?.id as string | undefined;
             return (
               <tr key={app.id} className={OS_TABLE_ROW}>
-                <td className="px-6 py-4 font-medium">
+                <td className="font-medium">
                   <span className="inline-flex items-center gap-2">
                   {daId ? (
                     <Link
                       to={`/hiring/domain-lead/application/${daId}`}
-                      className="text-foreground hover:text-os-accent"
+                      className="text-foreground hover:text-os-accent-ink"
                     >
                       {app.user.firstName} {app.user.lastName}
                     </Link>
@@ -338,7 +309,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   <ApplicantEngagementChip summary={emailEngagement[app.userId]} />
                   </span>
                 </td>
-                <td className="px-6 py-4">
+                <td>
                   <ReviewerAssignmentCell
                     domainApplicationId={da?.id}
                     reviews={reviews}
@@ -347,7 +318,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                     rubricCriteria={rubricCriteria}
                   />
                 </td>
-                <td className="px-6 py-4">
+                <td>
                   {pills.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {pills.map((pill, i) => (
@@ -357,21 +328,21 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   ) : prePill ? (
                     <PrePipelinePillBadge pill={prePill} />
                   ) : (
-                    <span className="text-xs text-os-grey">—</span>
+                    <span className="text-xs text-muted-foreground">—</span>
                   )}
                 </td>
-                <td className="px-6 py-4 text-right">
+                <td className="text-right">
                   <div className="flex flex-wrap items-center justify-end gap-2">
                   {canFinalize && draftToFinalize ? (
-                    <button
-                      onClick={() => handleFinalize(draftToFinalize.id)}
-                      disabled={finalizingId === draftToFinalize.id}
-                      className={buttonClasses("secondary", "xs")}
+                    <Button
+                      onClick={() => void finalize([draftToFinalize.id])}
+                      pending={finalizing.includes(draftToFinalize.id)}
+                      variant="secondary" size="sm"
                     >
-                      {finalizingId === draftToFinalize.id ? "Finalizing…" : "Finalize"}
-                    </button>
+                      Finalize
+                    </Button>
                   ) : (
-                    <span className="text-xs text-os-grey">—</span>
+                    <span className="text-xs text-muted-foreground">—</span>
                   )}
                   </div>
                 </td>
@@ -379,14 +350,14 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             );
           })}
           {displayedApps.length === 0 && (
-            <tr><td colSpan={isUnderReview && canAssignReviewers ? 5 : 4} className="px-6 py-8 text-center text-os-grey text-sm">
+            <tr><td colSpan={isUnderReview && canAssignReviewers ? 5 : 4} className="text-center text-muted-foreground">
               {filter === "finalize" ? "No applications need finalization." : "No applications."}
             </td></tr>
           )}
         </tbody>
-      </table>
+      </Table>
       </div>
-      <ul className="sm:hidden -mx-6 divide-y divide-os-container border-t border-os-container">
+      <ul className="sm:hidden -mx-6 divide-y divide-border border-t border-border">
         {displayedApps.map((app) => {
           const da = app.domainApplications[0];
           const reviews = da?.reviews ?? [];
@@ -416,7 +387,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 {daId ? (
                   <Link
                     to={`/hiring/domain-lead/application/${daId}`}
-                    className="font-medium text-foreground hover:text-os-accent"
+                    className="font-medium text-foreground hover:text-os-accent-ink"
                   >
                     {app.user.firstName} {app.user.lastName}
                   </Link>
@@ -427,7 +398,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 )}
               </div>
               <div>
-                <div className="text-[10px] font-bold text-os-grey uppercase tracking-wider mb-1">Reviewers</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-1">Reviewers</div>
                 <ReviewerAssignmentCell
                   domainApplicationId={da?.id}
                   reviews={reviews}
@@ -437,7 +408,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 />
               </div>
               <div>
-                <div className="text-[10px] font-bold text-os-grey uppercase tracking-wider mb-1">Decisions</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-1">Decisions</div>
                 {pills.length > 0 ? (
                   <div className="flex flex-wrap gap-1">
                     {pills.map((pill, i) => (
@@ -447,25 +418,25 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 ) : prePill ? (
                   <PrePipelinePillBadge pill={prePill} />
                 ) : (
-                  <span className="text-xs text-os-grey">—</span>
+                  <span className="text-xs text-muted-foreground">—</span>
                 )}
               </div>
               {canFinalize && draftToFinalize && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => handleFinalize(draftToFinalize.id)}
-                    disabled={finalizingId === draftToFinalize.id}
-                    className={buttonClasses("secondary", "xs")}
+                  <Button
+                    onClick={() => void finalize([draftToFinalize.id])}
+                    pending={finalizing.includes(draftToFinalize.id)}
+                    variant="secondary" size="sm"
                   >
-                    {finalizingId === draftToFinalize.id ? "Finalizing…" : "Finalize"}
-                  </button>
+                    Finalize
+                  </Button>
                 </div>
               )}
             </li>
           );
         })}
         {displayedApps.length === 0 && (
-          <li className="px-6 py-8 text-center text-os-grey text-sm">
+          <li className="px-6 py-8 text-center text-muted-foreground text-sm">
             {filter === "finalize" ? "No applications need finalization." : "No applications."}
           </li>
         )}

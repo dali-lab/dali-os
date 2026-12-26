@@ -35,7 +35,7 @@ const PAGES: {
     shouldRevalidate: mentorship.shouldRevalidate,
     loaderParams: ["term", "termId", "menteeId", "mentorId", "projectId", "domainId", "status"],
   },
-  { name: "Announcements", path: "/core/communications/announcements", shouldRevalidate: announcements.shouldRevalidate, loaderParams: [] },
+  { name: "Announcements", path: "/core/communications/announcements", shouldRevalidate: announcements.shouldRevalidate, loaderParams: ["q", "view"] },
   { name: "Listserv", path: "/core/communications/listserv", shouldRevalidate: listserv.shouldRevalidate, loaderParams: [] },
   { name: "Banners", path: "/core/communications/banners", shouldRevalidate: banners.shouldRevalidate, loaderParams: [] },
   { name: "Planning", path: "/core/partners/planning", shouldRevalidate: planning.shouldRevalidate, loaderParams: ["term"] },
@@ -52,9 +52,10 @@ const check = (page: (typeof PAGES)[number], current: string, next: string, form
   } as ShouldRevalidateFunctionArgs);
 
 describe.each(PAGES)("$name shouldRevalidate", (page) => {
-  it("skips a search change", () => {
-    expect(check(page, "", "?q=ada")).toBe(false);
-    expect(check(page, "?q=ada", "?q=grace")).toBe(false);
+  it("reloads on a search only when the loader does the searching", () => {
+    const onServer = page.loaderParams.includes("q");
+    expect(check(page, "", "?q=ada")).toBe(onServer);
+    expect(check(page, "?q=ada", "?q=grace")).toBe(onServer);
   });
 
   it("skips a filter builder change", () => {

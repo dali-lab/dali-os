@@ -1,6 +1,7 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
-import { Cloud, Eye, EyeOff, Trash2, Upload } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { Route } from "./+types/resources.$pageId";
 import {
   DocEditor,
@@ -18,7 +19,8 @@ import { isAiEnabled } from "~/lib/ai.server";
 import { loadHubShell } from "~/resources/lib/resources.server";
 import { extractHubDocIds, rewriteHubDocLinks } from "~/resources/lib/hub-doc-links";
 import { HubDocLinkScope } from "~/components/resources/HubDocLinks";
-import { PageRowControls, type PageRowControl } from "~/components/os-page";
+import { EditorBar } from "~/components/shell/EditorBar";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 
@@ -67,12 +69,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 }
 
-const SYNC_LABEL: Record<DocSyncState, string> = {
-  saving: "Saving",
-  saved: "Saved",
-  offline: "Offline",
-};
-
 export default function ResourcesPage() {
   const { page, docIds, canEdit, aiEnabled, collabToken, currentUserId, userName } =
     useLoaderData<typeof loader>();
@@ -98,43 +94,12 @@ export default function ResourcesPage() {
 
   async function remove() {
     const ok = await dialog.confirm({
-      title: "Delete this hub?",
+      title: `Delete ${quoted(page.title, "this hub")}?`,
       confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) submit({ intent: "delete" });
   }
-
-  const controls: PageRowControl[] = live
-    ? [
-        ...(preview
-          ? []
-          : [{ kind: "custom" as const, key: "sync", label: SYNC_LABEL[sync], icon: Cloud, render: () => <span className="px-2 text-[13px] text-os-grey">{SYNC_LABEL[sync]}</span> }]),
-        {
-          key: "preview",
-          label: preview ? "Back to editing" : "Preview",
-          icon: preview ? EyeOff : Eye,
-          pressed: preview,
-          onClick: () => {
-            if (!preview && editor) setSnapshot(editor.document as unknown[]);
-            setPreview((on) => !on);
-          },
-        },
-        { key: "delete", label: "Delete", icon: Trash2, onClick: () => void remove() },
-        ...(page.published
-          ? []
-          : [
-              {
-                key: "publish",
-                label: "Publish",
-                icon: Upload,
-                primary: true,
-                disabled: fetcher.state !== "idle",
-                onClick: () => submit({ intent: "publish", published: "1" }),
-              },
-            ]),
-      ]
-    : [];
 
   // Clicking the empty space under the content puts the cursor on a fresh line
   // right after the last block (or the last line, if it's already empty).
@@ -156,7 +121,34 @@ export default function ResourcesPage() {
 
   return (
     <div onClick={focusEnd} style={{ "--hub-delay": "200ms" } as CSSProperties} className={`hub-rise flex-1 ${editing ? "pb-[55vh]" : ""}`}>
-      <PageRowControls controls={controls} />
+      {canEdit && (
+        <EditorBar
+          status={page.published ? "Live" : "Draft"}
+          save={editing ? sync : undefined}
+          preview={
+            live && {
+              on: preview,
+              onClick: () => {
+                if (!preview && editor) setSnapshot(editor.document as unknown[]);
+                setPreview((on) => !on);
+              },
+            }
+          }
+          publish={
+            live &&
+            !page.published && {
+              label: "Publish",
+              pending: fetcher.state !== "idle",
+              onClick: () => submit({ intent: "publish", published: "1" }),
+            }
+          }
+        />
+      )}
+      <PageBarMenuItems
+        items={[
+          canEdit && { group: "end", key: "delete", label: "Delete hub", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void remove() },
+        ]}
+      />
       <HubDocLinkScope hubId={page.id} docIds={docIds} editing={editing}>
       {editing ? (
         <DocEditor

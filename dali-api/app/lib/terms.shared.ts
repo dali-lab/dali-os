@@ -1,10 +1,10 @@
 // Client-safe term-filter vocabulary. Kept separate from ~/lib/terms (which
-// imports Prisma via resolveTermFilter) so client components like TermFilter
+// imports Prisma via resolveTermFilter) so client components like TermPicker
 // can use the sentinel/type without dragging the Prisma client — and its
 // node:url dependency — into the browser bundle.
 
 // Sentinel used by the term-filter dropdown for the "All terms" choice. Kept
-// here so loaders and the TermFilter component agree on the wire value.
+// here so loaders and the TermPicker component agree on the wire value.
 export const ALL_TERMS = "all" as const;
 
 // Sentinel for the "Current & upcoming" scope: the current term plus every
@@ -14,45 +14,80 @@ export const ALL_TERMS = "all" as const;
 // resolveTermFilter expands it to the matching term-id set.
 export const UPCOMING = "upcoming" as const;
 
-// `isCurrent` marks the term currentTerm() resolves to, so the dropdown can
-// float it to the top without every caller having to thread the id through its
-// loader. Optional: options built by hand (tests, fixtures) simply have none.
-export type TermOption = { id: string; code: string; isCurrent?: boolean };
+// `isCurrent` marks the term currentTerm() resolves to. `hint` is a grey word at
+// the end of the row, like "12 of 20".
+export type TermOption = { id: string; code: string; isCurrent?: boolean; hint?: string };
+
+export type TermChoice = { value: string; label: string; code?: string; detail?: string; hint?: string };
 
 /**
- * Display order for the term dropdown: the scope escape hatches first
- * ("Current & upcoming" when opted in, then "All terms"), then the current
- * term, then back through history. Reading order, not sort order — `terms`
- * itself stays in sortKey-desc order for callers that index it (e.g.
- * education.compliance's "newest term" fallback).
- *
- * Terms newer than the current one keep their place in the descending tail
- * rather than jumping the current term: a future cycle that exists in the DB
- * shouldn't outrank the term you're actually in.
- *
- * The current term is labelled `26S (current)` so a glance at the dropdown (or
- * the trigger, when it's the selection) shows which term "now" is.
- *
- * - `includeAll` (default true): show the "All terms" row. Mandatory single-term
- *   switchers (staffing cycle, agreements focus term, payroll export) pass false.
- * - `includeUpcoming` (default false): show the "Current & upcoming" row. On for
- *   forward-planning filters; the loader must resolve the UPCOMING sentinel.
+ * The rows of every term list: "26S Spring 2026 Current", newest first. `label`
+ * is what a trigger or a filter chip shows: "26S (current)". People outside the
+ * lab get `fullNames`.
  */
-export function termFilterOrder(
+export function termChoices(
   terms: TermOption[],
-  opts?: { includeAll?: boolean; includeUpcoming?: boolean },
-): { value: string; label: string }[] {
-  const includeAll = opts?.includeAll ?? true;
-  const includeUpcoming = opts?.includeUpcoming ?? false;
-  const current = terms.find((t) => t.isCurrent);
+  {
+    includeAll = true,
+    includeUpcoming = false,
+    fullNames = false,
+  }: { includeAll?: boolean; includeUpcoming?: boolean; fullNames?: boolean } = {},
+): TermChoice[] {
   return [
     ...(includeUpcoming ? [{ value: UPCOMING, label: "Current & upcoming" }] : []),
     ...(includeAll ? [{ value: ALL_TERMS, label: "All terms" }] : []),
-    ...(current ? [{ value: current.id, label: `${current.code} (current)` }] : []),
-    ...terms
-      .filter((t) => t.id !== current?.id)
-      .map((t) => ({ value: t.id, label: t.code })),
+    ...[...terms]
+      .sort((a, b) => termRank(b.code) - termRank(a.code))
+      .map((t) => {
+        const hint = t.isCurrent ? "Current" : t.hint;
+        if (fullNames) return { value: t.id, label: termName(t.code), ...(hint && { hint }) };
+        return {
+          value: t.id,
+          label: t.isCurrent ? `${t.code} (current)` : t.code,
+          code: t.code,
+          detail: termName(t.code),
+          ...(hint && { hint }),
+        };
+      }),
   ];
+}
+
+export type CycleOption = { id: string; name: string; hint?: string };
+
+/** "Fall 2026" -> "26F". A cycle with a name of its own keeps it. */
+export function cycleLabel(name: string): string {
+  const m = /^(Winter|Spring|Summer|Fall) 20(\d{2})$/.exec(name.trim());
+  if (!m) return name;
+  return `${m[2]}${Object.keys(SEASON_NAMES).find((k) => SEASON_NAMES[k] === m[1])}`;
+}
+
+/** The rows of a hiring cycle list, "26F Fall 2026", newest first. Cycles with names of their own follow. */
+export function cycleChoices(cycles: CycleOption[]): TermChoice[] {
+  const rank = (c: CycleOption) => termRank(cycleLabel(c.name));
+  return [...cycles].sort((a, b) => rank(b) - rank(a)).map((c) => {
+    const label = cycleLabel(c.name);
+    return { value: c.id, label, ...(label !== c.name && { code: label, detail: c.name }), ...(c.hint && { hint: c.hint }) };
+  });
+}
+
+export const SEASON_NAMES: Record<string, string> = {
+  W: "Winter",
+  S: "Spring",
+  X: "Summer",
+  F: "Fall",
+};
+
+const TERM_CODE = /^(\d{2})([WSXF])$/;
+
+/** "26S" -> "Spring 2026". */
+export function termName(code: string): string {
+  const m = TERM_CODE.exec(code);
+  return m ? `${SEASON_NAMES[m[2]!]} 20${m[1]}` : code;
+}
+
+function termRank(code: string): number {
+  const m = TERM_CODE.exec(code);
+  return m ? Number(m[1]) * 4 + Object.keys(SEASON_NAMES).indexOf(m[2]!) : -1;
 }
 
 // Dartmouth term seasons in academic order within a year: Winter, Spring,

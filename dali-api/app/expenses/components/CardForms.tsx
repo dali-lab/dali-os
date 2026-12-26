@@ -4,7 +4,7 @@ import { FormField } from "~/components/ui/FormField";
 import { Field } from "~/components/ui/modal-fields";
 import { PersonPicker, personOption } from "~/components/ui/PersonPicker";
 import { MultiSelect, Select } from "~/components/ui/floating";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import type { CardOption, CategoryOption, GroupRow, PersonRow } from "./types";
 
@@ -59,7 +59,7 @@ export function CardFormModal({
 }) {
   const [form, setForm] = useState(() => initialCardForm(card, members, groups));
   return (
-    <Modal open={open} onClose={onClose} labelledBy="card-form-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy="card-form-title" containerClassName={modalCardClass("medium")}>
       <h2 id="card-form-title" className="mb-4 text-lg font-semibold text-foreground">
         {card ? "Edit card" : "Add a staff card"}
       </h2>
@@ -111,7 +111,7 @@ export function CardFormModal({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <ModalCancel onCancel={onClose} />
           <Button disabled={busy} onClick={() => onSave(cardSaveFields(card?.id ?? null, form))}>
             Save card
           </Button>
@@ -146,7 +146,7 @@ export function CategoryFormModal({
     hints: category?.hints.join(", ") ?? "",
   });
   return (
-    <Modal open={open} onClose={onClose} labelledBy="category-form-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy="category-form-title" containerClassName={modalCardClass("medium")}>
       <h2 id="category-form-title" className="mb-4 text-lg font-semibold text-foreground">
         {category ? "Edit category" : "Add a category"}
       </h2>
@@ -160,7 +160,7 @@ export function CategoryFormModal({
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <ModalCancel onCancel={onClose} />
           <Button disabled={busy} onClick={() => onSave(categorySaveFields(category?.id ?? null, form))}>
             Save category
           </Button>

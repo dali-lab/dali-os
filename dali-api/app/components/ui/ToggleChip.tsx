@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
+import { toneClass, type Tone } from "~/components/ui/tone";
 import { cn } from "~/lib/cn";
+import { Tooltip } from "./floating/Tooltip";
 
 /** A pill that toggles on and off, for picking several options from a short set (an audience). `shape="circle"` is the compact round chip (weekday initials). */
 export function ToggleChip({
@@ -9,7 +11,9 @@ export function ToggleChip({
   children,
   disabled,
   locked,
+  disabledReason,
   shape = "pill",
+  tone,
   title,
 }: {
   on: boolean;
@@ -18,36 +22,42 @@ export function ToggleChip({
   disabled?: boolean;
   /** Fixed at its value but shown at full strength (a fact on record), unlike `disabled`. */
   locked?: boolean;
+  /** Why it can't change right now. It stays reachable and says so on hover, focus and tap. */
+  disabledReason?: string | null | false;
   shape?: "pill" | "circle";
+  /** The color it takes when picked, for choices that are good or bad. */
+  tone?: Tone;
   title?: string;
 }) {
-  return (
+  const chip = (
     <button
       type="button"
       aria-pressed={on}
       disabled={disabled || locked}
+      aria-disabled={disabledReason ? true : undefined}
       title={title}
-      onClick={onToggle}
+      onClick={disabledReason ? undefined : onToggle}
       className={cn(
-        "inline-flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
-        locked ? "cursor-default" : "disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        locked || disabledReason ? cn("cursor-default", !!disabledReason && !on && "opacity-50") : "disabled:cursor-not-allowed disabled:opacity-50",
         shape === "circle"
           ? cn(
-              "h-10 w-10 justify-center rounded-full text-sm font-medium",
-              on ? "bg-os-accent text-os-on-accent" : "bg-os-well text-os-grey",
+              "h-[40px] w-[40px] justify-center rounded-full text-sm font-medium",
+              on ? "bg-os-accent text-os-on-accent" : "bg-os-well text-muted-foreground",
             )
           : cn(
-              "gap-1.5 rounded-lg border px-3 py-1.5 text-sm",
+              "h-control gap-1.5 rounded-lg border px-3 text-sm touch:min-h-[40px]",
               on
-                ? "border-os-accent bg-os-accent/15 text-os-accent"
-                : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
+                ? tone ? toneClass(tone) : "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink"
+                : "border-border text-muted-foreground hover:border-os-container-hi hover:text-foreground",
             ),
       )}
     >
-      {on && shape === "pill" && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
+      {on && shape === "pill" && <Check className="size-icon-sm" strokeWidth={3} aria-hidden />}
       {children}
     </button>
   );
+  return disabledReason ? <Tooltip content={disabledReason} variant="rich" openOnTap>{chip}</Tooltip> : chip;
 }
 
 export type ToggleChipOption = { value: string; label: ReactNode; title?: string; disabled?: boolean };

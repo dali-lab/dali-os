@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalFooter, ModalClose } from "~/components/Modal";
 import { ModalSidePanelContext } from "~/components/ModalSidePanel";
 import { cn } from "~/lib/cn";
 import { useFetcher } from "react-router";
-import { FileText, Plus, X } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import {
   useMeetingNote,
   meetingNoteValid,
@@ -20,6 +20,7 @@ import type { NoteFace } from "~/calendar/components/NoteFaces";
 import { Z } from "~/components/ui/z";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Post-hoc counterpart to the create modal's meeting-note fields: adds a notes
 // doc to a meeting that was created without one. The note config (which
@@ -28,10 +29,8 @@ import { Button } from "~/components/ui/Button";
 // calendar action, which files the doc and links it. A revalidation then swaps
 // the popover's "Add meeting notes" affordance for the "Meeting notes" link.
 
-const fieldClass =
-  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
 const labelClass =
-  "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  "block text-xs font-semibold text-muted-foreground mb-2";
 
 /** Makes the note for one occurrence of a meeting that already keeps notes
  *  (the meeting's type and filing are known, so there is nothing to ask). The
@@ -85,11 +84,11 @@ export function OpenMeetingNoteButton({
       <button type="button" className={className} disabled={note.pending} onClick={note.open}>
         {label ?? (
           <>
-            <FileText className="h-3.5 w-3.5 text-os-grey" /> Meeting note
+            <FileText className="size-icon-sm text-muted-foreground" /> Meeting note
           </>
         )}
       </button>
-      {note.error && <p className="w-full text-[12px] text-destructive">{note.error}</p>}
+      {note.error && <p className="w-full text-xs text-destructive">{note.error}</p>}
     </>
   );
 }
@@ -122,7 +121,7 @@ export function AddMeetingNoteButton({
       <button type="button" className={className} onClick={() => setOpen(true)}>
         {label ?? (
           <>
-            <Plus className="h-3.5 w-3.5 text-os-grey" /> Add meeting note
+            <Plus className="size-icon-sm text-muted-foreground" /> Add meeting note
           </>
         )}
       </button>
@@ -285,22 +284,15 @@ function AddMeetingNoteModal({
       onClose={onClose}
       labelledBy={titleId}
       layer={Z.popover}
-      containerClassName="relative flex max-h-[90vh] w-auto max-w-[95vw] flex-row overflow-hidden rounded-xl cal-surface"
+      containerClassName="relative flex max-h-[90vh] w-auto max-w-[95vw] flex-row overflow-hidden os-surface"
     >
       <ModalSidePanelContext.Provider value={sidePanel}>
       <div ref={contentRef} className="flex w-[28rem] max-w-[90vw] shrink-0 flex-col">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">
+          <h2 id={titleId} className="text-base font-semibold text-foreground">
             {chooserOnly ? "Choose a notebook" : "Add meeting note"}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <ModalClose onClose={onClose} />
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 pt-4">
@@ -318,7 +310,6 @@ function AddMeetingNoteModal({
             <MeetingNoteFields
               note={note}
               surface="note"
-              fieldClass={fieldClass}
               labelClass={labelClass}
               meetingTitle={meetingTitle}
               meetingId={meetingId}
@@ -330,29 +321,22 @@ function AddMeetingNoteModal({
         </div>
 
         {!chooserOnly && (
-          <div className="flex items-center justify-end gap-3 border-t border-border px-5 py-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
-              Cancel
-            </button>
-            <Button variant="primary" size="md"
+          <ModalFooter onCancel={onClose} className="px-5 pb-5">
+            <Button variant="primary"
               type="button"
               onClick={submit}
-              disabled={!valid || submitting}
+              pending={submitting} disabled={!valid}
             >
-              {submitting ? "Adding…" : "Add note"}
+              Add note
             </Button>
-          </div>
+          </ModalFooter>
         )}
       </div>
       {/* The pane the folder picker grows into, widening the card to the right. */}
       <div
         aria-hidden={!sideOpen}
         className={cn(
-          "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none",
+          "flex min-h-0 shrink-0 overflow-hidden transition-[width,opacity] duration-slide motion-reduce:transition-none",
           sideOpen ? "w-[24rem] max-w-[45vw] border-l border-border opacity-100" : "w-0 opacity-0",
         )}
       >

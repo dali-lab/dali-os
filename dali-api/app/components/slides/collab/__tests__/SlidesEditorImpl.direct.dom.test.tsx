@@ -18,13 +18,13 @@ const h = vi.hoisted(() => ({
   confirm: vi.fn(async (_: { title: string; tone?: string }) => true),
 }));
 
+vi.mock("~/components/drive/ItemMenu", () => ({ ItemMenu: () => null }));
 vi.mock("@blocknote/shadcn/style.css", () => ({}));
 vi.mock("~/components/doc/theme.css", () => ({}));
 vi.mock("../slide-editor.css", () => ({}));
 vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate: vi.fn() }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: h.confirm }) }));
-vi.mock("../PdfMenuItems", () => ({ DeckPdfMenuItems: () => null }));
 vi.mock("~/components/shell/page-bar-slot", () => ({
   pageBarTextButton: () => "",
   PageBarTitle: () => null,

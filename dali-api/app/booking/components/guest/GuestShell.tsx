@@ -1,10 +1,25 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Video, MapPin, Phone, CalendarDays } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { areaToneVars } from "~/lib/nav-areas";
+import { useOsShellRoot } from "~/lib/os-shell";
 import { CORNER_SIZE, PANEL_COLS, PANEL_ROWS, linkArt } from "~/lib/link-art";
 import { initials, whereText } from "~/booking/lib/guest-time";
 import type { PublicLinkView } from "~/booking/lib/types";
 import { ArtTiles } from "./ArtTiles";
+
+/** The ground every guest page stands on: dali.os in the lab's blue, outside the member shell. */
+export function GuestPage({ className, children }: { className?: string; children: ReactNode }) {
+  useOsShellRoot(true);
+  return (
+    <div
+      className={cn("os-shell guest-page min-h-screen bg-card font-os text-foreground dark:bg-background", className)}
+      style={areaToneVars("projects") as CSSProperties}
+    >
+      {children}
+    </div>
+  );
+}
 
 export type TimeCard = { primary: string; secondary: string };
 
@@ -12,7 +27,7 @@ export function HostAvatar({ name, photoUrl }: { name: string; photoUrl: string 
   return photoUrl ? (
     <img src={photoUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
   ) : (
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-coral-light font-heading text-[17px] font-bold text-navy-deep">
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-coral-light text-base font-bold text-navy-deep">
       {initials(name)}
     </div>
   );
@@ -20,7 +35,7 @@ export function HostAvatar({ name, photoUrl }: { name: string; photoUrl: string 
 
 function WhereIcon({ kind }: { kind: PublicLinkView["locationKind"] }) {
   const Icon = kind === "Meet" ? Video : kind === "Phone" ? Phone : MapPin;
-  return <Icon className="h-[18px] w-[18px] shrink-0 text-accent-teal-light" aria-hidden="true" />;
+  return <Icon className="size-icon-lg shrink-0 text-accent-teal-light" aria-hidden="true" />;
 }
 
 export function HostPanel({
@@ -49,23 +64,23 @@ export function HostPanel({
           <div className="flex items-center gap-3">
             <HostAvatar name={link.host.name} photoUrl={link.host.photoUrl} />
             <div className="flex flex-col gap-0.5">
-              <span className="font-os text-[15px] font-bold leading-5">{link.host.name}</span>
-              <span className="font-os text-[13px] leading-[18px] text-accent-teal-light">DALI Lab</span>
+              <span className="text-base font-bold leading-5">{link.host.name}</span>
+              <span className="text-sm leading-[18px] text-accent-teal-light">DALI Lab</span>
             </div>
           </div>
-          <h1 className="pt-2 font-heading text-[32px] font-bold leading-9 tracking-[-0.01em] md:text-[40px] md:leading-[44px]">
+          <h1 className="pt-2 text-3xl font-bold">
             {link.title}
           </h1>
           {link.description ? (
-            <p className="font-os text-sm leading-[22px] text-white/85">{link.description}</p>
+            <p className="text-base leading-[22px] text-white/85">{link.description}</p>
           ) : null}
         </div>
         {timeCard ? (
           <div className="flex items-center gap-3 rounded-xl bg-white/10 px-4 py-3.5">
-            <CalendarDays className="h-[18px] w-[18px] shrink-0 text-accent-yellow" aria-hidden="true" />
+            <CalendarDays className="size-icon-lg shrink-0 text-accent-yellow" aria-hidden="true" />
             <div className="flex flex-col">
-              <span className="font-os text-sm font-bold leading-[18px]">{timeCard.primary}</span>
-              <span className="font-os text-[13px] leading-[18px] text-white/70">{timeCard.secondary}</span>
+              <span className="text-sm font-bold leading-[18px]">{timeCard.primary}</span>
+              <span className="text-sm leading-[18px] text-white/70">{timeCard.secondary}</span>
             </div>
           </div>
         ) : null}
@@ -82,9 +97,9 @@ export function HostPanel({
                     disabled={!chips.onChange}
                     onClick={() => chips.onChange?.(minutes)}
                     className={cn(
-                      "rounded-full border-[1.5px] px-3.5 py-1.5 font-os text-[13px] leading-[18px] transition-colors",
+                      "flex h-8 items-center rounded-lg border px-3 text-sm transition-colors",
                       selected
-                        ? "border-accent-yellow bg-accent-yellow font-extrabold text-navy-deep"
+                        ? "border-white bg-[#ffffff] font-bold text-navy-deep"
                         : "border-white/35 font-bold text-white hover:border-white/70",
                     )}
                   >
@@ -93,7 +108,7 @@ export function HostPanel({
                 );
               })}
               {hideWhere ? null : (
-                <span className="ml-1 font-os text-xs text-white/70 md:hidden">
+                <span className="ml-1 text-xs text-white/70 md:hidden">
                   {link.locationKind === "Meet" ? "Google Meet" : link.locationKind === "Phone" ? "Phone call" : "In person"}
                 </span>
               )}
@@ -102,13 +117,13 @@ export function HostPanel({
           {hideWhere ? null : (
             <div className={cn("items-center gap-2.5", chips ? "hidden md:flex" : "flex")}>
               <WhereIcon kind={link.locationKind} />
-              <span className="font-os text-sm leading-5">{whereText(link)}</span>
+              <span className="text-sm leading-5">{whereText(link)}</span>
             </div>
           )}
         </div>
       </div>
       <div className="hidden flex-col gap-7 md:flex">
-        <span className="font-os text-[13px] leading-[18px] text-white/70">DALI Lab at Dartmouth</span>
+        <span className="text-sm leading-[18px] text-white/70">DALI Lab at Dartmouth</span>
         <ArtTiles tiles={art.panel} cols={PANEL_COLS} rows={PANEL_ROWS} />
       </div>
       <ArtTiles
@@ -137,24 +152,24 @@ export function GuestShell({
 }) {
   const art = linkArt(link.id, link.artSalt);
   return (
-    <div className="guest-page relative isolate min-h-screen bg-guest-bg font-os text-os-fg md:flex">
+    <GuestPage className="relative isolate md:flex">
       <HostPanel link={link} chips={chips} timeCard={timeCard} hideWhere={hideWhere} />
       <ArtTiles
         tiles={art.corner}
         cols={CORNER_SIZE}
         rows={CORNER_SIZE}
-        className="!absolute right-0 top-0 hidden md:block"
+        className="pointer-events-none !absolute right-0 top-0 z-[2] hidden md:block"
       />
-      <main className="relative z-[1] -mt-6 flex min-h-[60vh] flex-1 flex-col rounded-t-[28px] bg-guest-bg px-5 pb-28 pt-6 md:mt-0 md:min-h-screen md:rounded-none md:px-[88px] md:pb-10 md:pt-[72px]">
+      <main className="relative z-[1] -mt-6 flex min-h-[60vh] flex-1 flex-col rounded-t-[28px] bg-card px-5 pb-28 dark:bg-background pt-6 md:mt-0 md:min-h-screen md:rounded-none md:px-[88px] md:pb-10 md:pt-[72px]">
         {children}
       </main>
-    </div>
+    </GuestPage>
   );
 }
 
 export function GuestFooter({ left, right }: { left?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-os-well pt-4 font-os text-[13px] leading-[18px] text-os-grey md:max-w-[728px]">
+    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-sm leading-[18px] text-muted-foreground md:max-w-[728px]">
       <span>{left}</span>
       <span>{right}</span>
     </div>
@@ -164,8 +179,8 @@ export function GuestFooter({ left, right }: { left?: ReactNode; right?: ReactNo
 export function GuestHeading({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h2 className="font-heading text-[28px] font-bold leading-[34px] text-guest-ink">{title}</h2>
-      {sub ? <p className="font-os text-sm leading-5 text-os-grey">{sub}</p> : null}
+      <h2 className="text-2xl font-bold text-foreground">{title}</h2>
+      {sub ? <p className="text-sm text-muted-foreground">{sub}</p> : null}
     </div>
   );
 }

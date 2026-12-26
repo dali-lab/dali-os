@@ -1,3 +1,4 @@
+import { formatDay } from "~/lib/display";
 import { useDialog } from "~/components/ui/dialog";
 import { getZonedYMD, zonedWallTimeUtc } from "~/lib/timezone";
 import { formatHourMinute } from "~/calendar/lib/event-block";
@@ -23,12 +24,7 @@ export function wallHourIso({ year, month, day }: Ymd, hour: number, timezone: s
 }
 
 export function formatDropDate(iso: string, timezone: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    timeZone: timezone,
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+  return formatDay(iso, timezone);
 }
 
 /** The update-time-entry fields for an entry dragged to new grid hours. */
@@ -61,7 +57,7 @@ export function useRetimeTimeEntry(days: GridDay[], timezone: string) {
       const ok = await confirm({
         title: "Change entry time?",
         description: `Change this entry to ${formatDropDate(fields.startTime, timezone)}, ${formatHourMinute(startHour)} to ${formatHourMinute(endHour)}?`,
-        confirmLabel: "Change time",
+        confirmLabel: "Change",
       });
       if (ok) send(fields.intent, fields, { id: entry.id });
     } finally {

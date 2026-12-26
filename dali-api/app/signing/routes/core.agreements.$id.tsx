@@ -34,7 +34,10 @@ import { getCollabToken } from "~/lib/collab-token.server";
 import { signingDraftName } from "~/collab/roomName";
 import { readDocAsBlocks } from "~/collab/read";
 
-export const handle = coreHandle("agreements");
+export const handle = coreHandle(
+  "agreements",
+  (data) => (data as { document?: { name?: string } } | undefined)?.document?.name,
+);
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = (data as { document?: { name?: string } } | undefined)?.document?.name;
@@ -63,7 +66,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return redirect(`/documents/agreement/${params.id}`);
   }
 
-  const document = await prisma.signingDocument.findUniqueOrThrow({
+  const document = await prisma.signingDocument.findUnique({
     where: { id: params.id },
     include: {
       versions: {
@@ -84,6 +87,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     },
   });
+  if (!document) throw new Response("Not found", { status: 404 });
 
   const rosterFor = makeAudienceRosterCache();
   const rosters: Record<string, BindingRoster> = Object.fromEntries(
@@ -116,7 +120,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     select: { firstName: true, lastName: true },
   });
 
-  // Sample values for the author's "Preview as signer" + the "+ Variable" menu
+  // Sample values for the author's preview + the "+ Variable" menu
   // hints. {{term}}/{{upcomingTerm}} default to the current term but the author
   // picks the preview term client-side (an agreement is issued for a chosen
   // term — often an upcoming one — and {{term}} resolves to THAT term at sign

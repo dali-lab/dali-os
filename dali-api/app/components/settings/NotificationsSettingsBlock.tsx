@@ -1,6 +1,5 @@
+import { SaveBar } from "~/components/ui/SaveBar";
 import { useEffect, useMemo, useState } from "react";
-import { Z } from "~/components/ui/z";
-import { Button } from "~/components/ui/Button";
 import { Link, useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import {
@@ -12,12 +11,12 @@ import {
   type EventDef,
   type EventType,
 } from "~/lib/notification-events";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Segmented } from "~/components/ui/Segmented";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
 import { ChannelPreview, type Channel } from "~/components/settings/ChannelPreview";
 import {
   WEEKDAY_NAMES,
@@ -160,10 +159,8 @@ export function NotificationsSettingsBlock({
   const headers = isMember
     ? CHANNEL_HEADERS
     : CHANNEL_HEADERS.filter((h) => h.channel === "inApp" || h.channel === "email");
-  const { compactField, actionBtn } = useOsChrome();
   const toast = useToast();
   const saveFetcher = useFetcher<{ ok: boolean; error: string | null }>();
-  const hourFetcher = useFetcher<{ ok: boolean; error: string | null }>();
   const areas = useMemo(
     () => visibleAreas({ isAdmin, isCore, audience }),
     [isAdmin, isCore, audience],
@@ -191,23 +188,29 @@ export function NotificationsSettingsBlock({
   const [draft, setDraft] = useState<Choices>(saved);
   useEffect(() => setDraft(saved), [saved]);
   const [open, setOpen] = useState<string[]>(() => areas.slice(0, 2).map((a) => a.area));
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const defaultHour = digestSchedule.dailyHour;
+  const savedHour = digestHourEt ?? defaultHour;
+  const [hour, setHour] = useState(savedHour);
+  useEffect(() => setHour(savedHour), [savedHour]);
+  const hourChanged = hour !== savedHour;
+  const dirty = hourChanged || JSON.stringify(draft) !== JSON.stringify(saved);
+  const saving = saveFetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(
+    saveFetcher.data && !saveFetcher.data.ok ? (saveFetcher.data.error ?? "Your choices couldn't be saved. Try again.") : null,
+    saving,
+  );
+
+  const save = () => {
+    const form = choicesToFormData(draft);
+    if (hourChanged) form.set("hour", String(hour));
+    saveFetcher.submit(form, { method: "post", action });
+  };
 
   useEffect(() => {
     if (saveFetcher.state !== "idle" || !saveFetcher.data) return;
     if (saveFetcher.data.ok) toast.success("Notification preferences saved");
-    else toast.error(saveFetcher.data.error ?? "Couldn't save.");
   }, [saveFetcher.state, saveFetcher.data, toast]);
 
-  useEffect(() => {
-    if (hourFetcher.state !== "idle" || !hourFetcher.data) return;
-    if (hourFetcher.data.ok) toast.success("Digest time updated");
-    else toast.error(hourFetcher.data.error ?? "Couldn't save.");
-  }, [hourFetcher.state, hourFetcher.data, toast]);
-
-  const defaultHour = digestSchedule.dailyHour;
-  const pendingHour = hourFetcher.formData?.get("hour");
-  const hour = pendingHour != null ? Number(pendingHour) : (digestHourEt ?? defaultHour);
 
   function update(eventType: string, patch: Partial<Choice>) {
     setDraft((d) => {
@@ -233,7 +236,7 @@ export function NotificationsSettingsBlock({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex max-w-xl flex-col gap-1 text-sm text-os-grey">
+        <div className="flex max-w-xl flex-col gap-1 text-sm text-muted-foreground">
           <p>Choose where each notification reaches you. Locked ones are required.</p>
           {isMember && (
             <>
@@ -244,7 +247,7 @@ export function NotificationsSettingsBlock({
               {!slackConnected && (
                 <p className="text-os-muted">
                   Slack DMs need Slack connected.{" "}
-                  <Link to="/settings/connections" className="text-os-accent hover:text-os-accent-hover">
+                  <Link to="/settings/connections" className="text-os-accent-ink hover:text-os-accent-hover">
                     Connect it in Connections
                   </Link>
                   .
@@ -255,14 +258,11 @@ export function NotificationsSettingsBlock({
         </div>
         {isMember && (
           <div className="flex items-center gap-3">
-            <span className="text-sm text-os-grey">Digests arrive at</span>
+            <span className="text-sm text-muted-foreground">Digests arrive at</span>
             <Segmented
               ariaLabel="Digest time"
-              size="md"
               value={String(hour)}
-              onChange={(v) =>
-                hourFetcher.submit({ intent: "digest-hour", hour: v }, { method: "post", action })
-              }
+              onChange={(v) => setHour(Number(v))}
               options={digestHourOptions(defaultHour).map((h) => ({
                 value: String(h),
                 label: digestHourLabel(h),
@@ -291,7 +291,7 @@ export function NotificationsSettingsBlock({
             const expanded = open.includes(area);
             const groupId = `notif-${area.replace(/\W+/g, "-").toLowerCase()}`;
             return (
-              <section key={area} className="rounded-os-card bg-os-card" aria-labelledby={groupId}>
+              <section key={area} className="rounded-os-card bg-card border border-border" aria-labelledby={groupId}>
                 <button
                   type="button"
                   aria-expanded={expanded}
@@ -310,7 +310,7 @@ export function NotificationsSettingsBlock({
                   </span>
                   <ChevronDown
                     className={cn(
-                      "h-4 w-4 text-os-muted transition-transform duration-200 ease-out",
+                      "size-icon text-os-muted transition-transform duration-open",
                       expanded && "rotate-180",
                     )}
                     aria-hidden
@@ -325,7 +325,7 @@ export function NotificationsSettingsBlock({
                       return (
                         <li
                           key={eventType}
-                          className={cn(COLS, ROW_STACK, "border-t border-os-container/70 px-6 py-3.5")}
+                          className={cn(COLS, ROW_STACK, "border-t border-border px-6 py-3.5")}
                         >
                           <div className="min-w-0 max-md:basis-full">
                             <p className="text-sm text-foreground">{def.label}</p>
@@ -388,11 +388,8 @@ export function NotificationsSettingsBlock({
                               value={c.email}
                               onChange={(email) => update(eventType, { email })}
                               options={emailChoices(audience).map((v) => ({ value: v, label: EMAIL_LABEL[v] }))}
-                              buttonClassName={cn(
-                                compactField,
-                                "inline-flex w-full items-center justify-between gap-1 border border-os-container px-3 py-1.5 text-sm max-md:flex-1",
-                                c.email === "Off" && "text-os-muted",
-                              )}
+                              size="sm"
+                              buttonClassName={cn("w-full max-md:flex-1", c.email === "Off" && "text-os-muted")}
                             />
                           )}
                           </div>
@@ -407,32 +404,17 @@ export function NotificationsSettingsBlock({
         </div>
       </div>
 
-      {dirty && (
-        <div className={cn("pointer-events-none sticky bottom-6 flex justify-center", Z.sticky)}>
-          <div
-            role="status"
-            className="pointer-events-auto flex items-center gap-4 rounded-full border border-os-container bg-os-card py-2 pl-5 pr-2 shadow-[0_16px_40px_var(--color-os-shadow)]"
-          >
-            <span className="text-sm text-foreground">Unsaved changes</span>
-            <button type="button" className={actionBtn()} onClick={() => setDraft(saved)}>
-              Discard
-            </button>
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={saveFetcher.state !== "idle"}
-              onClick={() =>
-                saveFetcher.submit(choicesToFormData(draft), {
-                  method: "post",
-                  action,
-                })
-              }
-            >
-              {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
-            </Button>
-          </div>
-        </div>
-      )}
+      <SaveBar
+        dirty={dirty}
+        saving={saving}
+        error={saveError}
+        onDiscard={() => {
+          clearError();
+          setDraft(saved);
+          setHour(savedHour);
+        }}
+        onSave={save}
+      />
     </div>
   );
 }

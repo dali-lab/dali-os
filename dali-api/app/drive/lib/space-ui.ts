@@ -1,3 +1,5 @@
+import { formatTimeOnly } from "~/lib/display";
+import { formatInTimeZone, ymdFromDate } from "~/lib/timezone";
 import type { Audience } from "~/drive/lib/page-audience";
 
 export type SpaceKind = "mine" | "lab" | "core" | "project" | "course";
@@ -59,19 +61,19 @@ export function fixedSpaceHeader(kind: "mine" | "lab" | "core") {
   return FIXED_HEADERS[kind];
 }
 
-/** "Project space · started 26F · partner Hanover Parks": only the facts that exist. */
+/** "Project space, started 26F, partner Hanover Parks": only the facts that exist. */
 export function spaceSubtitle(facts: Pick<SpaceFacts, "kind" | "startTerm" | "partnerName">): string {
   if (facts.kind === "mine" || facts.kind === "lab" || facts.kind === "core") return FIXED_HEADERS[facts.kind].subtitle;
   const parts = [facts.kind === "project" ? "Project space" : "Course space"];
   if (facts.startTerm) parts.push(`started ${facts.startTerm}`);
   if (facts.partnerName) parts.push(`partner ${facts.partnerName}`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function membersChipLabel(kind: SpaceKind, count: number): string | null {
-  if (kind === "project") return `Project team · ${count}`;
-  if (kind === "course") return `Course members · ${count}`;
-  if (kind === "core") return `Core · ${count}`;
+  if (kind === "project") return `Project team, ${count}`;
+  if (kind === "course") return `Course members, ${count}`;
+  if (kind === "core") return `Core, ${count}`;
   return null;
 }
 
@@ -97,7 +99,7 @@ export function whoCanSeeLabel(
 ): WhoCanSee {
   if (audience?.kind === "people" && audience.limitedCount !== undefined) {
     const n = audience.limitedCount;
-    return { text: `Limited · ${n} ${n === 1 ? "person" : "people"}`, limited: true };
+    return { text: `Limited to ${n} ${n === 1 ? "person" : "people"}`, limited: true };
   }
   if (audience?.kind === "public") return { text: audience.label, limited: false };
   if (audience?.kind === "private") {
@@ -131,11 +133,11 @@ export function itemSecondLine(
   if (item.type === "folder") {
     const n = item.itemCount ?? 0;
     const kind = spaceRowName(item, space) ?? "Folder";
-    return `${kind} · ${n} ${n === 1 ? "item" : "items"}`;
+    return `${kind}, ${n} ${n === 1 ? "item" : "items"}`;
   }
   if (item.type === "file") {
     const size = formatSize(item.sizeBytes);
-    return size ? `File · ${size}` : "File";
+    return size ? `File, ${size}` : "File";
   }
   if (item.type === "form") return "Form";
   if (item.isNotebook) return "Notebook";
@@ -172,16 +174,17 @@ export type HomeActivity = "edited" | "opened" | "added";
 export type HomeSearchRow = HomeItem & { spaceKey: string; ownerId: string | null; ownerName: string | null; snippet: string };
 export type HomeData = { meetings: HomeMeeting[]; recents: HomeItem[]; starred: HomeItem[] };
 
-const SAME_DAY = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-
 /** "Today, 2:00 PM", "Tomorrow, 9:30 AM", "Wed, 2:00 PM". */
-export function meetingWhen(startsAt: string | Date, now = new Date()): { text: string; today: boolean } {
-  const start = new Date(startsAt);
-  const time = start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  const tomorrow = new Date(now.getTime() + 86_400_000);
-  if (SAME_DAY(start, now)) return { text: `Today, ${time}`, today: true };
-  if (SAME_DAY(start, tomorrow)) return { text: `Tomorrow, ${time}`, today: false };
-  return { text: `${start.toLocaleDateString("en-US", { weekday: "short" })}, ${time}`, today: false };
+export function meetingWhen(
+  startsAt: string | Date,
+  timeZone: string,
+  now = new Date(),
+): { text: string; today: boolean } {
+  const time = formatTimeOnly(startsAt, timeZone);
+  const day = ymdFromDate(new Date(startsAt), timeZone);
+  if (day === ymdFromDate(now, timeZone)) return { text: `Today, ${time}`, today: true };
+  if (day === ymdFromDate(new Date(now.getTime() + 86_400_000), timeZone)) return { text: `Tomorrow, ${time}`, today: false };
+  return { text: `${formatInTimeZone(startsAt, timeZone, { weekday: "short" })}, ${time}`, today: false };
 }
 
 export type HomeSearchFilters = { type: string; space: string; owner: string; modified: string };
@@ -222,11 +225,11 @@ export function pastRowLine(s: PastSpace): string {
       ? s.mine ? "you were on the team" : null
       : s.mine ? "you took this course" : null;
   const parts = [s.kind === "project" ? "Project" : "Course", ...(role ? [role] : []), `${s.items} ${s.items === 1 ? "item" : "items"}`];
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 export function pastMembersLabel(s: Pick<PastSpace, "kind" | "members">): string {
-  return `${s.kind === "project" ? "Project team" : "Course members"} · ${s.members}`;
+  return `${s.kind === "project" ? "Project team" : "Course members"}, ${s.members}`;
 }
 
 export function spaceHref(scope: string, folder: string | null, extra: Record<string, string> = {}): string {

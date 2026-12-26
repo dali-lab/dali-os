@@ -20,7 +20,7 @@ test('Present a deck and step through builds', async ({ page, stage, loginAs }) 
   await page.keyboard.type('Demo day', { delay: 70 });
   await page.waitForTimeout(600);
 
-  await stage.click(page.getByRole('radio', { name: 'Text' }));
+  await stage.click(page.getByRole('tab', { name: 'Text' }));
   await stage.click(page.getByRole('button', { name: 'Appears' }));
   await stage.click(page.getByRole('option', { name: 'Step 1' }));
   await page.waitForTimeout(600);

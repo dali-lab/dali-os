@@ -31,11 +31,7 @@ describe("partner documents loader", () => {
     expect(loadPartnerDocuments).not.toHaveBeenCalled();
   });
 
-  it("puts Home before Documents in the trail", () => {
-    const trail = handle.breadcrumbTrail();
-    expect(trail.map((c) => [c.label, "to" in c ? c.to : undefined])).toEqual([
-      ["Home", "/partner"],
-      ["Documents", undefined],
-    ]);
+  it("names only itself in the trail, as its own row in the portal nav", () => {
+    expect(handle.breadcrumbTrail).toEqual([{ label: "Documents" }]);
   });
 });

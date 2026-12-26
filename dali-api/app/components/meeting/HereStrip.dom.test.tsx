@@ -43,7 +43,7 @@ describe("HereStrip", () => {
     expect(container.textContent).toContain("Who’s here");
     expect(container.textContent).toContain("1/2");
     // Initials from the avatar placeholder prefix the visible first name.
-    expect(chips().map((c) => c.textContent)).toEqual(["ALAda", "BDBo"]);
+    expect(chips().map((c) => c.textContent)).toEqual(["AAda", "BBo"]);
     expect(chips().map((c) => c.getAttribute("aria-checked"))).toEqual(["true", "false"]);
   });
 

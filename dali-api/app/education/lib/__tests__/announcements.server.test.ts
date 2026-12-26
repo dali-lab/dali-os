@@ -150,8 +150,8 @@ describe("postAnnouncement", () => {
       createdByUserId: "U-Instructor",
       message: { vars: { itemTitle: "Design Basics" }, body: "Class moved to 3pm" },
       recipients: [
-        { userId: "U-Ada", link: "/education/off-1/hub" },
-        { userId: "U-Grace", link: "/portal/education/off-1/hub" },
+        { userId: "U-Ada", link: "/education/off-1" },
+        { userId: "U-Grace", link: "/portal/education/off-1" },
       ],
     });
     expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {

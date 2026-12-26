@@ -107,9 +107,9 @@ describe("ModuleListView", () => {
     expect(container.querySelectorAll("ol > li")[1].querySelector("a")).not.toBeNull();
   });
 
-  it("marks a finished quiz Completed", () => {
+  it("marks a finished quiz Done", () => {
     mount(["m1#quiz"]);
-    expect(container.querySelector('section[aria-label="Assignments"]')!.textContent).toContain("Completed");
+    expect(container.querySelector('section[aria-label="Assignments"]')!.textContent).toContain("Done");
   });
 
   it("collapses a module from its header", () => {

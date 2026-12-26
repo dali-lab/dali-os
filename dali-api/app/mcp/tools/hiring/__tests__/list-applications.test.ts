@@ -90,7 +90,7 @@ function makeApp(opts: { daId: string; appId: string; first: string; last: strin
   };
 }
 
-type Row = { applicationId: string; applicantName: string | null; domain: string | null };
+type Row = { submittedAt?: string | null; applicationId: string; applicantName: string | null; domain: string | null };
 
 function setupBlindCycle(opts: {
   listed: ReturnType<typeof makeApp>[];
@@ -410,6 +410,17 @@ describe("list_applications paging", () => {
     expect(first.applications.map((r) => r.applicantName)).toEqual(["Applicant 1"]);
     const second = await run({ limit: 1, cursor: first.page.nextCursor! });
     expect(second.applications.map((r) => r.applicantName)).toEqual(["Applicant 2"]);
+  });
+
+  it("gives no submitted date for a reopened application until it is sent again", async () => {
+    const reopened = makeApp({ daId: "da1", appId: "app1", first: "Ada", last: "Test" });
+    reopened.application.statusUpdates = ["Submitted", "Withdrawn", "Draft"].map((newStatus, i) => ({
+      newStatus,
+      createdAt: new Date(Date.UTC(2026, 8, i + 1)),
+    })).reverse();
+    mockPrisma.domainApplication.findMany.mockResolvedValue([reopened]);
+    const out = await run({});
+    expect(out.applications[0].submittedAt).toBeNull();
   });
 
   it("counts only the reviewer's scoped and status-filtered rows in total", async () => {

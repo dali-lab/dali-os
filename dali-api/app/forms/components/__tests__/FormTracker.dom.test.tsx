@@ -18,6 +18,8 @@ vi.mock("~/components/ui/Avatar", () => ({ Avatar: ({ name }: { name: string }) 
 
 import { FormTracker } from "~/forms/components/FormTracker";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 let root: Root;
 let container: HTMLDivElement;
 
@@ -71,7 +73,7 @@ describe("FormTracker line", () => {
     const el = await mount({ expected: 71, responded: 58 });
     expect(el.textContent).toContain("58 of 71 expected people responded");
     expect(el.textContent).toContain("13 not responded");
-    expect(el.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("58");
+    expect(Number(el.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow"))).toBeCloseTo((58 / 71) * 100);
   });
 
   it("shows a full bar and no link once everyone has responded", async () => {

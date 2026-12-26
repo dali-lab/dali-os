@@ -1,8 +1,14 @@
+import { formatDateShort } from "~/lib/display";
+import { SaveStatus } from "~/components/ui/SaveStatus";
+import { PageBarPortal } from "~/components/shell/page-bar-slot";
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Smile, Meh, Frown } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { Tooltip, InfoTip } from "~/components/ui/floating";
+import { InfoTip } from "~/components/ui/floating";
+import { ToggleChip } from "~/components/ui/ToggleChip";
+import { ModalHeader } from "~/components/Modal";
 import { DocEditor } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
 import { useOsChrome } from "~/components/os-chrome";
@@ -31,13 +37,7 @@ function fullName(u: { firstName: string; lastName: string }) {
 }
 
 function fmt(d: string) {
-  return new Date(d).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    // weekOf is a Monday at UTC midnight; local time would show Sunday in the US.
-    timeZone: "UTC",
-  });
+  return formatDateShort(d, "UTC");
 }
 
 const EDITOR_CLASS = "min-h-[24rem]";
@@ -59,11 +59,14 @@ const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
 export function MentorNoteView({
   data,
   variant = "page",
-  titleId,
+  titleId = "mentor-note-title",
+  onClose = () => {},
 }: {
   data: MentorNoteData;
   variant?: "page" | "overlay";
   titleId?: string;
+  /** Closes the dialog the overlay shows in. */
+  onClose?: () => void;
 }) {
   const { pageTitle, bodyText, panel } = useOsChrome();
   const overlay = variant === "overlay";
@@ -78,6 +81,10 @@ export function MentorNoteView({
   async function pickVibe(next: Vibe) {
     if (!data.canEdit || vibe === next) return;
     setVibe(next);
+    await saveVibe(next);
+  }
+
+  async function saveVibe(next: Vibe) {
     setStatus("saving");
     try {
       const res = await fetch(`/api/mentorship/notes/${data.id}`, {
@@ -98,6 +105,8 @@ export function MentorNoteView({
   const editorClass = overlay ? OVERLAY_EDITOR_CLASS : EDITOR_CLASS;
   const rowPad = overlay ? "" : "px-3 sm:px-[54px]";
 
+  const retry = () => vibe && void saveVibe(vibe);
+
   const body = (
     <>
       <div className={cn("flex items-center gap-2 flex-wrap", rowPad)}>
@@ -113,56 +122,30 @@ export function MentorNoteView({
           {VIBES.map((v) => {
             const Icon = VIBE_ICON[v];
             const active = vibe === v;
-            const vibeButton = (
-              <button
+            return (
+              <ToggleChip
                 key={v}
-                type="button"
-                onClick={() => pickVibe(v)}
-                disabled={!data.canEdit}
-                aria-pressed={active}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full border transition",
-                  "px-3.5 py-1.5 text-sm font-medium",
-                  active
-                    ? VIBE_META[v].pill
-                    : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
-                  data.canEdit ? "" : "cursor-default opacity-70",
-                )}
+                on={active}
+                tone={VIBE_META[v].tone}
+                onToggle={() => void pickVibe(v)}
+                disabledReason={!data.canEdit && "Only the mentor or Core can set the rating."}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden />
+                <Icon className="size-icon-sm" aria-hidden />
                 {VIBE_META[v].label}
-              </button>
+              </ToggleChip>
             );
-            if (!data.canEdit) {
-              return (
-                <Tooltip
-                  key={v}
-                  content="Read only — only the mentor or Core can set the vibe."
-                  variant="rich"
-                >
-                  {/* Disabled buttons don't fire hover events; span captures them. */}
-                  <span>{vibeButton}</span>
-                </Tooltip>
-              );
-            }
-            return vibeButton;
           })}
         </div>
-        <span className={cn(bodyText, "ml-auto")}>
-          {!data.canEdit
-            ? "Read only"
-            : status === "saving"
-            ? "Saving…"
-            : status === "saved"
-            ? "Saved"
-            : status === "error"
-            ? "Save failed, try again"
-            : null}
-        </span>
+        {!data.canEdit && <span className={cn(bodyText, "ml-auto")}>Read only</span>}
+        {data.canEdit && !overlay && (
+          <PageBarPortal slot="status">
+            <SaveStatus state={status} onRetry={retry} />
+          </PageBarPortal>
+        )}
       </div>
 
       {/* Subtle rule between the structured vibe check and the free-text notes. */}
-      <hr className={cn("border-0 border-t border-border/60", overlay ? "" : "mx-3 sm:mx-[54px]")} />
+      <hr className={cn("border-0 border-t border-border", overlay ? "" : "mx-3 sm:mx-[54px]")} />
 
       {data.canEdit && data.collabToken ? (
         <DocEditor
@@ -190,27 +173,24 @@ export function MentorNoteView({
     <div className="flex flex-col gap-4 w-full min-w-0">
       <header className="flex flex-col gap-1">
         {overlay ? (
-          // Overlay header: the mentee is the title — photo left, name right,
-          // centred on each other. The pr-10 keeps the name clear of the close button.
-          <div className="flex items-center gap-3 pr-10">
-            <Avatar
-              photoUrl={data.mentee.photoUrl ?? null}
-              name={fullName(data.mentee)}
-              size="md"
-            />
-            <h1
-              id={titleId}
-              className="font-heading text-xl font-medium text-foreground min-w-0 truncate"
-            >
-              {fullName(data.mentee)}
-            </h1>
-          </div>
+          <ModalHeader
+            titleId={titleId}
+            title={
+              <span className="flex items-center gap-3">
+                <Avatar photoUrl={data.mentee.photoUrl ?? null} name={fullName(data.mentee)} size="md" />
+                <span className="truncate">{fullName(data.mentee)}</span>
+              </span>
+            }
+            onClose={onClose}
+            closeLabel="Close notes"
+            actions={data.canEdit && <SaveStatus state={status} onRetry={retry} />}
+          />
         ) : (
-          <h1 id={titleId} className={pageTitle}>
+          <PageTitle id={titleId}>
             Notes on {fullName(data.mentee)}
-          </h1>
+          </PageTitle>
         )}
-        <p className="text-base text-os-grey">
+        <p className="text-base text-muted-foreground">
           {data.weekNumber != null && `Week ${data.weekNumber} · `}
           {fmt(data.weekOfIso)}
           {" · "}
@@ -220,7 +200,7 @@ export function MentorNoteView({
         </p>
         <p className={cn(bodyText, "inline-flex items-center gap-1")}>
           Author: {fullName(data.mentor)}
-          <InfoTip content="Mentor notes are visible to all lab mentors and Core members — not to the mentee. Only the author or Core can edit a note." />
+          <InfoTip content="Mentor notes are visible to all lab mentors and Core members, not to the mentee. Only the author or Core can edit a note." />
         </p>
       </header>
 

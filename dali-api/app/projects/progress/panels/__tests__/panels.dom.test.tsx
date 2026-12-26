@@ -49,6 +49,10 @@ const fieldButton = (label: string) =>
 
 const startsField = () => q("[data-panel-body=task] [aria-label^='Starts:']");
 
+const taskMenu = () => q("[data-side-panel=task] [aria-label='More actions']");
+const menuItem = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((o) => o.textContent?.trim() === label);
+
 const writes = () => calls.filter((c) => c.method !== "GET" && !c.url.endsWith("/view"));
 
 describe("TaskPanel autosave", () => {
@@ -123,12 +127,12 @@ describe("TaskPanel autosave", () => {
     await render({ url: "/?side=task:t1" });
     await click(byLabel("Status"));
     expect(menuDots()).toEqual({
-      Backlog: "backlog",
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      Backlog: "unset",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 
@@ -155,7 +159,7 @@ describe("TaskPanel autosave", () => {
 
   it("sets story and epic together from the Part of picker", async () => {
     await render({ url: "/?side=task:t2", tasks: [task({ id: "t2", title: "Loose" }), ...defaultTasks.slice(0, 1)] });
-    expect(byLabel("Part of")!.textContent).toBe("None");
+    expect(byLabel("Part of")!.textContent).toBe("Add to an epic");
     await pick(byLabel("Part of"), "Login story");
     expect(writes()).toEqual([{ url: "/api/tasks/t2", method: "PATCH", body: { storyId: "s1", epicId: "e1" } }]);
   });
@@ -185,9 +189,9 @@ describe("TaskPanel autosave", () => {
     expect(new URLSearchParams(router.state.location.search).get("side")).toBe("story:s1");
   });
 
-  it("shows the story with its epic under Part of", async () => {
+  it("shows the story under Part of", async () => {
     await render({ url: "/?side=task:t1" });
-    expect(byLabel("Part of")!.textContent).toBe("Login storyin Accounts");
+    expect(byLabel("Part of")!.textContent).toBe("Login story");
   });
 
   it("tags the parent under Part of when its epic is archived", async () => {
@@ -197,7 +201,7 @@ describe("TaskPanel autosave", () => {
       stories: [{ id: "s1", title: "Login story", epicId: "e1", archived: true }],
     } as unknown as typeof defaultOptions;
     await render({ url: "/?side=task:t1", options: archived });
-    expect(byLabel("Part of")!.textContent).toBe("Login storyin AccountsArchived");
+    expect(byLabel("Part of")!.textContent).toBe("Login storyArchived");
   });
 
   it("tags an epic-only task's archived epic under Part of", async () => {
@@ -225,14 +229,14 @@ describe("TaskPanel autosave", () => {
     expect(byLabel("Domain")).not.toBeNull();
   });
 
-  it("always shows Blocked by, with no text when nothing blocks the task", async () => {
-    await render({ url: "/?side=task:t1" });
-    expect(byLabel("Blocked by")).not.toBeNull();
+  it("always shows Blocked by, asking for one when nothing blocks the task", async () => {
+    await render({ url: "/?side=task:t1", tasks: [...defaultTasks, task({ id: "t3", title: "Another" })] });
+    expect(byLabel("Blocked by")!.textContent).toBe("Add blocker");
     expect(fieldButton("Blocked by")).toBeUndefined();
     expect(q("[data-side-panel=task]")!.textContent).not.toContain("Not blocked");
   });
 
-  it("colors blocker links by the blocker's own status", async () => {
+  it("marks each blocker with its own status and names what waits on the task", async () => {
     await render({
       url: "/?side=task:t4",
       tasks: [
@@ -243,13 +247,14 @@ describe("TaskPanel autosave", () => {
         task({ id: "t5", title: "Party", status: "Backlog", dependsOn: ["t4"] }),
       ],
     });
-    const links = [...document.querySelectorAll("[data-panel-body=task] li")].filter((li) => dotOf(li));
-    expect(Object.fromEntries(links.map((li) => [li.textContent, dotOf(li)]))).toEqual({
-      Copy: "todo",
-      Review: "review",
+    const blockers = [...document.querySelectorAll("[data-blocker]")];
+    expect(Object.fromEntries(blockers.map((b) => [b.textContent, dotOf(b)]))).toEqual({
+      Copy: "queued",
+      Review: "waiting",
       Setup: "done",
-      Party: "backlog",
     });
+    expect(blockers.filter((b) => b.querySelector(".text-muted-foreground")).map((b) => b.textContent)).toEqual(["Setup"]);
+    expect(q("[data-panel-body=task]")!.textContent).toContain("BlocksParty");
   });
 
   it("shows fields that are already set without their add button", async () => {
@@ -302,7 +307,26 @@ describe("TaskPanel autosave", () => {
     expect(q("[data-panel-body=task] [role=group][aria-label='Add a field']")).toBeNull();
     expect(byLabel("Add checklist item")).toBeNull();
     expect(byLabel("Write a comment")).toBeNull();
-    expect([...document.querySelectorAll("button")].some((b) => b.textContent === "Delete task")).toBe(false);
+    await click(taskMenu());
+    expect(menuItem("Delete task")).toBeUndefined();
+    expect(byLabel("Assignees")!.textContent).toBe("—");
+  });
+
+  it("deletes the task from its menu, once asked", async () => {
+    const { router } = await render({ url: "/?side=task:t1" });
+    expect([...document.querySelectorAll("[data-panel-body=task] button")].some((b) => b.textContent === "Delete task")).toBe(false);
+    await click(taskMenu());
+    await click(menuItem("Delete task")!);
+    expect(writes()).toEqual([]);
+    await click([...document.querySelectorAll<HTMLElement>("[role=alertdialog] button, [role=dialog] button")].find((b) => b.textContent === "Delete")!);
+    await flush();
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "DELETE", body: undefined }]);
+    expect(new URLSearchParams(router.state.location.search).get("side")).toBeNull();
+  });
+
+  it("says who made the task in the line above its comments", async () => {
+    await render({ url: "/?side=task:t1" });
+    expect(q("[data-panel-body=task]")!.textContent).toMatch(/Created by Ada Lovelace .+\. No comments yet\./);
   });
 
   it("hides parent and domain on the Core board", async () => {
@@ -319,6 +343,29 @@ describe("TaskPanel autosave", () => {
     await flush();
     expect(router.state.location.pathname).toBe("/projects/p9");
     expect(router.state.location.search).toBe("?tab=progress&side=task:zz");
+  });
+
+  it("reloads this board when it has not listed the task yet", async () => {
+    calls = mockFetch({ "GET /api/tasks/fresh": { projectId: "p1", projectKind: "Standard" } });
+    let loads = 0;
+    await render({
+      url: "/?side=task:fresh",
+      tasks: () => (++loads === 1 ? defaultTasks : [...defaultTasks, task({ id: "fresh", title: "Just added" })]),
+    });
+    await flush();
+    await flush();
+    expect(byLabel<HTMLTextAreaElement>("Title")!.value).toBe("Just added");
+    expect(loads).toBe(2);
+  });
+
+  it("stops after one reload when this board never lists the task", async () => {
+    calls = mockFetch({ "GET /api/tasks/fresh": { projectId: "p1", projectKind: "Standard" } });
+    let loads = 0;
+    await render({ url: "/?side=task:fresh", tasks: () => (loads++, defaultTasks) });
+    await flush();
+    await flush();
+    expect(q("[data-side-panel=task]")!.textContent).toContain("This task is not on this board.");
+    expect(loads).toBe(2);
   });
 
   it("says so when the task cannot be reached", async () => {
@@ -419,7 +466,7 @@ describe("StoryPanel", () => {
   it("shows the kicker, computed status, sprint range, progress and the description prompt", async () => {
     await render({ url: "/?side=story:s1" });
     const panel = q("[data-panel-body=story]")!;
-    expect(panel.textContent).toContain("User story");
+    expect(panel.textContent!.startsWith("Story")).toBe(true);
     expect(panel.textContent).not.toContain("From its tasks.");
     expect(panel.textContent).not.toContain("A PM can set it by hand");
     expect(panel.textContent).toContain("Sprint 6 to 7");
@@ -440,7 +487,7 @@ describe("StoryPanel", () => {
   });
 
   it.each([
-    ["story:s1", "Status: In progress", "progress"],
+    ["story:s1", "Status: In progress", "active"],
     ["epic:e1", "Status: Done", "done"],
   ])("shows status colors on the %s status button and menu, with none for From its tasks", async (side, label, dot) => {
     await render({ url: `/?side=${side}` });
@@ -449,12 +496,12 @@ describe("StoryPanel", () => {
     await click(trigger);
     expect(menuDots()).toEqual({
       "From its tasks": null,
-      Backlog: "backlog",
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      Backlog: "unset",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 
@@ -470,7 +517,7 @@ describe("StoryPanel", () => {
   it("colors the status of each task in a story", async () => {
     await render({ url: "/?side=story:s1" });
     const rows = [...document.querySelectorAll("li")].filter((li) => /thing|Second task/.test(li.textContent ?? ""));
-    expect(rows.map(dotOf)).toEqual(["todo", "done"]);
+    expect(rows.map(dotOf)).toEqual(["queued", "done"]);
   });
 
   it("colors the status of each loose task in an epic", async () => {
@@ -479,7 +526,7 @@ describe("StoryPanel", () => {
       tasks: [...defaultTasks, task({ id: "t9", title: "Loose task", epicId: "e1", status: "InReview" })],
     });
     const row = (title: string) => [...document.querySelectorAll("li")].find((li) => li.textContent?.includes(title))!;
-    expect(dotOf(row("Loose task"))).toBe("review");
+    expect(dotOf(row("Loose task"))).toBe("waiting");
   });
 
   it("has no priority picker", async () => {
@@ -576,8 +623,7 @@ describe("epic and story dependencies", () => {
     const { router } = await render({ url: "/?side=story:s1", options });
     const panel = q("[data-panel-body=story]")!;
     expect(panel.textContent).toContain("Blocks");
-    const link = [...panel.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.includes("Reset password"));
-    await click(link!);
+    await click(byLabel("Open Reset password"));
     expect(new URLSearchParams(router.state.location.search).get("side")).toBe("story:s2");
   });
 });

@@ -3,7 +3,7 @@ import { CircleDot, Eye, ListChecks, Maximize2, PenLine, Plus, Trash2 } from "lu
 import type { JourneyModule, Quiz } from "~/journeys/lib/types";
 import { createQuiz } from "~/journeys/lib/journey-edit";
 import { moduleTitle } from "~/journeys/lib/journey";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { FullscreenEditor } from "./FullscreenEditor";
 import { QuizEditorWorkspace } from "./quiz/QuizEditorWorkspace";
@@ -27,9 +27,9 @@ export function QuizTab({
   if (!quiz) {
     return (
       <div className="py-8 text-center">
-        <ListChecks className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
-        <h4 className="mt-3 font-medium">No quiz in this module</h4>
-        <p className="mx-auto mt-1 max-w-xs text-sm text-os-grey">
+        <ListChecks className="mx-auto size-icon-xl text-os-muted" aria-hidden />
+        <h3 className="mt-3 font-medium">No quiz in this module</h3>
+        <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
           Add a short quiz. Learners need to pass it to finish the module.
         </p>
         <button
@@ -40,7 +40,7 @@ export function QuizTab({
           }}
           className={buttonClasses("primary", "md", "mt-5")}
         >
-          <Plus className="h-4 w-4" aria-hidden />
+          <Plus className="size-icon" aria-hidden />
           Add quiz
         </button>
       </div>
@@ -62,22 +62,23 @@ export function QuizTab({
   };
 
   const tryButton = (size: "sm" | "md", extra?: string) => (
-    <button
-      type="button"
+    <Button
       onClick={() => setPreviewing(true)}
-      disabled={quiz.questions.length === 0}
-      className={buttonClasses(size === "sm" ? "primary" : "secondary", size, extra)}
+      disabledReason={quiz.questions.length === 0 && "Add a question first."}
+      variant={size === "sm" ? "primary" : "secondary"}
+      size={size}
+      className={extra}
     >
-      <Eye className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} aria-hidden />
+      <Eye className={size === "sm" ? "size-icon-sm" : "size-icon"} aria-hidden />
       Try as a learner
-    </button>
+    </Button>
   );
 
   return (
     <div className="space-y-5">
       <div>
-        <h4 className="font-semibold">{quiz.title || "Untitled quiz"}</h4>
-        {quiz.intro && <p className="mt-1 line-clamp-3 text-sm leading-6 text-os-grey">{quiz.intro}</p>}
+        <h3 className="font-semibold">{quiz.title || "Untitled quiz"}</h3>
+        {quiz.intro && <p className="mt-1 line-clamp-3 text-sm leading-6 text-muted-foreground">{quiz.intro}</p>}
         <p className="mt-2 text-xs text-os-muted">
           {mcCount} multiple choice · {saCount} short answer · pass with {quiz.passingScore}%
         </p>
@@ -85,7 +86,7 @@ export function QuizTab({
 
       <div className="grid gap-2">
         <button type="button" onClick={() => setEditing(true)} className={buttonClasses("primary", "md", "w-full")}>
-          <Maximize2 className="h-4 w-4" aria-hidden />
+          <Maximize2 className="size-icon" aria-hidden />
           Open quiz editor
         </button>
         {tryButton("md", "w-full")}
@@ -93,7 +94,7 @@ export function QuizTab({
 
       {quiz.questions.length > 0 && (
         <section>
-          <h4 className="text-xs font-medium text-os-grey">Questions</h4>
+          <h4 className="text-xs font-medium text-muted-foreground">Questions</h4>
           <ol className="mt-2 space-y-2">
             {quiz.questions.slice(0, PREVIEW_COUNT).map((q, i) => {
               const Icon = q.type === "multiple-choice" ? CircleDot : PenLine;
@@ -104,7 +105,7 @@ export function QuizTab({
                     {q.prompt.trim() || "Untitled question"}
                   </span>
                   <Icon
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-os-muted"
+                    className="mt-0.5 size-icon-sm shrink-0 text-os-muted"
                     aria-label={q.type === "multiple-choice" ? "Multiple choice" : "Short answer"}
                   />
                 </li>
@@ -117,9 +118,9 @@ export function QuizTab({
         </section>
       )}
 
-      <section className="border-t border-os-container pt-5">
-        <button type="button" onClick={() => void removeQuiz()} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
-          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+      <section className="border-t border-border pt-5">
+        <button type="button" onClick={() => void removeQuiz()} className={buttonClasses("ghost", "md")}>
+          <Trash2 className="size-icon-sm" aria-hidden />
           Remove quiz
         </button>
       </section>

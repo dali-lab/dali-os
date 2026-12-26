@@ -4,6 +4,7 @@ import { Popover } from "~/components/ui/floating";
 import { MonthGrid, dateKey, shiftDay } from "~/components/ui/MonthGrid";
 import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
+import { PANEL_FIELD, PanelFieldValue } from "~/components/PanelField";
 import { cn } from "~/lib/cn";
 import { labWeekOf, utcDayMs } from "~/lib/lab-weeks.shared";
 import { useProgress } from "./context";
@@ -20,6 +21,7 @@ import {
 } from "./deadline";
 import { flattenSprints, formatDay, nextSprintAfter } from "./sprints";
 import type { ProgressBoardData } from "./types";
+import { IconButton } from "~/components/ui/IconButton";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -80,6 +82,7 @@ export function DeadlinePicker({
   buttonClassName,
   triggerLabel,
   chip = false,
+  inPanel = false,
 }: {
   value: string | null;
   onChange: (next: DeadlineValue) => void;
@@ -89,6 +92,8 @@ export function DeadlinePicker({
   buttonClassName?: string;
   triggerLabel?: string;
   chip?: boolean;
+  /** A value in a side panel. */
+  inPanel?: boolean;
 }) {
   const overdue = value !== null && utcDayMs(new Date(value).getTime()) < utcDayMs(context.todayMs);
   return (
@@ -100,15 +105,21 @@ export function DeadlinePicker({
           disabled={disabled}
           aria-label={triggerLabel ?? `${ariaLabel}: ${formatDueLabel(value)}`}
           className={cn(
-            chip
+            inPanel ? PANEL_FIELD : chip
               ? PROPERTY_CHIP
-              : "inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
-            overdue ? "text-destructive" : chip ? "" : "text-foreground",
+              : "inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-os-field px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
+            overdue ? "text-destructive" : chip || inPanel ? "" : "text-foreground",
             buttonClassName,
           )}
         >
-          {!chip && <Calendar className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
-          {triggerLabel ?? formatDueLabel(value)}
+          {inPanel ? (
+            disabled ? formatDueLabel(value) : <PanelFieldValue add="Set deadline">{value && formatDueLabel(value)}</PanelFieldValue>
+          ) : (
+            <>
+              {!chip && <Calendar className="size-icon-sm text-muted-foreground" aria-hidden />}
+              {triggerLabel ?? formatDueLabel(value)}
+            </>
+          )}
         </button>
       }
     >
@@ -183,10 +194,9 @@ export function DeadlineMenu({
             aria-label="Type a date"
             aria-invalid={typedError}
             placeholder="Next Friday, Nov 14, 11/14"
-            className="h-8"
           />
           {typedError && <p className="text-xs text-destructive">That date was not recognized.</p>}
-          <Button variant="ghost" size="sm" onClick={() => setGrid(true)}>
+          <Button variant="ghost" onClick={() => setGrid(true)}>
             Other date…
           </Button>
         </>
@@ -239,25 +249,11 @@ export function DeadlineMonth({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <button
-          type="button"
-          aria-label="Previous month"
-          onClick={() => step(-1)}
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
+        <IconButton label="Previous month" icon={ChevronLeft} onClick={() => step(-1)} />
         <span className="text-sm font-medium text-foreground">
           {MONTHS[month]} {year}
         </span>
-        <button
-          type="button"
-          aria-label="Next month"
-          onClick={() => step(1)}
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
+        <IconButton label="Next month" icon={ChevronRight} onClick={() => step(1)} />
       </div>
       <MonthGrid
         year={year}
@@ -286,7 +282,7 @@ export function DeadlineMonth({
           setFocusKey(dateKey(next.y, next.m, next.d));
         }}
       />
-      <Button variant="ghost" size="sm" onClick={onBack}>
+      <Button variant="ghost" onClick={onBack}>
         Back to suggestions
       </Button>
     </div>

@@ -1,113 +1,107 @@
-import { useMemo, useState } from "react";
-import { useOsChrome } from "~/components/os-chrome";
-import { useSearchParams } from "react-router";
-import { CalendarCheck, ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { Pill } from "~/components/ui/Pill";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSubmit } from "react-router";
+import { CalendarCheck, CalendarDays, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { useDialog } from "~/components/ui/dialog";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { Menu } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
+import { Pill } from "~/components/ui/Pill";
 import { Segmented } from "~/components/ui/Segmented";
+import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { cn } from "~/lib/cn";
+import { quoted } from "~/lib/confirm-copy";
+import { APPLICATION_TZ } from "~/lib/timezone";
+import { nextUp, sessionName, sessionWhen } from "~/education/components/course/parts";
+import type { ManageOfferingData } from "~/education/lib/manage-offering.server";
 import { isMultiSession } from "~/education/lib/offering-type";
-import { toDatetimeLocal } from "~/education/components/OfferingFields";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { formatSessionWhen } from "~/lib/display";
-import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
-import { SessionEmsTag } from "./SessionEmsTag";
-import { RoomCancellationReminders } from "./RoomCancellationReminders";
+import { AttendanceView } from "./AttendanceView";
 import { RoomBookingsDialog, roomBookingCounts } from "./RoomBookingsDialog";
+import { RoomCancellationReminders } from "./RoomCancellationReminders";
+import { SessionDialog, type SessionDialogState } from "./SessionDialog";
+import { localTimes, nextSessionDefaults } from "./session-times";
+import { SessionEmsTag } from "./SessionEmsTag";
 import { SessionMaterials } from "./SessionMaterials";
 import { SessionModules } from "./SessionModules";
-import { SessionCalendar, type CalendarSession } from "./SessionCalendar";
-import { SessionDialog, type SessionDialogState } from "./SessionDialog";
-import {
-  addDays,
-  formatMonthLabel,
-  formatWeekLabel,
-  initialFocusDay,
-  monthOf,
-  nextSessionDefaults,
-  shiftMonth,
-  splitLocal,
-  ymd,
-  type CalendarView,
-} from "./session-calendar";
 
-type Session = ManageOfferingLoaderData["offering"]["sessions"][number];
+type Session = ManageOfferingData["offering"]["sessions"][number];
 
-const sessionLabel = (s: Session) => (s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`);
+const DELETE_SESSION = "Its assignments are deleted and its calendar invite is cancelled. Materials stay with the course.";
 
-export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
-  const chrome = useOsChrome();
-  const { offering, materials, offeringFiles, assignments, attendanceMatrix, journey, journeyActivity, repeatTerms, emsBookings, emsReminders, isCore } = data;
-  const tz = useUserTimeZone();
-  const [, setSearchParams] = useSearchParams();
-  const today = toDatetimeLocal(new Date()).slice(0, 10);
-  const [roomsOpen, setRoomsOpen] = useState(false);
-  const roomSessions = offering.sessions.map((s) => ({
-    id: s.id,
-    label: sessionLabel(s),
-    datetime: s.datetime,
-    endsAt: s.endsAt,
-    location: s.location,
-  }));
-  const { pending: pendingRooms } = roomBookingCounts(roomSessions, emsBookings);
-
-  const calendarSessions = useMemo<CalendarSession[]>(
-    () =>
-      offering.sessions.map((s) => {
-        const start = splitLocal(toDatetimeLocal(s.datetime));
-        const end = s.endsAt ? splitLocal(toDatetimeLocal(s.endsAt)) : null;
-        return {
-          id: s.id,
-          day: start.day,
-          start: start.time,
-          end: end && end.day === start.day ? end.time : null,
-          label: sessionLabel(s),
-          location: s.location,
-        };
-      }),
-    [offering.sessions],
+export function SessionsTab({ data }: { data: ManageOfferingData }) {
+  const [params, setParams] = useQueuedSearchParams();
+  const view = params.get("view") === "attendance" ? "attendance" : "schedule";
+  const show = (next: "schedule" | "attendance", session?: string) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (next === "attendance") p.set("view", "attendance");
+        else p.delete("view");
+        if (session) p.set("session", session);
+        p.delete("open");
+        return p;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  const toggle = (
+    <Segmented
+      ariaLabel="Sessions view"
+      value={view}
+      onChange={(v) => show(v)}
+      options={[
+        { value: "schedule", label: "Schedule" },
+        { value: "attendance", label: "Attendance" },
+      ]}
+    />
   );
+  return view === "attendance" ? (
+    <AttendanceView data={data} toggle={toggle} onSession={(id) => show("attendance", id)} />
+  ) : (
+    <Schedule data={data} toggle={toggle} openId={params.get("open")} onAttendance={(id) => show("attendance", id)} />
+  );
+}
 
-  const [view, setView] = useState<CalendarView>("month");
-  const [focusDay, setFocusDay] = useState(() => initialFocusDay(calendarSessions, today));
+function Schedule({
+  data,
+  toggle,
+  openId,
+  onAttendance,
+}: {
+  data: ManageOfferingData;
+  toggle: React.ReactNode;
+  openId: string | null;
+  onAttendance: (sessionId: string) => void;
+}) {
+  const { offering, attendanceMatrix, journey, repeatTerms, emsBookings, emsReminders, isCore } = data;
+  const { sessions } = offering;
+  const submit = useSubmit();
+  const { confirm } = useDialog();
+  const [roomsOpen, setRoomsOpen] = useState(false);
   const [dialog, setDialog] = useState<SessionDialogState | null>(null);
+  const next = nextUp(sessions);
 
-  const step = (dir: 1 | -1) => {
-    if (view === "week") return setFocusDay(addDays(focusDay, 7 * dir));
-    const next = shiftMonth(monthOf(focusDay), dir);
-    setFocusDay(ymd(next.year, next.month, 1));
-  };
+  const roomSessions = useMemo(
+    () => sessions.map((s) => ({ id: s.id, label: sessionName(s), datetime: s.datetime, endsAt: s.endsAt, location: s.location })),
+    [sessions],
+  );
+  const pendingRooms = roomBookingCounts(roomSessions, emsBookings).pending;
+  const marked = (id: string) => attendanceMatrix.students.some((st) => st.marks[id]);
+  const attended = (id: string) => attendanceMatrix.students.filter((st) => st.marks[id] === "Present" || st.marks[id] === "Excused").length;
 
-  const openNew = (day: string | null) => {
-    const d = nextSessionDefaults(calendarSessions, day, today);
+  const openNew = () =>
     setDialog({
       kind: "new",
-      draft: {
-        date: d.date,
-        start: d.start,
-        end: d.end,
-        title: "",
-        location: d.location,
-        recordingUrl: "",
-        notes: "",
-        journeyModuleIds: [],
-      },
+      draft: { ...nextSessionDefaults(sessions), title: "", recordingUrl: "", notes: "", journeyModuleIds: [] },
     });
-  };
-
-  const openEdit = (id: string) => {
-    const s = offering.sessions.find((x) => x.id === id);
-    const local = calendarSessions.find((x) => x.id === id);
-    if (!s || !local) return;
+  const openEdit = (s: Session) =>
     setDialog({
       kind: "edit",
       sessionId: s.id,
-      label: sessionLabel(s),
-      deletable: !attendanceMatrix.students.some((st) => st.marks[s.id]),
+      label: sessionName(s),
+      deletable: !marked(s.id),
       draft: {
-        date: local.day,
-        start: local.start,
-        end: local.end ?? "",
+        ...localTimes(s),
         title: s.title ?? "",
         location: s.location ?? "",
         recordingUrl: s.recordingUrl ?? "",
@@ -115,107 +109,101 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
         journeyModuleIds: s.journeyModuleIds ?? [],
       },
     });
+  useEffect(() => {
+    const linked = openId && sessions.find((s) => s.id === openId);
+    if (linked) openEdit(linked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
+
+  const remove = async (s: Session) => {
+    const ok = await confirm({
+      title: `Delete ${quoted(sessionName(s), "this session")}?`,
+      description: DELETE_SESSION,
+      confirmLabel: "Delete",
+      tone: "destructive",
+    });
+    if (ok) void submit({ intent: "delete-session", sessionId: s.id }, { method: "post" });
   };
 
-  const connections = makeConnections(data);
-  const editingId = dialog?.kind === "edit" ? dialog.sessionId : null;
-  const editing = editingId ? offering.sessions.find((s) => s.id === editingId) : undefined;
+  const editing = dialog?.kind === "edit" ? sessions.find((s) => s.id === dialog.sessionId) : undefined;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {view !== "list" && (
-          <div className="flex items-center gap-1">
-            <IconButton label={view === "week" ? "Previous week" : "Previous month"} icon={ChevronLeft} onClick={() => step(-1)} />
-            <IconButton label={view === "week" ? "Next week" : "Next month"} icon={ChevronRight} onClick={() => step(1)} />
-            <Button variant="ghost" size="sm" onClick={() => setFocusDay(today)}>
-              Today
-            </Button>
-          </div>
-        )}
-        <h2 className={chrome.sectionTitle}>
-          {view === "month"
-            ? formatMonthLabel(monthOf(focusDay))
-            : view === "week"
-              ? formatWeekLabel(focusDay)
-              : `${offering.sessions.length} ${offering.sessions.length === 1 ? "session" : "sessions"}`}
-        </h2>
-        <div className="ml-auto flex items-center gap-2">
-          <Segmented<CalendarView>
-            value={view}
-            onChange={setView}
-            ariaLabel="Session view"
-            options={[
-              { value: "month", label: "Month" },
-              { value: "week", label: "Week" },
-              { value: "list", label: "List" },
-            ]}
-          />
-          {offering.sessions.length > 0 && (
-            <Button variant="secondary" onClick={() => setRoomsOpen(true)}>
-              <CalendarCheck className="h-4 w-4" aria-hidden />
-              Room bookings
-              {pendingRooms > 0 && (
-                <Pill size="sm" tone="warning">
-                  {pendingRooms} pending
-                </Pill>
-              )}
-            </Button>
-          )}
-          <Button onClick={() => openNew(null)}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Add session
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {toggle}
+        <span className="ml-auto text-sm text-muted-foreground">
+          {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
+        </span>
+        {sessions.length > 0 && (
+          <Button variant="secondary" onClick={() => setRoomsOpen(true)}>
+            <CalendarCheck className="size-icon" aria-hidden />
+            Room bookings
+            {pendingRooms > 0 && <Pill dot="waiting">{pendingRooms} pending</Pill>}
           </Button>
-        </div>
+        )}
+        <Button onClick={openNew}>
+          <Plus className="size-icon" aria-hidden />
+          Add session
+        </Button>
       </div>
 
-      <RoomCancellationReminders reminders={emsReminders} isCore={isCore} tz={tz} />
+      <RoomCancellationReminders reminders={emsReminders} isCore={isCore} tz={APPLICATION_TZ} />
 
-      {offering.sessions.length === 0 && (
-        <p className="rounded-os-card bg-os-card px-6 py-4 text-sm text-os-grey">
-          No sessions yet.{" "}
+      {sessions.length === 0 ? (
+        <EmptyState art="term-calendar" title="No sessions yet">
           {isMultiSession(offering.type)
-            ? `A ${offering.type.toLowerCase()} needs at least one session before it can publish. Click a day to add one, and set it to repeat to add the rest.`
-            : "Click a day to add the workshop's session."}
-        </p>
-      )}
-
-      {view === "list" ? (
-        <ul className="flex flex-col gap-3">
-          {offering.sessions.map((s) => (
-            <li key={s.id} className="rounded-os-card bg-os-card p-5">
-              <div className="mb-3 flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h3 className="font-heading text-[17px] font-semibold text-foreground">{sessionLabel(s)}</h3>
-                  <p className="mt-0.5 text-sm text-os-grey">
-                    {formatSessionWhen(s.datetime, s.endsAt, tz)}
-                    {s.location && ` · ${s.location}`}
-                  </p>
-                  {emsBookings[s.id] && (
-                    <div className="mt-1.5">
-                      <SessionEmsTag booking={emsBookings[s.id]!} canEdit={isCore} />
-                    </div>
-                  )}
-                </div>
-                <Button variant="secondary" size="sm" onClick={() => openEdit(s.id)}>
-                  Edit
-                </Button>
-              </div>
-              {connections(s)}
-            </li>
-          ))}
-        </ul>
+            ? "Add the first one and set it to repeat for the rest. Sign-up opens once there is at least one."
+            : "Add the workshop's session. Sign-up opens once it's here."}
+        </EmptyState>
       ) : (
-        <div className="pb-6">
-          <SessionCalendar
-            view={view}
-            focusDay={focusDay}
-            today={today}
-            sessions={calendarSessions}
-            onOpen={openEdit}
-            onNew={openNew}
-          />
-        </div>
+        <ol className={ROWS_CLASS}>
+          {sessions.map((s) => {
+            const booking = emsBookings[s.id];
+            return (
+              <li key={s.id} className={cn(ROW_CLASS, "flex items-center gap-4 px-5 py-2.5 text-sm")}>
+                <span className="w-5 shrink-0 tabular-nums text-muted-foreground">{s.sequence}</span>
+                <div className="grid min-w-0 flex-1 items-center gap-x-4 gap-y-1 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)]">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(s)}
+                    className="min-w-0 truncate text-left font-medium text-foreground hover:underline"
+                  >
+                    {sessionName(s)}
+                  </button>
+                  <span className="text-muted-foreground">{sessionWhen(s)}</span>
+                  <span className="text-muted-foreground max-md:empty:hidden">
+                    {marked(s.id) ? (
+                      `${attended(s.id)} of ${attendanceMatrix.students.length} attended`
+                    ) : s.id === next?.id ? (
+                      <span className="font-semibold text-os-accent-ink">Next</span>
+                    ) : null}
+                  </span>
+                  <span className="flex min-w-0 flex-wrap items-center gap-2 text-muted-foreground max-md:empty:hidden md:justify-end">
+                    {booking && <SessionEmsTag booking={booking} canEdit={isCore} />}
+                    {(booking?.roomName ?? s.location) && <span className="truncate">{booking?.roomName ?? s.location}</span>}
+                  </span>
+                </div>
+                <Menu
+                  align="right"
+                  ariaLabel={`Actions for ${sessionName(s)}`}
+                  trigger={<IconButton label={`Actions for ${sessionName(s)}`} icon={MoreHorizontal} size="md" />}
+                >
+                  <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => openEdit(s)}>
+                    Edit
+                  </Menu.Item>
+                  <Menu.Item icon={<CalendarDays className="size-icon-sm" />} onSelect={() => onAttendance(s.id)}>
+                    Take attendance
+                  </Menu.Item>
+                  {!marked(s.id) && (
+                    <Menu.Item destructive icon={<Trash2 className="size-icon-sm" />} onSelect={() => void remove(s)}>
+                      Delete
+                    </Menu.Item>
+                  )}
+                </Menu>
+              </li>
+            );
+          })}
+        </ol>
       )}
 
       {roomsOpen && (
@@ -223,7 +211,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
           sessions={roomSessions}
           bookings={emsBookings}
           isCore={isCore}
-          tz={tz}
+          tz={APPLICATION_TZ}
           onClose={() => setRoomsOpen(false)}
         />
       )}
@@ -232,89 +220,79 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
         state={dialog}
         onClose={() => setDialog(null)}
         terms={repeatTerms}
-        journeyModules={journey?.modules ?? null}
+        journeyModules={dialog?.kind === "new" ? (journey?.modules ?? null) : null}
         connected={
-          editing &&
-          connections(
-            editing,
-            () => {
-              setDialog(null);
-              setSearchParams({ tab: "roster", session: editing.id });
-            },
-            { modules: false },
+          editing && (
+            <SessionLinks
+              data={data}
+              session={editing}
+              attended={marked(editing.id) ? `${attended(editing.id)} of ${attendanceMatrix.students.length} attended` : "No attendance yet"}
+              onAttendance={() => {
+                setDialog(null);
+                onAttendance(editing.id);
+              }}
+            />
           )
         }
       />
     </div>
   );
+}
 
-  function makeConnections(d: ManageOfferingLoaderData) {
-    const totalRosterStudents = d.attendanceMatrix.students.length;
-    const presentBySession = new Map(
-      d.attendanceMatrix.sessions.map((s) => [
-        s.id,
-        d.attendanceMatrix.students.filter((st) => st.marks[s.id] === "Present").length,
-      ]),
-    );
-    const allMaterials = [
-      ...materials.flatMap((top) =>
-        [...(top.isFolder ? [] : [top]), ...top.children].map((m) => ({
-          id: m.id,
-          title: m.title,
-          kind: "page" as const,
-          sessionId: m.sessionId,
-          href: `/documents/${m.id}`,
-        })),
-      ),
-      ...offeringFiles.map((f) => ({ id: f.id, title: f.title, kind: "file" as const, sessionId: f.sessionId, href: f.href })),
-    ];
-    const finishedCount = (moduleId: string) =>
-      journeyActivity?.students.filter((st) => st.modules[moduleId]?.done).length ?? 0;
-
-    return (s: Session, onAttendance?: () => void, show: { modules: boolean } = { modules: true }) => {
-      const sessionAssignments = assignments.filter((a) => a.sessionId === s.id);
-      return (
-        <div className="flex flex-col gap-2 rounded-os-item bg-os-well px-4 py-3 text-sm">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-os-grey">
-              {totalRosterStudents > 0
-                ? `${presentBySession.get(s.id) ?? 0} of ${totalRosterStudents} present`
-                : "No enrolled students yet"}
-            </span>
-            <button
-              type="button"
-              onClick={onAttendance ?? (() => setSearchParams({ tab: "roster", session: s.id }))}
-              className="font-medium text-os-accent hover:underline"
-            >
-              Take attendance
-            </button>
-          </div>
-          <SessionMaterials offeringId={offering.id} sessionId={s.id} materials={allMaterials} />
-          {journey && show.modules && (
-            <SessionModules
-              sessionId={s.id}
-              linkedIds={s.journeyModuleIds ?? []}
-              modules={journey.modules}
-              finishedCount={finishedCount}
-              studentCount={journeyActivity?.students.length ?? 0}
-            />
-          )}
-          {sessionAssignments.length > 0 && (
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-os-grey">Assignments:</span>
-              {sessionAssignments.map((a) => (
-                <a
-                  key={a.id}
-                  href={`/education/manage/assignments/${a.id}`}
-                  className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline"
-                >
-                  {a.title}
-                </a>
-              ))}
-            </div>
-          )}
+/** What belongs to a session besides its own details. Each change here saves at once. */
+function SessionLinks({
+  data,
+  session,
+  attended,
+  onAttendance,
+}: {
+  data: ManageOfferingData;
+  session: Session;
+  attended: string;
+  onAttendance: () => void;
+}) {
+  const { offering, materials, offeringFiles, assignments, journey, journeyActivity } = data;
+  const allMaterials = [
+    ...materials.flatMap((top) =>
+      [...(top.isFolder ? [] : [top]), ...top.children].map((m) => ({
+        id: m.id,
+        title: m.title,
+        kind: "page" as const,
+        sessionId: m.sessionId,
+        href: `/documents/${m.id}`,
+      })),
+    ),
+    ...offeringFiles.map((f) => ({ id: f.id, title: f.title, kind: "file" as const, sessionId: f.sessionId, href: f.href })),
+  ];
+  const own = assignments.filter((a) => a.sessionId === session.id);
+  return (
+    <div className="flex flex-col gap-3 border-t border-border pt-4 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-muted-foreground">{attended}</span>
+        <button type="button" onClick={onAttendance} className="font-semibold text-os-accent-ink hover:underline">
+          Take attendance
+        </button>
+      </div>
+      <SessionMaterials offeringId={offering.id} sessionId={session.id} materials={allMaterials} />
+      {journey && (
+        <SessionModules
+          sessionId={session.id}
+          linkedIds={session.journeyModuleIds ?? []}
+          modules={journey.modules}
+          finishedCount={(id) => journeyActivity?.students.filter((st) => st.modules[id]?.done).length ?? 0}
+          studentCount={journeyActivity?.students.length ?? 0}
+        />
+      )}
+      {own.length > 0 && (
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="text-muted-foreground">Assignments</span>
+          {own.map((a) => (
+            <Link key={a.id} to={`/education/manage/assignments/${a.id}`} className="font-semibold text-os-accent-ink hover:underline">
+              {a.title}
+            </Link>
+          ))}
         </div>
-      );
-    };
-  }
+      )}
+    </div>
+  );
 }

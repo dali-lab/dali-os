@@ -58,7 +58,7 @@ function pinElement(cluster: MapPlace[], selected: boolean, dim: boolean): HTMLE
   const people = (faded ? cluster : cluster.filter((p) => !p.faded)).flatMap((p) => p.people);
   const root = document.createElement("div");
   root.dataset.faded = String(faded);
-  root.style.cssText = `opacity:${faded ? 0.35 : dim ? 0.5 : 1};display:flex;align-items:center;gap:6px;width:max-content;cursor:pointer;transition:transform 150ms ease-out;transform-origin:${AVATAR / 2}px 50%`;
+  root.style.cssText = `opacity:${faded ? 0.35 : dim ? 0.5 : 1};display:flex;align-items:center;gap:6px;width:max-content;cursor:pointer;transition:transform var(--dur-press) var(--ease-os);transform-origin:${AVATAR / 2}px 50%`;
 
   const faces = document.createElement("div");
   faces.style.cssText = "display:flex";
@@ -74,7 +74,7 @@ function pinElement(cluster: MapPlace[], selected: boolean, dim: boolean): HTMLE
     } else {
       const span = document.createElement("span");
       span.textContent = initialsFromName(a.name);
-      span.style.cssText = `${base};display:flex;align-items:center;justify-content:center;background:var(--color-os-accent);color:var(--color-os-bg);font-size:11px;font-weight:700`;
+      span.style.cssText = `${base};display:flex;align-items:center;justify-content:center;background:var(--color-os-accent);color:var(--color-os-on-accent);font-size:11px;font-weight:700`;
       faces.append(span);
     }
   });
@@ -444,18 +444,18 @@ function EdgePinButton({
         opacity: dim ? 0.5 : 1,
         background: "color-mix(in srgb, var(--os-accent-ink) 75%, transparent)",
       }}
-      className="pointer-events-auto absolute flex h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold leading-none text-white shadow"
+      className="pointer-events-auto absolute flex h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-xs font-bold leading-none text-white shadow"
     >
       {pin.count}
       <span
         className={cn(
-          "absolute max-w-[120px] truncate whitespace-nowrap text-[11px] font-semibold text-os-grey",
+          "absolute max-w-[120px] truncate whitespace-nowrap text-xs font-semibold text-muted-foreground",
           EDGE_LABEL_CLASS[pin.side],
         )}
       >
         {pin.label}
       </span>
-      <Chevron className={cn("absolute h-3 w-3 text-os-grey", EDGE_CHEVRON_CLASS[pin.side])} aria-hidden />
+      <Chevron className={cn("absolute h-3 w-3 text-muted-foreground", EDGE_CHEVRON_CLASS[pin.side])} aria-hidden />
     </button>
   );
 }

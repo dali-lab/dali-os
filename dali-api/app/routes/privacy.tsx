@@ -10,7 +10,7 @@ import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { useOsShellRoot } from "~/lib/os-shell";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Privacy Policy · DALI OS" },
+  { title: "Privacy policy · DALI OS" },
 ];
 
 const LAST_UPDATED = "December 14, 2026";
@@ -18,9 +18,9 @@ const LAST_UPDATED = "December 14, 2026";
 export default function PrivacyPolicy() {
   useOsShellRoot(true);
   return (
-    <main className="os-shell min-h-screen bg-os-bg mx-auto max-w-3xl px-6 py-12 text-foreground">
-      <h1 className="font-heading text-3xl font-bold">Privacy Policy</h1>
-      <p className="mt-1 text-sm text-os-grey">
+    <main className="os-shell min-h-screen bg-background mx-auto max-w-reading px-6 py-12 text-foreground">
+      <h1 className="font-heading text-3xl font-bold">Privacy policy</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
         Last updated: {LAST_UPDATED}
       </p>
 
@@ -29,7 +29,7 @@ export default function PrivacyPolicy() {
           DALI OS is an internal tool operated by the{" "}
           <a
             href="https://dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             DALI Lab
           </a>{" "}
@@ -217,7 +217,7 @@ export default function PrivacyPolicy() {
       <Section title="How to revoke access">
         <p>
           You can disconnect your linked Google account at any time from{" "}
-          <a href="/settings/connected-apps" className="text-accent-coral underline">
+          <a href="/settings/connected-apps" className="text-os-accent-ink underline">
             Settings → Connected Apps
           </a>{" "}
           inside DALI OS. Doing so deletes the stored tokens for that account
@@ -229,7 +229,7 @@ export default function PrivacyPolicy() {
           Google account at{" "}
           <a
             href="https://myaccount.google.com/permissions"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
             rel="noreferrer"
           >
             myaccount.google.com/permissions
@@ -255,7 +255,7 @@ export default function PrivacyPolicy() {
           To request deletion of your data, email{" "}
           <a
             href="mailto:staff@dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             staff@dali.dartmouth.edu
           </a>
@@ -279,7 +279,7 @@ export default function PrivacyPolicy() {
           Questions about this policy or how DALI OS handles your data:{" "}
           <a
             href="mailto:staff@dali.dartmouth.edu"
-            className="text-accent-coral underline"
+            className="text-os-accent-ink underline"
           >
             staff@dali.dartmouth.edu
           </a>

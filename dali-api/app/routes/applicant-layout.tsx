@@ -10,7 +10,7 @@ import { readDismissedTimeZone } from "~/lib/tz-prompt";
 import { TimeZonePrompt } from "~/components/TimeZonePrompt";
 import { resolveFeatureFlags } from "~/lib/feature-flags.server";
 import { FeatureFlagsProvider } from "~/components/FeatureFlags";
-import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
+import { ApplicantErrorBoundary, applicantErrorCopy } from "~/components/ApplicantErrorBoundary";
 import { LayoutPortalOS } from "~/components/LayoutPortalOS";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -81,15 +81,16 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         photoUrl={shell.avatarUrl}
         impersonating={shell.impersonating}
         impersonationAllowsWrites={shell.impersonationWrites}
+        fallbackTitle={applicantErrorCopy(error).heading}
       >
         <ApplicantErrorBoundary error={error} />
       </LayoutPortalOS>
     );
   }
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground">
+    <div className="os-shell min-h-screen bg-background text-foreground">
       <nav className="os-nav-edge-b flex h-16 items-center bg-os-nav px-4 sm:px-6">
-        <Link to="/portal" className="font-os-logo text-2xl font-semibold text-os-accent">
+        <Link to="/portal" className="font-os-logo text-2xl font-semibold text-os-accent-ink">
           dali.os
         </Link>
       </nav>

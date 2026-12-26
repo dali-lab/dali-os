@@ -1,13 +1,14 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { Link, useFetcher, useRevalidator } from "react-router";
-import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder, X } from "lucide-react";
-import { termCodeLabel } from "~/lib/display";
+import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder } from "lucide-react";
+import { termCodeLabel, formatDateShort } from "~/lib/display";
 import { formatBytes } from "~/lib/upload-client";
 import { categorize } from "~/lib/file-type";
 import { Avatar } from "~/components/ui/Avatar";
 import { Markdown } from "~/components/Markdown";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -27,7 +28,7 @@ import type {
 } from "~/partners/lib/partner-project-view.server";
 
 const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  formatDateShort(iso);
 
 // One shared document. Indented when it sits inside a folder, so the tree
 // reads the same way the project hub's Drive does.
@@ -82,7 +83,7 @@ function DriveFileRow({
           : "cursor-not-allowed opacity-60"
       }`}
     >
-      <Eye className="h-4 w-4 flex-shrink-0 text-os-accent-ink" />
+      <Eye className="size-icon flex-shrink-0 text-os-accent-ink" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium text-foreground">
           {file.title}
@@ -124,11 +125,11 @@ function DriveFolderRow({
         className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm transition hover:bg-muted/20"
       >
         {open ? (
-          <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+          <ChevronDown className="size-icon-sm flex-shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+          <ChevronRight className="size-icon-sm flex-shrink-0 text-muted-foreground" />
         )}
-        <Folder className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+        <Folder className="size-icon flex-shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">
           {folder.title}
         </span>
@@ -191,7 +192,7 @@ function SectionNav({
 }) {
   return (
     <nav className="hidden lg:block lg:w-44 lg:flex-shrink-0 lg:sticky lg:top-20 lg:self-start">
-      <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <p className="mb-2 px-3 text-xs font-semibold text-muted-foreground">
         On this page
       </p>
       <ul className="flex flex-col gap-0.5">
@@ -206,7 +207,7 @@ function SectionNav({
               }
               className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition ${
                 active === s.id
-                  ? "bg-os-accent/15 font-medium text-os-accent"
+                  ? "bg-os-accent-ink/15 font-medium text-os-accent-ink"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               }`}
             >
@@ -294,11 +295,11 @@ export function PartnerProjectHubView({
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          {contextLine && <p className="text-sm text-os-grey">{contextLine}</p>}
-          <h1 className={cn(chrome.pageTitle, "flex items-center gap-2")}>
+          {contextLine && <p className="text-sm text-muted-foreground">{contextLine}</p>}
+          <PageTitle className="flex items-center gap-2">
             <ProjectIcon iconEmoji={project.iconEmoji} size="lg" />
             <span className="min-w-0 truncate">{project.name}</span>
-          </h1>
+          </PageTitle>
           {project.description && (
             <div className="mt-3">
               <Markdown>{project.description}</Markdown>
@@ -312,14 +313,14 @@ export function PartnerProjectHubView({
                 href={deploymentUrl}
                 target="_blank"
                 rel="noreferrer"
-                className={buttonClasses("secondary", "md")}
+                className={buttonClasses("secondary")}
               >
-                <ExternalLink className="h-4 w-4" /> Open latest build
+                <ExternalLink className="size-icon" /> Open latest build
               </a>
             )}
             {requestMeetingScope && (
               <Button onClick={() => setRequestingMeeting(true)}>
-                <CalendarPlus className="h-4 w-4" /> Request a meeting
+                <CalendarPlus className="size-icon" /> Request a meeting
               </Button>
             )}
           </div>
@@ -340,7 +341,7 @@ export function PartnerProjectHubView({
           Roadmap
         </h2>
         {timelineEpics.length === 0 ? (
-          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey">
+          <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
             Nothing on the roadmap yet. Work will appear here once the team
             plans it.
           </div>
@@ -361,14 +362,14 @@ export function PartnerProjectHubView({
           them was shared; everything else sits at the root. */}
       <section id="drive" className="scroll-mt-24">
         <h2 className={cn(chrome.sectionTitle, "mb-3 flex items-center gap-2")}>
-          <Folder className="h-4 w-4" /> Drive
+          <Folder className="size-icon" /> Drive
         </h2>
         {isDriveEmpty ? (
-          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey">
+          <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
             The team hasn't shared any documents or files yet.
           </div>
         ) : (
-          <div className="rounded-os-card bg-os-card divide-y divide-os-container">
+          <div className="rounded-os-card bg-card divide-y divide-border border border-border">
             {drive.folders.map((f) => (
               <DriveFolderRow
                 key={f.id}
@@ -393,7 +394,7 @@ export function PartnerProjectHubView({
           <h2 className={cn(chrome.sectionTitle, "mb-3")}>
             Your DALI team{currentTermCode ? ` · ${termCodeLabel(currentTermCode)}` : ""}
           </h2>
-          <div className="rounded-os-card bg-os-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <div className="rounded-os-card bg-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 border border-border">
             {team.map((m) => (
               <div key={m.name} className="flex items-center gap-3 min-w-0">
                 <Avatar photoUrl={m.photoUrl} name={m.name} size="md" />
@@ -464,7 +465,7 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
 
   return (
     <>
-      <section className="rounded-os-card bg-os-card p-5">
+      <section className="rounded-os-card bg-card p-5 border border-border">
         <h2 className={cn(chrome.sectionTitle, "mb-2")}>Continue next term</h2>
         {open ? (
           <p className="text-sm text-foreground">A request for another term is already open.</p>
@@ -485,7 +486,7 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
       </section>
 
       {survey && (
-        <section className="rounded-os-card bg-os-card p-5">
+        <section className="rounded-os-card bg-card p-5 border border-border">
           <h2 className={cn(chrome.sectionTitle, "mb-3")}>Project survey</h2>
           <PartnerSurveyForm
             surveyForm={survey}
@@ -529,35 +530,21 @@ function SharedFilePreviewModal({
       open
       onClose={onClose}
       labelledBy="shared-file-preview-title"
-      containerClassName={cn(modalCardClass("max-w-3xl"), "flex flex-col")}
+      containerClassName={cn(modalCardClass("wide"), "flex flex-col")}
     >
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <h2
-          id="shared-file-preview-title"
-          className="text-lg font-semibold text-foreground min-w-0 truncate"
-        >
-          {file.title}
-        </h2>
-        <div className="flex items-center gap-3 flex-shrink-0">
-          {saveUrl && (
-            <a
-              href={saveUrl}
-              className="inline-flex items-center gap-1 text-sm font-medium text-os-accent hover:underline"
-            >
-              <Download className="w-4 h-4" />
+      <ModalHeader
+        titleId="shared-file-preview-title"
+        title={file.title}
+        onClose={onClose}
+        actions={
+          saveUrl && (
+            <a href={saveUrl} className={buttonClasses("secondary", "sm")}>
+              <Download className="size-icon-sm" aria-hidden />
               Download
             </a>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="text-muted-foreground/70 hover:text-foreground rounded p-1 hover:bg-muted"
-          >
-            <X className="w-5 h-5" aria-hidden />
-          </button>
-        </div>
-      </div>
+          )
+        }
+      />
 
       <div className="min-h-0 overflow-auto">
         {isImage ? (
@@ -573,7 +560,7 @@ function SharedFilePreviewModal({
             className="w-full h-[70vh] rounded-lg border border-border bg-white"
           />
         ) : (
-          <div className="rounded-lg border border-border bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">
+          <div className="rounded-lg border border-border bg-os-well px-4 py-10 text-center text-sm text-muted-foreground">
             <p>
               No inline preview for this file type
               {file.contentType ? ` (${file.contentType})` : ""}.
@@ -581,9 +568,9 @@ function SharedFilePreviewModal({
             {saveUrl && (
               <a
                 href={saveUrl}
-                className="mt-3 inline-flex items-center gap-1 text-os-accent hover:underline"
+                className="mt-3 inline-flex items-center gap-1 text-os-accent-ink hover:underline"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="size-icon-sm" />
                 Download to view
               </a>
             )}

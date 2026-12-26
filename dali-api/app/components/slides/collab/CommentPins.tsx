@@ -15,7 +15,7 @@ export function CommentPins({ pins, focusedId, onOpen }: { pins: CommentPin[]; f
           aria-label={`Comment by ${pin.author}${pin.replies ? `, ${pin.replies} ${pin.replies === 1 ? "reply" : "replies"}` : ""}`}
           onClick={() => onOpen(pin.threadId)}
           className={cn(
-            "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-os-card",
+            "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card",
             focusedId === pin.threadId && "ring-os-accent-ink",
           )}
           style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}

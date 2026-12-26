@@ -26,7 +26,7 @@ export function SprintPicker() {
             aria-haspopup="dialog"
             aria-expanded={open}
             className={cn(
-              "inline-flex h-8 min-w-0 items-center rounded-md px-2.5 text-sm font-medium tabular-nums text-foreground transition-colors hover:bg-muted/60 touch:h-[40px]",
+              "inline-flex h-8 min-w-0 items-center rounded-lg px-2.5 text-sm font-medium tabular-nums text-foreground transition-colors hover:bg-muted/60 touch:h-[40px]",
               open && "bg-muted/60",
             )}
           >
@@ -41,7 +41,6 @@ export function SprintPicker() {
             {allSprintsAvailable(view) && !all && (
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={() => {
                   setAll();
                   close();
@@ -53,7 +52,6 @@ export function SprintPicker() {
             {!isCurrent && current && (
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={() => {
                   setSprint(current.startsOn);
                   close();

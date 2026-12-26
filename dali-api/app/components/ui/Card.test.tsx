@@ -7,7 +7,7 @@ import { Card } from "./Card";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("Card", () => {
-  it("draws the borderless os panel and passes through className and props", () => {
+  it("draws the panel with its hairline and passes through className and props", () => {
     const container = document.createElement("div");
     const root = createRoot(container);
     act(() => root.render(<Card className="p-8" data-testid="c">Hi</Card>));
@@ -15,7 +15,7 @@ describe("Card", () => {
     expect(el.classList.contains("rounded-os-card")).toBe(true);
     expect(el.classList.contains("bg-card")).toBe(true);
     expect(el.classList.contains("p-8")).toBe(true);
-    expect(el.className).not.toMatch(/\bborder\b/);
+    expect(el.classList.contains("border")).toBe(true);
     expect(el.textContent).toBe("Hi");
     act(() => root.unmount());
   });

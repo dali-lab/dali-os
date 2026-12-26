@@ -63,7 +63,7 @@ export function StickyFace({ item, ...face }: FaceProps & { item: CanvasItem }) 
       className={cn("h-full w-full rounded-[3px] p-4 shadow-[0_2px_8px_var(--color-os-shadow)]", ring(face.selected))}
       style={{ backgroundColor: STICKY_COLORS[item.color ?? "yellow"] }}
     >
-      <EditableText {...face} text={item.text ?? ""} placeholder="Double-click to write" className="h-full w-full text-[15px] leading-snug text-navy-deep" />
+      <EditableText {...face} text={item.text ?? ""} placeholder="Double-click to write" className="h-full w-full text-base leading-snug text-navy-deep" />
     </div>
   );
 }
@@ -71,7 +71,7 @@ export function StickyFace({ item, ...face }: FaceProps & { item: CanvasItem }) 
 export function TextFace({ item, ...face }: FaceProps & { item: CanvasItem }) {
   const text = item.text ?? "";
   return (
-    <div className={cn("min-w-[60px] rounded px-1", ring(face.selected))}>
+    <div className={cn("min-w-[60px] rounded-md px-1", ring(face.selected))}>
       {face.editing ? (
         <textarea
           autoFocus
@@ -82,10 +82,10 @@ export function TextFace({ item, ...face }: FaceProps & { item: CanvasItem }) {
           onChange={(e) => face.onUpdate({ text: e.target.value })}
           onBlur={face.onStopEditing}
           onKeyDown={(e) => stopOnEscape(e, face.onStopEditing)}
-          className="w-[280px] resize-none bg-transparent text-xl font-semibold leading-tight text-navy-deep outline-none placeholder:text-navy-deep/40"
+          className="w-[280px] resize-none bg-transparent text-lg font-semibold leading-tight text-navy-deep outline-none placeholder:text-navy-deep/40"
         />
       ) : (
-        <p className={cn("max-w-[420px] whitespace-pre-wrap text-xl font-semibold leading-tight", text ? "text-navy-deep" : "text-navy-deep/40")}>
+        <p className={cn("max-w-[420px] whitespace-pre-wrap text-lg font-semibold leading-tight", text ? "text-navy-deep" : "text-navy-deep/40")}>
           {text || "Type a label"}
         </p>
       )}
@@ -107,8 +107,8 @@ export function ImageFace({ item, selected }: { item: CanvasItem; selected: bool
       {item.src ? (
         <img src={item.src} alt={item.alt ?? ""} draggable={false} className="pointer-events-none h-full w-full object-cover" />
       ) : (
-        <div className="grid h-full w-full place-items-center text-os-grey">
-          <ImageIcon className="h-8 w-8" aria-hidden />
+        <div className="grid h-full w-full place-items-center text-muted-foreground">
+          <ImageIcon className="size-icon-xl" aria-hidden />
         </div>
       )}
     </div>
@@ -130,7 +130,7 @@ export function PinFace({ item, pinNumber, ...face }: FaceProps & { item: Canvas
       </div>
       {(face.editing || text || face.selected) && (
         <div className="absolute left-9 top-0 w-56 rounded-lg bg-brand-white p-2.5 shadow-[0_4px_14px_var(--color-os-shadow)]">
-          <EditableText {...face} text={text} placeholder="What's the problem?" className="min-h-[3rem] w-full text-[13px] leading-snug text-navy-deep" />
+          <EditableText {...face} text={text} placeholder="What's the problem?" className="min-h-[3rem] w-full text-sm leading-snug text-navy-deep" />
         </div>
       )}
     </div>
@@ -150,8 +150,8 @@ export function HotspotFace({
         ring(face.selected),
       )}
     >
-      <div className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-12px)] items-center gap-1 rounded bg-accent-teal px-1.5 py-0.5 text-[11px] font-semibold text-white">
-        {found && <Check className="h-3 w-3 shrink-0" aria-label="Found" />}
+      <div className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-12px)] items-center gap-1 rounded-md bg-accent-teal px-1.5 py-0.5 text-[11px] font-semibold text-white">
+        {found && <Check className="size-icon-sm shrink-0" aria-label="Found" />}
         {face.editing ? (
           <input
             type="text"

@@ -4,12 +4,13 @@ import { Avatar } from "~/components/ui/Avatar";
 import { TextInput } from "~/components/ui/TextInput";
 import { cn } from "~/lib/cn";
 import { PANE_BLEED_TOP_CLASS } from "~/components/shell/pane-gutter";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, SmilePlus } from "lucide-react";
 import { CoverTile, cardColorHex, coverGround, parseCover } from "~/components/cover/CoverPattern";
 import { GeneratedArt } from "~/components/cover/GeneratedArt";
 import { ProjectCoverModal } from "~/projects/components/ProjectCoverModal";
 import { ProjectIcon } from "~/components/ProjectIcon";
-import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { ProjectIconDialog, ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { type LoaderData } from "~/projects/components/detail/types";
 
 export function ProjectHeader({
@@ -29,9 +30,10 @@ export function ProjectHeader({
   // pencil). Only the name needs a transient draft while you type; icon
   // read/writes project state directly, so the field never drifts from the
   // loader. Status, terms and roles are read-only here now — they live in
-  // Project settings (the gear), the one place that edits project scope.
+  // the Settings tab, the one place that edits project scope.
   const [editingName, setEditingName] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
+  const [iconOpen, setIconOpen] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.name);
 
   function startRename() {
@@ -69,21 +71,20 @@ export function ProjectHeader({
   // control saves on its own (rename on blur/Enter, status and icon on change),
   // so the hero never swaps into a differently-shaped editor. A viewer who
   // can't edit gets the same three elements, read-only.
-  const nameClasses = "font-heading text-[32px] font-semibold tracking-[-0.02em] text-os-on-band";
+  const nameClasses = "text-2xl font-bold text-os-on-band";
   const titleCluster = (
     <>
       {/* Real project icon at the title's own size — the design prints the
           emoji inline with the heading. The picker renders the same glyph and
           opens on click, so read and edit look identical until you click. */}
-      {canEdit ? (
+      {canEdit && project.iconEmoji ? (
         <ProjectIconPicker
           iconEmoji={project.iconEmoji}
-          tone="band"
           editing
           onChange={(v) => saveHeader({ iconEmoji: v })}
         />
       ) : (
-        <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
+        project.iconEmoji && <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
       )}
       {canEdit && editingName ? (
         <TextInput
@@ -112,30 +113,19 @@ export function ProjectHeader({
           )}
         />
       ) : (
-        // Click-to-rename keeps the <h1> as the title element; when you can
-        // edit it also acts as a button that turns into the field above.
-        <h1
-          className={cn(
-            nameClasses,
-            canEdit &&
-              "cursor-text rounded-md -mx-1 px-1 transition-colors hover:bg-os-band-chip",
+        <h1 className={nameClasses}>
+          {canEdit ? (
+            <button
+              type="button"
+              title="Rename project"
+              onClick={startRename}
+              className="-mx-1 cursor-text rounded-md px-1 text-left transition-colors hover:bg-os-band-chip"
+            >
+              {project.name}
+            </button>
+          ) : (
+            project.name
           )}
-          role={canEdit ? "button" : undefined}
-          tabIndex={canEdit ? 0 : undefined}
-          title={canEdit ? "Rename project" : undefined}
-          onClick={canEdit ? startRename : undefined}
-          onKeyDown={
-            canEdit
-              ? (e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    startRename();
-                  }
-                }
-              : undefined
-          }
-        >
-          {project.name}
         </h1>
       )}
     </>
@@ -143,16 +133,16 @@ export function ProjectHeader({
 
   const subtitle = [partnerNames.join(", "), project.terms.map((t) => t.code).join(", ")]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   const roles = project.domains.length > 0 ? project.domains : project.derivedDomains;
   const parsed = parseCover(project.imageUrl);
   return (
     <header
       data-testid="project-band"
       style={parsed ? { backgroundColor: cardColorHex(parsed.card) } : undefined}
-      className={cn("flex min-h-[176px] gap-6 bg-os-band p-6 text-os-on-band", PANE_BLEED_TOP_CLASS)}
+      className={cn("@container flex gap-6 bg-os-band px-5 py-5 text-os-on-band sm:px-10 lg:px-16", PANE_BLEED_TOP_CLASS)}
     >
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2.5">{titleCluster}</div>
           {subtitle && <p className="text-sm text-os-on-band-meta">{subtitle}</p>}
@@ -167,31 +157,20 @@ export function ProjectHeader({
             </span>
           ))}
           {people.length > 0 && (
-            <div className="ml-2 flex items-center gap-1 md:gap-0 md:-space-x-1.5">
+            <div className="flex items-center gap-1.5">
               {people.map((p) => (
                 <Avatar
                   key={p.userId}
                   name={p.name}
                   photoUrl={p.photoUrl}
                   size="compact"
-                  className="ring-2 ring-os-band"
                 />
               ))}
             </div>
           )}
-          {canEdit && (
-            <button
-              type="button"
-              onClick={() => setCoverOpen(true)}
-              className="inline-flex h-[26px] items-center gap-1.5 rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band md:hidden touch:h-10"
-            >
-              <ImagePlus className="h-4 w-4" aria-hidden />
-              Change cover
-            </button>
-          )}
         </div>
       </div>
-      <div className="group relative hidden h-[128px] w-[342px] shrink-0 overflow-hidden rounded-xl md:block">
+      <div className="relative hidden h-[104px] w-[278px] shrink-0 overflow-hidden rounded-xl @2xl:block">
         {parsed ? (
           <div className="h-full w-full" style={{ backgroundColor: coverGround(project.imageUrl!) }}>
             <CoverTile url={project.imageUrl!} />
@@ -201,17 +180,28 @@ export function ProjectHeader({
         ) : (
           <GeneratedArt />
         )}
-        {canEdit && (
-          <button
-            type="button"
-            onClick={() => setCoverOpen(true)}
-            className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-os-band-line bg-os-band-chip px-2.5 py-1.5 text-xs font-medium text-os-on-band opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 touch:opacity-100"
-          >
-            <ImagePlus className="h-4 w-4" aria-hidden />
-            Change cover
-          </button>
-        )}
       </div>
+      {canEdit && (
+        <PageBarMenuItems
+          items={[
+            {
+              group: "contents",
+              key: "icon",
+              label: project.iconEmoji ? "Change icon" : "Add icon",
+              icon: SmilePlus,
+              onSelect: () => setIconOpen(true),
+            },
+            { group: "contents", key: "cover", label: "Change cover", icon: ImagePlus, onSelect: () => setCoverOpen(true) },
+          ]}
+        />
+      )}
+      {iconOpen && (
+        <ProjectIconDialog
+          iconEmoji={project.iconEmoji}
+          onChange={(v) => saveHeader({ iconEmoji: v })}
+          onClose={() => setIconOpen(false)}
+        />
+      )}
       {coverOpen && (
         <ProjectCoverModal
           projectId={project.id}

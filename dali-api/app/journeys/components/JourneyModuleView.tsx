@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useFetcher, useNavigate, useSearchParams } from "react-router";
@@ -5,10 +6,10 @@ import { CheckCircle2, Lock } from "lucide-react";
 import { useToast } from "~/components/ui/toast";
 import { Z } from "~/components/ui/z";
 import { CompletionDialog } from "~/journeys/components/CompletionDialog";
+import { JourneyGround } from "~/journeys/components/JourneyGround";
 import { LessonView } from "~/journeys/components/LessonView";
 import { ModuleOutline, type ModuleView } from "~/journeys/components/ModuleOutline";
 import { StatusChip } from "~/journeys/components/StatusChip";
-import { BackLink } from "~/components/ui/BackLink";
 import { PreviewBanner } from "~/journeys/components/PreviewBanner";
 import { LabIDE } from "~/journeys/components/lab/LabIDE";
 import { LearnerCodeLab } from "~/journeys/components/lab/LearnerCodeLab";
@@ -170,7 +171,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
   const codeLab = (lab: Lab) => ({
     lab,
     title: moduleTitle(mod),
-    subtitle: `${journeyTitle(journey)} · Lab`,
+    subtitle: `${journeyTitle(journey)}, lab`,
     isCompleted: labDone,
     onComplete: () => finishActivity("lab"),
     completeLabel: mod.quiz && !quizDone ? "Continue to quiz" : "Complete module",
@@ -190,31 +191,28 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
+    <JourneyGround className="flex min-h-0 flex-1 flex-col gap-6">
       {preview && links.edit && <PreviewBanner editHref={links.edit} />}
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <BackLink to={basePath}>{journeyTitle(journey)}</BackLink>
-          <div className="mt-2 flex min-w-0 items-center gap-3">
-            <h1 className="truncate font-heading text-2xl font-semibold">{moduleTitle(mod)}</h1>
-            <StatusChip status={status} />
-          </div>
+        <div className="flex min-w-0 items-center gap-3">
+          <PageTitle className="truncate">{moduleTitle(mod)}</PageTitle>
+          <StatusChip status={status} />
         </div>
       </header>
 
       {status === "locked" ? (
         <div className="max-w-md">
-          <Lock className="h-8 w-8 text-os-muted" aria-hidden />
-          <h2 className="mt-4 font-heading text-2xl font-semibold">This module is locked</h2>
-          <p className="mt-2 text-os-grey">It builds on earlier modules. Finish these first:</p>
-          <ul className="mt-5 divide-y divide-os-container">
+          <Lock className="size-icon-xl text-os-muted" aria-hidden />
+          <h2 className="mt-3 text-lg font-semibold">This module is locked</h2>
+          <p className="mt-2 text-muted-foreground">It builds on earlier modules. Finish these first:</p>
+          <ul className="mt-5 divide-y divide-border">
             {prerequisites.map((p) => (
               <li key={p.id}>
-                <Link to={`${basePath}/${p.id}`} className="flex items-center gap-3 py-3 text-sm transition-colors hover:text-os-accent">
+                <Link to={`${basePath}/${p.id}`} className="flex items-center gap-3 py-3 text-sm transition-colors hover:text-os-accent-ink">
                   {completed.has(p.id) ? (
-                    <CheckCircle2 className="h-4 w-4 text-os-green" aria-label="Completed" />
+                    <CheckCircle2 className="size-icon text-os-green" aria-label="Completed" />
                   ) : (
-                    <span className="h-4 w-4 rounded-full border-2 border-os-accent" aria-label="Not completed" />
+                    <span className="h-4 w-4 rounded-full border-2 border-os-accent-ink" aria-label="Not completed" />
                   )}
                   {moduleTitle(p)}
                 </Link>
@@ -262,7 +260,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
 
       {view === "lab" && hasLab(mod) && status !== "locked" && typeof document !== "undefined" &&
         createPortal(
-          <div className={`fixed inset-0 ${Z.takeover} bg-os-bg font-os text-foreground`}>
+          <div className={`fixed inset-0 ${Z.takeover} bg-background font-os text-foreground`}>
             {mod.studio ? (
               <LearnerStudioLab
                 key={mod.id}
@@ -271,7 +269,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
                 submission={submission}
                 preview={preview}
                 title={moduleTitle(mod)}
-                subtitle={`${journeyTitle(journey)} · Lab`}
+                subtitle={`${journeyTitle(journey)}, lab`}
                 isCompleted={labDone}
                 onComplete={() => finishActivity("lab")}
                 completeLabel={mod.quiz && !quizDone ? "Continue to quiz" : "Complete module"}
@@ -289,6 +287,6 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
           document.body,
         )}
       {dialog}
-    </div>
+    </JourneyGround>
   );
 }

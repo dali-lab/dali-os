@@ -4,6 +4,7 @@ import IORedis from "ioredis";
 import { verifyCollabToken } from "./auth";
 import { loadDocument, maybeSnapshot, storeDocument } from "./persistence";
 import { isPresenceRoom } from "./roomName";
+import { createSaveQueue } from "./save-queue";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { notifyCollabDocMentions } from "./mentions.server";
 import { reconcilePageLinks } from "./page-links.server";
@@ -173,7 +174,11 @@ export function startCollabServer() {
       }
       console.log(`[collab:server] onDisconnect doc=${documentName} (connections: ${connectionCount})`);
       recordAuthor(documentName, context?.authorId);
-      const stored = await storeDocument(documentName, document);
+      // Hocuspocus doesn't catch a rejection here, so one would end the process.
+      const stored = await storeDocument(documentName, document).catch((err) => {
+        console.error(`[collab:server] store on disconnect failed doc=${documentName}`, err);
+        return null;
+      });
       if (!stored) return;
       const authors = drainAuthors(documentName);
       void notifyCollabDocMentions(documentName, document, authors).catch((err) =>
@@ -192,6 +197,7 @@ export function startCollabServer() {
     },
   }, { maxPayload: WS_MAX_PAYLOAD_BYTES });
 
+  server.hocuspocus.debouncer = createSaveQueue();
   attachAgentPresence(server.hocuspocus);
 
   live.__daliCollabServer = server;

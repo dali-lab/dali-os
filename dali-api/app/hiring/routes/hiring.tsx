@@ -1,16 +1,47 @@
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { useTabHref } from "~/hooks/useTabHref";
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { ClipboardList, ListOrdered, Mic } from "lucide-react";
 import type { Route } from "./+types/hiring";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getMyWorkData, hasHiringAccess } from "~/hiring/lib/my-work.server";
-import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { ReviewsView } from "~/hiring/components/my-work/ReviewsView";
 import { DelibsView } from "~/hiring/components/my-work/DelibsView";
 import { InterviewsView } from "~/hiring/components/my-work/InterviewsView";
-import { cn } from "~/lib/cn";
+
+const VIEWS = {
+  reviews: { label: "Reviews", icon: ClipboardList },
+  interviews: { label: "Interviews", icon: Mic },
+  delibs: { label: "Delibs", icon: ListOrdered },
+} as const;
+type View = keyof typeof VIEWS;
+
+type MyWorkData = Pick<Awaited<ReturnType<typeof getMyWorkData>>, "reviews" | "interviews">;
+
+function openViews({ reviews, interviews }: MyWorkData): View[] {
+  return [
+    ...(reviews ? (["reviews"] as const) : []),
+    ...(interviews ? (["interviews"] as const) : []),
+    ...(reviews && reviews.delibsSessions.length > 0 ? (["delibs"] as const) : []),
+  ];
+}
+
+function pickView(available: View[], params: URLSearchParams): View | undefined {
+  return available.find((v) => v === params.get("view")) ?? available[0];
+}
+
+export const handle = {
+  breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
+    const available = openViews(data as MyWorkData);
+    const view = available.length > 1 ? pickView(available, params) : undefined;
+    return [LISTS.hiringWork, ...(view ? [{ label: VIEWS[view].label }] : [])];
+  },
+};
 
 export const meta: Route.MetaFunction = () => [{ title: "My work · Hiring · DALI OS" }];
 
@@ -47,51 +78,27 @@ export function shouldRevalidate({
   return onlyViewChanged ? false : defaultShouldRevalidate;
 }
 
-const VIEWS = {
-  reviews: { label: "Reviews", icon: ClipboardList },
-  interviews: { label: "Interviews", icon: Mic },
-  delibs: { label: "Delibs", icon: ListOrdered },
-} as const;
-type View = keyof typeof VIEWS;
-
 export default function MyWork() {
   const data = useLoaderData<typeof loader>();
-  const { panel, bodyText } = useOsChrome();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const { tabHref } = useTabHref("view");
 
-  const title = <h1 className="sr-only">My work</h1>;
+  const title = <PageTitle hidden>My work</PageTitle>;
 
   if (!data.hasWork) {
     return (
       <div className="flex flex-col gap-6">
         {title}
-        <div className={cn(panel, "p-10 text-center")}>
-          <p className="font-heading font-semibold text-foreground">Nothing assigned to you</p>
-          <p className={cn(bodyText, "mt-1")}>
-            Reviews and interviews on a live cycle show up here.
-          </p>
-        </div>
+        <EmptyState art="application-stack" title="Nothing assigned to you">
+          Reviews and interviews on a live cycle show up here.
+        </EmptyState>
       </div>
     );
   }
 
   const { reviews, interviews } = data;
-  const available: View[] = [
-    ...(reviews ? (["reviews"] as const) : []),
-    ...(interviews ? (["interviews"] as const) : []),
-    ...(reviews && reviews.delibsSessions.length > 0 ? (["delibs"] as const) : []),
-  ];
-  const requested = searchParams.get("view") as View | null;
-  const view = requested && available.includes(requested) ? requested : available[0];
-  const setView = (next: View) =>
-    setSearchParams(
-      (prev) => {
-        prev.set("view", next);
-        return prev;
-      },
-      // Same page, different tab: keep the scroll position where it is.
-      { replace: true, preventScrollReset: true },
-    );
+  const available = openViews(data);
+  const view = pickView(available, searchParams);
 
   return (
     <div className="flex flex-col gap-6">
@@ -104,7 +111,7 @@ export default function MyWork() {
             label: VIEWS[v].label,
             icon: VIEWS[v].icon,
             active: v === view,
-            onClick: () => setView(v),
+            href: tabHref(v),
           }))}
         />
       )}

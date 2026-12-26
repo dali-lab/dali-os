@@ -18,7 +18,7 @@ export type InsertItem =
   | { type: "html" }
   | { type: "shape"; shape: ShapeKind };
 
-const ICON = "h-3.5 w-3.5";
+const ICON = "size-icon-sm";
 
 const SHAPE_ICONS: Record<ShapeKind, ReactNode> = {
   rect: <Square className={ICON} aria-hidden />,
@@ -63,7 +63,7 @@ export function InsertMenu({ armed, onInsert }: { armed: boolean; onInsert: (ite
     <Menu
       ariaLabel="Insert"
       trigger={
-        <Button variant="ghost" size="sm" aria-pressed={armed}>
+        <Button variant="ghost" aria-pressed={armed}>
           <Plus className={ICON} aria-hidden />
           Insert
         </Button>

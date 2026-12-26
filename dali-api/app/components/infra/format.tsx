@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 // Shared, presentational infra formatters + tiny display bits. Client-safe (no
 // server imports) so both the fleet console and the per-project view reuse them.
 // Dollar figures are Neon estimates only (lib/infra/neon-cost.ts); Fly has no
@@ -25,9 +26,9 @@ export function ExternalIconLink({ href, label, className }: { href: string; lab
         target="_blank"
         rel="noreferrer"
         aria-label={label}
-        className={className ?? "inline-flex items-center text-muted-foreground hover:text-os-accent"}
+        className={className ?? "inline-flex items-center text-muted-foreground hover:text-os-accent-ink"}
       >
-        <ExternalLink className="h-3.5 w-3.5" />
+        <ExternalLink className="size-icon-sm" />
       </a>
     </Tooltip>
   );
@@ -78,18 +79,6 @@ export function fmtHours(seconds: number): string {
   return `${Math.round(seconds / 60)}m`;
 }
 
-export function timeAgo(iso: string | null): string {
-  if (!iso) return "never";
-  const ms = Date.now() - Date.parse(iso);
-  if (Number.isNaN(ms)) return "—";
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
-}
-
 export function metricValue(metric: string, value: number): string {
   if (metric === "compute_unit_seconds") return `${(value / 3600).toFixed(1)} CU·h`;
   if (metric === "extra_branches_month" || metric === "machine_hours_24h") return `${value.toFixed(0)} h`;
@@ -130,37 +119,37 @@ export function NeonCostLine({ plan, cost }: { plan: string | null; cost: NeonCo
 export function NeonBranchUsageTable({ rows }: { rows: NeonBranchUsage[] }) {
   if (rows.length === 0) return null;
   return (
-    <table className="w-full table-fixed text-left text-xs">
+    <Table dense card={false} fixed>
       <ColWidths widths={INFRA_COLS.branches} />
-      <thead className="text-muted-foreground">
+      <thead>
         <tr>
-          <th className="px-3 py-1 font-medium">Branch (this month)</th>
-          <th className="px-3 py-1 font-medium">Compute</th>
-          <th className="px-3 py-1 font-medium">Storage</th>
+          <th>Branch (this month)</th>
+          <th>Compute</th>
+          <th>Storage</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((b) => (
-          <tr key={b.branchId} className="border-t border-border">
-            <td className="truncate px-3 py-1.5 font-mono text-foreground">
+          <tr key={b.branchId}>
+            <td className="truncate font-mono text-foreground">
               {b.name}
               {b.preview && (
-                <Pill tone="warning" size="xs" className="ml-1.5 font-sans">
+                <Pill dot="waiting" className="ml-1.5 font-sans">
                   preview
                 </Pill>
               )}
             </td>
-            <td className="px-3 py-1.5 text-muted-foreground">{metricValue("compute_unit_seconds", b.computeSeconds)}</td>
-            <td className="px-3 py-1.5 text-muted-foreground">{fmtBytes(b.storageByteMonths)}</td>
+            <td className="text-muted-foreground">{metricValue("compute_unit_seconds", b.computeSeconds)}</td>
+            <td className="text-muted-foreground">{fmtBytes(b.storageByteMonths)}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
 
 export function Sparkline({ points }: { points: { at: string; value: number }[] }) {
-  if (points.length < 2) return <span className="text-[11px] text-muted-foreground">—</span>;
+  if (points.length < 2) return <span className="text-xs text-muted-foreground">—</span>;
   const vals = points.map((p) => p.value);
   const max = Math.max(...vals, 1);
   const min = Math.min(...vals, 0);
@@ -175,7 +164,7 @@ export function Sparkline({ points }: { points: { at: string; value: number }[] 
     )
     .join(" ");
   return (
-    <svg width={w} height={h} className="text-os-accent">
+    <svg width={w} height={h} className="text-os-accent-ink">
       <path d={d} fill="none" stroke="currentColor" strokeWidth={1.5} />
     </svg>
   );

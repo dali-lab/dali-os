@@ -95,9 +95,9 @@ export function StatementUpload({
           }}
         />
         <Button variant="secondary" onClick={() => picker.current?.click()}>
-          <Upload className="h-4 w-4" aria-hidden /> Upload statement
+          <Upload className="size-icon" aria-hidden /> Upload statement
         </Button>
-        <span className="text-sm text-os-grey">{csv ? fileName : "Export the card's transactions as a CSV, then upload it here."}</span>
+        <span className="text-sm text-muted-foreground">{csv ? fileName : "Export the card's transactions as a CSV, then upload it here."}</span>
       </div>
       {csv && (
         <div className="os-form flex flex-wrap items-end gap-3">
@@ -131,7 +131,7 @@ export function StatementUpload({
         </p>
       )}
       {pending > 0 && (
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           {plural(pending, "row says", "rows say")} Pending and {pending === 1 ? "is" : "are"} left out. They come in with a later upload once they post.
         </p>
       )}
@@ -148,7 +148,7 @@ export function StatementUpload({
             )}
           </span>
           {lastBatch && (
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => onUndo(lastBatch)}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onUndo(lastBatch)}>
               Undo upload
             </Button>
           )}

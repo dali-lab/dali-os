@@ -1,6 +1,7 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { FileSpreadsheet, FileText, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { FileSpreadsheet, FileText, CheckCircle2 } from "lucide-react";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { cn } from "~/lib/cn";
 import { fileMatchesAccept, MAX_UPLOAD_LABEL } from "~/lib/file-validation";
@@ -84,7 +85,7 @@ export function PayrollUploadModal({
         encType="multipart/form-data"
         onSubmit={handleSubmit}
       >
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           Entries are matched to staffing by NetID and job.
         </p>
         <DropZone
@@ -92,14 +93,14 @@ export function PayrollUploadModal({
           required
           label="Timesheet CSV"
           hint="Required"
-          icon={<FileSpreadsheet className="h-6 w-6 text-os-accent" aria-hidden />}
+          icon={<FileSpreadsheet className="size-icon-xl text-os-accent-ink" aria-hidden />}
           className="mt-4"
         />
         <DropZone
           name="notes"
           label="Notes CSV"
           hint="Optional"
-          icon={<FileText className="h-5 w-5 text-os-grey" aria-hidden />}
+          icon={<FileText className="size-icon-lg text-muted-foreground" aria-hidden />}
           className="mt-3"
           compact
         />
@@ -110,22 +111,19 @@ export function PayrollUploadModal({
         </p>
 
         {(clientError || serverError) && (
-          <div
-            role="alert"
-            className="mt-4 flex items-start gap-2 rounded-os-item bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
-            <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden />
+          <Notice tone="danger" className="mt-4">
+            
             <span>{clientError ?? serverError}</span>
-          </div>
+          </Notice>
         )}
 
         {result && result.ok && <ImportSummary result={result} />}
 
         <ModalFooter onCancel={onClose} cancelLabel={result?.ok ? "Close" : "Cancel"}>
-          <Button variant="primary" size="sm" type="submit"
-            disabled={submitting}
+          <Button variant="primary" type="submit"
+            pending={submitting}
            >
-            {submitting ? "Uploading…" : "Upload"}
+            Upload
           </Button>
         </ModalFooter>
       </fetcher.Form>
@@ -141,11 +139,11 @@ function ImportSummary({ result }: { result: PayrollUploadResult }) {
   const rowErrors = timesheet.rowErrors.length + (notes?.rowErrors.length ?? 0);
 
   return (
-    <div className="mt-4 rounded-os-item bg-os-well px-3.5 py-3 text-xs text-foreground">
+    <div className="mt-4 rounded-os-item bg-popover px-3.5 py-3 text-xs text-foreground border border-border">
       <div className="flex items-center gap-1.5 font-semibold text-os-green">
-        <CheckCircle2 className="w-4 h-4" aria-hidden /> Import complete
+        <CheckCircle2 className="size-icon" aria-hidden /> Import complete
       </div>
-      <ul className="mt-1.5 space-y-0.5 text-os-grey">
+      <ul className="mt-1.5 space-y-0.5 text-muted-foreground">
         <li>
           {timesheet.periods.length} pay period
           {timesheet.periods.length === 1 ? "" : "s"} · {created} created ·{" "}
@@ -201,9 +199,9 @@ function DropZone({
   return (
     <div
       className={cn(
-        "relative flex flex-col items-center gap-1.5 rounded-os-item border border-dashed bg-os-well px-4 text-center text-sm transition-colors focus-within:border-os-accent",
+        "relative flex flex-col items-center gap-1.5 rounded-os-item border border-dashed bg-popover px-4 text-center text-sm transition-colors focus-within:border-os-accent-ink",
         compact ? "py-4" : "py-8",
-        over ? "border-os-accent text-foreground" : "border-os-container-hi text-os-grey hover:border-os-accent hover:text-foreground",
+        over ? "border-os-accent-ink text-foreground" : "border-os-container-hi text-muted-foreground hover:border-os-accent-ink hover:text-foreground",
         className,
       )}
     >

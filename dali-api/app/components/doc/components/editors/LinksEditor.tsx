@@ -151,7 +151,7 @@ function ResourceForm({
         <div className="dali-cmp-rowform__mediactl">
           <div className="dali-cmp-rowform__mediabtns">
             <button type="button" className="dali-cmp-mini" disabled={uploading} onClick={() => fileRef.current?.click()}>
-              <ImagePlus size={12} strokeWidth={1.5} aria-hidden />
+              <ImagePlus className="size-icon-sm" aria-hidden />
               {uploading ? "Uploading" : f.image ? "Change image" : "Upload image"}
             </button>
             {f.image && (
@@ -223,7 +223,7 @@ function ResourceForm({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm")} disabled={!canSubmit} onClick={submit}>
+        <button type="button" className={buttonClasses("primary")} disabled={!canSubmit} onClick={submit}>
           {submitLabel}
         </button>
       </div>
@@ -358,7 +358,7 @@ export function LinksEditor({
                 }
               }}
             >
-              <GripVertical size={16} strokeWidth={1.5} aria-hidden />
+              <GripVertical className="size-icon" aria-hidden />
             </button>
             <button
               type="button"
@@ -375,7 +375,7 @@ export function LinksEditor({
                 {it.description && <span className="dali-cmp-sub">{it.description}</span>}
                 {it.href ? (
                   <span className="dali-cmp-row__linkind">
-                    <Link2 size={12} strokeWidth={1.5} aria-hidden />
+                    <Link2 className="size-icon-sm" aria-hidden />
                     {linkLabel(it.href)}
                   </span>
                 ) : null}
@@ -383,7 +383,7 @@ export function LinksEditor({
             </button>
             <div className="dali-cmp-row__tools">
               <button type="button" className="dali-cmp-row__tool" aria-label={`Edit ${it.title || "resource"}`} title="Edit" onClick={() => setForm(i)}>
-                <Pencil size={16} strokeWidth={1.5} aria-hidden />
+                <Pencil className="size-icon" aria-hidden />
               </button>
               <button
                 type="button"
@@ -409,7 +409,7 @@ export function LinksEditor({
                   });
                 }}
               >
-                <Trash2 size={16} strokeWidth={1.5} aria-hidden />
+                <Trash2 className="size-icon" aria-hidden />
               </button>
             </div>
           </div>
@@ -431,7 +431,7 @@ export function LinksEditor({
 
       {form === null && (
         <button ref={addRef} type="button" className="dali-cmp-row dali-cmp-row--add" onClick={() => setForm("new")}>
-          <Plus size={12} strokeWidth={1.5} aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           Add resource
         </button>
       )}
@@ -442,7 +442,7 @@ export function LinksEditor({
         </button>
         <button
           type="button"
-          className={buttonClasses("primary", "sm", "dali-cmp-done")}
+          className={buttonClasses("primary", "md", "dali-cmp-done")}
           onClick={() => {
             const commit = commitRef.current?.() ?? { kind: "skip" as const };
             if (commit.kind === "blocked") return;

@@ -45,8 +45,8 @@ export function extensionLabel(title: string): string {
   return ext && ext.length <= 4 ? ext : "FILE";
 }
 
-const SHEET = "flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-os-bg px-3 py-3.5";
-const LINE = "h-1 rounded-sm bg-os-container";
+const SHEET = "flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-popover px-3 py-3.5";
+const LINE = "h-1 rounded-sm bg-muted";
 const BADGE = "rounded-[3px] px-1 text-[9px] font-extrabold leading-3 tracking-[0.06em]";
 const LIFTED = "shadow-[0_1px_2px_var(--color-os-shadow)]";
 
@@ -63,10 +63,10 @@ function Backdrop({ fill, children, center = false }: { fill: string; children: 
 }
 
 function TitleRow({ badge, badgeClass }: { badge?: string; badgeClass?: string }) {
-  if (!badge) return <span className="h-[7px] w-[70px] rounded-[3px] bg-os-fg" />;
+  if (!badge) return <span className="h-[7px] w-[70px] rounded-[3px] bg-foreground" />;
   return (
     <div className="flex items-center justify-between">
-      <span className="h-[7px] w-[58px] rounded-[3px] bg-os-fg" />
+      <span className="h-[7px] w-[58px] rounded-[3px] bg-foreground" />
       <span className={cn(BADGE, badgeClass)}>{badge}</span>
     </div>
   );
@@ -89,10 +89,10 @@ function NotebookSheet() {
     <div className={cn(SHEET, "gap-[7px] pt-2.5")}>
       <div className="flex gap-1">
         <span className="h-2 w-[26px] rounded-[3px] bg-os-accent" />
-        <span className="h-2 w-[26px] rounded-[3px] bg-os-container" />
-        <span className="h-2 w-[26px] rounded-[3px] bg-os-container" />
+        <span className="h-2 w-[26px] rounded-[3px] bg-muted" />
+        <span className="h-2 w-[26px] rounded-[3px] bg-muted" />
       </div>
-      <span className="h-[7px] w-[62px] rounded-[3px] bg-os-fg" />
+      <span className="h-[7px] w-[62px] rounded-[3px] bg-foreground" />
       <span className={LINE} />
       <span className={LINE} />
       <span className={cn(LINE, "w-[70px]")} />
@@ -104,9 +104,9 @@ function FormSheet() {
   return (
     <div className={cn(SHEET, "gap-2")}>
       <span className="h-1.5 w-[60px] rounded-[3px] bg-[var(--os-role-violet-ink)]" />
-      <span className="h-3.5 rounded-[4px] border border-os-container" />
-      <span className="h-1.5 w-[50px] rounded-[3px] bg-os-container" />
-      <span className="h-3.5 rounded-[4px] border border-os-container" />
+      <span className="h-3.5 rounded-[4px] border border-border" />
+      <span className="h-1.5 w-[50px] rounded-[3px] bg-muted" />
+      <span className="h-3.5 rounded-[4px] border border-border" />
     </div>
   );
 }
@@ -125,11 +125,11 @@ function TextSheet() {
 
 function GridSheet() {
   return (
-    <div className="flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-os-bg px-2.5 pt-3">
+    <div className="flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-popover px-2.5 pt-3">
       <span className="h-3 rounded-t-sm bg-[var(--os-role-green-fill)]" />
       {[0, 1, 2, 3, 4].map((row) => (
-        <div key={row} className={cn("flex h-3", row < 4 && "border-b border-os-container")}>
-          <span className="w-[30px] border-r border-os-container" />
+        <div key={row} className={cn("flex h-3", row < 4 && "border-b border-border")}>
+          <span className="w-[30px] border-r border-border" />
         </div>
       ))}
     </div>
@@ -138,7 +138,7 @@ function GridSheet() {
 
 function SlideFrame({ ink, fill, badge }: { ink: string; fill: string; badge?: string }) {
   return (
-    <div className={cn("flex h-[77px] w-[136px] flex-col gap-1.5 rounded-[4px] bg-os-bg p-3.5", LIFTED)}>
+    <div className={cn("flex h-[77px] w-[136px] flex-col gap-1.5 rounded-[4px] bg-popover p-3.5", LIFTED)}>
       {badge ? (
         <div className="flex items-center justify-between">
           <span className={cn("h-2 w-16 rounded-[3px]", ink)} />
@@ -147,7 +147,7 @@ function SlideFrame({ ink, fill, badge }: { ink: string; fill: string; badge?: s
       ) : (
         <span className={cn("h-2 w-[72px] rounded-[3px]", ink)} />
       )}
-      <span className="h-1 w-24 rounded-sm bg-os-container" />
+      <span className="h-1 w-24 rounded-sm bg-muted" />
       <div className="flex gap-1.5 pt-1">
         <span className={cn("h-[22px] flex-1 rounded-[3px]", fill)} />
         <span className={cn("h-[22px] flex-1 rounded-[3px]", fill)} />
@@ -221,7 +221,7 @@ export function RecentPreview({ item }: { item: HomeItem }) {
     case "image":
       return <ImageThumb fileId={item.id} />;
     case "notebook":
-      return <Backdrop fill="bg-os-card"><NotebookSheet /></Backdrop>;
+      return <Backdrop fill="bg-card"><NotebookSheet /></Backdrop>;
     case "form":
       return <Backdrop fill="bg-[var(--os-role-violet-fill)]"><FormSheet /></Backdrop>;
     case "whiteboard":
@@ -253,7 +253,7 @@ export function RecentPreview({ item }: { item: HomeItem }) {
     case "spreadsheet":
       return <Backdrop fill="bg-[var(--os-role-green-fill)]"><GridSheet /></Backdrop>;
     case "text":
-      return <Backdrop fill="bg-os-card"><TextSheet /></Backdrop>;
+      return <Backdrop fill="bg-card"><TextSheet /></Backdrop>;
     case "video":
       return (
         <Backdrop center fill="bg-[var(--os-role-indigo-fill)]">
@@ -275,7 +275,7 @@ export function RecentPreview({ item }: { item: HomeItem }) {
     case "archive":
       return (
         <Backdrop center fill="bg-[var(--os-role-sand-fill)]">
-          <span className={cn("flex h-[72px] w-16 justify-center rounded-md bg-os-bg", LIFTED)}>
+          <span className={cn("flex h-[72px] w-16 justify-center rounded-md bg-popover", LIFTED)}>
             <span className="flex w-2 flex-col gap-[3px] pt-1.5">
               <span className="h-[5px] rounded-[1px] bg-[var(--os-role-sand-ink)]" />
               <span className="h-[5px] rounded-[1px] bg-[var(--os-role-sand-ink)] opacity-50" />
@@ -298,12 +298,12 @@ export function RecentPreview({ item }: { item: HomeItem }) {
     case "other":
       return (
         <Backdrop center fill="bg-[var(--os-role-slate-fill)]">
-          <span className={cn("flex h-[74px] w-[60px] items-end justify-center rounded-md bg-os-bg pb-3", LIFTED)}>
+          <span className={cn("flex h-[74px] w-[60px] items-end justify-center rounded-md bg-popover pb-3", LIFTED)}>
             <span className="text-[11px] font-extrabold leading-[14px] tracking-[0.06em] text-[var(--os-role-slate-ink)]">{extensionLabel(item.title)}</span>
           </span>
         </Backdrop>
       );
     default:
-      return <Backdrop fill="bg-os-card"><DocSheet /></Backdrop>;
+      return <Backdrop fill="bg-card"><DocSheet /></Backdrop>;
   }
 }

@@ -1,9 +1,9 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Z } from "~/components/ui/z";
 import {
@@ -14,6 +14,7 @@ import {
   type NotebookRow,
   type PickedNotebook,
 } from "~/components/notebooks/notebook-picker";
+import { IconButton } from "~/components/ui/IconButton";
 
 export type { NotebookRow, PickedNotebook };
 
@@ -103,12 +104,12 @@ export function NotebookPicker({
           onClick={newRow.onNew}
           className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
         >
-          <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          <Plus className="size-icon shrink-0 text-muted-foreground" aria-hidden />
           {newRow.label}
         </button>
       )}
       {status === "loading" && rows.length === 0 && (
-        <p className="px-3 py-6 text-center text-sm text-muted-foreground">Loading notebooks</p>
+        <SkeletonRows label="Loading notebooks" className="px-3" />
       )}
       {status === "error" && (
         <p className="px-3 py-6 text-center text-sm text-destructive">Couldn't load notebooks. Close this and try again.</p>
@@ -155,14 +156,12 @@ export function NotebookPicker({
       labelledBy={titleId}
       initialFocusRef={searchRef}
       layer={Z.tooltip}
-      containerClassName={modalCardClass("max-w-md flex flex-col max-h-[80vh]")}
+      containerClassName={modalCardClass("small", "flex flex-col max-h-[80vh]")}
     >
       <ModalHeader titleId={titleId} title={heading} onClose={onClose} />
       {body}
       <div className="mt-4 flex items-center justify-end gap-3">
-        <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
       </div>
     </Modal>,
     document.body,
@@ -174,15 +173,8 @@ export function NotebookPicker({
 export function PanelHeader({ title, onClose }: { title: string; onClose: () => void }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
-      <h3 className="font-heading text-sm font-semibold text-foreground">{title}</h3>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close"
-        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        <X className="h-4 w-4" />
-      </button>
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      <IconButton label="Close" icon={X} size="md" onClick={onClose} />
     </div>
   );
 }
@@ -201,7 +193,7 @@ function NotebookGroup({
   if (rows.length === 0) return null;
   return (
     <section aria-label={label}>
-      <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="px-3 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{label}</p>
       <ul>
         {rows.map((row) => (
           <li key={row.id}>

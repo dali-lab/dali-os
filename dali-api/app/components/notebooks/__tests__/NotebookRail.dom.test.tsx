@@ -9,6 +9,8 @@ import { NOTEBOOK_RAIL_COLLAPSED_KEY, useNotebookRailState } from "~/components/
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
+vi.setSystemTime(new Date("2026-10-15T16:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const notebook: NotebookView = {
@@ -272,7 +274,7 @@ describe("NotebookRail move a note to Trash", () => {
   it("offers Move to trash on each note and asks first", async () => {
     await rail();
     await menuItem("Options for Agenda", "Move to trash");
-    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Move this note to Trash?");
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Move “Agenda” to Trash?");
     expect(posts).toEqual([]);
   });
 
@@ -338,7 +340,7 @@ describe("NotebookRail note date", () => {
   it("prefills an existing date and lets the manager change it", async () => {
     await dated();
     await menuItem("Options for Agenda", "Change date");
-    expect(byLabel("Note date")?.textContent).toContain("Oct 14, 2026");
+    expect(byLabel("Note date")?.textContent).toContain("Oct 14");
     await click(byLabel("Note date")!);
     await click(document.body.querySelector('[data-day="2026-10-20"]')!);
     await click(button("Save"));
@@ -440,11 +442,10 @@ describe("NotebookRail collapse", () => {
     expect(container.querySelector('[data-testid="notebook-rail-count"]')?.textContent).toBe("3");
   });
 
-  it("is one flat pill holding the list glyph and the count, in the flow rather than overflowing the rail", async () => {
+  it("is one button holding the list glyph and the count, in the flow rather than overflowing the rail", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
     await railPage();
     const pill = byLabel("Show 3 tabs")!;
-    expect(pill.className).toContain("rounded-full");
     expect(pill.querySelector("svg.lucide-list")).toBeTruthy();
     expect(pill.querySelector('[data-testid="notebook-rail-count"]')?.textContent).toBe("3");
     expect(strip()!.querySelectorAll("button")).toHaveLength(1);
@@ -464,7 +465,7 @@ describe("NotebookRail collapse", () => {
 
   it("keeps the card while expanded, dropped by the canvas's top padding so the two tops line up", async () => {
     await railPage();
-    expect(nav().className).toContain("bg-os-card");
+    expect(nav().className).toContain("bg-card");
     expect(nav().className).toContain("lg:mt-4");
     expect(nav().className).toContain("lg:w-60");
     expect(nav().className).not.toContain("lg:hidden");
@@ -502,14 +503,14 @@ describe("NotebookRail tab list", () => {
     expect(linkOf(open).getAttribute("aria-current")).toBe("page");
     expect(open.className).toContain("rounded-os-item");
     expect(open.getAttribute("data-current")).toBe("true");
-    expect(open.className).not.toContain("bg-os-accent/25");
-    expect(document.querySelector('[data-testid="notebook-rail-mark"]')!.className).toContain("bg-os-accent/25");
-    expect(linkOf(open).className).toContain("text-os-accent");
+    expect(open.className).not.toContain("bg-os-accent-ink/25");
+    expect(document.querySelector('[data-testid="notebook-rail-mark"]')!.className).toContain("bg-os-accent-ink/25");
+    expect(linkOf(open).className).toContain("text-os-accent-ink");
     expect(linkOf(open).querySelector("svg")).toBeNull();
     expect(rest).toHaveLength(2);
     for (const li of rest) {
       expect(li.className).toContain("rounded-os-item");
-      expect(li.className).not.toContain("bg-os-accent/25");
+      expect(li.className).not.toContain("bg-os-accent-ink/25");
       expect(linkOf(li).getAttribute("aria-current")).toBeNull();
       expect(linkOf(li).querySelector("svg")).toBeNull();
     }
@@ -782,7 +783,7 @@ describe("NotebookRail keep future notes here", () => {
     await pickRetro();
 
     const text = document.body.textContent!;
-    expect(text).toContain("Moved Oct 13, 2026 to Retro.");
+    expect(text).toContain("Moved Oct 13 to Retro.");
     expect(text).toContain("Keep future notes from Weekly sync here?");
     expect(button("Just this page")).toBeTruthy();
     expect(button("Keep here")).toBeTruthy();
@@ -942,8 +943,8 @@ describe("NotebookRail next notes", () => {
 
     const items = await noteItems();
     expect(items.map((i) => i.textContent?.trim())).toEqual([
-      "Note for Weekly sync · Oct 21, 2026",
-      "Note for Retro · Oct 23, 2026",
+      "Note for Weekly sync · Oct 21",
+      "Note for Retro · Oct 23",
     ]);
 
     await click(items[1]);
@@ -1032,7 +1033,7 @@ describe("NoteLocationLine", () => {
     it("asks before detaching, then sends the detach", async () => {
       await line({ notebook: lone });
       await menuItem("Options for Oct 6", "Detach from meeting");
-      expect(document.body.textContent).toContain("Detach from the meeting?");
+      expect(document.body.textContent).toContain("Detach “Oct 6” from the meeting?");
       await click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Detach")!);
 
       expect(posts).toHaveLength(1);
@@ -1080,7 +1081,7 @@ describe("NoteLocationLine", () => {
       await line(withInfo({ restricted: null, rule }));
 
       expect(container.querySelector('[data-testid="note-series-rule"]')!.textContent).toContain(
-        "New pages go to Weekly sync. Set by Ada Lovelace on Sep 20, 2026.",
+        "New pages go to Weekly sync. Set by Ada Lovelace on Sep 20.",
       );
     });
 

@@ -14,7 +14,7 @@ function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
-      if (entry === "node_modules" || entry === "generated") continue;
+      if (["node_modules", "generated", "__tests__"].includes(entry)) continue;
       walk(full, out);
     } else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) {
       out.push(full);
@@ -43,7 +43,7 @@ describe("sameColourFillAndText", () => {
     expect(sameColourFillAndText("border-os-amber/30 bg-os-amber/10 text-os-amber")).toEqual([]);
     expect(sameColourFillAndText("text-os-green hover:bg-os-green")).toEqual([]);
     expect(sameColourFillAndText("bg-destructive text-destructive-foreground")).toEqual([]);
-    expect(sameColourFillAndText("bg-os-accent text-os-bg")).toEqual([]);
+    expect(sameColourFillAndText("bg-os-accent text-background")).toEqual([]);
   });
 });
 

@@ -1,7 +1,10 @@
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
+import { FilterBar, filterCountText, listFilter } from "~/components/FilterBar";
+import { Segmented } from "~/components/ui/Segmented";
 import { useCallback, useMemo, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
-import { useSearchParamChoice } from "~/hooks/useSearchParamState";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/core.partners.planning";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
@@ -21,14 +24,14 @@ import { PlanningProjectModal, PlanningProjectPanel } from "../components/planni
 import { PlanningApplicationPanel } from "../components/planning/PlanningApplicationPanel";
 import { StartReturnModal } from "../components/planning/StartReturnModal";
 import { PartnerApplicationModal } from "../components/PartnerApplicationModal";
-import { CalendarRange, FolderKanban, Inbox, Layers, RefreshCcw, Sparkles, Users } from "lucide-react";
+import { FolderKanban, Inbox, Layers, RefreshCcw } from "lucide-react";
 import { ProjectPlanningTable } from "../components/ProjectPlanningTable";
 import { loadPlanningData } from "../lib/planning-gap.server";
 import { buildPlanningGap, buildPlanningProjects, findPlanningProject, type IntentSetup } from "../lib/planning-gap";
-import { TermFilter } from "~/components/TermFilter";
+import { TermPicker } from "~/components/TermPicker";
 import { termFormHref } from "~/projects/lib/term-forms-copy";
 
-export const handle = { hideBreadcrumbs: true, areaSubnav: true };
+export const handle = { ...partnerTabHandle("/core/partners/planning"), areaSubnav: true };
 
 export const meta: Route.MetaFunction = () => [{ title: "Partner planning · DALI OS" }];
 
@@ -210,8 +213,10 @@ export default function PartnersPlanning() {
   const data = useLoaderData<typeof loader>();
   const [view, setView] = useSearchParamChoice("group", GROUP_BY, "project");
   const navigate = useNavigate();
-  const [includePotential, setIncludePotential] = useState(false);
-  const [includeBacklog, setIncludeBacklog] = useState(false);
+  const [include, setInclude] = useSearchParamState("include");
+  const included = include.split(",");
+  const includePotential = included.includes("potential");
+  const includeBacklog = included.includes("backlog");
   const [openRow, setOpenRow] = useState<{ kind: "project" | "application"; id: string } | null>(null);
   const openRowClick = (kind: "project" | "application", id: string) => setOpenRow({ kind, id });
   const openProjectId = openRow?.kind === "project" ? openRow.id : null;
@@ -255,53 +260,56 @@ export default function PartnersPlanning() {
       }),
     [data, includePotential, includeBacklog],
   );
+  const projectCount = projectModel.renewing.length + projectModel.fresh.length + data.maintaining.length;
   const termCode = data.terms.find((t) => t.id === data.termId)?.code ?? "this term";
   const termHref = termFormHref("intent-to-work", data.termId);
 
-  const rowControls: PageRowControl[] = [
-    ...(view === "domain" && data.hasIntentData
-      ? [
-          {
-            key: "replied",
-            label: `${data.replied} of ${data.roster} replied`,
-            icon: Users,
-            onClick: () => navigate(termHref),
-          },
-        ]
-      : []),
-    {
-      kind: "toggle",
-      key: "group",
-      label: "Group by",
-      value: view,
-      onChange: (v) => setView(v as typeof view),
-      options: [
-        { value: "domain", label: "Group by domain", icon: Layers },
-        { value: "project", label: "Group by project", icon: FolderKanban },
-      ],
-    },
-    { key: "backlog", label: "Include backlog", icon: Inbox, pressed: includeBacklog, onClick: () => setIncludeBacklog(!includeBacklog) },
-    { key: "potential", label: "Include potential", icon: Sparkles, pressed: includePotential, onClick: () => setIncludePotential(!includePotential) },
-    ...(data.termId
-      ? [
-          {
-            kind: "custom" as const,
-            key: "term",
-            label: "Term",
-            icon: CalendarRange,
-            render: () => <TermFilter terms={data.terms} selected={data.termId!} includeAll={false} replace />,
-          },
-          { key: "return", label: "Start a return", icon: RefreshCcw, primary: true, onClick: () => setStartingReturn(true) },
-        ]
-      : []),
-  ];
+  const rowControls: PageRowControl[] = data.termId
+    ? [{ key: "return", label: "Start a return", icon: RefreshCcw, primary: true, onClick: () => setStartingReturn(true) }]
+    : [];
 
   return (
     <div className="flex flex-col gap-4">
       <PageRowControls controls={rowControls} />
+      <FilterBar
+        lead={data.termId && <TermPicker terms={data.terms} selected={data.termId} includeAll={false} replace />}
+        columns={[
+          listFilter({
+            key: "include",
+            label: "Also include",
+            icon: Inbox,
+            values: [...(includeBacklog ? ["backlog"] : []), ...(includePotential ? ["potential"] : [])],
+            options: [
+              { value: "backlog", label: "Backlog" },
+              { value: "potential", label: "Potential" },
+            ],
+            onChange: (next) => setInclude(next.join(",")),
+          }),
+        ]}
+        count={
+          view === "project" ? (
+            data.termId && filterCountText(projectCount, projectCount, ["project", "projects"])
+          ) : data.hasIntentData && (
+            <Link to={termHref} className="hover:underline">
+              {data.replied} of {data.roster} replied
+            </Link>
+          )
+        }
+        end={
+          <Segmented
+            ariaLabel="Group by"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "domain", label: "By domain", icon: Layers },
+              { value: "project", label: "By project", icon: FolderKanban },
+            ]}
+          />
+        }
+      />
 
       {!data.termId ? (
-        <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground">No terms exist yet.</div>
+        <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">No terms exist yet.</div>
       ) : view === "project" ? (
         <ProjectPlanningTable
           model={projectModel}
@@ -310,7 +318,7 @@ export default function PartnersPlanning() {
           maintaining={data.maintaining}
         />
       ) : data.intentSetup.kind !== "ready" ? (
-        <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground">
+        <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
           {intentSetupMessage(data.intentSetup, termCode)}{" "}
           <Link to={termHref} className="text-foreground underline">
             Open intent to work

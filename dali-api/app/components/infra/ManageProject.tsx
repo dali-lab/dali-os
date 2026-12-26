@@ -1,7 +1,7 @@
+import { Table } from "~/components/ui/Table";
 import { useState, type ReactNode } from "react";
 import { ExternalLink, Gauge, Play, Plus, RotateCw, Save, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { Pill, type Tone } from "~/admin/components/console-ui";
-import { useOsChrome } from "~/components/os-chrome";
 import { Tooltip } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
 import { useDialog } from "~/components/ui/dialog";
@@ -23,6 +23,7 @@ import {
   volumeSummary,
 } from "./format";
 import { useInfraAction } from "./useInfraAction";
+import { iconButtonClass } from "~/components/ui/IconButton";
 
 export type ManageContext = { isAdmin: boolean; protectedFly: string[]; protectedNeon: string[] };
 
@@ -44,13 +45,13 @@ export function ManageProject({ project: p, data }: { project: ProjectFleet; dat
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap gap-4 text-sm">
         {p.flyOrgSlug && (
-          <a href={`https://fly.io/dashboard/${p.flyOrgSlug}/billing`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent hover:text-os-accent-hover">
-            Fly billing <ExternalLink className="h-3.5 w-3.5" />
+          <a href={`https://fly.io/dashboard/${p.flyOrgSlug}/billing`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent-ink hover:text-os-accent-hover">
+            Fly billing <ExternalLink className="size-icon-sm" />
           </a>
         )}
         {p.neonOrgId && (
-          <a href={consoleUrl.neonOrg(p.neonOrgId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent hover:text-os-accent-hover">
-            Neon billing <ExternalLink className="h-3.5 w-3.5" />
+          <a href={consoleUrl.neonOrg(p.neonOrgId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent-ink hover:text-os-accent-hover">
+            Neon billing <ExternalLink className="size-icon-sm" />
           </a>
         )}
         <NeonCostLine plan={p.neonPlan} cost={p.neonCost} />
@@ -75,10 +76,8 @@ const FLY_PRESETS: { label: string; value: string }[] = [
 ];
 
 const subTable = {
-  wrap: "overflow-x-auto rounded-os-item border border-os-container/70",
-  th: "whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold text-os-muted",
-  td: "px-4 py-2.5 text-sm",
-  row: "border-t border-os-container/70",
+  wrap: "overflow-hidden rounded-os-item border border-border",
+  row: "border-t border-border",
 };
 
 function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: ManageContext; infra: InfraApi }) {
@@ -130,7 +129,7 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
   async function destroy(app: FlyApp, target: "machine" | "app", m?: FlyMachine) {
     const name = target === "app" ? app.name : m?.name || m?.id || "";
     const typed = await dialog.prompt({
-      title: `Destroy ${target} "${name}"?`,
+      title: `Destroy ${target} “${name}”?`,
       tone: "destructive",
       description: "This is irreversible.",
       label: `Type "${name}" to confirm`,
@@ -153,69 +152,69 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
           <div key={app.name} className={subTable.wrap}>
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
               <span className="flex items-center gap-2">
-                <span className="font-mono text-[13px] font-medium text-foreground">{app.name}</span>
+                <span className="font-mono text-sm font-medium text-foreground">{app.name}</span>
                 <ExternalIconLink href={consoleUrl.flyApp(app.name)} label="Open in Fly" />
                 {isProtected && <Pill>Protected</Pill>}
               </span>
-              <span className="flex items-center gap-2 text-xs text-os-grey">
+              <span className="flex items-center gap-2 text-xs text-muted-foreground">
                 {app.status && <Pill tone={app.status === "deployed" ? "ok" : "idle"}>{app.status}</Pill>}
                 {plural(app.machines.length, "machine")} · {volumeSummary(app.volumes)}
                 {data.isAdmin && canWrite && !isProtected && (
                   <IconAction label="Destroy app" danger disabled={infra.busy} onClick={() => destroy(app, "app")}>
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="size-icon" />
                   </IconAction>
                 )}
               </span>
             </div>
             {app.machines.length > 0 && (
-              <table className="w-full min-w-[640px] table-fixed">
+              <Table dense card={false} minWidth={640} fixed>
                 <ColWidths widths={INFRA_COLS.flyConsole} />
                 <thead>
-                  <tr className={subTable.row}>
-                    <th className={subTable.th}>Machine</th>
-                    <th className={subTable.th}>Size</th>
-                    <th className={subTable.th}>Region</th>
-                    <th className={subTable.th}>State</th>
-                    <th className={subTable.th} />
+                  <tr>
+                    <th>Machine</th>
+                    <th>Size</th>
+                    <th>Region</th>
+                    <th>State</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
                   {app.machines.map((m) => (
-                    <tr key={m.id} className={subTable.row}>
-                      <td className={cn(subTable.td, "font-mono text-[13px] text-foreground")}>
+                    <tr key={m.id}>
+                      <td className="font-mono text-foreground">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate">{m.name || m.id}</span>
                           <ExternalIconLink href={consoleUrl.flyMachine(app.name, m.id)} label="Open machine in Fly" />
                         </span>
                       </td>
-                      <td className={cn(subTable.td, "text-os-grey")}>
+                      <td className="text-muted-foreground">
                         {m.cpuKind} {m.cpus}x · {fmtBytes(m.memoryMb * 1024 * 1024)}
                       </td>
-                      <td className={cn(subTable.td, "font-mono text-xs uppercase text-os-grey")}>{m.region}</td>
-                      <td className={subTable.td}>
+                      <td className="font-mono text-muted-foreground">{m.region}</td>
+                      <td>
                         <Pill tone={stateTone(m.state)}>{m.state}</Pill>
                       </td>
-                      <td className={cn(subTable.td, "text-right")}>
+                      <td className="text-right">
                         {canWrite ? (
                           <div className="inline-flex justify-end gap-0.5">
                             {m.state === "started" ? (
                               <IconAction label="Stop" disabled={infra.busy} onClick={() => machine(app, m, "stop")}>
-                                <Square className="h-4 w-4" />
+                                <Square className="size-icon" />
                               </IconAction>
                             ) : (
                               <IconAction label="Start" disabled={infra.busy} onClick={() => machine(app, m, "start")}>
-                                <Play className="h-4 w-4" />
+                                <Play className="size-icon" />
                               </IconAction>
                             )}
                             <IconAction label="Restart" disabled={infra.busy} onClick={() => machine(app, m, "restart")}>
-                              <RotateCw className="h-4 w-4" />
+                              <RotateCw className="size-icon" />
                             </IconAction>
                             <IconAction label="Resize" disabled={infra.busy} onClick={() => scale(app, m)}>
-                              <Gauge className="h-4 w-4" />
+                              <Gauge className="size-icon" />
                             </IconAction>
                             {data.isAdmin && !isProtected && (
                               <IconAction label="Destroy machine" danger disabled={infra.busy} onClick={() => destroy(app, "machine", m)}>
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 className="size-icon" />
                               </IconAction>
                             )}
                           </div>
@@ -226,7 +225,7 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             )}
           </div>
         );
@@ -239,7 +238,6 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
 
 function NeonSection({ project: p, data, infra }: { project: ProjectFleet; data: ManageContext; infra: InfraApi }) {
   const dialog = useDialog();
-  const { actionBtn } = useOsChrome();
   if (!p.neonOrgId) return null;
   const projects = p.neon?.projects ?? [];
 
@@ -259,8 +257,8 @@ function NeonSection({ project: p, data, infra }: { project: ProjectFleet; data:
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold text-os-muted">Neon</h3>
         {data.isAdmin && (
-          <button type="button" disabled={infra.busy} onClick={createProject} className={cn(actionBtn(), "disabled:opacity-50")}>
-            <Plus className="h-4 w-4" /> New project
+          <button type="button" disabled={infra.busy} onClick={createProject} className={cn(buttonClasses("secondary"), "disabled:opacity-50")}>
+            <Plus className="size-icon" /> New project
           </button>
         )}
       </div>
@@ -300,7 +298,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
 
   async function deleteBranch(branchId: string, name: string) {
     const typed = await dialog.prompt({
-      title: `Delete branch "${name}"?`,
+      title: `Delete branch “${name}”?`,
       description: "This is irreversible.",
       tone: "destructive",
       label: `Type "${name}" to confirm`,
@@ -313,11 +311,11 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
 
   async function deleteProject() {
     const typed = await dialog.prompt({
-      title: `Delete project "${np.name}"?`,
+      title: `Delete project “${np.name}”?`,
       description: "This destroys the database and all branches. Irreversible.",
       tone: "destructive",
       label: `Type "${np.name}" to confirm`,
-      confirmLabel: "Delete project",
+      confirmLabel: "Delete",
       validate: (v) => (v.trim() === np.name ? null : "Names don't match"),
     });
     if (typed === null) return;
@@ -328,11 +326,11 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
     <div className={subTable.wrap}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
         <span className="flex items-center gap-2">
-          <span className="font-mono text-[13px] font-medium text-foreground">{np.name}</span>
+          <span className="font-mono text-sm font-medium text-foreground">{np.name}</span>
           <ExternalIconLink href={consoleUrl.neonProject(np.id)} label="Open in Neon" />
           {isProtected && <Pill>Protected</Pill>}
         </span>
-        <span className="flex items-center gap-2 text-xs text-os-grey">
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
           {np.regionId} · pg{np.pgVersion ?? "?"} · {plural(np.branches.length, "branch", "branches")}
           {p.neonCost?.byProject[np.id] != null && ` · est. ${fmtUsd(p.neonCost.byProject[np.id])} this month`}
           {canManage && (
@@ -342,26 +340,26 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
               disabled={infra.busy}
               onClick={() => setShowQuota((v) => !v)}
             >
-              <SlidersHorizontal className="h-4 w-4" />
+              <SlidersHorizontal className="size-icon" />
             </IconAction>
           )}
           {canManage && (
             <IconAction label="Delete project" danger disabled={infra.busy} onClick={deleteProject}>
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="size-icon" />
             </IconAction>
           )}
         </span>
       </div>
 
-      <table className="w-full min-w-[640px] table-fixed">
+      <Table dense card={false} minWidth={640} fixed>
         <ColWidths widths={INFRA_COLS.neonConsole} />
         <thead>
-          <tr className={subTable.row}>
-            <th className={subTable.th}>Compute</th>
-            <th className={subTable.th}>Autoscale</th>
-            <th className={subTable.th}>Scale to zero</th>
-            <th className={subTable.th}>State</th>
-            <th className={subTable.th} />
+          <tr>
+            <th>Compute</th>
+            <th>Autoscale</th>
+            <th>Scale to zero</th>
+            <th>State</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -369,7 +367,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
             <EndpointRow key={e.id} project={p} np={np} e={e} infra={infra} endpointAction={endpoint} />
           ))}
         </tbody>
-      </table>
+      </Table>
 
       {(p.neonBranchUsage[np.id]?.length ?? 0) > 0 && (
         <div className={subTable.row}>
@@ -393,7 +391,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
               <span
                 key={b.id}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full border border-os-container py-0.5 text-xs text-foreground",
+                  "inline-flex items-center gap-1 rounded-full border border-border py-0.5 text-xs text-foreground",
                   canManage ? "pl-2.5 pr-1" : "px-2.5",
                 )}
               >
@@ -407,7 +405,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
                       aria-label={`Delete branch ${b.name}`}
                       className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
                     >
-                      <X className="h-3 w-3" />
+                      <X className="size-icon-sm" />
                     </button>
                   </Tooltip>
                 )}
@@ -445,44 +443,44 @@ function EndpointRow({ project: p, np, e, infra, endpointAction }: { project: Pr
   }
 
   return (
-    <tr className={subTable.row}>
-      <td className={cn(subTable.td, "truncate font-mono text-[13px] text-foreground")}>
+    <tr>
+      <td className="truncate font-mono text-foreground">
         {e.id}
         <span className="ml-1.5 font-sans text-xs text-os-muted">{e.type}</span>
       </td>
-      <td className={subTable.td}>
-        <span className="inline-flex items-center gap-1 text-os-grey">
+      <td>
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
           <NumInput value={minCu} onChange={setMinCu} label={`${e.id} minimum CU`} />
           to
           <NumInput value={maxCu} onChange={setMaxCu} label={`${e.id} maximum CU`} /> CU
         </span>
       </td>
-      <td className={subTable.td}>
-        <span className="inline-flex items-center gap-1 text-os-grey">
+      <td>
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
           <NumInput value={timeout} onChange={setTimeoutS} width="w-16" label={`${e.id} suspend timeout in seconds`} /> s
         </span>
       </td>
-      <td className={subTable.td}>
+      <td>
         <Pill tone={stateTone(e.currentState)}>{e.currentState}</Pill>
       </td>
-      <td className={cn(subTable.td, "text-right")}>
+      <td className="text-right">
         <div className="inline-flex justify-end gap-0.5">
           {dirty && (
             <IconAction label="Save autoscale" active disabled={infra.busy} onClick={saveAutoscale}>
-              <Save className="h-4 w-4" />
+              <Save className="size-icon" />
             </IconAction>
           )}
           {e.currentState === "idle" ? (
             <IconAction label="Start" disabled={infra.busy} onClick={() => endpointAction(e, "start")}>
-              <Play className="h-4 w-4" />
+              <Play className="size-icon" />
             </IconAction>
           ) : (
             <IconAction label="Suspend" disabled={infra.busy} onClick={() => endpointAction(e, "suspend")}>
-              <Square className="h-4 w-4" />
+              <Square className="size-icon" />
             </IconAction>
           )}
           <IconAction label="Restart" disabled={infra.busy} onClick={() => endpointAction(e, "restart")}>
-            <RotateCw className="h-4 w-4" />
+            <RotateCw className="size-icon" />
           </IconAction>
         </div>
       </td>
@@ -498,7 +496,7 @@ function QuotaSummary({ np }: { np: NeonProject }) {
   if (q.writtenDataBytes) parts.push(`written ${fmtBytes(q.writtenDataBytes)}`);
   if (q.dataTransferBytes) parts.push(`egress ${fmtBytes(q.dataTransferBytes)}`);
   if (q.logicalSizeBytes) parts.push(`size ${fmtBytes(q.logicalSizeBytes)}`);
-  return <span className="text-xs text-os-grey">Limits: {parts.length ? parts.join(" · ") : "none (unlimited)"}</span>;
+  return <span className="text-xs text-muted-foreground">Limits: {parts.length ? parts.join(" · ") : "none (unlimited)"}</span>;
 }
 
 function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet; np: NeonProject; infra: InfraApi; onClose: () => void }) {
@@ -511,7 +509,7 @@ function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet
     const ok = await dialog.confirm({
       title: "Set project limits?",
       tone: "destructive",
-      confirmLabel: "Set limits",
+      confirmLabel: "Set",
       description:
         "When a usage limit is hit, Neon suspends this project's compute until the quota period resets. A normal connection will NOT wake it. Set 0 to leave unlimited.",
     });
@@ -525,7 +523,7 @@ function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet
     onClose();
   }
 
-  const field = "flex flex-col gap-1 text-xs text-os-grey";
+  const field = "flex flex-col gap-1 text-xs text-muted-foreground";
   return (
     <div className={cn(subTable.row, "flex flex-wrap items-end gap-4 bg-os-amber/5 px-4 py-3")}>
       <label className={field}>
@@ -540,7 +538,7 @@ function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet
         Branch size (GB)
         <NumInput value={sizeGb} onChange={setSizeGb} width="w-20" />
       </label>
-      <button type="button" disabled={infra.busy} onClick={save} className={buttonClasses("primary", "sm")}>
+      <button type="button" disabled={infra.busy} onClick={save} className={buttonClasses("primary")}>
         Save limits
       </button>
       <span className="text-xs text-os-muted">0 or blank means unlimited</span>
@@ -565,7 +563,6 @@ function IconAction({
   danger?: boolean;
   active?: boolean;
 }) {
-  const { iconBtn } = useOsChrome();
   return (
     <Tooltip content={label}>
       <button
@@ -573,12 +570,7 @@ function IconAction({
         aria-label={label}
         disabled={disabled}
         onClick={onClick}
-        className={cn(
-          iconBtn,
-          "disabled:opacity-50",
-          danger && "hover:bg-destructive/10 hover:text-destructive",
-          active && "bg-os-accent/15 text-os-accent",
-        )}
+        className={iconButtonClass("sm", active ? "text-os-accent-ink" : undefined, danger ? "destructive" : "default")}
       >
         {children}
       </button>

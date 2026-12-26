@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { cn } from "~/lib/cn";
+import { fieldTriggerClass } from "./field-styles";
 import { TextInput } from "./TextInput";
 
 const decimalsOf = (step: number | undefined) => {
@@ -76,8 +77,8 @@ export function NumberField({
   const aria = ariaLabel ?? label;
 
   return (
-    <label className={cn("flex min-w-0 items-center gap-1.5 rounded-lg border border-os-container px-2 py-1 text-sm focus-within:border-os-accent", disabled && "opacity-60", className)}>
-      {label && <span className="w-3 shrink-0 text-xs text-os-grey">{label}</span>}
+    <label className={cn(fieldTriggerClass(), "flex min-w-0 items-center gap-1.5", disabled && "opacity-60", className)}>
+      {label && <span className="w-3 shrink-0 text-xs text-muted-foreground">{label}</span>}
       <TextInput
         variant="bare"
         id={id}

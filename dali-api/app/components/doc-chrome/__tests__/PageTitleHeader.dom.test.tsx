@@ -104,3 +104,12 @@ describe("PageTitleHeader icon", () => {
     expect(container.querySelector("button")).toBeNull();
   });
 });
+
+describe("PageTitleHeader heading", () => {
+  it.each([true, false])("is the page's h1 (can edit: %s)", async (canEdit) => {
+    await mount({ canEdit });
+    const h1 = container.querySelectorAll("h1");
+    expect(h1).toHaveLength(1);
+    expect(h1[0].querySelector("input")?.value ?? h1[0].textContent).toBe("Roadmap");
+  });
+});

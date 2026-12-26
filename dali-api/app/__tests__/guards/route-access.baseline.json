@@ -15,7 +15,6 @@
   "core/routes/api.banners.active.ts#loader",
   "education/routes/api.education.sessions.$sessionId.check-in.ts#action",
   "education/routes/education.$offeringId.apply.tsx#action",
-  "education/routes/education.$offeringId.tsx#action",
   "education/routes/education.ce-credit.tsx#action",
   "education/routes/education.ce-credit.tsx#loader",
   "education/routes/education.check-in.$sessionId.tsx#loader",

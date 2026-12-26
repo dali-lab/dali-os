@@ -1,3 +1,4 @@
+import { termChoices } from "~/lib/terms.shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import { useFetcher } from "react-router";
@@ -10,10 +11,11 @@ import { useToast } from "~/components/ui/toast";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { DARTMOUTH_PERIODS, getPeriod, periodSummary, periodMeetings } from "~/calendar/lib/dartmouth-periods";
 import {
   destinationValue,
@@ -30,7 +32,7 @@ import { requirementName } from "~/calendar/lib/distributives";
 import { minToHHMM, CUSTOM_WEEKDAYS, currentDestinationValue } from "~/calendar/lib/composer-fields";
 
 const fieldButton =
-  "w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-left inline-flex items-center justify-between gap-1 hover:bg-muted/40";
+  "w-full rounded-md border border-border bg-os-field px-2.5 py-1.5 text-left inline-flex items-center justify-between gap-1 hover:bg-muted/40";
 
 type ActionResult = { error?: string; classId?: string } | null;
 
@@ -39,7 +41,7 @@ export function LevelBadge({ level }: { level: OfferingLevel | null }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-md px-1.5 py-px text-[11px] font-semibold",
+        "shrink-0 rounded-md px-1.5 py-px text-xs font-semibold",
         level === "Grad"
           ? "bg-[var(--os-role-violet-fill)] text-[var(--os-role-violet-ink)]"
           : "bg-[var(--os-role-slate-fill)] text-[var(--os-role-slate-ink)]",
@@ -52,7 +54,7 @@ export function LevelBadge({ level }: { level: OfferingLevel | null }) {
 
 function Tag({ children, title }: { children: string; title?: string | null }) {
   const tag = (
-    <span className="shrink-0 rounded-md bg-os-well px-1.5 py-px text-[11px] font-semibold text-os-grey">
+    <span className="shrink-0 rounded-md bg-os-well px-1.5 py-px text-xs font-semibold text-muted-foreground">
       {children}
     </span>
   );
@@ -127,12 +129,12 @@ export function ClassChangeNotice({ c }: { c: MemberClassDTO }) {
       <div className="flex shrink-0 items-center gap-2">
         <Button
           variant="secondary"
-          size="xs"
-          disabled={updating}
+          size="sm"
+          pending={updating}
           onClick={() => refresh.submit({ intent: "class-refresh", classId: c.id }, { method: "post" })}
         >
-          {updating && <RefreshCw className="h-3 w-3 animate-spin" aria-hidden />}
-          {updating ? "Updating…" : "Update calendar"}
+          {updating && <RefreshCw className="size-icon-sm animate-spin" aria-hidden />}
+          Update calendar
         </Button>
         {!updating && (
           <button
@@ -175,15 +177,15 @@ function XHourToggle({ c }: { c: MemberClassDTO }) {
   });
   if (!c.xHour) return null;
   return (
-    <div className="flex items-center gap-2 pt-0.5 text-[13px]">
+    <div className="flex items-center gap-2 pt-0.5 text-sm">
       <Checkbox
         tone="os"
         checked={on}
         onChange={() => submit(!on)}
         aria-label={`Put the X-hour for ${c.title} on your calendar`}
       />
-      <span className={cn("font-semibold", on ? "text-foreground" : "text-os-grey")}>X-hour</span>
-      <span className={on ? "text-os-grey" : "text-os-muted"}>
+      <span className={cn("font-semibold", on ? "text-foreground" : "text-muted-foreground")}>X-hour</span>
+      <span className={on ? "text-muted-foreground" : "text-os-muted"}>
         {meetingLine(c.xHour, c.xHour.location)}
         {!on && " · not on your calendar"}
       </span>
@@ -216,8 +218,8 @@ export function ManagedClassRow({
   return (
     <li
       className={cn(
-        "overflow-hidden rounded-os-card border bg-os-bg transition-colors",
-        highlighted ? "border-os-accent-ink" : "border-os-container",
+        "overflow-hidden rounded-os-card border bg-popover transition-colors",
+        highlighted ? "border-os-accent-ink" : "border-border",
       )}
     >
       <div className="flex items-start gap-2.5 px-3 py-2.5">
@@ -229,7 +231,7 @@ export function ManagedClassRow({
             {c.sectionType && <span className="shrink-0 text-xs text-os-muted">{c.sectionType}</span>}
             {!c.offeringCrn && <span className="shrink-0 text-xs text-os-muted">Added by hand</span>}
           </div>
-          <div className="truncate text-[13px] text-os-grey">{details.join(" · ")}</div>
+          <div className="truncate text-sm text-muted-foreground">{details.join(" · ")}</div>
           <XHourToggle c={c} />
         </div>
         <IconButton label={`Edit ${c.title}`} icon={Pencil} onClick={onEdit} />
@@ -242,7 +244,7 @@ export function ManagedClassRow({
               title: `Remove ${classShortName(c)}?`,
               description: removeClassCopy(c),
               tone: "destructive",
-              confirmLabel: "Remove class",
+              confirmLabel: "Remove",
             });
             if (ok) {
               onRemoved();
@@ -319,16 +321,16 @@ function AddButton({
   if (added || pendingForm(fetcher)) {
     return (
       <span className="flex h-7 shrink-0 items-center gap-1 px-2.5 text-xs text-muted-foreground">
-        <Check className="h-3.5 w-3.5" /> Added
+        <Check className="size-icon-sm" /> Added
       </span>
     );
   }
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      className={buttonClasses("ghost", "xs")}
-      title={hitHasTimes(hit) ? "Add this class" : "Set its times, then add it"}
+    <Button
+      variant="ghost"
+      size="sm"
+      disabledReason={disabled && "Pick a calendar for your classes first."}
+      title={hitHasTimes(hit) ? undefined : "Set its times, then add it"}
       onClick={() => {
         if (!hitHasTimes(hit)) return onAddYourself();
         fetcher.submit(
@@ -344,8 +346,8 @@ function AddButton({
         );
       }}
     >
-      <Plus className="h-3.5 w-3.5" /> Add
-    </button>
+      <Plus className="size-icon-sm" /> Add
+    </Button>
   );
 }
 
@@ -361,7 +363,7 @@ function CourseDetails({
   const rows = [...hit.sessions].sort((a, b) => Number(a.isXHour) - Number(b.isXHour));
   return (
     <div className="flex flex-col gap-2 px-2.5 pb-3 pr-[8.5rem]">
-      <dl className="grid grid-cols-[4.5rem_1fr] items-center gap-x-2 gap-y-0.5 text-[13px]">
+      <dl className="grid grid-cols-[4.5rem_1fr] items-center gap-x-2 gap-y-0.5 text-sm">
         {rows.map((s, i) => (
           <div key={i} className="contents">
             <dt className="text-xs font-semibold leading-5 text-os-muted">
@@ -388,7 +390,7 @@ function CourseDetails({
         )}
       </dl>
       {(hit.description || hit.prerequisites) && (
-        <div className="flex flex-col gap-1.5 rounded-os-item border border-os-container bg-os-bg px-3 py-2.5 text-[13px] leading-[19px] text-os-grey">
+        <div className="flex flex-col gap-1.5 rounded-os-item border border-border bg-popover px-3 py-2.5 text-sm leading-[19px] text-muted-foreground">
           {hit.description && <p>{hit.description}</p>}
           {hit.prerequisites && (
             <p>
@@ -440,7 +442,7 @@ function CourseResult({
             {expanded ? (
               extras.length > 0 && <span className="text-xs text-os-muted">{extras.join(" · ")}</span>
             ) : (
-              <span className="truncate text-[13px] text-os-grey">{hitSummary(hit)}</span>
+              <span className="truncate text-sm text-muted-foreground">{hitSummary(hit)}</span>
             )}
           </span>
         </button>
@@ -584,7 +586,7 @@ function ClassForm({
   ];
 
   return (
-    <fetcher.Form method="post" className="flex flex-col gap-3 rounded-os-card border border-os-container bg-os-bg p-3.5">
+    <fetcher.Form method="post" className="flex flex-col gap-3 rounded-os-card border border-border bg-popover p-3.5">
       <input type="hidden" name="intent" value={editing ? "class-update" : "class-add"} />
       {editing && <input type="hidden" name="classId" value={prefill.classId!} />}
       <input type="hidden" name="periodCode" value={isPeriod ? mode : ""} />
@@ -619,7 +621,7 @@ function ClassForm({
       <div className="flex flex-col gap-3 sm:flex-row">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
           <span className="text-muted-foreground">When</span>
-          <Select value={mode} onChange={setMode} options={periodOptions} buttonClassName={fieldButton} />
+          <Select value={mode} onChange={setMode} options={periodOptions} buttonClassName="w-full" />
         </label>
         <label className="flex flex-col gap-1 text-sm sm:w-56">
           <span className="text-muted-foreground">Where (optional)</span>
@@ -639,18 +641,9 @@ function ClassForm({
             {CUSTOM_WEEKDAYS.map((d) => {
               const on = customDays.includes(d.n);
               return (
-                <button
-                  key={d.n}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setCustomDays((prev) => (on ? prev.filter((x) => x !== d.n) : [...prev, d.n]))}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs",
-                    on ? "border-transparent bg-os-accent text-os-on-accent" : "border-border text-muted-foreground",
-                  )}
-                >
+                <ToggleChip key={d.n} on={on} onToggle={() => setCustomDays((prev) => (on ? prev.filter((x) => x !== d.n) : [...prev, d.n]))}>
                   {d.label}
-                </button>
+                </ToggleChip>
               );
             })}
           </div>
@@ -668,8 +661,8 @@ function ClassForm({
           checked={includeXHour}
           onChange={() => setIncludeXHour((v) => !v)}
           label={
-            <span className="text-[13px]">
-              <span className="font-semibold">X-hour</span> <span className="text-os-grey">{meetingLine(period.xhour)}</span>
+            <span className="text-sm">
+              <span className="font-semibold">X-hour</span> <span className="text-muted-foreground">{meetingLine(period.xhour)}</span>
             </span>
           }
         />
@@ -682,13 +675,13 @@ function ClassForm({
             value={destination}
             onChange={setDestination}
             options={destinations.map((d) => ({ value: destinationValue(d), label: d.label }))}
-            buttonClassName={fieldButton}
+            buttonClassName="w-full"
           />
         </label>
       )}
 
       {overlapClass && (
-        <p className="text-[13px] text-os-amber">
+        <p className="text-sm text-os-amber">
           This overlaps {overlapClass.title}
           {overlapText ? ` on ${overlapText}` : ""}.
         </p>
@@ -697,10 +690,10 @@ function ClassForm({
       {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
 
       <div className="flex items-center gap-2">
-        <Button type="submit" size="sm" disabled={!canSubmit || submitting}>
+        <Button type="submit" disabled={!canSubmit || submitting}>
           {editing ? "Save class" : "Add class"}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -717,19 +710,19 @@ function NotTakingClasses({ termId, termCode, optedOut }: { termId: string; term
     fetcher.submit({ intent: "class-term-optout", termId, ...(undo ? { undo: "1" } : {}) }, { method: "post" });
   if (showOptedOut) {
     return (
-      <div className="flex items-center gap-3.5 rounded-os-item border border-os-container bg-os-bg p-4">
+      <div className="flex items-center gap-3.5 rounded-os-item border border-border bg-popover p-4">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">You're not taking classes in {termCode}</p>
-          <p className="text-[13px] text-os-grey">We won't remind you to add classes this term.</p>
+          <p className="text-sm text-muted-foreground">We won't remind you to add classes this term.</p>
         </div>
-        <Button variant="secondary" size="sm" disabled={pending} onClick={() => submit(true)}>
+        <Button variant="secondary" disabled={pending} onClick={() => submit(true)}>
           I'm taking classes
         </Button>
       </div>
     );
   }
   return (
-    <p className="text-[13px] text-os-muted">
+    <p className="text-sm text-os-muted">
       Off this term?{" "}
       <button type="button" disabled={pending} onClick={() => submit(false)} className="font-semibold text-os-accent-ink">
         I'm not taking classes in {termCode}
@@ -740,7 +733,7 @@ function NotTakingClasses({ termId, termCode, optedOut }: { termId: string; term
 
 function AddYourselfLink({ onClick }: { onClick: () => void }) {
   return (
-    <p className="text-[13px] text-os-muted">
+    <p className="text-sm text-os-muted">
       Not in the timetable?{" "}
       <button type="button" onClick={onClick} className="font-semibold text-os-accent-ink">
         Add it yourself
@@ -813,9 +806,9 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
       <Select
         value={selectedTermId}
         onChange={setSelectedTermId}
-        options={data.classTerms.map((t) => ({ value: t.id, label: t.code }))}
+        options={termChoices(data.classTerms, { includeAll: false })}
         ariaLabel="Term"
-        buttonClassName={fieldButton}
+        buttonClassName="w-full"
       />
     </div>
   );
@@ -847,7 +840,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
           />
           {termPicker}
           {showResults && trimmedQuery.length >= 2 && (
-            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-[10px] border border-os-container bg-os-bg p-1 shadow-lg`}>
+            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg`}>
               {courseHits.length > 0 ? (
                 <>
                   <div className="flex items-center justify-between px-2.5 pb-2 pt-1.5 text-xs text-os-muted">
@@ -891,7 +884,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
                       />
                     );
                   })}
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-os-container px-2.5 py-2.5">
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border px-2.5 py-2.5">
                     <AddYourselfLink onClick={() => openAddYourself()} />
                     {courseHits.some(hitHasXHour) && (
                       <span className="text-xs text-os-muted">X-hours are added unless you untick them</span>
@@ -909,7 +902,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
         </div>
 
         {canAdd ? (
-          <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-os-muted">
+          <div className="flex flex-wrap items-center gap-1.5 text-sm text-os-muted">
             <span>Classes go to</span>
             <div className="min-w-0">
               <Select
@@ -917,7 +910,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
                 onChange={setDestination}
                 options={data.classDestinations.map((d) => ({ value: destinationValue(d), label: d.label }))}
                 ariaLabel="Calendar classes go to"
-                buttonClassName="inline-flex items-center gap-1 font-semibold text-os-accent-ink hover:underline"
+                buttonClassName="inline-flex items-center gap-1 font-semibold text-os-accent-ink hover:underline" bare
               />
             </div>
           </div>
@@ -928,7 +921,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
 
       {termClasses.length > 0 && (
         <div className="flex flex-col gap-2 pt-2">
-          <p className="text-[13px] font-bold text-foreground">Your {termCode} classes</p>
+          <p className="text-sm font-bold text-foreground">Your {termCode} classes</p>
           <ul className="flex flex-col gap-1.5">
             {termClasses.map((c) =>
               form?.classId === c.id ? (

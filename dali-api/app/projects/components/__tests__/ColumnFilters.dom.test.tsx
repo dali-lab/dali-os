@@ -50,8 +50,8 @@ afterEach(() => {
   container.remove();
 });
 
-const q = <T extends Element = HTMLElement>(sel: string) => container.querySelector<T>(sel);
-const all = (sel: string) => [...container.querySelectorAll<HTMLElement>(sel)];
+const q = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
+const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
 const click = async (el: Element | null) => {
   expect(el).not.toBeNull();
   await act(async () => {
@@ -66,10 +66,10 @@ const inPage = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)]
 describe("ColumnFilters", () => {
   it("opens the field menu, then the value picker, and applies a value", async () => {
     await mount();
-    await click(q("button[aria-haspopup='menu']"));
-    expect(q("[role='menu']")).not.toBeNull();
+    await click(q("button[aria-haspopup='dialog']"));
+    expect(q("[data-column]")).not.toBeNull();
 
-    await click(byText("[role='menuitem']", "Domain"));
+    await click(byText("[data-column]", "Domain"));
     expect(q("[role='listbox']")).not.toBeNull();
 
     await click(byText("[role='option']", "Design"));
@@ -89,8 +89,8 @@ describe("ColumnFilters", () => {
     expect(roleOptions.some((t) => t?.startsWith("Designer"))).toBe(true);
     expect(roleOptions.some((t) => t?.startsWith("Developer"))).toBe(true);
     // ...so open Domain through the add menu instead for cross-column counts.
-    await click(q("button[aria-haspopup='menu']"));
-    await click(byText("[role='menuitem']", "Domain"));
+    await click(q("button[aria-haspopup='dialog']"));
+    await click(byText("[data-column]", "Domain"));
     const options = all("[role='option']");
     const count = (label: string) =>
       options.find((o) => o.textContent?.includes(label))?.querySelector(".tabular-nums")
@@ -101,8 +101,8 @@ describe("ColumnFilters", () => {
 
   it("filters picker options by search", async () => {
     await mount();
-    await click(q("button[aria-haspopup='menu']"));
-    await click(byText("[role='menuitem']", "Domain"));
+    await click(q("button[aria-haspopup='dialog']"));
+    await click(byText("[data-column]", "Domain"));
     const input = q<HTMLInputElement>("input[type='search']");
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(
@@ -126,13 +126,13 @@ describe("ColumnFilters", () => {
     expect(container.textContent).toContain("3 members");
   });
 
-  it("clears every filter at once", async () => {
+  it("clears every filter at once with Clear", async () => {
     await mount([
       { columnKey: "domain", values: ["Design"] },
       { columnKey: "role", values: ["Developer"] },
     ]);
     expect(all(PILL)).toHaveLength(2);
-    await click(byText("button", "Clear all"));
+    await click(byText("button", "Clear"));
     expect(all(PILL)).toHaveLength(0);
   });
 
@@ -170,7 +170,7 @@ describe("ColumnFilters", () => {
 
   it("badges the Filter button with the number of picked values", async () => {
     await mount([{ columnKey: "domain", values: ["Design", "Engineering"] }]);
-    expect(q("button[aria-haspopup='menu']")!.textContent).toContain("2");
+    expect(q("button[aria-haspopup='dialog']")!.textContent).toContain("2");
   });
 
   it("toggles a value from a pill and keeps its panel open", async () => {
@@ -192,8 +192,8 @@ describe("ColumnFilters", () => {
 
   it("clears a column from the add menu's value list", async () => {
     await mount([{ columnKey: "domain", values: ["Design"] }]);
-    await click(q("button[aria-haspopup='menu']"));
-    await click(byText("[role='menuitem']", "Domain"));
+    await click(q("button[aria-haspopup='dialog']"));
+    await click(byText("[data-column]", "Domain"));
     await click(byText("button", "Clear domain"));
     expect(q(PILL)).toBeNull();
   });

@@ -24,7 +24,7 @@ export function RankedChoicesPanel({
   questions: Question[];
   blocks: RankedBlock[];
 }) {
-  const { heading, formTrigger } = useOsChrome();
+  const { heading } = useOsChrome();
   const fetcher = useFetcher<{ ok?: true; error?: string }>();
   const [blocks, setBlocks] = useState<RankedBlock[]>(saved);
   const dirty = JSON.stringify(blocks) !== JSON.stringify(saved);
@@ -44,17 +44,17 @@ export function RankedChoicesPanel({
   return (
     <div className="flex flex-col gap-3">
       <span className={heading}>Ranked choices</span>
-      <span className="text-xs text-os-grey">
+      <span className="text-xs text-muted-foreground">
         When Core edits a response, these choices can be reordered. Each choice moves with its answers.
       </span>
       {blocks.length === 0 && suggestion.length > 0 && (
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => setBlocks(suggestion)}>
+        <Button variant="secondary" className="self-start" onClick={() => setBlocks(suggestion)}>
           Fill in from this form
         </Button>
       )}
       <ol className="flex flex-col gap-3">
         {blocks.map((block, i) => (
-          <li key={i} className="flex flex-col gap-2 rounded-os-item bg-os-well p-3">
+          <li key={i} className="flex flex-col gap-2 rounded-os-item bg-popover p-3 border border-border">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-foreground">Choice {i + 1}</span>
               <IconButton
@@ -69,7 +69,7 @@ export function RankedChoicesPanel({
               ariaLabel={`Choice ${i + 1} question`}
               placeholder="Pick the choice question"
               options={choiceOptions}
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
               onChange={(v) => update(i, { choiceKey: v })}
             />
             <MultiSelect
@@ -78,7 +78,7 @@ export function RankedChoicesPanel({
               placeholder="Questions that go with it"
               options={followUpOptions.filter((o) => o.value !== block.choiceKey)}
               searchable
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
               onChange={(keys) => update(i, { followUpKeys: byQuestionOrder(keys) })}
             />
           </li>
@@ -87,16 +87,14 @@ export function RankedChoicesPanel({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
-          size="sm"
           onClick={() => setBlocks((bs) => [...bs, { choiceKey: "", followUpKeys: [] }])}
         >
-          <Plus className="h-3.5 w-3.5" aria-hidden />
+          <Plus className="size-icon-sm" aria-hidden />
           Add a choice
         </Button>
         {dirty && (
           <Button
             variant="primary"
-            size="sm"
             disabled={!!problem || fetcher.state !== "idle"}
             onClick={() =>
               fetcher.submit(

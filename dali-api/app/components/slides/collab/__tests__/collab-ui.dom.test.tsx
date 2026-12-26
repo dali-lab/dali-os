@@ -389,7 +389,7 @@ describe("Inspector", () => {
       const slide = { ...snap.slides[0], layoutId: "content" };
       return { ...base, slide, selection: ["body"], ...over };
     };
-    const openText = (el: HTMLElement) => click([...el.querySelectorAll("[role=radio]")].find((b) => b.textContent === "Text") ?? null);
+    const openText = (el: HTMLElement) => click([...el.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Text") ?? null);
 
     it("sets the step a text slot appears at and its bullets", () => {
       const onBuild = vi.fn();
@@ -441,7 +441,7 @@ describe("Inspector", () => {
     vi.stubGlobal("location", { assign });
     const open = (props: object) => {
       const el = render(createElement(Inspector, { ...base, slide: snap.slides[0], downloadHref: "/slides/p1/export.pptx", ...props }));
-      click([...el.querySelectorAll("[role=radio]")].find((b) => b.textContent === "Deck") ?? null);
+      click([...el.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Deck") ?? null);
       return el;
     };
     const buttons = (el: HTMLElement) => [...el.querySelectorAll("button")].filter((b) => /PowerPoint|Import slides/.test(b.textContent ?? ""));
@@ -460,7 +460,7 @@ describe("Inspector", () => {
     const { snap } = deck(1);
     const onTextStyle = vi.fn();
     const el = render(createElement(Inspector, { ...base, slide: snap.slides[0], selection: ["body"], onTextStyle }));
-    click([...el.querySelectorAll("[role=radio]")].find((b) => b.textContent === "Text") ?? null);
+    click([...el.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Text") ?? null);
     click([...el.querySelectorAll("[aria-label='Text style'] button")].find((b) => b.textContent === "Kicker") ?? null);
     expect(onTextStyle).toHaveBeenCalledWith("body", "kicker");
   });

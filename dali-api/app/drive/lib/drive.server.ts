@@ -18,6 +18,7 @@
 //   • Forms:          Pages (kind Form), filtered by page access like docs.
 
 import { prisma } from "~/lib/db.server";
+import { cycleLabel } from "~/lib/terms.shared";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import { getPageAccess, getPageAccessBulk, governingScopeMap, layerRowsById, PAGE_ACCESS_SELECT, type AncestorRow } from "~/lib/pageAccess.server";
 import { canViewFile } from "~/lib/fileAccess.server";
@@ -1098,7 +1099,7 @@ export async function buildLinkedProcessMap(): Promise<Map<string, { label: stri
   for (const c of cycleAppForms) {
     if (c.applicationFormId && !map.has(c.applicationFormId)) {
       map.set(c.applicationFormId, {
-        label: `Hiring – ${c.name}`,
+        label: `Hiring ${cycleLabel(c.name)}`,
         href: `/hiring/lead/cycle/${c.id}`,
       });
     }
@@ -1106,7 +1107,7 @@ export async function buildLinkedProcessMap(): Promise<Map<string, { label: stri
   for (const c of cycleContinuedForms) {
     if (c.continuedInterestFormId && !map.has(c.continuedInterestFormId)) {
       map.set(c.continuedInterestFormId, {
-        label: `Hiring – ${c.name}`,
+        label: `Hiring ${cycleLabel(c.name)}`,
         href: `/hiring/lead/cycle/${c.id}`,
       });
     }
@@ -1114,7 +1115,7 @@ export async function buildLinkedProcessMap(): Promise<Map<string, { label: stri
   for (const df of domainForms) {
     if (!map.has(df.formId)) {
       map.set(df.formId, {
-        label: `Hiring – ${df.applicationCycle.name}`,
+        label: `Hiring ${cycleLabel(df.applicationCycle.name)}`,
         href: `/hiring/lead/cycle/${df.applicationCycle.id}`,
       });
     }
@@ -1123,7 +1124,7 @@ export async function buildLinkedProcessMap(): Promise<Map<string, { label: stri
     if (o.applicationFormId && !map.has(o.applicationFormId)) {
       map.set(o.applicationFormId, {
         label: o.title,
-        href: `/education/manage/${o.id}`,
+        href: `/education/${o.id}`,
       });
     }
   }
@@ -1149,7 +1150,7 @@ export async function buildLinkedProcessMap(): Promise<Map<string, { label: stri
  * distinguishing the hiring-cycle gate from ordinary lab agreements.
  */
 export function agreementProcessLabel(gateScope: string): string {
-  return gateScope === "HiringCycle" ? "Hiring – confidentiality" : "Agreement";
+  return gateScope === "HiringCycle" ? "Hiring confidentiality" : "Agreement";
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────

@@ -26,9 +26,7 @@ function TeamTermGroup({
         {/* "Current" only when this group's term IS the current term —
             the newest group may be a past term on a wrapped project. */}
         {currentTermCode !== null && team.code === currentTermCode && (
-          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-os-green/40 bg-os-green/15 text-os-green">
-            Current
-          </span>
+          <Pill className="ml-2">Current</Pill>
         )}
       </div>
       {/* The design's member cards: avatar, name, and the role as plain text.
@@ -39,14 +37,14 @@ function TeamTermGroup({
         {team.members.map((m) => (
           <div
             key={m.assignmentId}
-            className="flex items-center gap-3 rounded-os-item bg-os-container/40 p-3"
+            className="flex items-center gap-3 rounded-os-item bg-os-well p-3"
           >
             <Avatar photoUrl={m.photoUrl} name={m.name} size="sm" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold text-foreground">
                 {m.name}
               </div>
-              <div className="truncate text-[12px] text-os-muted">
+              <div className="truncate text-xs text-os-muted">
                 {m.domain}
               </div>
             </div>
@@ -57,12 +55,12 @@ function TeamTermGroup({
                   title={`Change ${m.name}'s level on their profile`}
                   className="flex-shrink-0"
                 >
-                  <Pill tone="accent" size="sm" className="transition-colors hover:bg-os-accent/25">
+                  <Pill className="transition-colors hover:bg-muted">
                     Mentor
                   </Pill>
                 </Link>
               ) : (
-                <Pill tone="accent" size="sm" className="flex-shrink-0">
+                <Pill className="flex-shrink-0">
                   Mentor
                 </Pill>
               ))}
@@ -100,7 +98,7 @@ export function PrincipalInvestigatorsSection({
       <h2 className={sectionTitle}>
         Principal Investigators
       </h2>
-      <div className="flex flex-col gap-2 rounded-os-card bg-os-container/40 p-3">
+      <div className="flex flex-col gap-2 rounded-os-card bg-os-well p-3">
         {rows.map((t) => {
           const pi = pisByTerm[t.id] ?? null;
           const isCurrent = currentTermId !== null && t.id === currentTermId;
@@ -112,9 +110,7 @@ export function PrincipalInvestigatorsSection({
               <div className="text-xs font-medium text-muted-foreground">
                 {t.code}
                 {isCurrent && (
-                  <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-os-green/40 bg-os-green/15 text-os-green">
-                    Current
-                  </span>
+                  <Pill className="ml-2">Current</Pill>
                 )}
               </div>
               {canEdit ? (
@@ -164,7 +160,7 @@ export function TeamSection({
         Team
       </h2>
       {teams.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No team assignments yet.</p>
+        <p className="text-sm text-muted-foreground">No team assignments yet.</p>
       ) : (
         <div className="flex flex-col gap-3">
           <TeamTermGroup
@@ -182,14 +178,14 @@ export function TeamSection({
                 type="button"
                 onClick={() => setShowPrevious((v) => !v)}
                 aria-expanded={showPrevious}
-                className="flex w-full items-center gap-2 rounded-os-item bg-os-container/40 px-3 py-2.5 text-left text-sm font-semibold text-os-grey transition-colors hover:text-foreground"
+                className="flex w-full items-center gap-2 rounded-os-item bg-muted/40 px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
               >
                 {showPrevious ? (
-                  <ChevronDown className="h-4 w-4 flex-shrink-0" />
+                  <ChevronDown className="size-icon flex-shrink-0" />
                 ) : (
-                  <ChevronRight className="h-4 w-4 flex-shrink-0" />
+                  <ChevronRight className="size-icon flex-shrink-0" />
                 )}
-                <Folder className="h-4 w-4 flex-shrink-0" />
+                <Folder className="size-icon flex-shrink-0" />
                 Previous teams
                 <span className="ml-auto text-xs font-semibold text-os-muted">
                   {previousTeams.length}

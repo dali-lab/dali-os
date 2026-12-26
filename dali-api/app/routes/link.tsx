@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // /link — the device-pairing approval page, opened in a real browser tab (the
 // system browser for the Tauri desktop app; a normal tab for the Relay browser
 // extension). Shows the device label + userCode for the user to eyeball-compare
@@ -82,15 +83,15 @@ const SSO_BUTTON =
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground flex items-center justify-center px-4 py-10">
+    <div className="os-shell min-h-screen bg-background text-foreground flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="text-center">
-          <span className="font-os-logo text-2xl font-semibold text-os-accent">dali.os</span>
+          <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">dali.os</span>
         </div>
-        <div className="mt-6 rounded-os-card bg-os-card p-8">
+        <div className="mt-6 rounded-os-card bg-card p-8 border border-border">
           {children}
         </div>
-        <p className="mt-6 text-center text-xs text-os-grey">
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           Manage paired devices under Settings → Your devices.
         </p>
       </div>
@@ -115,7 +116,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
       <Shell>
         <h1 className="text-xl font-semibold text-foreground">✅ Device approved</h1>
         <p className="mt-3 text-sm text-muted-foreground">
-          Head back to the app you were linking — it'll finish signing in
+          Head back to the app you were linking. It'll finish signing in
           automatically. You can close this tab.
         </p>
       </Shell>
@@ -203,7 +204,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           />
           <button
             type="submit"
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             Continue
           </button>
@@ -262,15 +263,12 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           </dd>
         </div>
       </dl>
-      {/* Security caution gets a coral-tinted callout (the brand's attention
-          color) so it stands out in both themes, rather than a fixed light
-          amber panel that clashed with the dark card. */}
-      <p className="mt-4 rounded-lg border border-os-accent/30 bg-os-accent/10 px-4 py-3 text-xs text-foreground">
-        ⚠️ Confirm this code matches the one shown in the app. Only approve if{" "}
+      <Notice tone="warning" className="mt-4">
+        Confirm this code matches the one shown in the app. Only approve if{" "}
         <em>you</em> just started sign-in from this app on this computer.
         Approving keeps it signed in to your account until you sign out or
         revoke it.
-      </p>
+      </Notice>
       <p className="mt-3 text-xs text-muted-foreground">
         Approving as <strong>{data.email}</strong> —{" "}
         <Link to="/logout" className="underline hover:text-foreground">
@@ -291,7 +289,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           type="submit"
           name="intent"
           value="cancel"
-          className={buttonClasses("secondary", "md")}
+          className={buttonClasses("ghost")}
         >
           Cancel
         </button>

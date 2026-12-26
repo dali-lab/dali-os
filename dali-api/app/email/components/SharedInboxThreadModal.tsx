@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { modalCardClass } from "~/components/os-chrome";
 import { useEffect, useState } from "react";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -50,14 +51,14 @@ export function SharedInboxThreadModal({ url, onClose }: { url: string; onClose:
   const titleId = "shared-inbox-thread-title";
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-3xl")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("wide")}>
       <ModalHeader
         titleId={titleId}
         title={state.status === "ready" ? state.messages[0]?.subject || "(no subject)" : "Email thread"}
         onClose={onClose}
       />
       {state.status === "loading" && (
-        <p className="text-sm text-muted-foreground py-6 text-center">Loading thread…</p>
+        <SkeletonText lines={6} label="Loading thread" />
       )}
       {state.status === "error" && (
         <p className="text-sm text-muted-foreground py-6 text-center">{state.message}</p>

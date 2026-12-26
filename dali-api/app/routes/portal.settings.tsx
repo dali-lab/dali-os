@@ -1,3 +1,6 @@
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
 import { Form, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/portal.settings";
@@ -13,7 +16,6 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isValidTimezone } from "~/lib/timezone";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { PhotoUploadField } from "~/components/PhotoUploadField";
 import { AppearanceSettingsBlock } from "~/components/settings/AppearanceSettingsBlock";
@@ -113,7 +115,6 @@ export async function action({ request }: Route.ActionArgs) {
   return { ok: true as const };
 }
 
-const INLINE_ERROR_FIELDS: string[] = ["name", "phoneNumber", "classYear", "classYearLocked", "study", "timeZone"];
 
 export default function PortalSettings({ actionData }: Route.ComponentProps) {
   const chrome = useOsChrome();
@@ -123,7 +124,8 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
     navigation.state !== "idle" &&
     navigation.formMethod?.toLowerCase() === "post" &&
     navigation.formData?.get("intent") !== "notifications";
-  const error = actionData && "error" in actionData ? actionData.error : null;
+  const error = actionData && "error" in actionData ? (actionData.error ?? null) : null;
+  const profileForm = useFormDirty({ saving: savingProfile, error });
   const errorField = actionData && "field" in actionData ? actionData.field : null;
   const saved = actionData && "ok" in actionData ? actionData : null;
   const toast = useToast();
@@ -141,16 +143,13 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
     ) : null;
 
   return (
-    <div className="max-w-3xl px-6 py-10 flex flex-col gap-8">
-      <h1 className={chrome.pageTitle}>Settings</h1>
+    <div className="box-content max-w-reading px-6 py-10 flex flex-col gap-8">
+      <PageTitle hidden>Settings</PageTitle>
 
-      {error && !(errorField && INLINE_ERROR_FIELDS.includes(errorField)) && (
-        <p role="alert" className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>
-      )}
-
-      <section className="rounded-os-card bg-os-card p-5">
+        <Form method="post" key={profileForm.formKey} ref={profileForm.formRef} className="os-form flex flex-col gap-4">
+          <section className="rounded-os-card bg-card p-5 border border-border">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Profile</h2>
-        <Form method="post" className="os-form flex flex-col gap-4">
+          <div className="flex flex-col gap-4">
           <PhotoUploadField
             userId={userId}
             name={`${me.firstName ?? ""} ${me.lastName ?? ""}`.trim()}
@@ -244,13 +243,18 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
             <TimeZoneField defaultValue={me.timeZone} />
             {fieldError("timeZone")}
           </div>
-          <Button type="submit" variant="primary" size="md" className="self-start" disabled={savingProfile}>
-            {savingProfile ? "Saving…" : "Save profile"}
-          </Button>
+          </div>
+          </section>
+          <SaveBar
+            dirty={profileForm.dirty}
+            changed={profileForm.changed}
+            saving={savingProfile}
+            error={profileForm.error}
+            onDiscard={profileForm.discard}
+          />
         </Form>
-      </section>
 
-      <section className="rounded-os-card bg-os-card p-5">
+      <section className="rounded-os-card bg-card p-5 border border-border">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Appearance</h2>
         <AppearanceSettingsBlock />
       </section>
@@ -262,7 +266,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
         </section>
       )}
 
-      <section className="rounded-os-card bg-os-card p-5">
+      <section className="rounded-os-card bg-card p-5 border border-border">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Passkeys</h2>
         <PasskeysSettingsBlock />
       </section>

@@ -42,11 +42,10 @@ test.describe('domain lead workflow', () => {
     // Fall 2026 is blind-reviewed and other specs advance it mid-run: Alice reads
     // as "Applicant N" while Engineering's window is open, by name after.
     await expect(page.getByRole('heading', { name: /^(Alice Johnson|Applicant \d+)$/ })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'General information' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'About the applicant' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Engineering challenge' })).toBeVisible();
-    // Delibs are no longer their own section: every stage change is one
-    // Decisions timeline, and a lead can move a stage without a delib.
-    await expect(page.getByRole('heading', { name: 'Decisions', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Decision', exact: true })).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Move to stage' })).toBeVisible();
   });
 

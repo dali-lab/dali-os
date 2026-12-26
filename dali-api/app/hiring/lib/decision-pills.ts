@@ -1,3 +1,4 @@
+import { isInReviewPipeline, isReopenedDraft, isWithdrawn } from "./application-pipeline-filter";
 import type { DecisionStage, DecisionType } from "~/types";
 
 // Append-only Decision rows mean "current decision per type" is just the row at
@@ -149,7 +150,7 @@ export type PrePipelinePill = "Reviewing" | "InterviewScheduled" | "PostIntervie
 
 type PrePipelineInput = {
   closureReason?: string | null;
-  application: { statusUpdates: Array<{ newStatus: string }> };
+  application: { statusUpdates: Array<{ newStatus: string; createdAt?: Date | string }> };
   interviews: Array<{ status: string }>;
   decisions: unknown[];
 };
@@ -163,12 +164,7 @@ export function synthesizePrePipelinePill(
   if (da.decisions.length > 0) return null;
   if (da.closureReason) return null;
 
-  // Withdrawn applications drop out of the active review pipeline, so the
-  // pre-pipeline pill ("Reviewing"/"PostInterview"/etc.) should not surface.
-  const hasWithdrawn = da.application.statusUpdates.some(
-    (u) => u.newStatus === "Withdrawn",
-  );
-  if (hasWithdrawn) return null;
+  if (isWithdrawn(da.application.statusUpdates) || isReopenedDraft(da.application.statusUpdates)) return null;
 
   if (da.interviews.some((i) => i.status === "Scheduled")) {
     return "InterviewScheduled";
@@ -177,10 +173,7 @@ export function synthesizePrePipelinePill(
     return "PostInterview";
   }
 
-  const hasSubmitted = da.application.statusUpdates.some(
-    (u) => u.newStatus === "Submitted",
-  );
-  if (hasSubmitted) return "Reviewing";
+  if (isInReviewPipeline(da.application.statusUpdates)) return "Reviewing";
 
   return null;
 }

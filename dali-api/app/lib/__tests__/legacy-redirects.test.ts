@@ -20,6 +20,7 @@ const CASES: Case[] = [
   ["/admin/activities", "/admin/onboarding", 301],
   ["/admin/activities/abc123?tab=x", "/admin/onboarding/abc123?tab=x", 301],
   ["/core/rooms?room=1", "/admin/rooms?room=1", 301],
+  ["/rooms?date=2026-12-30", "/calendar/rooms?date=2026-12-30", 301],
 
   ["/hiring/emails?x=1", "/core/communications/email", 302],
   ["/hiring/emails/t1", "/core/communications/email", 302],
@@ -53,8 +54,8 @@ const CASES: Case[] = [
   ["/hiring/analytics?cycleId=c%201&x=1", "/hiring/applications?cycle=c%201", 302],
   ["/hiring/analytics", "/hiring/applications", 302],
   ["/hiring/lead/internal-cycle/c1?tab=setup", "/hiring/lead/cycle/c1?tab=setup", 302],
-  ["/forms/responses/f1", "/forms/edit/f1?view=results", 302],
-  ["/forms/responses/f1?version=3&x=1", "/forms/edit/f1?view=results&version=3", 302],
+  ["/forms/responses/f1", "/forms/edit/f1?tab=summary", 302],
+  ["/forms/responses/f1?version=3&x=1", "/forms/edit/f1?tab=summary&version=3", 302],
 
   ["/projects/staffing?term=25F", "/core/staffing?term=25F", 302],
   ...["/core", "/projects"].flatMap((area) =>

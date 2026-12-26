@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { projectContextLine } from "../partner-project-status";
+
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
 const term = { code: "26F", startMs: Date.UTC(2026, 8, 21), endMs: Date.UTC(2026, 11, 4) };
 const now = new Date("2026-10-14T16:00:00Z");

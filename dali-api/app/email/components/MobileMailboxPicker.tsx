@@ -1,5 +1,4 @@
 import { Select, type SelectOption } from "~/components/ui/floating";
-import { useSelectTriggerClass } from "~/components/ui/floating/os-styles";
 import { MAIL_FOLDERS, type MailFolderKey } from "~/email/lib/folders";
 
 export type MobileFolderKey = MailFolderKey | "drafts";
@@ -29,7 +28,6 @@ export function MobileMailboxPicker({
   onInbox: (inboxId: string | null) => void;
   onFolder: (folder: MobileFolderKey) => void;
 }) {
-  const triggerClass = `${useSelectTriggerClass()} w-full`;
   const inboxOptions: SelectOption[] = [
     { value: ALL_INBOXES, label: "All inboxes" },
     ...inboxes.map((a) => ({ value: a.id, label: a.label })),
@@ -41,14 +39,14 @@ export function MobileMailboxPicker({
         value={inbox ?? ALL_INBOXES}
         options={inboxOptions}
         onChange={(v) => onInbox(v === ALL_INBOXES ? null : v)}
-        buttonClassName={triggerClass}
+        buttonClassName="w-full"
       />
       <Select<MobileFolderKey>
         ariaLabel="Folder"
         value={folder}
         options={folderOptions(draftCount)}
         onChange={onFolder}
-        buttonClassName={triggerClass}
+        buttonClassName="w-full"
       />
     </div>
   );

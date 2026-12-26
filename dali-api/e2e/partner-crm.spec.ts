@@ -69,24 +69,54 @@ test.describe('partner CRM settings (Core)', () => {
     await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
   });
 
-  test('saves the stale threshold from the settings modal', async ({ page }) => {
-    await page.goto('/core/partners?settings=1');
+  test('saves the stale threshold from the Settings tab', async ({ page }) => {
+    await page.goto('/core/partners/settings');
     const staleInput = page.locator('input[name="staleDays"]');
-    await staleInput.fill('21');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+    const next = (await staleInput.inputValue()) === '21' ? '22' : '21';
+    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
+    await staleInput.fill(next);
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
     await page.reload();
-    await expect(page.locator('input[name="staleDays"]')).toHaveValue('21');
+    await expect(page.locator('input[name="staleDays"]')).toHaveValue(next);
   });
 
-  test('opens settings from the gear on the board, and the old URL lands there', async ({ page }) => {
+  test('opens settings from the tab at the end of the row, and an old link lands there', async ({ page }) => {
     await page.goto('/core/partners');
-    await page.getByRole('button', { name: 'Partner settings' }).click();
-    await expect(page.getByRole('heading', { name: 'Partner settings' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Settings', exact: true }).getByRole('link').click();
+    await expect(page).toHaveURL(/\/core\/partners\/settings$/);
+    await expect(page.getByRole('heading', { name: 'Maintenance prices' })).toBeVisible();
 
-    await page.goto('/core/partners/settings');
-    await expect(page).toHaveURL(/\/core\/partners\?settings=1/);
-    await expect(page.getByRole('heading', { name: 'Partner settings' })).toBeVisible();
+    await page.goto('/core/partners?settings=1');
+    await expect(page).toHaveURL(/\/core\/partners\/settings$/);
+  });
+});
+
+test.describe('partner application page (Core)', () => {
+  test.beforeEach(async ({ loginAs }) => {
+    await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
+  });
+
+  test('renames an application from the page menu, and Delete asks first', async ({ page }) => {
+    await page.goto('/core/partners');
+    await page.getByText('Lab sensor dashboard', { exact: true }).click();
+    await page.getByRole('link', { name: 'Open full page' }).click();
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText('Lab sensor dashboard');
+
+    for (const name of ['Lab sensor wall', 'Lab sensor dashboard']) {
+      await page.getByRole('button', { name: 'More actions' }).click();
+      await page.getByRole('menuitem', { name: 'Rename' }).click();
+      await page.getByRole('textbox', { name: 'Page name' }).fill(name);
+      await page.keyboard.press('Enter');
+      await expect(title).toHaveText(name);
+    }
+
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete application' }).click();
+    await expect(page.getByText('Delete “Lab sensor dashboard”?')).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(title).toBeVisible();
   });
 });
 

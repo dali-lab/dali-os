@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   applicationColumns,
+  applicationStatusLook,
+  knownStatuses,
   visibleSort,
   CYCLE_SCOPED_PARAMS,
   DEFAULT_SORT,
@@ -18,7 +20,6 @@ describe("filtersFromParams", () => {
     expect(filtersFromParams(params(""))).toEqual({
       domainIds: [],
       statuses: [],
-      stage: null,
       engagement: [],
       eventIds: [],
       pieIncludesInProgress: false,
@@ -34,8 +35,7 @@ describe("filtersFromParams", () => {
       ),
     ).toEqual({
       domainIds: ["d1", "d2"],
-      statuses: ["Submitted"],
-      stage: "Interview",
+      statuses: ["Submitted", "Interview"],
       engagement: ["returning", "educated"],
       eventIds: ["ev1"],
       pieIncludesInProgress: true,
@@ -48,8 +48,30 @@ describe("filtersFromParams", () => {
     ]);
   });
 
-  it("treats an empty stage as no stage", () => {
-    expect(filtersFromParams(params("stage=")).stage).toBeNull();
+  it("reads the old stage param as a status", () => {
+    expect(filtersFromParams(params("stage=")).statuses).toEqual([]);
+    expect(filtersFromParams(params("stage=Rejected")).statuses).toEqual(["Rejected"]);
+  });
+});
+
+describe("knownStatuses", () => {
+  it("keeps only the statuses this viewer's list can show", () => {
+    expect(knownStatuses(["Rejected", "Submitted"], true)).toEqual(["Rejected"]);
+    expect(knownStatuses(["Rejected", "Submitted"], false)).toEqual(["Submitted"]);
+  });
+  it("reads a remembered Draft as not submitted for people who see stages", () => {
+    expect(knownStatuses(["Draft", "InProgress"], true)).toEqual(["InProgress"]);
+    expect(knownStatuses(["Draft"], false)).toEqual(["Draft"]);
+  });
+});
+
+describe("applicationStatusLook", () => {
+  it("words an unsubmitted application the same for everyone", () => {
+    expect(applicationStatusLook("Draft")).toEqual({ label: "Not submitted", dot: "unset" });
+    expect(applicationStatusLook("InProgress")).toEqual({ label: "Not submitted", dot: "unset" });
+  });
+  it("words a rejection as staff read it", () => {
+    expect(applicationStatusLook("Rejected")).toEqual({ label: "Rejected", dot: "stopped" });
   });
 });
 
@@ -76,10 +98,10 @@ describe("writeViewParams", () => {
     expect(writeViewParams(params("cycle=c1&status=A"), { statuses: [] }).toString()).toBe("cycle=c1");
   });
 
-  it("sets and clears the stage and the in-progress toggle", () => {
-    const on = writeViewParams(params(""), { stage: "Interview", pieIncludesInProgress: true });
-    expect(on.toString()).toBe("stage=Interview&pie=all");
-    expect(writeViewParams(on, { stage: null, pieIncludesInProgress: false }).toString()).toBe("");
+  it("drops the old stage param once a status is picked, and sets and clears the in-progress toggle", () => {
+    const on = writeViewParams(params("stage=Rejected"), { statuses: ["Accepted"], pieIncludesInProgress: true });
+    expect(on.toString()).toBe("status=Accepted&pie=all");
+    expect(writeViewParams(on, { statuses: [], pieIncludesInProgress: false }).toString()).toBe("");
   });
 
   it("writes a sort, and leaves the default out of the URL", () => {
@@ -93,7 +115,6 @@ describe("writeViewParams", () => {
     const view = {
       domainIds: ["d1"],
       statuses: ["Submitted", "Rejected"],
-      stage: "Offer",
       engagement: ["attendedEvent" as const],
       eventIds: ["ev1", "ev2"],
       pieIncludesInProgress: true,
@@ -117,6 +138,7 @@ describe("sortApplications", () => {
     domain: "Dev",
     status: "Submitted",
     submittedAt: null as string | null,
+    reviewsIn: null as string | null,
     reviewers: null as string | null,
     interviewers: null as string | null,
     ...over,
@@ -155,10 +177,17 @@ describe("sortApplications", () => {
 });
 
 describe("applicationColumns", () => {
-  const keys = (status: string) => applicationColumns(status).map((c) => c.key);
+  const keys = (status: string, showPipeline = false) => applicationColumns(status, showPipeline).map((c) => c.key);
 
-  it("shows reviewers and interviewers instead of the submitted date while under review", () => {
-    expect(keys("UnderReview")).toEqual(["name", "domain", "status", "reviewers", "interviewers"]);
+  it("adds who is on each applicant while under review", () => {
+    expect(keys("UnderReview")).toEqual(["name", "domain", "status", "reviewers", "interviewers", "submittedAt"]);
+  });
+
+  it("counts the reviews in for Core and domain leads once applications close", () => {
+    expect(keys("Open", true)).not.toContain("reviewsIn");
+    expect(keys("UnderReview", true)).toContain("reviewsIn");
+    expect(keys("Completed", true)).toEqual(["name", "domain", "status", "reviewsIn", "submittedAt"]);
+    expect(keys("Completed", false)).not.toContain("reviewsIn");
   });
 
   it("shows the submitted date and no assignee columns in every other stage", () => {
@@ -176,7 +205,7 @@ describe("visibleSort", () => {
 
   it("falls back to the default when the sorted column is hidden for this cycle", () => {
     expect(visibleSort({ key: "reviewers", dir: "desc" }, applicationColumns("Open"))).toEqual(DEFAULT_SORT);
-    expect(visibleSort({ key: "submittedAt", dir: "asc" }, applicationColumns("UnderReview"))).toEqual(DEFAULT_SORT);
+    expect(visibleSort({ key: "reviewsIn", dir: "asc" }, applicationColumns("UnderReview"))).toEqual(DEFAULT_SORT);
   });
 });
 

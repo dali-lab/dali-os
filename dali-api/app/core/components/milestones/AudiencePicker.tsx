@@ -21,8 +21,8 @@ export const MAX_STACKED = 3;
 
 function Glyph({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-well text-os-grey">
-      <Icon className="h-3 w-3" aria-hidden />
+    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-well text-muted-foreground">
+      <Icon className="size-icon-sm" aria-hidden />
     </span>
   );
 }
@@ -111,11 +111,11 @@ export function AudienceTrigger({
                 name={o.name}
                 photoUrl={o.photoUrl}
                 size="xs"
-                className={cn("ring-2 ring-os-card", i > 0 && "-ml-1.5")}
+                className={cn("ring-2 ring-card", i > 0 && "-ml-1.5")}
               />
             ))}
             {extra > 0 && (
-              <span className="-ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-container px-1 text-[9px] font-semibold text-os-fg ring-2 ring-os-card">
+              <span className="-ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1 text-[10px] font-semibold text-foreground ring-2 ring-card">
                 +{extra}
               </span>
             )}
@@ -123,11 +123,11 @@ export function AudienceTrigger({
         ) : (
           <Glyph icon={lab ? Users : audience.allProjects || projects.length > 0 ? FolderKanban : UsersRound} />
         )}
-        <span className={cn("truncate", lab && "text-os-grey")}>{summary}</span>
+        <span className={cn("truncate", lab && "text-muted-foreground")}>{summary}</span>
       </span>
       <ChevronDown
         className={cn(
-          "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+          "size-icon-sm shrink-0 text-muted-foreground transition-transform duration-open",
           open && "rotate-180",
         )}
         aria-hidden
@@ -165,7 +165,7 @@ export function AudiencePicker({
       searchPlaceholder="Search people, groups and projects"
       noMatchesLabel="Nothing matches that search."
       chips={false}
-      buttonClassName={buttonClassName}
+      buttonClassName={buttonClassName} bare
       renderTrigger={({ open }) => (
         <AudienceTrigger audience={audience} people={chosen.people} groups={chosen.groups} projects={chosen.projects} open={open} />
       )}

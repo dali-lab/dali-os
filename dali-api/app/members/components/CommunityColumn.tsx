@@ -1,32 +1,17 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { ReactNode } from "react";
 import { Link, useFetcher } from "react-router";
-import { Coffee, Plus } from "lucide-react";
+import { CalendarDays, Clock, Coffee, FolderKanban, GraduationCap, MapPin, Plus, Shapes, UserRound, Users } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { LoadMore } from "~/components/ui/Pager";
-import { Segmented } from "~/components/ui/Segmented";
-import {
-  FilterGroup,
-  FilterPill,
-  FilterToggleRow,
-  FiltersPopover,
-} from "~/components/ui/filter-panel";
+import { Tabs } from "~/components/ui/Tabs";
+import { FilterBar, choiceFilter, listFilter } from "~/components/FilterBar";
 import { Select } from "~/components/ui/floating";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { cn } from "~/lib/cn";
 import { CommunitySearch } from "~/members/components/CommunitySearch";
-import {
-  DEFAULT_EVENT_WINDOW_DAYS,
-  NO_PEOPLE_FILTERS,
-  countEventFilters,
-  countPeopleFilters,
-  whyLine,
-  type CommunityPerson,
-  type CommunityPlace,
-  type CommunityViewer,
-  type EventFilters,
-  type PeopleFilters,
-} from "~/members/lib/community";
+import { DEFAULT_EVENT_WINDOW_DAYS, NO_PEOPLE_FILTERS, whyLine, type CommunityPerson, type CommunityPlace, type CommunityViewer, type EventFilters, type PeopleFilters } from "~/members/lib/community";
 import type { CommunityEvent, CommunityFilterOptions } from "~/members/lib/community.server";
 import {
   eventDateBlock,
@@ -48,7 +33,6 @@ export const DEFAULT_EVENT_FILTERS: Omit<EventFilters, "query"> = {
 };
 
 const WHO_OPTIONS = [
-  { value: "all", label: "Everyone" },
   { value: "alumni", label: "Alumni" },
   { value: "students", label: "Students" },
 ] as const;
@@ -59,148 +43,122 @@ const OPEN_TO_OPTIONS = [
 ] as const;
 
 const WINDOW_OPTIONS = [
-  { value: "any", label: "Any time" },
   { value: "7", label: "Next 7 days" },
   { value: "30", label: "Next 30 days" },
   { value: "90", label: "Next 3 months" },
 ];
 const HOST_OPTIONS = [
-  { value: "all", label: "Alumni and DALI" },
-  { value: "alumni", label: "Alumni events" },
-  { value: "dali", label: "DALI events" },
+  { value: "alumni", label: "Alumni" },
+  { value: "dali", label: "DALI" },
 ] as const;
 const MODE_OPTIONS = [
-  { value: "all", label: "In person and online" },
   { value: "inPerson", label: "In person" },
   { value: "online", label: "Online" },
 ] as const;
 
-const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-
-function PeopleFilterPanel({
-  filters,
-  onChange,
-  options,
-}: {
-  filters: PeopleFilters;
-  onChange: (next: PeopleFilters) => void;
-  options: CommunityFilterOptions;
-}) {
+function peopleFilterColumns(filters: PeopleFilters, onChange: (next: PeopleFilters) => void, options: CommunityFilterOptions) {
   const set = (patch: Partial<PeopleFilters>) => onChange({ ...filters, ...patch });
-  return (
-    <>
-      <FilterGroup label="Who">
-        {WHO_OPTIONS.map((o) => (
-          <FilterPill key={o.value} selected={filters.who === o.value} onClick={() => set({ who: o.value })}>
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-      {options.classYears.length > 0 && (
-        <FilterGroup label="Class">
-          {options.classYears.map((c) => (
-            <FilterPill
-              key={c.value}
-              selected={filters.classYears.includes(c.value)}
-              onClick={() => set({ classYears: toggled(filters.classYears, c.value) })}
-            >
-              {c.value}
-            </FilterPill>
-          ))}
-        </FilterGroup>
-      )}
-      {options.roles.length > 0 && (
-        <FilterGroup label="Role at DALI">
-          {options.roles.map((r) => (
-            <FilterPill
-              key={r.value}
-              selected={filters.roles.includes(r.value)}
-              onClick={() => set({ roles: toggled(filters.roles, r.value) })}
-            >
-              {r.value}
-            </FilterPill>
-          ))}
-        </FilterGroup>
-      )}
-      {options.projects.length > 0 && (
-        <FilterGroup label="Project">
-          {options.projects.map((pr) => (
-            <FilterPill
-              key={pr.id}
-              selected={filters.projectIds.includes(pr.id)}
-              onClick={() => set({ projectIds: toggled(filters.projectIds, pr.id) })}
-            >
-              {pr.name}, {pr.term}
-            </FilterPill>
-          ))}
-        </FilterGroup>
-      )}
-      <FilterGroup label="Open to">
-        {OPEN_TO_OPTIONS.map((o) => (
-          <FilterPill
-            key={o.value}
-            selected={filters.openTo.includes(o.value)}
-            onClick={() => set({ openTo: toggled(filters.openTo, o.value) })}
-          >
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-      <FilterToggleRow
-        label="Active this week"
-        checked={filters.activeThisWeek}
-        onChange={(activeThisWeek) => set({ activeThisWeek })}
-      />
-    </>
-  );
+  return [
+    choiceFilter({
+      key: "who",
+      label: "Who",
+      icon: Users,
+      value: filters.who === "all" ? null : filters.who,
+      options: WHO_OPTIONS,
+      onChange: (who) => set({ who: who ?? "all" }),
+    }),
+    ...(options.classYears.length > 0
+      ? [
+          listFilter({
+            key: "class",
+            label: "Class",
+            icon: GraduationCap,
+            values: filters.classYears.map(String),
+            options: options.classYears.map((c) => ({ value: String(c.value), label: String(c.value) })),
+            onChange: (years) => set({ classYears: years.map(Number) }),
+          }),
+        ]
+      : []),
+    ...(options.roles.length > 0
+      ? [
+          listFilter({
+            key: "role",
+            label: "Role at DALI",
+            icon: Shapes,
+            values: filters.roles,
+            options: options.roles.map((r) => ({ value: r.value, label: r.value })),
+            onChange: (roles) => set({ roles }),
+          }),
+        ]
+      : []),
+    ...(options.projects.length > 0
+      ? [
+          listFilter({
+            key: "project",
+            label: "Project",
+            icon: FolderKanban,
+            values: filters.projectIds,
+            options: options.projects.map((p) => ({ value: p.id, label: `${p.name}, ${p.term}` })),
+            onChange: (projectIds) => set({ projectIds }),
+          }),
+        ]
+      : []),
+    listFilter({
+      key: "open-to",
+      label: "Open to",
+      icon: Coffee,
+      values: filters.openTo,
+      options: OPEN_TO_OPTIONS,
+      onChange: (openTo) => set({ openTo }),
+    }),
+    choiceFilter({
+      key: "active",
+      label: "Active",
+      icon: Clock,
+      value: filters.activeThisWeek ? "week" : null,
+      options: [{ value: "week", label: "This week" }],
+      onChange: (next) => set({ activeThisWeek: next === "week" }),
+    }),
+  ];
 }
 
 type EventFilterValues = Omit<EventFilters, "query">;
 
-function EventFilterPanel({
-  filters,
-  onChange,
-}: {
-  filters: EventFilterValues;
-  onChange: (next: EventFilterValues) => void;
-}) {
-  const windowValue = filters.withinDays == null ? "any" : String(filters.withinDays);
-  return (
-    <>
-      <FilterGroup label="Date window">
-        {WINDOW_OPTIONS.map((o) => (
-          <FilterPill
-            key={o.value}
-            selected={windowValue === o.value}
-            onClick={() => onChange({ ...filters, withinDays: o.value === "any" ? null : Number(o.value) })}
-          >
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-      <FilterGroup label="Hosted by">
-        {HOST_OPTIONS.map((o) => (
-          <FilterPill key={o.value} selected={filters.host === o.value} onClick={() => onChange({ ...filters, host: o.value })}>
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-      <FilterGroup label="Where">
-        {MODE_OPTIONS.map((o) => (
-          <FilterPill key={o.value} selected={filters.mode === o.value} onClick={() => onChange({ ...filters, mode: o.value })}>
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-    </>
-  );
+function eventFilterColumns(filters: EventFilterValues, onChange: (next: EventFilterValues) => void) {
+  return [
+    choiceFilter({
+      key: "date",
+      label: "Date",
+      icon: CalendarDays,
+      scope: true,
+      value: filters.withinDays == null ? null : String(filters.withinDays),
+      options: WINDOW_OPTIONS,
+      onChange: (days) => onChange({ ...filters, withinDays: days === null ? null : Number(days) }),
+    }),
+    choiceFilter({
+      key: "host",
+      label: "Hosted by",
+      icon: UserRound,
+      value: filters.host === "all" ? null : filters.host,
+      options: HOST_OPTIONS,
+      onChange: (host) => onChange({ ...filters, host: host ?? "all" }),
+    }),
+    choiceFilter({
+      key: "where",
+      label: "Where",
+      icon: MapPin,
+      value: filters.mode === "all" ? null : filters.mode,
+      options: MODE_OPTIONS,
+      onChange: (mode) => onChange({ ...filters, mode: mode ?? "all" }),
+    }),
+  ];
 }
 
 function ActivityMarker({ activity }: { activity: CommunityPerson["activity"] }) {
   if (!activity) return null;
   const today = activity === "today";
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[11px] text-os-grey">
+    <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
       <span
         aria-hidden
         data-activity={activity}
@@ -218,27 +176,27 @@ export function PersonRow({ person, viewer }: { person: CommunityPerson; viewer:
   return (
     <Link
       to={`/members/${person.id}`}
-      className="flex items-start gap-2.5 rounded-os-item px-2 py-2 transition-colors hover:bg-os-container"
+      className="flex items-start gap-2.5 rounded-os-item px-2 py-2 transition-colors hover:bg-muted"
     >
       <Avatar photoUrl={person.photoUrl} name={person.name} size="sm" userId={person.id} className="mt-0.5 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-sm text-foreground">
             {person.name}
-            {year && <span className="text-os-grey"> {year}</span>}
+            {year && <span className="text-muted-foreground"> {year}</span>}
           </span>
           {person.isStudent && (
-            <span className="shrink-0 rounded-md bg-os-container px-1.5 py-0.5 text-[10px] font-semibold text-os-grey">
+            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
               Student
             </span>
           )}
           {person.openToCoffeeChats && (
-            <Coffee className="h-3.5 w-3.5 shrink-0 text-os-grey" aria-label="Open to coffee chats" />
+            <Coffee className="size-icon-sm shrink-0 text-muted-foreground" aria-label="Open to coffee chats" />
           )}
           <ActivityMarker activity={person.activity} />
         </span>
-        <span className="block truncate text-xs text-os-grey">{sub}</span>
-        {why && <span className="block truncate text-xs text-os-accent">{why}</span>}
+        <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+        {why && <span className="block truncate text-xs text-os-accent-ink">{why}</span>}
       </span>
     </Link>
   );
@@ -253,7 +211,7 @@ function DateBlock({ startsAt, tz, source }: { startsAt: string; tz: string; sou
         source === "dali" ? "bg-accent-pink" : "bg-accent-yellow",
       )}
     >
-      <span className="text-[10px] font-bold leading-none">{month}</span>
+      <span className="text-xs font-bold leading-none">{month}</span>
       <span className="mt-0.5 text-lg font-bold leading-none">{day}</span>
     </span>
   );
@@ -270,7 +228,7 @@ function RsvpButton({ event }: { event: CommunityEvent }) {
       <input type="hidden" name="intent" value="rsvp" />
       <input type="hidden" name="eventId" value={event.id} />
       <input type="hidden" name="going" value={String(!going)} />
-      <Button type="submit" size="sm" variant={going ? "secondary" : "primary"}>
+      <Button pending={fetcher.state !== "idle"} type="submit" variant={going ? "secondary" : "primary"}>
         {going ? "Going" : "RSVP"}
       </Button>
     </fetcher.Form>
@@ -287,17 +245,17 @@ export function EventRow({
   onOpen: (id: string) => void;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-os-item px-2 py-2 transition-colors hover:bg-os-container">
+    <div className="flex items-center gap-3 rounded-os-item px-2 py-2 transition-colors hover:bg-muted">
       <button type="button" onClick={() => onOpen(event.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <DateBlock startsAt={event.startsAt} tz={tz} source={event.source} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-foreground">{event.title}</span>
-          <span className="block truncate text-xs text-os-grey">{eventWhenShort(event, tz)}</span>
+          <span className="block truncate text-xs text-muted-foreground">{eventWhenShort(event, tz)}</span>
           <span className="mt-1 flex items-center gap-1.5 text-xs text-os-muted">
             {event.attendees.length > 0 && (
-              <span className="flex -space-x-1.5">
+              <span className="flex -space-x-1">
                 {event.attendees.slice(0, 3).map((a) => (
-                  <Avatar key={a.id} photoUrl={a.photoUrl} name={a.name} size="xs" className="ring-2 ring-os-card" />
+                  <Avatar key={a.id} photoUrl={a.photoUrl} name={a.name} size="xs" className="ring-2 ring-card" />
                 ))}
               </span>
             )}
@@ -313,7 +271,7 @@ export function EventRow({
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mb-3 last:mb-0">
-      <h3 className="py-1.5 text-xs font-semibold text-os-grey">{title}</h3>
+      <h3 className="py-1.5 text-xs font-semibold text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
@@ -324,14 +282,14 @@ function HostRow({ onHost }: { onHost: () => void }) {
     <button
       type="button"
       onClick={onHost}
-      className="flex items-center gap-3 rounded-os-card border border-dashed border-os-container px-3 py-3 text-left transition-colors hover:bg-os-container"
+      className="flex items-center gap-3 rounded-os-card border border-dashed border-border px-3 py-3 text-left transition-colors hover:bg-muted"
     >
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-os-item bg-accent-yellow/30 text-os-accent">
-        <Plus className="h-5 w-5" aria-hidden />
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-os-item bg-accent-yellow/30 text-os-accent-ink">
+        <Plus className="size-icon-lg" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-foreground">Host an event</span>
-        <span className="block text-xs text-os-grey">Drinks, a talk, a study night. It goes on the map.</span>
+        <span className="block text-xs text-muted-foreground">Drinks, a talk, a study night. It goes on the map.</span>
       </span>
     </button>
   );
@@ -342,7 +300,7 @@ export type CommunityColumnProps = {
   canHost: boolean;
   onHost: () => void;
   tab: CommunityTab;
-  onTab: (tab: CommunityTab) => void;
+  tabHref: (tab: CommunityTab) => string;
   peopleCount: number;
   eventsCount: number;
   query: string;
@@ -376,51 +334,46 @@ export function CommunityColumn(p: CommunityColumnProps) {
   const peopleTab = p.tab === "people";
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-      <header>
-        <h1 className="font-heading text-2xl font-medium text-foreground">{p.title}</h1>
-      </header>
-
-      <Segmented
-        value={p.tab}
-        onChange={p.onTab}
-        options={[
-          { value: "people", label: "People", count: p.peopleCount },
-          { value: "events", label: "Events", count: p.eventsCount },
-        ]}
-        ariaLabel="Show"
-        fullWidth
-        size="md"
+      <PageTitle hidden>{p.title}</PageTitle>
+      <Tabs
+        size="sm"
+        label="Show"
+        stretch
         className="shrink-0"
+        items={[
+          { label: "People", count: p.peopleCount, active: peopleTab, href: p.tabHref("people") },
+          { label: "Events", count: p.eventsCount, active: !peopleTab, href: p.tabHref("events") },
+        ]}
       />
 
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <CommunitySearch
-            tab={p.tab}
-            value={p.query}
-            onChange={p.onQuery}
-            placeName={p.placeHead?.label ?? null}
-            onClearPlace={p.onClearPlace}
-            places={p.searchPlaces}
-            people={p.searchPeople}
-            onPickPlace={p.onPickPlace}
-          />
-        </div>
-        {peopleTab ? (
-          <FiltersPopover count={countPeopleFilters(p.peopleFilters)} onReset={() => p.onPeopleFilters(NO_PEOPLE_FILTERS)}>
-            <PeopleFilterPanel filters={p.peopleFilters} onChange={p.onPeopleFilters} options={p.filterOptions} />
-          </FiltersPopover>
-        ) : (
-          <FiltersPopover count={countEventFilters(p.eventFilters)} onReset={() => p.onEventFilters(DEFAULT_EVENT_FILTERS)}>
-            <EventFilterPanel filters={p.eventFilters} onChange={p.onEventFilters} />
-          </FiltersPopover>
-        )}
-      </div>
+      <CommunitySearch
+        tab={p.tab}
+        value={p.query}
+        onChange={p.onQuery}
+        placeName={p.placeHead?.label ?? null}
+        onClearPlace={p.onClearPlace}
+        places={p.searchPlaces}
+        people={p.searchPeople}
+        onPickPlace={p.onPickPlace}
+      />
+      <FilterBar
+        key={p.tab}
+        columns={
+          peopleTab
+            ? peopleFilterColumns(p.peopleFilters, p.onPeopleFilters, p.filterOptions)
+            : eventFilterColumns(p.eventFilters, p.onEventFilters)
+        }
+        onClearAll={() =>
+          peopleTab
+            ? p.onPeopleFilters(NO_PEOPLE_FILTERS)
+            : p.onEventFilters({ ...DEFAULT_EVENT_FILTERS, withinDays: p.eventFilters.withinDays })
+        }
+      />
 
       {p.placeHead && (
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold text-foreground">{p.placeHead.label}</h2>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {placeSummary(p.tab, {
               people: p.placeHead.peopleCount,
               events: p.placeHead.eventsCount,
@@ -433,7 +386,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
       {peopleTab ? (
         <>
           {!p.placeHead && (
-            <div className="flex items-center justify-between gap-2 text-xs text-os-grey">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>{peopleCountLabel(p.people.length, null)}</span>
               <Select
                 value={p.sort}
@@ -448,7 +401,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
           )}
           <div>
             {p.people.length === 0 ? (
-              <p className="py-6 text-center text-sm text-os-muted">No one matches.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">No one matches.</p>
             ) : (
               visible.map((person) => <PersonRow key={person.id} person={person} viewer={p.viewer} />)
             )}
@@ -460,7 +413,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
             </p>
           )}
           {!p.hasLocation && (
-            <Link to="/profile" className="text-sm text-os-grey underline-offset-4 hover:text-foreground hover:underline">
+            <Link to="/profile" className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
               Add where you're based
             </Link>
           )}
@@ -469,7 +422,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
         <>
           {p.canHost && <HostRow onHost={p.onHost} />}
           {p.eventsOnMap.length === 0 && p.eventsOnline.length === 0 ? (
-            <p className="py-6 text-center text-sm text-os-muted">No upcoming events.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">No upcoming events.</p>
           ) : (
             <>
               {p.eventsOnMap.length > 0 &&

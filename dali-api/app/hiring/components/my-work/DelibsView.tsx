@@ -2,6 +2,10 @@ import { useMemo } from 'react'
 import { useRevalidator } from 'react-router'
 import { EyeOff, ListOrdered } from 'lucide-react'
 import { Section } from '~/hiring/components/Section'
+import { BOARD_CARD_CLASS, BOARD_COLUMN_CLASS, BOARD_HEADER_CLASS, ColumnTitle } from '~/components/board/column'
+import { DELIBS_COLUMN_MEANING } from '~/hiring/lib/labels'
+import { delibColumnLabel } from "~/hiring/lib/cycle-timeline"
+import { cn } from '~/lib/cn'
 import { Pill } from '~/components/ui/Pill'
 import { ApplicantPanel, delibsOrder } from '~/hiring/components/delibs/ApplicantPanel'
 import { useRecordPanel } from '~/components/side-panel/use-side-panel'
@@ -48,18 +52,18 @@ export function DelibsView({
     <>
       <Section
         title="Delibs view"
-        icon={<ListOrdered className="w-4 h-4 text-os-accent" />}
+        icon={<ListOrdered className="size-icon text-os-accent-ink" />}
         badge={
           (delibsSessions?.length ?? 0) > 0 ? (
-            <Pill dot="accent">
-              <EyeOff className="w-3 h-3" aria-hidden />
+            <Pill dot="active">
+              <EyeOff className="size-icon-sm" aria-hidden />
               Live · Read-only
             </Pill>
           ) : null
         }
       >
         {(delibsSessions?.length ?? 0) === 0 ? (
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             No active deliberations. Once your Domain Lead opens a delibs
             session, you'll see a live, read-only view of the buckets here.
           </p>
@@ -83,20 +87,6 @@ export function DelibsView({
   )
 }
 
-// Every round's columns share one palette (the names don't collide).
-// The same status tokens the domain lead's board uses, so the mirror reads
-// like the board it mirrors (and survives dark mode).
-const COLUMN_TOKENS: Record<string, string> = {
-  'No Decision': 'backlog',
-  Interview: 'todo',
-  Advance: 'todo',
-  Accept: 'done',
-  Waitlist: 'review',
-  Reject: 'cancelled',
-}
-
-const token = (name: string, part: 'fill' | 'ink') => `var(--os-status-${name}-${part})`
-
 function DelibsSessionView({
   session,
   showCycle,
@@ -116,28 +106,23 @@ function DelibsSessionView({
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-semibold text-foreground">
+        <h2 className="font-semibold text-foreground">
           {session.domain?.name ?? 'Domain'} · {session.roundLabel}
-          {showCycle && <span className="font-normal text-os-grey"> · {session.cycleName}</span>}
-        </h3>
+          {showCycle && <span className="font-normal text-muted-foreground"> · {session.cycleName}</span>}
+        </h2>
       </div>
       <div
         className={`grid grid-cols-1 gap-4 ${columns.length >= 4 ? 'md:grid-cols-4' : columns.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}
       >
         {columns.map((col) => {
           const ids = columnOrder[col] ?? []
-          const name = COLUMN_TOKENS[col] ?? 'backlog'
           return (
-            <div key={col} className="flex min-h-[160px] flex-col rounded-os-item bg-os-card">
-              <div
-                className="flex items-center justify-between gap-2 rounded-t-os-item px-3 py-2"
-                style={{ background: token(name, 'fill'), color: token(name, 'ink') }}
-              >
-                <h4 className="text-sm font-semibold">{col}</h4>
-                <span className="rounded-full border border-current/30 px-2 py-0.5 text-xs font-medium tabular-nums">
-                  {ids.length}
-                </span>
-              </div>
+            <div key={col} className={cn(BOARD_COLUMN_CLASS, 'min-h-[160px]')}>
+              <h3 className={BOARD_HEADER_CLASS}>
+                <ColumnTitle meaning={DELIBS_COLUMN_MEANING[col] ?? 'unset'} count={ids.length}>
+                  {delibColumnLabel(col)}
+                </ColumnTitle>
+              </h3>
               <div className="flex flex-1 flex-col gap-2 p-2">
                 {ids.map((id, i) => {
                   const da = appMap.get(id)
@@ -148,20 +133,20 @@ function DelibsSessionView({
                       key={id}
                       type="button"
                       onClick={() => onSelect(id)}
-                      className="flex w-full cursor-pointer items-center gap-2 rounded-os-item bg-os-well p-3 text-left transition hover:brightness-95"
+                      className={cn(BOARD_CARD_CLASS, 'flex w-full cursor-pointer items-center gap-2 p-3 text-left transition-colors hover:bg-os-card-hover')}
                     >
                       {col === 'Waitlist' && (
-                        <span className="w-4 text-xs font-semibold text-os-grey">{i + 1}.</span>
+                        <span className="w-4 text-xs font-semibold text-muted-foreground">{i + 1}.</span>
                       )}
                       <span className="text-sm font-medium text-foreground">{label}</span>
                       <span className="ml-auto">
-                        <ApplicantEngagementChip summary={emailEngagement[da?.application?.userId]} />
+                        <ApplicantEngagementChip summary={emailEngagement[da?.application?.id]} />
                       </span>
                     </button>
                   )
                 })}
                 {ids.length === 0 && (
-                  <p className="py-6 text-center text-sm text-os-grey">Empty</p>
+                  <p className="py-6 text-center text-sm text-muted-foreground">Empty</p>
                 )}
               </div>
             </div>

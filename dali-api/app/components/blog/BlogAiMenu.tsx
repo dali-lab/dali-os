@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { useState } from "react";
 import { Languages, PenLine, Sparkles, SpellCheck, Undo2, Wand2 } from "lucide-react";
 import type { DocBlock, DocEditorInstance } from "~/components/doc/schema/build";
@@ -100,26 +101,25 @@ export function BlogAiMenu({ editor }: { editor: DocEditorInstance | null }) {
       <Menu
         ariaLabel="AI tools"
         trigger={
-          <button
-            type="button"
-            disabled={busy || !editor}
-            className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1.5 text-xs font-medium text-foreground hover:bg-os-container-hi disabled:opacity-50"
+          <Button
+            pending={busy} disabled={!editor}
+            variant="ghost"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            {busy ? "Working…" : "AI tools"}
-          </button>
+            <Sparkles className="size-icon" aria-hidden />
+            <span className="max-md:sr-only">AI tools</span>
+          </Button>
         }
       >
-        <MenuItem icon={<PenLine className="h-4 w-4" />} onSelect={() => run("draft")}>
+        <MenuItem icon={<PenLine className="size-icon" />} onSelect={() => run("draft")}>
           Write with AI
         </MenuItem>
-        <MenuItem icon={<Wand2 className="h-4 w-4" />} onSelect={() => run("rephrase")}>
+        <MenuItem icon={<Wand2 className="size-icon" />} onSelect={() => run("rephrase")}>
           Rephrase
         </MenuItem>
-        <MenuItem icon={<SpellCheck className="h-4 w-4" />} onSelect={() => run("proofread")}>
+        <MenuItem icon={<SpellCheck className="size-icon" />} onSelect={() => run("proofread")}>
           Proofread
         </MenuItem>
-        <MenuItem icon={<Languages className="h-4 w-4" />} onSelect={() => run("translate")}>
+        <MenuItem icon={<Languages className="size-icon" />} onSelect={() => run("translate")}>
           Translate
         </MenuItem>
       </Menu>

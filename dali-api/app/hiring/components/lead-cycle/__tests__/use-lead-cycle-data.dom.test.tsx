@@ -96,4 +96,20 @@ describe("useLeadCycleData", () => {
     expect(latest.cycleStatus).toBe("Open");
     expect(latest.availableRooms).toEqual([{ id: "r1", name: "Room A" }]);
   });
+
+  it("marks a copied round as its own once it's saved", async () => {
+    route(() => json({ interviews: [], pending: [] }));
+    const rest = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (!url.includes("/interview-config")) return rest(url);
+      const id = init?.method === "POST" ? "ic2" : null;
+      return json({ id, interviewStartDate: "2026-01-05T05:00:00Z", interviewEndDate: "2026-01-09T05:00:00Z", timezone: "America/New_York", rooms: [] });
+    });
+    await mount({ viewRoundId: "interview-2" });
+    expect(latest.config.id).toBeNull();
+    await act(async () => latest.saveConfig());
+    expect(latest.config.id).toBe("ic2");
+    expect(latest.config).toEqual(latest.savedConfig);
+    expect(JSON.stringify(latest.config)).toBe(JSON.stringify(latest.savedConfig));
+  });
 });

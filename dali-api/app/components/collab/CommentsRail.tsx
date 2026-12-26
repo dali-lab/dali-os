@@ -1,3 +1,4 @@
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -31,10 +32,6 @@ export type ThreadActions = {
   reply: (parentId: string, body: string) => Promise<boolean>;
 };
 
-export function formatCommentDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
 // "V2" chip on file comments — which iteration the feedback was written on.
 function VersionChip({
   comment,
@@ -46,7 +43,7 @@ function VersionChip({
   const label = comment.versionId ? versionLabels?.[comment.versionId] : undefined;
   if (!label) return null;
   return (
-    <span className="mr-1.5 rounded bg-muted px-1 py-0.5 font-medium text-muted-foreground">
+    <span className="mr-1.5 rounded-md bg-muted px-1 py-0.5 font-medium text-muted-foreground">
       {label}
     </span>
   );
@@ -247,7 +244,7 @@ export function CommentsRail({
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-medium text-muted-foreground">Comments</h3>
         {threads.length > 0 && (
-          <span className="text-[11px] text-muted-foreground">{threads.length}</span>
+          <span className="text-xs text-muted-foreground">{threads.length}</span>
         )}
       </div>
 
@@ -275,7 +272,7 @@ export function CommentsRail({
               <li
                 key={t.root.id}
                 data-comment-id={t.root.id}
-                className="group border-b border-border/60 py-3 last:border-b-0"
+                className="group border-b border-border py-3 last:border-b-0"
               >
                 <button
                   type="button"
@@ -322,7 +319,7 @@ export function CommentsRail({
                     />
                   </div>
                 ) : (
-                  <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
+                  <div className="mt-1.5 flex items-center gap-3 pl-7 text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                     {canComment && (
                       <button
                         type="button"
@@ -339,7 +336,7 @@ export function CommentsRail({
                         onClick={() => remove(t.root.id)}
                         className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive touch:min-h-8 touch:px-2"
                       >
-                        <Trash2 className="h-3 w-3" /> Delete
+                        <Trash2 className="size-icon-sm" /> Delete
                       </button>
                     )}
                   </div>
@@ -367,11 +364,11 @@ function CommentHead({
     <div className="flex items-center gap-2">
       <Avatar photoUrl={comment.authorPhotoUrl} name={comment.author} size="xs" className="shrink-0" />
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
-      <span className="text-[11px] text-muted-foreground">
+      <span className="text-xs text-muted-foreground">
         <VersionChip comment={comment} versionLabels={versionLabels} />
-        {formatCommentDate(comment.createdAt)}
+        {relativeTime(comment.createdAt)}
       </span>
-      {inline && <span className="text-[11px] text-muted-foreground">· on selection</span>}
+      {inline && <span className="text-xs text-muted-foreground">· on selection</span>}
     </div>
   );
 }

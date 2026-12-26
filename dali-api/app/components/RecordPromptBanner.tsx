@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { MoreHorizontal, Radio as RadioIcon } from "lucide-react";
@@ -6,6 +7,7 @@ import { flagCodec, usePersistedState } from "~/hooks/usePersistedState";
 import { desktopVersion } from "~/lib/desktop";
 import { isRecordPromptWindow } from "./meeting-recorder/record-prompt-window";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const dismissKey = (meetingId: string, occurrenceStart: string) =>
@@ -83,40 +85,29 @@ export function RecordPromptBanner({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-os-accent/30 bg-os-accent/10 px-4 py-2.5">
-      <p className="flex items-center gap-2 text-sm text-foreground">
-        <RadioIcon className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
-        This meeting is starting. Record it?
-      </p>
-      <div className="flex items-center gap-1.5">
+    <Notice
+      icon={RadioIcon}
+      className="flex-wrap"
+      action={
+      <>
         {recordHref ? (
-          <Link to={recordHref} className={buttonClasses("primary", "md", "text-sm")}>
+          <Link to={recordHref} className={buttonClasses("primary", "md")}>
             Record
           </Link>
         ) : (
-          <Button variant="primary" size="md" type="button" onClick={onRecord} className="text-sm">
+          <Button variant="primary" type="button" onClick={onRecord}>
             Record
           </Button>
         )}
-        <button
-          type="button"
-          onClick={notNow}
-          className="rounded-full px-3 py-1.5 text-sm text-muted-foreground hover:bg-os-container"
-        >
+        <Button variant="ghost" onClick={notNow}>
           Not now
-        </button>
+        </Button>
         {canDontSuggest && (
           <Menu
             align="right"
-            ariaLabel="More options"
+            ariaLabel="Actions for this recording prompt"
             trigger={
-              <button
-                type="button"
-                aria-label="More options"
-                className="rounded-full p-1.5 text-muted-foreground hover:bg-os-container"
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
+              <IconButton label="Actions for this recording prompt" icon={MoreHorizontal} size="md" />
             }
           >
             <Menu.Item
@@ -127,7 +118,10 @@ export function RecordPromptBanner({
             >Don't suggest recording this meeting</Menu.Item>
           </Menu>
         )}
-      </div>
-    </div>
+      </>
+      }
+    >
+      This meeting is starting. Record it?
+    </Notice>
   );
 }

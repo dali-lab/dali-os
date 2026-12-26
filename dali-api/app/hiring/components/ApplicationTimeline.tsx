@@ -1,47 +1,43 @@
+import { formatDateShort } from "~/lib/display";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
-import { useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { PANEL_CARD, PANEL_TITLE } from "~/components/ApplicantPanel";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Select, type SelectOption } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
-import { Pill } from "~/components/ui/Pill";
-import { rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { StatusMark } from "~/components/ui/Pill";
 import type { TimelineEntry } from "~/hiring/lib/application-timeline";
 
-// The applicant's stage changes as one list: application, delibs, interviews
-// and decisions in the order they happened. Replaces the old split between a
-// Decisions list and a Delibs list on the two applicant detail pages.
+const PLAIN_BADGES = new Set(["Application", "Interview"]);
+
+/** Everything that moved this applicant along, oldest first. */
 export function ApplicationTimeline({ entries }: { entries: TimelineEntry[] }) {
-  const { bodyText } = useOsChrome();
-  if (entries.length === 0) {
-    return <p className={cn(bodyText, "py-3 text-center")}>Nothing has happened yet.</p>;
-  }
   return (
-    <ol className="flex flex-col gap-2">
-      {entries.map((e) => (
-        <li
-          key={e.id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3"
-        >
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-sm font-semibold text-foreground">{e.label}</span>
-            {(e.detail || e.by) && (
-              <span className="text-sm text-os-grey">
-                {[e.detail, e.by ? `by ${e.by}` : null].filter(Boolean).join(" · ")}
-              </span>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <Pill dot={e.tone}>{e.badge}</Pill>
-            <span className="text-sm text-os-grey tabular-nums">
-              {new Date(e.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-            </span>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <section className="flex flex-col gap-2">
+      <SectionHeading title="History" />
+      <div className={cn(PANEL_CARD, "px-5 py-4")}>
+        {entries.length === 0 && <p className="text-sm text-muted-foreground">Nothing has happened yet.</p>}
+        <ol className="flex flex-col gap-3">
+          {entries.map((e) => {
+            const who = [PLAIN_BADGES.has(e.badge) ? null : e.badge, e.by].filter(Boolean).join(", ");
+            const line = [who, e.detail].filter(Boolean).join(". ");
+            return (
+              <li key={e.id} className="flex items-baseline gap-2.5">
+                <StatusMark meaning={e.tone} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-foreground">{e.label}</p>
+                  {line && <p className="text-xs text-muted-foreground">{line}</p>}
+                </div>
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatDateShort(e.at)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -55,17 +51,7 @@ const STAGE_OPTIONS: SelectOption[] = [
 const STAGE_LABEL = (value: string) =>
   STAGE_OPTIONS.find((o) => o.value === value)?.label ?? value;
 
-/**
- * Promotes a Draft decision to Final, which is what puts the applicant on the
- * hiring lead's Decisions list to be released.
- *
- * It lives beside the Move control because that control is what creates the
- * Draft, and a Draft was otherwise a dead end from here: every other Finalize
- * button is on the domain lead dashboard, inside the Interviews or Reviews
- * table and gated on the cycle being UnderReview. An applicant moved by hand,
- * or one whose cycle has since been completed, had no reachable next step.
- */
-export function FinalizeDraftButton({
+function FinalizeDraftButton({
   draft,
 }: {
   draft: { id: string; type: string };
@@ -106,24 +92,44 @@ export function FinalizeDraftButton({
   }
 
   return (
-    <button
-      type="button"
+    <Button
       onClick={finalize}
-      disabled={busy}
-      className={buttonClasses("primary", "md")}
+      pending={busy}
     >
-      {busy ? "Finalizing…" : "Finalize"}
-    </button>
+      Finalize
+    </Button>
   );
 }
 
-/**
- * Leads only: move an applicant to a stage without running a delib. Writes the
- * same Draft decision a closed board would, so the hiring lead still finalizes
- * and releases it. Nothing is emailed.
- */
-export function StageMoveControl({ domainApplicationId }: { domainApplicationId: string }) {
-  const { formTrigger } = useOsChrome();
+/** For leads: move an applicant without running a delib, and hand a waiting draft on to be released. */
+export function DecisionCard({
+  domainApplicationId,
+  draft,
+}: {
+  domainApplicationId: string;
+  draft: { id: string; type: string } | null;
+}) {
+  return (
+    <section className={cn(PANEL_CARD, "flex flex-col gap-3 p-5")}>
+      <h2 className={PANEL_TITLE}>Decision</h2>
+      <p className="text-sm text-muted-foreground">
+        {draft
+          ? `${STAGE_LABEL(draft.type)} is saved as a draft. The applicant hears nothing until it is finalized and sent.`
+          : "A move is saved as a draft. The applicant hears nothing until it is sent."}
+      </p>
+      <StageMoveControl domainApplicationId={domainApplicationId} variant={draft ? "secondary" : "primary"} />
+      {draft && <FinalizeDraftButton draft={draft} />}
+    </section>
+  );
+}
+
+function StageMoveControl({
+  domainApplicationId,
+  variant,
+}: {
+  domainApplicationId: string;
+  variant: "primary" | "secondary";
+}) {
   const dialog = useDialog();
   const toast = useToast();
   const revalidator = useRevalidator();
@@ -163,25 +169,24 @@ export function StageMoveControl({ domainApplicationId }: { domainApplicationId:
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="w-56">
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
         <Select
           ariaLabel="Move to stage"
           value={type}
           placeholder="Move to stage"
           onChange={setType}
           options={STAGE_OPTIONS}
-          buttonClassName={rowTrigger(formTrigger)}
+          buttonClassName="w-full"
         />
       </div>
-      <button
-        type="button"
+      <Button
         onClick={move}
-        disabled={!type || busy}
-        className={buttonClasses("secondary", "md")}
+        pending={busy} disabled={!type}
+        variant={variant}
       >
-        {busy ? "Moving…" : "Move"}
-      </button>
+        Move
+      </Button>
     </div>
   );
 }

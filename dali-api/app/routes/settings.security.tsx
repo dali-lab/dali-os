@@ -1,9 +1,11 @@
+import { settingsHandle } from "~/components/settings/settings-tabs";
 import { useState } from "react";
 import { useLoaderData } from "react-router";
 import { requireAuth } from "~/lib/auth";
 import { listContactEmailOptions, runContactEmailIntent } from "~/members/lib/contact-email.server";
 import { ContactEmailPicker } from "~/components/contact-email/ContactEmailPicker";
-import { SettingsSection } from "~/components/settings/SettingsSection";
+import { SettingsSection, settingsList } from "~/components/settings/SettingsSection";
+import { cn } from "~/lib/cn";
 import {
   AddPasskeyButton,
   PasskeysList,
@@ -16,7 +18,8 @@ import {
 import { useSettingsData } from "./settings";
 import type { Route } from "./+types/settings.security";
 
-export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
+export const handle = settingsHandle("security");
+export const meta: Route.MetaFunction = () => [{ title: "Sign-in & security · Settings · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
@@ -46,14 +49,16 @@ export default function SettingsSecurity() {
         title="Sign-in and contact email"
         description="Sign-in codes and DALI OS updates go to this address."
       >
-        <ContactEmailPicker
-          key={current ?? "none"}
-          data={contactEmail}
-          initial={current}
-          submitLabel="Save"
-          onDone={() => setSaved(true)}
-          secondary={saved ? <span role="status" className="text-sm text-os-grey">Saved</span> : null}
-        />
+        <div className={cn(settingsList, "px-6 py-5")}>
+          <ContactEmailPicker
+            key={current ?? "none"}
+            data={contactEmail}
+            initial={current}
+            submitLabel="Save"
+            onDone={() => setSaved(true)}
+            secondary={saved ? <span role="status" className="text-sm text-muted-foreground">Saved</span> : null}
+          />
+        </div>
       </SettingsSection>
       <SettingsSection
         id="passkeys"

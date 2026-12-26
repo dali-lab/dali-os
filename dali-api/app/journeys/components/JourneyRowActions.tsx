@@ -33,12 +33,12 @@ export function JourneyRowActions({
   return (
     <Menu align="right" ariaLabel={`Actions for ${title}`} trigger={<IconButton label={`Actions for ${title}`} icon={MoreHorizontal} />}>
       {canDuplicate && (
-        <Menu.Item icon={<Copy className="h-4 w-4" />} onSelect={() => submit({ intent: "duplicate" })}>
+        <Menu.Item icon={<Copy className="size-icon" />} onSelect={() => submit({ intent: "duplicate" })}>
           Duplicate
         </Menu.Item>
       )}
       {canMove && (
-        <Menu.Sub label="Move to" icon={<ArrowRightLeft className="h-4 w-4" />}>
+        <Menu.Sub label="Move to" icon={<ArrowRightLeft className="size-icon" />}>
           {moveTargets.map((t) => (
             <Menu.Item key={t.id} onSelect={() => submit({ intent: "move", domainId: t.id })}>
               {t.name}
@@ -47,16 +47,14 @@ export function JourneyRowActions({
         </Menu.Sub>
       )}
       {canManage && (
-        <>
-          <Menu.Separator />
           <Menu.Item
             destructive
-            icon={<Trash2 className="h-4 w-4" />}
+            icon={<Trash2 className="size-icon" />}
             onSelect={async () => {
               const ok = await dialog.confirm({
                 title: `Delete ${title}?`,
                 description: "It disappears for everyone, along with learners' progress.",
-                confirmLabel: "Delete journey",
+                confirmLabel: "Delete",
                 tone: "destructive",
               });
               if (ok) submit({ intent: "delete" });
@@ -64,7 +62,6 @@ export function JourneyRowActions({
           >
             Delete
           </Menu.Item>
-        </>
       )}
     </Menu>
   );

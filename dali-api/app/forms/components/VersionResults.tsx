@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { formatDateShort, formatDateTime } from "~/lib/display";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { PagerLinks } from "~/components/ui/Pager";
 import type {
   ResponseRow,
@@ -17,29 +17,13 @@ import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
 import { ResponsePanel, type PanelResponse } from "~/forms/components/ResponsePanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { RESPONSES_PAGE_SIZE } from "~/forms/lib/page-size";
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatTimestamp(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+import { cn } from "~/lib/cn";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
 function responseSubtitle(response: ResponseRow, versionNumber: number): string {
   return [
     response.email,
-    `Submitted ${formatTimestamp(response.createdAt)}`,
+    `Submitted ${formatDateTime(response.createdAt)}`,
     `Version ${versionNumber}`,
     response.edited && "Edited",
     response.slot,
@@ -54,7 +38,7 @@ function PartnerApplicationLink({ response }: { response: ResponseRow }) {
   return (
     <Link
       to={`/core/partners/applications/${response.partnerApplication.id}`}
-      className="mb-4 inline-block text-xs font-medium text-os-accent hover:underline"
+      className="mb-4 inline-block text-xs font-medium text-os-accent-ink hover:underline"
     >
       Partner application: {response.partnerApplication.title} →
     </Link>
@@ -81,7 +65,7 @@ function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDele
       method="post"
       className="flex items-center gap-3"
       onSubmit={confirmSubmit({
-        title: `Delete this response from ${response.name}?`,
+        title: `Delete the response from ${response.name}?`,
         description: [...response.deleteEffects, "This can't be undone."].join(" "),
         tone: "destructive",
         confirmLabel: "Delete",
@@ -89,8 +73,8 @@ function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDele
     >
       <input type="hidden" name="intent" value="delete-form-response" />
       <input type="hidden" name="submissionId" value={response.id} />
-      <Button type="submit" variant="destructive" size="sm" disabled={fetcher.state !== "idle"}>
-        {fetcher.state !== "idle" ? "Deleting…" : "Delete response"}
+      <Button type="submit" variant="secondary" tone="danger" pending={fetcher.state !== "idle"}>
+        Delete response
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
     </fetcher.Form>
@@ -118,13 +102,11 @@ export function VersionResults({
   versionNumber,
   results,
   tracker = null,
-  lead,
 }: {
   formId: string;
   versionNumber: number;
   results: VersionResponses;
   tracker?: TrackerCounts | null;
-  lead: ReactNode;
 }) {
   const {
     isPartnerApplicationForm,
@@ -221,7 +203,7 @@ export function VersionResults({
       {isPartnerApplicationForm && (
         <Link
           to="/core/partners"
-          className="block bg-os-accent/10 rounded-os-item px-4 py-3 text-sm text-os-accent font-medium hover:bg-os-accent/15 transition"
+          className="block bg-os-accent-ink/10 rounded-os-item px-4 py-3 text-sm text-os-accent-ink font-medium hover:bg-os-accent-ink/15 transition"
         >
           These responses are partner applications. Review them on the
           Partner Applications board →
@@ -230,43 +212,36 @@ export function VersionResults({
 
       {totalCount === 0 ? (
         <>
-          {lead}
           {trackerLine}
-          <div className="rounded-os-card bg-os-card">
+          <div className="rounded-os-card bg-card border border-border">
             <ResponsesEmptyState>{`Answers to v${versionNumber} show up here as people submit the form.`}</ResponsesEmptyState>
           </div>
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {lead}
-            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
-              <SearchInput
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, email or answer"
-                aria-label="Search responses by name, email or answer"
-                size="sm"
-                containerClassName="w-full sm:w-64 min-w-[12rem]"
-              />
+          <ResultsFilterBar
+            search={{
+              value: query,
+              onChange: setQuery,
+              placeholder: "Search by name, email or answer",
+              label: "Search responses by name, email or answer",
+            }}
+            questions={filterQuestions}
+            slotOptions={slotOptions}
+            count={responseCountText(matchCount, totalCount)}
+            end={
               <ExportCsvLink
                 formId={formId}
                 versionNumber={versionNumber}
                 searchParams={searchParams}
                 matching={narrowed ? matchCount : undefined}
               />
-            </div>
-          </div>
-
-          <ResultsFilterBar
-            questions={filterQuestions}
-            slotOptions={slotOptions}
-            count={responseCountText(matchCount, totalCount)}
+            }
           />
 
           {trackerLine}
 
-          <div className="rounded-os-card bg-os-card overflow-hidden">
+          <div className="rounded-os-card bg-card overflow-hidden border border-border">
             {rows.length === 0 ? (
               <ResponsesEmptyState filtered onClear={narrowed ? clearFilters : undefined} />
             ) : (
@@ -282,7 +257,7 @@ export function VersionResults({
                           e.stopPropagation();
                           openResponse(r.id);
                         }}
-                        className="text-left hover:underline"
+                        className={cn("text-left hover:underline", TOUCH_HIT_AREA)}
                       >
                         {r.name}
                       </button>
@@ -295,8 +270,8 @@ export function VersionResults({
                     className: "px-4 py-2.5 text-muted-foreground whitespace-nowrap",
                     cell: (r) => (
                       <>
-                        {formatDate(r.createdAt)}
-                        {r.edited && <span className="ml-1.5 text-xs text-os-grey">Edited</span>}
+                        {formatDateShort(r.createdAt)}
+                        {r.edited && <span className="ml-1.5 text-xs text-muted-foreground">Edited</span>}
                       </>
                     ),
                   },
@@ -315,7 +290,7 @@ export function VersionResults({
                             r.partnerApplication ? (
                               <Link
                                 to={`/core/partners/applications/${r.partnerApplication.id}`}
-                                className="text-xs font-medium text-os-accent hover:underline whitespace-nowrap"
+                                className="text-xs font-medium text-os-accent-ink hover:underline whitespace-nowrap"
                               >
                                 {r.partnerApplication.title} →
                               </Link>

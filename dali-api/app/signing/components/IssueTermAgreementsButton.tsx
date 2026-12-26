@@ -14,23 +14,14 @@ type IssuePreviewItem = {
   alreadyInForce: boolean;
 };
 
-export function IssueTermAgreementsButton({
-  termId,
-  label = "Issue term agreements",
-  variant = "secondary",
-  className,
-}: {
-  termId: string;
-  label?: string;
-  variant?: "primary" | "secondary";
-  className?: string;
-}) {
+/** Previews the term's recurring agreements, asks, then puts them in force and sends the requests. */
+export function useIssueTermAgreements(termId: string) {
   const { confirm } = useDialog();
   const toast = useToast();
   const revalidator = useRevalidator();
   const [busy, setBusy] = useState(false);
 
-  async function onClick() {
+  async function issue() {
     setBusy(true);
     try {
       const res = await fetch(`/api/agreements/issue?termId=${encodeURIComponent(termId)}`, {
@@ -105,15 +96,29 @@ export function IssueTermAgreementsButton({
     }
   }
 
+  return { issue, busy };
+}
+
+export function IssueTermAgreementsButton({
+  termId,
+  label = "Issue term agreements",
+  variant = "secondary",
+  className,
+}: {
+  termId: string;
+  label?: string;
+  variant?: "primary" | "secondary";
+  className?: string;
+}) {
+  const { issue, busy } = useIssueTermAgreements(termId);
   return (
     <Button
       variant={variant}
-      size="sm"
-      onClick={() => void onClick()}
-      disabled={busy}
+      onClick={() => void issue()}
+      pending={busy}
       className={className}
     >
-      <FileSignature className="w-4 h-4" /> {busy ? "Issuing…" : label}
+      <FileSignature className="size-icon" /> {label}
     </Button>
   );
 }

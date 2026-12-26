@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Repeat2 } from "lucide-react";
@@ -182,7 +183,7 @@ export function ReplaceCoInterviewer({
                 />
               </div>
               {roster != null && candidates.length === 0 && (
-                <p className="mt-2 text-sm text-os-grey">No eligible interviewers for this seat.</p>
+                <p className="mt-2 text-sm text-muted-foreground">No eligible interviewers for this seat.</p>
               )}
             </div>
             <ModalFooter onCancel={close}>
@@ -199,13 +200,13 @@ export function ReplaceCoInterviewer({
               interview?
             </p>
             {needsOverride && (
-              <p className="rounded-os-item bg-os-amber/10 px-3 py-2 text-sm text-foreground">
+              <Notice tone="warning">
                 Their calendar doesn't show them free at this time. Replace anyway?
-              </p>
+              </Notice>
             )}
-            <ModalFooter onCancel={() => (busy ? undefined : setStep("pick"))} cancelLabel="Back" cancelDisabled={busy}>
-              <Button disabled={busy} onClick={() => submit(needsOverride)}>
-                {busy ? "Replacing…" : needsOverride ? "Replace anyway" : "Replace"}
+            <ModalFooter onCancel={() => (busy ? undefined : setStep("pick"))} keepsWork cancelLabel="Back" cancelDisabled={busy}>
+              <Button pending={busy} onClick={() => submit(needsOverride)}>
+                {needsOverride ? "Replace anyway" : "Replace"}
               </Button>
             </ModalFooter>
           </div>

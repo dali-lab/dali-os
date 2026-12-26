@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Folder, X } from "lucide-react";
+import { ChevronRight, Folder } from "lucide-react";
 import { FolderGlyph } from "~/components/drive/FolderGlyph";
 import { PINK_FOLDER } from "~/components/drive/glyphs";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
 import { modalCardClass } from "~/components/os-chrome";
@@ -572,7 +572,7 @@ export function FolderPicker(props: FolderPickerProps) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onListKeyDown}
-        placeholder="Search folders…"
+        placeholder="Search folders"
         aria-label="Search destination folders"
         containerClassName="mb-3"
       />
@@ -590,7 +590,7 @@ export function FolderPicker(props: FolderPickerProps) {
           </button>
           {breadcrumb.slice(drives.length > 1 ? 0 : 1).map((seg, i, arr) => (
             <span key={i} className="flex items-center gap-1">
-              <ChevronRight className="h-3 w-3" aria-hidden />
+              <ChevronRight className="size-icon-sm" aria-hidden />
               {i === arr.length - 1 ? (
                 <span className="font-medium text-foreground">{seg}</span>
               ) : (
@@ -622,7 +622,7 @@ export function FolderPicker(props: FolderPickerProps) {
             return (
               <Fragment key={row.key}>
                 {showSection && (
-                  <p className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold text-muted-foreground">
                     {row.section}
                   </p>
                 )}
@@ -637,7 +637,7 @@ export function FolderPicker(props: FolderPickerProps) {
                 className={[
                   "flex cursor-pointer items-center gap-2 px-3 py-2 text-sm",
                   i === active ? "bg-muted/60" : "",
-                  selected ? "bg-os-accent/10 text-foreground" : "text-foreground",
+                  selected ? "bg-os-accent-ink/10 text-foreground" : "text-foreground",
                   "disabled" in row && row.disabled ? "cursor-not-allowed opacity-40" : "",
                 ].join(" ")}
               >
@@ -676,9 +676,9 @@ export function FolderPicker(props: FolderPickerProps) {
                           e.stopPropagation();
                           drillInto(row.dest.driveId, row.kind === "drive" ? null : row.dest.folderId);
                         }}
-                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:-my-2 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center"
+                        className="shrink-0 rounded-lg p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:-my-2 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center"
                       >
-                        <ChevronRight className="h-4 w-4" aria-hidden />
+                        <ChevronRight className="size-icon" aria-hidden />
                       </button>
                     )}
                   </>
@@ -701,14 +701,12 @@ export function FolderPicker(props: FolderPickerProps) {
             "Select a destination"
           )}
         </p>
-        <button type="button" onClick={onClose} className={buttonClasses("secondary", "sm")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <button
           type="button"
           disabled={!canConfirm}
           onClick={() => void confirm()}
-          className={buttonClasses("primary", "sm")}
+          className={buttonClasses("primary")}
         >
           {confirmLabel}
         </button>
@@ -735,7 +733,7 @@ export function FolderPicker(props: FolderPickerProps) {
       // Above Z.popover like NotebookPicker: this opens from hosts (the
       // add-meeting-note modal) that themselves sit above Z.modal.
       layer={Z.tooltip}
-      containerClassName={modalCardClass("max-w-md flex flex-col max-h-[80vh]")}
+      containerClassName={modalCardClass("small", "flex flex-col max-h-[80vh]")}
     >
       <ModalHeader titleId="destination-picker-title" title={heading} onClose={onClose} />
       {body}
@@ -744,7 +742,7 @@ export function FolderPicker(props: FolderPickerProps) {
 }
 
 function RowGlyph({ kind }: { kind: FolderGlyphKind }) {
-  if (kind === "folder") return <Folder className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />;
+  if (kind === "folder") return <Folder className="size-icon shrink-0 text-muted-foreground" aria-hidden />;
   return (
     <FolderGlyph
       glyph={{ tint: PINK_FOLDER, system: true, mark: kind === "meetings" ? "calendar" : null }}

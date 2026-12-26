@@ -1,16 +1,24 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act } from "react";
+import { act, type ReactElement } from "react";
 import { Download, List, Plus, Search, LayoutGrid } from "lucide-react";
-import { renderDom, click, typeInto } from "~/test-utils/render";
+import { MemoryRouter } from "react-router";
+import { renderDom as renderBare, click, typeInto } from "~/test-utils/render";
+import { PageBarSlotProvider, usePageMenu } from "~/components/shell/page-bar-slot";
+import type { PageMenuItems } from "~/components/shell/page-menu";
 import { Modal } from "./Modal";
 import {
   PageRowControls,
   PageRowControlsScope,
-  PageTabRow,
+  PageRowButton, PageTabRow,
   usePageRowScoped,
   type PageRowControl,
 } from "./os-page";
+
+function renderDom(ui: ReactElement) {
+  const { rerender, ...rest } = renderBare(<MemoryRouter>{ui}</MemoryRouter>);
+  return { ...rest, rerender: (next: ReactElement) => rerender(<MemoryRouter>{next}</MemoryRouter>) };
+}
 
 let resize: ((width: number) => void) | null = null;
 
@@ -19,10 +27,10 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      constructor(cb: (entries: { contentRect: { width: number } }[]) => void) {
-        resize = (width) => act(() => cb([{ contentRect: { width } }]));
+      constructor(private cb: (entries: { contentRect: { width: number } }[]) => void) {}
+      observe(el: Element) {
+        if (el.hasAttribute("data-density")) resize = (width) => act(() => this.cb([{ contentRect: { width } }]));
       }
-      observe() {}
       disconnect() {}
     },
   );
@@ -30,11 +38,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const TABS = [
-  { label: "Progress", icon: Plus, active: true, onClick: () => {} },
-  { label: "Drive", icon: Download, onClick: () => {} },
+  { label: "Progress", icon: Plus, active: true, href: "/p?tab=progress" },
+  { label: "Drive", icon: Download, href: "/p?tab=drive" },
 ];
 
-const WIDTHS = { island: 200, gear: 28, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
+const PANEL_TABS = TABS.map(({ icon: _, ...tab }) => tab);
+
+const WIDTHS = { tabs: 200, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
 let spy: ReturnType<typeof vi.spyOn> | null = null;
 
 function mockWidths(widths = WIDTHS) {
@@ -42,7 +52,7 @@ function mockWidths(widths = WIDTHS) {
     const slot = this.dataset.slot;
     const density = this.closest("[data-density]")?.getAttribute("data-density") ?? "full";
     const width =
-      slot === "island" ? widths.island : slot === "gear" ? widths.gear : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
+      slot === "tabs" ? widths.tabs : slot === "settings" ? 40 : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
     return { width, height: 28, top: 0, left: 0, right: width, bottom: 28, x: 0, y: 0, toJSON() {} } as DOMRect;
   });
 }
@@ -71,67 +81,27 @@ const densityOf = (c: HTMLElement) => c.firstElementChild!.getAttribute("data-de
 const byText = (c: HTMLElement, text: string) =>
   [...c.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 
-function mountRow(extra: Partial<Parameters<typeof PageTabRow>[0]> = {}) {
-  return renderDom(<PageTabRow label="Sections" tabs={TABS} controls={controls()} {...extra} />);
+function mountRow() {
+  return renderDom(<PageTabRow label="Sections" tabs={TABS} controls={controls()} />);
 }
 
 describe("PageTabRow", () => {
-  it("renders the island, the controls and the gear, with the gear outside the tablist", () => {
-    const onSettings = vi.fn();
-    const { container } = mountRow({ onSettings });
-    const list = container.querySelector('[role="tablist"]')!;
+  it("renders the tabs and the controls", () => {
+    const { container } = mountRow();
+    const list = container.querySelector('nav')!;
     expect(list.getAttribute("aria-label")).toBe("Sections");
-    expect(list.querySelectorAll('[role="tab"]')).toHaveLength(2);
-    const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
-    expect(list.contains(gear)).toBe(false);
-    click(gear);
-    expect(onSettings).toHaveBeenCalledOnce();
+    expect(list.querySelectorAll('a')).toHaveLength(2);
     expect(buttonLabels(container)).toEqual(expect.arrayContaining(["Export", "New"]));
   });
 
-  it("omits the gear without onSettings", () => {
+  it("caps the tab row at the row width so a long tab strip scrolls instead of running off the page", () => {
     const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} />);
-    expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
+    expect(container.querySelector('[data-slot="tabs"]')!.classList).toContain("max-w-full");
   });
 
-  it("caps the tab island at the row width so a long tab strip scrolls instead of running off the page", () => {
+  it("hides an empty controls slot so it takes no gap", () => {
     const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} />);
-    expect(container.querySelector('[data-slot="island"]')!.classList).toContain("max-w-full");
-  });
-
-  it("leaves room beside the island for the gear, so a long strip scrolls and the gear stays on its row", () => {
-    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} />);
-    const island = container.querySelector('[data-slot="island"]')!;
-    expect(island.classList).toContain("max-w-[calc(100%-4.5rem)]");
-    expect(island.classList).not.toContain("max-w-full");
-  });
-
-  it("hides an empty controls slot so it takes no gap, and keeps the gear pinned right", () => {
-    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} />);
     expect(container.querySelector('[data-slot="controls"]')!.classList).toContain("empty:hidden");
-    expect(container.querySelector('[data-slot="gear"]')!.classList).toContain("ml-auto");
-  });
-
-  it("leaves the gear right after the controls when there are some", () => {
-    mockWidths();
-    const { container } = mountRow({ onSettings: () => {} });
-    resize!(2000);
-    expect(container.querySelector('[data-slot="gear"]')!.classList).not.toContain("ml-auto");
-  });
-
-  it("names the gear with settingsLabel", () => {
-    const { container } = renderDom(
-      <PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} settingsLabel="Partner settings" />,
-    );
-    expect(container.querySelector('button[aria-label="Partner settings"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
-  });
-
-  it("marks the gear pressed when settings are open", () => {
-    const { container } = renderDom(
-      <PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} settingsActive />,
-    );
-    expect(container.querySelector('button[aria-label="Settings"]')!.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows every control with its label when they fit", () => {
@@ -141,7 +111,7 @@ describe("PageTabRow", () => {
     expect(densityOf(container)).toBe("full");
     expect(byText(container, "Export")).toBeDefined();
     expect(container.querySelector('input[aria-label="Search files"]')).not.toBeNull();
-    expect(container.querySelector('[role="group"][aria-label="View"]')).not.toBeNull();
+    expect(container.querySelector('[role="radiogroup"][aria-label="View"]')).not.toBeNull();
   });
 
   it("drops secondary controls to icons when the labeled set no longer fits", () => {
@@ -164,8 +134,8 @@ describe("PageTabRow", () => {
     expect(container.querySelector('input[aria-label="Search files"]')).toBeNull();
     expect(container.querySelector('button[aria-label="Search files"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Export"]')).toBeNull();
-    expect(container.querySelector('[role="group"][aria-label="View"]')).toBeNull();
-    expect(container.querySelector('button[aria-label="More actions"]')).not.toBeNull();
+    expect(container.querySelector('[role="radiogroup"][aria-label="View"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Actions for Sections"]')).not.toBeNull();
     click(byText(container, "New")!);
     expect(onNew).toHaveBeenCalledOnce();
   });
@@ -174,44 +144,81 @@ describe("PageTabRow", () => {
     mockWidths();
     const { container } = mountRow();
     resize!(400);
-    click(container.querySelector('button[aria-label="More actions"]')!);
+    click(container.querySelector('button[aria-label="Actions for Sections"]')!);
     const items = [...document.querySelectorAll('[role^="menuitem"]')].map((e) => e.textContent?.trim());
     expect(items).toEqual(expect.arrayContaining(["Export", "List view", "Grid view"]));
   });
 
-  it("moves the controls to their own row when even the menu does not fit, leaving the island and gear on the first", () => {
+  it("folds into the page's own ⋯ in the shell, so a page never has two", () => {
     mockWidths();
-    const { container } = mountRow({ onSettings: () => {} });
+    let rows: PageMenuItems = [];
+    const Seen = () => {
+      rows = usePageMenu().items;
+      return null;
+    };
+    const page = (size?: "sm") => (
+      <PageBarSlotProvider>
+        {size ? (
+          <PageTabRow label="Sections" size="sm" tabs={PANEL_TABS} controls={controls()} />
+        ) : (
+          <PageTabRow label="Sections" tabs={TABS} controls={controls()} />
+        )}
+        <Seen />
+      </PageBarSlotProvider>
+    );
+    const labels = () => rows.map((r) => r && r.label);
+    const { container, rerender } = renderDom(page());
+    resize!(900);
+    expect(labels()).toEqual([]);
+    resize!(400);
+    expect(container.querySelector('button[aria-label="Actions for Sections"]')).toBeNull();
+    expect(labels()).toEqual(["Export", "List view", "Grid view"]);
+    resize!(900);
+    expect(labels()).toEqual([]);
+    rerender(page("sm"));
+    resize!(400);
+    expect(container.querySelector('button[aria-label="Actions for Sections"]')).not.toBeNull();
+    expect(labels()).toEqual([]);
+  });
+
+  it("moves the controls to their own row when even the menu does not fit, leaving the tabs on the first", () => {
+    mockWidths();
+    const { container } = mountRow();
     resize!(300);
     const row = container.firstElementChild!;
     expect(row.getAttribute("data-density")).toBe("stacked");
     const controlsWrap = row.querySelector('[data-slot="controls"]')!;
-    expect(controlsWrap.className).toContain("order-last");
+    const line = row.querySelector('[data-slot="line"]')!;
+    expect(line.classList).toContain("order-1");
+    expect(controlsWrap.classList).toContain("order-2");
     expect(controlsWrap.className).toContain("w-full");
-    expect(container.querySelector('[role="tablist"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="Settings"]')).not.toBeNull();
-  });
-
-  it("counts the gear against the room, so the same width folds sooner with one", () => {
-    mockWidths();
-    const without = mountRow();
-    resize!(640);
-    expect(densityOf(without.container)).toBe("full");
-    without.unmount();
-    const withGear = mountRow({ onSettings: () => {} });
-    resize!(640);
-    expect(densityOf(withGear.container)).toBe("icons");
+    expect(container.querySelector('nav')).not.toBeNull();
   });
 
   it("steps down and back up as the row resizes, settling on the same step each time", () => {
     mockWidths();
-    const { container } = mountRow({ onSettings: () => {} });
+    const { container } = mountRow();
     const seen: (string | null)[] = [];
     for (const width of [900, 600, 400, 300, 400, 600, 900, 900]) {
       resize!(width);
       seen.push(densityOf(container));
     }
     expect(seen).toEqual(["full", "icons", "menu", "stacked", "menu", "icons", "full", "full"]);
+  });
+
+  it("shrinks a button that asks for it to its icon before it wraps under the tabs", () => {
+    mockWidths({ tabs: 200, controls: { full: 170, icons: 170, menu: 70 } });
+    const control: PageRowControl = { key: "new", label: "New task", icon: Plus, primary: true, shrinks: true, shortcut: "C", onClick: () => {} };
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} controls={[control]} />);
+    resize!(500);
+    expect(container.querySelector("button")!.textContent).toBe("New taskC");
+    resize!(300);
+    expect(densityOf(container)).toBe("menu");
+    expect(container.querySelector("button")!.textContent).toBe("");
+    expect(container.querySelector("button")!.getAttribute("aria-label")).toBe("New task");
+    resize!(230);
+    expect(densityOf(container)).toBe("stacked");
+    expect(container.querySelector("button")!.textContent).toBe("New taskC");
   });
 
   it("measures again when the controls change", () => {
@@ -231,12 +238,53 @@ describe("PageTabRow", () => {
     expect(buttonLabels(container)).not.toContain("Export");
   });
 
-  it("always renders the primary after the other controls and before the gear", () => {
+  it("shows a running primary as busy, with its words kept", () => {
+    const run = vi.fn();
+    const { container } = renderDom(
+      <PageTabRow label="Form" tabs={TABS} controls={[{ key: "publish", label: "Publish", icon: Plus, primary: true, pending: true, hint: "Makes it live.", onClick: run }]} />
+    );
+    const button = byText(container, "Publish")!;
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    click(button);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("keeps buttons off the tab line, and adds no space without tabs", () => {
+    const space = (tabs: typeof TABS) =>
+      renderDom(<PageTabRow label="Form" tabs={tabs} controls={controls()} />)
+        .container.querySelector("[data-slot='controls']")!.classList.contains("mb-1.5");
+    expect(space(TABS)).toBe(true);
+    expect(space([])).toBe(false);
+  });
+
+  it("shows a rejecting secondary in red and a running one as busy", () => {
+    const { container } = renderDom(
+      <PageTabRow
+          label="Application"
+          tabs={TABS}
+          controls={[
+            { key: "reject", label: "Reject", icon: Plus, tone: "danger", onClick: () => {} },
+            { key: "move", label: "Move", icon: Plus, pending: true, onClick: () => {} },
+          ]}
+        />
+    );
+    expect(byText(container, "Reject")!.className).toContain("dali-btn--danger");
+    expect(byText(container, "Move")!.getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("keeps the words on a red button when the rest shrink to icons", () => {
+    const words = (tone?: "danger") =>
+      renderDom(<PageRowButton iconOnly control={{ key: "x", label: "Reject", icon: Plus, tone, onClick: () => {} }} />).container.textContent;
+    expect(words("danger")).toBe("Reject");
+    expect(words()).toBe("");
+  });
+
+  it("always renders the primary after the other controls", () => {
     const { container } = renderDom(
       <PageTabRow
         label="Sections"
         tabs={TABS}
-        onSettings={() => {}}
+       
         controls={[
           { key: "new", label: "New", icon: Plus, primary: true, onClick: () => {} },
           { key: "export", label: "Export", icon: Download, onClick: () => {} },
@@ -247,7 +295,7 @@ describe("PageTabRow", () => {
     const order = [...container.querySelectorAll("button, input")].map(
       (e) => e.textContent?.trim() || e.getAttribute("aria-label"),
     );
-    expect(order.slice(-4)).toEqual(["Export", "Search files", "New", "Settings"]);
+    expect(order.slice(-3)).toEqual(["Export", "Search files", "New"]);
   });
 
   it("renders a menu control labeled when wide, as an icon when narrower, and inside the overflow menu when folded", () => {
@@ -271,7 +319,7 @@ describe("PageTabRow", () => {
     resize!(400);
     expect(densityOf(container)).toBe("menu");
     expect(container.querySelector('button[aria-label="Add"]')).toBeNull();
-    click(container.querySelector('button[aria-label="More actions"]')!);
+    click(container.querySelector('button[aria-label="Actions for Sections"]')!);
     expect(document.body.textContent).toContain("Add");
   });
 
@@ -295,6 +343,74 @@ describe("PageTabRow", () => {
     const item = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent === "Document")!;
     click(item);
     expect(onSelect).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the settings tab", () => {
+  const settingsTab = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-slot="settings"] a')!;
+
+  it("is an icon with a name, after the controls and outside the scrolling tabs", () => {
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} controls={controls()} settings={{ active: false, href: "/p?tab=settings" }} />,
+    );
+    const tab = settingsTab(container);
+    expect(tab.textContent).toBe("");
+    expect(tab.getAttribute("href")).toBe("/p?tab=settings");
+    expect(container.querySelector('[data-slot="tabs"]')!.contains(tab)).toBe(false);
+    const slots = [...container.querySelectorAll("[data-slot]")].map((e) => e.getAttribute("data-slot"));
+    expect(slots.indexOf("settings")).toBeGreaterThan(slots.indexOf("controls"));
+  });
+
+  it("shows its name on focus", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={{ active: false, href: "/p?tab=settings" }} />);
+    act(() => settingsTab(container).focus());
+    expect(document.querySelector('[role="tooltip"]')?.textContent).toBe("Settings");
+  });
+
+  it("looks like any open tab when it is open", () => {
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} settings={{ active: true, href: "/p?tab=settings" }} />,
+    );
+    const open = container.querySelector('[data-slot="tabs"] [aria-current="page"]')!;
+    const tab = settingsTab(container);
+    expect(tab.getAttribute("aria-current")).toBe("page");
+    for (const c of ["bg-os-tab", "after:h-[2px]", "after:bg-[var(--os-accent-ink)]"]) {
+      expect(open.classList).toContain(c);
+      expect(tab.classList).toContain(c);
+    }
+  });
+
+  it("takes a name of its own", () => {
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} settings={{ active: true, href: "/x/settings", label: "Listserv settings" }} />,
+    );
+    expect(settingsTab(container).getAttribute("aria-label")).toBe("Listserv settings");
+  });
+
+  it("is left out when the page has none", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={false} />);
+    expect(container.querySelector('[data-slot="settings"]')).toBeNull();
+  });
+
+  it("keeps room beside a long tab strip", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} settings={{ active: false, href: "/p?tab=settings" }} />);
+    expect(container.querySelector('[data-slot="tabs"]')!.classList).toContain("max-w-[calc(100%-3.5rem)]");
+    expect(container.querySelector('[data-slot="settings"]')!.classList).toContain("ml-auto");
+  });
+
+  it("counts toward what fits, and stays with the tabs when the controls drop to their own row", () => {
+    mockWidths();
+    const { container } = renderDom(
+      <PageTabRow label="Sections" tabs={TABS} controls={controls()} settings={{ active: false, href: "/p?tab=settings" }} />,
+    );
+    resize!(200 + 400 + 12 + 40 + 12);
+    expect(densityOf(container)).toBe("full");
+    resize!(200 + 400 + 12 + 40);
+    expect(densityOf(container)).toBe("icons");
+    resize!(300);
+    expect(densityOf(container)).toBe("stacked");
+    expect(container.querySelector('[data-slot="controls"]')!.classList).toContain("order-2");
+    expect(container.querySelector('[data-slot="settings"]')!.classList).toContain("ml-auto");
   });
 });
 
@@ -329,7 +445,7 @@ describe("custom controls", () => {
     mockWidths();
     const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} controls={custom()} />);
     resize!(400);
-    click(container.querySelector('button[aria-label="More actions"]')!);
+    click(container.querySelector('button[aria-label="Actions for Sections"]')!);
     const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((e) => e.textContent?.includes("Include backlog"));
     expect(item?.getAttribute("aria-checked")).toBe("true");
   });

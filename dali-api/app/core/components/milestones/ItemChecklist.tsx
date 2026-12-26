@@ -7,7 +7,7 @@ import { MAX_CHECKLIST_ITEMS, MAX_CHECKLIST_TITLE, type CoreChecklistItem } from
 import { cn } from "~/lib/cn";
 import { CheckToggle } from "~/projects/progress/timeline/MilestoneChip";
 
-const ROW_FIELD = "min-w-0 flex-1 !h-7 !min-h-0 !px-1.5 !py-0 text-[13px]";
+const ROW_FIELD = "min-w-0 flex-1";
 
 export function ItemChecklist({
   items,
@@ -43,7 +43,7 @@ export function ItemChecklist({
 
   return (
     <div data-checklist className="flex items-start gap-1">
-      <div className="min-w-0 flex-1 rounded-os-item border border-os-container/60 bg-os-bg px-2 py-1">
+      <div className="min-w-0 flex-1 rounded-os-item border border-border bg-os-field px-2 py-1">
         <ul className="flex flex-col">
           {items.map((item) => (
             <li key={item.id} className="group/item flex items-center gap-1">
@@ -60,29 +60,30 @@ export function ItemChecklist({
                   <span className="sr-only">{item.title}</span>
                 </CheckToggle>
               ) : (
-                <Circle aria-hidden className="h-3.5 w-3.5 shrink-0 text-os-grey" />
+                <Circle aria-hidden className="size-icon-sm shrink-0 text-muted-foreground" />
               )}
               <InlineEdit
                 variant="quiet"
+                size="sm"
                 value={item.title}
                 ariaLabel="Checklist item"
                 onSave={(next) => {
                   const title = next.trim();
                   if (title && title !== item.title) onRename(item.id, title);
                 }}
-                className={cn(ROW_FIELD, onToggle && isDone(item) && "text-os-grey line-through")}
+                className={cn(ROW_FIELD, onToggle && isDone(item) && "text-muted-foreground line-through")}
               />
               <IconButton
                 label={`Remove ${item.title}`}
                 icon={X}
                 onClick={() => onRemove(item.id)}
-                className="!h-6 !w-6 opacity-0 transition-opacity group-hover/item:opacity-100 focus-visible:opacity-100"
+                className="opacity-0 transition-opacity group-hover/item:opacity-100 focus-visible:opacity-100 touch:opacity-100"
               />
             </li>
           ))}
         </ul>
         <div className="flex items-center gap-1">
-          <Circle aria-hidden className={cn("shrink-0 text-os-grey/50", onToggle ? "h-4 w-4" : "h-3.5 w-3.5")} />
+          <Circle aria-hidden className={cn("shrink-0 text-os-muted", onToggle ? "size-icon" : "size-icon-sm")} />
           <TextInput
             variant="quiet"
             size="sm"
@@ -102,7 +103,7 @@ export function ItemChecklist({
             className={ROW_FIELD}
           />
         </div>
-        {footer && <div className="mt-1 border-t border-os-container/60 pt-1">{footer}</div>}
+        {footer && <div className="mt-1 border-t border-border pt-1">{footer}</div>}
       </div>
       <IconButton label="Remove checklist" icon={X} onClick={onClear} />
     </div>

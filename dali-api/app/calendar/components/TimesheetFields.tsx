@@ -18,7 +18,6 @@ export function TimesheetFields({
   workNote,
   onWorkNoteChange,
   description,
-  fieldClass,
   control = "toggle",
   className,
 }: {
@@ -32,8 +31,6 @@ export function TimesheetFields({
   onWorkNoteChange: (next: string) => void;
   /** Context-specific helper under the toggle (create vs edit vs repeating). */
   description: ReactNode;
-  /** The host modal's field styling, so the inputs match their container. */
-  fieldClass: string;
   /** "toggle" is a standalone well with a switch; "checkbox" is a row for a
    *  well that holds other checkbox rows, with the details indented under it. */
   control?: "toggle" | "checkbox";
@@ -41,7 +38,7 @@ export function TimesheetFields({
 }) {
   const asCheckbox = control === "checkbox";
   return (
-    <div className={cn(!asCheckbox && "rounded-md border border-border bg-muted/20 p-3", className)}>
+    <div className={cn(!asCheckbox && "rounded-lg border border-border bg-os-well p-3", className)}>
       {asCheckbox ? (
         <Checkbox
           checked={isWork}
@@ -66,7 +63,7 @@ export function TimesheetFields({
               onChange={onRoleKeyChange}
               placeholder="Pick a role…"
               options={roleOptions}
-              buttonClassName={cn(fieldClass, "inline-flex w-full items-center justify-between gap-1")}
+              buttonClassName="w-full"
             />
           </div>
           <div>

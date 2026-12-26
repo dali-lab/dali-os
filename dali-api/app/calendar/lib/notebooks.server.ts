@@ -1,3 +1,4 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { prisma } from "~/lib/db.server";
 import {
   recordNoteAttached,
@@ -11,22 +12,12 @@ import {
   getPageAccessBulk,
   PAGE_ACCESS_SELECT,
 } from "~/lib/pageAccess.server";
-import {
-  collectSubtree,
-  createLabPage,
-  createNotebookTab,
-  createProjectPage,
-  MAX_PAGE_DEPTH,
-  moveIntoNotebook,
-  pageDepth,
-  trashNotebookIfAbandoned,
-} from "~/lib/pages.server";
+import { createLabPage, createNotebookTab, createProjectPage, MAX_PAGE_DEPTH, moveIntoNotebook, pageDepth, trashNotebookIfAbandoned } from "~/lib/pages.server";
 import { trashPage } from "~/drive/lib/page-trash.server";
 import { updatePage } from "~/drive/lib/page-update.server";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { seedPageFromTemplate } from "~/calendar/lib/meeting-artifacts.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
-import { formatDateShort } from "~/lib/display";
 import {
   addToNotebook,
   canManageNotebook,
@@ -221,7 +212,7 @@ export async function createBlankNote(notebookId: string, actorId: string): Prom
   const now = new Date();
   const note = await createNotebookTab({
     notebookId,
-    title: formatDateShort(now),
+    title: formatDateShortInZone(now, APPLICATION_TZ),
     createdById: actorId,
     meetingOccurrenceStart: now,
   });

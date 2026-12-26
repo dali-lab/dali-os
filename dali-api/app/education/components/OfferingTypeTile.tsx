@@ -15,22 +15,22 @@ export function OfferingTypeTile({
 }: {
   type: OfferingType;
   iconEmoji?: string | null;
-  size?: "md" | "lg";
+  /** `cover` fills the side of a color card, which gives it its ground. */
+  size?: "md" | "cover";
 }) {
   const Glyph = TYPE_GLYPH[type];
   return (
     <div
       className={cn(
         "flex shrink-0 items-center justify-center leading-none",
-        size === "lg" ? "h-14 w-14 rounded-os-card text-3xl" : "h-11 w-11 rounded-os-item text-2xl",
-        OFFERING_TYPE_TINT[type],
+        size === "cover" ? "h-full w-full text-3xl" : cn("h-11 w-11 rounded-os-item text-2xl", OFFERING_TYPE_TINT[type]),
       )}
       aria-hidden
     >
       {iconEmoji ? (
         <span>{iconEmoji}</span>
       ) : (
-        <Glyph className={size === "lg" ? "h-7 w-7" : "h-5 w-5"} />
+        <Glyph className={size === "cover" ? "size-icon-xl" : "size-icon-lg"} />
       )}
     </div>
   );

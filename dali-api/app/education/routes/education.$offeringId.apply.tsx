@@ -1,3 +1,4 @@
+import { LISTS } from "~/lib/page-trails";
 import { useLoaderData } from "react-router";
 import type { Route } from "./+types/education.$offeringId.apply";
 import { ApplyView } from "~/education/components/ApplyView";
@@ -9,18 +10,13 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  // Offering pages name themselves in their own headers, so the trail above
-  // them only repeated where you already are.
-  hideBreadcrumbs: true,
-  // /education/:offeringId/apply — the opaque :offeringId drops from the segment
-  // walk, so declare the trail to keep the offering in the path.
   breadcrumbTrail: (data: unknown) => {
     const o = (
       data as { offering?: { id?: string; title?: string } } | undefined
     )?.offering;
     if (!o?.id) return null;
     return [
-      { label: "Education", to: "/education" },
+      LISTS.offerings,
       { label: o.title ?? "Offering", to: `/education/${o.id}` },
       { label: "Apply" },
     ];

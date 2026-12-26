@@ -3,6 +3,7 @@
 // affordances on the right. CommentsRail and DocCommentsPanel both use it for
 // their top-level composer and their per-thread replies.
 
+import { IconButton } from "~/components/ui/IconButton";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, AtSign } from "lucide-react";
 
@@ -135,7 +136,8 @@ export function CommentComposer({
         onChange={onChange}
         placeholder={placeholder}
         wrapperClassName="relative min-w-0 flex-1"
-        className="max-h-48 w-full resize-none border-0 bg-transparent px-0 py-1.5 text-[15px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none"
+        variant="bare"
+        className="max-h-48 py-1.5 text-base leading-relaxed text-foreground"
         inputRef={inputRef}
         onKeyDown={(e) => {
           if (e.key === "Escape" && onCancel) {
@@ -152,21 +154,20 @@ export function CommentComposer({
         }}
       />
       <div className={`${FLANK} gap-1`}>
-        <button
-          type="button"
+        <IconButton
+          label="Mention someone"
+          icon={AtSign}
+          size="md"
+          iconClassName="size-icon-lg"
           onClick={() => inputRef.current?.insertMentionTrigger()}
-          aria-label="Mention someone"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <AtSign className="h-[18px] w-[18px]" aria-hidden />
-        </button>
+        />
         <button
           type="submit"
           disabled={!canPost}
           aria-label={submitLabel}
           className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background transition-colors disabled:bg-muted disabled:text-muted-foreground"
         >
-          <ArrowUp className="h-4 w-4" aria-hidden />
+          <ArrowUp className="size-icon" aria-hidden />
         </button>
       </div>
     </form>

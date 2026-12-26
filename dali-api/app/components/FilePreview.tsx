@@ -146,16 +146,16 @@ export function FilePreview({
     );
   }
   return (
-    <div className="rounded-lg border border-border bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">
+    <div className="rounded-lg border border-border bg-os-well px-4 py-10 text-center text-sm text-muted-foreground">
       <p>
         No inline preview for this file type
         {contentType ? ` (${contentType})` : ""}.
       </p>
       <a
         href={downloadUrl}
-        className="mt-3 inline-flex items-center gap-1 text-os-accent hover:underline"
+        className="mt-3 inline-flex items-center gap-1 text-os-accent-ink hover:underline"
       >
-        <Download className="w-3.5 h-3.5" />
+        <Download className="size-icon-sm" />
         Download to view
       </a>
     </div>
@@ -180,23 +180,23 @@ export function FileAttachment({
 }) {
   const isImage = categorize({ fileName, contentType }) === "image";
   return (
-    <div className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
+    <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
       {isImage ? (
         <a href={url} target="_blank" rel="noreferrer" className="shrink-0">
           <img
             src={url}
             alt={fileName}
-            className="h-12 w-12 rounded object-cover border border-border bg-muted/20"
+            className="h-12 w-12 rounded-lg object-cover border border-border bg-muted/20"
           />
         </a>
       ) : (
-        <FileText className="w-4 h-4 shrink-0 text-muted-foreground" />
+        <FileText className="size-icon shrink-0 text-muted-foreground" />
       )}
       <a
         href={url}
         target="_blank"
         rel="noreferrer"
-        className="flex-1 truncate text-sm text-foreground hover:text-os-accent hover:underline"
+        className="flex-1 truncate text-sm text-foreground hover:text-os-accent-ink hover:underline"
       >
         {fileName}
       </a>
@@ -207,7 +207,7 @@ export function FileAttachment({
         className="shrink-0 text-muted-foreground hover:text-foreground"
         title="Open"
       >
-        <ExternalLink className="w-3.5 h-3.5" />
+        <ExternalLink className="size-icon-sm" />
       </a>
       {trailing}
     </div>

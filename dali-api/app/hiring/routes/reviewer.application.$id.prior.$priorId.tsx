@@ -1,3 +1,6 @@
+import { LISTS, personLabel } from "~/lib/page-trails";
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { ArrowLeft } from "lucide-react";
@@ -10,7 +13,9 @@ import { hasCycleAccess } from "~/lib/roles";
 import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { presignAnswers } from "~/hiring/lib/presign";
 import { applicationBlindLabel, blindApplication } from "~/hiring/lib/anonymization.server";
-import { overallApplicationStatus } from "~/hiring/lib/applicant-history.server";
+import { loadBlindView } from "~/hiring/lib/blind-review.server";
+import { maskProse } from "~/hiring/lib/blind-answers";
+import { applicationState } from "~/hiring/lib/application-pipeline-filter";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import { ApplicationViewer } from "~/hiring/components/ApplicationViewer";
@@ -25,6 +30,17 @@ import type { Question } from "~/types";
 // that prior cycle are never loaded here, let alone rendered: this is the
 // applicant's submission only. Blind review still applies, keyed to the
 // *current* application the reviewer is assigned to review.
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const d = data as { application?: { user?: { firstName?: string; lastName?: string } }; currentApplicationId?: string };
+    return [
+      LISTS.hiringWork,
+      { label: personLabel(d.application?.user, "Applicant"), to: `/hiring/reviewer/application/${d.currentApplicationId}` },
+      { label: "Prior application" },
+    ];
+  },
+};
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const user = (data as { application?: { user?: { firstName?: string; lastName?: string } } } | undefined)
@@ -80,7 +96,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     !prior ||
     prior.userId !== current.userId ||
     prior.id === current.id ||
-    overallApplicationStatus(prior.statusUpdates) === "Draft"
+    applicationState(prior.statusUpdates) === "Draft"
   ) {
     throw new Response("Not found", { status: 404 });
   }
@@ -94,16 +110,20 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     applicationId: current.id,
     domainIds: reviewerRows.map((r) => r.domainId),
   });
+  const blind = blindLabel
+    ? await loadBlindView({ applicantUserId: current.userId, applicationId: current.id, priorId: prior.id })
+    : null;
   if (blindLabel) blindApplication(prior, blindLabel);
 
   // Presign file-type answers and synthesize the viewer's challenge-version
   // shape, exactly as reviewer.application.$id's loader does.
-  const generalQuestionsForPresign =
-    (prior.applicationFormVersion?.questions as unknown as Question[]) ?? [];
-  const presignedGeneralAnswers = await presignAnswers(
-    generalQuestionsForPresign,
-    prior.answers as Record<string, string>,
-  );
+  const formQuestions = (prior.applicationFormVersion?.questions as unknown as Question[]) ?? [];
+  const general = blind
+    ? blind.answers("general", formQuestions, prior.answers)
+    : {
+        questions: formQuestions,
+        answers: await presignAnswers(formQuestions, prior.answers as Record<string, string>),
+      };
   const presignedDomainApplications = await Promise.all(
     prior.domainApplications.map(async (da: any) => {
       const challengeVersion = da.challengeFormVersion
@@ -115,6 +135,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           }
         : null;
       const questions = (da.challengeFormVersion?.questions ?? []) as Question[];
+      if (blind) {
+        const shown = blind.answers({ domainApplicationId: da.id }, questions, da.answers);
+        return {
+          ...da,
+          challengeFormVersion: da.challengeFormVersion && { ...da.challengeFormVersion, questions: shown.questions },
+          challengeVersion: challengeVersion && { ...challengeVersion, questions: shown.questions },
+          answers: shown.answers,
+          continuedInterestAnswers: null,
+          interviewPrepNote: null,
+        };
+      }
       return {
         ...da,
         challengeVersion,
@@ -125,11 +156,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const application = {
     ...prior,
-    answers: presignedGeneralAnswers,
+    ...(blind ? { hiringNote: null, statusUpdates: [] } : {}),
+    applicationFormVersion: prior.applicationFormVersion && {
+      ...prior.applicationFormVersion,
+      questions: general.questions,
+    },
+    answers: general.answers,
     generalChallengeVersion: prior.applicationFormVersion
       ? {
           id: prior.applicationFormVersion.id,
-          questions: prior.applicationFormVersion.questions,
+          questions: general.questions,
           description: ensureBlocks(safeParseJsonString(prior.applicationFormVersion.intro)),
         }
       : null,
@@ -137,7 +173,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   };
 
   const questionLabels: Record<string, string> = {};
-  for (const q of generalQuestionsForPresign) {
+  for (const q of general.questions) {
     questionLabels[q.key] = q.data.label;
   }
   for (const da of presignedDomainApplications) {
@@ -156,7 +192,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return {
     application,
     questionLabels,
-    referenceLabels,
+    referenceLabels: blind ? maskProse(referenceLabels, blind.mask) : referenceLabels,
     currentApplicationId: current.id,
     priorCycleName: prior.applicationCycle.name,
     submittedAt: submitted?.createdAt ?? null,
@@ -180,12 +216,12 @@ export default function ReviewerPriorApplicationView() {
           to={`/hiring/reviewer/application/${currentApplicationId}`}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="size-icon" />
           Back to current application
         </Link>
         <div className="flex flex-col gap-1">
           <p className={heading}>Prior application · read-only</p>
-          <h1 className={pageTitle}>{name}</h1>
+          <PageTitle>{name}</PageTitle>
           <p className={bodyText}>
             {priorCycleName}
             {submittedAt ? ` · Submitted ${formatDateShort(submittedAt, tz)}` : ""} · {applicationType}
@@ -193,10 +229,10 @@ export default function ReviewerPriorApplicationView() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-os-accent/30 bg-os-accent/10 px-4 py-3 text-sm text-foreground">
+      <Notice tone="info">
         This is a previous application from {priorCycleName}. Reviews, scores and decisions from
         that cycle aren&apos;t shown.
-      </div>
+      </Notice>
 
       <ApplicationViewer application={application} questionLabels={questionLabels} referenceLabels={referenceLabels} readOnly />
     </div>

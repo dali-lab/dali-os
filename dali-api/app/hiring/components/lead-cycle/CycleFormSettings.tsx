@@ -7,7 +7,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "~/hiring/components/cycle-setup/DomainSubRow";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { formatVersionLabel } from "~/lib/formatVersion";
 import type { RubricVersionOption } from "~/hiring/lib/lead-cycle-types";
 
@@ -23,7 +23,7 @@ export function BlindReviewToggle({ anonymizeReview }: { anonymizeReview: boolea
           tone="os"
           defaultChecked={anonymizeReview}
           onChange={(e) => e.currentTarget.form?.requestSubmit()}
-          className="w-full rounded-os-item bg-os-well px-4 py-3"
+          className="w-full rounded-os-item bg-popover px-4 py-3 border border-border"
           label={anonymizeReview ? "On" : "Off"}
           description={anonymizeReview ? "Everyone sees “Applicant N” until their domain releases interviews or closes its first delib." : "Everyone sees real names."}
         />
@@ -96,12 +96,12 @@ export function GeneralApplicationSection({
     createdBy: rv.createdBy,
   });
   const currentRubric = rubricVersionOptions.find((rv) => rv.id === currentRubricVersionId);
-  const small = buttonClasses("secondary", "sm");
+  const small = buttonClasses("secondary");
 
   return (
     <SetupCard title="General application">
       {/* Same line anatomy as a domain's Challenge and Rubric lines. */}
-      <div className="flex flex-col gap-3 rounded-os-item bg-os-well p-4">
+      <div className="flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border">
         <CycleFormRow
           form={applicationForm}
           allForms={allForms}
@@ -151,10 +151,10 @@ export function GeneralApplicationSection({
                       { value: "", label: "No rubric" },
                       ...rubricVersionOptions.map((rv): SelectOption => ({ value: rv.id, label: formatVersionLabel(rubricVersion(rv)) })),
                     ]}
-                    buttonClassName={rowTrigger(os.formTrigger)}
+                    buttonClassName="w-full"
                   />
                 </div>
-                <button type="submit" className={buttonClasses("primary", "sm")}>
+                <button type="submit" className={buttonClasses("primary")}>
                   Save
                 </button>
                 <button type="button" onClick={() => setEditingRubric(false)} className={small}>

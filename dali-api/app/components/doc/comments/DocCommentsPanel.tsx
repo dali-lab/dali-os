@@ -12,6 +12,7 @@
 // W1 mounts this at the page level and passes open/onClose; DocEditorImpl
 // reads comments.panelOpen + comments.panelTargetId to drive the portal.
 
+import { relativeTime } from "~/lib/relative-time";
 import { useEffect, useRef, useState, useSyncExternalStore, useCallback } from "react";
 import { Trash2 } from "lucide-react";
 
@@ -73,15 +74,6 @@ interface ApiComment {
   bodyJson?: BodySegment[] | null;
   anchor: { kind?: string; from?: string; to?: string } | null;
   createdAt: string;
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 }
 
 // ── DocCommentsPanel ─────────────────────────────────────────────────────────
@@ -218,7 +210,7 @@ export function DocCommentsPanel({
       >
         <h3 className="text-xs font-medium text-muted-foreground">Comments</h3>
         {docRoots.length > 0 && (
-          <span className="text-[11px] text-muted-foreground">{docRoots.length}</span>
+          <span className="text-xs text-muted-foreground">{docRoots.length}</span>
         )}
       </div>
 
@@ -260,7 +252,7 @@ export function DocCommentsPanel({
             document-level comments only. */}
         {!inline && (
           <div className="px-3">
-            <p className="mb-1.5 text-[11px] text-muted-foreground">Inline</p>
+            <p className="mb-1.5 text-xs text-muted-foreground">Inline</p>
             <div
               id={targetId}
               className="bn-root bn-shadcn"
@@ -273,7 +265,7 @@ export function DocCommentsPanel({
         {docRoots.length > 0 && (
           <div className={inline ? "" : "px-3 pb-3"}>
             {!inline && (
-              <p className="mb-1.5 mt-3 text-[11px] text-muted-foreground">Document</p>
+              <p className="mb-1.5 mt-3 text-xs text-muted-foreground">Document</p>
             )}
             <ul className="flex flex-col">
               {docRoots.map((root) => {
@@ -282,7 +274,7 @@ export function DocCommentsPanel({
                   <li
                     key={root.id}
                     data-comment-id={root.id}
-                    className="group border-b border-border/60 py-3 text-sm last:border-b-0"
+                    className="group border-b border-border py-3 text-sm last:border-b-0"
                   >
                     <CommentHead comment={root} />
                     <div className="mt-1 pl-7 leading-relaxed text-foreground">
@@ -322,7 +314,7 @@ export function DocCommentsPanel({
                         />
                       </div>
                     ) : (
-                      <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
+                      <div className="mt-1.5 flex items-center gap-3 pl-7 text-xs opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                         {canComment && (
                           <button
                             type="button"
@@ -339,7 +331,7 @@ export function DocCommentsPanel({
                             onClick={() => deleteComment(root.id)}
                             className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive touch:min-h-8 touch:px-2"
                           >
-                            <Trash2 className="h-3 w-3" /> Delete
+                            <Trash2 className="size-icon-sm" /> Delete
                           </button>
                         )}
                       </div>
@@ -366,7 +358,7 @@ function CommentHead({ comment }: { comment: ApiComment }) {
         className="shrink-0"
       />
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
-      <span className="text-[11px] text-muted-foreground">{formatDate(comment.createdAt)}</span>
+      <span className="text-xs text-muted-foreground">{relativeTime(comment.createdAt)}</span>
     </div>
   );
 }

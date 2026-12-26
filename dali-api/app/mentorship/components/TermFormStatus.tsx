@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
 import { FormBindingRow } from "~/forms/components/FormBindingRow";
@@ -5,7 +6,7 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import { Drawer } from "~/components/ui/Drawer";
 import { ResponseAnswers } from "~/forms/components/ResponseAnswers";
-import { Pill } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
@@ -29,9 +30,7 @@ export function TermFormStatus({
   const [open, setOpen] = useState(false);
   if (!response) {
     return (
-      <Pill size="sm" dot="neutral">
-        Not submitted
-      </Pill>
+      <StatusTag word="Not submitted" />
     );
   }
   return (
@@ -41,13 +40,11 @@ export function TermFormStatus({
         onClick={() => setOpen(true)}
         className="rounded-full transition-opacity hover:opacity-80"
       >
-        <Pill size="sm" dot="success">
-          Submitted
-        </Pill>
+        <StatusTag word="Done" />
       </button>
       <Drawer open={open} onClose={() => setOpen(false)} title={formName}>
         <p className="shrink-0 px-6 pb-4 text-xs text-muted-foreground">
-          {personName} · {new Date(response.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          {personName} · {formatDateShort(response.submittedAt)}
         </p>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
           <ResponseAnswers fields={response.rows} />
@@ -70,7 +67,7 @@ export type WeekFormSide = {
 const ROLE_FORM_LABEL = { mentor: "Mentor Form", mentee: "Mentee Form" } as const;
 
 function formDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return formatDateShort(iso);
 }
 
 // A small submitted / not-submitted marker: the pastel green of the "Good" week
@@ -83,13 +80,13 @@ export function FormStateBadge({ done, label, size = "md" }: { done: boolean; la
         className={cn(
           "flex shrink-0 items-center justify-center rounded-full",
           size === "sm" ? "h-3 w-3" : "h-4 w-4",
-          done ? "bg-os-green" : "bg-white ring-1 ring-os-container",
+          done ? "bg-os-green text-card" : "bg-card text-muted-foreground ring-1 ring-border",
         )}
       >
         {done ? (
-          <Check className={size === "sm" ? "h-2 w-2 text-black/70" : "h-2.5 w-2.5 text-black/70"} strokeWidth={3} />
+          <Check className="size-icon-sm" strokeWidth={3} />
         ) : (
-          <X className={size === "sm" ? "h-2 w-2 text-black/50" : "h-2.5 w-2.5 text-black/50"} strokeWidth={3} />
+          <X className="size-icon-sm" strokeWidth={3} />
         )}
       </span>
       <span className="sr-only">{label}, {done ? "submitted" : "not submitted"}</span>
@@ -116,7 +113,7 @@ export function WeekFormsDialog({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass(sides.length > 2 ? "max-w-6xl" : sides.length > 1 ? "max-w-4xl" : "max-w-lg")}
+      containerClassName={modalCardClass(sides.length > 2 ? "full" : sides.length > 1 ? "wide" : "medium")}
     >
       <ModalHeader titleId={titleId} title={`Week ${week} Forms`} onClose={onClose} />
       <div
@@ -127,9 +124,9 @@ export function WeekFormsDialog({
           <section
             key={`${s.role}-${s.personId}`}
             aria-label={ROLE_FORM_LABEL[s.role]}
-            className="flex min-w-0 flex-col gap-3 rounded-xl bg-os-container/40 p-4"
+            className="flex min-w-0 flex-col gap-3 rounded-xl bg-os-well p-4"
           >
-            <header className="flex flex-col gap-0.5 border-b border-os-container pb-3">
+            <header className="flex flex-col gap-0.5 border-b border-border pb-3">
               <span className="text-sm font-semibold text-foreground">{s.formName ?? ROLE_FORM_LABEL[s.role]}</span>
               <span className="text-xs text-muted-foreground">
                 {[s.personName, s.role === "mentor" ? "Mentor" : "Mentee", s.response && formDate(s.response.submittedAt)]
@@ -153,7 +150,7 @@ export function WeekFormsDialog({
                 ))}
               </dl>
             ) : (
-              <p className="text-sm text-os-grey">Not submitted yet.</p>
+              <p className="text-sm text-muted-foreground">Not submitted yet.</p>
             )}
           </section>
         ))}
@@ -195,7 +192,7 @@ export function LinkFormsModal({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId={titleId}
@@ -211,7 +208,7 @@ export function LinkFormsModal({
             role="tablist"
             aria-label="Domains"
             aria-orientation="vertical"
-            className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-os-container pb-2 sm:w-44 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3"
+            className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-border pb-2 sm:w-44 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3"
           >
             {domains.map((d) => (
               <button
@@ -223,8 +220,8 @@ export function LinkFormsModal({
                 className={cn(
                   "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors sm:whitespace-normal",
                   d.id === domainId
-                    ? "bg-os-container font-semibold text-foreground"
-                    : "text-os-grey hover:text-foreground",
+                    ? "bg-muted font-semibold text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {d.label}

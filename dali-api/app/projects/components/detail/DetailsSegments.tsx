@@ -1,3 +1,8 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
+import { buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
+import { ToggleChip } from "~/components/ui/ToggleChip";
+import { STATUS_DOT as STATUS_DOT_CLASS } from "~/lib/status-meaning";
 import { PROJECT_STATUSES } from "~/projects/lib/project-lifecycle";
 import { useRef, useState } from "react";
 import { Form, Link, useSubmit } from "react-router";
@@ -33,7 +38,6 @@ import { Toggle } from "~/components/ui/Toggle";
 import { EditableSection } from "~/components/EditableSection";
 import { Markdown } from "~/components/Markdown";
 import { type ProjectStatus } from "~/projects/lib/project-lifecycle";
-import { DOT_TONES } from "~/components/ui/Pill";
 import { PROJECT_STATUS_TONES, StatusBadge } from "~/projects/components/detail/StatusBadge";
 import { type LoaderData } from "~/projects/components/detail/types";
 
@@ -50,7 +54,7 @@ export function DescriptionSegment({
   return (
     <EditableSection
       title="Description"
-      icon={<FileText className="w-4 h-4" />}
+      icon={<FileText className="size-icon" />}
       canEdit={canEdit}
       onSave={() => { if (formRef.current) submit(formRef.current); }}
     >
@@ -61,7 +65,7 @@ export function DescriptionSegment({
           <Form
             method="post"
             ref={formRef}
-            className={cn("flex flex-col gap-1.5", "rounded-os-card bg-os-container/40 os-form p-5")}
+            className={cn("flex flex-col gap-1.5", "rounded-os-card bg-muted/40 os-form p-5")}
           >
             <input type="hidden" name="intent" value="description" />
             <TextArea
@@ -73,11 +77,11 @@ export function DescriptionSegment({
             />
           </Form>
         ) : (
-          <div className="rounded-os-card bg-os-container/40 p-5">
+          <div className="rounded-os-card bg-os-well p-5">
             {description ? (
               <Markdown>{description}</Markdown>
             ) : (
-              <p className="text-sm text-muted-foreground italic">
+              <p className="text-sm text-muted-foreground">
                 No description.
               </p>
             )}
@@ -104,7 +108,7 @@ export function StatusSegment({
     <EditableSection
       title="Status"
       canEdit={canEdit}
-      description="Active, Paused, or Archived — the lifecycle state shown as the pill beside the project name."
+      description="Active, paused or archived. It shows beside the project name."
       onSave={() => {
         if (formRef.current) submit(formRef.current);
       }}
@@ -120,11 +124,11 @@ export function StatusSegment({
               options={PROJECT_STATUSES.map((s) => ({ value: s, label: s }))}
               triggerIcon={
                 <span
-                  className={cn("h-2 w-2 shrink-0 rounded-full", DOT_TONES[PROJECT_STATUS_TONES[status]])}
+                  className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT_CLASS[PROJECT_STATUS_TONES[status]])}
                   aria-hidden
                 />
               }
-              buttonClassName="inline-flex items-center gap-1.5 rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-[filter] hover:brightness-95"
+              buttonClassName="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground transition-[filter] hover:brightness-95" bare
             />
           </Form>
         ) : (
@@ -250,11 +254,11 @@ export function MeetingNoteTemplateSegment({
       {() => (
         <p className="text-sm text-foreground">
           {meetingNoteTemplate ? (
-            <Link to={`/documents/${meetingNoteTemplate.id}`} className="text-os-accent hover:underline">
+            <Link to={`/documents/${meetingNoteTemplate.id}`} className="text-os-accent-ink hover:underline">
               {meetingNoteTemplate.title}
             </Link>
           ) : (
-            "None"
+            EMPTY_VALUE
           )}
           <span className="block text-xs text-muted-foreground">
             Seeds every new meeting note for this project. Set from a template page's own ⋯ menu
@@ -310,12 +314,12 @@ export function DomainsSegment({
           <>
             <DomainChips items={derived} muted />
             <p className="text-xs text-muted-foreground mt-2">
-              Derived from current bids and assignments — no domains have
-              been declared on the project yet.
+              From current bids and assignments. Nobody has set the project's
+              domains yet.
             </p>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground italic">No domains.</p>
+          <p className="text-sm text-muted-foreground">No domains.</p>
         )
       }
     </EditableSection>
@@ -357,25 +361,15 @@ function DomainsChipsEditor({
         {allDomains.map((d) => {
           const isOn = selected.has(d.id);
           return (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() => toggle(d.id)}
-              aria-pressed={isOn}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
-                isOn
-                  ? "bg-os-accent/15 border-os-accent/40 text-foreground"
-                  : "bg-background border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
+            <ToggleChip key={d.id} on={isOn} onToggle={() => toggle(d.id)}>
               {d.name}
-            </button>
+            </ToggleChip>
           );
         })}
       </div>
       {derived.length > 0 && declaredCount === 0 && (
         <p className="text-xs text-muted-foreground">
-          No domains declared yet — current bids and assignments suggest:{" "}
+          No domains set yet. Current bids and assignments suggest:{" "}
           <span className="text-foreground">
             {derived.map((d) => d.name).join(", ")}
           </span>
@@ -423,12 +417,7 @@ export function TermsSegment({
         ) : selected.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {selected.map((t) => (
-              <span
-                key={t.id}
-                className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-os-accent/10 text-os-accent border border-os-accent/30"
-              >
-                {t.code}
-              </span>
+              <Pill key={t.id}>{t.code}</Pill>
             ))}
             {selected.length !== expected && (
               <span className="text-xs text-muted-foreground self-center">
@@ -438,7 +427,7 @@ export function TermsSegment({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground italic">
-            No terms yet{expected > 0 ? ` — ${expected} expected` : ""}.
+            No terms yet{expected > 0 ? `, ${expected} expected` : ""}.
           </p>
         )
       }
@@ -477,19 +466,9 @@ function TermsChipsEditor({
         {allTerms.map((t) => {
           const isOn = selected.has(t.id);
           return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => toggle(t.id)}
-              aria-pressed={isOn}
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
-                isOn
-                  ? "bg-os-accent/15 border-os-accent/40 text-foreground"
-                  : "bg-background border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
+            <ToggleChip key={t.id} on={isOn} onToggle={() => toggle(t.id)}>
               {t.code}
-            </button>
+            </ToggleChip>
           );
         })}
       </div>
@@ -526,7 +505,6 @@ function DetailsReadOs({
       return "Figma";
     }
   };
-  const dash = <span className="text-os-muted">—</span>;
   const ic = OS_DETAIL_ICON;
 
   return (
@@ -535,17 +513,17 @@ function DetailsReadOs({
         {project.calendarEmail ? (
           <a
             href={`mailto:${project.calendarEmail}`}
-            className="text-os-accent hover:underline break-all"
+            className="text-os-accent-ink hover:underline break-all"
           >
             {project.calendarEmail}
           </a>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
 
       <DetailRow icon={<Github className={ic} />} label="GitHub team">
-        {project.githubTeamSlug ?? dash}
+        {project.githubTeamSlug ?? EMPTY_VALUE}
       </DetailRow>
 
       <DetailRow icon={<Slack className={ic} />} label="Slack channel">
@@ -554,15 +532,15 @@ function DetailsReadOs({
             href={`https://slack.com/app_redirect?channel=${project.slackChannelId}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-os-accent hover:underline"
+            className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
           >
             #{project.slackChannelName}
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="size-icon-sm" />
           </a>
         ) : project.slackChannelName ? (
           `#${project.slackChannelName}`
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
 
@@ -575,14 +553,14 @@ function DetailsReadOs({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent"
+                className={buttonClasses("secondary", "sm")}
               >
                 {repoName(url)}
               </a>
             ))}
           </div>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
 
@@ -595,14 +573,14 @@ function DetailsReadOs({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent"
+                className={buttonClasses("secondary", "sm")}
               >
                 {figmaName(url)}
               </a>
             ))}
           </div>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
 
@@ -612,30 +590,30 @@ function DetailsReadOs({
             href={project.deploymentUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-os-accent hover:underline break-all"
+            className="inline-flex items-center gap-1 text-os-accent-ink hover:underline break-all"
           >
             {project.deploymentUrl.replace(/^https?:\/\//, "")}
-            <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
+            <ExternalLink className="size-icon-sm flex-shrink-0" />
           </a>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
         {project.deploymentUrl && project.deploymentUrlPartnerVisible && (
           <span className="block text-xs text-muted-foreground">Partners can open this link</span>
         )}
       </DetailRow>
 
-      <div className="border-t border-os-container">
+      <div className="border-t border-border">
         <button
           type="button"
           onClick={() => setShowMore((v) => !v)}
           aria-expanded={showMore}
-          className="flex w-full items-center gap-1.5 py-2.5 text-sm text-os-grey transition-colors hover:text-foreground"
+          className="flex w-full items-center gap-1.5 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           {showMore ? (
-            <ChevronDown className="h-4 w-4" />
+            <ChevronDown className="size-icon" />
           ) : (
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="size-icon" />
           )}
           Additional details
         </button>
@@ -645,7 +623,7 @@ function DetailsReadOs({
               <DetailRow icon={<Users className={ic} />} label="Team email group">
                 <a
                   href={`mailto:${project.teamGroupEmail}`}
-                  className="text-os-accent hover:underline break-all"
+                  className="text-os-accent-ink hover:underline break-all"
                 >
                   {project.teamGroupEmail}
                 </a>
@@ -672,13 +650,13 @@ export function DetailsEditOs({
 }) {
   const ic = OS_DETAIL_ICON;
   const fixed = (value: string | null) => (
-    <p className="text-sm text-foreground sm:text-right break-all">{value || <span className="text-os-muted">Not set</span>}</p>
+    <p className="text-sm text-foreground sm:text-right break-all">{value || EMPTY_VALUE}</p>
   );
 
   return (
     <div className={OS_DETAIL_CARD}>
       {!canEditIntegrations && (
-        <p className="pb-2 text-xs text-os-grey">
+        <p className="pb-2 text-xs text-muted-foreground">
           Core or Admin can change the calendar email, GitHub team, Slack channel and repositories.
         </p>
       )}
@@ -780,7 +758,7 @@ export function DetailsEditOs({
       <DetailEditRow icon={<Users className={ic} />} label="Team email group">
         <p className="text-sm text-foreground sm:text-right">
           {project.teamGroupEmail ?? (
-            <span className="text-os-muted">Not created yet — run staffing finalize.</span>
+            <span className="text-os-muted">Not created yet. It appears when staffing is finalized.</span>
           )}
         </p>
       </DetailEditRow>
@@ -817,7 +795,7 @@ export function DetailsSegment({
   return (
     <EditableSection
       title="Project details"
-      icon={<Info className="w-4 h-4" />}
+      icon={<Info className="size-icon" />}
       canEdit={canEdit}
       onSave={() => { if (formRef.current) submit(formRef.current); }}
     >
@@ -897,9 +875,9 @@ export function DomainScopesSegment({
                     className="flex items-center gap-1.5 text-left text-sm font-semibold text-foreground"
                   >
                     {open ? (
-                      <ChevronDown className="w-3.5 h-3.5 flex-shrink-0 text-muted-foreground" />
+                      <ChevronDown className="size-icon-sm flex-shrink-0 text-muted-foreground" />
                     ) : (
-                      <ChevronRight className="w-3.5 h-3.5 flex-shrink-0 text-muted-foreground" />
+                      <ChevronRight className="size-icon-sm flex-shrink-0 text-muted-foreground" />
                     )}
                     {t.code}
                   </button>
@@ -910,9 +888,9 @@ export function DomainScopesSegment({
                     return (
                       <div
                         key={`${d.id}:${t.id}`}
-                        className="rounded-md border border-border p-2 flex flex-col gap-1"
+                        className="rounded-lg border border-border p-2 flex flex-col gap-1"
                       >
-                        <span className="text-[11px] font-medium text-muted-foreground">
+                        <span className="text-xs font-medium text-muted-foreground">
                           {d.name}
                         </span>
                         {editing ? (
@@ -928,7 +906,7 @@ export function DomainScopesSegment({
                             {value}
                           </p>
                         ) : (
-                          <p className="text-sm text-muted-foreground italic">
+                          <p className="text-sm text-muted-foreground">
                             No challenge.
                           </p>
                         )}

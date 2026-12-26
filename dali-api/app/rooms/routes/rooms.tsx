@@ -1,31 +1,31 @@
-// General ▸ Rooms. Pick a day, see every DALI room's bookings and meetings side
-// by side on one day timeline, and book a free slot or open what's there. The
-// schedule is fetched client-side for the browser's local day (the same
-// /api/rooms/:id/schedule window the iPad door display uses), so the server's
-// timezone never matters.
-
+import { quoted } from "~/lib/confirm-copy";
+import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
-import { ChevronLeft, ChevronRight, Repeat } from "lucide-react";
+import { Loader2, Plus, Repeat } from "lucide-react";
 import type { Route } from "./+types/rooms";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
-import { useOsChrome } from "~/components/os-chrome";
 import { DateField } from "~/components/ui/DateField";
-import { IconButton } from "~/components/ui/IconButton";
 import { Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { browserZone } from "~/lib/timezone";
 import { BookingDetailPopover, bookingWhen } from "~/rooms/components/BookingDetailPopover";
 import { NoRoomsState } from "~/rooms/components/NoRoomsState";
 import { BookingModal, type BookingDraft } from "~/rooms/components/BookingModal";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { requestCancel, withoutCancelled, type CancelScope } from "~/rooms/lib/optimistic-cancel";
 import { Button } from "~/components/ui/Button";
+import { CalendarTabs } from "~/calendar/components/CalendarTabs";
+import { CALENDAR_SHEET_CLASS, CalendarHeader } from "~/calendar/components/CalendarHeader";
+import { NowLine } from "~/calendar/components/NowLine";
+import { formatHour, HOUR_PX } from "~/calendar/lib/event-block";
+import { formatDay, formatTimeRange } from "~/lib/display";
 import {
   atTime,
   bookingAccess,
@@ -40,7 +40,6 @@ import {
   shiftDay,
   slotForClick,
   SNAP_MIN,
-  timeLabel,
   type ScheduleItem,
 } from "~/rooms/lib/timeline";
 
@@ -48,6 +47,8 @@ export const meta: Route.MetaFunction = () => [{ title: "Rooms · DALI OS" }];
 
 export const handle = {
   breadcrumb: () => "Rooms",
+  fitViewport: true,
+  flushPane: true,
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -68,7 +69,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { rooms, userId: auth.user.sub, core, repeatTerms };
 }
 
-const HOUR_PX = 56;
 // A drag snaps finer than a click, like the iPad timeline.
 const DRAG_SNAP_MIN = 15;
 // Less movement than this is a click, not a drag.
@@ -78,7 +78,9 @@ const SHORT_CARD_PX = 36;
 
 // A room's column and its header share this so they line up; the floor keeps a
 // booking's title readable when many rooms sit side by side.
-const ROOM_COLUMN = "min-w-[11rem] flex-1 basis-0";
+const ROOM_COLUMN = "min-w-[8rem] md:min-w-[11rem] flex-1 basis-0 border-r border-border last:border-r-0";
+const AXIS_COLUMN = "sticky left-0 w-14 shrink-0 border-r border-border bg-card";
+const MEMBER_ACCESS = { canBookRooms: true, canLogTime: true };
 
 type RoomInfo = { id: string; name: string; description: string | null; capacity: number | null };
 type Detail = { item: ScheduleItem; roomId: string; anchor: DOMRect };
@@ -88,7 +90,6 @@ const organizerName = (item: ScheduleItem) => `${item.organizer.firstName} ${ite
 
 export default function RoomsPage() {
   const { rooms, userId, core, repeatTerms } = useLoaderData<typeof loader>();
-  const chrome = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
   const [params, setParams] = useSearchParams();
@@ -207,7 +208,7 @@ export default function RoomsPage() {
     }
 
     const ok = await dialog.confirm({
-      title: underway ? "End this booking now?" : "Cancel this booking?",
+      title: `${underway ? "End" : "Cancel"} ${quoted(item.title, "this booking")}${underway ? " now" : ""}?`,
       description: underway ? "The rest of the slot frees up for others." : undefined,
       confirmLabel: underway ? "End now" : "Cancel booking",
       cancelLabel: "Keep it",
@@ -226,52 +227,71 @@ export default function RoomsPage() {
 
   if (rooms.length === 0) {
     return (
-      <div className="flex flex-col gap-4">
-        <h1 className="sr-only">Rooms</h1>
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <PageTitle hidden>Rooms</PageTitle>
+        <CalendarTabs open="rooms" access={MEMBER_ACCESS} />
         <NoRoomsState />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Rooms</h1>
-
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1">
-            <IconButton label="Previous day" icon={ChevronLeft} onClick={() => setDate(shiftDay(dateKey, -1))} />
-            <DateField
-              mode="date"
-              ariaLabel="Day"
-              value={dateKey}
-              onChange={(v) => v && setDate(v)}
-              className="w-44"
-              buttonClassName={chrome.formTrigger}
-            />
-            <IconButton label="Next day" icon={ChevronRight} onClick={() => setDate(shiftDay(dateKey, 1))} />
-          </div>
-          {dateKey !== todayKey && (
-            <button type="button" className="os-btn-ghost" onClick={() => setDate(todayKey)}>
-              Today
-            </button>
-          )}
-          <Button variant="primary" size="md" type="button" className="ml-auto" onClick={openDraftNext}>
-            Book
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <PageTitle hidden>Rooms</PageTitle>
+      <CalendarHeader
+        tabs={{ open: "rooms", access: MEMBER_ACCESS }}
+        nav={{
+          step: "day",
+          onStep: (delta) => setDate(shiftDay(dateKey, delta)),
+          onToday: () => setDate(todayKey),
+          onTodayNow: dateKey === todayKey,
+          children: (
+            <>
+              <DateField
+                mode="date"
+                size="sm"
+                ariaLabel="Day"
+                value={dateKey}
+                onChange={(v) => v && setDate(v)}
+                formatValue={(v) => formatDay(v, "UTC")}
+                className="w-36 md:w-44"
+                buttonClassName="w-full"
+              />
+              {itemsByRoom === null && (
+                <Loader2
+                  role="status"
+                  aria-label="Loading bookings"
+                  className="size-icon animate-spin text-muted-foreground motion-reduce:animate-none"
+                />
+              )}
+            </>
+          ),
+        }}
+        actions={
+          <Button className="max-xl:ml-auto" onClick={openDraftNext}>
+            <Plus className="size-icon" />
+            Book room
           </Button>
-        </div>
+        }
+      />
 
-        <section className={cn(chrome.panel, chrome.panelPad)}>
-          <DayTimeline
-            dateKey={dateKey}
-            rooms={rooms}
-            itemsByRoom={itemsByRoom}
-            selectedKey={detail ? itemKey(detail.item) : null}
-            onPickSlot={openDraftAt}
-            onOpen={(item, roomId, anchor) => setDetail({ item, roomId, anchor })}
-          />
-        </section>
-      </div>
+      <section
+        aria-busy={itemsByRoom === null}
+        className={cn(
+          CALENDAR_SHEET_CLASS,
+          "flex flex-col overflow-hidden transition-opacity md:min-h-0 md:flex-1",
+          itemsByRoom === null && "opacity-60",
+        )}
+      >
+        <DayTimeline
+          dateKey={dateKey}
+          rooms={rooms}
+          itemsByRoom={itemsByRoom}
+          selectedKey={detail ? itemKey(detail.item) : null}
+          onPickSlot={openDraftAt}
+          onOpen={(item, roomId, anchor) => setDetail({ item, roomId, anchor })}
+        />
+      </section>
 
       {detail && (
         <BookingDetailPopover
@@ -335,29 +355,35 @@ function DayTimeline({
   );
 
   return (
-    <div className="isolate max-h-[calc(100dvh-18rem)] min-h-[20rem] overflow-auto">
+    <div className="isolate overflow-auto max-md:max-h-[calc(100dvh-14rem)] md:min-h-0 md:flex-1">
       <div className="min-w-fit">
-        <div className="sticky top-0 z-[4] flex bg-os-card pb-2">
-          <div className="sticky left-0 z-[1] w-16 shrink-0 bg-os-card" />
+        <div className="sticky top-0 z-[4] flex border-b border-border bg-card">
+          <div className={cn(AXIS_COLUMN, "z-[1]")} />
           {rooms.map((r) => (
-            <div key={r.id} className={cn(ROOM_COLUMN, "px-3")}>
-              <h2 className="truncate font-heading text-base font-semibold text-foreground">{r.name}</h2>
-              <p className="truncate text-xs text-os-muted" title={r.description ?? undefined}>
-                {[r.capacity ? `Seats ${r.capacity}` : null, r.description].filter(Boolean).join(" · ") ||
-                  "\u00a0"}
+            <div key={r.id} className={cn(ROOM_COLUMN, "px-3 py-2")}>
+              <h2 className="truncate text-sm font-semibold text-foreground">{r.name}</h2>
+              <p className="truncate text-xs text-muted-foreground" title={r.description ?? undefined}>
+                {r.capacity ? `Seats ${r.capacity}` : null}
+                {r.description && (
+                  <span className="max-md:hidden">
+                    {r.capacity ? ", " : ""}
+                    {r.description}
+                  </span>
+                )}
+                {"\u00a0"}
               </p>
             </div>
           ))}
         </div>
-        <div className="relative mt-2 flex" style={{ height: (DAY_END_HOUR - DAY_START_HOUR) * HOUR_PX }}>
-          <div className="sticky left-0 z-[3] w-16 shrink-0 bg-os-card">
-            {hours.map((h) => (
+        <div className="relative flex" style={{ height: (DAY_END_HOUR - DAY_START_HOUR) * HOUR_PX }}>
+          <div className={cn(AXIS_COLUMN, "z-[4]")}>
+            {hours.slice(0, -1).map((h) => (
               <span
                 key={h}
-                className="absolute -translate-y-1/2 text-xs text-os-muted"
+                className="absolute inset-x-0 whitespace-nowrap px-2 pt-1 text-right text-xs text-muted-foreground"
                 style={{ top: (h - DAY_START_HOUR) * HOUR_PX }}
               >
-                {new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: "numeric" })}
+                {formatHour(h)}
               </span>
             ))}
           </div>
@@ -396,7 +422,6 @@ function RoomColumn({
   onPickSlot: (start: Date, end: Date) => void;
   onOpen: (item: ScheduleItem, anchor: DOMRect) => void;
 }) {
-  const chrome = useOsChrome();
   const now = mountedNow ?? Date.now();
 
   const dayStart = atTime(dateKey, `${DAY_START_HOUR}:00`).getTime();
@@ -446,21 +471,19 @@ function RoomColumn({
   return (
     <div
       role="presentation"
-      className={cn(ROOM_COLUMN, "relative cursor-pointer select-none border-l border-os-container")}
+      className={cn(ROOM_COLUMN, "relative cursor-pointer select-none")}
       onPointerDown={startDrag}
       onPointerMove={(e) => drag && setDrag({ ...drag, to: minutesAt(e) })}
       onPointerUp={endDrag}
       onPointerCancel={() => setDrag(null)}
     >
-      {hours.map((h) => (
+      {hours.slice(1, -1).map((h) => (
         <div
           key={h}
-          className="pointer-events-none absolute inset-x-0 border-t border-os-container"
+          className="pointer-events-none absolute inset-x-0 border-t border-foreground/10"
           style={{ top: (h - DAY_START_HOUR) * HOUR_PX }}
         />
       ))}
-
-      {items === null && <p className={cn(chrome.bodyText, "p-3")}>Loading…</p>}
 
       {items?.map((item, index) => {
         const start = new Date(item.start).getTime();
@@ -469,7 +492,7 @@ function RoomColumn({
         const top = yFor(start);
         const height = Math.max(yFor(end) - top, 22);
         const short = height <= SHORT_CARD_PX;
-        const when = `${timeLabel(item.start)} to ${timeLabel(item.end)}`;
+        const when = formatTimeRange(item.start, item.end, browserZone());
         const { lane, lanes: laneCount } = lanes[index]!;
         const selected = selectedKey === itemKey(item);
         return (
@@ -482,7 +505,7 @@ function RoomColumn({
                 <>
                   <span className="block font-medium">{item.title}</span>
                   {bookingWhen(item)}
-                  <span className="block text-os-grey">{organizerName(item)}</span>
+                  <span className="block text-muted-foreground">{organizerName(item)}</span>
                 </>
               ) : null
             }
@@ -493,30 +516,25 @@ function RoomColumn({
               aria-label={`${item.title}, ${when}, ${organizerName(item)}`}
               onClick={(e) => onOpen(item, e.currentTarget.getBoundingClientRect())}
               className={cn(
-                "absolute flex cursor-pointer flex-col overflow-hidden rounded-[10px] border px-3 text-left text-sm text-foreground transition-colors hover:z-[1] focus:outline-none focus-visible:z-[1] focus-visible:ring-2 focus-visible:ring-os-focus",
+                "absolute flex cursor-pointer flex-col overflow-hidden rounded-md bg-os-accent-ink/15 px-2.5 text-left text-xs text-foreground transition-colors hover:bg-os-accent-ink/25 hover:z-[1] focus:outline-none focus-visible:z-[1] focus-visible:ring-2 focus-visible:ring-ring",
                 short ? "justify-center py-0.5" : "justify-start py-1.5",
-                item.kind === "meeting"
-                  ? "bg-os-accent/15 hover:bg-os-accent/25"
-                  : "bg-os-well hover:bg-os-container",
                 selected && "z-[1] ring-2 ring-os-accent-ink",
-                item.kind === "meeting"
-                  ? "border-os-accent/40 hover:border-os-accent"
-                  : "border-os-container hover:border-os-container-hi",
               )}
               style={{
                 top,
                 height,
-                left: `calc(0.5rem + ${lane} * (100% - 1rem) / ${laneCount})`,
-                width: `calc((100% - 1rem) / ${laneCount} - ${laneCount > 1 ? 2 : 0}px)`,
+                left: `calc(3px + ${lane} * (100% - 6px) / ${laneCount})`,
+                width: `calc((100% - 6px) / ${laneCount} - ${laneCount > 1 ? 2 : 0}px)`,
               }}
             >
               <span className="flex min-w-0 items-center gap-1">
-                <span className="min-w-0 truncate font-medium">{item.title}</span>
-                {item.recurring && <Repeat className="h-3 w-3 shrink-0 text-os-grey" aria-label="Repeats" />}
+                <span className="min-w-0 truncate font-semibold">{item.title}</span>
+                {item.recurring && <Repeat className="size-icon-sm shrink-0 text-muted-foreground" aria-label="Repeats" />}
               </span>
               {!short && (
-                <span className="block truncate text-xs text-os-grey">
-                  {when} · {organizerName(item)}
+                <span className="block truncate text-muted-foreground">
+                  <span className="max-md:hidden">{organizerName(item)}, </span>
+                  {when}
                 </span>
               )}
             </button>
@@ -526,20 +544,16 @@ function RoomColumn({
 
       {dragging && dragRange && (
         <div
-          className="pointer-events-none absolute inset-x-2 z-[2] rounded-[10px] border border-os-accent bg-os-accent/15 px-3 py-1.5 text-sm font-medium text-foreground"
+          className="pointer-events-none absolute inset-x-[3px] z-[2] rounded-md border border-os-accent-ink bg-os-accent-ink/15 px-2.5 py-1 text-xs font-semibold text-foreground"
           style={{ top: (dragRange.from / 60) * HOUR_PX, height: ((dragRange.to - dragRange.from) / 60) * HOUR_PX }}
         >
-          {timeLabel(at(dragRange.from).toISOString())} to {timeLabel(at(dragRange.to).toISOString())}
+          {formatTimeRange(at(dragRange.from), at(dragRange.to), browserZone())}
         </div>
       )}
 
       {mountedNow !== null && dateKey === dayKey(new Date()) && now > dayStart && now < dayEnd && (
-        <div
-          className="pointer-events-none absolute inset-x-0 h-0.5 bg-[var(--os-danger-ink)]"
-          style={{ top: yFor(now) }}
-          aria-hidden
-        />
+        <NowLine top={yFor(now)} />
       )}
     </div>
-);
+  );
 }

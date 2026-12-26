@@ -4,9 +4,10 @@ import type { Route } from "./+types/admin.service-accounts.$id";
 import { adminTrail } from "~/admin/adminNav";
 import { ServiceAccountDialog } from "~/admin/components/ServiceAccountDialog";
 import { DeveloperPanels } from "~/components/developer/DeveloperPanels";
-import { OsPageHeader } from "~/components/os-section";
+import { RecordHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
+import { useConfirmSubmit } from "~/components/ui/dialog";
+import { StatusTag } from "~/components/ui/Pill";
 import { requireAuth } from "~/lib/auth";
 import { errorResponse, runDeveloperIntent } from "~/lib/developer-intents.server";
 import { loadDeveloperPanel } from "~/lib/developer-panel.server";
@@ -87,16 +88,15 @@ export default function AdminServiceAccount() {
   const { account, panel, options, canReceiveEvents } = useLoaderData<typeof loader>();
   const [editing, setEditing] = useState(false);
   const toggle = useFetcher();
+  const confirmSubmit = useConfirmSubmit();
   const action = `/admin/accounts/service-accounts/${account.id}`;
   return (
     <main className="flex flex-col gap-8">
-      <OsPageHeader
+      <RecordHeader
         title={
           <span className="flex flex-wrap items-center gap-3">
             {account.name}
-            <Pill size="sm" dot={account.disabled ? "danger" : "success"}>
-              {account.disabled ? "Turned off" : "Active"}
-            </Pill>
+            <StatusTag word={account.disabled ? "Turned off" : "Active"} />
           </span>
         }
         description={
@@ -112,9 +112,22 @@ export default function AdminServiceAccount() {
             <Button variant="secondary" onClick={() => setEditing(true)}>
               Edit
             </Button>
-            <toggle.Form method="post" action={action}>
+            <toggle.Form
+              method="post"
+              action={action}
+              onSubmit={
+                account.disabled
+                  ? undefined
+                  : confirmSubmit({
+                      title: `Turn off ${account.name}?`,
+                      description:
+                        "Its keys and webhooks stop working right away. Turning it back on brings back its keys, but you turn each webhook back on yourself.",
+                      confirmLabel: "Turn off",
+                    })
+              }
+            >
               <input type="hidden" name="intent" value={account.disabled ? "enable" : "disable"} />
-              <Button type="submit" variant="secondary" disabled={toggle.state !== "idle"}>
+              <Button type="submit" variant="secondary" pending={toggle.state !== "idle"}>
                 {account.disabled ? "Turn on" : "Turn off"}
               </Button>
             </toggle.Form>

@@ -1,9 +1,10 @@
+import { SectionHeading } from "~/components/SectionHeading";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { vaultAddOutcome } from "~/lib/infra/console-messages";
 import type { NeedsAction, NeedsItem, NeedsTag, OrgLink } from "~/lib/infra/console-model";
 import {
@@ -19,11 +20,11 @@ import { RaiseLimitDialog } from "./RaiseLimitDialog";
 import { useCopyEmails } from "./useCopyEmails";
 import { useInfraAction } from "./useInfraAction";
 
-const TAG_TONE: Record<NeedsTag, PillTone> = { Access: "accent", Limit: "warning", Cleanup: "neutral", "No owner": "neutral" };
+const TAG_TONE: Record<NeedsTag, StatusMeaning> = { Access: "active", Limit: "waiting", Cleanup: "unset", "No owner": "unset" };
 
 const external = (href: string, label: string) => (
-  <a href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "sm")}>
-    {label} <ExternalLink className="h-3 w-3" aria-hidden />
+  <a href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
+    {label} <ExternalLink className="size-icon-sm" aria-hidden />
   </a>
 );
 
@@ -38,7 +39,7 @@ function Primary({ item, onOpen }: { item: NeedsItem; onOpen: () => void }) {
         <>
           {external(a.href, "Invite in Fly")}
           {a.emails.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => copyEmails(a.emails)}>
+            <Button variant="ghost" onClick={() => copyEmails(a.emails)}>
               Copy email
             </Button>
           )}
@@ -51,7 +52,6 @@ function Primary({ item, onOpen }: { item: NeedsItem; onOpen: () => void }) {
       return (
         <Button
           variant="secondary"
-          size="sm"
           disabled={busy}
           onClick={() =>
             batch(
@@ -70,43 +70,43 @@ function Primary({ item, onOpen }: { item: NeedsItem; onOpen: () => void }) {
     }
     case "raise-limit":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Raise limit
         </Button>
       );
     case "assign-databases":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review matches
         </Button>
       );
     case "vault-remove":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.people.length}
         </Button>
       );
     case "cleanup-branches":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.databases.reduce((n, d) => n + d.branches.length, 0)}
         </Button>
       );
     case "cleanup-apps":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.apps.length}
         </Button>
       );
     case "link-fly-orgs":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.orgs.length}
         </Button>
       );
     case "vault-groups":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.groups.length}
         </Button>
       );
@@ -139,32 +139,32 @@ export function NeedsYou({
 
   return (
     <section aria-label="Needs you" className="flex flex-col gap-3">
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-os-grey">Needs you</h2>
-      <div className="rounded-os-card bg-os-card">
+      <SectionHeading title="Needs you" />
+      <div className="rounded-os-card bg-card border border-border">
         {items.length === 0 ? (
-          <EmptyState>Nothing needs attention right now.</EmptyState>
+          <p className="px-5 py-4 text-sm text-os-muted">Nothing needs attention right now.</p>
         ) : (
           <ul>
             {items.map((item) => (
               <li
                 key={item.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-os-container/70 px-4 py-3 first:border-t-0 sm:grid-cols-[6.5rem_1fr_auto] sm:gap-4 sm:px-5"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-border px-4 py-3 first:border-t-0 sm:grid-cols-[6.5rem_1fr_auto] sm:gap-4 sm:px-5"
               >
                 <span className="col-span-2 sm:col-span-1">
-                  <Pill tone={TAG_TONE[item.tag]} size="sm">
+                  <Pill dot={TAG_TONE[item.tag]}>
                     {item.tag}
                   </Pill>
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-medium text-foreground">{item.title}</span>
-                  <span className="block text-sm text-os-grey">{item.subtitle}</span>
+                  <span className="block text-base font-medium text-foreground">{item.title}</span>
+                  <span className="block text-sm text-muted-foreground">{item.subtitle}</span>
                 </span>
                 <span className="flex items-center gap-2">
                   <Primary item={item} onOpen={() => setOpenId(item.id)} />
                   {item.projectId && (
                     <Link
                       to={`/projects/${item.projectId}/infrastructure`}
-                      className="px-2 text-sm text-os-grey hover:text-foreground"
+                      className="px-2 text-sm text-muted-foreground hover:text-foreground"
                       aria-label={`Open ${item.title}`}
                     >
                       Open

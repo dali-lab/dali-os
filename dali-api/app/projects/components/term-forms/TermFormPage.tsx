@@ -1,28 +1,23 @@
+import { termSeason, formatDateShort, termCodeLabel } from "~/lib/display";
+import { useTabHref } from "~/hooks/useTabHref";
+import { PageTitle } from "~/components/PageTitle";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
+import { CircleCheck, CircleDashed, ClipboardList, Files, Lock, Plus, RotateCcw, Settings } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { PageBarMenuItems, PageBarPortal } from "~/components/shell/page-bar-slot";
-import { PageTabRow } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
 import { AddResponseDialog } from "~/projects/components/AddResponseDialog";
 import { useLevelUpTable } from "~/projects/components/LevelUpActions";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { postTermFormAction } from "~/projects/lib/term-forms-client";
-import {
-  lockPillLabel,
-  pageSubtitle,
-  rowChip,
-  seasonName,
-  shortDate,
-  termLabel,
-  toast as copy,
-  TERM_SLOT_CONFIG,
-  type TermFormSlot,
-} from "~/projects/lib/term-forms-copy";
+import { lockPillLabel, pageSubtitle, rowChip, toast as copy, TERM_SLOT_CONFIG, type TermFormSlot } from "~/projects/lib/term-forms-copy";
 import type { TermFormRow } from "~/projects/lib/term-forms.server";
 import type { SlotBoardLoad } from "~/projects/lib/slot-board-page.server";
 import type { ReuseSource, MissingPerson, BidIntentView } from "~/projects/lib/term-forms-ui.server";
@@ -30,8 +25,8 @@ import { defaultIntentFilter, type IntentFilter } from "~/projects/lib/bid-inten
 import { MissingList } from "./MissingList";
 import { emptyIntentGroup, filterByIntent, IntentGroupBar, OddBidders, OtherBidFormsDialog } from "./BidIntent";
 import { OpenDialog, RemindDialog } from "./TermFormDialogs";
-import { TermPicker, type PickerData } from "./TermPicker";
-import { TermFormSettingsModal } from "./TermFormSettingsModal";
+import { TermFormTermPicker, type PickerData } from "./TermFormTermPicker";
+import { TermFormSettingsView } from "./TermFormSettingsView";
 
 export type TermFormPageData = {
   slot: TermFormSlot;
@@ -47,8 +42,8 @@ export type TermFormPageData = {
   forms: { id: string; name: string; published: boolean }[];
 };
 
-type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | "settings" | null;
-type View = "responded" | "missing";
+type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | null;
+type View = "responded" | "missing" | "settings";
 
 export function TermFormPage({ data }: { data: TermFormPageData }) {
   const { slot, row, picker, canManage, board, missing, reuse, forms } = data;
@@ -63,7 +58,12 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [adding, setAdding] = useState(false);
   const [formId, setFormId] = useState<string | undefined>(undefined);
-  const [view, setView] = useState<View>(params.get("view") === "missing" && config.hasMissing ? "missing" : "responded");
+  const { tabHref, openTab } = useTabHref("view");
+  const [view] = useSearchParamChoice<View>(
+    "view",
+    ["responded", ...(config.hasMissing ? (["missing"] as const) : []), ...(canManage ? (["settings"] as const) : [])],
+    "responded",
+  );
 
   const term = row.term;
   const binding = row.binding;
@@ -83,7 +83,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
     const ok = await confirm({
       title: `Close ${config.label}?`,
       description: `${missingLine}Core can still add a response or reopen it.`,
-      confirmLabel: "Close form",
+      confirmLabel: "Close",
       onConfirm: async () => {
         const res = await postTermFormAction({ intent: "close", slot, termId: term.id });
         if (!res.ok) return res.error;
@@ -117,88 +117,71 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const chosenForm = forms.find((f) => f.id === formId);
   const openingForm = chosenForm?.name ?? reuse?.formName ?? null;
   const previous = picker.collected.find((c) => c.state === "open");
-  const stops = canOpen && previous ? `Opening it for ${seasonName(term!.code)} stops ${seasonName(previous.term.code)}'s form collecting.` : null;
+  const stops = canOpen && previous ? `Opening it for ${termSeason(term!.code)} stops ${termSeason(previous.term.code)}'s form collecting.` : null;
   const remindBlocked =
     row.state !== "open" ? "This form isn't open, so a reminder would link to nothing." : null;
 
+  const controls: PageRowControl[] = [];
+  if (canClose) controls.push({ key: "close", label: "Close", icon: Lock, onClick: () => void closeForm() });
+  if (canReopen) controls.push({ key: "reopen", label: "Reopen", icon: RotateCcw, onClick: () => setDialog("reopen") });
+  if (canManage) controls.push({ key: "add-response", label: "Add response", icon: Plus, primary: true, onClick: () => setAdding(true) });
+
   return (
-    <div className="flex flex-col gap-4">
-      {canManage && (
-        <PageBarPortal slot="actions">
-          <div className="flex items-center gap-1.5">
-            {canOpen && (
-              <Button size="sm" className="h-8" onClick={() => setDialog("open")}>
-                Open for {seasonName(term!.code)}
-              </Button>
-            )}
-            {canClose && (
-              <Button variant="secondary" size="sm" className="h-8" onClick={() => void closeForm()}>
-                Close
-              </Button>
-            )}
-            {canReopen && (
-              <Button variant="secondary" size="sm" className="h-8" onClick={() => setDialog("reopen")}>
-                Reopen
-              </Button>
-            )}
-            {binding && (
-              <Button variant="secondary" size="sm" className="h-8" onClick={() => setAdding(true)}>
-                Add response
-              </Button>
-            )}
-          </div>
-        </PageBarPortal>
-      )}
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>{config.label}</PageTitle>
       {binding && (
-        <PageBarMenuItems>
-          <Menu.LinkItem to={`/forms/edit/${binding.formId}`}>Open the form</Menu.LinkItem>
-          {bids && canManage && <Menu.Item onSelect={() => setDialog("other-bid-forms")}>Other bid forms</Menu.Item>}
-        </PageBarMenuItems>
+        <PageBarMenuItems
+          items={[
+            { group: "overflow", key: "form", label: "Open the form", icon: ClipboardList, to: `/forms/edit/${binding.formId}` },
+            bids && canManage && { group: "overflow", key: "other-forms", label: "Other bid forms", icon: Files, onSelect: () => setDialog("other-bid-forms") },
+            canManage && board && { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") },
+          ]}
+        />
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <TermPicker slot={slot} selected={term} picker={picker} />
-        <Pill tone={chip.tone} size="sm">{chip.label}</Pill>
+        <TermFormTermPicker slot={slot} selected={term} picker={picker} />
+        <Pill dot={chip.tone}>{chip.label}</Pill>
         {lockLabel && (
-          <Pill tone="warning" size="sm">
+          <Pill dot="waiting">
             {lockLabel}
           </Pill>
         )}
         {binding && (
-          <span className="text-sm text-os-grey">{pageSubtitle(row, formName)}</span>
+          <span className="text-sm text-muted-foreground">{pageSubtitle(row, formName)}</span>
         )}
         {bids && bids.otherBidForms.length > 0 && (
-          <span className="text-sm text-os-grey">
+          <span className="text-sm text-muted-foreground">
             Also counting {bids.otherBidForms.map((f) => f.name).join(", ")}
           </span>
         )}
       </div>
 
       {!term && (
-        <p className="rounded-os-card bg-os-card px-5 py-8 text-sm text-muted-foreground">
+        <p className="rounded-os-card bg-card px-5 py-8 text-sm text-muted-foreground border border-border">
           Next term isn't set up yet. Add it in Admin, then open {config.label.toLowerCase()} for it here.
         </p>
       )}
 
       {term && !binding && (
-        <section className="rounded-os-card bg-os-card px-6 py-5">
+        <section className="rounded-os-card bg-card px-6 py-5 border border-border">
           <h2 className="text-base font-semibold text-foreground">
-            {config.label} isn't open for {termLabel(term.code)}
+            {config.label} isn't open for {termCodeLabel(term.code)}
           </h2>
-          <p className="mt-1 max-w-[560px] text-sm text-os-grey">
+          <p className="mt-1 max-w-[560px] text-sm text-muted-foreground">
             Opening it adds it to Paperwork for active members.
-            {reuse ? ` It reuses the ${seasonName(reuse.termCode)} form, so last term's questions and columns carry over.` : ""}
+            {reuse ? ` It reuses the ${termSeason(reuse.termCode)} form, so last term's questions and columns carry over.` : ""}
           </p>
           {openingForm && (
-            <div className="mt-4 inline-flex items-center gap-3 rounded-os-item border border-os-container bg-os-bg px-3 py-2 text-sm">
+            <div className="mt-4 inline-flex items-center gap-3 rounded-os-item border border-border bg-popover px-3 py-2 text-sm">
               <span className="font-medium text-foreground">{openingForm}</span>
               {!chosenForm && reuse && (
-                <span className="text-os-grey">
-                  {reuse.questionCount} {reuse.questionCount === 1 ? "question" : "questions"} · edited {shortDate(reuse.editedAt)}
+                <span className="text-muted-foreground">
+                  {reuse.questionCount} {reuse.questionCount === 1 ? "question" : "questions"} · edited {formatDateShort(reuse.editedAt)}
                 </span>
               )}
               {canManage && forms.length > 0 && (
-                <Menu ariaLabel="Change form" trigger={<button type="button" className="font-semibold text-os-accent hover:underline">Change form</button>}>
+                <Menu ariaLabel="Change form" trigger={<button type="button" className="font-semibold text-os-accent-ink hover:underline">Change form</button>}>
                   {forms.map((f) => (
                     <Menu.Item key={f.id} checked={f.id === (formId ?? undefined)} onSelect={() => setFormId(f.id)}>
                       {f.name}
@@ -210,13 +193,18 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           )}
           {!openingForm && canManage && forms.length > 0 && (
             <div className="mt-4">
-              <Menu ariaLabel="Pick a form" trigger={<button type="button" className="text-sm font-semibold text-os-accent hover:underline">Pick a form</button>}>
+              <Menu ariaLabel="Pick a form" trigger={<button type="button" className="text-sm font-semibold text-os-accent-ink hover:underline">Pick a form</button>}>
                 {forms.map((f) => (
                   <Menu.Item key={f.id} onSelect={() => setFormId(f.id)}>
                     {f.name}
                   </Menu.Item>
                 ))}
               </Menu>
+            </div>
+          )}
+          {canOpen && (
+            <div className="mt-5">
+              <Button onClick={() => setDialog("open")}>Open for {termSeason(term.code)}</Button>
             </div>
           )}
         </section>
@@ -226,23 +214,33 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
         <>
           {(config.hasMissing || canManage) && (
             <PageTabRow
-              label="Responses or missing"
-              tabs={
-                config.hasMissing
-                  ? [
-                      { label: "Responded", count: responded, active: view === "responded", onClick: () => setView("responded") },
-                      ...(missingCount === null
-                        ? []
-                        : [{ label: "Missing", count: missingCount, active: view === "missing", onClick: () => setView("missing") }]),
-                    ]
-                  : []
-              }
-              onSettings={canManage ? () => setDialog("settings") : undefined}
-              settingsActive={dialog === "settings"}
-              settingsLabel={`${config.label} settings`}
+              label={config.label}
+              tabs={[
+                { label: "Responded", icon: CircleCheck, count: responded, active: view === "responded", href: tabHref(null) },
+                ...(config.hasMissing && missingCount !== null
+                  ? [{ label: "Missing", icon: CircleDashed, count: missingCount, active: view === "missing", href: tabHref("missing") }]
+                  : []),
+              ]}
+              controls={controls}
+              settings={canManage && { active: view === "settings", href: tabHref("settings") }}
             />
           )}
-          {view === "missing" && config.hasMissing ? (
+          {view === "settings" ? (
+            <TermFormSettingsView
+              key={`${term.id}:${binding.closesAt}`}
+              slot={slot}
+              slotLabel={config.label}
+              term={term}
+              binding={binding}
+              state={row.state}
+              forms={forms}
+              responded={responded}
+              missing={missingCount}
+              gateAudience={gateAudience}
+              onUndone={() => openTab(null)}
+              onChanged={() => revalidator.revalidate()}
+            />
+          ) : view === "missing" ? (
             <>
               {bids?.hasIntent && <IntentGroupBar people={missing} value={intentGroup} onChange={setIntentGroup} />}
               <MissingList
@@ -272,7 +270,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           )}
         </>
       )}
-      {view === "missing" && adding && board?.gate === "ok" && board.cycle.id && (
+      {view !== "responded" && adding && board?.gate === "ok" && board.cycle.id && (
         <AddResponseDialog cycleId={board.cycle.id} slot={slot} slotLabel={config.label} onClose={() => setAdding(false)} />
       )}
 
@@ -282,7 +280,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           slot={slot}
           termId={term.id}
           slotLabel={config.label}
-          title={dialog === "open" ? `Open ${config.label} for ${seasonName(term.code)}` : `Reopen ${config.label}`}
+          title={dialog === "open" ? `Open ${config.label} for ${termSeason(term.code)}` : `Reopen ${config.label}`}
           subtitle={
             dialog === "open"
               ? [openingForm, "goes to active members"].filter(Boolean).join(" · ")
@@ -308,21 +306,6 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           intentGroup={bids?.hasIntent ? intentGroup : undefined}
           onClose={() => setDialog(null)}
           onDone={done}
-        />
-      )}
-      {dialog === "settings" && term && binding && (
-        <TermFormSettingsModal
-          slot={slot}
-          slotLabel={config.label}
-          term={term}
-          binding={binding}
-          state={row.state}
-          forms={forms}
-          responded={responded}
-          missing={missingCount}
-          gateAudience={gateAudience}
-          onClose={() => setDialog(null)}
-          onChanged={() => revalidator.revalidate()}
         />
       )}
       {dialog === "other-bid-forms" && term && bids && binding && (

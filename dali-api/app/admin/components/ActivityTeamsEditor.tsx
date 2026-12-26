@@ -8,9 +8,10 @@
 // reconciles it in saveActivityTeams. Nothing here writes on its own, so an
 // abandoned edit is just a page the operator never saved.
 
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useMemo } from "react";
 import { Shuffle, Trash2, UserPlus, Users, X } from "lucide-react";
-import { Select, Tooltip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -28,6 +29,7 @@ import {
   type ActivityTeamView,
   type RosterMember,
 } from "~/lib/activities";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Teams the editor invents locally carry a `new:` id so saveActivityTeams can
 // tell them from rows that already exist (whose ids it must preserve).
@@ -56,7 +58,7 @@ export function ActivityTeamsEditor({
   nameByUserId: Record<string, string>;
 }) {
   const dialog = useDialog();
-  const { panel, sectionShell, sectionTitle, bodyText, fieldLabel, formTrigger, formClass, actionBtn, iconBtn } =
+  const { panel, sectionShell, sectionTitle, bodyText, fieldLabel, formClass } =
     useOsChrome();
 
   const assigned = useMemo(
@@ -96,7 +98,7 @@ export function ActivityTeamsEditor({
       title: "Clear every team?",
       description:
         "All pairings are removed. Codes members already found are kept. They stop counting toward a team until you pair people up again.",
-      confirmLabel: "Clear teams",
+      confirmLabel: "Clear",
       tone: "destructive",
     });
     if (ok) onTeamsChange([]);
@@ -118,7 +120,7 @@ export function ActivityTeamsEditor({
         <label className={fieldLabel}>
           Competitors
           <Select<ActivityScoring>
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
             value={scoring}
             onChange={onScoringChange}
             ariaLabel="Scoring"
@@ -154,27 +156,18 @@ export function ActivityTeamsEditor({
       </div>
 
       {scoring === "Team" && (
-        <div className="flex flex-col gap-3 border-t border-os-container/70 pt-5">
+        <div className="flex flex-col gap-3 border-t border-border pt-5">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="mr-auto text-sm font-semibold text-foreground">
               Teams <span className="font-normal text-os-muted">{teams.length}</span>
             </h3>
-            <Tooltip
-              content={
-                unassigned.length === 0 ? "Everyone in the audience is already on a team." : null
-              }
+            <Button
+              variant="secondary"
+              onClick={autoAssign}
+              disabledReason={unassigned.length === 0 && "Everyone in the audience is already on a team."}
             >
-              <span tabIndex={unassigned.length === 0 ? 0 : -1} className="inline-flex">
-                <button
-                  type="button"
-                  onClick={autoAssign}
-                  disabled={unassigned.length === 0}
-                  className={cn(actionBtn(), "disabled:pointer-events-none disabled:opacity-50")}
-                >
-                  <Shuffle className="h-4 w-4" /> Auto-assign ({unassigned.length})
-                </button>
-              </span>
-            </Tooltip>
+              <Shuffle className="size-icon" aria-hidden /> Auto-assign ({unassigned.length})
+            </Button>
             <button
               type="button"
               onClick={() =>
@@ -183,19 +176,19 @@ export function ActivityTeamsEditor({
                   { id: newTeamId(), name: defaultTeamName(teams.length), memberIds: [] },
                 ])
               }
-              className={actionBtn()}
+              className={buttonClasses("secondary")}
             >
-              <UserPlus className="h-4 w-4" /> New team
+              <UserPlus className="size-icon" /> New team
             </button>
             {teams.length > 0 && (
-              <button type="button" onClick={clearTeams} className={actionBtn()}>
+              <button type="button" onClick={clearTeams} className={buttonClasses("secondary")}>
                 Clear all
               </button>
             )}
           </div>
 
           {roster.length === 0 && (
-            <p className="rounded-os-item border border-dashed border-os-container px-4 py-5 text-center text-sm text-os-muted">
+            <p className="rounded-os-item border border-dashed border-border px-4 py-5 text-center text-sm text-os-muted">
               No one is in this activity's audience yet. Set the audience (a group,
               a role, or everyone) and the people in it show up here to pair up.
             </p>
@@ -203,7 +196,7 @@ export function ActivityTeamsEditor({
 
           {teams.length === 0 ? (
             roster.length > 0 && (
-              <p className="rounded-os-item border border-dashed border-os-container px-4 py-5 text-center text-sm text-os-muted">
+              <p className="rounded-os-item border border-dashed border-border px-4 py-5 text-center text-sm text-os-muted">
                 No teams yet. Auto-assign pairs up all {roster.length} of them, or
                 add a team and pick people by hand.
               </p>
@@ -213,10 +206,10 @@ export function ActivityTeamsEditor({
               {teams.map((team, i) => (
                 <div
                   key={team.id}
-                  className="flex flex-col gap-2.5 rounded-os-item border border-os-container p-3"
+                  className="flex flex-col gap-2.5 rounded-os-item border border-border p-3"
                 >
                   <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 shrink-0 text-os-muted" />
+                    <Users className="size-icon shrink-0 text-os-muted" />
                     <TextInput
                       size="sm"
                       value={team.name}
@@ -238,31 +231,28 @@ export function ActivityTeamsEditor({
                     >
                       {team.memberIds.length}/{teamSize}
                     </span>
-                    <Tooltip content="Remove team">
-                      <button
-                        type="button"
-                        onClick={() => onTeamsChange(teams.filter((_, idx) => idx !== i))}
-                        aria-label={`Remove ${team.name || `team ${i + 1}`}`}
-                        className={cn(iconBtn, "hover:text-destructive")}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </Tooltip>
+                    <IconButton
+                      label={`Remove ${team.name || `team ${i + 1}`}`}
+                      tooltip="Remove team"
+                      icon={Trash2}
+                      tone="destructive"
+                      onClick={() => onTeamsChange(teams.filter((_, idx) => idx !== i))}
+                    />
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {team.memberIds.map((id) => (
                       <span
                         key={id}
-                        className="inline-flex items-center gap-1 rounded-full border border-os-container py-1 pl-3 pr-1 text-sm text-foreground"
+                        className="inline-flex items-center gap-1 rounded-full border border-border py-1 pl-3 pr-1 text-sm text-foreground"
                       >
                         {nameByUserId[id] ?? "Former member"}
                         <button
                           type="button"
                           onClick={() => onTeamsChange(removeFromTeams(teams, id))}
                           aria-label={`Remove ${nameByUserId[id] ?? "member"} from ${team.name}`}
-                          className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-os-container hover:text-foreground"
+                          className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-muted hover:text-foreground"
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X className="size-icon-sm" />
                         </button>
                       </span>
                     ))}
@@ -271,7 +261,7 @@ export function ActivityTeamsEditor({
                       people={addPeople}
                       onChange={(userId) => userId && addMember(i, userId)}
                       ariaLabel={`Add a member to ${team.name || `team ${i + 1}`}`}
-                      placeholder="Search people…"
+                      placeholder="Search people"
                       noMatchesLabel={addPeople.length === 0 ? "Everyone is assigned" : "No matches"}
                     />
                   </div>
@@ -281,7 +271,7 @@ export function ActivityTeamsEditor({
           )}
 
           {unassigned.length > 0 && teams.length > 0 && (
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               <span className="font-medium text-foreground">
                 Not on a team ({unassigned.length}):
               </span>{" "}

@@ -17,7 +17,7 @@ describe("journey empty states", () => {
 
   it("draws search when no journey matches the search", () => {
     const html = renderToStaticMarkup(<NoJourneysMatchState />);
-    expect(html).toContain('data-empty-state-art="search"');
-    expect(html).toContain("No journeys match this search");
+    expect(html).toContain("data-no-results");
+    expect(html).toContain("No journeys match");
   });
 });

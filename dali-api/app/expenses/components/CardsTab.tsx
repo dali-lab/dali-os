@@ -1,10 +1,14 @@
+import { ListChecks, Plus } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { Pill, type PillTone } from "~/components/ui/Pill";
-import { Segmented } from "~/components/ui/Segmented";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Select } from "~/components/ui/floating";
@@ -32,15 +36,15 @@ export type CardsTabData = {
   groups: GroupRow[];
 };
 
-export const CHARGE_PILL: Record<ChargeRow["state"], { label: string; tone: PillTone }> = {
-  needs_receipt: { label: "Needs a receipt", tone: "warning" },
-  matched: { label: "Matched", tone: "success" },
-  waiting: { label: "Waiting on review", tone: "warning" },
-  refund: { label: "Refund", tone: "neutral" },
+export const CHARGE_PILL: Record<ChargeRow["state"], { label: string; tone: StatusMeaning }> = {
+  needs_receipt: { label: "Needs a receipt", tone: "waiting" },
+  matched: { label: "Matched", tone: "done" },
+  waiting: { label: "In review", tone: "waiting" },
+  refund: { label: "Refund", tone: "unset" },
 };
 
-export function chargePill(charge: Pick<ChargeRow, "state" | "canReview">): { label: string; tone: PillTone } {
-  return charge.state === "waiting" && charge.canReview ? { label: "Waiting on you", tone: "warning" } : CHARGE_PILL[charge.state];
+export function chargePill(charge: Pick<ChargeRow, "state" | "canReview">): { label: string; tone: StatusMeaning } {
+  return charge.state === "waiting" && charge.canReview ? { label: "Waiting on you", tone: "waiting" } : CHARGE_PILL[charge.state];
 }
 
 export function CardsTab({
@@ -85,9 +89,9 @@ export function CardsTab({
     }
     if (intent === "card-archive" && result.needsConfirm && lastArchive) {
       const yes = await dialog.confirm({
-        title: "Archive this card?",
+        title: `Archive ${tab.cards.find((c) => c.id === lastArchive)?.nickname ?? "this card"}?`,
         description: `${result.needsConfirm.submittedCount} expense${result.needsConfirm.submittedCount === 1 ? " is" : "s are"} waiting on review. They will go to staff instead of the card owner.`,
-        confirmLabel: "Archive card",
+        confirmLabel: "Archive",
         tone: "destructive",
       });
       if (yes) actions.submit("card-archive", { id: lastArchive, confirm: "1" });
@@ -103,10 +107,20 @@ export function CardsTab({
     const yes = await dialog.confirm({
       title: "Undo this upload?",
       description: `Removes the ${batch.count} ${batch.count === 1 ? "charge" : "charges"} it added. Expenses they matched go back to Not on the statement yet.`,
-      confirmLabel: "Undo upload",
+      confirmLabel: "Undo",
       tone: "destructive",
     });
     if (yes && selected) actions.submit("undo-statement", { cardId: selected.id, batchId: batch.id });
+  };
+
+  const archiveCategory = async (c: CategoryOption) => {
+    const yes = await dialog.confirm({
+      title: `Archive ${c.label}?`,
+      description: "People can't pick it on new expenses, and it can't be brought back.",
+      confirmLabel: "Archive",
+      tone: "destructive",
+    });
+    if (yes) actions.submit("category-archive", { id: c.id });
   };
 
   const archive = (id: string) => {
@@ -126,16 +140,18 @@ export function CardsTab({
             onChange={(v) => patchParams({ card: v, charges: null })}
             options={tab.cards.map((c) => ({ value: c.id, label: `${cardLabel(c)}${c.archived ? " (archived)" : ""}` }))}
           />
-          {selected && <span className="text-sm text-os-grey">Owner: {selected.ownerName}</span>}
+          {selected && <span className="text-sm text-muted-foreground">Owner: {selected.ownerName}</span>}
           {viewer.isCore && (
             <span className="ml-auto flex gap-2">
               {selected && !selected.archived && (
                 <>
-                  <Button variant="secondary" size="sm" onClick={() => setCardModal({ card: selected })}>Edit card</Button>
-                  <Button variant="ghost" size="sm" onClick={() => archive(selected.id)}>Archive card</Button>
+                  <Button variant="secondary" onClick={() => setCardModal({ card: selected })}>Edit card</Button>
+                  <Button variant="ghost" onClick={() => archive(selected.id)}>Archive card</Button>
                 </>
               )}
-              <Button size="sm" onClick={() => setCardModal({ card: null })}>Add card</Button>
+              <Button onClick={() => setCardModal({ card: null })}>
+                <Plus className="size-icon" aria-hidden /> New card
+              </Button>
             </span>
           )}
         </div>
@@ -157,25 +173,30 @@ export function CardsTab({
       )}
 
       {selected && (
-        <section className={cn(panel, "flex flex-col gap-2 p-2")} aria-label="Charges">
-          <div className="flex items-center justify-between px-3 pt-2">
-            <h2 className="text-sm font-semibold text-foreground">Charges</h2>
-            <Segmented
-              ariaLabel="Filter charges"
-              value={tab.chargeFilter}
-              onChange={(v) => patchParams({ charges: v === "all" ? null : v })}
-              options={[
-                { value: "all", label: "All" },
-                { value: "needs", label: "Needs a receipt" },
-                { value: "waiting", label: "Waiting on review" },
-                { value: "matched", label: "Matched" },
-              ]}
-            />
-          </div>
-          {tab.charges.length === 0 ? (
+        <section className="flex flex-col gap-3" aria-label="Charges">
+          <SectionHeading title="Charges" />
+          <FilterBar
+            columns={[
+              choiceFilter({
+                key: "status",
+                label: "Status",
+                icon: ListChecks,
+                value: tab.chargeFilter === "all" ? null : tab.chargeFilter,
+                options: [
+                  { value: "needs", label: "Needs a receipt" },
+                  { value: "waiting", label: "In review" },
+                  { value: "matched", label: "Matched" },
+                ],
+                onChange: (next) => patchParams({ charges: next }),
+              }),
+            ]}
+          />
+          {tab.charges.length === 0 && tab.chargeFilter !== "all" ? (
+            <NoResults title="No charges match" onClear={() => patchParams({ charges: null })} />
+          ) : tab.charges.length === 0 ? (
             <NoChargesState />
           ) : (
-            <ul className="flex flex-col divide-y divide-os-container">
+            <ul className={cn(panel, "flex flex-col divide-y divide-border px-2")}>
               {tab.charges.map((c) => (
                 <ChargeItem
                   key={c.id}
@@ -194,7 +215,7 @@ export function CardsTab({
             </ul>
           )}
           {!cardModal && !categoryModal && actions.error && (
-            <p role="alert" className="px-3 pb-2 text-sm text-destructive">
+            <p role="alert" className="text-sm text-destructive">
               {actions.error}
             </p>
           )}
@@ -202,12 +223,13 @@ export function CardsTab({
       )}
 
       {selected && tab.candidates.length > 0 && (
-        <section className={cn(panel, "flex flex-col gap-2 p-2")} aria-label="Not on the statement yet">
-          <div className="flex flex-col gap-0.5 px-3 pt-2">
-            <h2 className="text-sm font-semibold text-foreground">Not on the statement yet</h2>
-            <p className="text-xs text-os-grey">Reviewed expenses on this card with no matching charge. Most show up on the next statement.</p>
-          </div>
-          <ul className="flex flex-col divide-y divide-os-container">
+        <section className="flex flex-col gap-2" aria-label="Not on the statement yet">
+          <SectionHeading
+            title="Not on the statement yet"
+            count={tab.candidates.length}
+            info="Reviewed expenses on this card with no matching charge. Most show up on the next statement."
+          />
+          <ul className={cn(panel, "flex flex-col divide-y divide-border px-2")}>
             {tab.candidates.map((e) => (
               <PendingExpenseItem
                 key={e.id}
@@ -223,22 +245,26 @@ export function CardsTab({
       )}
 
       {viewer.isCore && (
-        <section className={cn(panel, "flex flex-col gap-2 p-4")} aria-label="Categories">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground">Categories</h2>
-            <Button size="sm" variant="secondary" onClick={() => setCategoryModal({ category: null })}>Add category</Button>
-          </div>
-          <ul className="flex flex-col divide-y divide-os-container">
+        <section className="flex flex-col gap-2" aria-label="Categories">
+          <SectionHeading
+            title="Categories"
+            actions={
+              <Button variant="secondary" size="sm" onClick={() => setCategoryModal({ category: null })}>
+                <Plus className="size-icon-sm" aria-hidden /> New category
+              </Button>
+            }
+          />
+          <ul className={cn(panel, "flex flex-col divide-y divide-border px-5 py-1")}>
             {categories.map((c) => (
               <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate text-foreground">{c.label}</span>
-                <span className="font-mono text-xs text-os-grey">{c.chartString ?? ""}</span>
+                <span className="font-mono text-xs text-muted-foreground">{c.chartString ?? ""}</span>
                 {c.archived ? (
-                  <Pill size="xs">Archived</Pill>
+                  <StatusTag word="Archived" />
                 ) : (
                   <>
-                    <Button size="xs" variant="ghost" onClick={() => setCategoryModal({ category: c })}>Edit</Button>
-                    <Button size="xs" variant="ghost" onClick={() => actions.submit("category-archive", { id: c.id })}>Archive</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setCategoryModal({ category: c })}>Edit</Button>
+                    <Button size="sm" variant="ghost" onClick={() => void archiveCategory(c)}>Archive</Button>
                   </>
                 )}
               </li>
@@ -274,10 +300,8 @@ export function CardsTab({
         />
       )}
       {filing && selected && (
-        <Modal open onClose={() => setFiling(null)} labelledBy="file-no-receipt-title" containerClassName={modalCardClass("max-w-xl")}>
-          <h2 id="file-no-receipt-title" className="mb-4 text-lg font-semibold text-foreground">
-            File without receipt
-          </h2>
+        <Modal open onClose={() => setFiling(null)} labelledBy="file-no-receipt-title" containerClassName={modalCardClass("large")}>
+          <ModalHeader titleId="file-no-receipt-title" title="File without receipt" onClose={() => setFiling(null)} />
           <NoReceiptForm
             charge={{ id: filing.id, cardId: selected.id, cardNickname: selected.nickname, cardLast4: selected.last4, merchant: filing.merchant, postedAt: filing.postedAt, amountCents: filing.amountCents }}
             cards={fileableCards}
@@ -322,15 +346,15 @@ function ChargeItem({
     <li className="flex flex-wrap items-center gap-3 px-3 py-3">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-mono text-sm text-foreground">{charge.merchant}</span>
-        <span className="truncate text-xs text-os-grey">
+        <span className="truncate text-xs text-muted-foreground">
           {formatDay(charge.postedAt)}
-          {charge.filedBy ? ` · Filed by ${charge.filedBy}` : ""}
+          {charge.filedBy ? `, filed by ${charge.filedBy}` : ""}
         </span>
       </span>
       {charge.state === "needs_receipt" && (
         <span className="flex items-center gap-2">
           <AskForReceipt charge={charge} holders={holders} busy={busy} onSend={onAsk} />
-          {canFile && <Button size="xs" variant="ghost" onClick={onFile}>File without receipt</Button>}
+          {canFile && <Button size="sm" variant="ghost" onClick={onFile}>File without receipt</Button>}
           {candidates.length > 0 && (
             <Select
               ariaLabel={`Match ${charge.merchant} to an expense`}
@@ -347,11 +371,11 @@ function ChargeItem({
       )}
       {(charge.state === "matched" || charge.state === "waiting") && (
         <span className="flex items-center gap-2">
-          <Button size="xs" variant="ghost" onClick={onOpen}>Open</Button>
-          {charge.state === "matched" && <Button size="xs" variant="ghost" disabled={busy} onClick={onUnmatch}>Unmatch</Button>}
+          <Button size="sm" variant="ghost" onClick={onOpen}>Open</Button>
+          {charge.state === "matched" && <Button size="sm" variant="ghost" disabled={busy} onClick={onUnmatch}>Unmatch</Button>}
         </span>
       )}
-      <Pill tone={pill.tone} size="sm">{pill.label}</Pill>
+      <Pill dot={pill.tone}>{pill.label}</Pill>
       <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">{formatCents(charge.amountCents)}</span>
     </li>
   );
@@ -374,7 +398,7 @@ function PendingExpenseItem({
     <li className="flex flex-wrap items-center gap-3 px-3 py-3">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col text-left">
         <span className="truncate font-mono text-sm text-foreground">{expense.merchant ?? "Expense"}</span>
-        <span className="truncate text-xs text-os-grey">
+        <span className="truncate text-xs text-muted-foreground">
           {[expense.purpose, `filed by ${expense.submitterName}`].filter(Boolean).join(" · ")}
           {expense.purchasedAt ? ` · ${formatDay(expense.purchasedAt)}` : ""}
         </span>
@@ -389,7 +413,7 @@ function PendingExpenseItem({
           options={charges.map((c) => ({ value: c.id, label: `${c.merchant} · ${formatCents(c.amountCents)} · ${formatDay(c.postedAt)}` }))}
         />
       )}
-      <Pill tone="success" size="sm">Reviewed</Pill>
+      <Pill dot="done">Reviewed</Pill>
       <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">
         {expense.totalCents === null ? "" : formatCents(expense.totalCents)}
       </span>
@@ -402,7 +426,13 @@ export function NoCardsState({ onAdd }: { onAdd?: () => void }) {
     <EmptyState
       art="card-plus"
       title="No cards yet"
-      actions={onAdd && <Button size="sm" onClick={onAdd}>Add card</Button>}
+      actions={
+        onAdd && (
+          <Button onClick={onAdd}>
+            <Plus className="size-icon" aria-hidden /> New card
+          </Button>
+        )
+      }
     >
       Staff cards added here get their statements and charges matched to receipts.
     </EmptyState>

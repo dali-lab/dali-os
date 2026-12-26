@@ -1,21 +1,17 @@
+import { SectionHeading } from "~/components/SectionHeading";
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
-import { FileText, Home } from "lucide-react";
 import type { Route } from "./+types/partner.documents";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadPartnerDocuments } from "~/partners/lib/partner-home.server";
-import { SectionHeading } from "~/partners/components/PartnerHomeSections";
+import {} from "~/partners/components/PartnerHomeSections";
 import { Pill } from "~/components/ui/Pill";
 import { formatCents, formatDay } from "~/partners/lib/partner-home";
 
 export const meta: Route.MetaFunction = () => [{ title: "Documents · DALI OS" }];
 
-export const handle = {
-  breadcrumbTrail: () => [
-    { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
-    { label: "Documents", icon: <FileText className="h-3.5 w-3.5" /> },
-  ],
-};
+export const handle = { breadcrumbTrail: [{ label: "Documents" }] };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const ctx = await requirePartnerAccount(request);
@@ -29,28 +25,28 @@ type Data = Awaited<ReturnType<typeof loader>>;
 
 function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
   if (invoices.length === 0) {
-    return <p className="rounded-os-card bg-os-card p-4 text-sm text-os-grey">No invoices have been issued yet.</p>;
+    return <p className="rounded-os-card bg-card p-4 text-sm text-muted-foreground border border-border">No invoices have been issued yet.</p>;
   }
   return (
     <ul className="flex flex-col gap-2">
       {invoices.map((inv) => {
         const title = [inv.reference ?? "Invoice", inv.projectName].filter(Boolean).join(" · ");
-        const detail = [inv.note, inv.issuedAt ? `issued ${formatDay(inv.issuedAt)}` : null]
+        const detail = [inv.note, inv.issuedAt ? `Issued ${formatDay(inv.issuedAt)}` : null]
           .filter(Boolean)
           .join(" · ");
         return (
-          <li key={inv.id} className="flex items-center gap-4 rounded-os-card bg-os-card p-4">
+          <li key={inv.id} className="flex items-center gap-4 rounded-os-card bg-card p-4 border border-border">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">{title}</p>
-              {detail && <p className="truncate text-xs text-os-grey">{detail}</p>}
+              {detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
             </div>
             <span className="shrink-0 text-sm font-medium text-foreground">{formatCents(inv.amountCents)}</span>
             {inv.status === "Paid" ? (
-              <Pill size="sm" tone="success">
+              <Pill dot="done">
                 {inv.paidAt ? `Paid ${formatDay(inv.paidAt)}` : "Paid"}
               </Pill>
             ) : (
-              <Pill size="sm" tone="warning">
+              <Pill dot="waiting">
                 {inv.dueAt ? `Due ${formatDay(inv.dueAt)}` : "Due"}
               </Pill>
             )}
@@ -64,7 +60,7 @@ function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
 function AgreementRows({ agreements }: { agreements: Data["agreements"] }) {
   if (agreements.length === 0) {
     return (
-      <p className="rounded-os-card bg-os-card p-4 text-sm text-os-grey">
+      <p className="rounded-os-card bg-card p-4 text-sm text-muted-foreground border border-border">
         Statements of work and contracts appear here once the DALI team shares them.
       </p>
     );
@@ -72,23 +68,23 @@ function AgreementRows({ agreements }: { agreements: Data["agreements"] }) {
   return (
     <ul className="flex flex-col gap-2">
       {agreements.map((a) => (
-        <li key={a.key} className="flex items-center gap-4 rounded-os-card bg-os-card p-4">
+        <li key={a.key} className="flex items-center gap-4 rounded-os-card bg-card p-4 border border-border">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 truncate text-sm font-medium text-foreground">
               {a.iconEmoji && <span aria-hidden>{a.iconEmoji}</span>}
               <span className="truncate">{a.title}</span>
             </p>
           </div>
-          <Pill size="sm" tone={a.tone === "done" ? "success" : "warning"}>
+          <Pill dot={a.tone === "done" ? "done" : "waiting"}>
             {a.statusLabel}
           </Pill>
           {a.href && a.linkLabel && (
-            <Link to={a.href} className="shrink-0 text-sm font-medium text-os-accent hover:underline">
+            <Link to={a.href} className="shrink-0 text-sm font-medium text-os-accent-ink hover:underline">
               {a.linkLabel}
             </Link>
           )}
           {a.pdfUrl && (
-            <a href={a.pdfUrl} className="shrink-0 text-sm font-medium text-os-accent hover:underline">
+            <a href={a.pdfUrl} className="shrink-0 text-sm font-medium text-os-accent-ink hover:underline">
               PDF
             </a>
           )}
@@ -102,18 +98,14 @@ export default function PartnerDocuments() {
   const chrome = useOsChrome();
   const { invoices, agreements, dueCents } = useLoaderData<typeof loader>();
   return (
-    <div className="flex max-w-5xl flex-col gap-8">
-      <h1 className={chrome.pageTitle}>Documents</h1>
+    <div className="flex max-w-reading flex-col gap-8">
+      <PageTitle hidden>Documents</PageTitle>
       <section>
-        <SectionHeading
-          aside={dueCents > 0 ? <span className="text-sm text-os-grey">{formatCents(dueCents)} due</span> : undefined}
-        >
-          Invoices
-        </SectionHeading>
+        <SectionHeading title="Invoices" hint={dueCents > 0 ? `${formatCents(dueCents)} due` : undefined} className="mb-3" />
         <InvoiceRows invoices={invoices} />
       </section>
       <section>
-        <SectionHeading>Agreements</SectionHeading>
+        <SectionHeading title="Agreements" className="mb-3" />
         <AgreementRows agreements={agreements} />
       </section>
     </div>

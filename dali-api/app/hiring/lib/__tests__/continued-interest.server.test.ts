@@ -283,7 +283,7 @@ describe("stopUsingWaitlistedApplication", () => {
 describe("loadContinuedInterestView", () => {
   it("is null for a domain application that is not a reuse", async () => {
     expect(
-      await loadContinuedInterestView({ continuedFromId: null, continuedInterestFormVersionId: "fv", continuedInterestAnswers: {} }),
+      await loadContinuedInterestView({ id: "da1", continuedFromId: null, continuedInterestFormVersionId: "fv", continuedInterestAnswers: {} }),
     ).toBeNull();
     expect(db.domainApplication.findUnique).not.toHaveBeenCalled();
   });
@@ -293,6 +293,7 @@ describe("loadContinuedInterestView", () => {
     db.formVersion.findUnique.mockResolvedValue({ questions: [{ id: "q1" }] });
 
     const view = await loadContinuedInterestView({
+      id: "da1",
       continuedFromId: "wl1",
       continuedInterestFormVersionId: "fv",
       continuedInterestAnswers: { q1: "still keen" },
@@ -310,6 +311,7 @@ describe("loadContinuedInterestView", () => {
     db.domainApplication.findUnique.mockResolvedValue(null);
 
     const view = await loadContinuedInterestView({
+      id: "da1",
       continuedFromId: "wl1",
       continuedInterestFormVersionId: null,
       continuedInterestAnswers: null,

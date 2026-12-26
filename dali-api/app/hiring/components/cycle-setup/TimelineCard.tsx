@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Menu, Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import {
@@ -30,9 +30,12 @@ import {
   type Timeline,
   type TimelineBlock,
 } from "~/hiring/lib/cycle-timeline";
+import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import { AlertIcon, SetupCard } from "./SetupCard";
+import { useSetupPart } from "./SetupSaveBar";
 import { TextInput } from "~/components/ui/TextInput";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Setup and Review always open the timeline (validateTimeline); only what
 // follows them, up to Decisions, can move.
@@ -89,9 +92,22 @@ export function TimelineCard({
   const savedKeys = new Set(timeline.map(blockKey));
   const lockedBlock = (b: TimelineBlock) => structureLocked && savedKeys.has(blockKey(b));
   const busy = fetcher.state !== "idle";
+  const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, busy);
   const dirty = JSON.stringify(draft) !== saved;
   const invalid =
     validateTimeline(draft) ?? (structureLocked ? openTimelineChange(timeline, draft, withBoards) : null);
+  useSetupPart("timeline", {
+    label: "Timeline",
+    dirty,
+    saving: busy,
+    invalid,
+    error: saveError,
+    save: () => void fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" }),
+    discard: () => {
+      clearError();
+      setDraft(timeline);
+    },
+  });
   // Rows whose weeks don't line up get a "!" with the reason.
   const issues = weekIssues(draft);
 
@@ -171,7 +187,7 @@ export function TimelineCard({
       value={b.weeks[end]}
       onChange={(e) => setWeek(i, end, Number(e.target.value))}
       aria-label={`${blockLabel(b)} ${end ? "end" : "start"} week`}
-      className="h-9 w-16"
+      className="w-16"
     />
   );
 
@@ -182,7 +198,7 @@ export function TimelineCard({
     return (
       <div
         key={blockKey(b)}
-        className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-3 py-3"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-3 py-3 border border-border"
       >
         <span className="flex items-center gap-2">
           {handle && !structureLocked ? (
@@ -190,9 +206,9 @@ export function TimelineCard({
               type="button"
               {...handle}
               aria-label={`Drag ${blockLabel(b)}`}
-              className="cursor-grab touch-none rounded p-1 text-os-grey hover:text-foreground active:cursor-grabbing"
+              className="cursor-grab touch-none rounded-md p-1 text-muted-foreground hover:text-foreground active:cursor-grabbing"
             >
-              <GripVertical className="h-4 w-4" aria-hidden />
+              <GripVertical className="size-icon" aria-hidden />
             </button>
           ) : (
             <span className="w-6" aria-hidden />
@@ -204,25 +220,22 @@ export function TimelineCard({
               value={b.label}
               onChange={(e) => update(i, { label: e.target.value })}
               aria-label="Round name"
-              className="h-9 w-40 font-semibold"
+              className="w-40 font-semibold"
             />
           ) : (
             <span className="min-w-[6.5rem] text-sm font-semibold text-foreground">{blockLabel(b)}</span>
           )}
         </span>
-        <span className="flex flex-wrap items-center gap-2 text-sm text-os-grey">
+        <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           Week {weekInput(i, 0, b)} to {weekInput(i, 1, b)}
           <Tooltip content={blocked}>
             <span>
-              <button
-                type="button"
+              <IconButton
+                label={`Remove ${blockLabel(b)}`}
+                icon={X}
                 disabled={blocked !== null}
                 onClick={() => setDraft((t) => t.filter((x) => x !== b))}
-                aria-label={`Remove ${blockLabel(b)}`}
-                className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground disabled:opacity-20 disabled:hover:bg-transparent"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              />
             </span>
           </Tooltip>
         </span>
@@ -249,8 +262,8 @@ export function TimelineCard({
         <Menu
           ariaLabel="Add to timeline"
           trigger={
-            <button type="button" className={cn(buttonClasses("secondary", "md"), "w-full")}>
-              <Plus className="h-3.5 w-3.5" aria-hidden /> Add
+            <button type="button" className={cn(buttonClasses("secondary"), "w-full")}>
+              <Plus className="size-icon-sm" aria-hidden /> Add
             </button>
           }
         >
@@ -267,36 +280,18 @@ export function TimelineCard({
           ))}
         </Menu>
       )}
-      {(fetcher.data?.error || (dirty && invalid)) && (
-        <p className="text-sm text-destructive">{fetcher.data?.error ?? invalid}</p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={busy || !dirty || invalid !== null}
-          onClick={() =>
-            fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" })
-          }
-          className={buttonClasses("primary", "md")}
+      {!isDefault && !dirty && (
+        <Button
+          variant="secondary"
+          className="self-start"
+          pending={busy}
+          disabledReason={structureLocked && "The timeline is set once the cycle opens."}
+          onClick={() => fetcher.submit({ intent: "set-timeline", reset: "1" }, { method: "post" })}
         >
-          {busy ? "Saving…" : "Save"}
-        </button>
-        {dirty && (
-          <button type="button" onClick={() => setDraft(timeline)} className={buttonClasses("secondary", "md")}>
-            Discard
-          </button>
-        )}
-        {!isDefault && !dirty && (
-          <button
-            type="button"
-            disabled={busy || structureLocked}
-            onClick={() => fetcher.submit({ intent: "set-timeline", reset: "1" }, { method: "post" })}
-            className={buttonClasses("secondary", "md")}
-          >
-            Reset to default
-          </button>
-        )}
-      </div>
+          Reset to default
+        </Button>
+      )}
+      {!dirty && fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
     </SetupCard>
   );
 }

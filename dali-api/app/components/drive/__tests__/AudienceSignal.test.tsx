@@ -29,7 +29,7 @@ describe("AudienceSignal glyphs", () => {
   it("shows a chip with the group name", () => {
     const html = signal({ kind: "group", label: "Core", permission: "Edit" });
     expect(html).toContain(">Core<");
-    expect(html).toContain("border");
+    expect(html).toContain("bg-os-tag");
   });
 
   it("shows people with 'Team' for a project", () => {

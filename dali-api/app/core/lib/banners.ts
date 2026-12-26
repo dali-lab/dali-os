@@ -1,6 +1,6 @@
+import type { StatusMeaning, StatusWord } from "~/lib/status-meaning";
 import { z } from "zod";
 import { ROLE_TARGETS } from "~/lib/feature-flags";
-import type { PillTone } from "~/components/ui/Pill";
 
 // Client-safe: the editor, the list and the overlay share these.
 
@@ -71,18 +71,18 @@ export const FORM_AUDIENCE_LABEL: Record<string, string> = {
 
 export const FORM_CTA_LABEL = "Fill out the form";
 
-export const STATUS_LABEL: Record<BannerStatus, string> = {
+export const STATUS_LABEL: Record<BannerStatus, StatusWord> = {
   live: "Live",
   scheduled: "Scheduled",
   draft: "Draft",
   ended: "Ended",
 };
 
-export const STATUS_DOT: Record<BannerStatus, PillTone> = {
-  live: "success",
-  scheduled: "accent",
-  draft: "warning",
-  ended: "neutral",
+export const STATUS_DOT: Record<BannerStatus, StatusMeaning> = {
+  live: "done",
+  scheduled: "queued",
+  draft: "unset",
+  ended: "unset",
 };
 
 export function bannerStatus(

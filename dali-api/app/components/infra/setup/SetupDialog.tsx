@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
@@ -5,7 +6,6 @@ import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { FormField } from "~/components/ui/FormField";
 import { Combobox, Select } from "~/components/ui/floating";
-import { cn } from "~/lib/cn";
 import {
   BADGE_LABELS,
   DEFAULT_SIZE,
@@ -208,19 +208,18 @@ export function SetupDialog({
     nameState === "taken" ? (nameFetcher.data?.name?.error ?? "Another Fly app already uses this name.") : null;
   const tokenError = tokenState === "bad" ? (tokenFetcher.data?.token?.error ?? "Fly rejected this token.") : null;
 
-  const section = "flex flex-col gap-3 border-b border-os-container py-5 last:border-b-0";
+  const section = "flex flex-col gap-3 border-b border-border py-5 last:border-b-0";
 
   return (
     <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} disableEscape={busy}>
       <ModalHeader titleId={TITLE_ID} title={partsOnly ? "Set up a Fly app" : "Set up infrastructure"} subtitle={`For ${projectName}`} onClose={onClose} />
       {!form ? (
-        <p className="py-6 text-sm text-os-grey">Loading…</p>
+        <SkeletonText lines={5} label="Loading setup" className="py-6" />
       ) : (
         <form onSubmit={submit} className="os-form flex flex-col">
           {!partsOnly && (
             <div className={section}>
               <Checkbox
-                size="lg"
                 tone="os"
                 checked={wantDb}
                 disabled={form.existing.database}
@@ -249,7 +248,6 @@ export function SetupDialog({
 
           <div className={section}>
             <Checkbox
-              size="lg"
               tone="os"
               checked={wantApp}
               disabled={form.existing.app}
@@ -275,13 +273,13 @@ export function SetupDialog({
                 </div>
                 {newOrg && (
                   <div className="flex flex-col gap-3 rounded-os-card bg-os-hover p-4">
-                    <div className="flex flex-wrap items-center gap-3 text-sm text-os-grey">
+                    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                       <span>Create the org linked to the DALI Lab billing org, then create an org token for it.</span>
-                      <a href="https://fly.io/organizations/new" target="_blank" rel="noreferrer" className="font-medium text-os-accent">
+                      <a href="https://fly.io/organizations/new" target="_blank" rel="noreferrer" className="font-medium text-os-accent-ink">
                         New org in Fly ↗
                       </a>
                       {FLY_ORG_SLUG.test(orgSlug) && (
-                        <a href={`https://fly.io/dashboard/${orgSlug}/tokens`} target="_blank" rel="noreferrer" className="font-medium text-os-accent">
+                        <a href={`https://fly.io/dashboard/${orgSlug}/tokens`} target="_blank" rel="noreferrer" className="font-medium text-os-accent-ink">
                           Create token ↗
                         </a>
                       )}
@@ -291,15 +289,15 @@ export function SetupDialog({
                       <div className="flex flex-col gap-1">
                         <FormField label="Org token" type="password" value={token} onChange={setToken} placeholder="FlyV1 …" mono invalid={tokenState === "bad"} />
                         {tokenState === "ok" && <p className="text-xs text-os-green">Token works for {orgSlug}</p>}
-                        {tokenState === "checking" && <p className="text-xs text-os-grey">Checking the token…</p>}
+                        {tokenState === "checking" && <p className="text-xs text-muted-foreground">Checking the token…</p>}
                         {tokenError && <p role="alert" className="text-xs text-destructive">{tokenError}</p>}
                       </div>
                     </div>
                   </div>
                 )}
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   Size: {preset.label} in Virginia · sleeps when idle ·{" "}
-                  <button type="button" className="font-medium text-os-accent" onClick={() => setChangingSize((v) => !v)}>
+                  <button type="button" className="font-medium text-os-accent-ink" onClick={() => setChangingSize((v) => !v)}>
                     Change
                   </button>
                 </p>
@@ -315,7 +313,6 @@ export function SetupDialog({
           {!partsOnly && (
             <div className={section}>
               <Checkbox
-                size="lg"
                 tone="os"
                 checked={wantRepo}
                 disabled={form.existing.repo}
@@ -349,7 +346,6 @@ export function SetupDialog({
 
           <div className={section}>
             <Checkbox
-              size="lg"
               tone="os"
               checked={connect}
               onChange={(e) => setConnect(e.target.checked)}
@@ -360,8 +356,8 @@ export function SetupDialog({
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-            <Button type="submit" variant="primary" size="sm" disabled={!ready || busy}>
-              {busy ? "Setting up…" : "Set up"}
+            <Button type="submit" variant="primary" pending={busy} disabled={!ready}>
+              Set up
             </Button>
           </ModalFooter>
         </form>

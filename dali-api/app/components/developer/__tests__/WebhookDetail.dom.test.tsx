@@ -115,7 +115,7 @@ describe("WebhookDetail", () => {
   it("shows the header, URL, a masked secret and the deliveries", async () => {
     await mount(createElement(WebhookDetail, { detail: detail() }));
     const text = container.textContent ?? "";
-    expect(text).toContain("Board to Slack");
+    expect(container.querySelector("h1")!.textContent).toBe("Board to SlackLive");
     expect(text).toContain("1,284 deliveries in the last 30 days, 3 failed");
     expect((container.querySelector('input[name="url"]') as HTMLInputElement).value).toBe("https://hooks.example.dev/dali/board");
     expect(text).toContain("whsec_••••");
@@ -154,6 +154,11 @@ describe("WebhookDetail", () => {
     await mount(createElement(WebhookDetail, { detail: detail() }), { tested: true });
     await click(button("Send test event"));
     await click(button("Turn off"));
+    expect(document.querySelector("[role=dialog]")!.textContent).toContain("Turn off");
+    await click(button("Cancel"));
+    expect(submitted.map((f) => f.get("intent"))).toEqual(["test"]);
+    await click(button("Turn off"));
+    await click([...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === "Turn off"));
     expect(submitted.map((f) => f.get("intent"))).toEqual(["test", "disable"]);
   });
 
@@ -210,11 +215,12 @@ describe("revoking a key", () => {
       }),
       { revoked: true },
     );
-    await click(button("Revoke"));
+    await click(container.querySelector("button[aria-label='Actions for Standup bot']"));
+    await click(Array.from(document.querySelectorAll('[role="menuitem"]')).find((i) => i.textContent === "Revoke"));
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain("Revoke Standup bot?");
     expect(submitted).toHaveLength(0);
-    await click(Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Revoke key"));
+    await click(Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Revoke"));
     expect(submitted[0]!.get("intent")).toBe("revoke-key");
     expect(submitted[0]!.get("keyId")).toBe("k1");
   });

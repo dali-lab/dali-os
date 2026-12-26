@@ -1,3 +1,6 @@
+import { LISTS } from "~/lib/page-trails";
+import { PageTitle } from "~/components/PageTitle";
+import { buttonClasses } from "~/components/ui/Button";
 import { Link, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { Building2, ExternalLink } from "lucide-react";
@@ -13,8 +16,14 @@ export const meta: Route.MetaFunction = ({ data }) => [
 ];
 
 export const handle = {
-  breadcrumb: (match: { data?: { showcase: { name: string } } }) =>
-    match.data?.showcase.name ?? "Project",
+  breadcrumbTrail: (data: unknown) => {
+    const { showcase } = data as { showcase?: { id: string; name: string } };
+    return [
+      LISTS.projects,
+      ...(showcase ? [{ label: showcase.name, to: `/projects/${showcase.id}` }] : []),
+      { label: "Website card" },
+    ];
+  },
   headerAction: (data: unknown) => {
     const d = data as { showcase?: { id: string }; canSwitchViews?: boolean } | undefined;
     if (!d?.showcase || !d.canSwitchViews) return null;
@@ -44,7 +53,7 @@ export default function ProjectShowcase() {
   const tags = [...showcase.products, ...showcase.sectors, ...showcase.techStack];
 
   return (
-    <div className="flex max-w-5xl flex-col gap-10">
+    <div className="flex flex-col gap-10">
       {showcase.coverUrl && (
         <img
           src={showcase.coverUrl}
@@ -55,16 +64,16 @@ export default function ProjectShowcase() {
 
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className={pageTitle}>{showcase.name}</h1>
+          <PageTitle>{showcase.name}</PageTitle>
           {canSwitchViews && (
-            <Link to={`/projects/${showcase.id}`} className="os-edit-btn shrink-0">
-              <Building2 className="h-4 w-4" />
+            <Link to={`/projects/${showcase.id}`} className={buttonClasses("secondary", "md", "shrink-0")}>
+              <Building2 className="size-icon" />
               Internal view
             </Link>
           )}
         </div>
-        {showcase.tagline && <p className="text-lg text-os-grey">{showcase.tagline}</p>}
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-os-grey">
+        {showcase.tagline && <p className="text-lg text-muted-foreground">{showcase.tagline}</p>}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {showcase.year && <span>{showcase.year}</span>}
           {showcase.partners.length > 0 && <span>{showcase.partners.join(", ")}</span>}
         </p>
@@ -76,10 +85,10 @@ export default function ProjectShowcase() {
                 href={l.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-os-container px-3 text-sm font-semibold text-os-accent transition-colors hover:bg-os-hover"
+                className={buttonClasses("secondary")}
               >
                 {l.label}
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                <ExternalLink className="size-icon-sm" aria-hidden />
               </a>
             ))}
           </div>
@@ -89,9 +98,9 @@ export default function ProjectShowcase() {
       {showcase.details.length > 0 && (
         <section className="grid gap-5 md:grid-cols-2" aria-label="About this project">
           {showcase.details.map((d) => (
-            <div key={d.item} className="flex flex-col gap-2 rounded-os-card bg-os-card p-6">
-              <h2 className="font-heading text-lg font-semibold text-foreground">{d.item}</h2>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-os-grey">
+            <div key={d.item} className="flex flex-col gap-2 rounded-os-card bg-card p-6 border border-border">
+              <h2 className="text-lg font-semibold text-foreground">{d.item}</h2>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
                 {d.description}
               </p>
             </div>
@@ -109,7 +118,7 @@ export default function ProjectShowcase() {
                 ) : (
                   <img src={m.url} alt={m.caption ?? ""} className="w-full rounded-os-card object-cover" />
                 )}
-                {m.caption && <figcaption className="text-xs text-os-grey">{m.caption}</figcaption>}
+                {m.caption && <figcaption className="text-xs text-muted-foreground">{m.caption}</figcaption>}
               </figure>
             ))}
           </div>
@@ -117,10 +126,10 @@ export default function ProjectShowcase() {
       )}
 
       {(showcase.teamMembers.length > 0 || tags.length > 0) && (
-        <section className="flex flex-col gap-4 rounded-os-card bg-os-well p-6">
+        <section className="flex flex-col gap-4 rounded-os-card bg-popover p-6 border border-border">
           {showcase.teamMembers.length > 0 && (
             <div className="flex flex-col gap-1">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-os-grey">Team</h2>
+              <h2 className="text-base font-semibold text-foreground">Team</h2>
               <p className="text-sm text-foreground">{showcase.teamMembers.join(", ")}</p>
             </div>
           )}
@@ -129,7 +138,7 @@ export default function ProjectShowcase() {
               {tags.map((t) => (
                 <span
                   key={t}
-                  className="rounded-full bg-os-container px-3 py-1 text-xs font-semibold text-foreground"
+                  className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground"
                 >
                   {t}
                 </span>

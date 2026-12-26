@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
-import { Select } from "~/components/ui/floating";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { CoverCard } from "~/components/ui/CoverCard";
+import { PageTitle } from "~/components/PageTitle";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Card } from "~/components/ui/Card";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { SkeletonRows } from "~/components/ui/Skeleton";
+import { ROWS_CLASS } from "~/components/ui/Table";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Clock, Layers, Shapes, User, type LucideIcon } from "lucide-react";
+import { choiceFilter, FilterBar } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { relativeTime } from "~/lib/relative-time";
-import { cn } from "~/lib/cn";
 import {
   meetingWhen,
   NO_HOME_FILTERS,
@@ -21,7 +28,6 @@ import { SpaceTile } from "./SpaceTile";
 import { useFetchedJson } from "./use-fetched-json";
 
 const TYPE_OPTIONS = [
-  { value: "all", label: "Type" },
   { value: "doc", label: "Documents" },
   { value: "whiteboard", label: "Whiteboards" },
   { value: "slides", label: "Slide decks" },
@@ -30,56 +36,44 @@ const TYPE_OPTIONS = [
   { value: "folder", label: "Folders" },
 ];
 const OWNER_OPTIONS = [
-  { value: "all", label: "Owner" },
   { value: "me", label: "Owned by you" },
   { value: "others", label: "Owned by others" },
 ];
 const MODIFIED_OPTIONS = [
-  { value: "any", label: "Modified" },
   { value: "week", label: "Past 7 days" },
   { value: "month", label: "Past 30 days" },
   { value: "year", label: "Past year" },
 ];
 
 export function recentMeta(item: HomeItem): string {
-  if (item.kind === "form" && item.responses != null) {
-    if (item.responses === 0) return "No responses yet";
+  if (item.kind === "form" && item.responses) {
     return item.responses === 1 ? "1 response" : `${item.responses} responses`;
   }
-  return `${item.activity ?? "edited"} ${relativeTime(item.at)}`;
+  return relativeTime(item.at);
 }
 
 function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) => void }) {
   return (
-    <button
-      type="button"
+    <CoverCard
       data-testid={`home-recent-${item.id}`}
-      onClick={() => onOpen(item.href)}
-      className="flex min-w-0 flex-col os-glass os-glass-gloss overflow-hidden rounded-xl text-left transition-[background-color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-12px_var(--color-os-shadow)] active:translate-y-0 active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-    >
-      <div className="h-[116px] shrink-0 overflow-hidden">
-        <RecentPreview item={item} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-[3px] px-3.5 py-3">
-        <p className="truncate text-sm font-semibold leading-[18px] text-os-fg">{item.title || "Untitled"}</p>
-        <p className="truncate text-xs leading-4 text-os-grey">
-          {item.spaceLabel} · {recentMeta(item)}
-        </p>
-      </div>
-    </button>
+      onOpen={() => onOpen(item.href)}
+      cover={<RecentPreview item={item} />}
+      title={item.title || "Untitled"}
+      facts={`${item.spaceLabel}, ${recentMeta(item)}`}
+    />
   );
 }
 
 function MeetingCard({ meeting, onOpen }: { meeting: HomeMeeting; onOpen: (href: string) => void }) {
-  const when = meetingWhen(meeting.startsAt);
+  const when = meetingWhen(meeting.startsAt, useUserTimeZone());
   const space: SpaceLink | null = meeting.space;
   return (
-    <div data-testid={`home-meeting-${meeting.id}`} className="os-glass os-glass-gloss flex min-w-0 flex-col gap-3 rounded-xl p-4">
+    <div data-testid={`home-meeting-${meeting.id}`} className="flex min-w-0 flex-col gap-3 rounded-os-card border border-border bg-card p-4">
       <div className="flex items-start gap-3">
         {space && <SpaceTile id={space.id} name={space.name} iconEmoji={space.iconEmoji} size="md" />}
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{meeting.title}</p>
-          <p className={cn("text-xs", when.today ? "text-os-accent" : "text-muted-foreground")} data-testid="home-meeting-when">
+          <p className="text-xs text-muted-foreground" data-testid="home-meeting-when">
             {when.text}
           </p>
         </div>
@@ -92,7 +86,7 @@ function MeetingCard({ meeting, onOpen }: { meeting: HomeMeeting; onOpen: (href:
                 type="button"
                 data-testid={`home-meeting-doc-${doc.id}`}
                 onClick={() => onOpen(doc.href)}
-                className="w-full truncate rounded-md px-2 py-1 text-left text-[13px] text-foreground hover:bg-os-hover"
+                className="w-full truncate rounded-md px-2 py-1 text-left text-sm text-foreground hover:bg-os-hover"
               >
                 {doc.title || "Untitled"}
               </button>
@@ -106,8 +100,8 @@ function MeetingCard({ meeting, onOpen }: { meeting: HomeMeeting; onOpen: (href:
 
 function Section({ title, testid, children }: { title: string; testid: string; children: React.ReactNode }) {
   return (
-    <section data-testid={testid} className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+    <section data-testid={testid} className="flex flex-col gap-2">
+      <SectionHeading title={title} />
       {children}
     </section>
   );
@@ -122,17 +116,17 @@ function useDebounced(value: string, ms: number) {
   return debounced;
 }
 
-function SearchResults({ rows, onOpen }: { rows: HomeSearchRow[]; onOpen: (href: string) => void }) {
-  if (rows.length === 0) return <p className="text-[13px] text-muted-foreground">No matches.</p>;
+function SearchResults({ rows, onOpen, onClear }: { rows: HomeSearchRow[]; onOpen: (href: string) => void; onClear: () => void }) {
+  if (rows.length === 0) return <NoResults title="Nothing in Drive matches" onClear={onClear} />;
   return (
-    <ul data-testid="home-search-results" className="flex flex-col divide-y divide-border/50">
+    <ul data-testid="home-search-results" className={`${ROWS_CLASS} divide-y divide-border`}>
       {rows.map((r) => (
         <li key={r.id}>
-          <button type="button" onClick={() => onOpen(r.href)} className="flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left hover:bg-os-hover">
-            <span className="truncate text-[13px] font-medium text-foreground">{r.title || "Untitled"}</span>
+          <button type="button" onClick={() => onOpen(r.href)} className="flex w-full flex-col gap-0.5 px-4 py-2 text-left hover:bg-os-hover">
+            <span className="truncate text-sm font-medium text-foreground">{r.title || "Untitled"}</span>
             <span className="truncate text-xs text-muted-foreground">
               {r.spaceLabel}
-              {r.ownerName ? ` · ${r.ownerName}` : ""} · edited {relativeTime(r.at)}
+              {r.ownerName ? `, ${r.ownerName}` : ""}, edited {relativeTime(r.at)}
             </span>
             {r.snippet && <span className="truncate text-xs text-muted-foreground">{r.snippet}</span>}
           </button>
@@ -142,49 +136,71 @@ function SearchResults({ rows, onOpen }: { rows: HomeSearchRow[]; onOpen: (href:
   );
 }
 
-function SearchSection({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (href: string) => void }) {
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<HomeSearchFilters>(NO_HOME_FILTERS);
+function SearchSection({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpen: (href: string) => void; actions?: ReactNode }) {
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+  const [type, setType] = useSearchParamState("f.type");
+  const [space, setSpace] = useSearchParamState("f.space");
+  const [owner, setOwner] = useSearchParamState("f.owner");
+  const [modified, setModified] = useSearchParamState("f.modified");
+  const filters = useMemo<HomeSearchFilters>(
+    () => ({
+      type: type || NO_HOME_FILTERS.type,
+      space: space || NO_HOME_FILTERS.space,
+      owner: owner || NO_HOME_FILTERS.owner,
+      modified: modified || NO_HOME_FILTERS.modified,
+    }),
+    [type, space, owner, modified],
+  );
+  const clear = () => {
+    setQuery("");
+    for (const set of [setType, setSpace, setOwner, setModified]) set("");
+  };
+  const setFilter = { type: setType, space: setSpace, owner: setOwner, modified: setModified };
   const q = useDebounced(query.trim(), 300);
   const url = useMemo(() => (q.length >= 2 ? `/api/drive/home-search?${new URLSearchParams({ q, ...filters })}` : null), [q, filters]);
   const results = useFetchedJson<{ rows: HomeSearchRow[] }>(url);
   const spaceOptions = [
-    { value: "all", label: "Space" },
     { value: "mine", label: "My Drive" },
     { value: "lab", label: "Lab" },
     ...spaces.map((s) => ({ value: s.id, label: s.name })),
   ];
-  const set = (key: keyof HomeSearchFilters) => (value: string) => setFilters((prev) => ({ ...prev, [key]: value }));
-  const pill = cn(filterPillClass(), "w-40");
+  const column = (key: keyof HomeSearchFilters, label: string, icon: LucideIcon, options: { value: string; label: string }[]) =>
+    choiceFilter({
+      key,
+      label,
+      icon,
+      value: filters[key] === NO_HOME_FILTERS[key] ? null : filters[key],
+      options,
+      onChange: (next) => setFilter[key](next ?? ""),
+    });
   return (
     <div className="flex flex-col gap-3">
-      <SearchInput
-        data-testid="home-search"
-        aria-label="Search everything in Drive"
-        placeholder="Search everything in Drive"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <div className="flex flex-wrap gap-2" data-testid="home-filters">
-        <Select value={filters.type} onChange={set("type")} options={TYPE_OPTIONS} ariaLabel="Filter by type" buttonClassName={pill} />
-        <Select value={filters.space} onChange={set("space")} options={spaceOptions} ariaLabel="Filter by space" buttonClassName={pill} />
-        <Select value={filters.owner} onChange={set("owner")} options={OWNER_OPTIONS} ariaLabel="Filter by owner" buttonClassName={pill} />
-        <Select value={filters.modified} onChange={set("modified")} options={MODIFIED_OPTIONS} ariaLabel="Filter by modified date" buttonClassName={pill} />
+      <div data-testid="home-filters">
+        <FilterBar
+          search={{ value: query, onChange: setQuery, placeholder: "Search everything in Drive" }}
+          columns={[
+            column("type", "Type", Shapes, TYPE_OPTIONS),
+            column("space", "Space", Layers, spaceOptions),
+            column("owner", "Owner", User, OWNER_OPTIONS),
+            column("modified", "Modified", Clock, MODIFIED_OPTIONS),
+          ]}
+          end={actions}
+        />
       </div>
-      {url && (results.status === "ready" ? <SearchResults rows={results.data.rows} onOpen={onOpen} /> : <p className="text-[13px] text-muted-foreground">Searching…</p>)}
+      {url && (results.status === "ready" ? <SearchResults rows={results.data.rows} onOpen={onOpen} onClear={clear} /> : <SkeletonRows rows={4} label="Searching" />)}
     </div>
   );
 }
 
-/** Drive's landing page: search, your next meetings and their docs, what you opened or edited last, and your stars. */
-export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (href: string) => void }) {
+/** Drive's landing page: search, your next meetings and their docs, what you opened or edited last, and your favorites. */
+export function HomePanel({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpen: (href: string) => void; actions?: ReactNode }) {
   const home = useFetchedJson<HomeData>("/api/drive/home");
   const data = home.status === "ready" ? home.data : null;
   return (
     <div data-testid="drive-home" className="flex min-w-0 flex-1 flex-col gap-6">
-      <h1 className="text-[30px] font-bold leading-tight tracking-tight text-foreground">Home</h1>
-      <SearchSection spaces={spaces} onOpen={onOpen} />
-      {home.status === "error" && <p className="text-[13px] text-muted-foreground">Couldn't load Home.</p>}
+      <PageTitle hidden>Home</PageTitle>
+      <SearchSection spaces={spaces} onOpen={onOpen} actions={actions} />
+      {home.status === "error" && <p className="text-sm text-muted-foreground">Couldn't load Home.</p>}
       {data && data.meetings.length > 0 && (
         <Section title="For your next meetings" testid="home-meetings">
           <div className="grid gap-3 md:grid-cols-2">
@@ -197,7 +213,7 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
       {data && (
         <Section title="Recent" testid="home-recents">
           {data.recents.length === 0 ? (
-            <EmptyState art="recent" title="Nothing opened yet" className="os-glass os-glass-gloss rounded-xl">
+            <EmptyState art="recent" title="Nothing opened yet" className="border border-border bg-card rounded-xl">
               Documents and files you open or edit show up here.
             </EmptyState>
           ) : (
@@ -210,27 +226,27 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
         </Section>
       )}
       {data && (
-        <Section title="Starred" testid="home-starred">
+        <Section title="Favorites" testid="home-favorites">
           {data.starred.length === 0 ? (
-            <EmptyState art="starred" title="Nothing starred yet" className="os-glass os-glass-gloss rounded-xl">
-              Documents you star from their top bar or the Drive menu show up here.
-            </EmptyState>
+            <Card className="p-4 text-sm text-muted-foreground">
+              No favorites yet. Documents you add from their top bar or the Drive menu show up here.
+            </Card>
           ) : (
-            <ul className="flex flex-col divide-y divide-border/50">
+            <ul className={`${ROWS_CLASS} divide-y divide-border`}>
               {data.starred.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
-                    data-testid={`home-starred-${item.id}`}
+                    data-testid={`home-favorite-${item.id}`}
                     onClick={() => onOpen(item.href)}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-[13px] hover:bg-os-hover"
+                    className="flex min-h-[44px] w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-os-hover"
                   >
-                    <span aria-hidden data-testid="home-starred-icon" className="inline-flex shrink-0">
+                    <span aria-hidden data-testid="home-favorite-icon" className="inline-flex shrink-0">
                       {homeItemIcon(item)}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-foreground">{item.title || "Untitled"}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      {item.spaceLabel} · {relativeTime(item.at)}
+                      {item.spaceLabel}, {relativeTime(item.at)}
                     </span>
                   </button>
                 </li>

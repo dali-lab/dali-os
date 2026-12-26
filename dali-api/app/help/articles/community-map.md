@@ -36,7 +36,7 @@ The page has a list on the left and the map filling the rest. On a small screen 
 
 ### Filters
 
-Click **Filters** next to the search box. Each tab has its own panel, and a number on the button says how many filters are on. **Reset** in the panel turns them all off.
+Click **Filter** under the search box, pick what to filter by, then choose. Each tab has its own filters. What is on shows as a chip beside the button. Click the **x** on a chip to remove it, or **Clear** to remove them all.
 
 On the **People** tab:
 
@@ -45,7 +45,7 @@ On the **People** tab:
 - **Role at DALI**: Design, Development, Product management and Core team, taken from their DALI terms.
 - **Project**: people who were on a project.
 - **Open to**: coffee chats, resume reviews, or both.
-- **Active this week**: people who signed in during the last 7 days.
+- **Active**, then **This week**: people who signed in during the last 7 days.
 
 ### The list follows the map
 
@@ -74,7 +74,7 @@ A person who signed in within the last day shows **Active today** with a filled 
 
 ## Events
 
-The **Events** tab lists upcoming events in the map view, plus those that are **Online**. Times show in your time zone. In **Filters**, narrow the list by date (the next 7 days, 30 days or 3 months), by alumni or DALI events, and by in person or online. While you are on this tab, people on the map are dimmed.
+The **Events** tab lists upcoming events in the map view, plus those that are **Online**. Times show in your time zone. It opens on the next 3 months. Use **Filter** to change the date (the next 7 days, 30 days or 3 months, or any time with the chip removed), or to show only alumni or DALI events, or events in person or online. While you are on this tab, people on the map are dimmed.
 
 - Each row shows the date, title, day, time and place, who is going, and an **RSVP** button. After you RSVP it reads **Going**.
 - Click an event, or its date marker on the map, to open it. You see the full date and time, the place, the host, the description, and who is going, with the people you know first.

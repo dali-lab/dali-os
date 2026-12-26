@@ -44,7 +44,7 @@ function defaultQuestions(type: OfferingType): Question[] {
         type: "textarea",
         required: false,
         data: {
-          label: "Any relevant experience? (None required — this helps us calibrate.)",
+          label: "Any relevant experience? (None required. This helps us calibrate.)",
           maxWords: 150,
         },
       },

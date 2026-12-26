@@ -1,7 +1,4 @@
-/**
- * Shared date-grouped time-slot picker used by the scheduling page and portal views.
- * Renders inside a constrained scroll container with sticky date headers.
- */
+import { cn } from "~/lib/cn";
 
 interface Slot {
   id: string;
@@ -14,89 +11,46 @@ interface DateGroup {
   slots: Slot[];
 }
 
-interface InterviewSlotPickerProps {
-  /** Slots grouped by date. */
-  groups: DateGroup[];
-  /** Currently selected slot id (selectable variant only). */
-  selectedSlotId?: string | null;
-  /** Called when a slot is clicked. */
-  onSelect: (slot: Slot) => void;
-  /** Visual / interaction variant. */
-  variant: "schedule" | "selectable";
-  /** Per-slot loading id — shows "Booking..." on that button (schedule variant). */
-  loadingSlotId?: string | null;
-  /** Whether all buttons should be disabled (e.g. while a booking request is in-flight). */
-  disabled?: boolean;
-}
-
+/** Open interview times under their days, one of them picked. */
 export function InterviewSlotPicker({
   groups,
   selectedSlotId,
   onSelect,
-  variant,
-  loadingSlotId,
-  disabled,
-}: InterviewSlotPickerProps) {
+}: {
+  groups: DateGroup[];
+  selectedSlotId?: string | null;
+  onSelect: (slot: Slot) => void;
+}) {
   if (groups.length === 0) return null;
 
   return (
-    <div className="max-h-[50vh] sm:max-h-[60vh] overflow-y-auto">
-      <div className="space-y-6">
-        {groups.map(({ date, slots }) => (
-          <div key={date}>
-            <h4
-              className={`text-sm font-bold mb-2 sticky top-0 z-10 py-1 ${
-                variant === "schedule"
-                  ? "text-foreground/80 uppercase tracking-wider mb-3 bg-background"
-                  : "text-foreground bg-background"
-              }`}
-            >
-              {date}
-            </h4>
-            <div
-              className={
-                variant === "schedule"
-                  ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2"
-                  : "grid grid-cols-1 sm:grid-cols-2 gap-2"
-              }
-            >
-              {slots.map((slot) => {
-                const isLoading = loadingSlotId === slot.id;
-                const isSelected = selectedSlotId === slot.id;
-
-                if (variant === "schedule") {
-                  return (
-                    <button
-                      key={slot.id}
-                      onClick={() => onSelect(slot)}
-                      disabled={disabled}
-                      className="px-3 py-3 text-sm font-medium rounded-lg border border-border bg-card hover:border-os-accent/60 hover:bg-os-accent/10 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {isLoading ? "Booking..." : slot.time}
-                    </button>
-                  );
-                }
-
-                return (
-                  <button
-                    key={slot.id}
-                    onClick={() => onSelect(slot)}
-                    className={`px-4 py-3 rounded-xl text-sm font-medium border-2 transition-all text-left ${
-                      isSelected
-                        ? "border-os-accent bg-os-accent/5 text-os-accent"
-                        : "border-border text-foreground hover:border-os-accent/50"
-                    }`}
-                  >
-                    {slot.time}
-                  </button>
-                );
-              })}
-            </div>
+    <div className="flex max-h-[60vh] flex-col gap-6 overflow-y-auto">
+      {groups.map(({ date, slots }) => (
+        <div key={date} role="group" aria-label={date}>
+          <h3 className="sticky top-0 z-10 bg-card pb-2 text-sm font-semibold text-foreground">{date}</h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {slots.map((slot) => {
+              const picked = selectedSlotId === slot.id;
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  aria-pressed={picked}
+                  onClick={() => onSelect(slot)}
+                  className={cn(
+                    "rounded-os-item border px-4 py-2.5 text-left text-sm text-foreground transition-colors",
+                    picked ? "border-os-accent-ink bg-os-accent-ink/5 font-semibold" : "border-border hover:bg-os-hover",
+                  )}
+                >
+                  {slot.time}
+                </button>
+              );
+            })}
           </div>
-        ))}
-      </div>
+        </div>
+      ))}
     </div>
   );
 }
 
-export type { Slot, DateGroup, InterviewSlotPickerProps };
+export type { Slot, DateGroup };

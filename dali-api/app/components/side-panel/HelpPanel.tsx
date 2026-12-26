@@ -1,6 +1,6 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
-import { Loader2 } from "lucide-react";
 import { DocsArticle } from "~/components/docs/DocsArticle";
 import { PanelFrame } from "~/components/side-panel/PanelFrame";
 import { useSidePanel } from "~/components/side-panel/use-side-panel";
@@ -41,15 +41,15 @@ export default function HelpPanel({ panel, onClose }: { panel: SidePanel; onClos
       onClose={onClose}
       footer={
         others.length > 0 && (
-          <nav aria-label="More about this page" className="-mx-4 border-t border-os-container bg-os-card px-7 py-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">More about this page</p>
+          <nav aria-label="More about this page" className="-mx-4 border-t border-border bg-card px-7 py-4">
+            <p className="text-xs font-semibold text-os-muted">More about this page</p>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
               {others.map((a) => (
                 <button
                   key={a.slug}
                   type="button"
                   onClick={() => open({ type: "help", id: a.slug })}
-                  className="text-sm text-os-accent hover:underline"
+                  className="text-sm text-os-accent-ink hover:underline"
                 >
                   {a.title}
                 </button>
@@ -60,15 +60,13 @@ export default function HelpPanel({ panel, onClose }: { panel: SidePanel; onClos
       }
     >
       {!current ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-5 w-5 animate-spin text-os-accent motion-reduce:animate-none" />
-        </div>
+        <SkeletonText lines={5} label="Loading article" className="px-6 py-8" />
       ) : article ? (
         <div className="px-3 pt-4">
           <DocsArticle compact title={article.title} description={article.summary} body={article.body} slugs={NO_SLUGS} numberedSteps />
         </div>
       ) : (
-        <p className="px-3 py-12 text-center text-sm text-os-grey">This article isn't available.</p>
+        <p className="px-3 py-12 text-center text-sm text-muted-foreground">This article isn't available.</p>
       )}
     </PanelFrame>
   );

@@ -37,7 +37,7 @@ test.describe.serial('journey progress', () => {
     await page.keyboard.press('Escape');
 
     await page.reload();
-    await expect(page.getByText('Completed', { exact: true })).toBeVisible();
+    await expect(page.getByText('Done', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark module complete' })).toHaveCount(0);
 
     await page.goto(`${BASE}/partner-discovery`);
@@ -52,7 +52,7 @@ test.describe.serial('journey progress', () => {
     await page.getByRole('button', { name: 'Mark module complete' }).click();
     expect((await saved).ok()).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(page.getByText('Completed', { exact: true })).toBeVisible();
+    await expect(page.getByText('Done', { exact: true })).toBeVisible();
 
     await page.goto(`${BASE}/writing-tickets?view=quiz`);
     await page.getByText('Split it into smaller tickets').click();
@@ -60,7 +60,7 @@ test.describe.serial('journey progress', () => {
     await answers.nth(0).fill('why');
     await answers.nth(1).fill('Warn when weekly hours exceed 20');
     await page.getByRole('button', { name: 'Check answers' }).click();
-    await expect(page.getByText(/Passed · \d of 3 correct/)).toBeVisible();
+    await expect(page.getByText(/Passed, \d of 3 correct/)).toBeVisible();
     // This module also has a lab, so passing the quiz moves on to the lab
     // instead of completing the module; the quiz step itself is recorded.
     const done = page.waitForResponse(isProgressPost);

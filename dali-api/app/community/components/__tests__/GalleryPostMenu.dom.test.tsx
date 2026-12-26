@@ -14,6 +14,9 @@ vi.mock("react-router", () => ({
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ prompt, confirm: vi.fn() }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 vi.mock("~/components/Modal", () => ({
+  ModalCancel: ({ onCancel, children = "Cancel" }: { onCancel: () => void; children?: React.ReactNode }) => (
+    <button type="button" onClick={onCancel}>{children}</button>
+  ),
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   ModalHeader: ({ title }: { title: string }) => <h2>{title}</h2>,
 }));

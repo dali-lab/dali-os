@@ -1,3 +1,5 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState } from "react";
 import { Link, useLoaderData } from "react-router";
 import {
@@ -22,7 +24,7 @@ import { StoryCover } from "~/components/blog/StoryCover";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { resolveStoryCover } from "~/blog/lib/story-cover.server";
 import { resolveProjectCoverThumb } from "~/projects/lib/project-cover.server";
-import { formatDateShort, fullName } from "~/lib/display";
+import { fullName } from "~/lib/display";
 import { cn } from "~/lib/cn";
 import { galleryPostHref } from "~/community/components/GalleryMasonry";
 import { OsProjectCard } from "~/projects/components/OsProjectCard";
@@ -161,7 +163,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           ...(await resolveStoryCover(listing.coverImageUrl)),
           isPublic: s.visibility === "Public",
           author: fullName(s.author),
-          date: s.publishedAt ? formatDateShort(s.publishedAt) : null,
+          date: s.publishedAt ? formatDateShortInZone(s.publishedAt, APPLICATION_TZ) : null,
         };
       }),
     ),
@@ -204,10 +206,11 @@ export default function Currently() {
   ];
 
   return (
-    <div className="flex flex-col gap-8 md:min-h-0 md:flex-1 md:gap-4">
+    <div className="flex flex-col gap-8 md:-mx-2 md:min-h-0 md:flex-1 md:gap-4 md:overflow-y-auto md:px-2">
+      <PageTitle hidden>Currently</PageTitle>
       <StatBand tiles={tiles} />
 
-      <Section id="stories-h" grow={1.1}>
+      <Section id="stories-h" grow={1.1} floor="195px">
         <SectionHeader
           id="stories-h"
           title="Stories"
@@ -226,7 +229,7 @@ export default function Currently() {
         )}
       </Section>
 
-      <Section id="gallery-h" grow={1} divider>
+      <Section id="gallery-h" grow={1} floor="165px" divider>
         <SectionHeader
           id="gallery-h"
           title="Gallery"
@@ -248,7 +251,7 @@ export default function Currently() {
                   loading="lazy"
                   decoding="async"
                   style={{ aspectRatio: `${post.width} / ${post.height}` }}
-                  className="h-48 w-auto object-cover transition-transform duration-300 ease-out motion-safe:group-hover:scale-[1.03] md:h-full"
+                  className="h-48 w-auto object-cover transition-transform duration-open md:h-full"
                 />
               </Link>
             ))}
@@ -258,7 +261,7 @@ export default function Currently() {
         )}
       </Section>
 
-      <Section id="projects-h" grow={1.3} divider>
+      <Section id="projects-h" grow={1.3} floor="235px" divider>
         <SectionHeader
           id="projects-h"
           title="Projects"
@@ -313,10 +316,10 @@ type Tile = {
 };
 
 const TINT = {
-  accent: "bg-os-accent/15 text-os-accent",
+  accent: "bg-os-accent-ink/15 text-os-accent-ink",
   green: "bg-os-green/15 text-os-green",
   amber: "bg-os-amber/15 text-os-amber",
-  red: "bg-os-red/15 text-os-red",
+  red: "bg-destructive/15 text-destructive",
 } as const;
 
 function StatBand({ tiles }: { tiles: Tile[] }) {
@@ -327,7 +330,7 @@ function StatBand({ tiles }: { tiles: Tile[] }) {
           key={t.label}
           className={cn(
             "flex min-w-44 flex-1 items-center gap-4 px-6 py-4",
-            i > 0 && "border-l border-os-container/60",
+            i > 0 && "border-l border-border",
           )}
         >
           <span
@@ -337,11 +340,11 @@ function StatBand({ tiles }: { tiles: Tile[] }) {
             )}
             aria-hidden
           >
-            <t.icon className="h-5 w-5" />
+            <t.icon className="size-icon-lg" />
           </span>
           <span className="flex min-w-0 flex-col">
             <CountUp value={t.value} />
-            <span className="whitespace-nowrap text-sm text-os-grey">{t.label}</span>
+            <span className="whitespace-nowrap text-sm text-muted-foreground">{t.label}</span>
           </span>
         </div>
       ))}
@@ -368,7 +371,7 @@ function CountUp({ value }: { value: number }) {
     return () => cancelAnimationFrame(raf);
   }, [value]);
   return (
-    <span className="font-heading text-4xl font-semibold leading-none text-foreground tabular-nums">
+    <span className="text-3xl font-semibold leading-none text-foreground tabular-nums">
       {compact(shown)}
     </span>
   );
@@ -377,20 +380,23 @@ function CountUp({ value }: { value: number }) {
 function Section({
   id,
   grow,
+  floor,
   divider = false,
   children,
 }: {
   id: string;
   grow: number;
+  /** The shortest it gets on a short window, so its cards keep all their words and the page scrolls instead. */
+  floor: string;
   divider?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <section
-      style={{ "--grow": grow } as React.CSSProperties}
+      style={{ "--grow": grow, "--floor": floor } as React.CSSProperties}
       className={cn(
-        "flex flex-col gap-4 md:min-h-0 md:flex-[var(--grow)]",
-        divider && "border-t border-os-container pt-6 md:pt-4",
+        "flex flex-col gap-4 md:min-h-[var(--floor)] md:flex-[var(--grow)]",
+        divider && "border-t border-border pt-6 md:pt-4",
       )}
       aria-labelledby={id}
     >
@@ -423,18 +429,18 @@ function SectionHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 id={id} className="font-heading text-xl font-semibold text-foreground">
+        <h2 id={id} className="text-lg font-semibold text-foreground">
           {title}
         </h2>
-        {meta && <p className="text-sm text-os-grey">{meta}</p>}
+        {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
       </div>
       <Link
         to={to}
-        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent transition-colors duration-150 ease-out hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent-ink transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {cta}
         <ArrowRight
-          className="h-4 w-4 transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+         className="size-icon transition-transform motion-safe:group-hover:translate-x-0.5"
           aria-hidden
         />
       </Link>
@@ -456,13 +462,13 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
         className="aspect-[3/2] w-full rounded-lg object-cover md:aspect-auto md:min-h-0 md:flex-1"
       />
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h3 className="line-clamp-2 font-heading text-lg font-semibold leading-tight text-foreground group-hover:underline">
+        <h3 className="line-clamp-2 text-lg font-semibold leading-tight text-foreground group-hover:underline">
           {post.title}
         </h3>
-        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-os-grey">
+        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
           {post.author}
           {post.date && <span className="font-normal normal-case tracking-normal">{post.date}</span>}
-          {post.isPublic && <Globe className="h-3.5 w-3.5" aria-label="Also on the DALI website" />}
+          {post.isPublic && <Globe className="size-icon-sm" aria-label="Also on the DALI website" />}
         </p>
       </div>
     </Link>
@@ -471,6 +477,6 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <p className="rounded-os-card bg-os-well px-6 py-10 text-center text-sm text-os-grey">{text}</p>
+    <p className="rounded-os-card bg-popover px-6 py-10 text-center text-sm text-muted-foreground border border-border">{text}</p>
   );
 }

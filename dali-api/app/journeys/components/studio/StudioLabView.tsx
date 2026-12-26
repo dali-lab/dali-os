@@ -1,10 +1,12 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Clock, FileText, ListChecks, Presentation, RotateCcw, Send } from "lucide-react";
+import { ArrowLeft, FileText, ListChecks, Presentation, RotateCcw, Send } from "lucide-react";
 import { DocEditor } from "~/components/doc";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
-import { buttonClasses } from "~/components/ui/Button";
+import { Tabs } from "~/components/ui/Tabs";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
+import { Notice } from "~/components/ui/Notice";
 import { cn } from "~/lib/cn";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { evaluateCriteria, KIND_LABELS, needsMentor, readyForReview } from "~/journeys/lib/studio";
@@ -40,10 +42,10 @@ export interface StudioLabViewProps {
   extraAction?: ReactNode;
 }
 
-const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: PillTone }>> = {
-  submitted: { label: "Waiting for review", dot: "warning" },
-  approved: { label: "Approved", dot: "success" },
-  "changes-requested": { label: "Changes requested", dot: "danger" },
+const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: StatusMeaning }>> = {
+  submitted: { label: "In review", dot: "waiting" },
+  approved: { label: "Approved", dot: "done" },
+  "changes-requested": { label: "Needs changes", dot: "waiting" },
 };
 
 /** Work is read-only while a mentor reviews it and once it's approved. */
@@ -102,42 +104,28 @@ export function StudioLabView({
   let action: ReactNode;
   if (isCompleted) {
     action = (
-      <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-os-green/15 px-3 text-sm font-medium text-os-green">
-        <Check className="h-3.5 w-3.5" aria-hidden />
-        Completed
-      </span>
+      <StatusTag word="Done" />
     );
   } else if (!hasMentor || status === "approved") {
     action = (
-      <button
-        type="button"
-        disabled={!ready || busy}
-        onClick={onComplete}
-        title={ready ? undefined : "Finish the checklist first"}
-        className={buttonClasses("primary", "sm")}
-      >
+      <Button disabled={busy} disabledReason={!ready && "Finish the checklist first."} onClick={onComplete}>
         {completeLabel}
-      </button>
+      </Button>
     );
   } else if (status === "submitted") {
     action = (
-      <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-os-container px-3 text-sm text-os-grey">
-        <Clock className="h-3.5 w-3.5" aria-hidden />
-        Submitted
-      </span>
+      <StatusTag word="In review" />
     );
   } else {
     action = (
-      <button
-        type="button"
-        disabled={!ready || busy}
+      <Button
+        disabled={busy}
+        disabledReason={!ready && "Finish the automatic checks and self-checks first."}
         onClick={onSubmit}
-        title={ready ? undefined : "Finish the automatic checks and self-checks first"}
-        className={buttonClasses("primary", "sm")}
       >
-        <Send className="h-3.5 w-3.5" aria-hidden />
+        <Send className="size-icon-sm" aria-hidden />
         {status === "changes-requested" ? "Resubmit for review" : "Submit for review"}
-      </button>
+      </Button>
     );
   }
 
@@ -145,16 +133,16 @@ export function StudioLabView({
   const showFeedback = status === "changes-requested" || (status === "approved" && mentorNote);
 
   return (
-    <div className="flex h-full flex-col bg-os-bg text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-os-container px-3">
+    <div className="flex h-full flex-col bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button type="button" onClick={onExit} className={buttonClasses("ghost", "sm")}>
-            <ArrowLeft className="h-4 w-4" aria-hidden />
+          <button type="button" onClick={onExit} className={buttonClasses("ghost")}>
+            <ArrowLeft className="size-icon" aria-hidden />
             {exitLabel}
           </button>
-          <span className="h-5 w-px bg-os-container" aria-hidden />
+          <span className="h-5 w-px bg-muted" aria-hidden />
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold">{title}</h1>
+            <h1 className="truncate text-base font-bold">{title}</h1>
             {subtitle && <p className="truncate text-xs text-os-muted">{subtitle}</p>}
           </div>
         </div>
@@ -165,13 +153,13 @@ export function StudioLabView({
               <Pill dot={pill.dot}>{pill.label}</Pill>
             </span>
           )}
-          <span className="hidden text-xs tabular-nums text-os-grey md:inline" aria-live="polite">
+          <span className="hidden text-xs tabular-nums text-muted-foreground md:inline" aria-live="polite">
             {passed}/{results.length} done
           </span>
           {extraAction}
           {!locked && !isCompleted && (
-            <button type="button" onClick={handleReset} disabled={busy} className={buttonClasses("ghost", "sm")}>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+            <button type="button" onClick={handleReset} disabled={busy} className={buttonClasses("ghost")}>
+              <RotateCcw className="size-icon-sm" aria-hidden />
               Reset
             </button>
           )}
@@ -182,33 +170,33 @@ export function StudioLabView({
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <aside
           aria-label="Lab guide"
-          className="flex max-h-[45vh] shrink-0 flex-col border-b border-os-container lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r"
+          className="flex max-h-[45vh] shrink-0 flex-col border-b border-border lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r"
         >
           <div className="shrink-0 px-4 pt-3">
-            <SegmentedTabButtons
+            <Tabs
               size="sm"
               label="Guide sections"
               items={[
-                { label: "Brief", icon: KindIcon, active: panel === "brief", onClick: () => setPanel("brief") },
-                { label: `Checklist ${passed}/${results.length}`, icon: ListChecks, active: panel === "checks", onClick: () => setPanel("checks") },
+                { label: "Brief", active: panel === "brief", onClick: () => setPanel("brief") },
+                { label: `Checklist ${passed}/${results.length}`, active: panel === "checks", onClick: () => setPanel("checks") },
               ]}
             />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-5">
             {showFeedback && (
-              <div className={cn("mb-6 rounded-os-item p-4 text-sm", status === "approved" ? "bg-os-green/10" : "bg-destructive/10")}>
-                <p className={cn("font-medium", status === "approved" ? "text-os-green" : "text-destructive")}>
-                  {status === "approved" ? "Approved" : "Changes requested"}
-                  {reviewerName && <span className="font-normal text-os-grey"> · {reviewerName}</span>}
+              <Notice tone={status === "approved" ? "success" : "warning"} className="mb-6">
+                <p className="font-medium">
+                  {status === "approved" ? "Approved" : "Needs changes"}
+                  {reviewerName && <span className="font-normal text-muted-foreground"> by {reviewerName}</span>}
                 </p>
                 {mentorNote && <p className="mt-1.5 whitespace-pre-line leading-6 text-foreground/85">{mentorNote}</p>}
-              </div>
+              </Notice>
             )}
             {panel === "brief" ? (
               <div>
                 <p className="text-xs text-os-muted">{KIND_LABELS[studio.kind]} lab</p>
-                <h2 className="mt-1 font-heading text-lg font-semibold">{studio.title}</h2>
+                <h2 className="mt-1 text-lg font-semibold">{studio.title}</h2>
                 <div className="mt-3 space-y-3 text-sm leading-6 text-foreground/85">
                   {paragraphs.map((p, i) => (
                     <p key={i} className="whitespace-pre-line">
@@ -216,8 +204,8 @@ export function StudioLabView({
                     </p>
                   ))}
                 </div>
-                <button type="button" onClick={() => setPanel("checks")} className={buttonClasses("secondary", "sm", "mt-6")}>
-                  <ListChecks className="h-3.5 w-3.5" aria-hidden />
+                <button type="button" onClick={() => setPanel("checks")} className={buttonClasses("secondary", "md", "mt-6")}>
+                  <ListChecks className="size-icon-sm" aria-hidden />
                   See what's checked
                 </button>
               </div>

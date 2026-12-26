@@ -47,7 +47,7 @@ let root: Root;
 
 const actionCalls: Record<string, FormDataEntryValue>[] = [];
 
-async function mount(data: never) {
+async function mount(data: never, url = "/") {
   const Stub = createRoutesStub([
     {
       path: "/",
@@ -64,7 +64,7 @@ async function mount(data: never) {
   root = createRoot(container);
   await act(async () =>
     root.render(
-      createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(Stub, { initialEntries: ["/"] }))),
+      createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(Stub, { initialEntries: [url] }))),
     ),
   );
   await act(async () => {});
@@ -88,27 +88,30 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("SessionsTab calendar", () => {
-  it("opens on the month of the next session and shows each session with its ET time", async () => {
+describe("SessionsTab schedule", () => {
+  const row = (title: string) => Array.from(document.body.querySelectorAll("li")).find((li) => li.textContent?.includes(title))!;
+
+  it("lists every session with its Eastern time and place, and marks the next one", async () => {
     await mount(makeData(twoSessions));
-    expect(document.body.textContent).toContain("January 2027");
-    const kickoff = buttonByText(/1\. Kickoff/);
-    expect(kickoff?.textContent).toContain("6:30 PM to 8:00 PM");
-    expect(buttonByText(/Session 2/)).toBeTruthy();
+    expect(document.body.textContent).toContain("2 sessions");
+    expect(row("Kickoff").textContent).toContain("Wed, Jan 13, 6:30");
+    expect(row("Kickoff").textContent).toContain("Next");
+    expect(row("Kickoff").textContent).toContain("Sudikoff 007");
+    expect(row("Session 2").textContent).not.toContain("Next");
+    expect(buttonByText(/^(Month|Week)$/)).toBeUndefined();
   });
 
-  it("moves between months with the arrows", async () => {
-    await mount(makeData(twoSessions));
-    await click(document.body.querySelector('[aria-label="Next month"]'));
-    expect(document.body.textContent).toContain("February 2027");
-    await click(document.body.querySelector('[aria-label="Previous month"]'));
-    await click(document.body.querySelector('[aria-label="Previous month"]'));
-    expect(document.body.textContent).toContain("December 2026");
+  it("shows how many attended once attendance is taken, and then the session can't be deleted", async () => {
+    const students = [{ applicationId: "a1", name: "Ada", marks: { s1: "Present" }, attended: 1 }, { applicationId: "a2", name: "Bo", marks: { s1: "Absent" }, attended: 0 }];
+    await mount(makeData(twoSessions, { attendanceMatrix: { students, sessions: [] } }));
+    expect(row("Kickoff").textContent).toContain("1 of 2 attended");
+    await click(buttonByText(/^Kickoff$/));
+    expect(buttonByText(/^Delete$/)).toBeUndefined();
   });
 
-  it("clicking an empty day opens a new session on that day with the last session's time and place", async () => {
+  it("Add session defaults to a week after the last session, at its time and place", async () => {
     await mount(makeData(twoSessions));
-    await click(document.body.querySelector('[aria-label="Add a session on 2027-01-27"]'));
+    await click(buttonByText(/^Add session$/));
     expect(document.body.textContent).toContain("New session");
     expect(hidden("intent")).toBe("add-session");
     expect(hidden("datetime")).toBe("2027-01-27T18:30");
@@ -117,15 +120,9 @@ describe("SessionsTab calendar", () => {
     expect(hidden("recurrence")).toBeUndefined();
   });
 
-  it("Add session defaults to a week after the last session", async () => {
+  it("opens a session for editing with a delete option", async () => {
     await mount(makeData(twoSessions));
-    await click(buttonByText(/^Add session$/));
-    expect(hidden("datetime")).toBe("2027-01-27T18:30");
-  });
-
-  it("clicking a session opens it for editing with a delete option", async () => {
-    await mount(makeData(twoSessions));
-    await click(buttonByText(/1\. Kickoff/));
+    await click(buttonByText(/^Kickoff$/));
     expect(hidden("intent")).toBe("update-session");
     expect(document.body.querySelector<HTMLInputElement>('input[type="hidden"][name="sessionId"]')?.value).toBe("s1");
     expect(document.body.querySelector<HTMLInputElement>('input[name="title"]')?.value).toBe("Kickoff");
@@ -135,19 +132,17 @@ describe("SessionsTab calendar", () => {
     expect(document.body.textContent).toContain("Take attendance");
   });
 
+  it("opens the session a link points at", async () => {
+    await mount(makeData(twoSessions), "/?tab=sessions&open=s2");
+    expect(hidden("sessionId")).toBe("s2");
+  });
+
   it("with no sessions, a new session defaults to today at 6 PM for an hour", async () => {
     await mount(makeData([]));
-    expect(document.body.textContent).toContain("No sessions yet.");
+    expect(document.body.textContent).toContain("No sessions yet");
     await click(buttonByText(/^Add session$/));
     expect(hidden("datetime")).toBe("2027-01-05T18:00");
     expect(hidden("endsAt")).toBe("2027-01-05T19:00");
-  });
-
-  it("the list view shows every session with an edit button", async () => {
-    await mount(makeData(twoSessions));
-    await click(buttons().find((b) => b.textContent === "List"));
-    expect(document.body.textContent).toContain("2 sessions");
-    expect(buttons().filter((b) => b.textContent === "Edit")).toHaveLength(2);
   });
 });
 
@@ -161,15 +156,13 @@ describe("SessionsTab EMS room tag", () => {
       approvalStatus,
     },
   });
-  const showList = () => click(buttons().find((b) => b.textContent === "List"));
 
   it.each([
     ["Confirmed", "Room booked"],
     ["Pending", "Room needs approval"],
-    ["Denied", "Room denied"],
+    ["Denied", "Room rejected"],
   ])("shows %s as %s with a link to the reservation, only on the booked session", async (status, label) => {
     await mount(makeData(twoSessions, { emsBookings: booking(status) }));
-    await showList();
     expect(document.body.textContent?.match(new RegExp(label, "g"))).toHaveLength(1);
     const link = document.body.querySelector<HTMLAnchorElement>('a[href*="ReservationSummary"]');
     expect(link?.textContent).toBe("EMS #619612");
@@ -177,13 +170,11 @@ describe("SessionsTab EMS room tag", () => {
 
   it("is read only for an instructor who isn't Core", async () => {
     await mount(makeData(twoSessions, { emsBookings: booking("Pending") }));
-    await showList();
     expect(buttonByText(/Room needs approval/)).toBeUndefined();
   });
 
   it("lets Core change the status", async () => {
     await mount(makeData(twoSessions, { emsBookings: booking("Pending"), isCore: true }));
-    await showList();
     await click(buttonByText(/Room needs approval/));
     const item = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')).find(
       (el) => el.textContent === "Room booked",
@@ -195,19 +186,17 @@ describe("SessionsTab EMS room tag", () => {
 
   it("lets Core remove a booking after confirming", async () => {
     await mount(makeData(twoSessions, { emsBookings: booking("Confirmed"), isCore: true }));
-    await showList();
     await click(buttonByText(/Room booked/));
     await click(Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Remove booking"));
     expect(document.body.textContent).toContain("from DALI OS only");
     expect(actionCalls).toEqual([]);
-    await click(buttons().filter((b) => b.textContent === "Remove booking").at(-1));
+    await click(buttons().filter((b) => b.textContent === "Remove").at(-1));
     await act(async () => {});
     expect(actionCalls).toEqual([{ intent: "remove-ems-booking", bookingId: "b1" }]);
   });
 
   it("keeps the booking when the confirm is cancelled", async () => {
     await mount(makeData(twoSessions, { emsBookings: booking("Confirmed"), isCore: true }));
-    await showList();
     await click(buttonByText(/Room booked/));
     await click(Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Remove booking"));
     await click(buttons().find((b) => b.textContent === "Cancel"));
@@ -248,8 +237,8 @@ describe("SessionsTab room bookings", () => {
     await mount(makeData(twoSessions, { isCore: true, emsBookings: { s1: booked("Pending")("s1") } }));
     await click(roomsButton());
     const text = dialog()?.textContent ?? "";
-    expect(text).toContain("1 needs approval · 1 upcoming without a room");
-    expect(text).toContain("1. Kickoff");
+    expect(text).toContain("1 needs approval, 1 upcoming without a room");
+    expect(text).toContain("Kickoff");
     expect(text).toContain("ECSC B12");
     expect(text).toContain("Room needs approval");
     expect(text).toContain("Session 2");
@@ -327,7 +316,7 @@ describe("SessionsTab rooms to cancel", () => {
 
   it("lets Core clear a reminder, even with no sessions left", async () => {
     await mount(makeData([], { isCore: true, emsReminders }));
-    expect(section()?.textContent).toContain("ECSC B12 · Kickoff");
+    expect(section()?.textContent).toContain("ECSC B12, Kickoff");
     expect(section()?.querySelector("a")?.getAttribute("href")).toContain("ReservationSummary");
     await click(buttonByText(/^Mark as cancelled$/));
     await act(async () => {});
@@ -373,14 +362,13 @@ describe("SessionsTab journey modules", () => {
       (i) => i.value,
     );
 
-  it("the edit dialog shows the session's linked modules as a form field", async () => {
+  it("the edit dialog shows the session's linked modules with how many students finished them", async () => {
     await mount(withJourney(linked));
-    await click(buttonByText(/1\. Kickoff/));
+    await click(buttonByText(/^Kickoff$/));
     expect(document.body.textContent).toContain("Journey modules");
-    expect(hidden("journeyModulesField")).toBe("1");
-    expect(moduleInputs()).toEqual(["m1"]);
-    expect(document.body.textContent).toContain("Module 1: Plan this story");
-    expect(document.body.textContent).not.toContain("Journey modules:");
+    expect(document.body.textContent).toContain("Plan this story1/2 done");
+    expect(document.body.querySelector('[aria-label="Unlink Plan this story from this session"]')).toBeTruthy();
+    expect(hidden("journeyModulesField")).toBeUndefined();
   });
 
   it("the new session dialog offers the field with nothing linked", async () => {
@@ -394,16 +382,8 @@ describe("SessionsTab journey modules", () => {
 
   it("without a paired journey there is no module field", async () => {
     await mount(makeData(linked));
-    await click(buttonByText(/1\. Kickoff/));
+    await click(buttonByText(/^Kickoff$/));
     expect(hidden("journeyModulesField")).toBeUndefined();
     expect(document.body.textContent).not.toContain("Journey modules");
-  });
-
-  it("the list view shows each session's modules with how many students finished them", async () => {
-    await mount(withJourney(linked));
-    await click(buttons().find((b) => b.textContent === "List"));
-    expect(document.body.textContent).toContain("Journey modules:");
-    expect(document.body.textContent).toContain("Plan this story1/2 done");
-    expect(document.body.querySelector('[aria-label="Unlink Plan this story from this session"]')).toBeTruthy();
   });
 });

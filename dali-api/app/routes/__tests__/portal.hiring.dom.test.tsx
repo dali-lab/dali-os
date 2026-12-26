@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const h = vi.hoisted(() => ({
+  menu: [] as { label: string; onSelect: () => void }[],
   data: {} as Record<string, unknown>,
   confirm: vi.fn(),
   submit: vi.fn(),
@@ -21,15 +22,22 @@ vi.mock("~/components/Confetti", () => ({ Confetti: () => null }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: h.confirm }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 vi.mock("~/hiring/lib/domain-withdraw.server", () => ({ withdrawDomainApplication: vi.fn() }));
-vi.mock("react-router", () => ({
-  Link: ({ to, children, ...rest }: { to: string; children: unknown }) =>
-    createElement("a", { href: to, ...rest }, children as never),
+vi.mock("~/components/shell/page-bar-slot", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/components/shell/page-bar-slot")>()),
+  PageBarMenuItems: ({ items }: { items: { label: string; onSelect: () => void }[] }) => {
+    h.menu = items;
+    return null;
+  },
+}));
+vi.mock("react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-router")>()),
   useLoaderData: () => h.data,
   useRevalidator: () => ({ revalidate: vi.fn() }),
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
   useFetcher: () => ({ state: "idle", data: undefined, formData: undefined, submit: h.submit }),
 }));
 
+import { MemoryRouter } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getActiveCycles } from "~/hiring/lib/cycles";
@@ -52,6 +60,7 @@ const base = {
   slotDurationMinutes: 30,
   hasApplication: true,
   applicationStatus: "Submitted",
+  submittedAt: "2026-11-20T21:10:00Z",
   hasOpenSelectedDomain: false,
   addableDomainNames: [],
   viewerTimeZone: "America/New_York",
@@ -59,7 +68,7 @@ const base = {
 
 function render(over: Record<string, unknown> = {}) {
   h.data = { ...base, ...over };
-  const html = renderToStaticMarkup(createElement(Portal));
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Portal)));
   return new DOMParser().parseFromString(html, "text/html");
 }
 
@@ -95,7 +104,7 @@ describe("portal.hiring loader", () => {
 });
 
 describe("portal.hiring page", () => {
-  it("links each submission view to the selected cycle", () => {
+  it("links the answers tab to the selected cycle", () => {
     const doc = render({ domainApplications: [da("Developer", "Pending"), da("Design", "Pending")] });
     expect(hrefs(doc)).toContain("/portal/application?cycle=c1");
     expect(hrefs(doc)).not.toContain("/portal/application");
@@ -110,25 +119,48 @@ describe("portal.hiring page", () => {
     const doc = render({ applicationStatus: "Withdrawn", cycleStatus: "Open" });
     const reopen = [...doc.querySelectorAll("a")].find((l) => l.textContent === "Reopen application");
     expect(reopen?.getAttribute("href")).toBe("/portal/apply/c1");
+    expect(doc.body.textContent).toContain("reopen it and submit it again before applications close");
+    expect(doc.body.textContent).not.toContain("contact the DALI team");
   });
 
   it("hides reopen once the cycle has closed", () => {
     const doc = render({ applicationStatus: "Withdrawn", cycleStatus: "UnderReview" });
     expect(doc.body.textContent).not.toContain("Reopen application");
+    expect(doc.body.textContent).toContain("contact the DALI team");
   });
 
-  it("opens the only domain card", () => {
-    const doc = render({ domainApplications: [da("Developer", "Pending")] });
-    expect(doc.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded")).toBe("true");
+  it("shows when it was sent and until when it can change, in Eastern time", () => {
+    const doc = render({
+      cycleStatus: "Open",
+      hasOpenSelectedDomain: true,
+      deadline: "2027-01-25T04:59:00Z",
+      domainApplications: [da("Developer", "Pending")],
+    });
+    expect(doc.querySelector("h1")?.textContent).toBe("Winter 2027");
+    expect(doc.querySelector("header")?.textContent).toMatch(/Submitted Fri, Nov 20(, 2026)?, 4:10 PM ET\. ?You can change it until Sun, Jan 24(, 2027)?, 11:59 PM ET\./);
   });
 
-  it("switches cycles with the shared segmented nav", () => {
+  it("has no answers tab before anything is sent, and shows each unfinished domain", () => {
+    const doc = render({
+      applicationStatus: "Draft",
+      submittedAt: null,
+      cycleStatus: "Open",
+      domainApplications: [{ ...da("Developer", "ApplicationOpen"), open: true }],
+    });
+    expect(hrefs(doc)).toEqual(["/portal/apply/c1"]);
+    expect(doc.body.textContent).toContain("Finish and submit");
+  });
+
+  it("picks the cycle from a select, showing the open one", () => {
     const doc = render({ cycleChoices: [{ id: "c1", name: "Winter 2027" }, { id: "c0", name: "Fall 2026" }] });
-    const nav = doc.querySelector('nav[aria-label="Cycles"]')!;
-    expect([...nav.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([
-      ["?cycle=c1", "page"],
-      ["?cycle=c0", null],
-    ]);
+    const trigger = doc.querySelector('button[aria-label="Hiring cycle"]')!;
+    expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
+    expect(trigger.textContent).toContain("Winter 2027");
+  });
+
+  it("offers no cycle select when there is only one", () => {
+    const doc = render({ cycleChoices: [{ id: "c1", name: "Winter 2027" }] });
+    expect(doc.querySelector('button[aria-label="Hiring cycle"]')).toBeNull();
   });
 
   it("points to courses and past applications when no cycle is open", () => {
@@ -139,33 +171,26 @@ describe("portal.hiring page", () => {
   });
 
   it("points elsewhere when the cycle's applications are closed", () => {
-    const doc = render({ hasApplication: false, applicationStatus: null, allDomainsClosed: true });
+    const doc = render({ hasApplication: false, applicationStatus: null, submittedAt: null, allDomainsClosed: true });
     expect(doc.body.textContent).toContain("Applications are closed");
     expect(hrefs(doc)).toEqual(["/portal/education?tab=browse", "/portal/applications"]);
   });
 
-  it("shows the edit banner's call to action as a shared button", () => {
-    const doc = render({
-      cycleStatus: "Open",
-      hasOpenSelectedDomain: true,
-      domainApplications: [da("Developer", "Pending")],
-    });
-    const cta = [...doc.querySelectorAll("a")].find((a) => a.textContent === "Edit application")!;
-    expect(cta.className).toContain("dali-btn");
+  it("offers an open domain to add once all of the applicant's own have closed", () => {
+    const doc = render({ cycleStatus: "Open", addableDomainNames: ["Design"], domainApplications: [da("Developer", "Pending")] });
+    expect(doc.body.textContent).toContain("Design is still open. You can add it to your application.");
+    expect([...doc.querySelectorAll("a")].find((a) => a.textContent === "Add Design")?.getAttribute("href")).toBe("/portal/apply/c1");
   });
 });
 
 describe("portal.hiring per-domain withdraw", () => {
-  async function clickWithdraw(domainApplications: unknown[], label: string) {
-    h.data = { ...base, domainApplications };
+  async function clickWithdraw(domainApplications: unknown[], label: string, over: object = {}) {
+    h.data = { ...base, domainApplications, ...over };
     const host = document.createElement("div");
     document.body.appendChild(host);
     const root = createRoot(host);
-    await act(async () => root.render(createElement(Portal)));
-    const header = [...host.querySelectorAll("button[aria-expanded]")].find((b) => b.textContent?.startsWith("Developer"))!;
-    if (header.getAttribute("aria-expanded") === "false") await act(async () => (header as HTMLButtonElement).click());
-    const button = [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
-    await act(async () => button.click());
+    await act(async () => root.render(createElement(MemoryRouter, null, createElement(Portal))));
+    await act(async () => h.menu.find((row) => row.label === label)!.onSelect());
     await act(async () => root.unmount());
     host.remove();
   }
@@ -191,6 +216,15 @@ describe("portal.hiring per-domain withdraw", () => {
     expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Withdraw your application?" }));
   });
 
+  it.each([
+    ["Open", "Until applications close, you can reopen it and submit it again."],
+    ["UnderReview", "To undo this, contact the DALI team."],
+  ])("says how to undo withdrawing everything while the cycle is %s", async (cycleStatus, words) => {
+    await clickWithdraw([da("Developer", "Pending")], "Withdraw from Developer", { cycleStatus });
+
+    expect(h.confirm.mock.calls[0][0].description).toContain(words);
+  });
+
   it("does nothing when the applicant backs out", async () => {
     h.confirm.mockResolvedValue(false);
     await clickWithdraw([da("Developer", "Pending")], "Withdraw from Developer");
@@ -199,8 +233,10 @@ describe("portal.hiring per-domain withdraw", () => {
   });
 
   it("offers no withdraw once a decision is out", () => {
-    const doc = render({ domainApplications: [da("Developer", "Rejected")] });
-    expect(doc.body.textContent).not.toContain("Withdraw from");
+    render({ domainApplications: [da("Developer", "Rejected"), da("Design", "Pending")] });
+    expect(h.menu.map((row) => row.label)).toEqual(["Withdraw from Design"]);
+    render({ cycleStatus: "Completed", domainApplications: [da("Design", "Pending")] });
+    expect(h.menu).toEqual([]);
   });
 });
 
@@ -235,5 +271,61 @@ describe("portal.hiring action", () => {
   it("rejects unknown intents", async () => {
     expect((await post({ intent: "nope" })).status).toBe(400);
     expect(withdrawDomainApplication).not.toHaveBeenCalled();
+  });
+});
+
+describe("after submitting", () => {
+  const sent = { ...da("Engineering", "Pending"), open: true, hasInterviews: true, submittedAt: "2027-01-22T21:10:00Z", closeDate: "2027-01-25T04:59:00Z", missing: null };
+  const draft = { ...da("Design", "ApplicationOpen"), open: true, hasInterviews: true, submittedAt: null, closeDate: "2027-01-25T04:59:00Z", missing: "Portfolio link is missing" };
+  const afterSubmit = { firstName: "Alice", confirmationTo: null, interviewMinutes: null };
+
+  it("names the applicant, the next steps and what can still change", () => {
+    const doc = render({ cycleStatus: "Open", domainApplications: [sent, draft], afterSubmit });
+    expect(doc.querySelector("h1")?.textContent).toBe("Your application is in, Alice");
+    expect(doc.body.textContent).toMatch(/You can edit it until Sun, Jan 24,( 2027,)? 11:59 PM ET\./);
+    expect(doc.body.textContent).toContain("Not submitted. Portfolio link is missing.");
+    expect(doc.querySelector('[aria-label="Finish and submit Design"]')?.getAttribute("href")).toBe("/portal/apply/c1");
+    expect(hrefs(doc)).toEqual(expect.arrayContaining(["/portal/application?cycle=c1", "/portal"]));
+  });
+
+  it("only mentions a confirmation or an interview length it knows about", () => {
+    const quiet = render({ cycleStatus: "Open", domainApplications: [sent], afterSubmit }).body.textContent;
+    expect(quiet).not.toContain("We sent");
+    expect(quiet).not.toContain("minutes");
+    const full = render({
+      cycleStatus: "Open",
+      domainApplications: [sent],
+      afterSubmit: { firstName: null, confirmationTo: "alice@example.com", interviewMinutes: 30 },
+    }).body.textContent;
+    expect(full).toContain("Your application is in");
+    expect(full).toContain("We sent a confirmation to alice@example.com.");
+    expect(full).toContain("An interview is 30 minutes, and you pick the time.");
+  });
+
+  describe("loader", () => {
+    const load = async (query: string, applicationStatus: string, status = "Sent") => {
+      vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
+      const db = prisma as any;
+      db.user = { findUnique: vi.fn().mockResolvedValue({ timeZone: null, firstName: "Alice" }) };
+      db.application = { findMany: vi.fn().mockResolvedValue([]) };
+      db.applicationCycle = {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ id: "c1", name: "Winter 2027", closeDate: null, originalCloseDate: null, statusUpdates: [] }),
+      };
+      db.outboundMessage = { findUnique: vi.fn().mockResolvedValue({ target: "alice@example.com", status }) };
+      db.interviewConfig = { findFirst: vi.fn().mockResolvedValue({ slotDurationMinutes: 20 }) };
+      vi.mocked(getActiveCycles).mockResolvedValue([{ id: "c1", name: "Winter 2027", currentStatus: "Open" }] as never);
+      vi.mocked(loadApplicationTracker).mockResolvedValue({ applicationStatus } as never);
+      return (await loader({ request: new Request(`http://localhost/portal/hiring?cycle=c1${query}`) } as never)) as any;
+    };
+
+    it("shows the screen only after a real submission", async () => {
+      expect((await load("&submitted=1", "Submitted")).afterSubmit).toEqual({ firstName: "Alice", confirmationTo: "alice@example.com", interviewMinutes: 20 });
+      expect((await load("&submitted=1", "Draft")).afterSubmit).toBeNull();
+      expect((await load("", "Submitted")).afterSubmit).toBeNull();
+    });
+
+    it("claims no email until it was sent", async () => {
+      expect((await load("&submitted=1", "Submitted", "Failed")).afterSubmit.confirmationTo).toBeNull();
+    });
   });
 });

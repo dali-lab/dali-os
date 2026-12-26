@@ -1,3 +1,6 @@
+import { quoted } from "~/lib/confirm-copy";
+import { SkeletonRows } from "~/components/ui/Skeleton";
+import { Segmented } from "~/components/ui/Segmented";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Calendar as CalendarIcon, Clock, X, GripVertical, Repeat, MapPin, AlignLeft, UsersRound, Video } from "lucide-react";
@@ -37,7 +40,8 @@ import { TextArea } from "~/components/ui/TextArea";
 import { confirmGuestChange, NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
 import { guestChanges, notesStayLine, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
 import { fullName } from "~/lib/display";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -326,11 +330,7 @@ export function EventComposer({
             : "Only this occurrence is deleted. The rest of the series stays.";
     const notes = !stops ? guestCtx?.notes : null;
     const ok = await dialog.confirm({
-      title: title.trim()
-        ? `${stops ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
-        : stops
-          ? "Stop tracking this meeting?"
-          : "Delete this event?",
+      title: `${stops ? STOP_TRACKING_LABEL : "Delete"} ${quoted(title, stops ? "this meeting" : "this event")}?`,
       description: notes ? (
         <NotesConfirmBody body={deleteBody} notes={[notesStayLine(notes.count, notes.path)]} />
       ) : (
@@ -363,7 +363,6 @@ export function EventComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startIso, endIso, allDay]);
 
-  const fieldCls = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground";
 
   return (
     <AnchoredCard
@@ -375,7 +374,7 @@ export function EventComposer({
       placement={editing ? "over" : "right-start"}
       ariaLabel={editing ? "Edit event" : "New event"}
       className={cn(
-        "isolate w-[23rem] max-h-[85vh] overflow-y-auto rounded-xl cal-surface",
+        "isolate w-[23rem] max-h-[85vh] overflow-y-auto os-surface",
         // Steps aside (keeping its state) while the delete confirm is up.
         steppedAside && "invisible",
       )}
@@ -384,24 +383,17 @@ export function EventComposer({
             Sticky + opaque so it stays grabbable if the form scrolls. */}
         <div
           data-drag-handle
-          className="sticky top-0 z-[1] flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-os-container bg-os-well px-4 py-2.5"
+          className="sticky top-0 z-[1] flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-border bg-os-well px-4 py-2.5"
         >
           <div className="flex items-center gap-1.5">
-            <GripVertical className="h-4 w-4 text-os-muted" />
-            <h2 className="font-heading text-sm font-semibold text-foreground">{editing ? "Edit event" : "New event"}</h2>
+            <GripVertical className="size-icon text-os-muted" />
+            <h2 className="text-sm font-semibold text-foreground">{editing ? "Edit event" : "New event"}</h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <IconButton label="Close" icon={X} size="md" onClick={onClose} />
         </div>
 
         {dests.length === 0 ? (
-          <p className="px-4 py-5 text-sm text-os-grey">
+          <p className="px-4 py-5 text-sm text-muted-foreground">
             Connect a Google Calendar you can write to first (Settings → Calendar).
           </p>
         ) : (
@@ -492,7 +484,7 @@ export function EventComposer({
 
             {/* When — all-day toggle + start/end */}
             <div className="flex items-start gap-3">
-              <Clock className="mt-2 h-4 w-4 shrink-0 text-os-grey" />
+              <Clock className="mt-2 size-icon shrink-0 text-muted-foreground" />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <label className="flex items-center gap-2 text-sm text-foreground">
                   <Checkbox checked={allDay} onChange={() => setAllDay((v) => !v)} /> All day
@@ -500,7 +492,7 @@ export function EventComposer({
                 {allDay ? (
                   <div className="flex items-center gap-2 text-sm">
                     <DateField mode="date" value={dStart} onChange={setDStart} ariaLabel="Start date" className="min-w-0 flex-1" />
-                    <span className="text-os-grey">to</span>
+                    <span className="text-muted-foreground">to</span>
                     <DateField mode="date" value={dEnd} onChange={setDEnd} ariaLabel="End date" className="min-w-0 flex-1" />
                   </div>
                 ) : (
@@ -508,13 +500,13 @@ export function EventComposer({
                     <DateField mode="date" value={date} onChange={setDate} ariaLabel="Date" className="w-full" />
                     <div className="flex items-center gap-2">
                       <TimeComboField value={startTime} onChange={setStartTime} ariaLabel="Start time" className="min-w-0 flex-1" />
-                      <span className="text-os-grey">–</span>
+                      <span className="text-muted-foreground">–</span>
                       <TimeComboField value={endTime} onChange={setEndTime} ariaLabel="End time" className="min-w-0 flex-1" />
                     </div>
                   </div>
                 )}
                 {guestCtx?.notes && base && startIso !== base.startIso && (
-                  <p className="text-xs text-os-grey">{RESCHEDULE_NOTES_LINE}</p>
+                  <p className="text-xs text-muted-foreground">{RESCHEDULE_NOTES_LINE}</p>
                 )}
                 {/* The popover is too narrow for the availability grid; hand
                     off to the full editor, which draws it beside the form. */}
@@ -522,7 +514,7 @@ export function EventComposer({
                   <button
                     type="button"
                     onClick={() => onOpenMeetingEditor(meetingId)}
-                    className="self-start text-xs font-medium text-os-accent hover:underline"
+                    className="self-start text-xs font-medium text-os-accent-ink hover:underline"
                   >
                     Pick a time with everyone's availability
                   </button>
@@ -532,10 +524,10 @@ export function EventComposer({
 
             {/* Calendar destination */}
             <div className="flex items-center gap-3">
-              <CalendarIcon className="h-4 w-4 shrink-0 text-os-grey" />
+              <CalendarIcon className="size-icon shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 {editing ? (
-                  <span className={cn(fieldCls, "block text-os-grey")}>
+                  <span className={"block py-1.5 text-sm text-muted-foreground"}>
                     {dests.find((d) => d.value === destination)?.label ?? "This calendar"}
                   </span>
                 ) : (
@@ -544,20 +536,20 @@ export function EventComposer({
                     onChange={setDestination}
                     options={dests}
                     placeholder="Pick a calendar"
-                    buttonClassName={cn(fieldCls, "w-full inline-flex items-center justify-between gap-1 text-left hover:bg-os-hover")}
+                    buttonClassName="w-full"
                   />
                 )}
               </div>
             </div>
 
-            <div className="my-0.5 border-t border-os-container" />
+            <div className="my-0.5 border-t border-border" />
 
             {/* Guests — only for a DALI meeting the viewer manages. Editing the
                 list here reconciles the roster, notifies added/removed guests,
                 and re-syncs the Google event via the meeting update path. */}
             {canManageMeeting && (
               <div className="flex items-start gap-3">
-                <UsersRound className="mt-2 h-4 w-4 shrink-0 text-os-grey" />
+                <UsersRound className="mt-2 size-icon shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   {guestCtx ? (
                     <ParticipantPicker
@@ -575,7 +567,7 @@ export function EventComposer({
                       onChangeGuestEmails={guestCtx.meeting.googleSynced ? setGuestEmails : undefined}
                     />
                   ) : (
-                    <span className="text-sm text-os-grey">Loading guests…</span>
+                    <SkeletonRows rows={2} lines={1} label="Loading guests" />
                   )}
                 </div>
               </div>
@@ -583,7 +575,7 @@ export function EventComposer({
 
             {/* Location */}
             <div className="flex items-center gap-3">
-              <MapPin className="h-4 w-4 shrink-0 text-os-grey" />
+              <MapPin className="size-icon shrink-0 text-muted-foreground" />
               <TextInput
                 name="location"
                 value={location}
@@ -596,7 +588,7 @@ export function EventComposer({
             {/* Google Meet, for an event saved without one */}
             {canAddMeet && (
               <div className="flex items-center gap-3">
-                <Video className="h-4 w-4 shrink-0 text-os-grey" />
+                <Video className="size-icon shrink-0 text-muted-foreground" />
                 {addMeet && <input type="hidden" name="addMeet" value="1" />}
                 <Checkbox
                   checked={addMeet}
@@ -609,7 +601,7 @@ export function EventComposer({
 
             {/* Description */}
             <div className="flex items-start gap-3">
-              <AlignLeft className="mt-2 h-4 w-4 shrink-0 text-os-grey" />
+              <AlignLeft className="mt-2 size-icon shrink-0 text-muted-foreground" />
               <TextArea
                 name="description"
                 value={description}
@@ -623,32 +615,25 @@ export function EventComposer({
             {/* Repeat */}
             {isRecurring && !trackedLocked ? (
               <div className="flex items-start gap-3">
-                <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" />
+                <Repeat className="mt-0.5 size-icon shrink-0 text-muted-foreground" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                  <span className="text-os-grey">Repeating event. Apply to</span>
-                  <div className="inline-flex w-fit gap-0.5 rounded-os-item bg-os-well p-0.5 text-xs">
-                    {(["this", "following", "all"] as const).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        aria-pressed={scope === s}
-                        onClick={() => setScope(s)}
-                        className={cn(
-                          "rounded-[8px] px-2 py-1 transition-colors",
-                          scope === s
-                            ? "bg-os-card font-semibold text-foreground shadow-[0_0_0_1px_var(--color-os-container)]"
-                            : "text-os-grey hover:bg-os-hover hover:text-foreground",
-                        )}
-                      >
-                        {s === "this" ? "This event" : s === "following" ? "This & following" : "All events"}
-                      </button>
-                    ))}
-                  </div>
+                  <span className="text-muted-foreground">Repeating event. Apply to</span>
+                  <Segmented
+                    className="w-fit"
+                    ariaLabel="Repeating event. Apply to"
+                    value={scope}
+                    onChange={setScope}
+                    options={[
+                      { value: "this", label: "This event" },
+                      { value: "following", label: "This & following" },
+                      { value: "all", label: "All events" },
+                    ]}
+                  />
                 </div>
               </div>
             ) : !editing ? (
               <div className="flex items-center gap-3">
-                <Repeat className="h-4 w-4 shrink-0 text-os-grey" />
+                <Repeat className="size-icon shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <RepeatField
                     value={repeat}
@@ -656,7 +641,7 @@ export function EventComposer({
                     anchorLocal={allDay ? dStart : startLocalDT}
                     terms={data.repeatTerms}
                     labelClassName="sr-only"
-                    fieldClassName={cn(fieldCls, "w-full")}
+                    
                   />
                 </div>
               </div>
@@ -677,26 +662,25 @@ export function EventComposer({
                 workNote={workNote}
                 onWorkNoteChange={setWorkNote}
                 description="Logs these hours to your timesheet against the role you pick."
-                fieldClass={fieldCls}
               />
             ) : linkedEntry && !canLogWork ? (
               // Editing pushed the event into a shape hours can't hang off (made
               // it all-day, say). Say so rather than silently dropping the log
               // the save is about to clear.
               <p className="text-xs text-os-amber">
-                Saving will remove the {linkedEntry.hours}h logged against this event — hours need a
+                Saving will remove the {linkedEntry.hours}h logged against this event. Hours need a
                 single event with a start and end time.
               </p>
             ) : null}
 
             {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
             {editing && !canEdit && !(passThrough && access === null) && (
-              <p className="text-xs text-os-grey">{tracked ? trackedMessage : "This event is read-only."}</p>
+              <p className="text-xs text-muted-foreground">{tracked ? trackedMessage : "This event is read-only."}</p>
             )}
             {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 
-            <div className="mt-1 flex items-center gap-2 border-t border-os-container pt-3">
-              <Button variant="primary" size="sm"
+            <div className="mt-1 flex items-center gap-2 pt-3">
+              <Button variant="primary"
                 type="submit"
                 disabled={!canSubmit || submitting || (editing && !canEdit)}
               >
@@ -708,7 +692,7 @@ export function EventComposer({
                     type="button"
                     disabled={submitting}
                     onClick={() => void confirmDeleteEvent()}
-                    className="rounded-os-item border border-os-container px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:border-destructive/40 disabled:opacity-50"
+                    className={buttonClasses("secondary", "md", undefined, false, "danger")}
                   >
                     {trackedLocked ? STOP_TRACKING_LABEL : "Delete"}
                   </button>
@@ -717,7 +701,7 @@ export function EventComposer({
                       type="button"
                       disabled={submitting}
                       onClick={() => void confirmDeleteEvent(true)}
-                      className="ml-2 rounded-os-item border border-os-container px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:border-destructive/40 disabled:opacity-50"
+                      className={buttonClasses("secondary", "md", "ml-2", false, "danger")}
                     >
                       {STOP_TRACKING_LABEL}
                     </button>

@@ -1,8 +1,8 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { Calendar, ChevronDown, ChevronRight, GraduationCap, User, X } from "lucide-react";
 import { Modal } from "~/components/Modal";
-import { MentionTextInput } from "~/components/MentionTextInput";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
@@ -46,10 +46,11 @@ import {
   type NewTaskForm,
   type SeedContext,
 } from "./form";
+import { IconButton } from "~/components/ui/IconButton";
 
-const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-[13px] font-semibold text-os-grey hover:text-os-fg";
+const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-sm font-semibold text-muted-foreground hover:text-foreground";
 const NO_SPRINT = "none";
-const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
+const OFFERING_ICON = <GraduationCap className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />;
 export const CREATE_MORE_KEY = "dali:new-task:create-more";
 
 function readCreateMore(): boolean {
@@ -186,7 +187,7 @@ function NewTaskForm() {
   );
 
   const requestClose = useCallback(async () => {
-    if (isDirty(form) && !(await dialog.confirm({ title: "Discard this task?", confirmLabel: "Discard", tone: "destructive" }))) return;
+    if (isDirty(form) && !(await dialog.confirm({ title: `Discard ${quoted(form.title, "this task")}?`, confirmLabel: "Discard", tone: "destructive" }))) return;
     close();
   }, [form, dialog, close]);
 
@@ -234,21 +235,20 @@ function NewTaskForm() {
     <Modal
       open
       onClose={() => void requestClose()}
+      isDirty={false}
       labelledBy="new-task-crumb"
       placement="top"
       initialFocusRef={titleRef}
-      containerClassName="w-full max-w-[680px] my-8 overflow-hidden rounded-[14px] bg-os-bg shadow-[0_24px_60px_var(--color-os-shadow)]"
+      containerClassName="w-full max-w-[640px] my-8 overflow-hidden os-surface"
     >
       <div onKeyDown={onKeyDown} className="flex flex-col">
         <div className="flex items-center gap-2 px-5 pb-1 pt-4">
           <span id="new-task-crumb" className="flex items-center gap-2">
-            <span className="rounded-md bg-os-well px-2 py-0.5 text-[13px] font-semibold text-os-grey">{crumb}</span>
-            <ChevronRight className="h-3 w-3 text-os-muted" aria-hidden />
-            <span className="text-[13px] text-os-grey">New task</span>
+            <span className="rounded-md bg-os-well px-2 py-0.5 text-sm font-semibold text-muted-foreground">{crumb}</span>
+            <ChevronRight className="size-icon-sm text-os-muted" aria-hidden />
+            <span className="text-sm text-muted-foreground">New task</span>
           </span>
-          <button type="button" aria-label="Close" onClick={() => void requestClose()} className="ml-auto text-os-muted hover:text-os-fg touch:-my-3 touch:-mr-3 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center">
-            <X className="h-4 w-4" aria-hidden />
-          </button>
+          <IconButton label="Close" icon={X} className="ml-auto" onClick={() => void requestClose()} />
         </div>
         <div className="flex items-baseline gap-1 px-5 pb-1 pt-2.5">
           <TextInput
@@ -265,10 +265,10 @@ function NewTaskForm() {
                 void submit();
               }
             }}
-            className="flex-1 text-[22px] font-bold leading-7 text-os-fg"
+            className="flex-1 text-2xl font-bold leading-7 text-foreground"
           />
           {titleMissing && (
-            <span aria-hidden data-testid="title-required" className="text-[22px] font-bold leading-7 text-[var(--os-danger-ink)]">
+            <span aria-hidden data-testid="title-required" className="text-2xl font-bold leading-7 text-[var(--os-danger-ink)]">
               *
             </span>
           )}
@@ -281,7 +281,8 @@ function NewTaskForm() {
             value={form.description}
             onChange={(description) => patchForm({ description })}
             onUploadingChange={setUploading}
-            className="block w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
+            variant="bare"
+            className="block text-base leading-[18px] text-foreground"
           />
         </div>
 
@@ -290,7 +291,7 @@ function NewTaskForm() {
             ariaLabel="Status"
             value={form.status}
             options={TASK_STATUS_OPTIONS}
-            buttonClassName={PROPERTY_CHIP}
+            buttonClassName={PROPERTY_CHIP} bare
             trigger={<StatusChipLabel status={form.status} />}
             onChange={(next: TaskStatus) => setForm((f) => withStatus(f, next, seedCtx))}
           />
@@ -299,10 +300,10 @@ function NewTaskForm() {
               ariaLabel="Sprint"
               value={form.sprintStartsOn === null ? NO_SPRINT : String(form.sprintStartsOn)}
               options={sprintOptions}
-              buttonClassName={PROPERTY_CHIP}
+              buttonClassName={PROPERTY_CHIP} bare
               trigger={
                 <>
-                  <Calendar className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />
+                  <Calendar className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
                   {sprintLabel}
                 </>
               }
@@ -315,13 +316,13 @@ function NewTaskForm() {
             options={memberOptions}
             chips={false}
             placeholder="Unassigned"
-            buttonClassName={cn(PROPERTY_CHIP, "pl-2")}
+            buttonClassName={cn(PROPERTY_CHIP, "pl-2")} bare
             renderTrigger={() => (
               <>
                 {firstAssignee ? (
                   <Avatar name={firstAssignee.name} photoUrl={memberPhotos.get(firstAssignee.id) ?? null} size="xs" className="!h-[18px] !w-[18px]" />
                 ) : (
-                  <User className="h-3.5 w-3.5 text-os-grey" aria-hidden />
+                  <User className="size-icon-sm text-muted-foreground" aria-hidden />
                 )}
                 {ownerLabel(form.assigneeIds, options.members, currentUserId)}
               </>
@@ -339,7 +340,7 @@ function NewTaskForm() {
               ariaLabel="Offering"
               value={form.offeringId ?? NO_OFFERING}
               options={offeringPickerOptions(options.offerings, form.offeringId).map((o) => (o.value === NO_OFFERING ? o : { ...o, icon: OFFERING_ICON }))}
-              buttonClassName={PROPERTY_CHIP}
+              buttonClassName={PROPERTY_CHIP} bare
               trigger={
                 <>
                   {OFFERING_ICON}
@@ -356,7 +357,7 @@ function NewTaskForm() {
               searchPlaceholder="Search epics and stories"
               value={parentValue(form)}
               options={parentOptions(options)}
-              buttonClassName={cn(PROPERTY_CHIP, "max-w-full")}
+              buttonClassName={cn(PROPERTY_CHIP, "max-w-full")} bare
               trigger={<ParentChipLabel story={storyTitle} epic={parentEpic} />}
               onChange={(next) => setForm((f) => withParent(f, parentIds(next === NO_PARENT ? "" : next, options.stories)))}
             />
@@ -373,12 +374,12 @@ function NewTaskForm() {
           )}
           <button type="button" aria-expanded={more} onClick={() => setMore((v) => !v)} className={MORE_BUTTON}>
             More
-            <ChevronDown className={cn("h-3 w-3 transition-transform", more && "rotate-180")} aria-hidden />
+            <ChevronDown className={cn("size-icon-sm transition-transform", more && "rotate-180")} aria-hidden />
           </button>
         </div>
 
         {more && (
-          <div className="os-form mx-5 mb-4 flex flex-col gap-3 rounded-lg border border-os-container p-3">
+          <div className="os-form mx-5 mb-4 flex flex-col gap-3 rounded-lg border border-border p-3">
             <label className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
               <span className="text-xs text-muted-foreground">Starts</span>
               <DateField
@@ -423,11 +424,11 @@ function NewTaskForm() {
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-os-well px-5 py-3">
+        <div className="flex items-center justify-end gap-2 px-5 pb-4 pt-1">
           <Toggle
             tone="os"
             label="Create more tasks"
-            labelClassName="text-[13px] font-semibold text-os-grey"
+            labelClassName="text-sm font-semibold text-muted-foreground"
             checked={createMore}
             onChange={(e) => {
               setCreateMore(e.target.checked);
@@ -436,7 +437,7 @@ function NewTaskForm() {
           />
           <Button onClick={() => void submit()} disabled={!canSubmit(form) || busy || uploading}>
             Create task
-            <span className="font-mono text-[11px] font-normal touch:hidden">{submitShortcutLabel()}</span>
+            <span className="font-mono text-xs font-normal touch:hidden">{submitShortcutLabel()}</span>
           </Button>
         </div>
       </div>

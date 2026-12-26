@@ -71,11 +71,11 @@ export function CantMakeItButton({ meetingId, occurrenceStart, meetingTitle, req
   if (current?.state === "Pending") {
     return (
       <div className="flex flex-wrap items-center gap-2" data-testid="cant-make-it-pending">
-        <Pill size="sm" dot="warning">
+        <Pill dot="waiting">
           Can’t make it · pending
         </Pill>
         <span className="min-w-0 truncate text-sm text-muted-foreground">“{current.reason}”</span>
-        <Button variant="ghost" size="xs" onClick={withdraw} disabled={busy}>
+        <Button variant="ghost" size="sm" onClick={withdraw} disabled={busy}>
           Withdraw
         </Button>
       </div>
@@ -86,7 +86,7 @@ export function CantMakeItButton({ meetingId, occurrenceStart, meetingTitle, req
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="secondary" size="sm" onClick={ask} disabled={busy}>
+      <Button variant="secondary" onClick={ask} disabled={busy}>
         Can’t make it
       </Button>
       {current?.state === "Declined" && (

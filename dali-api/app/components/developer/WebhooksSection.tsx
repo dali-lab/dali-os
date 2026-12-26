@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { Link } from "react-router";
-import { Webhook } from "lucide-react";
-import { Button, buttonClasses } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
-import { SettingsIconTile, SettingsSection, settingsList } from "~/components/settings/SettingsSection";
+import { Plus, Webhook } from "lucide-react";
+import { Button } from "~/components/ui/Button";
+import { StatusTag } from "~/components/ui/Pill";
+import { LINKED_ROW_CLASS, RowLink } from "~/components/ui/RowLink";
+import { ROWS_CLASS, Table } from "~/components/ui/Table";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import type { WebhookRowDTO } from "~/lib/developer-panel.server";
 import type { EventGroup } from "~/lib/webhooks/event-catalog.server";
-import { EmptyCard } from "./ApiKeysSection";
 import { CreateWebhookDialog } from "./CreateWebhookDialog";
+import { DeveloperSection } from "./DeveloperSection";
 import { SecretDialog } from "./SecretDialog";
-import { DEVELOPER_DOCS, shortDate } from "./format";
+import { shortDate } from "./format";
 
 const MAX_LABELS = 2;
 
@@ -33,34 +34,26 @@ export function disabledNote(
 function WebhookRow({ hook, detailBase }: { hook: WebhookRowDTO; detailBase: string }) {
   const timeZone = useUserTimeZone();
   return (
-    <li className="flex items-start gap-4 px-6 py-4">
-      <SettingsIconTile accent>
-        <Webhook className="h-4 w-4" />
-      </SettingsIconTile>
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2.5">
-          <span className="font-semibold text-foreground">{hook.name}</span>
-          <Pill size="sm" dot={hook.disabled ? "danger" : "success"}>
-            {hook.disabled ? "Turned off" : "Active"}
-          </Pill>
-        </p>
-        <p className="mt-1 truncate font-mono text-[13px] text-foreground">{hook.url}</p>
-        <p className="mt-1.5 text-xs text-os-muted">
-          {eventSummary(hook.eventLabels)}
-          {hook.disabled ? (
-            <>
-              {" · "}
-              <span className="text-destructive">{disabledNote(hook, timeZone)}</span>
-            </>
-          ) : (
-            hook.lastDeliveryAt && <> · Last delivery {relativeTime(hook.lastDeliveryAt)}</>
-          )}
-        </p>
-      </div>
-      <Link to={`${detailBase}/${hook.id}`} className={buttonClasses("secondary", "sm")}>
-        Open
-      </Link>
-    </li>
+    <tr className={LINKED_ROW_CLASS}>
+      <td className="w-full max-w-0">
+        <RowLink to={`${detailBase}/${hook.id}`} className="items-start">
+          <Webhook className="mt-0.5 size-icon shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0">
+            <span className="block truncate">{hook.url.replace(/^https?:\/\//, "")}</span>
+            <span className="block text-xs text-muted-foreground">
+              {hook.name}: {eventSummary(hook.eventLabels)}
+            </span>
+            {hook.disabled && <span className="block text-xs text-destructive">{disabledNote(hook, timeZone)}</span>}
+          </span>
+        </RowLink>
+      </td>
+      <td>
+        <StatusTag word={hook.disabled ? "Turned off" : "Live"} />
+      </td>
+      <td className="whitespace-nowrap text-muted-foreground">
+        {hook.lastDeliveryAt ? relativeTime(hook.lastDeliveryAt) : "Never sent"}
+      </td>
+    </tr>
   );
 }
 
@@ -82,33 +75,38 @@ export function WebhooksSection({
   const [creating, setCreating] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const atLimit = webhooks.length >= limit;
+  const limitNote = `At most ${limit} webhooks. Delete one to add another.`;
 
   return (
-    <SettingsSection
+    <DeveloperSection
       id="webhooks"
       title="Webhooks"
       description="DALI OS calls your URL when something happens, like a task moving or a form getting a response. You only hear about things you can see."
-      action={
-        <div className="flex flex-wrap items-center gap-4">
-          <Button size="md" onClick={() => setCreating(true)} disabled={atLimit}>
-            Add webhook
-          </Button>
-          <Link to={DEVELOPER_DOCS.webhooks} className="text-sm text-os-accent hover:text-os-accent-hover">
-            Developer docs
-          </Link>
-        </div>
+      actions={
+        <Button variant="secondary" size="sm" onClick={() => setCreating(true)} disabledReason={atLimit && limitNote}>
+          <Plus className="size-icon-sm" aria-hidden /> New webhook
+        </Button>
       }
     >
       {webhooks.length === 0 ? (
-        <EmptyCard title="No webhooks">Add one to have DALI OS call your URL when something happens.</EmptyCard>
+        <p className={cn(ROWS_CLASS, "px-5 py-4 text-sm text-muted-foreground")}>No webhooks yet. Add one to have DALI OS call your URL when something happens.</p>
       ) : (
-        <ul className={settingsList}>
-          {webhooks.map((hook) => (
-            <WebhookRow key={hook.id} hook={hook} detailBase={detailBase} />
-          ))}
-        </ul>
+        <Table>
+          <thead>
+            <tr>
+              <th>Sends to</th>
+              <th>Status</th>
+              <th>Last sent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {webhooks.map((hook) => (
+              <WebhookRow key={hook.id} hook={hook} detailBase={detailBase} />
+            ))}
+          </tbody>
+        </Table>
       )}
-      {atLimit && <p className="mt-2 text-xs text-os-muted">At most {limit} webhooks. Delete one to add another.</p>}
+      {atLimit && <p className="text-xs text-os-muted">{limitNote}</p>}
       {creating && (
         <CreateWebhookDialog
           action={action}
@@ -129,6 +127,6 @@ export function WebhooksSection({
           onClose={() => setSecret(null)}
         />
       )}
-    </SettingsSection>
+    </DeveloperSection>
   );
 }

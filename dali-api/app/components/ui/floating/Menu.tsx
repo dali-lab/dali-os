@@ -5,9 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
+  type ButtonHTMLAttributes,
+  type KeyboardEvent,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -27,6 +31,7 @@ import {
   useListNavigation,
   useMergeRefs,
   useRole,
+  useTypeahead,
   FloatingFocusManager,
   FloatingList,
   FloatingPortal,
@@ -37,6 +42,21 @@ import { usePanelClass } from "./os-styles";
 // Action menu (the ⋯ / profile / breadcrumb menus, split-button popups). Items
 // are callbacks or links. Shared with ContextMenu.tsx via MenuContext so both
 // reuse the same Item components and keyboard/ARIA wiring.
+
+/** A plain letter, not a shortcut: it looks for a row, and must not reach the page's own shortcuts. */
+const isTyping = (e: KeyboardEvent) => e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey;
+
+/** Keys an open menu keeps to itself. Tab closes it, back to its button. */
+export function menuKeyDown(close: () => void) {
+  return (e: KeyboardEvent) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      close();
+    } else if (isTyping(e)) {
+      e.stopPropagation();
+    }
+  };
+}
 
 type MenuContextValue = {
   activeIndex: number | null;
@@ -56,6 +76,9 @@ function MenuRoot({
   trigger,
   children,
   align = "left",
+  side = "bottom",
+  matchWidth = false,
+  tall = false,
   ariaLabel,
 }: {
   /**
@@ -65,6 +88,12 @@ function MenuRoot({
   trigger: ReactElement | ((open: boolean) => ReactElement);
   children: ReactNode;
   align?: "left" | "right";
+  /** Where it opens first; it flips when there is no room. */
+  side?: "bottom" | "top";
+  /** At least as wide as the trigger. */
+  matchWidth?: boolean;
+  /** Room for a page's whole menu before it scrolls. */
+  tall?: boolean;
   ariaLabel?: string;
 }) {
   const panelClass = usePanelClass();
@@ -79,7 +108,7 @@ function MenuRoot({
       setOpen(o);
       if (!o) setActiveIndex(null);
     },
-    placement: align === "right" ? "bottom-end" : "bottom-start",
+    placement: `${side}-${align === "right" ? "end" : "start"}`,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(4),
@@ -87,9 +116,10 @@ function MenuRoot({
       shift({ padding: 8 }),
       size({
         padding: 8,
-        apply({ elements, availableHeight }) {
+        apply({ elements, rects, availableHeight }) {
           Object.assign(elements.floating.style, {
-            maxHeight: `${Math.min(availableHeight, 360)}px`,
+            minWidth: matchWidth ? `${rects.reference.width}px` : "",
+            maxHeight: `${Math.min(availableHeight, tall ? 560 : 360)}px`,
           });
         },
       }),
@@ -105,11 +135,13 @@ function MenuRoot({
     onNavigate: setActiveIndex,
     loop: true,
   });
+  const typeahead = useTypeahead(context, { listRef: labelsRef, activeIndex, onMatch: open ? setActiveIndex : undefined });
   const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([
     click,
     dismiss,
     role,
     listNav,
+    typeahead,
   ]);
 
   useEffect(() => {
@@ -150,7 +182,7 @@ function MenuRoot({
               style={floatingStyles}
               aria-label={ariaLabel}
               className={`${panelClass} min-w-[10rem]`}
-              {...getFloatingProps()}
+              {...getFloatingProps({ onKeyDown: menuKeyDown(close) })}
             >
               <MenuContext.Provider value={menuValue}>
                 <FloatingList elementsRef={listRef} labelsRef={labelsRef}>
@@ -165,15 +197,12 @@ function MenuRoot({
   );
 }
 
+const ICON_CLASS = "flex size-icon shrink-0 items-center justify-center [&>svg]:size-icon";
+
 function itemClass(active: boolean, destructive?: boolean, override?: string) {
   if (override) return override;
-  // A destructive row sits on its own pastel red plate (ink and icon in the
-  // danger red) so it never reads as one more neutral action.
-  if (destructive) {
-    return `${OS_MENU_ITEM_CLASS} my-1 first:mt-0 last:mb-0 text-destructive ${
-      active ? "bg-destructive/20" : "bg-destructive/10 hover:bg-destructive/20"
-    }`;
-  }
+  if (destructive)
+    return `${OS_MENU_ITEM_CLASS} os-menu-danger text-destructive ${active ? "bg-destructive/10" : "hover:bg-destructive/10"}`;
   return `${OS_MENU_ITEM_CLASS} text-foreground ${active ? "bg-muted" : "hover:bg-muted"}`;
 }
 
@@ -187,6 +216,9 @@ export function MenuItem({
   disabled,
   destructive,
   className,
+  selected,
+  itemProps,
+  keepOpen,
 }: {
   children: ReactNode;
   /** Type-ahead text; defaults to `children` when it's a string. */
@@ -200,6 +232,12 @@ export function MenuItem({
   disabled?: boolean;
   destructive?: boolean;
   className?: string;
+  /** One of a set, such as the open section: the picked row keeps its icon and gets a check at the end. */
+  selected?: boolean;
+  /** Handlers a caller needs on the row itself, such as opening in a new window tab. */
+  itemProps?: ButtonHTMLAttributes<HTMLButtonElement>;
+  /** Leaves the menu open after a click. */
+  keepOpen?: boolean;
 }) {
   const menu = useMenuContext("<Menu.Item>");
   const item = useListItem({ label: disabled ? null : label ?? (typeof children === "string" ? children : undefined) });
@@ -207,23 +245,32 @@ export function MenuItem({
   return (
     <button
       type="button"
-      role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
-      aria-checked={checked}
+      role={selected !== undefined ? "menuitemradio" : checked === undefined ? "menuitem" : "menuitemcheckbox"}
+      aria-checked={selected ?? checked}
       ref={item.ref}
       disabled={disabled}
       tabIndex={active ? 0 : -1}
       className={itemClass(active, destructive, className)}
       {...menu.getItemProps({
-        onClick: () => {
+        ...itemProps,
+        onClick: (e: MouseEvent<HTMLButtonElement>) => {
           if (disabled) return;
+          itemProps?.onClick?.(e);
           onSelect?.();
-          menu.close();
+          if (!keepOpen) menu.close();
         },
       })}
     >
-      {checked ? <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className={destructive ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>{icon}</span>}
+      {checked ? (
+        <Check className="size-icon shrink-0 text-muted-foreground" aria-hidden />
+      ) : (
+        (icon || checked === false) && (
+          <span className={`${ICON_CLASS} ${destructive ? "text-destructive" : "text-muted-foreground"}`}>{icon}</span>
+        )
+      )}
       {shortcut ? <span className="min-w-0 flex-1">{children}</span> : children}
       {shortcut && <span className="ml-4 shrink-0 text-xs text-muted-foreground touch:hidden">{shortcut}</span>}
+      {selected && <Check className="ml-auto size-icon shrink-0 text-os-accent-ink" aria-hidden />}
     </button>
   );
 }
@@ -265,7 +312,7 @@ export function MenuLinkItem({
         },
       })}
     >
-      {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+      {icon && <span className={`${ICON_CLASS} text-muted-foreground`}>{icon}</span>}
       {children}
     </Link>
   );
@@ -295,6 +342,7 @@ export function MenuSub({
   const [open, setOpen] = useState(false);
   const listRef = useRef<Array<HTMLElement | null>>([]);
   const labelsRef = useRef<Array<string | null>>([]);
+  const hovered = useRef(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const { refs, floatingStyles } = useFloating({
@@ -319,27 +367,47 @@ export function MenuSub({
     [menu.close],
   );
   const setTrigger = useMergeRefs([item.ref, refs.setReference, triggerRef]);
-  const focusRow = (dir: 1 | -1 | "first") => {
-    const rows = [...(panelRef.current?.querySelectorAll<HTMLElement>("[role^='menuitem']:not(:disabled)") ?? [])];
-    if (rows.length === 0) return;
-    const at = rows.indexOf(document.activeElement as HTMLElement);
-    const next = dir === "first" ? 0 : (at + dir + rows.length) % rows.length;
-    rows[next].focus();
+  const panelId = useId();
+  const rows = () => [...(panelRef.current?.querySelectorAll<HTMLElement>("[role^='menuitem']:not(:disabled)") ?? [])];
+  const focusRow = (dir: 1 | -1 | "first" | "last") => {
+    const all = rows();
+    if (all.length === 0) return;
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const next = dir === "first" ? 0 : dir === "last" ? all.length - 1 : (at + dir + all.length) % all.length;
+    all[next].focus();
+  };
+  const focusMatch = (letter: string) => {
+    const all = rows();
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    [...all.slice(at + 1), ...all.slice(0, at + 1)]
+      .find((row) => row.textContent?.trim().toLowerCase().startsWith(letter.toLowerCase()))
+      ?.focus();
   };
   return (
-    <div onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}>
+    <div 
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "mouse") return;
+        hovered.current = false;
+        setOpen(false);
+      }}
+    >
       <button
         type="button"
         role="menuitem"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
         ref={setTrigger}
         disabled={disabled}
         tabIndex={active ? 0 : -1}
         className={itemClass(active || open, false)}
         {...menu.getItemProps({
-          onClick: () => setOpen((o) => !o),
-          onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && !disabled && setOpen(true),
+          onClick: () => setOpen((o) => hovered.current || !o),
+          onPointerEnter: (e: React.PointerEvent) => {
+            if (e.pointerType !== "mouse" || disabled) return;
+            hovered.current = true;
+            setOpen(true);
+          },
           onKeyDown: (e: React.KeyboardEvent) => {
             if (e.key === "ArrowRight" || e.key === "Enter" || e.key === " ") {
               e.preventDefault();
@@ -350,9 +418,9 @@ export function MenuSub({
           },
         })}
       >
-        {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+        {icon && <span className={`${ICON_CLASS} text-muted-foreground`}>{icon}</span>}
         <span className="min-w-0 flex-1">{label}</span>
-        <ChevronRight className="ml-4 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <ChevronRight className="ml-4 size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
       </button>
       {open && (
         <FloatingPortal>
@@ -362,6 +430,7 @@ export function MenuSub({
               panelRef.current = node;
             }}
             data-menu-sub
+            id={panelId}
             role="menu"
             aria-label={label}
             style={floatingStyles}
@@ -372,6 +441,13 @@ export function MenuSub({
                 e.preventDefault();
                 e.stopPropagation();
                 focusRow(e.key === "ArrowDown" ? 1 : -1);
+              } else if (e.key === "Home" || e.key === "End") {
+                e.preventDefault();
+                e.stopPropagation();
+                focusRow(e.key === "Home" ? "first" : "last");
+              } else if (isTyping(e) && e.key !== " ") {
+                e.stopPropagation();
+                focusMatch(e.key);
               } else if (e.key === "ArrowLeft") {
                 e.preventDefault();
                 e.stopPropagation();

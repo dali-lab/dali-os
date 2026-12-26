@@ -294,10 +294,10 @@ describe("DesktopTabStrip", () => {
     const active = strip().querySelector("button[aria-current='page']") as HTMLElement;
     // The page bar's ground, square along the bottom edge: the tab runs into
     // the bar below with no seam.
-    expect(active.className).toContain("bg-os-bg");
+    expect(active.className).toContain("bg-background");
     expect(active.className).toContain("rounded-t-lg");
     expect(active.className).not.toContain("rounded-md");
-    expect(active.className).not.toContain("border-os-container");
+    expect(active.className).not.toContain("border-border");
     expect(active.querySelector("[aria-label^='Close']")?.className).toContain("opacity-100");
   });
 
@@ -359,8 +359,8 @@ describe("DesktopTabStrip", () => {
     await mountStrip({ enabled: false, initial: withEmoji });
     const [first, second] = tabButtons();
     expect(first.textContent).toContain("🌲");
-    expect(first.querySelector("svg.h-4")).toBeNull();
-    expect(second.querySelector("svg.h-4")).not.toBeNull();
+    expect(first.querySelector("svg.size-icon")).toBeNull();
+    expect(second.querySelector("svg.size-icon")).not.toBeNull();
   });
 
   describe("the tab of a note being recorded", () => {

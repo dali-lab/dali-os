@@ -1,3 +1,5 @@
+import { filterCountText } from "~/components/FilterBar";
+import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
 import { useMemo, useState } from "react";
 import { redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
@@ -9,16 +11,19 @@ import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { isCore, currentTerm } from "~/lib/roles";
 import { PageRowControls } from "~/components/os-page";
+import { BoardDisplayButton } from "../components/BoardDisplayButton";
 import { PartnerBoard } from "../components/PartnerBoard";
 import { PartnerApplicationModal } from "../components/PartnerApplicationModal";
 import {
   ACTIVITY_OPTIONS,
   columnFiltersFromParams,
-  filterPartnerCards,
+  countPartnerCards,
   boardPrefsFromParams,
   partnerCardCells,
   partnerFiltersFromColumns,
   SOURCE_OPTIONS,
+  writeBoardPrefsParams,
+  type PartnerBoardPrefs,
   type PartnerCardModel,
 } from "../lib/partner-board";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
@@ -27,10 +32,10 @@ import {
   useColumnFilters,
   type FilterColumn,
 } from "~/projects/components/ColumnFilters";
-import { Activity, CalendarRange, Inbox, ListFilter, Plus, Shapes } from "lucide-react";
+import { Activity, CalendarRange, Inbox, Plus, Shapes } from "lucide-react";
 
 // fitViewport: the board's columns scroll internally, so the page must never grow the document.
-export const handle = { hideBreadcrumbs: true, areaSubnav: true, fitViewport: true };
+export const handle = { ...partnerTabHandle("/core/partners"), areaSubnav: true, fitViewport: true };
 
 export const meta: Route.MetaFunction = () => [
   { title: "Partners · DALI OS" },
@@ -191,35 +196,51 @@ export default function PartnersApplications() {
     [cards, staleDays],
   );
   const filters = partnerFiltersFromColumns(columnFilters.active, prefs);
-  const shownCount = useMemo(
-    () => filterPartnerCards(cards, filters, query, { staleDays, currentTermStartIso }).length,
+  const counts = useMemo(
+    () => countPartnerCards(cards, filters, query, { staleDays, currentTermStartIso }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cards, columnFilters.active, prefs, query, staleDays, currentTermStartIso],
   );
+
+  const setPrefs = (patch: Partial<PartnerBoardPrefs>) =>
+    setSearchParams((prev) => writeBoardPrefsParams(prev, { ...boardPrefsFromParams(prev), ...patch }), {
+      replace: true,
+      preventScrollReset: true,
+    });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageRowControls
         controls={[
-          { kind: "search", key: "search", label: "Search applications", value: query, onChange: setQuery },
-          {
-            kind: "custom",
-            key: "filters",
-            label: "Filters",
-            icon: ListFilter,
-            render: () => (
-              <ColumnFilters
-                columns={columns}
-                rows={filterRows}
-                filters={columnFilters.filters}
-                onChange={columnFilters.setFilters}
-                shownCount={shownCount}
-                noun={["application", "applications"]}
-              />
-            ),
-          },
           { key: "new", label: "New application", icon: Plus, primary: true, onClick: () => setCreating(true) },
         ]}
+      />
+
+      <ColumnFilters
+        search={{ value: query, onChange: setQuery, placeholder: "Search applications" }}
+        columns={columns}
+        rows={filterRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={counts.shown}
+        count={
+          <>
+            {filterCountText(counts.shown, counts.shown, ["application", "applications"])}
+            {counts.hidden > 0 && (
+              <>
+                {", "}
+                <button
+                  type="button"
+                  onClick={() => setPrefs({ showPaused: true, showRejectedPastTerms: true })}
+                  className="font-semibold text-os-accent-ink underline"
+                >
+                  {counts.hidden} hidden
+                </button>
+              </>
+            )}
+          </>
+        }
+        end={<BoardDisplayButton prefs={prefs} counts={counts} onChange={setPrefs} />}
       />
 
       <PartnerBoard
@@ -229,6 +250,10 @@ export default function PartnersApplications() {
           currentTermStartIso={currentTermStartIso}
           query={query}
           filters={filters}
+          onClearFilters={() => {
+            columnFilters.setFilters([]);
+            setQuery("");
+          }}
           sort={prefs.sort}
           onOpen={(id) => setParam("application", id)}
       />

@@ -24,7 +24,7 @@ export function WrapUpBanner({
   return (
     <div
       data-testid="wrap-up"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-os-item border border-border bg-os-card px-3 py-2.5 text-sm"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-os-item border border-border bg-card px-3 py-2.5 text-sm"
     >
       <div className="min-w-0">
         <div className="font-medium text-foreground">Sprint {wrapUp.previous.number} wrapped up</div>
@@ -42,7 +42,7 @@ export function WrapUpBanner({
           align="right"
           ariaLabel="Moved tasks"
           trigger={
-            <Button variant="secondary" size="sm">
+            <Button variant="secondary">
               Review moved tasks
             </Button>
           }
@@ -53,10 +53,10 @@ export function WrapUpBanner({
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{t.title}</span>
                 {editable && (
                   <>
-                    <Button variant="ghost" size="xs" onClick={() => onSplit(t)}>
+                    <Button variant="ghost" size="sm" onClick={() => onSplit(t)}>
                       Split
                     </Button>
-                    <Button variant="ghost" size="xs" onClick={() => onToBacklog(t)}>
+                    <Button variant="ghost" size="sm" onClick={() => onToBacklog(t)}>
                       To backlog
                     </Button>
                   </>

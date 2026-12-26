@@ -22,14 +22,14 @@ export function InstructorChrome({
       {impersonating && <ImpersonationBanner allowsWrites={impersonationAllowsWrites} userName={userName ?? "this user"} />}
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <span className="font-heading text-lg font-bold text-foreground">
+          <span className="text-lg font-bold text-foreground">
             DALI Teaching
           </span>
           <Link
             to="/portal"
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="size-icon" />
             Portal
           </Link>
         </div>

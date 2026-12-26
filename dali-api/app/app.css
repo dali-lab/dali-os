@@ -20,7 +20,23 @@
 @custom-variant touch (@media (hover: none));
 
 @theme {
-  --default-transition-duration: 75ms;
+  /* `max-w-reading`: settings, forms and anything read as text. */
+  --container-reading: 720px;
+  /* One curve, three speeds. A plain transition-* class is the press speed. */
+  --ease-os: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-press: 100ms;
+  --dur-open: 180ms;
+  --dur-slide: 220ms;
+  --default-transition-duration: 100ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-duration-open: 180ms;
+  --transition-duration-slide: 220ms;
+
+  /* Icons: in a line of text; in tabs, buttons, menus and rows; in the sidebar and page bar; in empty states and tiles. */
+  --spacing-icon-sm: 14px;
+  --spacing-icon: 16px;
+  --spacing-icon-lg: 18px;
+  --spacing-icon-xl: 24px;
 
   /* ── DALI brand colors (exact hex, per official style guide §3.1) ── */
   --color-accent-coral:       #FF8B81;  /* "Sunrise" — primary CTA */
@@ -31,14 +47,10 @@
   --color-accent-yellow-light:#FFE7A5;  /* soft yellow */
   --color-dark-blue:          #1E5779;  /* navy — headlines, dark logo */
   --color-navy:               #1E5779;  /* alias */
-  --color-navy-deep:          #082330;  /* shadow ink / deep navy */
-  --color-nav-primary:        #1E5779;
-  --color-dali-teal:          #00ADAB;  /* alias for back-compat */
-  --color-dali-teal-dark:     #00807F;
-  --color-dali-green:         #A2D483;  /* extended illustration green */
+  --color-navy-deep:          #082330;  /* shadow ink / deep navy */  /* alias for back-compat */
+  --color-dali-teal-dark:     #00807F;  /* extended illustration green */
   --color-accent-pink:        #E68FBE;  /* extended illustration */
   --color-accent-green:       #A2D483;  /* extended illustration */
-  --color-text-secondary:     hsl(0 0% 40%);
 
   /* ── Brand neutrals (guide §3.2) ── */
   --color-brand-white:    #FFFFFF;
@@ -46,22 +58,19 @@
   --color-brand-gray:     #C6CACC;
   --color-brand-charcoal: #404040;
 
-  /* ── Elevation shadows (guide §3.2, paired with neutrals above) ── */
-  --shadow-1: 0 2px 4px  rgba(8, 35, 48, 0.25);     /* on #FFFFFF */
+  /* ── Elevation shadows (guide §3.2, paired with neutrals above) ── */     /* on #FFFFFF */
   --shadow-2: 0 4px 6px  rgba(8, 35, 48, 0.20);     /* on #F1F3F4 */
-  --shadow-3: 0 4px 8px  rgba(198, 202, 204, 0.80); /* on #C6CACC */
-  --shadow-4: 0 4px 10px rgba(94, 99, 102, 0.50);   /* on #404040 */
+  --shadow-3: 0 4px 8px  rgba(198, 202, 204, 0.80); /* on #C6CACC */   /* on #404040 */
 
   /* Sidebar motion. The rail marks the active sub-tab and fades in on a
      section change; the area menu fades down as it opens. Both fire once per
      interaction rather than running as ambient motion. */
-  --animate-nav-rail: nav-rail 160ms ease-out;
-  --animate-area-menu: area-menu 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-area-menu: area-menu var(--dur-open) var(--ease-os);
 
   /* Scalable rail: rows stagger in on a section change (delay set inline per
      row) and labels fade in as the rail expands. */
-  --animate-rail-stagger: rail-stagger 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  --animate-rail-label: rail-label 160ms ease-out both;
+  --animate-rail-stagger: rail-stagger var(--dur-open) var(--ease-os) both;
+  --animate-rail-label: rail-label var(--dur-open) var(--ease-os) both;
 
   /* Auth pages: the form column rises in on load, each step slides in from
      the right as the flow advances, fields shake on a rejected submit, and
@@ -87,35 +96,26 @@
   /* The education catalog's detail pane slides in from the right edge as a
      card is selected, so the pane reads as opening beside the grid rather
      than the grid being replaced. */
-  --animate-detail-panel: detail-panel 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
-  --animate-side-panel-in: side-panel-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
-  --animate-detail-panel-left: detail-panel-left 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-detail-panel: detail-panel var(--dur-slide) var(--ease-os);
+  --animate-side-panel-in: side-panel-in var(--dur-slide) var(--ease-os);
+  --animate-detail-panel-left: detail-panel-left var(--dur-slide) var(--ease-os);
 
   /* Gallery: the "N new posts" pill drops in under the tab strip, and the
      posts it brings fade in rather than shoving the feed. */
-  --animate-gallery-pill: gallery-pill 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
-  --animate-gallery-tile: gallery-tile 300ms ease-out both;
+  --animate-gallery-pill: gallery-pill var(--dur-slide) var(--ease-os);
+  --animate-gallery-tile: gallery-tile var(--dur-slide) var(--ease-os) both;
 
   /* Toast time bar: the duration is set per toast inline; only the curve lives here. */
   --animate-toast-timer: toast-timer linear forwards;
 
   /* The bulk-selection bar pops up from the bottom edge when rows get selected. */
-  --animate-bar-pop: bar-pop 220ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  --animate-bar-pop: bar-pop var(--dur-slide) var(--ease-os) backwards;
   /* Floating menus and popovers fade in. Opacity only: their position lives in
      an inline transform from the floating-ui middleware, which a transform
      keyframe would override mid-flight. */
-  --animate-panel-in: panel-in 170ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-panel-in: panel-in var(--dur-open) var(--ease-os) both;
   /* Small content swaps (a sprint caption, a panel body) rise in place. */
-  --animate-fade-rise: fade-rise 200ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
-
-  /* ── Brand gradients (guide §3.3) ── */
-  --grad-teal:        linear-gradient(180deg, #00ADAB 0%, #80D5CD 100%);
-  --grad-yellow:      linear-gradient(180deg, #FFD461 0%, #FFE7A5 100%);
-  --grad-coral:       linear-gradient(180deg, #FF8B81 0%, #FFA991 100%);
-  --grad-teal-fade:   linear-gradient(180deg, #80D5CD 0%, #FFFFFF 100%);
-  --grad-coral-fade:  linear-gradient(180deg, #FFA991 0%, #FFFFFF 100%);
-  --grad-sunset:      linear-gradient(180deg, #FFA991 0%, #80D5CD 100%);
-  --grad-navy:        linear-gradient(180deg, #1E5779 0%, #082330 100%);
+  --animate-fade-rise: fade-rise var(--dur-open) var(--ease-os) backwards;
 
   /* ── Light-mode surface conventions ──────────────────────────────────
    * Standardize on these instead of raw palette classes so light mode
@@ -136,22 +136,16 @@
    * so un-migrated routes don't visually diverge while they're phased
    * over to `bg-page` in follow-up PRs. */
   --color-page: hsl(200 60% 98%);
-  --color-brand-tint: hsl(202 58% 94%);
-  --color-sidebar-bg: hsl(203 38% 23%);
   --color-section-bg: var(--color-page);
-  --color-section-bg-alt: var(--color-brand-tint);
 
   /* shadcn semantic tokens */
   --color-background: hsl(0 0% 100%);
   --color-foreground: hsl(0 0% 9%);
   --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(0 0% 9%);
   --color-popover: hsl(0 0% 100%);
   --color-popover-foreground: hsl(0 0% 9%);
   --color-primary: hsl(0 0% 9%);
-  --color-primary-foreground: hsl(0 0% 98%);
   --color-secondary: hsl(0 0% 96%);
-  --color-secondary-foreground: hsl(0 0% 9%);
   --color-muted: hsl(0 0% 96%);
   --color-muted-foreground: hsl(0 0% 45%);
   --color-accent: hsl(0 0% 96%);
@@ -164,13 +158,6 @@
 
   /* Sidebar */
   --color-sidebar: hsl(0 0% 98%);
-  --color-sidebar-foreground: hsl(240 5.3% 26.1%);
-  --color-sidebar-primary: hsl(240 5.9% 10%);
-  --color-sidebar-primary-foreground: hsl(0 0% 98%);
-  --color-sidebar-accent: hsl(240 4.8% 95.9%);
-  --color-sidebar-accent-foreground: hsl(240 5.9% 10%);
-  --color-sidebar-border: hsl(220 13% 91%);
-  --color-sidebar-ring: hsl(217.2 91.2% 59.8%);
 
   /* ── dali.os design (behind the `os-redesign` flag) ──────────────────
    * A self-contained dark palette, not a re-skin of the tokens above: the
@@ -178,52 +165,48 @@
    * literal hex and never remapped under html.dark. Everything it styles is
    * namespaced `os-` (bg-os-card, rounded-os-card, font-os) so it can't
    * collide with the brand tokens or the html.dark !important layer. */
-  /* The surface ramp is neutral grey, not blue-grey: at these lightnesses a
-   * hue-240 tint doesn't read as "cool", it reads as a colour cast on what
-   * should be a neutral ground — most visibly on the cards, which are the
-   * lightest and most saturated step. Each value below holds its predecessor's
-   * lightness to within half a point, so every contrast relationship the design
-   * was drawn against (card against page, border against card) is unchanged.
-   * The accent stays blue; it's the one place the palette means to be. */
-  --color-os-bg:           #282830;  /* page */
-  --color-os-nav:          #24242a;  /* sidebar + top bar */
-  --color-os-card:         #2b2b36;  /* cards, wells, menus */
-  --color-os-card-hover:   #323240;
-  --color-os-band:         #2f4d7d;  /* project band header: navy lifted so it reads against os-bg */
+  --color-os-bg:           #1c1f26;  /* page */
+  --color-os-nav:          #171920;  /* sidebar + top bar */
+  --color-os-card:         #272b34;  /* cards */
+  --color-os-card-hover:   #2e323b;
+  --color-os-raised:       #313540;  /* menus, dialogs, panels, items inside a card */
+  --color-os-field:        #1c1f26;  /* text fields, selects, date and time fields */
+  --color-os-field-edge:   #808694;
+  --color-os-band:         #253c66;  /* project band header: navy lifted just enough to read against os-bg */
   --color-os-on-band:      #ffffff;  /* band title and chip text */
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
   --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
-  --color-os-well:         #222229;  /* inputs, nested rows */
-  --color-os-container:    #3f3f48;  /* borders, chips, active fill */
-  --color-os-container-hi: #54545f;  /* hover border */
+  --color-os-well:         #12141a;  /* the switch box, insets */
+  --color-os-container:    #3b404c;  /* borders, chips, active fill */
+  --color-os-container-hi: #4f5563;  /* hover border */
   /* The page accent follows the mode: the shell sets --mode-accent (the active
      area's tint) and --mode-accent-ink (its on-white restatement) from
      AREA_TONES; outside any mode these fall back to the shell's own cyan. */
   --color-os-accent:       var(--mode-accent, #a8d3de);
-  --color-os-accent-hover: var(--mode-accent-hover, #bfe1e9);
+  --color-os-accent-hover: #bfe1e9;
   --color-os-accent-ink:   #8fb6f2;
   --color-os-on-accent:    color-mix(in srgb, #2f5fb5 55%, black);
-  --color-os-focus:        #8fb6f2;
-  --color-os-grey:         #bababa;  /* secondary text */
-  --color-os-muted:        #6a6a73;  /* tertiary text / placeholders */
+  --color-os-focus:        #8fb6f2;  /* the same blue in every section */
+  --color-os-btn:          rgba(255, 255, 255, 0.09);
+  --color-os-btn-hover:    rgba(255, 255, 255, 0.15);
+  --color-os-danger:       #ff8f8f;  /* the label of a button that removes or rejects */
+  --color-os-danger-fill:  #b02e27;  /* the confirm button in a destructive dialog */
+  --color-os-grey:         #b7bac2;  /* secondary text */
+  --color-os-muted:        #9ca1ae;  /* tertiary text / placeholders */
   --color-os-green:        #9fe0a8;  /* "Active" status */
   --color-os-amber:        #f2b84b;
   --color-os-red:          #ff6b6b;  /* status red — same read as --os-danger-ink */
 
   /* Inks & shadow that flip in light mode — see the `.light .os-shell` block.
      Defaults are the design's dark values, so dark mode is unchanged. */
-  --color-os-fg:           #ffffff;  /* primary ink */
+  --color-os-fg:           #ebecf1;  /* primary ink */
   --color-os-shadow:       rgba(0, 0, 0, 0.5);
-  --color-os-add-bg:       #1e1e1f;  /* the add-pill fill */
-  --color-os-add-bg-hover: #2b2b2c;
   /* The timeline's sprint band. One colour, not two alternating: the pair it
      used to alternate between were the epic plate and the story plate, so a
      sprint read as an epic on odd weeks and as a story on even ones. It is a
      lane *behind* the bars, so it stays neutral and lets the levels carry the
      hue. */
-  --color-os-sprint-band:  #35353f;
-  --color-os-sprint-ink:   #bababa;
 
   /* The pointer wash. A dark surface signals hover by *adding* light and a
      light one by taking it away, so the overlay is an ink that flips with the
@@ -236,6 +219,21 @@
   /* The scrim behind a dialog or the mobile nav. */
   --color-os-overlay:      rgba(10, 13, 10, 0.6);
 
+  /* The open tab: the section color mixed over whatever it sits on, so it works
+     on the page, a card and a dialog. Only ui/Tabs.tsx draws it. */
+  --color-os-tab:          color-mix(in srgb, var(--mode-accent, #8fb6f2) 24%, transparent);
+  --color-os-tab-hover:    color-mix(in srgb, var(--color-os-fg) 8%, transparent);
+  --color-os-switch-thumb: #3c414d;
+
+  /* A status is a grey tag with one of these dots (lib/status-meaning.ts). */
+  --color-os-tag:          rgba(255, 255, 255, 0.09);
+  --color-os-dot-unset:    #9a9aa8;
+  --color-os-dot-queued:   #a48bf0;
+  --color-os-dot-active:   #2fc7c4;
+  --color-os-dot-waiting:  #f2b84b;
+  --color-os-dot-done:     #6ccb95;
+  --color-os-dot-stopped:  #ff6b6b;
+
   --radius-os-card: 12px;
   --radius-os-item: 8px;
 
@@ -243,9 +241,14 @@
   --spacing-os-pagebar: 44px;
   --spacing-os-pagebar-btn: 32px;
   --spacing-os-touch: 44px;
+  /* Controls: a button or toolbar field, one inside a row or card, and a form field. Fixed, since h-8 is 30px on a 15px root. */
+  --spacing-control: 32px;
+  --spacing-control-sm: 28px;
+  --spacing-control-field: 34px;
 
   --font-os: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-os-logo: "Plus Jakarta Sans", "Mulish", ui-sans-serif, system-ui, sans-serif;
+  --font-os-display: var(--font-os-logo);
 
   --radius: 8px;
   --font-sans: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -258,16 +261,6 @@
   /* The week 5 build scene's arcade chrome. Without the pixel face the Press Start button
      silently falls back to a text font and loses the whole look. */
   --font-arcade: "Press Start 2P", ui-monospace, "Courier New", monospace;
-
-  /* Guest booking pages. Light values here; dark ones under html.dark .guest-page. */
-  --color-guest-bg:         #ffffff;
-  --color-guest-ink:        #1E5779;
-  --color-guest-link:       #1E5779;
-  --color-guest-pick:       #1E5779;
-  --color-guest-on-pick:    #ffffff;
-  --color-guest-open:       rgb(128 213 205 / 40%);
-  --color-guest-open-hover: rgb(128 213 205 / 60%);
-  --color-guest-open-ink:   #00807F;
 }
 
 /* Dark mode overrides — toggled via html.dark (see lib/theme.ts + settings Appearance). */
@@ -283,13 +276,10 @@ html.dark,
     --color-background: hsl(215 35% 10%);
     --color-foreground: hsl(210 20% 95%);
     --color-card: hsl(215 32% 15%);
-    --color-card-foreground: hsl(210 20% 95%);
     --color-popover: hsl(215 32% 13%);
     --color-popover-foreground: hsl(210 20% 95%);
     --color-primary: hsl(210 20% 95%);
-    --color-primary-foreground: hsl(215 35% 10%);
     --color-secondary: hsl(215 28% 20%);
-    --color-secondary-foreground: hsl(210 20% 90%);
     --color-muted: hsl(215 25% 18%);
     --color-muted-foreground: hsl(210 15% 65%);
     --color-accent: hsl(215 28% 20%);
@@ -306,29 +296,16 @@ html.dark,
     --color-accent-teal-light:   #80D5CD;
     --color-accent-yellow:       #FFD461;
     --color-accent-yellow-light: #FFE7A5;
-    --color-dali-teal:           #00ADAB;
     --color-dali-teal-dark:      #00807F;
     /* Navy effectively inverts to white text in dark mode (guide §3.5) */
     --color-dark-blue: hsl(210 20% 88%);
     --color-navy:      hsl(210 20% 88%);
-    --color-nav-primary: hsl(210 20% 95%);
     /* page wash = background in dark — no mid-blue tint; brand-tint
        panels become an elevated dark surface (matches the old
        hand-rolled .bg-[#E8F4FA] dark remap that this replaces) */
     --color-page: hsl(215 35% 10%);
-    --color-brand-tint: hsl(215 32% 15%);
-    --color-sidebar-bg: hsl(215 35% 10%);
     --color-section-bg: var(--color-page);
-    --color-section-bg-alt: var(--color-brand-tint);
-    --color-text-secondary: hsl(210 15% 62%);
     --color-sidebar: hsl(215 35% 8%);
-    --color-sidebar-foreground: hsl(210 15% 85%);
-    --color-sidebar-primary: #00ADAB;
-    --color-sidebar-primary-foreground: hsl(215 35% 8%);
-    --color-sidebar-accent: hsl(215 28% 16%);
-    --color-sidebar-accent-foreground: hsl(210 15% 85%);
-    --color-sidebar-border: hsl(215 25% 20%);
-    --color-sidebar-ring: #00ADAB;
 
   /* gray scale → dark equivalents */
   .bg-white { background-color: hsl(215 32% 15%) !important; }
@@ -346,11 +323,15 @@ html.dark,
   .border-dark-blue { border-color: #1E5779 !important; }
 }
 
-*:not(.os-input) {
-  border-color: var(--color-border);
-}
-
 @layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border);
+  }
+
   input, textarea, select {
     background-color: var(--color-card);
     color: var(--color-foreground);
@@ -479,23 +460,11 @@ select:not(:disabled) {
   font-weight: 400;
 }
 
-.text-balance {
-  text-wrap: balance;
-}
-
 /* Sidebar: the active sub-tab's rail fades in on a section change. */
 /* Opacity only — no transform, no geometry. A scaled rail gets its own
    compositing layer for the duration and lands back on a fractional row centre
    a hair below where it started, which reads as the marker twitching down once
    the page settles. */
-@keyframes nav-rail {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
 
 @keyframes auth-tile-drop {
   from {
@@ -658,7 +627,7 @@ select:not(:disabled) {
   }
 }
 
-/* Motion vocabulary for the meeting-note surfaces (STYLE_GUIDE.md section 8):
+/* Motion vocabulary for the meeting-note surfaces (STYLE_GUIDE.md section 9):
  * content that changes in place rises in, side panels slide in from their
  * edge, and a confirmed toggle pops once. All stop under reduced motion. */
 @keyframes os-enter-rise {
@@ -703,16 +672,16 @@ select:not(:disabled) {
   }
 }
 .os-enter-rise {
-  animation: os-enter-rise 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: os-enter-rise var(--dur-open) var(--ease-os) both;
 }
 .os-enter-slide {
-  animation: os-enter-slide 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: os-enter-slide var(--dur-slide) var(--ease-os) both;
 }
 .os-enter-slide-left {
-  animation: os-enter-slide-left 280ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: os-enter-slide-left var(--dur-slide) var(--ease-os) both;
 }
 .os-pop {
-  animation: os-pop 240ms cubic-bezier(0.23, 1, 0.32, 1);
+  animation: os-pop var(--dur-open) var(--ease-os);
 }
 @media (prefers-reduced-motion: reduce) {
   .os-enter-rise,
@@ -725,18 +694,6 @@ select:not(:disabled) {
 
 /* Resources hubs: a clicked card launches its arrow, morphs into the hub's
  * band (view transition), and the hub's parts rise in one after another. */
-@keyframes hub-arrow-launch {
-  0% {
-    transform: none;
-  }
-  35% {
-    transform: translateX(-3px) scale(0.9);
-  }
-  100% {
-    transform: translateX(28px) scale(1.15);
-    opacity: 0;
-  }
-}
 @keyframes hub-card-press {
   0% {
     transform: scale(1);
@@ -748,35 +705,18 @@ select:not(:disabled) {
     transform: scale(1.015);
   }
 }
-@keyframes hub-cover-in {
-  from {
-    opacity: 0;
-    transform: scale(0.92) rotate(-1.5deg);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 .hub-card-launching {
-  animation: hub-card-press 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-.hub-card-launching .hub-card-arrow {
-  animation: hub-arrow-launch 420ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  animation: hub-card-press var(--dur-open) var(--ease-os) both;
 }
 .hub-rise {
-  animation: os-enter-rise 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  animation-delay: var(--hub-delay, 0ms);
-}
-.hub-cover-in {
-  animation: hub-cover-in 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: os-enter-rise var(--dur-open) var(--ease-os) both;
   animation-delay: var(--hub-delay, 0ms);
 }
 ::view-transition-group(hub-band),
 ::view-transition-group(hub-cover),
 ::view-transition-group(hub-title) {
-  animation-duration: 480ms;
-  animation-timing-function: cubic-bezier(0.34, 1.3, 0.64, 1);
+  animation-duration: var(--dur-slide);
+  animation-timing-function: var(--ease-os);
 }
 ::view-transition-old(hub-title),
 ::view-transition-new(hub-title) {
@@ -786,9 +726,7 @@ select:not(:disabled) {
 }
 @media (prefers-reduced-motion: reduce) {
   .hub-card-launching,
-  .hub-card-launching .hub-card-arrow,
-  .hub-rise,
-  .hub-cover-in {
+  .hub-rise {
     animation: none;
   }
   ::view-transition-group(*),
@@ -1168,60 +1106,10 @@ select:not(:disabled) {
 .signing-field--input.signing-field--filled .signing-field__text {
   border-bottom-color: #16a34a; /* green-600 — quiet confirmation once filled */
 }
-
-/* Brand elevation utilities (paired with neutral surfaces, guide §3.2/§6) */
-.shadow-brand-1 { box-shadow: var(--shadow-1); }
 .shadow-brand-2 { box-shadow: var(--shadow-2); }
-.shadow-brand-3 { box-shadow: var(--shadow-3); }
-.shadow-brand-4 { box-shadow: var(--shadow-4); }
 .hover\:shadow-brand-2:hover { box-shadow: var(--shadow-2); }
 .hover\:shadow-brand-3:hover { box-shadow: var(--shadow-3); }
 
-/* Brand gradient backgrounds (guide §3.3) */
-.bg-grad-teal       { background: var(--grad-teal); }
-.bg-grad-yellow     { background: var(--grad-yellow); }
-.bg-grad-coral      { background: var(--grad-coral); }
-.bg-grad-teal-fade  { background: var(--grad-teal-fade); }
-.bg-grad-coral-fade { background: var(--grad-coral-fade); }
-.bg-grad-sunset     { background: var(--grad-sunset); }
-.bg-grad-navy       { background: var(--grad-navy); }
-
-.dali-gradient {
-  background: linear-gradient(135deg, var(--color-accent-teal), var(--color-dark-blue));
-}
-
-@keyframes dali-shake {
-  0%   { transform: translate3d(0,0,0) rotate(0deg); }
-  30%  { transform: translate3d(-1px, 0, 0) rotate(-1.5deg); }
-  60%  { transform: translate3d(1.5px, 0, 0) rotate(1.5deg); }
-  100% { transform: translate3d(0,0,0) rotate(0deg); }
-}
-
-@keyframes fallIn {
-  0%   { opacity: 0; transform: translateY(-100px) scale(0.8); }
-  60%  { transform: translateY(10px) scale(1.05); }
-  80%  { transform: translateY(-5px) scale(0.98); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.fall-in-1 { animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s forwards; opacity: 0; }
-.fall-in-2 { animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s forwards; opacity: 0; }
-.fall-in-3 { animation: fallIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.5s forwards; opacity: 0; }
-
-.shake-on-hover {
-  transform-origin: center;
-  transition: transform 120ms ease;
-  will-change: transform;
-}
-.shake-on-hover:hover { animation: dali-shake 160ms ease-in-out 1; }
-.shake-on-hover:focus-visible { animation: dali-shake 160ms ease-in-out 1; outline: 2px solid rgba(255,255,255,.5); outline-offset: 2px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .shake-on-hover, .shake-on-hover:hover, .shake-on-hover:focus-visible {
-    animation: none !important;
-    transition: none !important;
-  }
-}
 
 /* ── dali.os shell ─────────────────────────────────────────────────────
  * Only the things a utility class can't carry: the font stack for the whole
@@ -1266,16 +1154,12 @@ select:not(:disabled) {
   --os-code-bracket-3:   #4fa6ff;
 
   --os-epic-fill:        rgba(124, 92, 214, 0.8);
-  --os-epic-fill-hover:  rgba(146, 118, 226, 0.95);
   --os-epic-edge:        rgba(124, 92, 214, 0.8);
   --os-epic-ink:         #ece3ff;
   --os-story-fill:       rgba(0, 173, 171, 0.8);
-  --os-story-fill-hover: rgba(0, 200, 197, 0.9);
   --os-story-edge:       rgba(0, 173, 171, 0.6);
   --os-story-ink:        #e0fffb;
   --os-task-fill:        rgba(224, 147, 11, 0.8);
-  --os-task-fill-hover:  rgba(240, 169, 45, 0.95);
-  --os-task-edge:        rgba(224, 147, 11, 0.8);
   --os-task-ink:         #2a1c02;
   /* The same three hues as ink on a *card* rather than on their own plate —
      the bar popover names its record in the level's colour, and `--os-*-ink`
@@ -1285,7 +1169,6 @@ select:not(:disabled) {
      carries on the card's ground: light in the dark shell, deep on paper. */
   --os-epic-title:       #c4b0ff;
   --os-story-title:      #6fded9;
-  --os-task-title:       #f2b94e;
 
   /* Partner applications are a fourth badge in the same family, but not a
      fourth record level (no timeline bar, no title-on-card use) — so this
@@ -1295,7 +1178,6 @@ select:not(:disabled) {
      brand's own "soft coral" (`--color-accent-coral-light`) at the same
      alpha bump. */
   --os-partner-fill:       rgba(255, 139, 129, 0.8);
-  --os-partner-fill-hover: rgba(255, 169, 145, 0.95);
   --os-partner-ink:        #2a0c08;
 
   /* A sprint is not a fourth record level, but its chip sits in the same
@@ -1304,8 +1186,6 @@ select:not(:disabled) {
      paper that is the darkened cyan, so a row of sprint chips came out as
      dark slabs beside a mid-tone violet badge. The accent's hue at the
      plates' tone instead. */
-  --os-sprint-fill:      rgba(108, 182, 202, 0.85);
-  --os-sprint-ink:       #04222a;
 
   /* The "added by name, still needs its details" mark. Its own pair rather
      than `--color-os-amber`, which is a text/status colour and goes to
@@ -1313,8 +1193,6 @@ select:not(:disabled) {
      yellow in both modes: the mark means the same thing on either ground,
      and it is the one place on the timeline that wants to be louder than
      what surrounds it. */
-  --os-incomplete-fill:  #ffcf33;
-  --os-incomplete-ink:   #33240a;
 
   /* The domain chips (DomainChips: the project hero, its team cards, a
      member's profile header). Fourteen hues so a role reads identically
@@ -1354,7 +1232,6 @@ select:not(:disabled) {
   --text-base: 16px;
   --text-lg: 18px;
   --text-xl: 20px;
-  --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
@@ -1388,19 +1265,14 @@ html.os-shell {
    * ("primary")` is used. The os accent dresses the new chrome instead. */
   --color-page: var(--color-os-bg);
   --color-section-bg: var(--color-os-bg);
-  --color-section-bg-alt: var(--color-os-card);
   --color-background: var(--color-os-bg);
   --color-foreground: var(--color-os-fg);
   --color-card: var(--color-os-card);
-  --color-card-foreground: var(--color-os-fg);
-  --color-popover: var(--color-os-card);
+  --color-popover: var(--color-os-raised);
   --color-popover-foreground: var(--color-os-fg);
-  --color-brand-tint: var(--color-os-card);
-  --color-sidebar-bg: var(--color-os-nav);
   --color-muted: var(--color-os-container);
   --color-muted-foreground: var(--color-os-grey);
   --color-secondary: var(--color-os-container);
-  --color-secondary-foreground: var(--color-os-fg);
   --color-accent: var(--color-os-container);
   --color-accent-foreground: var(--color-os-fg);
   --color-border: var(--color-os-container);
@@ -1409,11 +1281,20 @@ html.os-shell {
   --color-destructive: var(--color-os-red);
   --color-destructive-foreground: var(--color-os-bg);
   --color-primary: var(--color-os-fg);
-  --color-primary-foreground: var(--color-os-bg);
-  --color-text-secondary: var(--color-os-grey);
 
+  /* One face, and one scale in fixed px: 12 small, 13 body and controls,
+     15 section title, 18 dialog title, 24 page title, 32 display. */
   --font-sans: var(--font-os);
-  --font-heading: var(--font-os-logo);
+  --font-heading: var(--font-os);
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-2xl: 24px;
+  --text-3xl: 32px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
   --radius: var(--radius-os-item);
 
@@ -1430,9 +1311,9 @@ html.os-shell {
      tints its column read as a different design language from the epic bars
      above it. Ink follows the plate it is printed on, exactly as the level
      plates do: light on the deeper hues, dark on the bright ones. */
-  --os-status-backlog-fill:    #3f3f48;
+  --os-status-backlog-fill:    #3b404c;
   --os-status-backlog-ink:     #e8e8ee;
-  --os-status-backlog-edge:    #54545f;
+  --os-status-backlog-edge:    #4f5563;
   --os-status-todo-fill:       rgba(124, 92, 214, 0.8);
   --os-status-todo-ink:        #ece3ff;
   --os-status-todo-edge:       #7c5ce0;
@@ -1445,9 +1326,9 @@ html.os-shell {
   --os-status-done-fill:       rgba(92, 203, 153, 0.8);
   --os-status-done-ink:        #05331e;
   --os-status-done-edge:       #9fe0a8;
-  --os-status-cancelled-fill:  rgba(63, 63, 72, 0.5);
-  --os-status-cancelled-ink:   #bababa;
-  --os-status-cancelled-edge:  #3f3f48;
+  --os-status-cancelled-fill:  rgba(59, 64, 76, 0.5);
+  --os-status-cancelled-ink:   #b7bac2;
+  --os-status-cancelled-edge:  #3b404c;
 
   /* The "this field is required" mark. Pure #ff6b6b is a dark-surface red. */
   --os-danger-ink:       #ff6b6b;
@@ -1486,40 +1367,42 @@ html.os-shell {
  * a saturation low enough to read as paper rather than as a tint. The ink is
  * the navy, not charcoal.
  *
- * The page ground is pure white and the planes invert: cards sit a quiet cool
- * step DARKER than the page (white cards on a white page were
- * indistinguishable, and tinting the page read as too opinionated). The
- * recessed nav and the container hairlines draw the rest of the structure. */
+ * The page is tinted and the cards on it are white, each with a hairline
+ * container border and no shadow. Dark keeps the same order: a card is lighter
+ * than the page, and a menu or an item inside a card is a step lighter again. */
 html.light,
 /* The shell's wrapper div re-declares the dark status tokens, so the light
    ones have to land on it too or every kanban column keeps its dark fill. */
 html.light .os-shell,
 .light {
 
-  --color-os-bg:           #ffffff;  /* page — pure white */
-  --color-os-nav:          #eef1f5;  /* sidebar + top bar — the recessed frame */
-  --color-os-card:         #f3f6f9;  /* cards, menus — a cool step darker than the page */
-  --color-os-card-hover:   #eaf3f8;  /* a wash toward the accent, not toward grey */
+  --color-os-bg:           #f1f4f8;  /* page */
+  --color-os-nav:          #e7ecf2;  /* sidebar + top bar — the recessed frame */
+  --color-os-card:         #ffffff;  /* cards */
+  --color-os-card-hover:   #f6f8fb;
+  --color-os-raised:       #ffffff;  /* menus, dialogs, panels, items inside a card */
+  --color-os-field:        #ffffff;
+  --color-os-field-edge:   #8496a8;
+  --color-os-focus:        #2f5fb5;
+  --color-os-btn:          rgba(19, 41, 58, 0.08);
+  --color-os-btn-hover:    rgba(19, 41, 58, 0.14);
+  --color-os-danger:       #b02e27;
   --color-os-band:         #1b2a47;  /* project band header: navy */
   --color-os-on-band:      #ffffff;
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);
   --color-os-band-line:    rgba(255, 255, 255, 0.28);
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);
-  --color-os-well:         #eaeff5;  /* inputs, nested rows */
+  --color-os-well:         #e3e9f0;  /* the switch box, insets */
   --color-os-container:    #ccd7e2;  /* borders, chips, active fill */
   --color-os-container-hi: #a9b9c9;  /* hover border */
   /* The mode accent again, in each area's on-white ink (see AREA_TONES). */
   --color-os-grey:         #4d5c69;  /* secondary text */
-  --color-os-muted:        #78899a;  /* tertiary text / placeholders */
+  --color-os-muted:        #586a7b;  /* tertiary text / placeholders */
   --color-os-green:        #0f7a4d;  /* "Active" status */
   --color-os-amber:        #8f5400;
   --color-os-red:          #c0362f;  /* status red — same read as --os-danger-ink */
   --color-os-fg:           #13293a;  /* primary ink = the brand's deep navy */
   --color-os-shadow:       rgba(19, 41, 58, 0.16);
-  --color-os-add-bg:       #d9e2ec;  /* the add-pill fill — a step under the page */
-  --color-os-add-bg-hover: #c6d3e0;
-  --color-os-sprint-band:  #dbe3ec;
-  --color-os-sprint-ink:   #4d5c69;
 
   /* The pointer wash inverts with the ground: ink, not light. */
   --color-os-hover:        rgba(19, 41, 58, 0.06);
@@ -1528,6 +1411,14 @@ html.light .os-shell,
      power cut. The dialog still has to be the only live surface, so the scrim
      keeps the navy and gives up the density. */
   --color-os-overlay:      rgba(19, 41, 58, 0.38);
+  --color-os-switch-thumb: #ffffff;
+  --color-os-tag:          #dfe6ee;
+  --color-os-dot-unset:    #6d7f91;
+  --color-os-dot-queued:   #7c5ce0;
+  --color-os-dot-active:   #00908e;
+  --color-os-dot-waiting:  #a86400;
+  --color-os-dot-done:     #23875b;
+  --color-os-dot-stopped:  #c0362f;
 
   /* Light takes the same three hues at mid tone: vivid enough to be a plate
      rather than a wash, light enough not to be a slab on a page this pale.
@@ -1550,28 +1441,20 @@ html.light .os-shell,
   --os-code-bracket-3:   #0a63c9;
 
   --os-epic-fill:        #a48bf0;
-  --os-epic-fill-hover:  #b7a3f5;
   --os-epic-edge:        #7c5ce0;
   --os-epic-ink:         #241056;
   --os-story-fill:       #4fc7c3;
-  --os-story-fill-hover: #66d3d0;
   --os-story-edge:       #00a3a1;
   --os-story-ink:        #023b3a;
   --os-task-fill:        #f2b94e;
-  --os-task-fill-hover:  #f6c86e;
-  --os-task-edge:        #e0930b;
   --os-task-ink:         #3b2400;
   --os-epic-title:       #5a3fb8;
   --os-story-title:      #04716f;
-  --os-task-title:       #8a5a06;
   /* Light takes the brand's own lighter coral (`--color-accent-coral-light`)
      as the fill, its hover a touch lighter still, and a deep coral-red ink —
      the same recipe the three levels above use. */
   --os-partner-fill:       #ffa991;
-  --os-partner-fill-hover: #ffbfae;
   --os-partner-ink:        #5c0f08;
-  --os-sprint-fill:      #7ccbdc;
-  --os-sprint-ink:       #06333d;
 
   /* The six columns, same treatment. */
   --os-status-backlog-fill:    #bccbda;
@@ -1595,7 +1478,7 @@ html.light .os-shell,
 
   --os-danger-ink:       #c0362f;
 
-  --os-rail-pill-mix:    55%;
+  --os-rail-pill-mix:    32%;
 
   --os-area-wash-mix:        7%;
   --os-area-wash-mix-hover:  11%;
@@ -1646,74 +1529,41 @@ html.light [data-area-tile],
   --tile: var(--tile-ink);
 }
 
-/* The page accent is the pastel the sidebar mode wears, in both themes; only
-   pages outside the shell keep the deeper on-white accent in light. The ink
-   half carries text, borders and thin washes, where the pastel is too pale. */
+/* The accent is a fill with its own label color: deep with a white label in
+   light, pale with a dark one in dark. Education stays yellow in both, because
+   a yellow deep enough for white is brown (areaToneVars sets --mode-fill). */
 html {
   --os-accent-ink: #8fb6f2;
 }
 html.light,
 .light {
-  --color-os-accent:       var(--mode-accent-ink, #0f6e7d);
-  --color-os-accent-hover: var(--mode-accent-ink-hover, #0b5964);
+  --color-os-accent:       var(--mode-fill, #2f5fb5);
+  --color-os-accent-hover: color-mix(in srgb, var(--color-os-accent) 88%, black);
+  --color-os-on-accent:    var(--mode-on-fill, #ffffff);
 }
 html.light {
   --os-accent-ink: #2f5fb5;
   --color-os-accent-ink: #2f5fb5;
-  --color-os-focus: #2f5fb5;
 }
 .os-shell,
 html.os-shell {
-  --color-os-accent: color-mix(in srgb, var(--mode-accent, #8fb6f2) 70%, white);
-  --color-os-accent-hover: color-mix(in srgb, var(--mode-accent, #8fb6f2) 55%, white);
+  --color-os-accent: var(--mode-accent, #8fb6f2);
+  --color-os-accent-hover: color-mix(in srgb, var(--color-os-accent) 78%, white);
   --os-accent-ink: var(--mode-accent, #8fb6f2);
   --color-os-accent-ink: var(--os-accent-ink);
-  --color-os-focus: var(--os-accent-ink);
   --color-os-on-accent: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);
+  --color-os-tab: color-mix(in srgb, var(--mode-accent, #8fb6f2) 24%, transparent);
+  --color-os-tab-hover: color-mix(in srgb, var(--color-os-fg) 8%, transparent);
 
-  /* Kanban column headers: a tint of the stage hue, not the 0.8-alpha band,
-     so five solid bands don't compete with the area accent. Read only through
-     osStatusAccent(); the hiring views that share --os-status-* keep bands. */
-  --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-edge) 40%, var(--color-os-card));
-  --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-edge) 22%, var(--color-os-card));
-  --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-edge) 22%, var(--color-os-card));
-  --os-status-review-header:    color-mix(in srgb, var(--os-status-review-edge) 22%, var(--color-os-card));
-  --os-status-done-header:      color-mix(in srgb, var(--os-status-done-edge) 22%, var(--color-os-card));
-  --os-status-cancelled-header: color-mix(in srgb, var(--os-status-cancelled-edge) 50%, var(--color-os-card));
-  /* The dark inks are chosen against the band (near-black on amber and
-     green), so on a dark tint the title takes the light tone instead. */
-  --os-status-todo-header-ink:      var(--os-epic-title);
-  --os-status-progress-header-ink:  var(--os-story-title);
-  --os-status-review-header-ink:    var(--os-task-title);
-  --os-status-done-header-ink:      var(--os-status-done-edge);
-  /* The backlog edge is the grey of its own header and vanishes as a dot. */
-  --os-status-backlog-dot:          #9a9aa8;
 }
 html.light .os-shell,
 html.light.os-shell {
+  --color-os-accent: var(--mode-fill, #2f5fb5);
+  --color-os-accent-hover: color-mix(in srgb, var(--color-os-accent) 88%, black);
+  --color-os-on-accent: var(--mode-on-fill, #ffffff);
   --os-accent-ink: var(--mode-accent-ink, #2f5fb5);
-  --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-fill) 40%, var(--color-os-card));
-  --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-fill) 28%, var(--color-os-card));
-  --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-fill) 28%, var(--color-os-card));
-  --os-status-review-header:    color-mix(in srgb, var(--os-status-review-fill) 30%, var(--color-os-card));
-  --os-status-done-header:      color-mix(in srgb, var(--os-status-done-fill) 30%, var(--color-os-card));
-  --os-status-cancelled-header: color-mix(in srgb, var(--os-status-cancelled-fill) 40%, var(--color-os-card));
-  --os-status-todo-header-ink:      var(--os-status-todo-ink);
-  --os-status-progress-header-ink:  var(--os-status-progress-ink);
-  --os-status-review-header-ink:    var(--os-status-review-ink);
-  --os-status-done-header-ink:      var(--os-status-done-ink);
-  --os-status-backlog-dot:          var(--os-status-backlog-edge);
-}
-
-.os-board-title::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
-  border-radius: 9999px;
-  vertical-align: 1px;
-  background: var(--os-board-dot);
+  --color-os-tab: color-mix(in srgb, var(--mode-accent, #8fb6f2) var(--mode-tab-mix, 36%), transparent);
+  --color-os-tab-hover: color-mix(in srgb, var(--color-os-fg) 4%, transparent);
 }
 
 /* The nav is a plane, and on paper a plane wants an edge. In dark the tone
@@ -1726,13 +1576,6 @@ html.light.os-shell .os-nav-edge-r,
 html.light.os-shell .os-nav-edge-b,
 .light .os-shell .os-nav-edge-b {
   border-bottom: 1px solid var(--color-os-container);
-}
-
-/* The date picker's indicator is inverted so it reads white on the dark
-   shell; on a light field it must not be. */
-html.light.os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator,
-.light .os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: none;
 }
 
 .os-shell ::-webkit-scrollbar {
@@ -1756,74 +1599,67 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-bg);
 }
 
-/* The top bar's action cluster — the page Guide and the task bell. They sit
-   side by side and the design gives them one plate, so they share one class:
-   the container fill, the 12px corner, and a 40px height that a 20px glyph and
-   a 24px count badge both have to land on. */
-.os-topbar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 16px;
-  border-radius: var(--radius-os-item);
-  background: var(--color-os-container);
-  color: var(--color-os-fg);
-  transition: background-color 0.15s ease;
-}
-.os-topbar-btn:hover {
-  background: var(--color-os-container-hi);
-}
-
-/* The design's buttons. `.os-add-btn` is its add control (.add-btn): a dark,
-   bordered pill with a heavy plus — the design's own vocabulary for "make a
-   new one", rather than the coral primary the other shells use. `.os-btn-*`
-   are its dialog pair, accent-filled confirm and quiet ghost. */
-.os-add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: var(--color-os-add-bg);
-  border: 1px solid var(--color-os-container);
-  color: var(--color-os-fg);
-  font-size: 13px;
-  font-weight: 900;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-}
-.os-add-btn:hover {
-  background: var(--color-os-add-bg-hover);
-  border-color: var(--color-os-container-hi);
-}
-.os-add-btn:active {
-  transform: scale(0.97);
-}
-
 .os-modal-card {
   border-radius: var(--radius-os-card);
   border: 1px solid var(--color-os-container);
-  background: var(--color-os-card);
-  padding: 20px;
+  background: var(--color-os-raised);
+  --modal-pad: 20px;
+  padding: var(--modal-pad);
   box-shadow: 0 24px 64px var(--color-os-shadow);
 }
-
-/* The calendar's floating surfaces — its dialogs, anchored event / time-entry
-   cards, and dropdown panels. They used `border-border` + `--shadow-3`, and in
-   the light theme both of those are near-white (a 90%-lightness hairline over a
-   198,202,204 shadow), so a card floating over a white page read as a pale halo
-   around its edge rather than a plane lifted off the page. Separation here is
-   elevation instead: a tight contact shadow under a wide ambient one, both
-   tinted with the brand navy so they darken the page rather than glow on it.
-   Dark mode can't lean on a cast shadow over an already-dark page, so it lifts
-   the surface a step as well — but that lift is mixed *out of `--color-card`
-   itself*, never a literal. The card token is a different hue in each shell
-   (navy under the brand theme, the neutral #2b2b36 plane under `.os-shell`), so
-   a hardcoded blue-black read as a foreign colour sitting on the app. */
-/* Pastel event block: the body washes the event colour toward the page, the
-   left strip keeps it at full strength, and the ink darkens it for text. The
-   dark shell flips the wash toward its own plane instead. Values are computed
-   per event in eventSkin (app/calendar/lib/event-block.ts). */
+/* A hand-made popover: the calendar's event card and pickers. */
+@keyframes os-skeleton {
+  to {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .os-skeleton {
+    animation: none;
+  }
+}
+/* Empty-state drawings are drawn at 96 by 56 and shown at about 132 by 80. Their
+   grey is the field edge, which stays 3:1 on a card. */
+.os-empty-art {
+  --color-os-container-hi: var(--color-os-field-edge);
+  zoom: 1.4;
+}
+.os-empty-art svg * {
+  stroke-width: 1.5px;
+}
+/* Every icon has the same line, whatever its size. A check inside a checkbox sets its own, heavier one,
+   and a filled icon (stroke-width 0, as the document editor's are) has none. */
+svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-width="2.25"], [stroke-width="2.5"], [stroke-width="3"]),
+svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-width="2.25"], [stroke-width="2.5"], [stroke-width="3"]) > * {
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+.dali-btn:not(.dali-btn--sm) > svg:not(.dali-btn-spinner) {
+  width: 16px;
+  height: 16px;
+}
+/* Nothing slides, lifts or shrinks. A spinner still turns: it is the only sign that work is going on. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0s !important;
+  }
+  :root {
+    --animate-area-menu: none;
+    --animate-rail-stagger: none;
+    --animate-rail-label: none;
+    --animate-detail-panel: none;
+    --animate-side-panel-in: none;
+    --animate-detail-panel-left: none;
+    --animate-gallery-pill: none;
+    --animate-gallery-tile: none;
+    --animate-bar-pop: none;
+    --animate-panel-in: none;
+    --animate-fade-rise: none;
+  }
+}
+/* Calendar events: a pale wash, a full-strength left strip and tinted ink, all set by eventSkin. */
 .event-pastel {
   background-color: var(--event-pastel-bg);
   color: var(--event-pastel-ink);
@@ -1833,33 +1669,16 @@ html.os-shell > body::-webkit-scrollbar-track {
   background-color: var(--event-pastel-bg-dark);
   color: var(--event-pastel-ink-dark);
 }
-
-.cal-surface {
-  border: none;
-  background-color: var(--color-card);
-  /* A faint navy wash (same hue as the shadows) composited over the card, so
-     the panel reads as its own plane on a white page; the dark rule below
-     replaces it with the white lift. */
-  background-image: linear-gradient(rgba(8, 35, 48, 0.04), rgba(8, 35, 48, 0.04));
-  box-shadow:
-    0 1px 2px rgba(8, 35, 48, 0.12),
-    0 8px 16px -6px rgba(8, 35, 48, 0.16),
-    0 24px 48px -12px rgba(8, 35, 48, 0.24);
+.os-surface {
+  border: 1px solid var(--color-os-container);
+  border-radius: var(--radius-os-card);
+  background: var(--color-os-raised);
+  box-shadow: 0 16px 40px var(--color-os-shadow);
+}
+.os-modal-card--flush {
+  --modal-pad: 0px;
 }
 
-:where(.dark) .cal-surface {
-  /* The lift is a translucent white plate composited over the card colour, not
-     a second colour value: it raises lightness while keeping whatever hue the
-     active shell put in `--color-card`. `color-mix` would read better here but
-     Lightning CSS compiles a flat `#fff` fallback for it, which turns every
-     dialog white wherever `color-mix` is unsupported. */
-  background-color: var(--color-card);
-  background-image: linear-gradient(rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.055));
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.5),
-    0 12px 28px -8px rgba(0, 0, 0, 0.6),
-    0 32px 64px -16px rgba(0, 0, 0, 0.7);
-}
 
 .os-type-badge {
   display: inline-flex;
@@ -1869,8 +1688,6 @@ html.os-shell > body::-webkit-scrollbar-track {
   border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.24px;
-  text-transform: uppercase;
 }
 .os-type-badge--epic {
   background: var(--os-epic-fill);
@@ -1889,151 +1706,22 @@ html.os-shell > body::-webkit-scrollbar-track {
   color: var(--os-partner-ink);
 }
 
-/* A 32px square icon button — the modal's close and edit affordances. */
-.os-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  color: var(--color-os-grey);
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.os-icon-btn:hover {
-  background: var(--color-os-container);
-  color: var(--color-os-fg);
-}
 
-/* The design's form furniture. Applied inside `.os-shell` to the field
-   primitives the project modals already use, so a form picks the shape up
-   without every input naming it. */
-.os-shell .os-form input[type="text"]:not(.os-input),
-.os-shell .os-form input[type="date"]:not(.os-input),
-.os-shell .os-form input[type="email"]:not(.os-input),
-.os-shell .os-form input[type="url"]:not(.os-input),
-.os-shell .os-form input[type="number"]:not(.os-input),
-.os-shell .os-form input[type="tel"]:not(.os-input),
-.os-shell .os-form select,
-.os-shell .os-form textarea:not(.os-input) {
-  background: var(--color-os-well);
-  border: 1px solid var(--color-os-container);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
-  color: var(--color-os-fg);
-  transition: border-color 0.15s ease;
-}
-.os-shell .os-form input:not(.os-input):focus,
-.os-shell .os-form select:focus,
-.os-shell .os-form textarea:not(.os-input):focus {
-  outline: none;
-  border-color: var(--color-os-accent);
-}
-.os-shell .os-form input:not(.os-input)[aria-invalid="true"],
-.os-shell .os-form textarea:not(.os-input)[aria-invalid="true"] {
-  border-color: var(--color-destructive);
-}
-.os-shell .os-form input:not(.os-input)::placeholder,
-.os-shell .os-form textarea:not(.os-input)::placeholder {
-  color: var(--color-os-muted);
-}
-/* The Select / DateField / DependsOn triggers are buttons, not native
-   controls, so they need naming separately — but they're the same field to a
-   reader, and the design gives every field one shape. */
-.os-shell .os-form button[aria-haspopup="listbox"],
-.os-shell .os-form button[aria-haspopup="menu"],
-.os-shell .os-form button[aria-haspopup="dialog"] {
-  background: var(--color-os-well);
-  border: 1px solid var(--color-os-container);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
-  color: var(--color-os-fg);
-  transition: border-color 0.15s ease;
-}
-.os-shell .os-form button[aria-haspopup]:hover {
-  border-color: var(--color-os-container-hi);
-  background: var(--color-os-well);
-}
-
-/* TimeField is a bordered box around a bare input: the box takes the field
-   shape, and the input inside must not draw a second one. */
-.os-shell .os-form [data-time-field] {
-  background: var(--color-os-well);
-  border: 1px solid var(--color-os-container);
-  border-radius: 8px;
-  transition: border-color 0.15s ease;
-}
-.os-shell .os-form [data-time-field]:hover {
-  border-color: var(--color-os-container-hi);
-}
-.os-shell .os-form [data-time-field]:focus-within {
-  border-color: var(--color-os-accent);
-}
-.os-shell .os-form [data-time-field] input[type="text"] {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  padding: 8px 4px 8px 12px;
-}
-.os-shell .os-form [data-time-field] button {
-  padding-right: 12px;
-}
-
-/* Some of these forms state their fields as a <dl> two-column grid (label
-   left, value right) rather than a <label> column. The design has one field
-   shape — caption over value, full width — so the grid collapses to one column
-   here and the <dt> takes the caption's type. 8px inside a pair, 20px between
-   them, matching .field-group. */
+/* `.os-form` lays out a form's captions. Fields draw their own look. */
 .os-shell .os-form dl {
   display: grid;
   grid-template-columns: 1fr;
-  row-gap: 8px;
+  row-gap: 6px;
   align-items: start;
 }
-.os-shell .os-form dt {
-  font-size: 14px;
+.os-shell .os-form dt,
+.os-shell .os-form label > span:first-child {
+  font-size: 13px;
   font-weight: 600;
-  color: var(--color-os-grey);
+  color: var(--color-os-fg);
 }
 .os-shell .os-form dt ~ dt {
   margin-top: 12px;
-}
-
-/* The caption above a field. These forms are built as a <label> column whose
-   first <span> is the caption, so the design's field label lands on all of
-   them at once rather than being retyped onto every field. */
-.os-shell .os-form label > span:first-child {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-os-grey);
-}
-
-/* The app's fields carry a coral focus ring; inside the os shell the focus
-   signal is the accent border set above, so the ring stands down rather than
-   drawing a second, differently-coloured outline around it. */
-.os-shell .os-form input:not(.os-input):focus,
-.os-shell .os-form textarea:not(.os-input):focus,
-.os-shell .os-form button[aria-haspopup]:focus,
-.os-shell .os-form button[aria-haspopup]:focus-visible {
-  box-shadow: none;
-  border-color: var(--color-os-accent);
-}
-
-.os-shell .os-form textarea:not(.os-input) {
-  min-height: 76px;
-  resize: vertical;
-}
-
-/* The native date picker's indicator is black-on-dark without this. */
-.os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(1) brightness(1.6);
-  cursor: pointer;
-  opacity: 0.8;
-}
-.os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator:hover {
-  opacity: 1;
 }
 
 /* ── dali.os modal internals ──────────────────────────────────
@@ -2049,17 +1737,17 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-field-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 20px;
 }
 .os-field-label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--color-os-grey);
+  color: var(--color-os-fg);
 }
 .os-shell .os-field-hint {
   font-size: 12px;
-  color: var(--color-os-grey);
+  color: var(--color-os-muted);
   margin-top: 2px;
   line-height: 1.4;
 }
@@ -2083,17 +1771,10 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-field-row + .os-field-row {
   margin-top: 20px;
 }
-.os-modal-divider {
-  height: 1px;
-  background: var(--color-os-container);
-  margin: 24px 0;
-}
 .os-section-header {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--color-os-fg);
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
   margin-bottom: 14px;
 }
 /* The design dims the page behind a dialog — enough that the modal reads as
@@ -2103,14 +1784,14 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-overlay);
 }
 .os-shell .os-modal-title {
-  font-size: 20px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 700;
 }
 .os-shell .os-modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 32px;
+  gap: 8px;
+  margin-top: 24px;
 }
 .os-shell .os-modal-footer.hidden {
   display: none;
@@ -2123,7 +1804,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: var(--color-os-well);
+  background: var(--color-os-raised);
   border: 1px solid var(--color-os-container);
   border-radius: 8px;
   padding: 8px 12px;
@@ -2135,360 +1816,31 @@ html.os-shell > body::-webkit-scrollbar-track {
   flex-direction: column;
   gap: 8px;
 }
-
-/* The design's .quick-add-item + .incomplete-dot: a linked item added by name
-   only. The amber ! is not a status — it means "created fast, still needs
-   filling in", and it follows the item onto the timeline. */
-.os-incomplete-dot {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--os-incomplete-fill);
-  color: var(--os-incomplete-ink);
-  font-size: 11px;
-  font-weight: 900;
-  line-height: 1;
-}
-.os-shell .os-quick-add-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* The bar labels on the timeline — the design's .epic-label / .story-label /
-   .task-bar. Each names something you can open, so it answers the pointer:
-   the fill lifts and a 1px ring in the level's own ink draws around it over
-   150ms. Colour lives here rather than inline because an inline background
-   would outrank the :hover rule and the label would sit dead under the
-   cursor. The story and task values are the design's own; the epic pair
-   applies the same lift to our purple.
-
-   Applied to the name header of an epic or a story (the rest of the box is
-   an outline), and to the whole bar for a task — at that level the bar is
-   the label. */
-.os-bar-label {
-  transition:
-    background-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.os-bar-label--epic {
-  background: var(--os-epic-fill);
-  color: var(--os-epic-ink);
-}
-.os-bar-label--epic:hover {
-  background: var(--os-epic-fill-hover);
-  box-shadow: 0 0 0 1px var(--os-epic-ink);
-}
-.os-bar-label--story {
-  background: var(--os-story-fill);
-  color: var(--os-story-ink);
-}
-.os-bar-label--story:hover {
-  background: var(--os-story-fill-hover);
-  box-shadow: 0 0 0 1px var(--os-story-ink);
-}
-.os-bar-label--task {
-  background: var(--os-task-fill);
-  color: var(--os-task-ink);
-}
-.os-bar-label--task:hover {
-  background: var(--os-task-fill-hover);
-  box-shadow: 0 0 0 1px var(--os-task-ink);
-}
 /* The lift is the affordance, so it stays; only the tween goes. */
-@media (prefers-reduced-motion: reduce) {
-  .os-bar-label {
-    transition: none;
-  }
-}
-
-/* The design's .task-popover transition: the hover card fades up 4px into
-   place over 120ms rather than snapping in. It stays mounted for the length
-   of the fade on the way out so the exit animates too (see FADE_MS in
-   EpicsTimeline). */
-.os-bar-popover {
-  opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
-}
-.os-bar-popover--shown {
-  opacity: 1;
-  transform: translateY(0);
-}
-@media (prefers-reduced-motion: reduce) {
-  .os-bar-popover {
-    transition: none;
-    transform: none;
-  }
-}
-
-/* The design's .sprint-chip-row. A sprint is a fixed week, not something you
-   pick, so these are derived from the record's dates and read as a statement
-   of which weeks it lands in — the accent fill marks the weeks it actually
-   covers, the quiet ones its term's neighbours. */
-.os-sprint-chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.os-sprint-chip {
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  background: var(--color-os-well);
-  border: 1px solid var(--color-os-container);
-  color: var(--color-os-grey);
-}
-.os-sprint-chip--active {
-  background: var(--os-sprint-fill);
-  border-color: var(--os-sprint-fill);
-  color: var(--os-sprint-ink);
-}
-
-.os-shell .os-label-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--color-os-container);
-  color: var(--color-os-fg);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 12px;
-  border-radius: 6px;
-}
-
-/* Read-only mode. The controls stay in the DOM (so switching to edit is a
-   class change, not a remount that would drop what you typed) but lose their
-   chrome and their ability to take a pointer. */
-/* Inert *contents*, not an inert panel: this class sits on the modal's scroll
-   container, and `pointer-events: none` on the container itself takes the
-   wheel and the scrollbar with it — a record taller than the card then has no
-   way to scroll and simply ends mid-content. Scoping to the children keeps
-   every field as dead to the pointer as before while the panel still scrolls. */
-.os-shell .os-form-readonly > * {
-  pointer-events: none;
-}
-.os-shell .os-form-readonly input,
-.os-shell .os-form-readonly textarea,
-.os-shell .os-form-readonly button[aria-haspopup] {
-  border-color: transparent !important;
-  background: transparent !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  opacity: 1;
-  cursor: default;
-}
-.os-shell .os-form-readonly textarea {
-  resize: none;
-}
-/* A read-only value is text: the picker's chevron is an affordance for an
-   interaction that isn't offered until the pencil is pressed. */
-.os-shell .os-form-readonly button[aria-haspopup] svg,
-.os-shell .os-form-readonly input[type="date"]::-webkit-calendar-picker-indicator {
-  display: none;
-}
-.os-shell .os-form-readonly .os-required-mark,
-.os-shell .os-form-readonly .os-field-hint {
-  display: none;
-}
-
-/* `.os-live` opts a block out of record mode. A comment is a conversation
-   *about* the record rather than one of its fields, so it stays usable while
-   the fields around it are plain text — you shouldn't have to put the task into
-   edit mode, and risk saving something, just to reply. Both readonly effects
-   are undone: the pointer block above, and the chrome stripping that would
-   otherwise leave the composer looking like a paragraph. Values match the base
-   `.os-form` field so the box reads as the input it is. */
-.os-shell .os-form-readonly .os-live {
-  pointer-events: auto;
-}
-/* Plain values that should still be selectable/copyable in record mode
-   (description prose, etc.) without turning the surrounding fields live. */
-.os-shell .os-form-readonly .os-selectable {
-  pointer-events: auto;
-  user-select: text;
-}
-.os-shell .os-form-readonly .os-live input[type="text"],
-.os-shell .os-form-readonly .os-live textarea {
-  background: var(--color-os-well) !important;
-  border: 1px solid var(--color-os-container) !important;
-  border-radius: 8px;
-  padding: 8px 12px !important;
-}
-.os-shell .os-form-readonly .os-live input:focus,
-.os-shell .os-form-readonly .os-live textarea:focus {
-  border-color: var(--color-os-accent) !important;
-}
-.os-shell .os-form-readonly .os-live textarea {
-  resize: vertical;
-}
-
-/* Every button in the app, in the design's language. Keyed off the role marker
-   `buttonClasses` writes, not off the colour utilities, so a button reads the
-   same here whether it was built with <Button> or the bare class string. The
-   pill radius and the palette are the design's; padding stays with the size
-   class so dense toolbars don't balloon. */
-.os-shell .dali-btn {
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 13px;
-  height: 32px;
-}
-.os-shell .dali-btn--size-md {
-  height: 36px;
-}
-.os-shell .dali-btn--primary {
-  background: var(--color-os-accent);
-  color: var(--color-os-on-accent);
-}
-.os-shell .dali-btn--primary:hover {
-  background: var(--color-os-accent-hover);
-}
-.os-shell .dali-btn--primary.dali-btn--solid {
-  background: var(--os-accent-ink);
-  color: var(--color-os-bg);
-}
-.os-shell .dali-btn--primary.dali-btn--solid:hover {
-  background: color-mix(in srgb, var(--os-accent-ink) 85%, var(--color-os-fg));
-}
-.os-shell .dali-btn--secondary {
-  background: transparent;
-  border: 1px solid var(--color-os-container);
-  color: var(--color-os-grey);
-}
-.os-shell .dali-btn--secondary:hover {
-  border-color: var(--color-os-container-hi);
-  background: var(--color-os-hover);
-  color: var(--color-os-fg);
-}
-.os-shell .dali-btn--ghost {
-  color: var(--color-os-grey);
-  font-weight: 500;
-}
-.os-shell .dali-btn--ghost:hover {
-  background: var(--color-os-hover);
-  color: var(--color-os-fg);
-}
-.os-shell .dali-btn--secondary.dali-btn--danger,
-.os-shell .dali-btn--ghost.dali-btn--danger {
-  color: var(--color-os-red);
-}
-.os-shell .dali-btn:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-os-bg), 0 0 0 4px var(--color-os-focus);
-}
-.os-shell .os-cta {
-  height: 26px;
-  min-height: 26px;
-  padding-inline: 10px;
-}
 
 /* Checkbox, Radio and Toggle default to brand coral for the surfaces that keep
-   the brand (auth, certificates). Inside the shell every selection is the os
-   accent, so the shell takes the checked state over here, keyed off the role
-   markers the components write. The check sits on the accent, which is pale in
-   dark mode, so it takes the page colour rather than white. */
+   the brand (certificates). Inside the shell a checked control is the accent
+   ink, which clears 3:1 on a card in every section, yellow included. */
 .os-shell input:checked + .dali-check:not([data-tone]) {
-  background-color: var(--color-os-accent);
-  border-color: var(--color-os-accent);
+  background-color: var(--os-accent-ink);
+  border-color: var(--os-accent-ink);
 }
 .os-shell input:checked ~ .dali-check-mark {
-  color: var(--color-os-on-accent);
+  color: var(--color-os-card);
 }
 .os-shell input:checked + .dali-radio {
-  border-color: var(--color-os-accent);
+  border-color: var(--os-accent-ink);
 }
 .os-shell .dali-radio-dot {
-  background-color: var(--color-os-accent);
+  background-color: var(--os-accent-ink);
 }
 .os-shell input:checked + .dali-switch {
-  background-color: var(--color-os-accent);
+  background-color: var(--os-accent-ink);
 }
 .os-shell input:focus-visible + .dali-check,
 .os-shell input:focus-visible + .dali-radio,
 .os-shell input:focus-visible + .dali-switch {
   --tw-ring-color: var(--color-os-focus);
-}
-
-/* The design's secondary action (.edit-btn): a quiet outlined pill that fills
-   with the accent when it's holding a mode open. Used for the project's
-   partner/public view switch and the timeline's edit toggle. */
-.os-edit-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: transparent;
-  border: 1px solid var(--color-os-container);
-  color: var(--color-os-grey);
-  font-size: 13px;
-  font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.os-edit-btn:hover {
-  border-color: var(--color-os-container-hi);
-  color: var(--color-os-fg);
-}
-.os-edit-btn[aria-pressed="true"] {
-  background: var(--color-os-accent);
-  border-color: var(--color-os-accent);
-  color: var(--color-os-on-accent);
-}
-
-/* One size down, for a toggle in a section's control row — mirrors
-   .os-add-btn--sm. */
-.os-edit-btn--sm {
-  padding: 4px 10px;
-  font-size: 12px;
-  gap: 5px;
-}
-
-/* Full-ink label for an edit button that is a real action, not a quiet
-   toggle — the grey base label washes out beside the document title. */
-.os-edit-btn--strong {
-  color: var(--color-os-fg);
-}
-
-/* The inline version, for an add control sitting in a section heading rather
-   than a toolbar. */
-.os-add-btn--sm {
-  padding: 4px 10px;
-  font-size: 12px;
-  gap: 5px;
-}
-
-.os-btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 8px;
-  color: var(--color-os-grey);
-  font-size: 13px;
-  font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.os-btn-ghost:hover {
-  background: var(--color-os-container);
-  color: var(--color-os-fg);
-}
-
-/* The active sub-tab in the os sidebar: a filled well flush to the rail's
-   right edge with the accent stripe standing in for its left border. Drawn
-   here rather than as utilities because the negative inset that lets the fill
-   bleed past the nav's gutter has to pair exactly with the stripe. */
-.os-subtab-active {
-  background: var(--color-os-container);
-  border-left: 2px solid var(--color-os-accent);
-  border-radius: 0 var(--radius-os-item) var(--radius-os-item) 0;
 }
 
 /* ── Print stylesheet: ⌘P / "Print / Save as PDF" ───────────────────────
@@ -2539,82 +1891,6 @@ html.os-shell > body::-webkit-scrollbar-track {
   }
 }
 
-
-.area-tile-ring {
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-}
-html.light .area-tile-ring,
-.light .area-tile-ring {
-  box-shadow: none;
-}
-
-/* Utility patches. `html:root` lifts these over the base rules and utilities
-   they correct; each goes away when its call sites move to the right class. */
-/* Accent-as-ink utilities all read from the ink half: text (See all, inline
-   links, the RSVP chips), borders, and the thin selection washes — at 15% of
-   the pale wash a selected chip or today-column tint all but vanished. */
-html:root .text-os-accent {
-  color: var(--os-accent-ink);
-}
-html:root .text-os-accent\/80 {
-  color: color-mix(in srgb, var(--os-accent-ink) 80%, transparent);
-}
-html:root .border-os-accent {
-  border-color: var(--os-accent-ink);
-}
-html:root .border-os-accent\/30 {
-  border-color: color-mix(in srgb, var(--os-accent-ink) 30%, transparent);
-}
-html:root .border-os-accent\/35 {
-  border-color: color-mix(in srgb, var(--os-accent-ink) 35%, transparent);
-}
-html:root .border-os-accent\/40 {
-  border-color: color-mix(in srgb, var(--os-accent-ink) 40%, transparent);
-}
-html:root .border-os-accent\/50 {
-  border-color: color-mix(in srgb, var(--os-accent-ink) 50%, transparent);
-}
-html:root .border-os-accent\/60 {
-  border-color: color-mix(in srgb, var(--os-accent-ink) 60%, transparent);
-}
-html:root .bg-os-accent\/5 {
-  background-color: color-mix(in srgb, var(--os-accent-ink) 5%, transparent);
-}
-html:root .bg-os-accent\/10 {
-  background-color: color-mix(in srgb, var(--os-accent-ink) 10%, transparent);
-}
-html:root .bg-os-accent\/15 {
-  background-color: color-mix(in srgb, var(--os-accent-ink) 15%, transparent);
-}
-html:root .bg-os-accent\/20 {
-  background-color: color-mix(in srgb, var(--os-accent-ink) 20%, transparent);
-}
-html:root .bg-os-accent\/25 {
-  background-color: color-mix(in srgb, var(--os-accent-ink) 25%, transparent);
-}
-/* Page/section titles written as literal classes (the useOsChrome hook gates
-   its own strings): the old 36px heading dress renders as the page title — the
-   text-2xl size, bold, in the shell body face. Spared: responsive display
-   headings (banners) and the brand-dressed heroes (certificates). */
-html:root .font-heading.text-4xl:not(.md\:text-5xl):not(.text-dark-blue) {
-  font-family: var(--font-os);
-  font-size: var(--text-2xl);
-  line-height: var(--tw-leading, var(--text-2xl--line-height));
-  font-weight: 700;
-}
-html:root .font-heading.text-\[19px\] {
-  font-size: var(--text-base);
-  line-height: var(--tw-leading, var(--text-base--line-height));
-}
-/* Hero titles written at a literal 32px (project, member profile) take the
-   same title dress as the 36px page headings above. */
-html:root .font-heading.text-\[32px\] {
-  font-family: var(--font-os);
-  font-size: var(--text-2xl);
-  line-height: var(--tw-leading, var(--text-2xl--line-height));
-  font-weight: 700;
-}
-
 /* Community map: event pins drawn as date blocks. Alumni events sit on the
    yellow accent, DALI events on the pink one. */
 .community-event-pin {
@@ -2624,11 +1900,11 @@ html:root .font-heading.text-\[32px\] {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--color-navy-deep);
   cursor: pointer;
   box-shadow: 0 2px 8px var(--color-os-shadow);
-  transition: transform 150ms ease-out;
+  transition: transform var(--dur-press) var(--ease-os);
 }
 .community-event-pin:hover,
 .community-event-pin.is-selected {
@@ -2703,36 +1979,503 @@ html:root .font-heading.text-\[32px\] {
   .opp-block-drop { animation: none; }
 }
 
-/* Guest booking pages sit outside the member shell. The host panel keeps brand navy in
-   both schemes; dark mode swaps the page to a night-navy ground (Paper G1d-G3d). */
+/* Guest booking pages sit outside the member shell and wear dali.os in the lab's
+   blue. The host panel keeps brand navy in light and dark. */
 .guest-page {
   --color-navy: #1E5779;
   --color-dark-blue: #1E5779;
-  color-scheme: light;
+}
+.guest-day {
+  background-color: color-mix(in srgb, var(--mode-accent, #8fb6f2) 42%, var(--color-os-card));
+  color: var(--color-os-fg);
+  font-weight: 700;
+}
+.guest-day:not(.guest-day--picked):hover {
+  background-color: color-mix(in srgb, var(--mode-accent, #8fb6f2) 56%, var(--color-os-card));
+}
+html.dark .guest-day {
+  background-color: color-mix(in srgb, var(--color-os-accent) 24%, var(--color-os-bg));
+}
+html.dark .guest-day:not(.guest-day--picked):hover {
+  background-color: color-mix(in srgb, var(--color-os-accent) 34%, var(--color-os-bg));
+}
+.guest-day--picked {
+  box-shadow: inset 0 0 0 2px var(--color-os-accent-ink);
+}
+.guest-day--picked,
+html.dark .guest-day--picked {
+  background-color: var(--color-os-accent);
+  color: var(--color-os-on-accent);
 }
 
-html.dark .guest-page {
-  --color-guest-bg:         #0d1a23;
-  --color-guest-ink:        #eef3f6;
-  --color-guest-link:       #80d5cd;
-  --color-guest-pick:       #80d5cd;
-  --color-guest-on-pick:    #082330;
-  --color-guest-open:       rgb(128 213 205 / 16%);
-  --color-guest-open-hover: rgb(128 213 205 / 26%);
-  --color-guest-open-ink:   #80d5cd;
-  --color-os-fg:            #eef3f6;
-  --color-os-grey:          #a7b6c1;
-  --color-os-muted:         #7d8e9c;
-  --color-os-card:          #16283a;
-  --color-os-well:          #1f3240;
-  --color-os-container:     #2a3f4d;
-  --color-os-container-hi:  #3d5566;
-  --color-brand-off:        #16283a;
-  --color-border:           #2a3f4d;
-  color-scheme: dark;
+/* Display headings (ui/DisplayTitle.tsx). */
+@layer components {
+  .os-display {
+    font-family: var(--font-os-display);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .os-display--page {
+    font-size: clamp(32px, 8vw, 48px);
+  }
+  .os-display--moment {
+    font-size: clamp(24px, 6vw, 32px);
+  }
+  .os-display--card {
+    font-size: 20px;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
 }
 
-/* Text fields (ui/field-styles.ts). In @layer components so any utility a
+/* The end of something (ui/ResultMoment.tsx). The two fills are the same in light and dark. */
+@layer components {
+  .os-moment {
+    --moment-good-fill: #0f7a4d;
+    --moment-danger-fill: #b02e27;
+  }
+  .os-moment--good {
+    --moment: var(--color-os-green);
+    --moment-fill: var(--moment-good-fill);
+  }
+  .os-moment--danger {
+    --moment: var(--color-os-danger);
+    --moment-fill: var(--moment-danger-fill);
+  }
+  .os-moment [data-slot="mark"] {
+    width: 64px;
+    height: 64px;
+    background-color: color-mix(in srgb, var(--moment) 16%, transparent);
+    color: var(--moment);
+  }
+  .os-moment [data-slot="mark"] svg {
+    width: 32px;
+    height: 32px;
+  }
+  .os-moment [data-slot="photo"] {
+    width: 96px;
+    height: 96px;
+  }
+  .os-moment [data-slot="line"] {
+    color: var(--color-muted-foreground);
+  }
+  .os-moment--fill {
+    background-color: var(--moment-fill);
+    color: var(--os-on-art-ink);
+  }
+  .os-moment--fill [data-slot="mark"] {
+    background-color: color-mix(in srgb, var(--os-on-art-ink) 16%, transparent);
+    color: var(--os-on-art-ink);
+  }
+  .os-moment--fill [data-slot="photo"] {
+    box-shadow: 0 0 0 3px var(--os-on-art-ink);
+  }
+  .os-moment--fill [data-slot="line"] {
+    color: var(--os-on-art-ink);
+  }
+}
+
+/* The tones a Pill, Card or ToggleChip can take (ui/tone.ts), and a card that needs a look. */
+.os-tone--good {
+  --tone: var(--color-os-green);
+}
+.os-tone--warning {
+  --tone: var(--color-os-amber);
+}
+.os-tone--danger {
+  --tone: var(--color-os-danger);
+}
+.os-tone {
+  background-color: color-mix(in srgb, var(--tone) 14%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+  color: var(--color-os-fg);
+}
+.os-tone svg {
+  color: var(--tone);
+}
+.os-needs-look {
+  outline: 1.5px solid color-mix(in srgb, var(--color-os-amber) 70%, transparent);
+  outline-offset: -1.5px;
+}
+
+/* Board columns that wear a tint (board/KanbanBoard.tsx). */
+@layer components {
+  [data-tint="unset"] {
+    --column-tint: var(--color-os-dot-unset);
+  }
+  [data-tint="queued"] {
+    --column-tint: var(--color-os-dot-queued);
+  }
+  [data-tint="active"] {
+    --column-tint: var(--color-os-dot-active);
+  }
+  [data-tint="waiting"] {
+    --column-tint: var(--color-os-dot-waiting);
+  }
+  [data-tint="done"] {
+    --column-tint: var(--color-os-dot-done);
+  }
+  [data-tint="stopped"] {
+    --column-tint: var(--color-os-dot-stopped);
+  }
+  [data-tint]:not([data-tint="quiet"]) > [data-slot="header"] {
+    border-radius: 11px 11px 0 0;
+    padding-bottom: 8px;
+    background-color: color-mix(in srgb, var(--column-tint) 16%, transparent);
+    --color-os-muted: color-mix(in srgb, var(--color-os-fg) 80%, transparent);
+  }
+}
+
+/* The glow behind learner pages (journeys/components/JourneyGround.tsx). */
+.os-journey-ground {
+  position: relative;
+  isolation: isolate;
+  --color-os-muted: color-mix(in srgb, var(--color-os-fg) 78%, transparent);
+}
+.os-journey-glow {
+  --glow: color-mix(in srgb, var(--color-os-dot-queued) 20%, transparent);
+  --glow-2: color-mix(in srgb, var(--color-os-dot-active) 18%, transparent);
+  position: absolute;
+  inset: -24px -20px 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 30rem at 6% -6%, var(--glow), transparent 70%),
+    radial-gradient(60% 32rem at 98% 10%, var(--glow-2), transparent 70%);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent);
+}
+@media (min-width: 1024px) {
+  .os-journey-glow {
+    inset: -32px -64px 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .os-journey-glow {
+    display: none;
+  }
+}
+
+/* Picture cards (ui/CoverCard.tsx). */
+@layer components {
+  .os-cover-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-os-card);
+    background: var(--color-card);
+    transition:
+      border-color var(--dur-press) var(--ease-os),
+      box-shadow var(--dur-press) var(--ease-os),
+      transform var(--dur-press) var(--ease-os);
+  }
+  .os-cover-card:hover {
+    border-color: var(--color-os-container-hi);
+    box-shadow: 0 6px 16px -8px var(--color-os-shadow);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .os-cover-card:hover {
+      transform: translateY(-2px);
+    }
+  }
+  .os-cover-card--color {
+    gap: 16px;
+    min-height: 196px;
+    padding: 16px;
+    border-color: transparent;
+    color: var(--os-on-art-ink);
+  }
+  .os-cover-card--color:hover {
+    border-color: var(--os-on-art-line);
+  }
+  .os-cover-card--color [data-slot="facts"] {
+    color: color-mix(in srgb, var(--os-on-art-ink) 82%, transparent);
+  }
+  .os-cover-card--color [data-slot="cover"] {
+    background-color: color-mix(in srgb, var(--os-on-art-ink) 12%, transparent);
+  }
+  .os-cover-card--color .dali-btn--secondary {
+    background: color-mix(in srgb, var(--os-on-art-ink) 14%, transparent);
+    color: var(--os-on-art-ink);
+  }
+  .os-cover-card--color .dali-btn--secondary:hover {
+    background: color-mix(in srgb, var(--os-on-art-ink) 24%, transparent);
+  }
+  .os-cover-card--color [data-slot="arrow"] {
+    border-color: var(--os-on-art-line);
+    transition: background-color var(--dur-press) var(--ease-os);
+  }
+  .os-cover-card--color:hover [data-slot="arrow"] {
+    background-color: color-mix(in srgb, var(--os-on-art-ink) 14%, transparent);
+  }
+}
+
+/* Menus (ui/floating/Menu.tsx): what deletes sits after a line. */
+@layer components {
+  :is([role^="menuitem"], :has(> [aria-haspopup="menu"])) + .os-menu-danger:not(.os-menu-danger + *) {
+    position: relative;
+    margin-top: 9px;
+  }
+  :is([role^="menuitem"], :has(> [aria-haspopup="menu"])) + .os-menu-danger:not(.os-menu-danger + *)::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0 auto;
+    border-top: 1px solid var(--color-border);
+    pointer-events: none;
+  }
+}
+
+/* Dialogs (Modal.tsx): the title and the buttons stay while the body scrolls. */
+@layer components {
+  .os-modal-header,
+  .os-modal-footer {
+    position: sticky;
+    z-index: 2;
+    margin-inline: calc(-1 * var(--modal-pad, 0px));
+    padding-inline: var(--modal-pad, 0px);
+    background: var(--color-os-raised);
+  }
+  .os-modal-header {
+    top: calc(-1 * var(--modal-pad, 0px));
+    margin-top: calc(-1 * var(--modal-pad, 0px));
+    padding-top: var(--modal-pad, 0px);
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+  }
+  .os-modal-footer {
+    bottom: calc(-1 * var(--modal-pad, 0px));
+    margin-top: 12px;
+    margin-bottom: calc(-1 * var(--modal-pad, 0px));
+    padding-top: 12px;
+    padding-bottom: var(--modal-pad, 0px);
+  }
+}
+
+/* Tables (ui/Table.tsx). */
+@layer utilities {
+  .os-table :is(th, td) > label:has(> span > .dali-check) {
+    display: flex;
+    width: fit-content;
+  }
+}
+@layer components {
+  .os-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+    color: var(--color-foreground);
+  }
+  .os-table th,
+  .os-table td {
+    padding: 6px 12px;
+    vertical-align: middle;
+  }
+  .os-table th:first-child,
+  .os-table td:first-child {
+    padding-left: 20px;
+  }
+  .os-table th:last-child,
+  .os-table td:last-child {
+    padding-right: 20px;
+  }
+  .os-table > thead th {
+    height: 36px;
+    padding-block: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-os-grey);
+    white-space: nowrap;
+  }
+  .os-table > tbody > tr,
+  .os-table > tfoot > tr {
+    border-top: 1px solid var(--color-border);
+  }
+  .os-table > :where(tbody, tfoot) > tr > :where(td, th) {
+    height: 44px;
+  }
+  .os-table--dense > :where(tbody, tfoot) > tr > :where(td, th) {
+    height: 36px;
+    padding-block: 3px;
+  }
+  .os-table > tbody > tr > :where(td, th):first-child,
+  .os-table > tbody > tr > [data-check] + td {
+    font-weight: 600;
+  }
+  .os-table > tbody > tr:hover {
+    background-color: var(--color-os-hover);
+  }
+  .os-table .sticky {
+    background-color: var(--color-card);
+  }
+  .os-table > tbody > tr:hover > .sticky {
+    background-image: linear-gradient(var(--color-os-hover), var(--color-os-hover));
+  }
+  .os-table > tbody > tr[data-selected="true"] {
+    background-color: color-mix(in srgb, var(--os-accent-ink) 10%, transparent);
+  }
+  .os-table .text-right {
+    font-variant-numeric: tabular-nums;
+  }
+  .os-rows-head,
+  .os-row {
+    padding: 6px 20px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .os-rows-head {
+    min-height: 36px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-os-grey);
+  }
+  .os-row {
+    min-height: 44px;
+    border-top: 1px solid var(--color-border);
+  }
+  .os-row:where(:first-child) {
+    border-top-width: 0;
+  }
+  .os-row:hover {
+    background-color: var(--color-os-hover);
+  }
+  .os-table td:first-child .text-xs,
+  .os-table [data-check] + td .text-xs {
+    font-weight: 400;
+  }
+}
+
+/* Buttons (ui/Button.tsx). In @layer components so a caller's utility wins.
+   Outside the shell (landing, games, booking pages) the primary is brand coral. */
+@layer components {
+  .os-skeleton {
+    border-radius: 4px;
+    background: var(--color-os-hover);
+    animation: os-skeleton 1.4s ease-in-out infinite alternate;
+  }
+  .dali-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: var(--spacing-control);
+    padding-inline: 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color var(--dur-press) var(--ease-os), color var(--dur-press) var(--ease-os), scale var(--dur-press) var(--ease-os);
+  }
+  .dali-btn--sm {
+    height: var(--spacing-control-sm);
+    padding-inline: 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .dali-btn--primary {
+    background: var(--color-accent-coral);
+    color: #ffffff;
+  }
+  .dali-btn--primary:hover {
+    background: color-mix(in srgb, var(--color-accent-coral) 90%, transparent);
+  }
+  .os-shell .dali-btn--primary {
+    background: var(--color-os-accent);
+    color: var(--color-os-on-accent);
+  }
+  .os-shell .dali-btn--primary:hover {
+    background: var(--color-os-accent-hover);
+  }
+  .os-shell .dali-btn--primary.dali-btn--solid {
+    background: var(--os-accent-ink);
+    color: var(--color-os-bg);
+  }
+  .os-shell .dali-btn--primary.dali-btn--solid:hover {
+    background: color-mix(in srgb, var(--os-accent-ink) 85%, var(--color-os-fg));
+  }
+  .dali-btn--secondary {
+    background: var(--color-os-btn);
+    color: var(--color-os-fg);
+  }
+  .dali-btn--secondary:hover,
+  .dali-btn--secondary[aria-pressed="true"],
+  .dali-btn--secondary[aria-expanded="true"] {
+    background: var(--color-os-btn-hover);
+  }
+  .dali-btn[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px var(--color-os-grey);
+  }
+  .dali-btn--ghost {
+    color: var(--color-os-fg);
+  }
+  .dali-btn--ghost:hover {
+    background: var(--color-os-btn);
+  }
+  .dali-btn--danger {
+    color: var(--color-os-danger);
+  }
+  .dali-btn--danger:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-os-danger) 10%, transparent);
+  }
+  .dali-btn--destructive {
+    background: var(--color-os-danger-fill);
+    color: #ffffff;
+  }
+  .dali-btn--destructive:hover {
+    background: color-mix(in srgb, var(--color-os-danger-fill) 88%, black);
+  }
+  .dali-btn:focus-visible {
+    outline: 2px solid var(--color-os-focus);
+    outline-offset: 2px;
+  }
+  .dali-btn:disabled,
+  .dali-btn[aria-disabled="true"] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .dali-btn[data-explains] {
+    pointer-events: auto;
+    cursor: default;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dali-btn:active {
+      scale: 0.98;
+    }
+  }
+  .dali-btn-spinner {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    animation: spin 0.9s linear infinite;
+  }
+  .dali-btn[aria-busy="true"] {
+    opacity: 1;
+    cursor: progress;
+  }
+  .dali-btn[aria-busy="true"] > svg:not(.dali-btn-spinner) {
+    display: none;
+  }
+  /* With no icon to replace, the spinner takes its room from the padding. */
+  .dali-btn[aria-busy="true"]:not(:has(> svg:not(.dali-btn-spinner))) {
+    padding-inline: 3px;
+    gap: 4px;
+  }
+  .dali-btn--sm[aria-busy="true"]:not(:has(> svg:not(.dali-btn-spinner))) {
+    padding-inline: 1px;
+  }
+  @media (hover: none) {
+    .dali-btn {
+      min-height: 40px;
+    }
+  }
+}
+
+/* Every field (ui/field-styles.ts). In @layer components so any utility a
    caller passes (w-24, border-os-amber, rounded-full, leading-relaxed) wins. */
 @layer components {
   .os-input {
@@ -2771,46 +2514,18 @@ html.dark .guest-page {
 
   .os-input--field,
   .os-input--quiet {
-    border: 1px solid var(--color-os-container);
-    border-radius: var(--radius-lg);
-    background-color: var(--color-os-well);
+    height: var(--spacing-control-field);
+    padding: 0 10px;
+    border: 1px solid var(--color-os-field-edge);
+    border-radius: 8px;
+    background-color: var(--color-os-field);
+    font-size: 13px;
+    font-weight: 400;
     color: var(--color-os-fg);
-    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+    transition: border-color var(--dur-press) var(--ease-os), box-shadow var(--dur-press) var(--ease-os);
   }
-  .os-input--field:read-only,
-  .os-input--quiet:read-only {
-    color: var(--color-os-grey);
-  }
-  .os-input--field:focus,
-  .os-input--quiet:focus {
-    border-color: var(--color-os-accent);
-  }
-  .os-input--field[aria-invalid="true"],
-  .os-input--quiet[aria-invalid="true"] {
-    border-color: var(--color-destructive);
-  }
-
-  .os-input--quiet {
-    border-color: transparent;
-    background-color: transparent;
-  }
-  .os-input--quiet:hover:not(:disabled):not(:focus) {
-    border-color: var(--color-os-container);
-  }
-  .os-input--quiet:focus {
-    background-color: var(--color-os-well);
-  }
-  .os-input--quiet[aria-invalid="true"] {
-    border-color: var(--color-destructive);
-  }
-
   .os-input--sm:not(.os-input--bare) {
-    padding: 0.375rem 0.625rem;
-    font-size: 13px;
-  }
-  .os-input--md:not(.os-input--bare) {
-    padding: 0.5rem 0.75rem;
-    font-size: 13px;
+    height: var(--spacing-control);
   }
   .os-input--lg:not(.os-input--bare) {
     height: var(--spacing-os-touch);
@@ -2822,51 +2537,104 @@ html.dark .guest-page {
       font-size: 15px;
     }
   }
-
-  .os-input--guest.os-input--field,
-  .os-input--guest.os-input--quiet {
-    font-family: var(--font-os);
+  textarea.os-input.os-input--field,
+  textarea.os-input.os-input--quiet {
+    height: auto;
+    padding: 7px 10px;
   }
-  .os-input--guest.os-input--field {
-    background-color: var(--color-guest-bg);
+  textarea.os-input.os-input--lg:not(.os-input--bare) {
+    padding: 10px 0.875rem;
   }
-  .os-input--guest.os-input--field:read-only {
-    background-color: var(--color-os-card);
+  /* A picker's button, or a box around a bare input: the same field, as wide
+     as its place asks. */
+  .os-trigger {
+    width: auto;
   }
-  .os-input--guest.os-input--field:focus,
-  .os-input--guest.os-input--quiet:focus {
-    border-color: var(--color-guest-pick);
+  .os-trigger:hover:not(:disabled):not(:focus-within) {
+    border-color: var(--color-os-grey);
   }
-  .os-input--guest.os-input--field[aria-invalid="true"],
-  .os-input--guest.os-input--quiet[aria-invalid="true"] {
-    border-color: var(--color-destructive);
-  }
-  .os-input--guest.os-input--quiet:focus {
-    background-color: var(--color-guest-bg);
-  }
-
-  .os-input--auth.os-input--field {
-    padding: 0 0.75rem;
-    font-size: var(--text-sm, 14px);
-    color: var(--color-foreground);
-  }
-  input.os-input--auth.os-input--field {
-    height: 2.5rem;
-  }
-  .os-input--auth.os-input--field:hover:not(:disabled) {
-    border-color: var(--color-os-container-hi);
-  }
-  .os-input--auth.os-input--field:focus {
-    border-color: var(--color-os-accent);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-os-accent) 25%, transparent);
-  }
-  .os-input--auth.os-input--field[aria-invalid="true"] {
-    border-color: var(--color-destructive);
-  }
-  .os-input--auth.os-input--field:disabled {
-    background-color: color-mix(in srgb, var(--color-os-card) 60%, transparent);
+  /* A field nobody can change here: a well, with no edge to click into. */
+  .os-input--field:is(input, textarea):read-only {
+    border-color: transparent;
+    background-color: var(--color-os-well);
     color: var(--color-os-grey);
-    opacity: 1;
+  }
+  .os-input--quiet:is(input, textarea):read-only {
+    color: var(--color-os-grey);
+  }
+  .os-input--quiet {
+    border-color: transparent;
+    background-color: transparent;
+  }
+  .os-input--quiet:hover:not(:disabled):not(:focus) {
+    border-color: var(--color-os-container);
+  }
+  .os-input--field:focus,
+  .os-input--quiet:focus,
+  .os-trigger:focus-within,
+  .os-trigger[aria-expanded="true"] {
+    border-color: var(--color-os-focus);
+    background-color: var(--color-os-field);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-os-focus) 25%, transparent);
+  }
+  .os-input--field[aria-invalid="true"],
+  .os-input--quiet[aria-invalid="true"],
+  .os-trigger:has([aria-invalid="true"]) {
+    border-color: var(--color-destructive);
+  }
+  @media (hover: none) {
+    .os-input:not(.os-input--bare, textarea),
+    .os-trigger {
+      min-height: 40px;
+    }
+  }
+}
+
+/* Icon-only buttons (ui/IconButton.tsx). In @layer components so a caller's utility wins. */
+@layer components {
+  .os-icon-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--spacing-control-sm);
+    height: var(--spacing-control-sm);
+    border-radius: 8px;
+    color: var(--color-os-grey);
+    transition: background-color var(--dur-press) var(--ease-os), color var(--dur-press) var(--ease-os), scale var(--dur-press) var(--ease-os);
+  }
+  .os-icon-btn--md {
+    width: var(--spacing-control);
+    height: var(--spacing-control);
+  }
+  .os-icon-btn:hover,
+  .os-icon-btn[aria-pressed="true"],
+  .os-icon-btn[aria-expanded="true"] {
+    background: var(--color-os-hover-strong);
+    color: var(--color-os-fg);
+  }
+  .os-icon-btn--danger:hover {
+    background: color-mix(in srgb, var(--color-destructive) 10%, transparent);
+    color: var(--color-destructive);
+  }
+  .os-icon-btn:focus-visible {
+    outline: 2px solid var(--color-os-focus);
+    outline-offset: 1px;
+  }
+  .os-icon-btn:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .os-icon-btn:active {
+      scale: 0.98;
+    }
+  }
+  @media (hover: none) {
+    .os-icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+    }
   }
 }
 
@@ -2881,102 +2649,37 @@ html.dark .guest-page {
   }
 }
 
-@media (hover: none) {
-  .os-icon-btn {
-    min-width: 40px;
-    min-height: 40px;
-  }
-}
 
-/* Glass surfaces (journey pages). Translucent cards that blur a tinted ground
- * (.os-glass-backdrop). In @layer components so any utility still wins, and
- * they fall back to the solid surface where blur is off or unsupported. */
-.os-glass-scope {
-  position: relative;
-  isolation: isolate;
-}
-.os-glass-backdrop {
-  position: absolute;
-  inset: -2rem;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(42rem 30rem at 6% -6%, color-mix(in srgb, var(--color-os-container-hi) 42%, transparent), transparent 70%),
-    radial-gradient(38rem 32rem at 98% 10%, color-mix(in srgb, var(--color-os-container) 70%, transparent), transparent 70%),
-    radial-gradient(46rem 34rem at 55% 112%, color-mix(in srgb, var(--color-os-container-hi) 30%, transparent), transparent 70%);
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, #000 62%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent), linear-gradient(to bottom, #000 62%, transparent);
-  mask-composite: intersect;
-}
+/* Glass, only for a toolbar that floats over a canvas scrolling underneath.
+   Solid where blur is off or unsupported. */
 @layer components {
   .os-glass {
-    border: 1px solid color-mix(in srgb, var(--color-os-bg) 60%, var(--color-os-container));
-    background: color-mix(in srgb, var(--color-os-card) 58%, transparent);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-os-bg) 75%, transparent),
-      0 10px 30px -14px var(--color-os-shadow);
+    border: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-os-card) 72%, transparent);
     -webkit-backdrop-filter: blur(18px) saturate(1.5);
     backdrop-filter: blur(18px) saturate(1.5);
   }
-  .os-glass-gloss {
-    border-color: color-mix(in srgb, var(--color-os-bg) 80%, var(--color-os-container));
-    background: linear-gradient(
-      158deg,
-      color-mix(in srgb, var(--color-os-bg) 78%, transparent) 0%,
-      color-mix(in srgb, var(--color-os-card) 34%, transparent) 42%,
-      color-mix(in srgb, var(--color-os-card) 52%, transparent) 100%
-    );
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-os-bg) 95%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-os-bg) 35%, transparent),
-      inset 0 -1px 0 color-mix(in srgb, var(--color-os-container) 70%, transparent),
-      0 16px 36px -16px var(--color-os-shadow);
-    -webkit-backdrop-filter: blur(24px) saturate(1.9);
-    backdrop-filter: blur(24px) saturate(1.9);
+  @media (prefers-reduced-transparency: reduce) {
+    .os-glass {
+      background: var(--color-os-card);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
-  .os-glass-well {
-    border: 1px solid color-mix(in srgb, var(--color-os-bg) 50%, var(--color-os-container));
-    background: color-mix(in srgb, var(--color-os-well) 52%, transparent);
-    -webkit-backdrop-filter: blur(12px) saturate(1.3);
-    backdrop-filter: blur(12px) saturate(1.3);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .os-glass-backdrop {
-    display: none;
-  }
-  .os-glass,
-  .os-glass-gloss,
-  .os-glass-well {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .os-glass,
-  .os-glass-gloss {
-    background: var(--color-os-card);
-  }
-  .os-glass-well {
-    background: var(--color-os-well);
-  }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .os-glass,
-  .os-glass-gloss {
-    background: var(--color-os-card);
-  }
-  .os-glass-well {
-    background: var(--color-os-well);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .os-glass {
+      background: var(--color-os-card);
+    }
   }
 }
 
 /* The page edge moves with the panel edge: keep these timings equal to the panel's slide in and out. */
 @media (prefers-reduced-motion: no-preference) {
   [data-panel-avoid] {
-    transition: margin-right 180ms ease-in;
+    transition: margin-right var(--dur-slide) var(--ease-os);
   }
   :root[data-side-panel-open] [data-panel-avoid] {
-    transition: margin-right 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+    transition: margin-right var(--dur-slide) var(--ease-os);
   }
   :root[data-side-panel-resizing] [data-panel-avoid] {
     transition: none;

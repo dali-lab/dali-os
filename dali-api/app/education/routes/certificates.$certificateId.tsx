@@ -1,3 +1,4 @@
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 import { useLoaderData } from "react-router";
 import { BackLink } from "~/components/ui/BackLink";
 import type { Route } from "./+types/certificates.$certificateId";
@@ -6,9 +7,8 @@ import { redirectToLogin } from "~/lib/login-next";
 import { getCertificate } from "~/education/lib/certificates.server";
 import { getCertificateWebTemplate } from "~/education/lib/certificate-templates.server";
 import { isOfferingManager } from "~/education/lib/access.server";
-import { certificateFieldValue, isBoxField, LINE_HEIGHT, type PlacedField } from "~/education/lib/certificate-fields";
+import { CertificateTemplateView } from "~/education/components/CertificateTemplateView";
 import { fieldValues, templateFieldSizes } from "~/education/lib/certificate-pdf.server";
-import { formatDateShort } from "~/lib/display";
 import { buttonClasses } from "~/components/ui/Button";
 
 export const meta: Route.MetaFunction = ({ data }) => [
@@ -42,10 +42,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const back = isOwner
     ? {
-        to: `${auth.user.type === "member" ? "/education" : "/portal/education"}/${certificate.offeringId}/hub`,
+        to: `${auth.user.type === "member" ? "/education" : "/portal/education"}/${certificate.offeringId}`,
         label: "Back to course",
       }
-    : { to: `/education/manage/${certificate.offeringId}`, label: "Back to offering" };
+    : { to: `/education/${certificate.offeringId}`, label: "Back to course" };
 
   return { certificate, isOwner, back, webTemplate, templateValues, fieldSizes };
 }
@@ -85,8 +85,8 @@ export default function CertificatePage() {
               <p className="mt-5 text-sm text-foreground">
                 {certificate.startsAt && certificate.endsAt ? (
                   <>
-                    {formatDateShort(certificate.startsAt)} –{" "}
-                    {formatDateShort(certificate.endsAt)}
+                    {formatDateShortInZone(certificate.startsAt, APPLICATION_TZ)} –{" "}
+                    {formatDateShortInZone(certificate.endsAt, APPLICATION_TZ)}
                   </>
                 ) : null}
               </p>
@@ -96,7 +96,7 @@ export default function CertificatePage() {
                 </p>
               )}
               <p className="mt-8 text-xs text-muted-foreground">
-                Issued {formatDateShort(certificate.issuedAt)}
+                Issued {formatDateShortInZone(certificate.issuedAt, APPLICATION_TZ)}
               </p>
             </div>
           </div>
@@ -116,96 +116,19 @@ export default function CertificatePage() {
         <div className="flex justify-center gap-3 print:hidden">
           <a
             href={`/education/certificates/${certificate.id}/pdf`}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             Download PDF
           </a>
           <button
             type="button"
             onClick={() => window.print()}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
             Print
           </button>
         </div>
       </div>
-    </div>
-  );
-}
-
-/** On-screen render of a template certificate: the background image with the
- *  resolved field values overlaid. Uses CSS container-query units (cqw) so the
- *  text scales with the image at any width, matching the PDF's fractional
- *  placement — no JS measurement, print-safe. */
-function CertificateTemplateView({
-  template,
-  values,
-  sizes,
-}: {
-  template: { bgUrl: string; bgWidth: number; bgHeight: number; fields: PlacedField[] };
-  values: Parameters<typeof certificateFieldValue>[1];
-  sizes: number[];
-}) {
-  return (
-    <div
-      className="relative w-full overflow-hidden rounded-lg shadow-brand-2 [container-type:inline-size] print:shadow-none"
-      style={{ aspectRatio: `${template.bgWidth} / ${template.bgHeight}` }}
-    >
-      <img
-        src={template.bgUrl}
-        alt="Certificate"
-        className="absolute inset-0 h-full w-full object-contain"
-      />
-      {template.fields.map((f, i) => {
-        const text = certificateFieldValue(f.key, values);
-        if (!text) return null;
-        const size = sizes[i] ?? f.fontSize;
-        const common = {
-          fontSize: `${(size / template.bgWidth) * 100}cqw`,
-          color: f.color,
-          fontWeight: f.bold ? 700 : 400,
-          fontFamily: "Helvetica, Arial, sans-serif",
-        };
-        if (isBoxField(f)) {
-          return (
-            <span
-              key={`${f.key}-${i}`}
-              data-field={f.key}
-              className="absolute overflow-hidden break-words"
-              style={{
-                ...common,
-                left: `${f.x * 100}%`,
-                top: `${f.y * 100}%`,
-                width: `${f.w * 100}%`,
-                textAlign: f.align,
-                lineHeight: LINE_HEIGHT,
-              }}
-            >
-              {text}
-            </span>
-          );
-        }
-        return (
-          <span
-            key={`${f.key}-${i}`}
-            data-field={f.key}
-            className="absolute whitespace-nowrap leading-none"
-            style={{
-              ...common,
-              left: `${f.x * 100}%`,
-              top: `${f.y * 100}%`,
-              transform:
-                f.align === "center"
-                  ? "translateX(-50%)"
-                  : f.align === "right"
-                    ? "translateX(-100%)"
-                    : undefined,
-            }}
-          >
-            {text}
-          </span>
-        );
-      })}
     </div>
   );
 }

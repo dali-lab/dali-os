@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/hiring/lib/next-review.server", () => ({ loadNextReview: async () => ({ left: 0, next: null }) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -84,7 +85,7 @@ function makeDA(id: string, domainId: string) {
 
 function setupApplicationBase() {
   mockPrisma.application = mockPrisma.application ?? {};
-  mockPrisma.application.findUniqueOrThrow = vi.fn().mockResolvedValue({
+  mockPrisma.application.findUnique = vi.fn().mockResolvedValue({
     id: APPLICATION_ID,
     applicationCycleId: CYCLE_ID,
     answers: {},
@@ -220,6 +221,12 @@ describe("reviewer.application.$id loader — domain scoping", () => {
     expect(result.application.domainApplications).toHaveLength(0);
     const findManyArgs = mockPrisma.domainApplication.findMany.mock.calls[0][0];
     expect(findManyArgs.where.domainId.in).toEqual([]);
+  });
+
+  it("is not found for an application that does not exist", async () => {
+    mockPrisma.application.findUnique.mockResolvedValue(null);
+    await expect(callLoader()).rejects.toMatchObject({ status: 404 });
+    expect(logApplicationView).not.toHaveBeenCalled();
   });
 
   it("redirects to /login when hasCycleAccess denies", async () => {
@@ -420,7 +427,7 @@ describe("reviewer.application.$id loader — auto-create review row", () => {
 describe("reviewer.application.$id loader — prior applications", () => {
   function setApplicationBaseAnonymize(anonymizeReview: boolean) {
     vi.mocked(applicationBlindLabel).mockResolvedValue(anonymizeReview ? "Applicant 1" : null);
-    mockPrisma.application.findUniqueOrThrow = vi.fn().mockResolvedValue({
+    mockPrisma.application.findUnique = vi.fn().mockResolvedValue({
       id: APPLICATION_ID,
       applicationCycleId: CYCLE_ID,
       userId: "u-1",
@@ -533,7 +540,7 @@ describe("reviewer.application.$id loader — prior applications", () => {
 
     await callLoader();
 
-    expect(mockPrisma.application.findUniqueOrThrow.mock.calls[0][0].include.user).toEqual({
+    expect(mockPrisma.application.findUnique.mock.calls[0][0].include.user).toEqual({
       select: { id: true, firstName: true, lastName: true },
     });
     expect(mockPrisma.user.findUniqueOrThrow.mock.calls[0][0].select).toEqual({
@@ -630,7 +637,7 @@ describe("reviewer.application.$id action — save-review audit", () => {
   });
 
   it("logs the score and recommendation change against the review", async () => {
-    await save({ scores: { craft: 8 }, overallRecommendation: "Hire" });
+    expect(await save({ scores: { craft: 8 }, overallRecommendation: "Hire" })).toEqual({ saved: true });
 
     expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, expect.objectContaining({
       type: "hiring.review.updated",
@@ -651,9 +658,9 @@ describe("reviewer.application.$id action — save-review audit", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it("logs nothing when the reviewer has no review row to update", async () => {
+  it("logs nothing, and says nothing was saved, when the reviewer has no review row to update", async () => {
     mockPrisma.applicationReview.findFirst = vi.fn().mockResolvedValue(null);
-    await save({ scores: { craft: 8 }, overallRecommendation: "Hire" });
+    expect(await save({ scores: { craft: 8 }, overallRecommendation: "Hire" })).toEqual({ saved: false });
     expect(emit).not.toHaveBeenCalled();
   });
 });

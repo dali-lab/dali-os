@@ -1,3 +1,5 @@
+import { formatDateShort } from "~/lib/display";
+import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import {
   AlertCircle,
@@ -109,11 +111,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  return formatDateShort(iso);
 }
 
 export default function MentorshipHub() {
@@ -136,8 +134,8 @@ export default function MentorshipHub() {
   return (
     <main className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="sr-only">Mentorship</h1>
-        <h3 className="font-heading text-xl font-medium text-foreground">{subtitle}</h3>
+        <PageTitle hidden>Mentorship</PageTitle>
+        <h2 className="text-lg font-medium text-foreground">{subtitle}</h2>
       </header>
 
       {!data.grid.termSelected ? (
@@ -169,7 +167,7 @@ export default function MentorshipHub() {
           <div className="flex items-center gap-2 text-sm">
             {data.phase === "break" ? (
               <>
-                <CalendarClock className="w-4 h-4 text-muted-foreground shrink-0" />
+                <CalendarClock className="size-icon text-muted-foreground shrink-0" />
                 <span>
                   {data.breakLabel ? (
                     <>
@@ -190,7 +188,7 @@ export default function MentorshipHub() {
               </>
             ) : behind ? (
               <>
-                <AlertCircle className="w-4 h-4 text-os-accent shrink-0" />
+                <AlertCircle className="size-icon text-os-accent-ink shrink-0" />
                 <span>
                   <strong>{data.behindCount}</strong> mentor
                   {data.behindCount === 1 ? " is" : "s are"} behind on notes.
@@ -203,7 +201,7 @@ export default function MentorshipHub() {
                 className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground active:text-foreground"
               >
                 Weekly notes from every mentor in the lab
-                <ArrowRight className="w-4 h-4" aria-hidden />
+                <ArrowRight className="size-icon" aria-hidden />
               </Link>
             ) : null}
           </div>
@@ -212,10 +210,10 @@ export default function MentorshipHub() {
               to={`/mentorship/browse?term=${data.termId}${behind ? "&status=unfilled" : ""}`}
               className={cn(
                 "text-sm hover:underline inline-flex items-center gap-1 shrink-0",
-                behind ? "text-os-accent" : "text-muted-foreground",
+                behind ? "text-os-accent-ink" : "text-muted-foreground",
               )}
             >
-              <ArrowRight className="w-4 h-4" aria-hidden />
+              <ArrowRight className="size-icon" aria-hidden />
               <span className="sr-only">View</span>
             </Link>
           )}

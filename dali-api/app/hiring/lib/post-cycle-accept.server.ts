@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { applicationState } from "~/hiring/lib/application-pipeline-filter";
 import type { Question } from "~/types";
 import { logAuditEvent } from "~/lib/audit";
 import { withEvents, type EventTx } from "~/lib/events/emit.server";
@@ -106,7 +107,7 @@ async function loadExistingApplication(userId: string, cycleId: string) {
       startTermId: true,
       applicationFormVersionId: true,
       applicationFormVersion: { select: { questions: true } },
-      statusUpdates: { where: { newStatus: "Submitted" }, take: 1, select: { id: true } },
+      statusUpdates: { select: { newStatus: true, createdAt: true } },
       domainApplications: {
         select: {
           id: true,
@@ -135,7 +136,7 @@ function factsFor(
     isMember: !!user?.daliMember,
     application: app
       ? {
-          submitted: app.statusUpdates.length > 0,
+          submitted: applicationState(app.statusUpdates) !== "Draft",
           domains: app.domainApplications.map((da) => {
             const released = da.decisions.find((d) => d.stage === "Released")?.type ?? null;
             return {

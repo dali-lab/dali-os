@@ -15,6 +15,8 @@ import { GallerySimilarStrip } from "../GallerySimilarStrip";
 import { NoSearchMatches, SearchCount } from "../GallerySearchResults";
 import type { GalleryTileData, SimilarStrip } from "~/community/lib/gallery.server";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
@@ -77,7 +79,7 @@ describe("search results copy", () => {
     act(() => root.render(<NoSearchMatches q="giraffe" contentSearch />));
     expect(container.textContent).toContain('No photos match "giraffe"');
     expect(container.textContent).toContain("Search looks at captions, names and what's in each photo.");
-    expect(container.querySelector("[data-empty-state-art='search']")).not.toBeNull();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
   });
 
   it("doesn't promise photo content when that search is off", () => {

@@ -16,11 +16,11 @@ Open [Projects](/projects) from the sidebar. Every lab member can see every proj
 - Use the filter bar to narrow by **Status**, **Term**, **Website** or **Partner**. The list opens filtered to the current term, so past projects are hidden until you change or clear the Term filter. Clear the filters to see everything.
 - Switch between cards and a list with the view toggle. Click a project to open it.
 
-The **Website** filter is about the public showcase card, with values like Published, Needs review, In progress, Not started, Archived and Not written up.
+The **Website** filter is about the public showcase card, with values like Live, In review, In progress, Not started, Archived and Not written up.
 
 ## Start a project
 
-Only Core can create projects. Click **New project** on the hub, then fill in a name, an optional description, a status, a start term and a partner. If your lab has project templates, pick one under **Start from template** to begin with its epics and structure. Pick **Blank project** to start empty. Click **Create** to open the new page.
+Only Core can create projects. Click **New project** on the hub, then fill in a name, an optional description, a status, a start term and a partner. If your lab has project templates, pick one under **Template** to begin with its epics and structure. Pick **Blank project** to start empty. Click **Create** to open the new page.
 
 ## The project page
 
@@ -47,11 +47,11 @@ When Core finalizes staffing for a project with **Create team email group** tick
 
 ## Project settings
 
-Core and staffing leads see a gear at the right end of the tab row. Click it to open settings on the page, in place of the tab you were on. Staffing leads can read it, but only Core can change it, save a template or delete the project. It holds:
+Core and staffing leads see a gear at the right end of the tab row, which opens **Settings**. It is also in the ⋯ menu. Staffing leads can read it, but only Core can change it, save a template or delete the project. It holds:
 
 - **Status**: Active, Paused or Archived.
 - **Visibility**: a private project is left out of project dropdowns on forms. It is still listed on the hub and in search, and its team still sees it.
-- **Recording policy**: turn meeting recording off for this project's meetings.
+- **Meeting recording**: turn meeting recording off for this project's meetings.
 - Declared roles (domains), the project's terms, and a written challenge for each role in each term. The current term's challenge shows on **Project details**.
 - **Save as template**: turn the project's structure into a template for new projects.
 - **Danger zone**: **Delete project** asks you to type the project name first. It is blocked while the project still has things attached, and the message lists what.
@@ -65,4 +65,4 @@ Each project has two previews. The project's page-bar menu lists the other views
 
 ## Publish a showcase
 
-The status menu at the top of **Public view** has Not started, In progress, Needs review, Published and Archived. Only Core can change it. Choosing Published asks you to confirm, because it makes the project visible to anyone on the internet at dali.website. Anything other than Published keeps the project off the site.
+The status menu at the top of **Public view** has Not started, In progress, In review, Live and Archived. Only Core can change it. Choosing Live asks you to confirm, because it makes the project visible to anyone on the internet at dali.website. Anything other than Published keeps the project off the site.

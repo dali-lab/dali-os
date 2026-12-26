@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useContext,
   useId,
@@ -9,9 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import { AlertTriangle } from "lucide-react";
+import { DialogContext } from "./dialog-context";
+import { TextArea } from "./TextArea";
+import { TextInput } from "./TextInput";
 import { MODAL_TITLE_CLASS, Modal, ModalFooter } from "~/components/Modal";
-import { buttonClasses } from "~/components/ui/Button";
-import { cn } from "~/lib/cn";
+import { Button, buttonClasses, type ButtonTone, type ButtonVariant } from "~/components/ui/Button";
 
 /**
  * App-wide confirm/prompt dialogs — a styled, accessible, dark-mode-aware
@@ -83,20 +84,36 @@ export interface ChoiceOptions {
   cancelLabel?: string;
 }
 
+export interface ChooseAction<T extends string> {
+  value: T;
+  label: string;
+  variant?: ButtonVariant;
+  tone?: ButtonTone;
+}
+
+export interface ChooseOptions<T extends string> {
+  title: string;
+  description?: ReactNode;
+  cancelLabel?: string;
+  /** The footer buttons after Cancel, left to right. The last one is the main one and takes focus. */
+  actions: ChooseAction<T>[];
+}
+
 export interface DialogApi {
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
   prompt: (opts: PromptOptions) => Promise<string | null>;
   /** Multi-option chooser. Resolves the picked option's value, or null on
    * cancel/dismiss — dismiss is NEVER coerced into an option. */
   choice: (opts: ChoiceOptions) => Promise<string | null>;
+  /** A question with more than one way forward, as footer buttons. Null on cancel. */
+  choose: <T extends string>(opts: ChooseOptions<T>) => Promise<T | null>;
 }
-
-const DialogContext = createContext<DialogApi | null>(null);
 
 type ActiveDialog =
   | { kind: "confirm"; opts: ConfirmOptions }
   | { kind: "prompt"; opts: PromptOptions }
-  | { kind: "choice"; opts: ChoiceOptions };
+  | { kind: "choice"; opts: ChoiceOptions }
+  | { kind: "choose"; opts: ChooseOptions<string> };
 
 export function DialogProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<ActiveDialog | null>(null);
@@ -142,9 +159,19 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const choose = useCallback(
+    <T extends string>(opts: ChooseOptions<T>) =>
+      new Promise<T | null>((resolve) => {
+        resolverRef.current?.(null);
+        resolverRef.current = resolve as (v: boolean | string | null) => void;
+        setActive({ kind: "choose", opts });
+      }),
+    [],
+  );
+
   const value = useMemo(
-    () => ({ confirm, prompt, choice }),
-    [confirm, prompt, choice],
+    () => ({ confirm, prompt, choice, choose }),
+    [confirm, prompt, choice, choose],
   );
 
   return (
@@ -171,6 +198,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           onPick={(v) => settle(v)}
         />
       )}
+      {active?.kind === "choose" && (
+        <ChooseDialogView opts={active.opts} onCancel={() => settle(null)} onPick={(v) => settle(v)} />
+      )}
     </DialogContext.Provider>
   );
 }
@@ -179,7 +209,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 function warningIcon() {
   return (
     <AlertTriangle
-      className="w-5 h-5 text-destructive shrink-0 mt-0.5"
+     className="size-icon-lg text-destructive shrink-0 mt-0.5"
       aria-hidden
     />
   );
@@ -267,9 +297,6 @@ function ConfirmDialogView({
   );
 }
 
-const PROMPT_FIELD_CLASS =
-  "w-full rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent focus:outline-none";
-
 function PromptDialogView({
   opts,
   onCancel,
@@ -299,7 +326,7 @@ function PromptDialogView({
   };
 
   return (
-    <Modal open onClose={onCancel} labelledBy={titleId} initialFocusRef={inputRef}>
+    <Modal open onClose={onCancel} labelledBy={titleId} initialFocusRef={inputRef} isDirty={false}>
       <form onSubmit={submit} className="os-form">
         <div className="flex items-start gap-3">
           {destructive && warningIcon()}
@@ -321,7 +348,7 @@ function PromptDialogView({
             </span>
           )}
           {opts.multiline ? (
-            <textarea
+            <TextArea
               ref={inputRef}
               rows={4}
               value={value}
@@ -330,23 +357,28 @@ function PromptDialogView({
                 if (error) setError(null);
               }}
               placeholder={opts.placeholder}
-              className={cn(PROMPT_FIELD_CLASS, "resize-y")}
+              invalid={!!error}
+              aria-describedby={error ? `${titleId}-error` : undefined}
             />
           ) : (
-            <input
+            <TextInput
               ref={inputRef}
-              type="text"
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
                 if (error) setError(null);
               }}
               placeholder={opts.placeholder}
-              className={PROMPT_FIELD_CLASS}
+              invalid={!!error}
+              aria-describedby={error ? `${titleId}-error` : undefined}
             />
           )}
         </label>
-        {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
+        {error && (
+          <p id={`${titleId}-error`} role="alert" className="mt-1.5 text-xs text-destructive">
+            {error}
+          </p>
+        )}
         <ModalFooter onCancel={onCancel} cancelLabel={opts.cancelLabel}>
           <button
             type="submit"
@@ -388,13 +420,13 @@ function ChoiceDialogView({
             disabled={current}
             aria-current={current ? "true" : undefined}
             onClick={() => onPick(o.value)}
-            className={`w-full rounded-os-item border bg-os-well px-3.5 py-2.5 text-left text-sm text-foreground transition-colors focus-visible:border-os-accent focus-visible:outline-none ${
-              current ? "cursor-default border-os-accent" : "border-os-container hover:border-os-container-hi"
+            className={`w-full rounded-os-item border bg-popover px-3.5 py-2.5 text-left text-sm text-foreground transition-colors focus-visible:border-os-accent-ink focus-visible:outline-none ${
+              current ? "cursor-default border-os-accent-ink" : "border-border hover:border-os-container-hi"
             }`}
           >
             <span className="flex items-center justify-between gap-2">
               <span className="font-medium">{o.label}</span>
-              {current && <span className="text-xs font-semibold text-os-accent">Current</span>}
+              {current && <span className="text-xs font-semibold text-os-accent-ink">Current</span>}
             </span>
             {o.description && (
               <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -407,6 +439,40 @@ function ChoiceDialogView({
       </div>
       <ModalFooter onCancel={onCancel} cancelLabel={opts.cancelLabel}>
         {null}
+      </ModalFooter>
+    </Modal>
+  );
+}
+
+function ChooseDialogView({
+  opts,
+  onCancel,
+  onPick,
+}: {
+  opts: ChooseOptions<string>;
+  onCancel: () => void;
+  onPick: (value: string) => void;
+}) {
+  const titleId = useId();
+  const mainRef = useRef<HTMLButtonElement>(null);
+  return (
+    <Modal open onClose={onCancel} labelledBy={titleId} initialFocusRef={mainRef}>
+      <h2 id={titleId} className={MODAL_TITLE_CLASS}>
+        {opts.title}
+      </h2>
+      {opts.description && <div className="mt-1 text-sm text-muted-foreground">{opts.description}</div>}
+      <ModalFooter onCancel={onCancel} cancelLabel={opts.cancelLabel}>
+        {opts.actions.map((a, i) => (
+          <Button
+            key={a.value}
+            ref={i === opts.actions.length - 1 ? mainRef : undefined}
+            variant={a.variant}
+            tone={a.tone}
+            onClick={() => onPick(a.value)}
+          >
+            {a.label}
+          </Button>
+        ))}
       </ModalFooter>
     </Modal>
   );

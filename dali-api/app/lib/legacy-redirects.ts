@@ -49,6 +49,7 @@ export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   { path: "admin/activities/:id", to: ({ params }) => `/admin/onboarding/${seg(params.id)}`, status: 301, query: "keep" },
   { path: "admin/platform/infrastructure", to: "/admin/infrastructure", status: 301, query: "keep" },
   { path: "core/rooms", to: "/admin/rooms", status: 301, query: "keep" },
+  { path: "rooms", to: "/calendar/rooms", status: 301, query: "keep" },
 
   { path: "hiring/emails", to: "/core/communications/email", status: 302, query: "drop" },
   { path: "hiring/emails/:id", to: "/core/communications/email", status: 302, query: "drop" },
@@ -98,7 +99,7 @@ export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   {
     path: "forms/responses/:formId",
     to: ({ params, search }) => {
-      const next = new URLSearchParams({ view: "results" });
+      const next = new URLSearchParams({ tab: "summary" });
       const version = search.get("version");
       if (version) next.set("version", version);
       return `/forms/edit/${seg(params.formId)}?${next}`;

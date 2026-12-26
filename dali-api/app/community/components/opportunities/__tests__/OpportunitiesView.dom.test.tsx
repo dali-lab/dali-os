@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("react-router", () => ({
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
   Link: ({ to, children, className }: { to: string; children?: React.ReactNode; className?: string }) => (
     <a href={to} className={className}>
       {children}
@@ -20,7 +21,7 @@ vi.mock("~/hooks/useRefreshedLoadMore", () => ({
   useRefreshedLoadMore: ({ items }: { items: unknown[] }) => ({ items, pager: {} }),
 }));
 vi.mock("~/community/lib/opportunities", () => ({ OPPORTUNITY_IDS_MAX: 50 }));
-vi.mock("~/partners/lib/referral-status", () => ({ REFERRAL_STATUS_LABEL: {} }));
+vi.mock("~/partners/lib/referral-status", () => ({ REFERRAL_STATUS_LABEL: {}, REFERRAL_STATUS_MEANING: {} }));
 vi.mock("~/community/components/opportunities/OpportunityPostCard", () => ({
   OpportunityPostCard: ({ post }: { post: { id: string } }) => <article data-post={post.id} />,
 }));
@@ -70,13 +71,13 @@ describe("OpportunitiesView empty state", () => {
 });
 
 describe("OpportunitiesView layout", () => {
-  it("puts the composer in the feed column so the Show panel lines up with it", () => {
+  it("puts the composer and the kind filter in the feed column", () => {
     const doc = new DOMParser().parseFromString(render(page()), "text/html");
     const composerPrompt = [...doc.querySelectorAll("span")].find((el) => el.textContent === "Hiring, or open to a chat?");
     const empty = doc.querySelector("[data-empty-state-art]");
     const feedColumn = empty?.closest(".flex-1");
     expect(feedColumn).toBeTruthy();
     expect(feedColumn?.contains(composerPrompt ?? null)).toBe(true);
-    expect(feedColumn?.parentElement?.querySelector('nav[aria-label="Show"]')).toBeTruthy();
+    expect(feedColumn?.querySelector("[data-slot=filter-bar]")).toBeTruthy();
   });
 });

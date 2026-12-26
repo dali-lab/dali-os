@@ -125,7 +125,7 @@ export function ResponsePanel({
         editing ? (
           <ResponseEditFooter editor={editor} onCancel={() => void cancel()} />
         ) : (
-          record.actions && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-os-container py-3">{record.actions}</div>
+          record.actions && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3">{record.actions}</div>
         )
       }
     >
@@ -136,7 +136,7 @@ export function ResponsePanel({
           {record.subtitle && <p className="text-xs text-muted-foreground">{record.subtitle}</p>}
         </div>
         {!editing && record.canEdit && (
-          <Button variant="secondary" size="sm" onClick={() => setEditingId(record.id)}>
+          <Button variant="secondary" onClick={() => setEditingId(record.id)}>
             Edit
           </Button>
         )}

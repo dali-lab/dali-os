@@ -21,6 +21,7 @@ vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn() 
 const { default: FilePage } = await import("../documents.file.$fileId");
 const { PageBarSlotProvider, usePageBarTargetSetters } = await import("~/components/shell/page-bar-slot");
 const { OverflowMenu } = await import("~/components/shell/OverflowMenu");
+const { ToastProvider } = await import("~/components/ui/toast");
 const { PageBarTrail } = await import("~/components/Breadcrumbs");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -62,6 +63,8 @@ const bodies = (fn: ReturnType<typeof mockFetch>, url: string) =>
 const data = (canEdit: boolean, canShare = false) => ({
   fileId: "f1",
   projectId: null,
+  workspaceType: "Lab",
+  workspaceId: null,
   title: "Budget.pdf",
   tags: [],
   allTags: [],
@@ -88,7 +91,7 @@ async function mount(canEdit: boolean, canShare = false) {
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () => {
-    root.render(createElement(Stub, { initialEntries: ["/documents/file/f1"] }));
+    root.render(createElement(ToastProvider, null, createElement(Stub, { initialEntries: ["/documents/file/f1"] })));
   });
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0));
@@ -106,7 +109,7 @@ describe("uploaded file page", () => {
   it("has no in-page title and shows the version and size as status", async () => {
     await mount(true);
     expect(container.querySelector("h1")).toBeNull();
-    expect(container.querySelector("[data-testid=status]")!.textContent).toBe("v2 · 48 KB");
+    expect(container.querySelector("[data-testid=status]")!.textContent).toBe("V2, 48 KB");
   });
 
   it("puts Download in the actions slot, pointing at the shown version", async () => {
@@ -119,7 +122,7 @@ describe("uploaded file page", () => {
   it("shows the standard Share button before Download for someone who can manage sharing", async () => {
     await mount(true, true);
     const actions = container.querySelector("[data-testid=actions]")!;
-    const share = actions.querySelector<HTMLElement>("button[aria-label='Share']")!;
+    const share = [...actions.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Share")!;
     expect(share).not.toBeNull();
     expect(share.compareDocumentPosition(actions.querySelector("a")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -127,7 +130,7 @@ describe("uploaded file page", () => {
   it("opens the file share dialog from the Share button", async () => {
     const fetchMock = mockFetch();
     await mount(true, true);
-    await act(async () => container.querySelector<HTMLElement>("button[aria-label='Share']")!.click());
+    await act(async () => [...container.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Share")!.click());
     const urls = (fetchMock.mock.calls as unknown as [string][]).map(([u]) => u);
     expect(urls).toContain("/api/files/f1/share");
     expect(document.body.textContent).toContain("Share “Budget.pdf”");
@@ -135,7 +138,7 @@ describe("uploaded file page", () => {
 
   it("hides Share from someone who cannot manage sharing, even an editor", async () => {
     await mount(true, false);
-    expect(container.querySelector("button[aria-label='Share']")).toBeNull();
+    expect([...container.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Share")).toBeUndefined();
     expect(container.querySelector("[data-testid=actions] a")).not.toBeNull();
   });
 
@@ -143,12 +146,21 @@ describe("uploaded file page", () => {
     await mount(true);
     expect(container.textContent).not.toContain("Upload new version");
     await act(async () => container.querySelector<HTMLElement>("[aria-label='More actions']")!.click());
-    expect([...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(["Upload new version"]);
+    expect([...document.body.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(["Upload new version", "Delete file"]);
   });
 
   it("has no overflow for a viewer", async () => {
     await mount(false);
     expect(container.querySelector("[aria-label='More actions']")).toBeNull();
+  });
+});
+
+describe("uploaded file versions", () => {
+  it("tags the current version with a plain label", async () => {
+    await mount(false);
+    const tag = [...container.querySelectorAll("li span")].find((s) => s.textContent === "Current")!;
+    expect(tag.className).toContain("bg-os-tag");
+    expect(tag.className).not.toContain("accent");
   });
 });
 

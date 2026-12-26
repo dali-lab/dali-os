@@ -35,7 +35,7 @@ function show(binding: object, document: object = {}) {
   return renderDom(<BindingsPanel />).container;
 }
 const rescindButton = (c: HTMLElement) =>
-  [...c.querySelectorAll("button")].find((b) => b.textContent?.includes("Rescind"));
+  [...c.querySelectorAll("button")].find((b) => b.textContent?.includes("Revoke"));
 
 beforeEach(() => vi.clearAllMocks());
 

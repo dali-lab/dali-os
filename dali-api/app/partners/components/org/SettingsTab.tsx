@@ -1,15 +1,16 @@
+import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { useRef, useState } from "react";
 import { Form, useSubmit } from "react-router";
 import { Select, Combobox } from "~/components/ui/floating";
 import { AtSign, Building2, Eye, Globe, Image as ImageIcon, Landmark, MapPin, Pencil, Star, Tag, Tags, User, UserPlus } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Button } from "~/components/ui/Button";
-import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
+import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { DetailEditRow, DetailRow, OS_DETAIL_CARD, OS_DETAIL_ICON } from "~/components/os-page";
 import { cn } from "~/lib/cn";
 import { EditableSection } from "~/components/EditableSection";
-import { DotPill } from "./OrgStatusPill";
+import { Pill } from "~/components/ui/Pill";
 import { PARTNER_ORG_TYPES, PARTNER_ORG_TYPE_LABELS } from "../../lib/partner-org";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
 import { memberName } from "./org-tabs";
@@ -29,7 +30,7 @@ function DetailsFields({
   editing: boolean;
   allContacts: { id: string; name: string; email: string | null }[];
 }) {
-  const { formClass, formTrigger } = useOsChrome();
+  const { formClass } = useOsChrome();
   const [individual, setIndividual] = useState(org.isIndividual);
   const [showcaseConsent, setShowcaseConsent] = useState(org.showcaseConsent);
   const [referredByContactId, setReferredByContactId] = useState(
@@ -37,7 +38,6 @@ function DetailsFields({
   );
   const soleContact = org.memberships[0]?.contact ?? null;
   const ic = OS_DETAIL_ICON;
-  const dash = <span className="text-os-muted">—</span>;
 
   if (editing) {
     return (
@@ -125,7 +125,7 @@ function DetailsFields({
               { value: "", label: "None" },
               ...allContacts.map((c) => ({ value: c.id, label: c.name || c.email || c.id })),
             ]}
-            className={cn(formTrigger, "flex border-os-container")}
+            className="flex w-full"
           />
         </DetailEditRow>
         <DetailEditRow icon={<User className={ic} />} label="Individual">
@@ -146,7 +146,7 @@ function DetailsFields({
           />
         </DetailEditRow>
         <div className="col-span-2 flex flex-col gap-2 py-3">
-          <span className="flex items-center gap-2.5 text-sm text-os-grey">
+          <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
             <Pencil className={ic} />
             Notes
           </span>
@@ -163,45 +163,45 @@ function DetailsFields({
       </DetailRow>
       {org.isIndividual ? (
         <DetailRow icon={<AtSign className={ic} />} label="Email">
-          {soleContact?.email ?? dash}
+          {soleContact?.email ?? EMPTY_VALUE}
         </DetailRow>
       ) : (
         <>
           <DetailRow icon={<Globe className={ic} />} label="Website">
-            {org.website ?? dash}
+            {org.website ?? EMPTY_VALUE}
           </DetailRow>
           <DetailRow icon={<ImageIcon className={ic} />} label="Logo URL">
-            {org.logoUrl ? <span className="break-all">{org.logoUrl}</span> : dash}
+            {org.logoUrl ? <span className="break-all">{org.logoUrl}</span> : EMPTY_VALUE}
           </DetailRow>
           <DetailRow icon={<Star className={ic} />} label="Primary contact">
             {org.memberships.find((m) => m.id === org.primaryContactId)
               ? memberName(org.memberships.find((m) => m.id === org.primaryContactId)!.contact)
-              : dash}
+              : EMPTY_VALUE}
           </DetailRow>
         </>
       )}
       <DetailRow icon={<Tag className={ic} />} label="Type">
-        {org.type ? PARTNER_ORG_TYPE_LABELS[org.type] : dash}
+        {org.type ? PARTNER_ORG_TYPE_LABELS[org.type] : EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<Landmark className={ic} />} label="Legal entity name">
-        {org.legalEntityName ?? dash}
+        {org.legalEntityName ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<MapPin className={ic} />} label="Address">
-        {org.address ?? dash}
+        {org.address ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<Tags className={ic} />} label="Tags">
         {org.tags.length > 0 ? (
           <span className="flex flex-wrap justify-end gap-1.5">
             {org.tags.map((t) => (
-              <DotPill key={t}>{t}</DotPill>
+              <Pill key={t}>{t}</Pill>
             ))}
           </span>
         ) : (
-          dash
+          EMPTY_VALUE
         )}
       </DetailRow>
       <DetailRow icon={<UserPlus className={ic} />} label="Referred by">
-        {allContacts.find((c) => c.id === org.referredByContactId)?.name ?? dash}
+        {allContacts.find((c) => c.id === org.referredByContactId)?.name ?? EMPTY_VALUE}
       </DetailRow>
       <DetailRow icon={<User className={ic} />} label="Individual">
         {org.isIndividual ? "Yes" : "No"}
@@ -210,11 +210,11 @@ function DetailsFields({
         {org.showcaseConsent ? "Yes" : "No"}
       </DetailRow>
       <div className="flex flex-col gap-2 py-3">
-        <span className="flex items-center gap-2.5 text-sm text-os-grey">
+        <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
           <Pencil className={ic} />
           Notes
         </span>
-        <p className="whitespace-pre-wrap text-sm text-foreground">{org.notes ?? "—"}</p>
+        <p className="whitespace-pre-wrap text-sm text-foreground">{org.notes ?? EMPTY_VALUE}</p>
       </div>
     </div>
   );
@@ -238,8 +238,8 @@ function MergeOrgCard({
   return (
     <section className={os.sectionShell}>
       <h2 className={os.sectionTitle}>Merge into another organization</h2>
-      <div className={cn("rounded-os-card bg-os-card", os.panelPad, "flex flex-col gap-3")}>
-        <p className="text-sm text-os-grey">
+      <div className={cn("rounded-os-card bg-card border border-border", os.panelPad, "flex flex-col gap-3")}>
+        <p className="text-sm text-muted-foreground">
           Members, applications, project links, activity, invites, and invoices move to the
           organization you pick. This organization is deleted. It can't be undone.
         </p>
@@ -250,7 +250,7 @@ function MergeOrgCard({
             ariaLabel="Merge into"
             placeholder="Choose an organization…"
             options={otherOrgs.map((o) => ({ value: o.id, label: o.name }))}
-            className={cn(os.formTrigger, "min-w-[220px] flex-1 border-os-container")}
+            className="min-w-[220px] flex-1"
           />
           <Form method="post" ref={formRef}>
             <input type="hidden" name="intent" value="org-merge" />
@@ -287,16 +287,13 @@ export function SettingsTab({
   otherOrgs,
   allContacts,
   canEdit,
-  canDeleteOrg,
 }: {
   org: PartnerOrgLoaderData["org"];
   otherOrgs: PartnerOrgLoaderData["otherOrgs"];
   allContacts: PartnerOrgLoaderData["allContacts"];
   canEdit: boolean;
-  canDeleteOrg: boolean;
 }) {
   const submit = useSubmit();
-  const confirmSubmit = useConfirmSubmit();
   const detailsFormRef = useRef<HTMLFormElement>(null);
   return (
     <>
@@ -316,32 +313,6 @@ export function SettingsTab({
 
     {canEdit && <MergeOrgCard org={org} otherOrgs={otherOrgs} />}
 
-    {/* Cleanup for duplicate-org husks — only offered when truly empty. */}
-    {canDeleteOrg && (
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-destructive/30 p-5">
-        <div>
-          <h2 className="text-sm font-semibold text-foreground">Delete organization</h2>
-          <p className="mt-0.5 text-xs text-os-grey">
-            No members, projects, applications, or pending invites. This organization can
-            be removed.
-          </p>
-        </div>
-        <Form
-          method="post"
-          onSubmit={confirmSubmit({
-            title: `Delete ${org.name}?`,
-            description: "This can't be undone.",
-            confirmLabel: "Delete",
-            tone: "destructive",
-          })}
-        >
-          <input type="hidden" name="intent" value="org-delete" />
-          <Button type="submit" variant="destructive">
-            Delete organization
-          </Button>
-        </Form>
-      </section>
-    )}
     </>
   );
 }

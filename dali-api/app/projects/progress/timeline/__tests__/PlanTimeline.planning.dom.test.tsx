@@ -156,7 +156,7 @@ function item(text: string): HTMLElement {
 }
 
 function openMore(rowId: string) {
-  click(q(`[data-label="${rowId}"] [aria-label="More"]`));
+  click(q(`[data-label="${rowId}"] [aria-label^="Actions for"]`));
 }
 
 function type(el: HTMLInputElement, value: string) {
@@ -443,12 +443,12 @@ describe("PlanTimeline new epic row", () => {
   it("shows no planning controls to viewers or on the partner roadmap", () => {
     setup({ planning: planning(), editable: false });
     expect(q("[data-new-epic]")).toBeNull();
-    expect(label("More")).toBeNull();
+    expect(q(`[aria-label^="Actions for"]`)).toBeNull();
     act(() => root!.unmount());
     root = createRoot(host!);
     act(() => root!.render(<PlanTimeline {...baseProps({ planning: planning(), audience: "partner", editable: true })} />));
     expect(q("[data-new-epic]")).toBeNull();
-    expect(label("More")).toBeNull();
+    expect(q(`[aria-label^="Actions for"]`)).toBeNull();
   });
 });
 

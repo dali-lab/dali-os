@@ -38,9 +38,24 @@ function type(el: HTMLInputElement, text: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 const list = () => document.querySelector("[data-field-popover]") as HTMLElement | null;
-const openList = () => act(() => input().focus());
+const openList = () => act(() => {
+  input().focus();
+  input().click();
+});
 
 describe("TimeField dropdown", () => {
+  it("stays closed when a dialog focuses it, and opens on a click, the down arrow or typing", () => {
+    mount(createElement(TimeField, { value: "14:00", onChange: () => {} }));
+    act(() => input().focus());
+    expect(list()).toBeNull();
+    act(() => void input().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+    expect(list()).not.toBeNull();
+    act(() => input().blur());
+    act(() => input().focus());
+    act(() => type(input(), "3"));
+    expect(list()).not.toBeNull();
+  });
+
   it("scrolls the selected time into view on open, rather than opening on 12:00 AM", () => {
     mount(createElement(TimeField, { value: "14:00", onChange: () => {} }));
     openList();

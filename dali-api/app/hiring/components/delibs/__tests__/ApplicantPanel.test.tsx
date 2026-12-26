@@ -16,7 +16,7 @@ function render(
   );
 }
 
-describe("ReviewsSection — Internal Feedback / Rejection Rationale", () => {
+describe("ReviewsSection — feedback and the reason for a no", () => {
   it("renders labeled feedback and rationale with the reviewer's content", () => {
     const html = render([
       {
@@ -30,8 +30,8 @@ describe("ReviewsSection — Internal Feedback / Rejection Rationale", () => {
       },
     ]);
 
-    expect(html).toContain("Internal Feedback");
-    expect(html).toContain("Rejection Rationale");
+    expect(html).toContain("Feedback for the team");
+    expect(html).toContain("Reason, if we say no");
     expect(html).toContain("Strong communicator, weak on systems design.");
     expect(html).toContain("Did not meet the bar for the backend role.");
     expect(html).not.toContain("No internal feedback provided");
@@ -52,8 +52,8 @@ describe("ReviewsSection — Internal Feedback / Rejection Rationale", () => {
     ]);
 
     // Labels are always present so a lead can scan for them.
-    expect(html).toContain("Internal Feedback");
-    expect(html).toContain("Rejection Rationale");
+    expect(html).toContain("Feedback for the team");
+    expect(html).toContain("Reason, if we say no");
     // Empty fields fall back to a muted placeholder instead of being omitted.
     expect(html).toContain("No internal feedback provided");
     expect(html).toContain("No rejection rationale provided");
@@ -133,14 +133,14 @@ describe("InterviewPrepNoteSection", () => {
     });
     expect(html).toContain("Interview Prep Note");
     // DocEditor mounts client-side; SSR shows its DocEditorFallback shell.
-    expect(html).toContain("Loading editor…");
-    expect(html).not.toContain("Session expired");
+    expect(html).toContain("Loading editor");
+    expect(html).not.toContain("Your session expired");
   });
 
   it("shows a session-expired fallback when editable without a token", () => {
     const html = renderNote({ editable: true, collabToken: null, note: null });
     expect(html).toContain("Interview Prep Note");
-    expect(html).toContain("Session expired");
+    expect(html).toContain("Your session expired");
   });
 
   it("renders the note read-only when not editable", () => {
@@ -150,7 +150,7 @@ describe("InterviewPrepNoteSection", () => {
     });
     expect(html).toContain("Interview Prep Note");
     expect(html).toContain("Ask about the migration rollback plan.");
-    expect(html).not.toContain("Loading editor…");
+    expect(html).not.toContain("Loading editor");
   });
 
   it("renders nothing when not editable and the note is empty", () => {

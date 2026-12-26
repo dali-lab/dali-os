@@ -1,11 +1,12 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { EllipsisVertical, FilePlus, FileText, List, MoreHorizontal, PanelLeftClose, Plus } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
-import { IconButton } from "~/components/ui/IconButton";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { IconButton, iconButtonClass } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Combobox, InfoTip, Menu, Select, Tooltip } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
@@ -113,7 +114,7 @@ function NotebookControls({
 
   async function dissolve() {
     const ok = await dialog.confirm({
-      title: "Dissolve this notebook?",
+      title: `Dissolve ${quoted(notebook.title, "this notebook")}?`,
       description: "Each note becomes a plain document in the folder the notebook is in, and the notebook goes away.",
       confirmLabel: "Dissolve",
       tone: "destructive",
@@ -123,7 +124,7 @@ function NotebookControls({
 
   async function trash() {
     const ok = await dialog.confirm({
-      title: "Move this notebook to Trash?",
+      title: `Move ${quoted(notebook.title, "this notebook")} to Trash?`,
       description: "The notebook and all of its notes go to Trash.",
       confirmLabel: "Move to trash",
       tone: "destructive",
@@ -146,26 +147,26 @@ function NotebookControls({
             addRow ? (
               <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded-os-item px-3 py-2 text-sm text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+                className="flex w-full items-center gap-2 rounded-os-item px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                <Plus className="h-4 w-4" aria-hidden /> Add
+                <Plus className="size-icon" aria-hidden /> Add
               </button>
             ) : iconOnly ? (
               <Tooltip content="Add">
-                <button type="button" className="os-icon-btn">
-                  <Plus className="h-4 w-4" aria-hidden />
+                <button type="button" className={iconButtonClass("md")}>
+                  <Plus className="size-icon" aria-hidden />
                   <span className="sr-only">Add</span>
                 </button>
               </Tooltip>
             ) : (
-              <button type="button" className={buttonClasses("secondary", "xs")}>
-                <Plus className="h-3.5 w-3.5" aria-hidden /> Add
+              <button type="button" className={buttonClasses("secondary", "sm")}>
+                <Plus className="size-icon-sm" aria-hidden /> Add
               </button>
             )
           }
         >
           <Menu.Item
-            icon={<FilePlus className="h-3.5 w-3.5" />}
+            icon={<FilePlus className="size-icon-sm" />}
             onSelect={() =>
               void run(notebookRequest(notebook.id, { intent: "new-note" }), (data) => navigate(`/documents/${data?.id}`))
             }
@@ -175,7 +176,7 @@ function NotebookControls({
           {notebook.nextNotes.map((target) => (
             <Menu.Item
               key={`${target.meetingId}:${target.occurrenceStart}`}
-              icon={<FilePlus className="h-3.5 w-3.5" />}
+              icon={<FilePlus className="size-icon-sm" />}
               disabled={nextNote.pending}
               onSelect={() => nextNote.openOccurrence(target)}
             >
@@ -184,7 +185,7 @@ function NotebookControls({
                 : `Note for ${target.meetingTitle} · ${formatDateShort(target.occurrenceStart)}`}
             </Menu.Item>
           ))}
-          <Menu.Item icon={<FileText className="h-3.5 w-3.5" />} onSelect={() => setPanel("add-document")}>
+          <Menu.Item icon={<FileText className="size-icon-sm" />} onSelect={() => setPanel("add-document")}>
             Existing document…
           </Menu.Item>
         </Menu>
@@ -197,16 +198,15 @@ function NotebookControls({
               <button
                 type="button"
                 aria-label="Notebook options"
-                className={iconOnly ? "os-icon-btn" : buttonClasses("ghost", "xs")}
+                className={iconOnly ? iconButtonClass("md") : buttonClasses("ghost", "sm")}
               >
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
+                <MoreHorizontal className="size-icon" aria-hidden />
               </button>
             }
           >
             <Menu.Item onSelect={() => setPanel("template")}>Set template…</Menu.Item>
             <Menu.Item onSelect={() => setPanel("merge")}>Merge into…</Menu.Item>
             <Menu.Item onSelect={() => void dissolve()}>Dissolve</Menu.Item>
-            <Menu.Separator />
             <Menu.Item destructive onSelect={() => void trash()}>
               Move to trash
             </Menu.Item>
@@ -297,7 +297,7 @@ function AddDocumentModal({
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="Add an existing document" onClose={onClose} />
       <Combobox
         value=""
@@ -334,7 +334,7 @@ function SetTemplateModal({
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="Notebook template" onClose={onClose} />
       <p className="mb-3 text-sm text-muted-foreground">New notes in this notebook start from this template.</p>
       <Select
@@ -344,13 +344,11 @@ function SetTemplateModal({
         options={[{ value: "", label: "Default template" }, ...templates.map((t) => ({ value: t.id, label: t.title }))]}
       />
       <div className="mt-6 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} />
         <button
           type="button"
           disabled={saving}
-          className={buttonClasses("primary", "sm")}
+          className={buttonClasses("primary")}
           onClick={async () => {
             setSaving(true);
             const ok = await run(
@@ -391,7 +389,7 @@ function SetNoteDateModal({
   }
 
   return createPortal(
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-sm")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="When did this note happen?" onClose={onClose} />
       <p className="mb-3 text-sm text-muted-foreground">
         Picks the week this note sits under in the rail.
@@ -402,18 +400,16 @@ function SetNoteDateModal({
           type="button"
           disabled={saving || !tab.date}
           onClick={() => void save(null)}
-          className={buttonClasses("ghost", "sm")}
+          className={buttonClasses("ghost")}
         >
           Clear date
         </button>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
-            Cancel
-          </button>
+          <ModalCancel onCancel={onClose} />
           <button
             type="button"
             disabled={saving || !value}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
             onClick={() => void save(value)}
           >
             Save
@@ -501,7 +497,7 @@ function TabMenu({
 
   async function detach() {
     const ok = await dialog.confirm({
-      title: "Detach from the meeting?",
+      title: `Detach ${quoted(tab.label, "this note")} from the meeting?`,
       description: `“${tab.label}” becomes a plain document in the folder this notebook is in. It leaves the notebook and is no longer that meeting's note.`,
       confirmLabel: "Detach",
     });
@@ -510,7 +506,7 @@ function TabMenu({
 
   async function remove() {
     const ok = await dialog.confirm({
-      title: "Remove from the notebook?",
+      title: `Remove ${quoted(tab.label, "this note")} from the notebook?`,
       description: `“${tab.label}” moves to the folder this notebook is in.`,
       confirmLabel: "Remove",
     });
@@ -524,7 +520,7 @@ function TabMenu({
 
   async function trashNote() {
     const ok = await dialog.confirm({
-      title: "Move this note to Trash?",
+      title: `Move ${quoted(tab.label, "this note")} to Trash?`,
       description: `“${tab.label}” goes to Trash. You can restore it from there.`,
       confirmLabel: "Move to trash",
       tone: "destructive",
@@ -548,12 +544,12 @@ function TabMenu({
           <button
             type="button"
             aria-label={`Options for ${tab.label}`}
-            className={lone ? buttonClasses("ghost", "xs") : cn(
+            className={lone ? buttonClasses("ghost", "sm") : cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
-              current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
+              current ? "text-os-accent-ink" : "text-muted-foreground hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
-            {lone ? <MoreHorizontal className="h-4 w-4" aria-hidden /> : <EllipsisVertical className="h-4 w-4" aria-hidden />}
+            {lone ? <MoreHorizontal className="size-icon" aria-hidden /> : <EllipsisVertical className="size-icon" aria-hidden />}
           </button>
         }
       >
@@ -571,7 +567,6 @@ function TabMenu({
         )}
         {notebook.canEdit && (
           <>
-            <Menu.Separator />
             <Menu.Item destructive onSelect={() => void trashNote()}>
               Move to trash
             </Menu.Item>
@@ -721,8 +716,8 @@ export function NotebookRail({
               aria-hidden
               data-testid="notebook-rail-mark"
               className={cn(
-                "pointer-events-none absolute rounded-os-item bg-os-accent/25 motion-reduce:transition-none",
-                markReady && "transition-[top,left,width,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
+                "pointer-events-none absolute rounded-os-item bg-os-accent-ink/25 motion-reduce:transition-none",
+                markReady && "transition-[top,left,width,height] duration-slide",
               )}
               style={{ top: mark.top, left: mark.left, width: mark.width, height: mark.height }}
             />
@@ -738,17 +733,17 @@ export function NotebookRail({
                     data-testid="notebook-rail-week"
                     className={cn("hidden items-center gap-2 px-3 pb-1 lg:flex", i > 0 && "pt-3")}
                   >
-                    <span className="whitespace-nowrap text-xs font-bold uppercase tracking-wider text-os-muted">
+                    <span className="whitespace-nowrap text-xs font-semibold text-os-muted">
                       {tab.week}
                     </span>
-                    <span aria-hidden className="h-px flex-1 bg-os-container" />
+                    <span aria-hidden className="h-px flex-1 bg-muted" />
                   </li>
                 )}
                 <li
                   data-current={current ? "true" : undefined}
                   className={cn(
-                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-[background-color,transform] duration-100 motion-safe:active:scale-[0.985]",
-                    !current && "hover:bg-os-container",
+                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-[background-color,transform] motion-safe:active:scale-[0.98]",
+                    !current && "hover:bg-muted",
                   )}
                 >
                   <Link
@@ -756,12 +751,12 @@ export function NotebookRail({
                     aria-current={current ? "page" : undefined}
                     className={cn(
                       "flex min-w-0 flex-1 items-center rounded-os-item py-2 pl-3 pr-2 text-sm",
-                      current ? "font-medium text-os-accent" : "text-foreground",
+                      current ? "font-medium text-os-accent-ink" : "text-foreground",
                     )}
                   >
                     <span className="min-w-0">
                       <Truncated text={tab.label} />
-                      {tab.meeting && <span className="block truncate text-xs text-os-grey">{tab.meeting}</span>}
+                      {tab.meeting && <span className="block truncate text-xs text-muted-foreground">{tab.meeting}</span>}
                     </span>
                   </Link>
                   {notebook.canManage && <TabMenu notebook={notebook} tab={tab} current={current} />}
@@ -787,17 +782,16 @@ export function NotebookRailToggle({ count, rail }: { count: number; rail: Noteb
   if (!rail.collapsed) return null;
   return (
     <div data-testid="notebook-rail-strip" className="hidden lg:flex">
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
         onClick={rail.expand}
-        className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
       >
-        <List className="h-4 w-4" aria-hidden />
-        <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">
+        <List className="size-icon" aria-hidden />
+        <span data-testid="notebook-rail-count" className="tabular-nums">
           {count}
         </span>
-      </button>
+      </Button>
     </div>
   );
 }
@@ -818,7 +812,7 @@ export function NoteLocationLine({
   const lone = showControls && notebook.canManage && notebook.tabs.length === 1 ? notebook.tabs[0]! : null;
   if (!editViaMeeting && !(showControls && notebook.canEdit) && !lone && !info?.restricted && !info?.rule) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-os-grey" data-testid="note-location">
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="note-location">
       {editViaMeeting && <InfoTip content="You can edit because you're on this meeting." />}
       {info?.restricted && (
         <span className="inline-flex items-center gap-2" data-testid="note-restricted">
@@ -842,7 +836,7 @@ function SeriesRuleLine({ rule }: { rule: NonNullable<NoteMeetingInfo["rule"]> }
         <button
           type="button"
           onClick={() => void unsetNotebook(rule.meetingId)}
-          className="text-os-accent underline underline-offset-2 hover:text-os-accent-hover"
+          className="text-os-accent-ink underline underline-offset-2 hover:text-os-accent-hover"
         >
           Stop
         </button>

@@ -3,14 +3,14 @@ import { cachedTerms } from "~/lib/reference-cache.server";
 import { APPLICATION_TZ, ymdFromDate } from "~/lib/timezone";
 
 // Re-exported for existing server-side importers. The definitions live in
-// terms.shared so client components (TermFilter) can import them without
+// terms.shared so client components (TermPicker) can import them without
 // pulling Prisma into the browser bundle.
 export { ALL_TERMS, UPCOMING, type TermOption } from "~/lib/terms.shared";
 import { ALL_TERMS, UPCOMING, type TermOption } from "~/lib/terms.shared";
 
 /**
  * Resolves the term-filter state for a loader from the `?term=` search param,
- * shared by every page with a TermFilter dropdown.
+ * shared by every page with a TermPicker dropdown.
  *
  * - No param → the `opts.default` scope: "current" (default) or "upcoming".
  * - `?term=all` → the "All terms" view (termId/termIds null, isAll true).
@@ -25,7 +25,7 @@ import { ALL_TERMS, UPCOMING, type TermOption } from "~/lib/terms.shared";
  * all/upcoming) so the many existing single-term callers keep working unchanged.
  *
  * Always returns the full term list (newest first) for the dropdown options,
- * with the current term flagged `isCurrent` — TermFilter hoists it for display
+ * with the current term flagged `isCurrent` — TermPicker hoists it for display
  * while callers that index the list (education.compliance's "newest" fallback)
  * keep seeing sortKey order.
  */

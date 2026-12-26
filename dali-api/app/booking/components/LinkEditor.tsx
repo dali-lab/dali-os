@@ -1,3 +1,7 @@
+import { formatDateTime } from "~/lib/display";
+import { leaveWithoutAsking } from "~/components/leave-guard";
+import { SaveBar } from "~/components/ui/SaveBar";
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { Link, useNavigate, useRevalidator } from "react-router";
@@ -12,9 +16,12 @@ import { TimeField } from "~/components/ui/TimeField";
 import { Toggle } from "~/components/ui/Toggle";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { Select } from "~/components/ui/floating";
+import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { Z } from "~/components/ui/z";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { StatusMark } from "~/components/ui/Pill";
 import { formatInTimeZone } from "~/lib/timezone";
 import { BOOKING_LINKS_PATH, editLinkPath, useLinkActions } from "~/booking/components/use-link-actions";
 import { createLinkRequest, updateLinkRequest } from "~/booking/lib/host-client";
@@ -85,8 +92,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Notice({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <p className="flex items-start gap-2.5 rounded-lg bg-os-well px-3 py-2.5 text-sm text-os-grey">
-      <span className="mt-0.5 shrink-0">{icon ?? <Info className="h-4 w-4" aria-hidden />}</span>
+    <p className="flex items-start gap-2.5 rounded-lg bg-popover px-3 py-2.5 text-sm text-muted-foreground border border-border">
+      <span className="mt-0.5 shrink-0">{icon ?? <Info className="size-icon" aria-hidden />}</span>
       <span>{children}</span>
     </p>
   );
@@ -150,7 +157,7 @@ function WindowsEditor({
             value={minuteToTime(w.startMinute)}
             onChange={(v) => update(i, { startMinute: timeToMinute(v, w.startMinute) })}
           />
-          <span className="text-sm text-os-grey">to</span>
+          <span className="text-sm text-muted-foreground">to</span>
           <TimeField
             ariaLabel="End time"
             value={minuteToTime(w.endMinute)}
@@ -160,8 +167,8 @@ function WindowsEditor({
         </div>
       ))}
       <div>
-        <Button variant="ghost" size="sm" onClick={() => onChange([...windows, NEW_WINDOW])}>
-          <Plus className="h-3.5 w-3.5" /> Add a window
+        <Button variant="ghost" onClick={() => onChange([...windows, NEW_WINDOW])}>
+          <Plus className="size-icon-sm" /> Add a window
         </Button>
       </div>
     </div>
@@ -200,25 +207,25 @@ function GuestPreview({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-os-grey">What guests see</h2>
+        <h2 className="text-base font-semibold text-foreground">What guests see</h2>
         {link && (
-          <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-os-accent hover:underline">
+          <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-os-accent-ink hover:underline">
             Open booking page
           </a>
         )}
       </div>
-      <div className="rounded-os-card border border-os-container bg-os-bg">
-        <div className="flex items-center gap-3 border-b border-os-container p-4">
+      <div className="rounded-os-card border border-border bg-card">
+        <div className="flex items-center gap-3 border-b border-border p-4">
           <Avatar name={hostName} photoUrl={hostPhotoUrl} size="md" />
           <div className="min-w-0">
             <p className="truncate text-base font-bold text-foreground">{draft.title.trim() || "Untitled link"}</p>
-            <p className="truncate text-sm text-os-grey">
+            <p className="truncate text-sm text-muted-foreground">
               {hostName} · {draft.durations.length ? durationsLabel(draft.durations) : "No length yet"} · {where}
             </p>
           </div>
         </div>
         <div className="p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Available days</p>
+          <p className="text-xs font-semibold text-muted-foreground">Available days</p>
           <div className="mt-3 flex items-center justify-between">
             <p className="text-lg font-bold text-foreground">
               {formatInTimeZone(new Date(Date.UTC(year, month, 1)), "UTC", { month: "long", year: "numeric" })}
@@ -230,7 +237,7 @@ function GuestPreview({
           </div>
           <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-sm" aria-label="Preview month">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-              <span key={d} className="pb-1 text-[11px] font-semibold uppercase tracking-wider text-os-muted">
+              <span key={d} className="pb-1 text-xs font-semibold text-os-muted">
                 {d}
               </span>
             ))}
@@ -240,7 +247,7 @@ function GuestPreview({
                 data-open={cell?.open ? "true" : undefined}
                 className={cn(
                   "mx-auto flex h-9 w-9 items-center justify-center rounded-full",
-                  cell?.open ? "bg-os-accent/15 font-semibold text-os-accent" : "text-os-muted",
+                  cell?.open ? "bg-os-accent-ink/15 font-semibold text-os-accent-ink" : "text-os-muted",
                 )}
               >
                 {cell?.day ?? ""}
@@ -249,7 +256,7 @@ function GuestPreview({
           </div>
         </div>
       </div>
-      <p className="text-sm text-os-grey">Highlighted days have open times under the hours and limits you set.</p>
+      <p className="text-sm text-muted-foreground">Highlighted days have open times under the hours and limits you set.</p>
     </div>
   );
 }
@@ -270,7 +277,7 @@ export function LinkEditor(props: LinkEditorProps) {
   }
   const [failure, setFailure] = useState<FieldFailure | null>(null);
   const [saving, setSaving] = useState(false);
-  const actions = useLinkActions({ afterDelete: () => navigate(BOOKING_LINKS_PATH) });
+  const actions = useLinkActions({ afterDelete: () => leaveWithoutAsking(() => navigate(BOOKING_LINKS_PATH)) });
 
   const set = <K extends keyof LinkDraft>(key: K, value: LinkDraft[K]) => {
     setFailure(null);
@@ -298,12 +305,23 @@ export function LinkEditor(props: LinkEditorProps) {
     setCustomOpen(false);
   }
 
+  function discard() {
+    setDraft(base);
+    setFailure(null);
+    setCustomOpen(false);
+    setCustomText("");
+    setCustomError(null);
+  }
+
   const changes = link ? changedCount(draft, base) : 0;
   const upcoming = link?.upcomingCount ?? 0;
   const slug = effectiveSlug(draft);
   const slugChanged = link !== null && slug !== link.slug;
   const paused = link?.pausedAt != null;
   const errorFor = (field: string) => (failure?.field === field ? failureMessage(failure) : null);
+
+  const saveError =
+    failure && (failure.field === "form" ? "The link couldn't be saved. Try again." : failureMessage(failure));
 
   async function save() {
     const input = draftToInput(draft);
@@ -313,12 +331,12 @@ export function LinkEditor(props: LinkEditorProps) {
       const result = link ? await updateLinkRequest(link.id, input) : await createLinkRequest(input);
       if (!result.ok) {
         setFailure(result.failure ?? { field: "form", error: "invalid" });
-        if (!result.failure) toast.error("Couldn't save the link. Try again.");
+        if (!link && !result.failure) toast.error("Couldn't save the link. Try again.");
         return;
       }
       if (link) {
         toast.success("Changes saved.");
-        revalidator.revalidate();
+        await revalidator.revalidate();
       } else {
         toast.success("Link created.");
         navigate(editLinkPath(result.link.id));
@@ -342,36 +360,28 @@ export function LinkEditor(props: LinkEditorProps) {
           void save();
         }}
       >
+        <PageTitle>{link ? link.title : "New booking link"}</PageTitle>
         {link && (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-os-container px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
             <div className="flex min-w-0 items-start gap-3">
-              <span
-                aria-hidden
-                className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", paused ? "bg-os-muted" : "bg-os-green")}
-              />
+              <StatusMark meaning={paused ? "waiting" : "active"} className="mt-1.5" />
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground">
                   {paused ? "Paused" : "Taking bookings"} · {upcoming} upcoming
                 </p>
                 {link.nextBookingAt && (
-                  <p className="truncate text-sm text-os-grey">
+                  <p className="truncate text-sm text-muted-foreground">
                     Next:{" "}
-                    {formatInTimeZone(link.nextBookingAt, props.timezone, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {formatDateTime(link.nextBookingAt, props.timezone)}
                   </p>
                 )}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <Link to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`} className="text-sm font-semibold text-os-accent hover:underline">
+              <Link to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`} className="text-sm font-semibold text-os-accent-ink hover:underline">
                 See bookings
               </Link>
-              <Button variant="ghost" size="sm" onClick={() => actions.setPaused(link.id, !paused)}>
+              <Button variant="ghost" onClick={() => actions.setPaused(link.id, !paused)}>
                 {paused ? "Resume link" : "Pause link"}
               </Button>
             </div>
@@ -381,7 +391,6 @@ export function LinkEditor(props: LinkEditorProps) {
         <Section title="Kind">
           <Segmented
             ariaLabel="Kind"
-            size="md"
             fullWidth
             value={draft.kind}
             onChange={(v) => set("kind", v)}
@@ -390,7 +399,7 @@ export function LinkEditor(props: LinkEditorProps) {
               { value: "OfficeHours", label: KIND_LABEL.OfficeHours },
             ]}
           />
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             {draft.kind === "OneOnOne" ? "One guest books each time." : "Several guests can share a time, up to the seats you set."}
           </p>
           {draft.kind === "OfficeHours" && (
@@ -425,11 +434,11 @@ export function LinkEditor(props: LinkEditorProps) {
                 <span className="os-field-label">Link</span>
                 <span
                   className={cn(
-                    "flex items-center rounded-lg border bg-os-well focus-within:border-os-accent",
-                    failure?.field === "slug" ? "border-destructive" : "border-os-container",
+                    "flex items-center rounded-lg border bg-os-field focus-within:border-ring",
+                    failure?.field === "slug" ? "border-destructive" : "border-os-field-edge",
                   )}
                 >
-                  <span className="shrink-0 pl-3 font-mono text-[13px] text-os-muted">/book/{handle}/</span>
+                  <span className="shrink-0 pl-3 font-mono text-sm text-os-muted">/book/{handle}/</span>
                   <TextInput
                     variant="bare"
                     mono
@@ -441,13 +450,13 @@ export function LinkEditor(props: LinkEditorProps) {
                       setFailure(null);
                       setDraft((d) => ({ ...d, slug: e.target.value.toLowerCase(), slugTouched: true }));
                     }}
-                    className="flex-1 py-2 pr-3 text-[13px]"
+                    className="flex-1 py-2 pr-3 text-sm"
                   />
                 </span>
               </label>
               {errorFor("slug") && <FieldError>{errorFor("slug")}</FieldError>}
               {slugChanged && (
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   The old link, /book/{handle}/{link!.slug}, keeps working and opens this one.
                 </p>
               )}
@@ -536,7 +545,7 @@ export function LinkEditor(props: LinkEditorProps) {
             description={
               <>
                 {props.hoursSummary} ·{" "}
-                <a href={HOURS_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-os-accent hover:underline">
+                <a href={HOURS_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-os-accent-ink hover:underline">
                   Edit hours
                 </a>
               </>
@@ -564,10 +573,10 @@ export function LinkEditor(props: LinkEditorProps) {
                   ]}
                 />
                 <div className="flex gap-4 text-sm font-semibold">
-                  <button type="button" className="text-os-accent hover:underline" onClick={() => set("windows", props.workingWindows)}>
+                  <button type="button" className="text-os-accent-ink hover:underline" onClick={() => set("windows", props.workingWindows)}>
                     Copy working hours
                   </button>
-                  <button type="button" className="text-os-grey hover:underline" onClick={() => set("windows", [])}>
+                  <button type="button" className="text-muted-foreground hover:underline" onClick={() => set("windows", [])}>
                     Clear
                   </button>
                 </div>
@@ -606,7 +615,6 @@ export function LinkEditor(props: LinkEditorProps) {
         <Section title="Who can book">
           <Segmented
             ariaLabel="Who can book"
-            size="md"
             value={draft.audience}
             onChange={(v) => set("audience", v)}
             options={[
@@ -623,30 +631,23 @@ export function LinkEditor(props: LinkEditorProps) {
           />
         </Section>
 
-        <div className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-os-container bg-os-bg px-4 py-3">
-          {link ? (
-            <>
-              <Button variant="ghost" tone="danger" onClick={() => actions.requestDelete(link)}>
-                Delete link
-              </Button>
-              <span className="ml-auto text-sm text-os-grey" aria-live="polite">
-                {changes > 0 ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}` : ""}
-              </span>
-              <Button type="submit" disabled={saving || changes === 0}>
-                Save changes
-              </Button>
-            </>
-          ) : (
-            <>
-              <Link to={BOOKING_LINKS_PATH} className={cn(buttonClasses("ghost", "md"), "ml-auto")}>
-                Cancel
-              </Link>
-              <Button type="submit" disabled={saving}>
-                Create link
-              </Button>
-            </>
-          )}
-        </div>
+        {link ? (
+          <>
+            <Button variant="ghost" tone="danger" className="-ml-3 mb-6 self-start" onClick={() => actions.requestDelete(link)}>
+              Delete link
+            </Button>
+            <SaveBar className="mt-auto" dirty={changes > 0} saving={saving} error={saveError} onDiscard={discard} />
+          </>
+        ) : (
+          <div className={cn("sticky bottom-4 mt-auto flex min-h-[56px] items-center justify-end gap-2 py-2 pl-5 pr-3", OS_SURFACE_CLASS, Z.sticky)}>
+            <Link to={BOOKING_LINKS_PATH} className={buttonClasses("ghost")}>
+              Cancel
+            </Link>
+            <Button type="submit" pending={saving}>
+              Create link
+            </Button>
+          </div>
+        )}
       </form>
 
       <aside className={cn(chrome.card, "m-4 hidden min-h-0 overflow-y-auto p-5 lg:block")} aria-label="Preview">

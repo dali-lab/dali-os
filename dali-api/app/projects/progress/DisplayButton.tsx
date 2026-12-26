@@ -18,8 +18,8 @@ export function DisplayButton() {
     <Popover
       ariaLabel="Display"
       trigger={
-        <Button variant="secondary" size="sm">
-          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
+        <Button variant="secondary">
+          <SlidersHorizontal className="size-icon-sm" aria-hidden />
           Display
         </Button>
       }

@@ -41,6 +41,8 @@ import { canBuildForm } from "~/forms/lib/form-access.server";
 import { loadEditableResponse, loadResponseForEditing } from "~/forms/lib/form-response.server";
 import { loader, meta } from "~/routes/forms.fill.$token";
 
+vi.setSystemTime(new Date("2027-01-02T16:00:00Z"));
+
 const FORM = { formId: "f1", name: "Feedback", questions: [], versionId: "v1" };
 
 function run(url: string) {
@@ -257,7 +259,7 @@ describe("form link preview", () => {
     expect(await tagsFor()).toMatchObject({
       title: "Feedback · DALI OS",
       "og:title": "Feedback",
-      "og:description": "Open until Jan 8, 2027. Tell us how it went.",
+      "og:description": "Open until Jan 8. Tell us how it went.",
       robots: "noindex",
     });
   });

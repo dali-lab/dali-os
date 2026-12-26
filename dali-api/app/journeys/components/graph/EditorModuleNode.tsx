@@ -1,5 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import { AlertTriangle } from "lucide-react";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { moduleTitle } from "~/journeys/lib/journey";
 import type { JourneyModule, Point } from "~/journeys/lib/types";
@@ -15,6 +16,7 @@ export function EditorModuleNode({
   dragging,
   connectState,
   issueCount,
+  change,
   measureRef,
   onBodyPointerDown,
   onHandlePointerDown,
@@ -28,6 +30,7 @@ export function EditorModuleNode({
   /** While a connection is being drawn: whether this node would accept it. */
   connectState: ConnectState;
   issueCount: number;
+  change?: "Added" | "Edited";
   measureRef?: (el: HTMLElement | null) => void;
   onBodyPointerDown: (e: PointerEvent<HTMLDivElement>) => void;
   onHandlePointerDown: (e: PointerEvent<HTMLSpanElement>) => void;
@@ -41,15 +44,15 @@ export function EditorModuleNode({
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={issueCount > 0 ? `${title}, ${issueCount} ${issueCount === 1 ? "issue" : "issues"}` : title}
+      aria-label={[title, change?.toLowerCase(), issueCount > 0 && `${issueCount} ${issueCount === 1 ? "issue" : "issues"}`].filter(Boolean).join(", ")}
       onPointerDown={onBodyPointerDown}
       onKeyDown={onKeyDown}
       style={{ left: position.x, top: position.y, width: NODE_WIDTH }}
       className={cn(
-        "absolute rounded-os-item border bg-os-card p-4 transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
+        "absolute rounded-os-item border bg-card p-4 transition-[border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
         dragging ? "z-10 cursor-grabbing shadow-lg" : "cursor-grab",
-        selected ? "border-os-accent" : "border-os-container hover:border-os-container-hi",
-        connectState === "valid" && "border-os-accent ring-2 ring-os-accent/40",
+        selected ? "border-os-accent-ink" : "border-border hover:border-os-container-hi",
+        connectState === "valid" && "border-os-accent-ink ring-2 ring-os-accent-ink/40",
         connectState === "invalid" && "opacity-50",
       )}
     >
@@ -60,9 +63,10 @@ export function EditorModuleNode({
       {mod.dependsOn.length === 0 && <StartBadge label="Start" />}
       <p className={cn("text-sm font-semibold leading-5", mod.title.trim() ? "text-foreground" : "text-os-muted")}>{title}</p>
       <ModuleMeta module={mod} showDuration={false} detailedLab />
+      {change && <Pill className="mt-2">{change}</Pill>}
       {issueCount > 0 && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-os-amber">
-          <AlertTriangle className="h-3 w-3" aria-hidden />
+          <AlertTriangle className="size-icon-sm" aria-hidden />
           {issueCount} {issueCount === 1 ? "issue" : "issues"}
         </p>
       )}
@@ -72,7 +76,7 @@ export function EditorModuleNode({
         onPointerDown={onHandlePointerDown}
         className="absolute -right-2 top-1/2 grid h-5 w-5 -translate-y-1/2 cursor-crosshair place-items-center"
       >
-        <span className="h-3 w-3 rounded-full border-2 border-os-well bg-os-accent transition-transform hover:scale-125" />
+        <span className="h-3 w-3 rounded-full border-2 border-os-well bg-os-accent transition-transform motion-safe:hover:scale-125" />
       </span>
     </div>
   );

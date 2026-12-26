@@ -1,6 +1,6 @@
 ---
 title: Gallery and stories
-summary: Share photos in the gallery and read or write member stories in Everything DALI.
+summary: Share photos in the gallery and read or write member stories in Stories.
 audience: [alumni]
 paths: [/community/gallery, /community/gallery/:postId, /community/opportunities, /stories, /stories/:postId, /stories/write/:postId]
 keywords: [community, gallery, filter, term, photos, album, albums, slideshow, download, zip, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
@@ -39,8 +39,8 @@ An album is a named group of photos, such as an event. Anyone can start an album
 
 ### Browse and search
 
-- **All** shows everyone's posts. **Albums** shows the albums.
-- **Filter** narrows the feed to one person, one term, or both. You are first in the list, so pick **You** to see your own posts. Each list only shows people and terms that have photos, with how many, and picking one narrows the other list to match. Each pick shows as a chip next to the button. Clear a chip to drop that filter.
+- The **Posts** tab shows everyone's posts. The **Albums** tab shows the albums.
+- **Filter** narrows the feed to one person, one term, or both. You are first in the list, so pick **You** to see your own posts. Each list only shows people and terms that have photos, with how many, and picking one narrows the other list to match. Each pick shows as a chip next to the button. Click the **x** on a chip to drop that filter.
 - A term runs until the next one starts, so photos from a break count toward the term before it.
 - The search box finds posts by caption, album name and people by name. Pick a person to see only their posts. Searching keeps the person and term you picked.
 - Search also finds photos by what is in them, so "whiteboard" or "group photo outside" works even when nobody wrote a caption. This applies to searches of 4 or more characters. New photos can take a few minutes before search sees what is in them.
@@ -64,7 +64,7 @@ On a photo in the feed, an album or search results, the **More** menu starts wit
 
 ## Stories
 
-[Stories](/stories) is the lab's front page for member stories. Its masthead reads **Everything DALI**, and the back link on a post returns there. Lab members and Core can read and write. Alumni see the Stories link too.
+[Stories](/stories) is the lab's front page for member stories. The **Stories** link on a post returns there. Lab members and Core can read and write. Alumni see the Stories link too.
 
 ### Read
 
@@ -76,10 +76,10 @@ Under a published post you can add emoji reactions and comments. Type `@` in a c
 
 1. Click **Write**. A new draft opens, or your last empty draft is reused.
 2. Add a title and write in the editor. Press `/` for blocks. It saves as you type.
-3. Click the **Post details** icon to add a cover image, a short summary shown under the headline, and the **Public** switch. **Public** also puts the post on the DALI website. **Internal** posts stay in DALI OS.
-4. Click **Submit for review**.
+3. Open the three-dot menu and choose **Settings** to add a cover image, a short summary shown under the headline, and the **Public** switch. **Public** also puts the post on the DALI website. **Internal** posts stay in DALI OS.
+4. Click **Preview** in the top bar to read it the way others will, then **Submit for review** beside it.
 
-Only an Admin publishes. When you submit, Admins are notified and the post shows under **Your drafts** with a review status. You get a notification when it is approved. Click **Withdraw** to pull it back to a draft. After a post is published you can click **Unpublish**.
+Only an Admin publishes. When you submit, Admins are notified and the post shows under **Your drafts** with a review status. You get a notification when it is approved. Click **Withdraw** to pull it back to a draft. After a post is published you can choose **Unpublish** in the three-dot menu, which takes it back to a draft after you confirm.
 
 When an Admin writes a post, the button reads **Publish**. Admins also see **Waiting for approval** on the front page and an **Approve** button on a submitted post.
 

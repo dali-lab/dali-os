@@ -7,11 +7,15 @@ vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: toastError, 
 vi.mock("~/hiring/components/ConfidentialityGate", () => ({ ConfidentialityGate: () => <div data-testid="gate" /> }));
 
 import { act } from "react";
-import { renderDom, getButton } from "~/test-utils/render";
-import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "../DecisionsTab";
+import { renderDom as renderBare, getButton } from "~/test-utils/render";
+import { DecisionsTab, DecisionList, hasDecisionsToRelease, usePendingDecisions, type DecisionListContext } from "../DecisionsTab";
 import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, MemoryRouter } from "react-router";
+
+vi.setSystemTime(new Date("2027-01-20T16:00:00Z"));
+
+const renderDom = (ui: React.ReactElement) => renderBare(<MemoryRouter>{ui}</MemoryRouter>);
 
 const decision = (id: string, over: Record<string, unknown> = {}) =>
   ({
@@ -66,6 +70,21 @@ const withApp = (id: string, startTermId: string | null) =>
     },
   });
 
+describe("hasDecisionsToRelease", () => {
+  const invite = decision("i", { type: "InvitedToInterview", interviewRoundId: "iv1" });
+  it.each([
+    ["a final outcome", [decision("a")], ["outcomes"], {}, true],
+    ["an outcome that isn't final yet", [decision("a", { stage: "Draft" })], ["outcomes"], {}, false],
+    ["an outcome on a tab that lists invites", [decision("a")], ["invites"], { activeRoundInterviewRoundId: "iv1" }, false],
+    ["an invite to this round", [invite], ["invites"], { activeRoundInterviewRoundId: "iv1" }, true],
+    ["an invite to another round", [invite], ["invites"], { activeRoundInterviewRoundId: "iv2" }, false],
+    ["an unsigned agreement", [decision("a")], ["outcomes"], { confidentialityRequired: { versionId: "v" } }, false],
+    ["nothing pending", [], ["outcomes"], {}, false],
+  ])("with %s", (_l, pending, kinds, over, expected) => {
+    expect(hasDecisionsToRelease(pending, kinds as never, ctx(over as never))).toBe(expected);
+  });
+});
+
 function ListsWithSetter({ initial, context, termId }: { initial: PendingDecision[]; context: DecisionListContext; termId: string }) {
   const decisions = usePendingDecisions(initial);
   return (
@@ -109,26 +128,26 @@ describe("DecisionList", () => {
 
   it("disables release for a decision whose email is not written", () => {
     const { container } = renderDom(<Lists initial={[decision("f1")]} kind="outcomes" context={ctx({ hiringEmails: {} })} />);
-    expect(getButton(container, "Release").disabled).toBe(true);
+    expect(getButton(container, "Release").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("holds back an acceptance with no start term when the cycle offers a choice", () => {
     const { container } = renderDom(<Lists initial={[withApp("f1", null)]} kind="outcomes" context={choiceCtx()} />);
-    expect(getButton(container, "Release").disabled).toBe(true);
+    expect(getButton(container, "Release").getAttribute("aria-disabled")).toBe("true");
     expect(container.textContent).toContain("Release all (0)");
     expect(container.textContent).toContain("No start term");
   });
 
   it("releases an acceptance whose applicant picked a start term", () => {
     const { container } = renderDom(<Lists initial={[withApp("f1", "t-27s")]} kind="outcomes" context={choiceCtx()} />);
-    expect(getButton(container, "Release").disabled).toBe(false);
+    expect(getButton(container, "Release").hasAttribute("aria-disabled")).toBe(false);
     expect(container.textContent).toContain("Release all (1)");
   });
 
   it("does not hold back an acceptance whose email doesn't quote {{startTerm}}", () => {
     const context = choiceCtx({ hiringEmails: { "decision:Accepted": { subject: "Welcome", body: "Hi {{firstName}}" } } });
     const { container } = renderDom(<Lists initial={[withApp("f1", null)]} kind="outcomes" context={context} />);
-    expect(getButton(container, "Release").disabled).toBe(false);
+    expect(getButton(container, "Release").hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("shows no start term picker on a cycle without start terms (Lab members)", () => {
@@ -143,7 +162,7 @@ describe("DecisionList", () => {
     await act(async () => getButton(container, "set term").click());
     expect(fetchMock).toHaveBeenCalledWith("/api/hiring/decisions/f1/start-term", expect.objectContaining({ method: "POST", credentials: "include" }));
     expect(String(fetchMock.mock.calls[0][1].body)).toBe("termId=t-27w");
-    expect(getButton(container, "Release").disabled).toBe(false);
+    expect(getButton(container, "Release").hasAttribute("aria-disabled")).toBe(false);
     expect(container.textContent).toContain("Release all (1)");
   });
 
@@ -152,7 +171,7 @@ describe("DecisionList", () => {
     const { container } = renderDom(<ListsWithSetter initial={[withApp("f1", null)]} context={choiceCtx()} termId="t-nope" />);
     await act(async () => getButton(container, "set term").click());
     expect(toastError).toHaveBeenCalledWith("Unknown term");
-    expect(getButton(container, "Release").disabled).toBe(true);
+    expect(getButton(container, "Release").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("releases one decision after confirming and removes it from the list", async () => {
@@ -283,11 +302,11 @@ describe("DecisionsTab", () => {
     const Stub = createRoutesStub([
       { path: "/", Component: () => <Tab cycleStatus="Completed" showFinalize={false} acceptAfterCycle={added} /> },
     ]);
-    const { container } = renderDom(<Stub />);
+    const { container } = renderBare(<Stub />);
     expect(container.querySelector("#accept-after-cycle")).not.toBeNull();
     expect(getButton(container, "Add applicant")).toBeTruthy();
     expect(container.textContent).toContain("Added after the cycle");
-    expect(container.textContent).toContain("Accepted Jan 14, 2027 by Grace Hopper");
+    expect(container.textContent).toContain("Accepted Jan 14 by Grace Hopper");
     expect(container.querySelector('a[href="/hiring/applications/da-9"]')?.textContent).toBe("View application");
   });
 

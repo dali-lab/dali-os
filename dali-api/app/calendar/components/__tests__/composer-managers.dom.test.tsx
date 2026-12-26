@@ -108,14 +108,22 @@ describe("calendar colour swatch", () => {
       return null;
     });
     await act(async () => byLabel("Change the color of Work").click());
-    const swatch = document.body.querySelector<HTMLButtonElement>("button[aria-label='#d50000']");
-    expect(swatch).not.toBeNull();
-    await act(async () => swatch!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>("button[aria-label='Color 10']")!.click());
     await sleep(20);
     expect(seen).toContainEqual(
       expect.objectContaining({ intent: "cal-recolor", linkId: "l1", calendarId: "c1", color: "#d50000" }),
     );
-    expect(document.body.querySelector("button[aria-label='#d50000']")).toBeNull();
+    expect(document.body.querySelector("button[aria-label='Color 10']")).toBeNull();
+  });
+
+  it("shows and hides a calendar on the grid with the shared switch", async () => {
+    const toggled: string[] = [];
+    const panel = () => createElement(AccountSection, { ...accountSection().props, toggleHiddenCal: (id: string) => toggled.push(id) });
+    await mount(panel, async () => null);
+    const toggle = document.body.querySelector<HTMLInputElement>("input[role=switch][aria-label='Show Work on grid']")!;
+    expect(toggle.checked).toBe(true);
+    await act(async () => toggle.click());
+    expect(toggled).toEqual(["c1"]);
   });
 });
 
@@ -152,7 +160,7 @@ describe("calendar rows while a write is in flight", () => {
   it("hides a calendar being deleted and brings it back if the delete fails", async () => {
     await mount(modal, gated({ error: "Google refused the delete" }));
     await act(async () => byLabel("Delete Work").click());
-    await confirmDialog("Delete calendar");
+    await confirmDialog("Delete");
 
     expect(byLabel("Delete Work")).toBeNull();
     expect(byLabel("Delete Home")).not.toBeNull();
@@ -223,7 +231,7 @@ describe("ClassesManagerBody", () => {
     await act(async () => byText("Update calendar")!.click());
     expect(seen).toEqual(["class-refresh"]);
     expect(container.textContent).toContain("Updating your calendar.");
-    expect(byText("Updating…")!.disabled).toBe(true);
+    expect(byText("Update calendar")!.disabled).toBe(true);
     expect(byText("Keep mine")).toBeUndefined();
     await act(async () => release());
     await sleep(20);
@@ -348,7 +356,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
   it("hides a class being removed and brings it back if the removal fails", async () => {
     await mount(() => createElement(ClassesManagerBody, { data }), gated({ error: "Google refused" }));
     await act(async () => byLabel("Remove Class a").click());
-    await confirmDialog("Remove class");
+    await confirmDialog("Remove");
 
     expect(byLabel("Remove Class a")).toBeNull();
     expect(byLabel("Remove Class b")).not.toBeNull();
@@ -371,7 +379,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
     });
     await sleep(400);
 
-    const addButtons = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button[title='Add this class']"));
+    const addButtons = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter((b) => b.textContent?.trim() === "Add");
     expect(addButtons()).toHaveLength(2);
     await act(async () => addButtons()[0]!.click());
     expect(addButtons()).toHaveLength(1);
@@ -435,7 +443,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
     };
     return { seen, action };
   };
-  const addButton = () => container.querySelector<HTMLButtonElement>("button[title='Add this class']")!;
+  const addButton = () => [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === "Add")!;
   const toastButton = (label: string) =>
     Array.from(document.body.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === label);
 
@@ -475,7 +483,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
   it("opens the form with the course filled in for a section with no set time", async () => {
     const { seen, action } = sent();
     await searchFor([{ ...hit("7"), periodCode: "AR", periodText: "Arranged", building: "Kemeny", room: "105" }], action);
-    expect(addButton()).toBeNull();
+    expect(addButton().title).toBe("Set its times, then add it");
     await act(async () => container.querySelector<HTMLButtonElement>("button[title='Set its times, then add it']")!.click());
     expect(seen).toEqual([]);
     expect(container.querySelector<HTMLInputElement>("input[name='title']")!.value).toBe("COSC 52 Course 7");

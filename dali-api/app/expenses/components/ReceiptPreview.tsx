@@ -34,7 +34,7 @@ export function ReceiptPreview({ receipts, addSlot }: { receipts: ReceiptView[];
     <div className="flex flex-col gap-3">
       {file.src && (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm text-os-grey">{file.title}</span>
+          <span className="text-sm text-muted-foreground">{file.title}</span>
           <div className="flex gap-1">
             <IconButton label="Open viewer" icon={Maximize2} onClick={() => setViewing(true)} />
             <OpenInNewTab href={current.fileUrl} externalHref={file.externalHref} />
@@ -43,7 +43,7 @@ export function ReceiptPreview({ receipts, addSlot }: { receipts: ReceiptView[];
       )}
       <div className="flex min-h-72 items-center justify-center overflow-hidden rounded-os-card bg-os-well">
         {!file.src ? (
-          <p className="text-sm text-os-grey">Preview isn't available right now.</p>
+          <p className="text-sm text-muted-foreground">Preview isn't available right now.</p>
         ) : file.kind === "pdf" ? (
           <iframe src={file.src} title={file.title} className="h-[28rem] w-full" />
         ) : (
@@ -62,14 +62,14 @@ export function ReceiptPreview({ receipts, addSlot }: { receipts: ReceiptView[];
                 onClick={() => setIndex(i)}
                 className={cn(
                   "flex w-24 flex-col items-center gap-1 rounded-lg border p-1.5 text-xs",
-                  i === index ? "border-os-accent text-foreground" : "border-os-container text-os-grey hover:text-foreground",
+                  i === index ? "border-os-accent-ink text-foreground" : "border-border text-muted-foreground hover:text-foreground",
                 )}
               >
                 {r.url && !isPdf(r) ? (
-                  <img src={r.url} alt="" className="h-14 w-full rounded object-cover" />
+                  <img src={r.url} alt="" className="h-14 w-full rounded-lg object-cover" />
                 ) : (
-                  <span className="grid h-14 w-full place-items-center rounded bg-os-well">
-                    <FileText className="h-5 w-5" aria-hidden />
+                  <span className="grid h-14 w-full place-items-center rounded-lg bg-os-well">
+                    <FileText className="size-icon-lg" aria-hidden />
                   </span>
                 )}
                 {RECEIPT_KIND_LABEL[r.kind]}

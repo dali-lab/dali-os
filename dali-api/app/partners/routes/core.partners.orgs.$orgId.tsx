@@ -1,17 +1,24 @@
+import { useTabHref } from "~/hooks/useTabHref";
+import { partnerRecordHandle } from "~/partners/components/PartnerCrmNav";
+import { Pill } from "~/components/ui/Pill";
+import { Notice } from "~/components/ui/Notice";
+import { PageTitle } from "~/components/PageTitle";
+import { useDialog } from "~/components/ui/dialog";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { loadPartnerOrgDetail } from "../lib/org-detail.server";
-import { cn } from "~/lib/cn";
 import { SettingsTab } from "../components/org/SettingsTab";
 import { ContactsTab } from "../components/org/ContactsTab";
 import { ProjectsTab } from "../components/org/ProjectsTab";
 import {
   ORG_TAB_LABELS,
-  ORG_TAB_VALUES,
+  ORG_SECTIONS,
   isOrgTab,
   type OrgTab,
 } from "../components/org/org-tabs";
 import { runPartnerOrgAction } from "../lib/org-actions.server";
-import { Link, useActionData, useLoaderData, useSearchParams } from "react-router";
-import { FolderKanban, History, Kanban, Pencil, Settings, Users, Wallet } from "lucide-react";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { Link, useActionData, useLoaderData, useSearchParams, useSubmit, type ShouldRevalidateFunctionArgs } from "react-router";
+import { FolderKanban, History, Kanban, Settings, Trash2, Users, Wallet } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
 import type { Route } from "./+types/core.partners.orgs.$orgId";
@@ -22,7 +29,6 @@ const ORG_TAB_ICONS = {
   applications: Kanban,
   projects: FolderKanban,
   finance: Wallet,
-  settings: Settings,
 } as const;
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -35,7 +41,6 @@ import { PROJECT_FUNDING_TYPE_LABELS } from "~/lib/chart-string";
 import { PartnerActivityFeed } from "../components/PartnerActivityFeed";
 import { OrgAvatar } from "../components/org/OrgAvatar";
 import {
-  DotPill,
   OrgStatusPill,
   OrgTypePill,
   PartnerStagePill,
@@ -51,9 +56,13 @@ export const meta: Route.MetaFunction = ({ data }) => {
 // The trailing crumb reads the org name off `trailLabel`, set below, so the
 // trail is "Core › Partner CRM › <org name>".
 export const handle = {
-  ...coreHandle("partners", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
+  ...partnerRecordHandle("/core/partners/directory", (data) => (data as { trailLabel?: string } | null)?.trailLabel),
   favoriteRoute: true,
 };
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
+}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   return loadPartnerOrgDetail(request, params.orgId);
@@ -88,7 +97,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 export type PartnerOrgLoaderData = ReturnType<typeof useLoaderData<typeof loader>>;
 
 export default function PartnerOrgDetail() {
-  const chrome = useOsChrome();
   const {
     org,
     status,
@@ -104,35 +112,55 @@ export default function PartnerOrgDetail() {
     canEdit,
   } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+  const dialog = useDialog();
+  const submit = useSubmit();
   const os = useOsChrome();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const error = actionData && "error" in actionData ? actionData.error : null;
 
   const tabParam = searchParams.get("tab");
   const tab: OrgTab = isOrgTab(tabParam) ? tabParam : "timeline";
-  const setTab = (next: OrgTab) =>
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", next);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
+  const { tabHref, openTab } = useTabHref();
+
+  async function deleteOrg() {
+    const ok = await dialog.confirm({
+      title: `Delete ${org.name}?`,
+      description: "It has no members, projects, applications or pending invites. This can't be undone.",
+      confirmLabel: "Delete",
+      tone: "destructive",
+    });
+    if (ok) submit({ intent: "org-delete" }, { method: "post" });
+  }
 
   const websiteHost = org.website?.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
   return (
     <div className="flex flex-col gap-6">
+      <PageBarMenuItems
+        items={[
+          { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => openTab("settings") },
+          canDeleteOrg && {
+            group: "end",
+            key: "delete",
+            label: "Delete organization",
+            icon: Trash2,
+            destructive: true,
+            safety: "asks",
+            onSelect: () => void deleteOrg(),
+          },
+        ]}
+      />
       <header className="flex items-center gap-6">
         <OrgAvatar org={org} size="lg" />
         <div className="min-w-0 flex flex-1 flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex flex-col gap-1">
-              <h1 className={cn(chrome.pageTitle, "leading-none truncate")}>
-                {org.name}
-              </h1>
-              <span className="text-[13px] text-os-grey">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <PageTitle>{org.name}</PageTitle>
+                <OrgStatusPill status={status as PartnerRelationshipStatus} />
+              </div>
+              <span className="text-sm text-muted-foreground">
                 {org.isIndividual ? "Individual partner" : "Partner organization"}
                 {websiteHost && (
                   <>
@@ -149,20 +177,13 @@ export default function PartnerOrgDetail() {
                 )}
               </span>
             </div>
-            {canEdit && tab !== "settings" && (
-              <button type="button" onClick={() => setTab("settings")} className={os.actionBtn()}>
-                <Pencil className="h-3.5 w-3.5" />
-                Edit
-              </button>
-            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <OrgStatusPill status={status as PartnerRelationshipStatus} size="md" />
-            <OrgTypePill type={org.type} size="md" />
+            <OrgTypePill type={org.type} />
             {org.tags.map((t) => (
-              <DotPill key={t} size="md" className="font-normal text-os-grey">
+              <Pill key={t} className="font-normal text-muted-foreground">
                 {t}
-              </DotPill>
+              </Pill>
             ))}
           </div>
         </div>
@@ -170,18 +191,19 @@ export default function PartnerOrgDetail() {
 
       <PageTabRow
         label="Organization sections"
-        tabs={ORG_TAB_VALUES.map((t) => ({
+        tabs={ORG_SECTIONS.map((t) => ({
           label: ORG_TAB_LABELS[t],
           icon: ORG_TAB_ICONS[t],
           active: tab === t,
-          onClick: () => setTab(t),
+          href: tabHref(t),
         }))}
+        settings={{ active: tab === "settings", href: tabHref("settings") }}
       />
 
       {error && (
-        <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Notice tone="danger">
           {error}
-        </p>
+        </Notice>
       )}
 
       <div className="flex min-h-[25vh] flex-col gap-6">
@@ -208,15 +230,15 @@ export default function PartnerOrgDetail() {
         {tab === "applications" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Applications</h2>
-            <div className="rounded-os-card bg-os-card px-5">
+            <div className="rounded-os-card bg-card px-5 border border-border">
               {org.applications.length === 0 ? (
-                <p className="py-6 text-sm text-os-grey">No applications.</p>
+                <p className="py-6 text-sm text-muted-foreground">No applications.</p>
               ) : (
                 <ul>
                   {org.applications.map((a) => (
                     <li
                       key={a.id}
-                      className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                      className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
                     >
                       <Link
                         to={`/core/partners/applications/${a.id}`}
@@ -225,8 +247,8 @@ export default function PartnerOrgDetail() {
                         {a.title}
                       </Link>
                       <PartnerStagePill stage={a.stage} />
-                      {a.nextStep && <span className="text-xs text-os-grey">{a.nextStep}</span>}
-                      <span className="whitespace-nowrap text-xs text-os-grey">
+                      {a.nextStep && <span className="text-xs text-muted-foreground">{a.nextStep}</span>}
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">
                         {relativeTime(a.lastActivityAt)}
                       </span>
                     </li>
@@ -243,9 +265,9 @@ export default function PartnerOrgDetail() {
           <>
             <section className={os.sectionShell}>
               <h2 className={os.sectionTitle}>Deal terms</h2>
-              <div className="rounded-os-card bg-os-card px-5">
+              <div className="rounded-os-card bg-card px-5 border border-border">
                 {org.applications.filter((a) => a.stage === "Accepted").length === 0 ? (
-                  <p className="py-6 text-sm text-os-grey">No accepted applications yet.</p>
+                  <p className="py-6 text-sm text-muted-foreground">No accepted applications yet.</p>
                 ) : (
                   <ul>
                     {org.applications
@@ -253,7 +275,7 @@ export default function PartnerOrgDetail() {
                       .map((a) => (
                         <li
                           key={a.id}
-                          className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                          className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
                         >
                           <Link
                             to={`/core/partners/applications/${a.id}`}
@@ -261,12 +283,12 @@ export default function PartnerOrgDetail() {
                           >
                             {a.title}
                           </Link>
-                          <span className="text-xs text-os-grey">
+                          <span className="text-xs text-muted-foreground">
                             {a.fundingType
                               ? PROJECT_FUNDING_TYPE_LABELS[a.fundingType]
                               : "Funding type not set"}
                           </span>
-                          <span className="text-xs text-os-grey">
+                          <span className="text-xs text-muted-foreground">
                             {a.feeCents != null ? formatUsd(a.feeCents / 100) : "No fee set"}
                           </span>
                         </li>
@@ -278,19 +300,19 @@ export default function PartnerOrgDetail() {
 
             <section className={os.sectionShell}>
               <h2 className={os.sectionTitle}>Chart strings</h2>
-              <div className="rounded-os-card bg-os-card px-5">
+              <div className="rounded-os-card bg-card px-5 border border-border">
                 {chartStrings.length === 0 ? (
-                  <p className="py-6 text-sm text-os-grey">No chart strings on file.</p>
+                  <p className="py-6 text-sm text-muted-foreground">No chart strings on file.</p>
                 ) : (
                   <ul>
                     {chartStrings.map((cs) => (
                       <li
                         key={cs.id}
-                        className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                        className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
                       >
                         <span className="font-mono text-sm text-foreground">{cs.raw}</span>
-                        <span className="text-xs text-os-grey">{cs.termCode}</span>
-                        <span className="text-xs text-os-grey">{cs.projectName}</span>
+                        <span className="text-xs text-muted-foreground">{cs.termCode}</span>
+                        <span className="text-xs text-muted-foreground">{cs.projectName}</span>
                       </li>
                     ))}
                   </ul>
@@ -308,7 +330,6 @@ export default function PartnerOrgDetail() {
             otherOrgs={otherOrgs}
             allContacts={allContacts}
             canEdit={canEdit}
-            canDeleteOrg={canDeleteOrg}
           />
         )}
       </div>

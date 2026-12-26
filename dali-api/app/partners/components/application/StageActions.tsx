@@ -4,8 +4,11 @@
 // "Reject" available from any open stage. Drag moves on the board stay
 // silent (no email) — these are the explicit, side-effecting actions.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { ArrowRight, CalendarPlus, Check, FolderPlus, MessageCircleQuestion, X } from "lucide-react";
+import type { PageMenuItem } from "~/components/shell/page-menu";
+import { PageRowButton, type PageTabControl } from "~/components/os-page";
 import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import type { ApplicationDetail } from "../../lib/partner-application-detail";
@@ -22,17 +25,44 @@ type Showing = "accept" | "reject" | "learn-more" | null;
 // directly instead of reshaping it to match the modal's type.
 export type StageActionsApplication = Pick<ApplicationDetail, "id" | "stage" | "resultingProjectId" | "continuesProject">;
 
-export function StageActions({
-  application,
-  canEdit,
-  onOpenSchedule,
-  onChanged,
-}: {
+/** Splits the stage's buttons: the decision stays in the tab row, the rest are rows in the page menu. */
+export function splitStageControls(controls: PageTabControl[]): { row: PageTabControl[]; menu: PageMenuItem[] } {
+  const inRow = (c: PageTabControl) => !!c.primary || c.tone === "danger";
+  return {
+    row: controls.filter(inRow),
+    menu: controls
+      .filter((c) => !inRow(c))
+      .map((c) => ({ group: "contents", key: c.key, label: c.label, icon: c.icon, disabled: c.pending, onSelect: c.onClick! })),
+  };
+}
+
+type StageActionsProps = {
   application: StageActionsApplication;
   canEdit: boolean;
   onOpenSchedule: () => void;
   onChanged: () => void;
-}) {
+};
+
+export function StageActions(props: StageActionsProps) {
+  const { controls, panel } = useStageActions(props);
+  if (!props.canEdit) return null;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {controls.map((c) => (
+          <PageRowButton key={c.key} control={c} iconOnly={false} />
+        ))}
+      </div>
+      {panel}
+    </div>
+  );
+}
+
+/** The buttons for the application's stage, and the form or error the last one opened. */
+export function useStageActions({ application, canEdit, onOpenSchedule, onChanged }: StageActionsProps): {
+  controls: PageTabControl[];
+  panel: ReactNode;
+} {
   const [showing, setShowing] = useState<Showing>(null);
   const [whatWeNeed, setWhatWeNeed] = useState("");
   const [learnMoreBusy, setLearnMoreBusy] = useState(false);
@@ -43,8 +73,6 @@ export function StageActions({
   const [moveError, setMoveError] = useState<string | null>(null);
   const dialog = useDialog();
   const navigate = useNavigate();
-
-  if (!canEdit) return null;
 
   function toggle(next: Exclude<Showing, null>) {
     setShowing((cur) => (cur === next ? null : next));
@@ -100,13 +128,13 @@ export function StageActions({
             title: `Reopen ${reopening.name}?`,
             description:
               "This is a returning project. Its target terms are added back to the same project, with these spots where a term has none, and the two are linked.",
-            confirmLabel: "Reopen project",
+            confirmLabel: "Reopen",
           }
         : {
             title: "Create a project from this application?",
             description:
               "It will carry over the partner, start term, and per-domain role requests, and the two will be linked.",
-            confirmLabel: "Create project",
+            confirmLabel: "Create",
           },
     );
     if (!ok) return;
@@ -137,57 +165,28 @@ export function StageActions({
   const stage = application.stage;
   const canReject = stage !== "Rejected" && !application.resultingProjectId;
 
-  return (
+  const undecided = stage === "Interview" || stage === "Deciding";
+  const controls: PageTabControl[] = [];
+  if (canReject) controls.push({ key: "reject", label: "Reject", icon: X, tone: "danger", onClick: () => toggle("reject") });
+  if (undecided)
+    controls.push({ key: "learn-more", label: "Request more info", icon: MessageCircleQuestion, onClick: () => toggle("learn-more") });
+  if (stage === "New")
+    controls.push({ key: "schedule", label: "Schedule interview", icon: CalendarPlus, primary: true, onClick: onOpenSchedule });
+  if (stage === "Interview")
+    controls.push({ key: "deciding", label: "Move to deciding", icon: ArrowRight, pending: movingToDeciding, onClick: () => void moveToDeciding() });
+  if (undecided) controls.push({ key: "accept", label: "Accept", icon: Check, primary: true, onClick: () => toggle("accept") });
+  if (stage === "Accepted" && !application.resultingProjectId)
+    controls.push({
+      key: "promote",
+      label: application.continuesProject ? "Reopen project" : "Create project",
+      icon: FolderPlus,
+      primary: true,
+      pending: promoting,
+      onClick: () => void promote(),
+    });
+
+  const panel = (showing || promoteError || moveError) && (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {canReject && (
-          <Button variant="secondary" size="sm" onClick={() => toggle("reject")}>
-            Reject
-          </Button>
-        )}
-
-        {(stage === "Interview" || stage === "Deciding") && (
-          <Button variant="secondary" size="sm" onClick={() => toggle("learn-more")}>
-            Request more info
-          </Button>
-        )}
-
-        {stage === "New" && (
-          <Button variant="primary" size="sm" onClick={onOpenSchedule}>
-            Schedule interview
-          </Button>
-        )}
-
-        {stage === "Interview" && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void moveToDeciding()}
-            disabled={movingToDeciding}
-          >
-            {movingToDeciding ? "Moving…" : "Move to deciding"}
-          </Button>
-        )}
-
-        {(stage === "Interview" || stage === "Deciding") && (
-          <Button variant="primary" size="sm" onClick={() => toggle("accept")}>
-            Accept
-          </Button>
-        )}
-
-        {stage === "Accepted" && !application.resultingProjectId && (
-          <Button variant="primary" size="sm" onClick={() => void promote()} disabled={promoting}>
-            {application.continuesProject
-              ? promoting
-                ? "Reopening…"
-                : "Reopen project"
-              : promoting
-                ? "Creating…"
-                : "Create project"}
-          </Button>
-        )}
-      </div>
-
       {promoteError && <p className="text-xs text-destructive">{promoteError}</p>}
       {moveError && <p className="text-xs text-destructive">{moveError}</p>}
 
@@ -214,7 +213,7 @@ export function StageActions({
       )}
 
       {showing === "learn-more" && (
-        <div className="mt-2 flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-3">
+        <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border bg-os-well p-3">
           <label className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-muted-foreground">What do we need from them? *</span>
             <TextArea
@@ -228,8 +227,8 @@ export function StageActions({
           </label>
           {learnMoreError && <p className="text-xs text-destructive">{learnMoreError}</p>}
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => void sendLearnMore()} disabled={learnMoreBusy}>
-              {learnMoreBusy ? "Sending…" : "Send request"}
+            <Button variant="secondary" onClick={() => void sendLearnMore()} pending={learnMoreBusy}>
+              Send request
             </Button>
             <button
               type="button"
@@ -243,4 +242,5 @@ export function StageActions({
       )}
     </div>
   );
+  return canEdit ? { controls, panel } : { controls: [], panel: null };
 }

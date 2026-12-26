@@ -58,7 +58,7 @@ export function CreateKeyDialog({
     <div
       className={cn(
         "rounded-os-item border px-3 py-2.5",
-        access === value ? "border-os-accent bg-os-accent/5" : "border-transparent bg-os-well",
+        access === value ? "border-os-accent-ink bg-os-accent-ink/5" : "border-transparent bg-os-well",
         disabled && "opacity-60",
       )}
     >
@@ -75,7 +75,7 @@ export function CreateKeyDialog({
   );
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-[420px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="Create an API key" subtitle="It acts as you, so it can only reach what you can." onClose={onClose} />
       <fetcher.Form method="post" action={action} className={cn(chrome.formClass, "flex flex-col gap-5")}>
         <input type="hidden" name="intent" value="create-key" />
@@ -100,7 +100,7 @@ export function CreateKeyDialog({
         </fieldset>
         <div className={chrome.fieldLabel}>
           <span id={`${titleId}-expires`}>Expires</span>
-          <Select name="expiry" defaultValue={defaultExpiry} options={expiryOptions} ariaLabel="Expires" buttonClassName={chrome.formTrigger} />
+          <Select name="expiry" defaultValue={defaultExpiry} options={expiryOptions} ariaLabel="Expires" buttonClassName="w-full" />
           <span className="text-xs font-normal text-os-muted">
             {isService
               ? "The responsible member gets a reminder a week before a key expires."
@@ -112,7 +112,7 @@ export function CreateKeyDialog({
             {error}
           </p>
         )}
-        <ModalFooter onCancel={onClose} cancelDisabled={busy} className="mt-1">
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" disabled={busy}>
             Create key
           </Button>

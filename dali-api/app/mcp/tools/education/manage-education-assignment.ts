@@ -1,3 +1,4 @@
+import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import {
   createAssignment,
   updateAssignment,
@@ -37,7 +38,7 @@ export const MANAGE_EDUCATION_ASSIGNMENT_TOOL = {
       },
       dueAt: {
         type: "string",
-        description: "ISO datetime, or empty string for no due date.",
+        description: "ISO datetime, or empty string for no due date. Without an offset it is read as Eastern time.",
       },
       submissionType: {
         type: "string",
@@ -84,8 +85,8 @@ export async function runManageEducationAssignment(ctx: McpCtx, args: Args) {
 
   const parseDueAt = (raw: string): Date | null => {
     if (raw.trim() === "") return null;
-    const d = new Date(raw);
-    if (Number.isNaN(d.getTime())) throw new McpInvalidError(`dueAt is not a valid date: ${raw}`);
+    const d = zonedDateTimeLocalToUtc(raw, APPLICATION_TZ);
+    if (!d || Number.isNaN(d.getTime())) throw new McpInvalidError(`dueAt is not a valid date: ${raw}`);
     return d;
   };
 

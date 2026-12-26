@@ -1,10 +1,15 @@
-import { redirect, useLoaderData, useFetcher, Link } from "react-router";
-import { useRef, useState } from "react";
+import { quoted } from "~/lib/confirm-copy";
+import { Notice } from "~/components/ui/Notice";
+import { Pill } from "~/components/ui/Pill";
+import { PageTitle } from "~/components/PageTitle";
+import { redirect, useLoaderData, useFetcher } from "react-router";
+import { useId, useRef, useState } from "react";
+import { Check, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import {
-  listCertificateTemplates,
+  listCertificateTemplateCards,
   createCertificateTemplate,
   setDefaultCertificateTemplate,
   clearDefaultCertificateTemplate,
@@ -12,23 +17,36 @@ import {
   archiveCertificateTemplate,
 } from "~/education/lib/certificate-templates.server";
 import { DriveReceivers } from "~/components/drive/DriveReceivers";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { uploadFileToS3 } from "~/lib/upload-client";
-import { formatDateShort } from "~/lib/display";
+import { LISTS } from "~/lib/page-trails";
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
+import { CoverCard } from "~/components/ui/CoverCard";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
+import { IconButton } from "~/components/ui/IconButton";
+import { Menu } from "~/components/ui/floating";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { CertificateTemplateView } from "~/education/components/CertificateTemplateView";
+import { CERTIFICATE_FIELD_SAMPLE } from "~/education/lib/certificate-fields";
+import { templateFieldSizes } from "~/education/lib/certificate-pdf.server";
 import { NoCertificateTemplatesState } from "~/education/components/EducationEmptyStates";
 
-// Route types aren't generated until the route is registered in routes.ts, so
-// we use loose arg types here.
+export const handle = {
+  breadcrumbTrail: [LISTS.offerings, { label: "Certificate templates" }],
+};
 
-export const meta = () => [{ title: "Certificate Templates · DALI OS" }];
+export const meta = () => [{ title: "Certificate templates · DALI OS" }];
 
 export async function loader({ request }: { request: Request }) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   if (!(await isCore(auth.user.sub))) return redirect("/education");
+  const templates = await listCertificateTemplateCards();
   return {
-    templates: await listCertificateTemplates(),
+    templates: templates.map((t) => ({ ...t, sizes: templateFieldSizes(t.fields, CERTIFICATE_FIELD_SAMPLE, t.bgWidth) })),
   };
 }
 
@@ -102,6 +120,10 @@ export default function CertificateTemplatesPage() {
   const createFetcher = useFetcher<{ ok?: boolean; error?: string }>();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewTitleId = useId();
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 250 });
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const preview = templates.find((t) => t.id === previewId) ?? null;
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -170,8 +192,8 @@ export default function CertificateTemplatesPage() {
 
   async function handleDelete(templateId: string, name: string) {
     const ok = await dialog.confirm({
-      title: "Delete this template?",
-      description: `"${name}" will be archived and can no longer be used for new certificates.`,
+      title: `Delete ${quoted(name, "this template")}?`,
+      description: "It can no longer be used for new certificates. Certificates already issued keep their design.",
       confirmLabel: "Delete",
       tone: "destructive",
     });
@@ -179,130 +201,117 @@ export default function CertificateTemplatesPage() {
     mutateFetcher.submit({ intent: "delete-template", templateId }, { method: "post" });
   }
 
+  const error = uploadError ?? createFetcher.data?.error ?? mutateFetcher.data?.error;
+  const words = query.trim().toLowerCase();
+  const shown = templates.filter((t) => t.name.toLowerCase().includes(words));
+  const working = uploading || createFetcher.state !== "idle";
+  const pickBackground = () => fileInputRef.current?.click();
+
   return (
-    <div className="flex flex-col gap-6 px-4 py-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-foreground">Certificate templates</h1>
-        <div className="flex items-center gap-2">
-          {uploading && (
-            <span className="text-sm text-muted-foreground">Uploading…</span>
-          )}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg"
-            className="hidden"
-            onChange={handleFileChange}
-            aria-hidden
-          />
-          <Button
-            type="button"
-            size="sm"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            New template
-          </Button>
-        </div>
-      </div>
-
-      {uploadError && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {uploadError}
-        </p>
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>Certificate templates</PageTitle>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg"
+        className="hidden"
+        onChange={handleFileChange}
+        aria-hidden
+      />
+      {templates.length > 0 && (
+        <FilterBar
+          search={{ value: query, onChange: setQuery, placeholder: "Search templates" }}
+          columns={[]}
+          count={filterCountText(shown.length, templates.length, ["template", "templates"])}
+          end={
+            <Button pending={working} onClick={pickBackground}>
+              <Plus className="size-icon" aria-hidden />
+              New template
+            </Button>
+          }
+        />
       )}
-
-      {mutateFetcher.data?.error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {mutateFetcher.data.error}
-        </p>
-      )}
+      {error && <Notice tone="danger">{error}</Notice>}
 
       {templates.length === 0 ? (
-        <NoCertificateTemplatesState uploading={uploading} onUpload={() => fileInputRef.current?.click()} />
+        <NoCertificateTemplatesState uploading={working} onUpload={pickBackground} />
+      ) : shown.length === 0 ? (
+        <NoResults title="No templates match" onClear={() => setQuery("")} />
       ) : (
-        <ul className="flex flex-col gap-3">
-          {templates.map((t) => (
-            <li
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
+          {shown.map((t) => (
+            <CoverCard
               key={t.id}
-              className="flex items-center gap-4 rounded-lg border border-border bg-card px-4 py-3"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-foreground">{t.name}</span>
-                  {t.isDefault && (
-                    <span className="rounded-full bg-accent-coral/10 px-2 py-0.5 text-[10px] font-semibold text-accent-coral">
-                      Default
-                    </span>
-                  )}
+              to={`/education/certificate-templates/${t.id}`}
+              title={
+                <>
+                  {t.name}
+                  {t.isDefault && <Pill className="ml-2 align-middle">Default</Pill>}
+                </>
+              }
+              facts={t.usedBy === 0 ? "Not used yet" : `Used by ${t.usedBy} ${t.usedBy === 1 ? "course" : "courses"}`}
+              cover={
+                <div className="absolute inset-0 flex items-center justify-center p-4">
+                  <Picture template={t} className="border border-border" />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {t.fieldCount} {t.fieldCount === 1 ? "field" : "fields"} · Created{" "}
-                  {formatDateShort(t.createdAt)}
-                </p>
-              </div>
-
-              <div className="flex shrink-0 items-center gap-2">
-                <Link
-                  to={`/education/certificate-templates/${t.id}`}
-                  className={buttonClasses("secondary", "sm")}
+              }
+              menu={
+                <Menu
+                  align="right"
+                  ariaLabel={`Actions for ${t.name}`}
+                  trigger={<IconButton label={`Actions for ${t.name}`} icon={MoreHorizontal} size="md" />}
                 >
-                  Edit
-                </Link>
-
-                {t.isDefault ? (
-                  <button
-                    type="button"
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                    onClick={() =>
-                      mutateFetcher.submit(
-                        { intent: "clear-default" },
-                        { method: "post" },
-                      )
+                  <Menu.Item icon={<Eye className="size-icon-sm" />} onSelect={() => setPreviewId(t.id)}>
+                    Preview
+                  </Menu.Item>
+                  <Menu.Separator />
+                  <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => void handleRename(t.id, t.name)}>
+                    Rename
+                  </Menu.Item>
+                  <Menu.Item
+                    icon={<Check className="size-icon-sm" />}
+                    onSelect={() =>
+                      mutateFetcher.submit(t.isDefault ? { intent: "clear-default" } : { intent: "set-default", templateId: t.id }, {
+                        method: "post",
+                      })
                     }
                   >
-                    Clear default
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                    onClick={() =>
-                      mutateFetcher.submit(
-                        { intent: "set-default", templateId: t.id },
-                        { method: "post" },
-                      )
-                    }
-                  >
-                    Set as default
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => handleRename(t.id, t.name)}
-                >
-                  Rename
-                </button>
-
-                <button
-                  type="button"
-                  className="text-xs text-destructive hover:underline"
-                  onClick={() => handleDelete(t.id, t.name)}
-                >
-                  Delete
-                </button>
-              </div>
-            </li>
+                    {t.isDefault ? "Stop using as default" : "Set as default"}
+                  </Menu.Item>
+                  <Menu.Separator />
+                  <Menu.Item destructive icon={<Trash2 className="size-icon-sm" />} onSelect={() => void handleDelete(t.id, t.name)}>
+                    Delete template
+                  </Menu.Item>
+                </Menu>
+              }
+            />
           ))}
-        </ul>
+        </div>
       )}
 
-      {/* Where uploaded background images auto-file in Drive (Core-managed). */}
-      <div className="rounded-lg border border-border bg-card p-4">
-        <DriveReceivers processType="Core" only={["CertificateBackgrounds"]} />
-      </div>
+      <DriveReceivers processType="Core" only={["CertificateBackgrounds"]} rowTitle="Backgrounds are saved in Drive" />
+
+      <Modal open={preview !== null} onClose={() => setPreviewId(null)} labelledBy={previewTitleId} containerClassName={modalCardClass("large")}>
+        <ModalHeader
+          titleId={previewTitleId}
+          title={preview?.name ?? ""}
+          subtitle="With sample names and dates."
+          onClose={() => setPreviewId(null)}
+        />
+        {preview && <Picture template={preview} className="border border-border" full />}
+      </Modal>
+    </div>
+  );
+}
+
+type Card = Awaited<ReturnType<typeof listCertificateTemplateCards>>[number] & { sizes: number[] };
+
+function Picture({ template, className, full = false }: { template: Card; className?: string; full?: boolean }) {
+  const { bgUrl, bgWidth, bgHeight, fields, sizes, name } = template;
+  if (!bgUrl) return <p className="text-sm text-muted-foreground">No picture. Open it to add a new background.</p>;
+  return (
+    <div className={full ? "w-full" : "h-full max-w-full"} style={{ aspectRatio: `${bgWidth} / ${bgHeight}` }}>
+      <CertificateTemplateView template={{ bgUrl, bgWidth, bgHeight, fields }} values={CERTIFICATE_FIELD_SAMPLE} sizes={sizes} alt={`${name} with sample text`} className={className} />
     </div>
   );
 }

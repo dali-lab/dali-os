@@ -18,6 +18,11 @@ describe("driveShellTrail", () => {
     expect(driveShellTrail(undefined, params("scope=lab"))).toBeNull();
   });
 
+  it("names Past and Trash, which are places and not drives", () => {
+    expect(driveShellTrail([lab], params("scope=trash"))).toEqual([{ label: "Drive", to: "/drive" }, { label: "Trash" }]);
+    expect(driveShellTrail(undefined, params("scope=past"))?.map((c) => c.label)).toEqual(["Drive", "Past"]);
+  });
+
   it("stops at the drive for one the loader listed without contents", () => {
     const unloaded = { id: "p1", label: "Atlas", items: [] };
     const crumbs = driveShellTrail([unloaded], params("scope=p1&folder=f1"));

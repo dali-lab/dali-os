@@ -146,7 +146,8 @@ export interface JourneySummary {
   creator: JourneyCreator | null;
 }
 
-const CREATOR_SELECT = { createdBy: { select: { firstName: true, lastName: true, photoUrl: true } } } as const;
+const CREATOR_FIELDS = { select: { firstName: true, lastName: true, photoUrl: true } } as const;
+const CREATOR_SELECT = { createdBy: CREATOR_FIELDS } as const;
 const creatorName = (row: { createdBy: { firstName: string | null; lastName: string | null } | null }) =>
   row.createdBy ? fullName(row.createdBy) || null : null;
 async function creatorOf(row: {
@@ -176,11 +177,11 @@ export async function loadDomainJourneys(viewer: JourneyViewer, domainId: string
   for (const row of rows) {
     const role = roleOn(viewer, row.collaborators);
     const mine = row.progress[0];
-    // A learner pinned to a snapshot keeps seeing it after an unpublish.
+    // A learner pinned to a snapshot keeps seeing it until they switch.
     const pinned = mine?.version?.content;
     if (row.published || (pinned && !role)) {
-      const live = row.published ? content(row.published) : content(pinned as Prisma.JsonValue);
-      published.push({ journey: { id: row.id, ...live }, role, isPublished: row.published !== null, creator: await creatorOf(row) });
+      const shown = content((pinned ?? row.published) as Prisma.JsonValue);
+      published.push({ journey: { id: row.id, ...shown }, role, isPublished: row.published !== null, creator: await creatorOf(row) });
       if (mine) progress[row.id] = { completed: mine.completed };
     } else if (role) {
       drafts.push({ journey: { id: row.id, ...content(row.draft) }, role, isPublished: false, creator: await creatorOf(row) });
@@ -229,7 +230,7 @@ export async function listViewerJourneys(viewer: JourneyViewer, filter: { id?: s
       updatedAt: true,
       domain: { select: { code: true, displayName: true } },
       collaborators: { select: { userId: true, role: true } },
-      progress: { where: { userId: viewer.id }, select: { completed: true } },
+      progress: { where: { userId: viewer.id }, select: { completed: true, version: { select: { content: true } } } },
     },
     orderBy: [{ domain: { displayName: "asc" } }, { createdAt: "asc" }],
   });
@@ -246,6 +247,8 @@ export async function listViewerJourneys(viewer: JourneyViewer, filter: { id?: s
         draft: role ? draft : null,
         version: role ? version(row.updatedAt) : null,
         completed: row.progress[0]?.completed ?? null,
+        /** The older version the viewer is still on, if any. */
+        pinned: row.progress[0]?.version ? content(row.progress[0].version.content) : null,
       };
     })
     .filter((j) => j.published || j.role);
@@ -267,9 +270,9 @@ async function canUsePairedJourney(userId: string, offeringId: string): Promise<
 
 /**
  * A published journey as a learner sees it, with their progress. A learner
- * pinned to a snapshot (the journey was unpublished after they started) keeps
- * that snapshot, with `updateAvailable` offering the live version when one
- * exists and differs.
+ * pinned to a snapshot (the journey changed after they started) keeps that
+ * snapshot, with `updateAvailable` offering the live version when one exists
+ * and differs.
  */
 export async function loadLearnerJourney(viewer: JourneyViewer, domainId: string, journeyId: string) {
   const row = await prisma.onboardingJourney.findFirst({
@@ -376,6 +379,7 @@ export async function loadEditorJourney(viewer: JourneyViewer, domainId: string,
       published: true,
       updatedAt: true,
       collaborators: { select: { userId: true, role: true, user: { select: PERSON_SELECT } } },
+      _count: { select: { progress: true } },
     },
   });
   if (!row) return null;
@@ -386,12 +390,24 @@ export async function loadEditorJourney(viewer: JourneyViewer, domainId: string,
     const owners = await collaboratorsOf(row.collaborators.filter((c) => c.role === "Owner"));
     return { role: null, id: row.id, title: draft.title, owners, isPublished: true } as const;
   }
+  const published = row.published ? ({ id: row.id, ...content(row.published) } as Journey) : null;
   return {
     role,
     draft,
-    published: row.published ? ({ id: row.id, ...content(row.published) } as Journey) : null,
+    published,
+    learners: row._count.progress,
+    staleDecks: published ? await staleDeckModules(viewer.id, published) : [],
     version: version(row.updatedAt),
   } as const;
+}
+
+/** Live modules whose Drive deck changed since it was copied in, so publishing again would bring the change to learners. */
+async function staleDeckModules(userId: string, published: Journey): Promise<string[]> {
+  if (!published.modules.some((m) => m.deck)) return [];
+  const now = asJson(await withLiveDecks(userId, published)) as unknown as JourneyContent;
+  return now.modules
+    .filter((m, i) => m.deck?.copy && !sameContent(m.deck, published.modules[i].deck))
+    .map((m) => m.id);
 }
 
 async function editableRow(viewer: JourneyViewer, journeyId: string) {
@@ -511,7 +527,6 @@ export async function saveDraft(
 ): Promise<SaveDraftResult> {
   const found = await editableRow(viewer, journeyId);
   if (!found) return fail(404, "Journey not found.");
-  if (found.row.published) return fail(409, "This journey is live. Unpublish it to edit.");
   const baseDate = new Date(baseVersion);
   if (Number.isNaN(baseDate.getTime())) return fail(400, "Missing version.");
   const { count } = await prisma.onboardingJourney.updateMany({
@@ -521,7 +536,7 @@ export async function saveDraft(
   if (count === 0) return mergeStaleSave(viewer, journeyId, draft, base);
   const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
   await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "edit", content: draft });
-  await pruneJourneyModuleLinks(journeyId, draft.modules, viewer.id);
+  if (!found.row.published) await pruneJourneyModuleLinks(journeyId, draft.modules, viewer.id);
   return { ok: true, version: version(saved.updatedAt) };
 }
 
@@ -531,7 +546,7 @@ const STALE = "Someone else changed this journey. Reload to get their changes.";
 async function mergeStaleSave(viewer: JourneyViewer, journeyId: string, mine: JourneyContent, base?: JourneyContent): Promise<SaveDraftResult> {
   if (!base) return fail(409, STALE);
   const fresh = await editableRow(viewer, journeyId);
-  if (!fresh || fresh.row.published) return fail(409, STALE);
+  if (!fresh) return fail(409, STALE);
   const theirs = content(fresh.row.draft);
   const { merged, conflicts } = mergeJourney(base, mine, theirs);
   const valid = parseJourneyContent(JSON.parse(JSON.stringify(merged)));
@@ -547,7 +562,7 @@ async function mergeStaleSave(viewer: JourneyViewer, journeyId: string, mine: Jo
   if (count === 0) return fail(409, STALE);
   const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
   await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "edit", content: valid });
-  await pruneJourneyModuleLinks(journeyId, valid.modules, viewer.id);
+  if (!fresh.row.published) await pruneJourneyModuleLinks(journeyId, valid.modules, viewer.id);
   return { ok: true, version: version(saved.updatedAt), merged: valid };
 }
 
@@ -612,7 +627,7 @@ export async function listRevisions(viewer: JourneyViewer, journeyId: string, li
     where: { journeyId },
     orderBy: { createdAt: "desc" },
     take: limit + 1,
-    select: { id: true, createdAt: true, kind: true, versionNumber: true, content: true, ...CREATOR_SELECT, authorId: true },
+    select: { id: true, createdAt: true, kind: true, versionNumber: true, content: true, author: CREATOR_FIELDS },
   });
   const revisions: RevisionEntry[] = [];
   for (let i = 0; i < Math.min(rows.length, limit); i++) {
@@ -623,7 +638,7 @@ export async function listRevisions(viewer: JourneyViewer, journeyId: string, li
       createdAt: r.createdAt.toISOString(),
       kind: r.kind as RevisionEntry["kind"],
       versionNumber: r.versionNumber,
-      author: await creatorOf({ createdBy: r.createdBy }),
+      author: await creatorOf({ createdBy: r.author }),
       changes: before ? describeChanges(content(before.content), content(r.content)) : [],
     });
   }
@@ -634,18 +649,56 @@ export async function listRevisions(viewer: JourneyViewer, journeyId: string, li
 export async function restoreRevision(viewer: JourneyViewer, journeyId: string, revisionId: string): Promise<JourneyResult<{ version: string }>> {
   const found = await editableRow(viewer, journeyId);
   if (!found) return fail(404, "Journey not found.");
-  if (found.row.published) return fail(409, "This journey is live. Unpublish it to edit.");
   const revision = await prisma.onboardingJourneyRevision.findFirst({ where: { id: revisionId, journeyId }, select: { content: true } });
   if (!revision) return fail(404, "That version no longer exists.");
   const restored = parseJourneyContent(revision.content);
   if (!restored) return fail(400, "That version can't be restored.");
   const saved = await prisma.onboardingJourney.update({ where: { id: journeyId }, data: { draft: asJson(restored) }, select: { updatedAt: true } });
   await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "restore", content: restored });
-  await pruneJourneyModuleLinks(journeyId, restored.modules, viewer.id);
+  if (!found.row.published) await pruneJourneyModuleLinks(journeyId, restored.modules, viewer.id);
   return { ok: true, version: version(saved.updatedAt) };
 }
 
-/** Saves the editor's draft and makes it live in one step, snapshotting a new version, under the same version check as saveDraft. */
+/** The newest snapshot, made now when what is live isn't in it (journeys published before versioning existed). */
+async function snapshotOf(db: EventTx, journeyId: string, live: Prisma.JsonValue) {
+  const latest = await db.onboardingJourneyVersion.findFirst({
+    where: { journeyId },
+    orderBy: { number: "desc" },
+    select: { id: true, number: true, content: true },
+  });
+  if (latest && sameContent(latest.content, live)) return latest;
+  return db.onboardingJourneyVersion.create({
+    data: { journeyId, number: (latest?.number ?? 0) + 1, content: live as Prisma.InputJsonValue },
+    select: { id: true, number: true, content: true },
+  });
+}
+
+/** Keeps everyone who started on what is live now, so a change can't move or drop their work. */
+async function pinLearners(db: EventTx, journeyId: string, versionId: string) {
+  await db.onboardingJourneyProgress.updateMany({ where: { journeyId, versionId: null }, data: { versionId } });
+}
+
+/** People who started and aren't on `live`, so they get offered it. */
+async function countOffered(journeyId: string, live: JourneyContent): Promise<number> {
+  const pins = await prisma.onboardingJourneyProgress.groupBy({
+    by: ["versionId"],
+    where: { journeyId, versionId: { not: null } },
+    _count: true,
+  });
+  if (pins.length === 0) return 0;
+  const versions = await prisma.onboardingJourneyVersion.findMany({
+    where: { id: { in: pins.map((p) => p.versionId!) } },
+    select: { id: true, content: true },
+  });
+  const behind = new Set(versions.filter((v) => !sameContent(v.content, live)).map((v) => v.id));
+  return pins.reduce((n, p) => n + (behind.has(p.versionId!) ? p._count : 0), 0);
+}
+
+/**
+ * Saves the editor's draft and makes it live in one step, snapshotting a new
+ * version, under the same version check as saveDraft. When it was already
+ * live, everyone who started is pinned to what they had first.
+ */
 export async function publishJourney(
   viewer: JourneyViewer,
   journeyId: string,
@@ -653,23 +706,32 @@ export async function publishJourney(
   baseVersion: string,
   request?: Request,
   tx?: EventTx,
-): Promise<JourneyResult<{ version: string }>> {
+): Promise<JourneyResult<{ version: string; offered: number }>> {
   const found = await editableRow(viewer, journeyId);
   if (!found) return fail(404, "Journey not found.");
-  if (found.row.published) return fail(409, "This journey is already live. Unpublish it to make changes.");
   if (validateJourney(draft).length > 0) return fail(400, "Fix the listed issues before publishing.");
   const base = new Date(baseVersion);
   if (Number.isNaN(base.getTime())) return fail(400, "Missing version.");
   const decks = await copyJourneyDecks(viewer.id, draft, request);
   if (decks.issues.length > 0) return fail(400, decks.issues.join(" "));
   const live = decks.content;
+  const before = found.row.published;
+  if (before && sameContent(before, live)) {
+    const same = await saveDraft(viewer, journeyId, live, baseVersion);
+    return same.ok ? { ok: true, version: same.version, offered: 0 } : fail(same.status, same.error);
+  }
   const conflict = await withEventsTx(tx, async (db) => {
     const { count } = await db.onboardingJourney.updateMany({
       where: { id: journeyId, updatedAt: base },
       data: { draft: asJson(live), published: asJson(live), publishedAt: new Date() },
     });
     if (count === 0) return true;
-    const last = await db.onboardingJourneyVersion.findFirst({ where: { journeyId }, orderBy: { number: "desc" }, select: { number: true } });
+    let last = await db.onboardingJourneyVersion.findFirst({ where: { journeyId }, orderBy: { number: "desc" }, select: { number: true } });
+    if (before) {
+      const snapshot = await snapshotOf(db, journeyId, before);
+      await pinLearners(db, journeyId, snapshot.id);
+      last = snapshot;
+    }
     const number = (last?.number ?? 0) + 1;
     await db.onboardingJourneyVersion.create({ data: { journeyId, number, content: asJson(live) } });
     await recordRevision(db, { journeyId, authorId: viewer.id, kind: "publish", versionNumber: number, content: live });
@@ -685,11 +747,11 @@ export async function publishJourney(
   });
   if (conflict) return fail(409, "Someone else changed this journey. Reload to get their changes.");
   const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
-  return { ok: true, version: version(saved.updatedAt) };
+  return { ok: true, version: version(saved.updatedAt), offered: await countOffered(journeyId, live) };
 }
 
 /**
- * Takes a live journey down for editing. Learners who already started are
+ * Takes a live journey down. Learners who already started are
  * pinned to the snapshot that was live, so they keep what they were doing;
  * new learners can't find or start it until it's published again.
  */
@@ -704,19 +766,8 @@ export async function unpublishJourney(
   const live = found.row.published;
   if (!live) return fail(400, "This journey isn't published.");
   await withEventsTx(tx, async (db) => {
-    let latest = await db.onboardingJourneyVersion.findFirst({
-      where: { journeyId },
-      orderBy: { number: "desc" },
-      select: { id: true, number: true, content: true },
-    });
-    // Journeys published before versioning existed have no snapshot yet.
-    if (!latest || !sameContent(latest.content, live)) {
-      latest = await db.onboardingJourneyVersion.create({
-        data: { journeyId, number: (latest?.number ?? 0) + 1, content: live as Prisma.InputJsonValue },
-        select: { id: true, number: true, content: true },
-      });
-    }
-    await db.onboardingJourneyProgress.updateMany({ where: { journeyId, versionId: null }, data: { versionId: latest.id } });
+    const latest = await snapshotOf(db, journeyId, live);
+    await pinLearners(db, journeyId, latest.id);
     await db.onboardingJourney.update({ where: { id: journeyId }, data: { published: Prisma.DbNull, publishedAt: null } });
     await emit(db, {
       type: "journey.unpublished",

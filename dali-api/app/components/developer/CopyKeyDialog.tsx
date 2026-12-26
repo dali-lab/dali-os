@@ -13,7 +13,7 @@ export function CopyKeyDialog({ raw, onClose }: { raw: string; onClose: () => vo
   const [origin, setOrigin] = useState(FALLBACK_ORIGIN);
   useEffect(() => setOrigin(window.location.origin), []);
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape containerClassName={modalCardClass("max-w-[420px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape containerClassName={modalCardClass("small")}>
       <ModalHeader
         titleId={titleId}
         title="Copy your key"
@@ -24,11 +24,11 @@ export function CopyKeyDialog({ raw, onClose }: { raw: string; onClose: () => vo
       <div className="flex flex-col gap-5">
         <CopyField value={raw} label="API key" />
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold text-os-grey">Try it</p>
-          <pre className="overflow-x-auto rounded-os-item bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-os-grey">
+          <p className="text-sm font-semibold text-muted-foreground">Try it</p>
+          <pre className="overflow-x-auto rounded-os-item bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-muted-foreground">
             {curlExample(origin)}
           </pre>
-          <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent hover:text-os-accent-hover">
+          <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent-ink hover:text-os-accent-hover">
             More examples in the developer docs
           </Link>
         </div>

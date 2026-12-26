@@ -5,6 +5,8 @@ import { requireAuth, forbidden, hasLabMemberRecord } from "~/lib/auth";
 import { createDecision } from "~/hiring/lib/decisions.server";
 import { isCycleAdmin, isDomainLeadForCycle, isLeadOfDomain, hasCycleAccess } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
+import { maskForViewer } from "~/hiring/lib/blind-review.server";
+import { maskProse } from "~/hiring/lib/blind-answers";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { nextInterviewRoundId, parseTimeline } from "~/hiring/lib/cycle-timeline";
 
@@ -21,7 +23,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const domainApp = await prisma.domainApplication.findUnique({
     where: { id: params.id },
-    select: { application: { select: { applicationCycleId: true } } },
+    select: { application: { select: { applicationCycleId: true, userId: true } } },
   });
   if (!domainApp) return Response.json({ error: "Not found" }, { status: 404 });
   if (!(await hasCycleAccess(auth.user.sub, domainApp.application.applicationCycleId)))
@@ -44,7 +46,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
   });
 
-  return Response.json(decisions);
+  const mask = await maskForViewer({
+    viewerId: auth.user.sub,
+    cycleId: domainApp.application.applicationCycleId,
+    domainApplicationId: params.id,
+    applicantUserId: domainApp.application.userId,
+    request,
+  });
+  return Response.json(mask ? maskProse(decisions, mask) : decisions);
 }
 
 export async function action({ request, params }: Route.ActionArgs) {

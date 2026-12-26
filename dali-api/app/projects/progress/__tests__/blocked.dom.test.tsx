@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { pickFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProgressTimelineData } from "../types";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
-import { boardData, byLabel, cleanup, click, defaultOptions, mockFetch, q, render, sprints, task } from "./harness";
+import { boardData, cleanup, click, defaultOptions, mockFetch, render, sprints, task } from "./harness";
 import { dotOf } from "./status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -109,7 +110,7 @@ describe("Blocked mark on the Board", () => {
   it("colors each blocker's status in the tooltip", async () => {
     await mount("/");
     await hoverList(cardOf("Ranger admin")!.querySelector<HTMLElement>("[data-blocked-mark]")!);
-    expect([...document.querySelectorAll("[role=tooltip] li")].map(dotOf)).toEqual(["progress", "todo"]);
+    expect([...document.querySelectorAll("[role=tooltip] li")].map(dotOf)).toEqual(["active", "queued"]);
   });
 
   it("shows no mark on an unblocked card or when the blocker is done", async () => {
@@ -120,6 +121,15 @@ describe("Blocked mark on the Board", () => {
 });
 
 describe("Blocked mark and column on the List", () => {
+  it("says only Blocked below wide screens, so the task name keeps its room", async () => {
+    await mount("/?view=list&sprint=all");
+    const mark = rowOf("Map layers")!.querySelector<HTMLElement>("[data-blocked-mark]")!;
+    const rest = [...mark.querySelectorAll("span")].find((n) => n.textContent === " by Map tile caching")!;
+    expect(rest.className).toBe("hidden 2xl:inline");
+    expect(mark.getAttribute("aria-label")).toBe("Blocked by Map tile caching");
+    expect(await hoverList(mark)).toContain("Map tile caching");
+  });
+
   it("marks a blocked row", async () => {
     await mount("/?view=list&sprint=all");
     expect(rowOf("Map layers")!.querySelector("[data-blocked-mark]")!.textContent).toBe("Blocked by Map tile caching");
@@ -147,11 +157,7 @@ describe("Blocked mark on the Outline", () => {
 });
 
 describe("Dependencies filter", () => {
-  async function filterTo(option: string) {
-    await click(byLabel("Filter") ?? [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.includes("Filter")) ?? null);
-    const radio = [...document.querySelectorAll<HTMLElement>("[role=radio]")].find((r) => r.textContent?.trim() === option);
-    await click(radio ?? null);
-  }
+  const filterTo = (option: string) => pickFilter("Dependencies", option);
 
   it("narrows the Board to blocked tasks and back", async () => {
     await mount("/");
@@ -177,12 +183,5 @@ describe("Dependencies filter", () => {
     expect(rowOf("Search")).toBeTruthy();
     expect(rowOf("Logout story")).toBeTruthy();
     expect(rowOf("Login story")).toBeFalsy();
-  });
-
-  it("explains what Blocked means", async () => {
-    await mount("/");
-    await filterTo("Blocked");
-    expect(document.body.textContent).toContain("Blocked means something it waits on isn't done.");
-    expect(q("[data-blocked-mark]")).toBeTruthy();
   });
 });

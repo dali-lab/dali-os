@@ -1,3 +1,4 @@
+import { fieldClass } from "~/components/ui/field-styles";
 import { useEffect, useState } from "react";
 import { Popover } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
@@ -34,10 +35,10 @@ export function ColorField({
         <button
           type="button"
           aria-label={label}
-          className={cn("inline-flex h-7 w-7 items-center justify-center rounded-md border border-os-container p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus", className)}
+          className={cn("inline-flex h-7 w-7 items-center justify-center rounded-md border border-border p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
         >
           {icon ?? (
-            <span className="h-full w-full rounded-[3px] border border-os-container" style={{ backgroundColor: value }} />
+            <span className="h-full w-full rounded-[3px] border border-border" style={{ backgroundColor: value }} />
           )}
         </button>
       }
@@ -68,7 +69,7 @@ function ColorPanel({ value, onChange, onDone }: { value: string; onChange: (hex
               onChange(hex);
               onDone();
             }}
-            className={cn("h-6 w-6 rounded-md border border-os-container", hex === value.toLowerCase() && "ring-2 ring-os-accent")}
+            className={cn("h-6 w-6 rounded-md border border-border", hex === value.toLowerCase() && "ring-2 ring-os-accent-ink")}
             style={{ backgroundColor: hex }}
           />
         ))}
@@ -84,14 +85,14 @@ function ColorPanel({ value, onChange, onDone }: { value: string; onChange: (hex
             if (e.key === "Enter") (e.preventDefault(), commit());
             else if (e.key === "Escape") setDraft(value);
           }}
-          className="min-w-0 flex-1 rounded-lg border border-os-container bg-transparent px-2 py-1 text-sm tabular-nums text-foreground focus:border-os-accent focus:outline-none"
+          className={cn(fieldClass({ variant: "field", size: "sm" }), "min-w-0 flex-1 tabular-nums")}
         />
         <input
           type="color"
           aria-label="Pick a color"
           value={HEX.test(value) ? value : "#000000"}
           onChange={(e) => onChange(e.target.value)}
-          className="h-7 w-8 shrink-0 cursor-pointer rounded border border-os-container bg-transparent p-0.5"
+          className="h-7 w-8 shrink-0 cursor-pointer rounded-md border border-border bg-transparent p-0.5"
         />
       </div>
     </div>

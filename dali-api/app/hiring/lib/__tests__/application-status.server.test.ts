@@ -21,6 +21,7 @@ import { emit } from "~/lib/events/emit.server";
 import { cancelInterview } from "~/hiring/lib/interviews.server";
 import { sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
 import {
+  reopenApplication,
   setApplicationHiringNote,
   submitApplication,
   withdrawApplication,
@@ -76,6 +77,49 @@ describe("submitApplication", () => {
     );
     expect(await submitApplication(args)).toEqual({ firstSubmission: false });
     expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("reopenApplication", () => {
+  const args = { applicationId: "a1", cycleId: "c1", userId: "u1" };
+
+  beforeEach(() => {
+    db.applicationCycle = { findUniqueOrThrow: vi.fn().mockResolvedValue({ closeDate: null }) };
+    db.domainApplicationCycle = {
+      findMany: vi.fn().mockResolvedValue([{ domainId: "closed", closeDate: new Date("2020-01-01") }]),
+    };
+    db.domainApplication = { updateMany: vi.fn().mockResolvedValue({ count: 1 }) };
+    db.interview.updateMany = vi.fn().mockResolvedValue({ count: 1 });
+  });
+
+  it("writes a draft and clears what the withdrawal left on open, undecided domains", async () => {
+    await reopenApplication(args);
+    expect(db.applicationStatusUpdate.create).toHaveBeenCalledWith({
+      data: { applicationId: "a1", newStatus: "Draft", userId: "u1" },
+    });
+    expect(db.domainApplication.updateMany).toHaveBeenCalledWith({
+      where: {
+        applicationId: "a1",
+        domainId: { notIn: ["closed"] },
+        decisions: { none: { stage: "Released" } },
+        OR: [{ closureReason: null }, { closureReason: "WithdrawnByApplicant" }],
+      },
+      data: { submittedAt: null, closureReason: null, closedAt: null },
+    });
+  });
+
+  it("frees only the interviews cancelled by the withdrawal", async () => {
+    const createdAt = new Date("2026-11-01T12:00:00Z");
+    db.applicationStatusUpdate.findFirst.mockResolvedValue({ createdAt });
+    await reopenApplication(args);
+    expect(db.interview.updateMany).toHaveBeenCalledWith({
+      where: {
+        domainApplication: { applicationId: "a1" },
+        status: "CancelledByApplicant",
+        updatedAt: { gte: createdAt },
+      },
+      data: { status: "CancelledByAdmin" },
+    });
   });
 });
 

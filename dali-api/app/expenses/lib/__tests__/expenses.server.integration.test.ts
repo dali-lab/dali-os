@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeUser } from "../../../../integration/factories-misc";
 import { prisma } from "../../../../integration/db";
 import type { ExpenseViewer } from "../access";
+import { countExpensesByStatus, listExpenses } from "../expenses.server";
 import { importStatement } from "../statements.server";
 
 async function setup() {
@@ -87,5 +88,40 @@ describe("importStatement against the database", () => {
     const refund = await prisma.cardStatementCharge.findFirst({ where: { cardId: card.id, amount: "-25.00" } });
     const original = await prisma.cardStatementCharge.findFirst({ where: { cardId: card.id, amount: "25.00" } });
     expect(refund?.refundOfChargeId).toBe(original?.id);
+  });
+});
+
+describe("searching and counting expenses", () => {
+  async function setupList() {
+    const { owner, card, viewer } = await setup();
+    const mira = await makeUser({ firstName: "Mira", lastName: "Chen" });
+    const add = (data: Record<string, unknown>) =>
+      prisma.expense.create({ data: { submitterId: mira.id, status: "SUBMITTED", paidWith: "OWN_CARD", ...data } });
+    await add({ merchant: "Amtrak", purpose: "Train to New York" });
+    await add({ merchant: "Hanover Co-op", purpose: "Snacks", status: "PAID" });
+    await prisma.expense.create({ data: { submitterId: owner.id, status: "PAID", paidWith: "STAFF_CARD", cardId: card.id, merchant: "Amtrak" } });
+    return { viewer: { ...viewer, isCore: true }, card };
+  }
+  const merchants = async (viewer: ExpenseViewer, q: string) => (await listExpenses(viewer, "all", { q })).map((e) => e.merchant).sort();
+
+  it("finds words in the merchant, the purpose or the filer's name, in any case", async () => {
+    const { viewer } = await setupList();
+    expect(await merchants(viewer, "amtrak")).toEqual(["Amtrak", "Amtrak"]);
+    expect(await merchants(viewer, "new york")).toEqual(["Amtrak"]);
+    expect(await merchants(viewer, "mira chen")).toEqual(["Amtrak", "Hanover Co-op"]);
+    expect(await merchants(viewer, "chen snacks")).toEqual(["Hanover Co-op"]);
+    expect(await merchants(viewer, "100%")).toEqual([]);
+  });
+
+  it("counts each status with the other filters kept and the status one left out", async () => {
+    const { viewer, card } = await setupList();
+    const none = { DRAFT: 0, SUBMITTED: 0, RETURNED: 0, APPROVED: 0, PAID: 0 };
+    expect(await countExpensesByStatus(viewer, "all", { status: ["PAID"] })).toEqual({ ...none, SUBMITTED: 1, PAID: 2 });
+    expect(await countExpensesByStatus(viewer, "all", { cardId: card.id })).toEqual({ ...none, PAID: 1 });
+  });
+
+  it("refuses to count for someone outside Core", async () => {
+    const { viewer } = await setupList();
+    await expect(countExpensesByStatus({ ...viewer, isCore: false, isStaff: false }, "all")).rejects.toThrow("Only Core");
   });
 });

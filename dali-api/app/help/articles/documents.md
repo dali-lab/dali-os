@@ -13,7 +13,7 @@ If you only have view access, you read the same page but can't edit. Who can ope
 
 ## Write with blocks
 
-Click the title to rename the document, or click its name in the breadcrumb at the top. Above the title you can add an icon and a cover image. Core members can also add tags to project and General documents.
+Click the title to rename the document, or click its name in the breadcrumb at the top. Under the title are **Add icon** and **Add cover**. Core members can also add tags to project and General documents.
 
 Type `/` on an empty line to open the slash menu, then keep typing to filter it. It offers headings, bullet, numbered and check lists, quotes, code, dividers, toggle lists, tables, images, files, videos, callouts, bookmarks, a page break and two or three column layouts. At the end of the menu are components: quick links, pinned cards, a timeline, a resource list, stats, a bar chart, a gallery, a feature, a collection, a spacer and custom code. Press Enter to insert the one you highlighted.
 
@@ -31,7 +31,7 @@ To comment on a passage, select the text and click **Add comment** in the toolba
 
 ## Find and replace
 
-Press the Find shortcut (Cmd-F on Mac) or choose **Find & replace** from the menu.
+Press the Find shortcut (Cmd-F on Mac) or choose **Find and replace** from the menu.
 
 ## Version history
 
@@ -64,17 +64,22 @@ Choosing **Backlog** hides the sprint and the due date. Once added, the task sho
 
 ## Menu actions
 
-The three-dot menu on a document also has:
+The three-dot menu on a document has:
 
-- **Duplicate**, **Reveal in Drive** and **Move to…** (if you manage the document's sharing).
-- **Mark as template** and **Unmark as template** (if you can edit).
-- **Import Markdown** and **Import template** (if you can edit). **Import Markdown** accepts a .md file or a .zip.
-- **Page style** (if you can edit): choose Default, Serif or Mono, and turn on small text or full width.
+- **Copy link**, and **Rename** (if you can edit).
+- **Duplicate**, **Move to…** (if you manage the document's sharing) and **Show in Drive**. Decks and whiteboards have the same rows.
+- **Find and replace** and **Version history**.
+- **Page style** (if you can edit): choose the default, serif or mono font, and turn on small text, full width or nesting guides.
+- **Download** and **Import** (if you can edit).
+- Delete the document, the last row (if you manage its sharing). It goes to Trash, and you can undo it straight away.
+- **Turn into** (if you can edit): make the document a template, or a notebook where that's possible. A template has **Unmark as template** instead.
+
+The bottom of the menu shows the word count and when the document was last edited.
 
 ## Export and print
 
-In the document's three-dot menu, choose **Download PDF**, **Download Word** or **Download Markdown**. Where the page shows a **Download** button instead, it offers PDF, Word and Markdown. **Print / Save as PDF** uses your browser's print dialog. A document with images or other uploads downloads as a .zip with the Markdown file and a folder of its files, so the images show up in other apps. Without uploads it downloads as a single .md file. Exports include only what you can already open.
+In the document's three-dot menu, open **Download** and choose **PDF**, **Word** or **Markdown**. **Print or save as PDF** uses your browser's print dialog. A document with images or other uploads downloads as a .zip with the Markdown file and a folder of its files, so the images show up in other apps. Without uploads it downloads as a single .md file. Exports include only what you can already open.
 
 ## Import Markdown
 
-Choose **Import Markdown** in the three-dot menu and pick a .md, .markdown or .txt file, or a .zip like the one **Download Markdown** makes. The content is added to the document. Images are copied into DALI from the .zip, from other sites and from Google Docs downloads. An image inside a sentence or a table moves to its own line after it. If an image can't be copied, it stays as a link and you see how many.
+Open **Import** in the three-dot menu, choose **Markdown** and pick a .md, .markdown or .txt file, or a .zip like the one downloading as Markdown makes. The content is added to the document. Images are copied into DALI from the .zip, from other sites and from Google Docs downloads. An image inside a sentence or a table moves to its own line after it. If an image can't be copied, it stays as a link and you see how many.

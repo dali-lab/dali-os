@@ -1,15 +1,15 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useMemo, useState } from "react";
 import { useFetcher } from "react-router";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
-import { BOARD_TITLE_CLASS, boardTitleStyle, osStatusAccent } from "~/components/board/status-accent";
-import { cn } from "~/lib/cn";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import {
   RENEWAL_COLUMNS,
   RENEWAL_COLUMN_LABELS,
   groupRenewals,
   withPendingDecision,
-  matchesRenewalQuery,
+  matchesRenewal,
   spotsHeader,
   totalSlots,
   type MaintenancePrices,
@@ -25,11 +25,11 @@ import {
   type TermOption,
 } from "./renewals/RenewalEditor";
 
-const ACCENTS = {
-  undecided: osStatusAccent("review"),
-  continuing: osStatusAccent("done"),
-  maintaining: osStatusAccent("progress"),
-  not_continuing: osStatusAccent("cancelled"),
+const MEANING: Record<RenewalColumn, StatusMeaning> = {
+  undecided: "waiting",
+  continuing: "done",
+  maintaining: "active",
+  not_continuing: "stopped",
 };
 
 type Editing = { projectId: string; decision: RenewalColumn };
@@ -37,6 +37,8 @@ type Editing = { projectId: string; decision: RenewalColumn };
 export function RenewalsBoard({
   cards,
   query,
+  pis = [],
+  onClearSearch,
   lastTermCode,
   decisionTerm,
   termOptions,
@@ -47,6 +49,8 @@ export function RenewalsBoard({
 }: {
   cards: RenewalCardModel[];
   query: string;
+  pis?: readonly string[];
+  onClearSearch: () => void;
   lastTermCode: string;
   decisionTerm: { id: string; code: string };
   termOptions: TermOption[];
@@ -64,8 +68,8 @@ export function RenewalsBoard({
       ? { intent: String(fetcher.formData.get("intent") ?? ""), projectId: String(fetcher.formData.get("projectId") ?? "") }
       : null;
   const grouped = useMemo(
-    () => groupRenewals(withPendingDecision(cards, saving).filter((c) => matchesRenewalQuery(c, query))),
-    [cards, query, saving?.intent, saving?.projectId],
+    () => groupRenewals(withPendingDecision(cards, saving).filter((c) => matchesRenewal(c, query, pis))),
+    [cards, query, pis, saving?.intent, saving?.projectId],
   );
 
   const save = (v: RenewalSubmission) => {
@@ -82,7 +86,6 @@ export function RenewalsBoard({
   }
 
   const columns: KanbanColumn<RenewalCardModel>[] = RENEWAL_COLUMNS.map((col) => {
-    const accent = ACCENTS[col];
     const list = grouped[col];
     const spots =
       col === "undecided"
@@ -92,22 +95,11 @@ export function RenewalsBoard({
           : null;
     return {
       id: col,
-      title: (
-        <span className={cn("text-sm font-medium", BOARD_TITLE_CLASS)} style={boardTitleStyle(accent)}>
-          {RENEWAL_COLUMN_LABELS[col]}
-        </span>
-      ),
-      className: "flex-shrink-0 border border-transparent rounded-os-item bg-os-card flex flex-col w-full md:flex-1 md:min-w-[16rem]",
-      headerClassName: "flex items-center justify-between gap-2 px-3 py-2 rounded-t-os-item",
-      headerStyle: { background: accent.fill, color: accent.ink },
-      headerExtra: (
-        <div className="flex shrink-0 items-center gap-2 text-xs text-current">
-          {spots && <span>{spots}</span>}
-          <span className="rounded-full border border-current/30 px-2 py-0.5 font-medium tabular-nums">
-            {list.length}
-          </span>
-        </div>
-      ),
+      title: RENEWAL_COLUMN_LABELS[col],
+      meaning: MEANING[col],
+      tint: "status",
+      className: "w-full md:flex-1 md:min-w-[16rem]",
+      headerExtra: spots ? <span className="shrink-0 text-xs text-os-muted">{spots}</span> : undefined,
       cards: list,
       listClassName: "flex flex-col gap-2 p-2 min-h-[360px] max-h-[calc(100vh-14rem)] overflow-y-auto",
     };
@@ -115,11 +107,8 @@ export function RenewalsBoard({
 
   return (
     <div className="flex flex-col gap-3">
-      {fetcher.data?.error && <p className="text-sm text-os-red">{fetcher.data.error}</p>}
-      {piFetcher.data?.error && <p className="text-sm text-os-red">{piFetcher.data.error}</p>}
-      {query.trim() && cards.length > 0 && RENEWAL_COLUMNS.every((c) => grouped[c].length === 0) && (
-        <p className="text-sm text-muted-foreground">No projects match &ldquo;{query.trim()}&rdquo;.</p>
-      )}
+      {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
+      {piFetcher.data?.error && <p className="text-sm text-destructive">{piFetcher.data.error}</p>}
       <KanbanBoard<RenewalCardModel>
         id="renewals-board"
         columns={columns}
@@ -127,13 +116,18 @@ export function RenewalsBoard({
         getCardData={(c) => ({ projectId: c.projectId, column: c.column })}
         draggable
         onDragEnd={handleDragEnd}
+        emptyLabel="No projects here"
+        noResults={
+          cards.length > 0 && RENEWAL_COLUMNS.every((c) => grouped[c].length === 0) ? (
+            <NoResults title="No projects match" onClear={onClearSearch} />
+          ) : null
+        }
         renderOverlay={(activeId) => {
           const c = activeId ? cards.find((x) => x.projectId === activeId) : null;
           return c ? (
             <div className="w-64 rotate-1 shadow-xl">
               <RenewalCard
                 card={c}
-                accentEdge={ACCENTS[c.column].edge}
                 now={now}
                 isDragging={false}
                 onOpen={() => {}}
@@ -146,7 +140,6 @@ export function RenewalsBoard({
           return (
             <RenewalCard
               card={c}
-              accentEdge={ACCENTS[editingThis ? editing.decision : c.column].edge}
               now={now}
               dragHandleProps={editingThis ? {} : dragHandleProps}
               isDragging={isDragging}

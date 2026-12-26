@@ -8,6 +8,8 @@ import { CantMakeItButton } from "./CantMakeItButton";
 import { PendingRequestRow } from "./PendingRequestRow";
 import { excuseErrorMessage } from "./excuse-requests";
 
+vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
+
 const revalidate = vi.fn();
 vi.mock("react-router", async (orig) => ({
   ...(await orig<typeof import("react-router")>()),

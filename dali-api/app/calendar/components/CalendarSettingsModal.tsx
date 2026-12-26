@@ -4,11 +4,12 @@ import { CalendarDays, Clock3, GraduationCap, X, type LucideIcon } from "lucide-
 import { cn } from "~/lib/cn";
 import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { CalendarsPanel } from "~/calendar/components/CalendarsPanel";
 import { ClassesManagerBody } from "~/calendar/components/ClassesManager";
 import { WorkingHoursCard } from "~/calendar/components/settings-cards";
 import type { LoaderData } from "~/calendar/lib/types";
+import { IconButton } from "~/components/ui/IconButton";
 
 // Everything that configures the Calendar page, behind the toolbar's one
 // Settings pill. Calendars and Availability used to be two pills opening two
@@ -67,17 +68,13 @@ export function CalendarSettingsModal({
       labelledBy={TITLE_ID}
       // `!p-0` + flex column: the split pane owns its own padding, and the
       // rail has to reach the card's edges to read as a rail.
-      containerClassName={modalCardClass(
-        "max-w-5xl h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden !p-0",
-      )}
+      containerClassName={modalCardClass("full", "h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden os-modal-card--flush")}
     >
       <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
-        <h2 id={TITLE_ID} className="font-heading text-xl font-medium text-foreground">
+        <h2 id={TITLE_ID} className="text-lg font-medium text-foreground">
           Calendar settings
         </h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
-          <X className="h-5 w-5" aria-hidden />
-        </button>
+        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
       </div>
 
       <div className="flex min-h-0 flex-1">
@@ -98,11 +95,11 @@ export function CalendarSettingsModal({
                 className={cn(
                   "flex w-full items-center gap-2 rounded-os-item px-2.5 py-2 text-left text-sm transition-colors",
                   s.id === section
-                    ? "bg-os-container text-foreground"
+                    ? "bg-muted text-foreground"
                     : "text-foreground/80 hover:bg-muted",
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                <Icon className="size-icon shrink-0" aria-hidden />
                 <span className="truncate">{s.label}</span>
               </button>
             );
@@ -110,19 +107,19 @@ export function CalendarSettingsModal({
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-5 sm:px-6">
-          <SegmentedTabButtons
+          <Tabs
+            size="sm"
             className="mb-4 sm:hidden"
             label="Settings section"
             items={SECTIONS.map((s) => ({
               label: s.label,
-              icon: s.icon,
               active: s.id === section,
               onClick: () => setSection(s.id),
             }))}
           />
 
           <header className="mb-4">
-            <h3 className="font-heading text-base font-semibold text-foreground">{active.label}</h3>
+            <h3 className="text-base font-semibold text-foreground">{active.label}</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">{active.blurb}</p>
           </header>
 

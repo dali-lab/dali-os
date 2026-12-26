@@ -48,7 +48,7 @@ function rankedProjects(preferences: Preference[]): RankedProject[] {
   return [...byProject.values()].sort((a, b) => a.rank - b.rank);
 }
 
-const SECTION_TITLE = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2";
+const SECTION_TITLE = "text-xs font-semibold text-muted-foreground mb-2";
 
 export function BidPanelBody({
   member,
@@ -83,7 +83,7 @@ export function BidPanelBody({
         <div className="flex items-center gap-3">
           <Avatar photoUrl={member.photoUrl} name={name} size="lg" userId={member.userId} />
           <div className="min-w-0">
-            <p className="text-xl font-extrabold tracking-tight text-foreground truncate">{name}</p>
+            <p className="text-lg font-bold tracking-tight text-foreground truncate">{name}</p>
             <p className="text-sm text-muted-foreground">
               {placedOn.length > 0 ? `On ${placedOn.join(", ")}` : "Unassigned"}
             </p>
@@ -94,7 +94,7 @@ export function BidPanelBody({
             {member.domainLevels!.map((d) => (
               <li
                 key={d.domainId}
-                className="rounded-[6px] border border-border px-2 py-0.5 text-xs font-semibold text-foreground"
+                className="rounded-md border border-border px-2 py-0.5 text-xs font-semibold text-foreground"
               >
                 {d.domainName} <span className="font-medium text-muted-foreground">{d.level}</span>
               </li>
@@ -116,7 +116,7 @@ export function BidPanelBody({
           {ranked.length > 0 && (
             <>
               <h3 className={SECTION_TITLE}>Ranked projects</h3>
-              <ol className="rounded-os-card bg-os-card divide-y divide-border overflow-hidden">
+              <ol className="rounded-os-card bg-card divide-y divide-border overflow-hidden border border-border">
                 {ranked.map((p, i) => (
                   <li
                     key={p.projectId}
@@ -124,8 +124,8 @@ export function BidPanelBody({
                   >
                     <span
                       className={cn(
-                        "w-5 flex-shrink-0 text-lg font-extrabold leading-6",
-                        i === 0 ? "text-os-accent" : "text-muted-foreground",
+                        "w-5 flex-shrink-0 text-lg font-bold leading-6",
+                        i === 0 ? "text-os-accent-ink" : "text-muted-foreground",
                       )}
                     >
                       {p.rank}
@@ -152,7 +152,7 @@ export function BidPanelBody({
               value=""
               ariaLabel="Place on another project"
               placeholder="Place on another project"
-              icon={<Plus className="h-3.5 w-3.5" aria-hidden />}
+              icon={<Plus className="size-icon-sm" aria-hidden />}
               emptyLabel="No projects match"
               options={otherProjects.map((p) => ({
                 value: p.id,
@@ -169,7 +169,7 @@ export function BidPanelBody({
                 </span>
               )}
               onChange={(projectId) => projectId && onPlace(projectId)}
-              className="w-full rounded-os-item border border-dashed border-border px-3 py-2 text-sm text-foreground hover:bg-muted/40"
+              className="w-full"
             />
           )}
         </section>
@@ -225,7 +225,7 @@ function ProjectAnswersCard({
   const [open, setOpen] = useState(defaultOpen);
   const canOpen = fields.length > 0;
   return (
-    <div className="rounded-os-card bg-os-card">
+    <div className="rounded-os-card bg-card border border-border">
       <button
         type="button"
         aria-expanded={canOpen ? open : undefined}
@@ -234,7 +234,7 @@ function ProjectAnswersCard({
         className="flex w-full items-center gap-2.5 px-4 py-3 text-left disabled:cursor-default"
       >
         {rank !== null && (
-          <span className={cn("w-5 flex-shrink-0 text-lg font-extrabold", rank === 1 ? "text-os-accent" : "text-muted-foreground")}>
+          <span className={cn("w-5 flex-shrink-0 text-lg font-bold", rank === 1 ? "text-os-accent-ink" : "text-muted-foreground")}>
             {rank}
           </span>
         )}
@@ -246,9 +246,9 @@ function ProjectAnswersCard({
         )}
         {canOpen &&
           (open ? (
-            <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <ChevronUp className="size-icon text-muted-foreground" aria-hidden />
           ) : (
-            <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+            <ChevronDown className="size-icon text-muted-foreground" aria-hidden />
           ))}
       </button>
       {open && canOpen && (
@@ -272,11 +272,11 @@ function PlaceControl({
   onPlace: () => void;
 }) {
   if (isAssigned) {
-    return <span className="flex-shrink-0 pt-1 text-xs font-medium text-os-accent">✓ Assigned here</span>;
+    return <span className="flex-shrink-0 pt-1 text-xs font-medium text-os-accent-ink">✓ Assigned here</span>;
   }
   if (!canPlace) return null;
   return (
-    <Button size="xs" variant={primary ? "primary" : "secondary"} onClick={onPlace} className="flex-shrink-0">
+    <Button size="sm" variant={primary ? "primary" : "secondary"} onClick={onPlace} className="flex-shrink-0">
       Place here
     </Button>
   );

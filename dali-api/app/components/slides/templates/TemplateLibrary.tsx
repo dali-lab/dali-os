@@ -1,3 +1,4 @@
+import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Trash2 } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
@@ -27,10 +28,10 @@ export function TemplateLibrary({
 }) {
   const dialog = useDialog();
   const rows = kind ? templates.filter((t) => t.kind === kind) : templates;
-  if (!loaded) return <p className="p-2 text-sm text-os-grey">Loading…</p>;
+  if (!loaded) return <SkeletonRows rows={3} label="Loading templates" className="px-2" />;
   if (rows.length === 0) {
     return (
-      <p className="p-2 text-sm text-os-grey">
+      <p className="p-2 text-sm text-muted-foreground">
         {kind === "Deck" ? "No saved decks yet. Choose Save as template in a deck's menu." : "Nothing saved yet. Right-click a slide and choose Save to library."}
       </p>
     );
@@ -48,15 +49,15 @@ export function TemplateLibrary({
               <LayoutGlyph layout={layoutById(row.firstLayoutId ?? undefined)} />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-os-fg">{row.title}</span>
-              <span className="block truncate text-os-grey">{templateMeta(row)}</span>
+              <span className="block truncate text-foreground">{row.title}</span>
+              <span className="block truncate text-muted-foreground">{templateMeta(row)}</span>
             </span>
           </button>
           {onDelete && row.canDelete && <IconButton
               label={`Delete ${row.title}`}
               icon={Trash2}
               onClick={async () => {
-                const ok = await dialog.confirm({ title: `Delete "${row.title}"?`, description: "It is removed for everyone who can use it.", tone: "destructive", confirmLabel: "Delete" });
+                const ok = await dialog.confirm({ title: `Delete “${row.title}”?`, description: "It is removed for everyone who can use it.", tone: "destructive", confirmLabel: "Delete" });
                 if (ok) onDelete(row);
               }}
             />}

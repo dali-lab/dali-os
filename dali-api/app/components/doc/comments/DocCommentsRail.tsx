@@ -270,12 +270,12 @@ export function DocCommentsRail({
       {/* Rail header */}
       <div className="dali-doc-rail__header flex items-center justify-between px-1 pb-2">
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-os-accent/15">
-            <MessageSquare className="w-3 h-3 text-os-accent" />
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-os-accent-ink/15">
+            <MessageSquare className="size-icon-sm text-os-accent-ink" />
           </span>
           <span className="text-xs font-semibold text-foreground">Comments</span>
           {displayCount > 0 && (
-            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+            <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
               {displayCount}
             </span>
           )}
@@ -309,7 +309,7 @@ export function DocCommentsRail({
         <div className="pb-4">
           <div className="flex items-center gap-2 py-2">
             <div className="flex-1 border-t border-border" />
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">General</span>
+            <span className="text-xs font-semibold text-muted-foreground">General</span>
             <div className="flex-1 border-t border-border" />
           </div>
           <div className="flex flex-col gap-2">
@@ -330,7 +330,7 @@ export function DocCommentsRail({
       )}
 
       {anchored.length === 0 && unanchored.length === 0 && (
-        <p className="text-xs text-muted-foreground italic px-1 py-2">
+        <p className="px-1 py-2 text-sm text-muted-foreground">
           No comments yet. Select text to add a comment.
         </p>
       )}

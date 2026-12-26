@@ -1,15 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import {
-  CHAT_TOPIC_SUGGESTIONS,
-  OPPORTUNITY_BODY_MAX,
-  OPPORTUNITY_FIELD_MAX,
-  OPPORTUNITY_TOPIC_MAX,
-} from "~/community/lib/opportunities";
+import { CHAT_TOPIC_SUGGESTIONS, OPPORTUNITY_BODY_MAX, OPPORTUNITY_TOPIC_MAX } from "~/community/lib/opportunities";
 import { readLogoColor } from "~/community/lib/block-color";
 import { LogoBlock } from "~/community/components/opportunities/LogoBlock";
 import { cn } from "~/lib/cn";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
@@ -201,7 +196,7 @@ export function OpportunityComposer({
       : Boolean(fields.topic && fields.body);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId} disableEscape={posting} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy={titleId} disableEscape={posting} containerClassName={modalCardClass("medium")}>
       <form
         className={cn(formClass, "flex flex-col gap-4")}
         onSubmit={(e) => {
@@ -210,7 +205,7 @@ export function OpportunityComposer({
           fetcher.submit({ intent: "create", ...fields }, { method: "post" });
         }}
       >
-        <h2 id={titleId} className="font-heading text-xl font-semibold text-foreground">
+        <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {canPostJob ? "Share" : "Ask for a coffee chat"}
         </h2>
         {canPostJob && (
@@ -227,11 +222,9 @@ export function OpportunityComposer({
         {kind === "Job" && canPostJob ? <JobFields onFields={setFields} /> : <ChatFields onFields={setFields} />}
         <div className="flex items-center justify-end gap-2">
           {kind === "Job" && canPostJob ? <CoinBadge reason="job_post" /> : null}
-          <Button variant="ghost" onClick={onClose} disabled={posting}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={posting || !ready}>
-            {posting ? "Posting" : "Post"}
+          <ModalCancel onCancel={onClose} disabled={posting} />
+          <Button type="submit" pending={posting} disabled={!ready}>
+            Post
           </Button>
         </div>
       </form>

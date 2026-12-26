@@ -2,6 +2,8 @@ import { useSyncExternalStore } from "react";
 import { locateFolder, locationOf, type LocatableScope } from "~/components/drive/location";
 import { itemTrail } from "~/components/notebooks/note-trail";
 
+const PLACE_LABELS: Record<string, string> = { past: "Past", trash: "Trash" };
+
 let published: LocatableScope[] | null = null;
 const listeners = new Set<() => void>();
 
@@ -24,6 +26,7 @@ export function usePublishedDriveScopes() {
 export function driveShellTrail(loaderScopes: LocatableScope[] | undefined, params: URLSearchParams) {
   const scopes = published ?? loaderScopes;
   const scopeId = params.get("scope");
+  if (scopeId && PLACE_LABELS[scopeId]) return [{ label: "Drive", to: "/drive" }, { label: PLACE_LABELS[scopeId] }];
   if (!scopes || !scopeId) return null;
   const folderId = params.get("folder");
   const scope = scopes.find((s) => s.id === scopeId);

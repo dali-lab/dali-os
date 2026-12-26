@@ -1,9 +1,15 @@
-export const RECORD_TABS = ["overview", "evaluation", "meetings", "details", "sow", "email"] as const;
+import { Calendar, ClipboardList, FileText, Info, LayoutGrid, Mail } from "lucide-react";
 
-export type RecordTab = (typeof RECORD_TABS)[number];
+/** An application's tabs, in the same order on its page and in its pop-up. */
+export const APPLICATION_TABS = [
+  { key: "overview", label: "Overview", icon: LayoutGrid },
+  { key: "evaluation", label: "Evaluation", icon: ClipboardList },
+  { key: "meetings", label: "Meetings", icon: Calendar },
+  { key: "details", label: "Details", icon: Info },
+  { key: "sow", label: "Statement of work", icon: FileText },
+  { key: "email", label: "Email", icon: Mail },
+] as const;
 
-// The modal's "view all" links say activity; on the full page that feed is Overview.
-export function initialRecordTab(param: string | null): RecordTab {
-  if (param === "activity") return "overview";
-  return (RECORD_TABS as readonly string[]).includes(param ?? "") ? (param as RecordTab) : "overview";
-}
+export type RecordTab = (typeof APPLICATION_TABS)[number]["key"];
+
+export const RECORD_TABS: readonly RecordTab[] = APPLICATION_TABS.map((t) => t.key);

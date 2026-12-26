@@ -3,12 +3,12 @@ import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
 import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { getUserRoles } from "~/lib/roles";
 import { getActiveCycles, type ActiveCycle } from "./cycles";
-import { domainApplicationBlindLabels, blindUser } from "./anonymization.server";
+import { blindDomainApplicationRow, domainApplicationBlindLabels } from "./anonymization.server";
 import { confidentialityBlock, getCycleConfidentialityState } from "./confidentiality";
 import { buildColumnOrder } from "./delibs";
 import { findRound, parseTimeline } from "./cycle-timeline";
 import { delibsQualifier } from "./cycle-stages.server";
-import { inReviewPipelineFilter } from "./application-pipeline-filter";
+import { inReviewWhere } from "./application-pipeline.server";
 
 // Data for /hiring (My work): the viewer's own hiring work on live cycles.
 // Reviews + the live delibs mirror cover every cycle they review on; interviews
@@ -65,11 +65,14 @@ export async function getMyWorkData(userId: string, request: Request) {
       part: await loadReviews(c.cycle, c.reviewerRows, c.confidentialityRequired),
     })),
   );
-  const reviewedUserIds = reviewParts.flatMap(({ part }) => [
-    ...part.myReviews.map((r) => r.domainApplication.application.userId),
-    ...part.delibsApplications.map((da) => da.application.userId),
-  ]);
-  const emailEngagement = Object.fromEntries(await getEngagementSummaries(reviewedUserIds));
+  const applicants = new Map(reviewParts.flatMap(({ part }) => part.applicantByApplication));
+  const summaries = await getEngagementSummaries([...applicants.values()]);
+  const emailEngagement = Object.fromEntries(
+    [...applicants].flatMap(([applicationId, applicantId]) => {
+      const summary = summaries.get(applicantId);
+      return summary ? [[applicationId, summary] as const] : [];
+    }),
+  );
   const reviews =
     reviewing.length > 0
       ? {
@@ -133,18 +136,21 @@ async function loadReviews(
   // Applicant names only load once the cycle's confidentiality agreement is
   // signed; the view shows a gate placeholder otherwise.
   if (confidentialityRequired) {
-    return { myReviews: [] as any[], delibsSessions: [] as any[], delibsApplications: [] as any[] };
+    return {
+      myReviews: [] as any[],
+      delibsSessions: [] as any[],
+      delibsApplications: [] as any[],
+      applicantByApplication: [] as [string, string][],
+    };
   }
 
   const myDomainIds = Array.from(new Set(reviewerRows.map((r) => r.domainId)));
 
-  // Withdrawn applications stay in the DB (audit log) but drop out of the
-  // active reviewer queue. Filter the parent `application` relation so the
-  // ApplicationReview rows themselves remain queryable from analytics paths.
+  const inReview = await inReviewWhere({ applicationCycleId: cycle.id });
   const myReviews: any[] = await prisma.applicationReview.findMany({
     where: {
       cycleReviewerId: { in: reviewerRows.map((r) => r.id) },
-      domainApplication: { application: inReviewPipelineFilter },
+      domainApplication: { application: inReview },
     },
     include: {
       domainApplication: {
@@ -187,10 +193,7 @@ async function loadReviews(
       where: {
         selected: true,
         domainId: session.domainId,
-        application: {
-          applicationCycleId: session.applicationCycleId,
-          ...inReviewPipelineFilter,
-        },
+        application: inReview,
         ...qualifyingFilter,
       },
       include: {
@@ -224,14 +227,15 @@ async function loadReviews(
     cycleId: cycle.id,
     domainApplicationIds: [...new Set(blindableApps.map((da) => da.id as string))],
   });
-  for (const da of blindableApps) {
-    const label = blindLabels.get(da.id);
-    if (label) da.application.user = blindUser(da.application.user, label);
-  }
+  const shown = (da: any) => {
+    const label = da && blindLabels.get(da.id);
+    return label ? blindDomainApplicationRow(da, label) : da;
+  };
 
   return {
-    myReviews,
+    myReviews: myReviews.map((r) => ({ ...r, domainApplication: shown(r.domainApplication) })),
     delibsSessions,
-    delibsApplications: Array.from(daIdToSummary.values()),
+    delibsApplications: Array.from(daIdToSummary.values(), shown),
+    applicantByApplication: blindableApps.map((da): [string, string] => [da.application.id, da.application.userId]),
   };
 }

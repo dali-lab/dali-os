@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLoaderData } from "react-router";
-import { Bell, SquareCheck } from "lucide-react";
+import { TaskCardMedia } from "~/components/home/TaskCardMedia";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { listMyProjectTasks, listOpenTasks } from "~/lib/tasks.server";
 import { loadShellUser } from "~/lib/shell-user.server";
@@ -10,7 +10,7 @@ import { timed } from "~/lib/server-timing";
 import { prisma } from "~/lib/db.server";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { fullName } from "~/lib/display";
+import { fullName, formatDateShort, formatDateRange } from "~/lib/display";
 import MilestoneHero from "~/components/home/MilestoneHero";
 import BakerHero from "~/components/home/baker/BakerHero";
 import { AlumniProfileCard } from "~/components/home/AlumniProfileCard";
@@ -118,7 +118,7 @@ async function loadTimeline(
         ? {
             index,
             term: term.code,
-            startLabel: new Date(startMs).toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+            startLabel: formatDateShort(new Date(startMs), "UTC"),
             projects,
           }
         : null,
@@ -154,7 +154,7 @@ async function loadBirthdaysToday(): Promise<BirthdayPerson[]> {
 
 type HomeTask = { id: string; title: string; detail: string | null; href: string; project: boolean };
 
-/* Project work first, in My Tasks' order (soonest due), then everything else
+/* Project work first, in My tasks' order (soonest due), then everything else
    waiting on the viewer. */
 async function loadHomeTasks(userId: string, request: Request): Promise<HomeTask[]> {
   const [projectTasks, openTasks] = await Promise.all([
@@ -199,17 +199,13 @@ async function loadTermWeek(day: string, request: Request) {
   const number = week.week;
   const first = new Date(week.startMs);
   const last = new Date(first.getTime() + 4 * DAY_MS);
-  const month = (d: Date) => d.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
-  const dates =
-    month(first) === month(last)
-      ? `${month(first)} ${first.getUTCDate()} – ${last.getUTCDate()}`
-      : `${month(first)} ${first.getUTCDate()} – ${month(last)} ${last.getUTCDate()}`;
+  const dates = formatDateRange(first, last, "UTC");
   return { index: number, dates, term: term.code };
 }
 
 const DAY_MS = 86_400_000;
 
-/* How many tasks home shows. My Tasks has the rest: home is a landing page,
+/* How many tasks home shows. My tasks has the rest: home is a landing page,
    not an index, and an unbounded list pushed everything else off the screen. */
 const HOME_TASK_LIMIT = 6;
 
@@ -230,7 +226,7 @@ export default function Home() {
           greeting={`${greeting}, ${firstName}`}
           detail={week ? `Week ${week.index} of ${week.term}` : timeline?.gap ? termGapLine(timeline.gap) : undefined}
           action={
-            <Link to="/projects" className={buttonClasses("primary", "md")}>
+            <Link to="/projects" className={buttonClasses("primary")}>
               {!week && timeline?.gap?.last ? `See ${timeline.gap.last}'s projects` : "See this term's projects"}
             </Link>
           }
@@ -252,7 +248,7 @@ export default function Home() {
         belowGreeting={<BirthdayLine people={birthdays} />}
         search={<HomeSearch />}
         background={background}
-        recentsHeading="My Tasks"
+        recentsHeading="My tasks"
         // With nothing to do there is no card row at all, just the search field.
         recents={tasks.map((task) => ({
           id: task.id,
@@ -262,17 +258,6 @@ export default function Home() {
         }))}
       />
     </div>
-  );
-}
-
-function TaskCardMedia({ task }: { task: HomeTask }) {
-  const Icon = task.project ? SquareCheck : Bell;
-  return (
-    <span className="relative z-[2] flex size-full flex-col items-center justify-center gap-2 p-3 text-center">
-      <Icon className="h-6 w-6 text-[var(--os-on-art-ink)] opacity-80" aria-hidden />
-      <span className="line-clamp-2 w-full text-sm text-[var(--os-on-art-ink)]">{task.title}</span>
-      {task.detail && <span className="w-full truncate text-xs text-[var(--os-on-art-ink)] opacity-60">{task.detail}</span>}
-    </span>
   );
 }
 
@@ -380,7 +365,7 @@ function HomeSearch() {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search people, projects, documents…"
+          placeholder="Search people, projects, documents"
           aria-label="Search"
           role="combobox"
           aria-expanded={show}
@@ -429,7 +414,7 @@ function HomeSearch() {
                     {r.iconEmoji}
                   </span>
                 ) : (
-                  <Icon className="h-4 w-4 flex-shrink-0 text-[var(--os-on-art-ink)] opacity-60" aria-hidden />
+                  <Icon className="size-icon flex-shrink-0 text-[var(--os-on-art-ink)] opacity-60" aria-hidden />
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm text-[var(--os-on-art-ink)]">{r.title}</span>
                 {(r.context ?? r.subtitle) && (

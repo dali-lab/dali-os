@@ -220,6 +220,21 @@ describe("POST schedule-interview", () => {
     expect(assignInterviewers).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["books for an applicant who sent a reopened application again", ["Submitted", "Withdrawn", "Draft", "Submitted"], true],
+    ["refuses an applicant whose reopened application isn't sent again", ["Submitted", "Withdrawn", "Draft"], false],
+  ])("%s", async (_l, statuses, books) => {
+    const statusUpdates = statuses.map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) }));
+    db.domainApplication.findUnique.mockResolvedValue(
+      da({ application: { userId: "applicant", applicationCycleId: "c1", statusUpdates } }),
+    );
+
+    const res = await call();
+
+    expect(res.status === 403).toBe(!books);
+    expect(vi.mocked(assignInterviewers).mock.calls.length > 0).toBe(books);
+  });
+
   it("refuses an applicant who cancelled their interview for this round", async () => {
     db.domainApplication.findUnique.mockResolvedValue(
       da({ interviews: [{ status: "CancelledByApplicant", interviewRoundId: "interviews" }] }),

@@ -1,3 +1,4 @@
+import { LISTS, personLabel } from "~/lib/page-trails";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/mentorship.notes.$id";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
@@ -11,7 +12,6 @@ import { canViewMentorship, canViewMentorNote } from "../lib/visibility";
 import { ensureMentorNotePage } from "../lib/pair-notebook.server";
 import { readMentorNoteBlocks } from "../lib/note-body.server";
 import { weekNumberInTerm } from "../lib/week";
-import { BackLink } from "../components/BackLink";
 import { MentorNoteView, type MentorNoteData } from "../components/MentorNoteView";
 
 function fullName(u: { firstName: string; lastName: string }) {
@@ -23,6 +23,11 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 export const handle = {
+  breadcrumbTrail: (data: unknown) => [
+    LISTS.mentorship,
+    LISTS.mentorshipNotes,
+    { label: personLabel((data as { mentee?: { firstName: string; lastName: string } }).mentee, "Mentor note") },
+  ],
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -62,7 +67,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   recordRouteVisit(
     auth.user.sub,
     `/mentorship/notes/${note.id}`,
-    `${fullName(note.mentee)} — mentor note`,
+    `${fullName(note.mentee)}, mentor note`,
     request,
   );
 
@@ -108,7 +113,6 @@ export default function MentorNoteEditor() {
   const data = useLoaderData() as MentorNoteData;
   return (
     <main className="flex w-full min-w-0 flex-col gap-4">
-      <BackLink to="/mentorship/browse">Back to Mentorship Notes</BackLink>
       <MentorNoteView data={data} />
     </main>
   );

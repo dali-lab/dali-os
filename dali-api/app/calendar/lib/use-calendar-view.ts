@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router";
+import { formatDateRange, formatDay } from "~/lib/display";
 import { buildGridDays, type GridDay } from "~/calendar/lib/layers";
 import { parseAnchor, parseView, viewWindow, weekWindow } from "~/calendar/lib/view-window";
 import type { CalendarView } from "~/calendar/lib/types";
@@ -49,11 +50,15 @@ export type CalendarViewState = {
   focusDate: Date;
   /** 1-based month the view sits in; days outside it are dimmed in month view. */
   anchorMonth: { year: number; month: number };
+  /** The dates in view, short enough for a phone. */
   rangeLabel: string;
-  changeView: (v: CalendarView) => void;
+  /** The same dates, always with their year. */
+  rangeTitle: string;
+  changeView: (v: CalendarView, options?: { replace?: boolean }) => void;
   /** Page by one day / week / month, in the direction of `delta`. */
   navigate: (delta: number) => void;
   goToday: () => void;
+  onTodayNow: boolean;
   /** Drill into one day (a month cell, a mini-month pick). */
   goToDay: (dateUtc: Date) => void;
 };
@@ -77,30 +82,22 @@ export function useCalendarView(timezone: string): CalendarViewState {
       : days[0].dateUtc;
   const anchorMonth = { year: focusDate.getUTCFullYear(), month: focusDate.getUTCMonth() + 1 };
 
-  const setParams = (mut: (p: URLSearchParams) => void) =>
+  const setParams = (mut: (p: URLSearchParams) => void, replace = false) =>
     setSearchParams(
       (prev) => {
         const p = new URLSearchParams(prev);
         mut(p);
         return p;
       },
-      { preventScrollReset: true },
+      { preventScrollReset: true, replace },
     );
 
-  const df = (d: Date, opts: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("en-US", { timeZone: timezone, ...opts }).format(d);
-  let rangeLabel: string;
-  if (view === "day")
-    rangeLabel = df(focusDate, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  else if (view === "month" || view === "agenda")
-    rangeLabel = df(focusDate, { month: "long", year: "numeric" });
-  else {
-    const last = days[days.length - 1].dateUtc;
-    rangeLabel = `${df(rangeStart, { month: "short", day: "numeric" })} – ${df(last, {
-      month: "short",
-      day: "numeric",
-    })}, ${df(last, { year: "numeric" })}`;
-  }
+  const rangeText = (options?: { withYear: boolean }) =>
+    view === "day"
+      ? formatDay(focusDate, "UTC", options)
+      : view === "week"
+        ? formatDateRange(days[0].dateUtc, days[days.length - 1].dateUtc, "UTC", options)
+        : new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" }).format(focusDate);
 
   return {
     view,
@@ -110,11 +107,12 @@ export function useCalendarView(timezone: string): CalendarViewState {
     days,
     focusDate,
     anchorMonth,
-    rangeLabel,
+    rangeLabel: rangeText(),
+    rangeTitle: rangeText({ withYear: true }),
     // Touches `view` and nothing else. An absent anchor already means "today",
     // which every view resolves correctly on its own — and leaving the rest of
     // the query identical is what lets shouldRevalidate skip the loader.
-    changeView: (v) => setParams((p) => p.set("view", v)),
+    changeView: (v, { replace = false } = {}) => setParams((p) => p.set("view", v), replace),
     navigate: (delta) => {
       const d = new Date(focusDate);
       if (view === "day") d.setUTCDate(d.getUTCDate() + delta);
@@ -126,6 +124,7 @@ export function useCalendarView(timezone: string): CalendarViewState {
         p.delete("weekStart");
       });
     },
+    onTodayNow: rangeStart.getTime() === viewWindow(timezone, view).start.getTime(),
     goToday: () =>
       setParams((p) => {
         p.set("view", view);

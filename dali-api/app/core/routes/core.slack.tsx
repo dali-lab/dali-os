@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { PageTitle } from "~/components/PageTitle";
+import { useEffect } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.slack";
 import { requireAuth } from "~/lib/auth";
@@ -6,9 +7,13 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { coreHandle } from "~/core/coreNav";
 import { getCoreChannelId, saveCoreChannel } from "~/core/lib/core-channel.server";
-import { Button } from "~/components/ui/Button";
+import { useOsChrome } from "~/components/os-chrome";
+import { SectionHeading } from "~/components/SectionHeading";
 import { FormField } from "~/components/ui/FormField";
+import { SaveBar } from "~/components/ui/SaveBar";
 import { useToast } from "~/components/ui/toast";
+import { useFormDirty } from "~/hooks/useFormDirty";
+import { cn } from "~/lib/cn";
 
 export const handle = coreHandle("slack");
 
@@ -34,36 +39,42 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function CoreSlackPage() {
   const { channelId } = useLoaderData<typeof loader>();
-  const [channel, setChannel] = useState(channelId ?? "");
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const toast = useToast();
+  const os = useOsChrome();
+  const saving = fetcher.state !== "idle";
+  const result = saving ? null : (fetcher.data ?? null);
+  const form = useFormDirty({ saving, error: result && !result.ok ? (result.error ?? "Couldn't save that channel.") : null });
 
   useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok) toast.success("Saved");
-  }, [fetcher.state, fetcher.data, toast]);
-  useEffect(() => setChannel(channelId ?? ""), [channelId]);
+    if (result?.ok) toast.success("Saved");
+  }, [result, toast]);
 
-  const error = fetcher.state === "idle" && fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6">
-      <h1 className="text-lg font-semibold text-foreground">Slack</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Links to Core meeting notes show a picture of the notes in this channel, and only the title and date anywhere
-        else. Everyone in the channel can read the picture, so pick a private channel that only Core is in.
-      </p>
-      <fetcher.Form method="post" className="mt-6 flex flex-col items-start gap-4">
+    <fetcher.Form
+      key={`${form.formKey}:${channelId ?? ""}`}
+      ref={form.formRef}
+      method="post"
+      className="os-form flex max-w-reading flex-col gap-4"
+    >
+      <PageTitle hidden>Slack</PageTitle>
+      <section className={cn(os.panel, os.panelPad, "flex flex-col gap-4")}>
+        <div>
+          <SectionHeading title="Core channel" />
+          <p className="text-sm text-muted-foreground">
+            Links to Core meeting notes show a picture of the notes in this channel, and only the title and date
+            anywhere else. Everyone in the channel can read the picture, so pick a private channel that only Core is in.
+          </p>
+        </div>
         <FormField
-          className="w-full"
-          label="Core channel"
+          label="Channel link"
           name="channel"
-          value={channel}
-          onChange={setChannel}
-          invalid={!!error}
+          defaultValue={channelId ?? ""}
+          invalid={!!form.error}
           hint="In Slack, right-click the channel, choose Copy link, and paste it here. Leave it empty to turn the picture off."
         />
-        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-        <Button type="submit" disabled={fetcher.state !== "idle"}>Save</Button>
-      </fetcher.Form>
-    </div>
+      </section>
+      <SaveBar dirty={form.dirty} changed={form.changed} saving={saving} error={form.error} onDiscard={form.discard} />
+    </fetcher.Form>
   );
 }

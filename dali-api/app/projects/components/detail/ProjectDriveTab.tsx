@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
-import type { DriveBrowserProps } from "~/components/drive/DriveBrowser";
+import type { DriveToolbar } from "~/components/drive/DriveBrowser";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useNavigate, useRevalidator } from "react-router";
 import { Select, Menu } from "~/components/ui/floating";
@@ -33,7 +33,7 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import { DriveFilters, type TypeOption } from "~/components/drive/DriveFilters";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { RowActions } from "~/components/drive/DriveBrowser";
-import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
+import { Button } from "~/components/ui/Button";
 import { FolderPicker } from "~/components/drive/FolderPicker";
 import type { PickerDrive, PickerFolder, Destination } from "~/components/drive/FolderPicker";
 import { moveDriveItem, driveErrorFrom } from "~/components/drive/move-item";
@@ -45,18 +45,17 @@ import { DriveHistoryContext, useDriveHistory, useDriveHistoryKeys } from "~/com
 import { useDriveFileUpload } from "~/components/drive/useDriveFileUpload";
 import { DriveUploadInput } from "~/components/drive/DriveUploadInput";
 import { useToast } from "~/components/ui/toast";
-import { filterPillClass } from "~/components/ui/floating/styles";
 
 // Project drives hold docs, folders and files. Folders are always shown (the
 // browser never filters them out), so the filter only needs the leaf kinds.
 type ProjectDriveTypeFilter = Extract<DriveTypeFilter, "all" | "doc" | "notebook" | "whiteboard" | "slides" | "file">;
 const PROJECT_TYPE_FILTERS: { value: ProjectDriveTypeFilter; label: string; icon?: ReactNode }[] = [
   { value: "all", label: "All types" },
-  { value: "doc", label: "Documents", icon: <FileText className="w-3.5 h-3.5" /> },
-  { value: "notebook", label: "Notebooks", icon: <NotebookPen className="w-3.5 h-3.5" /> },
-  { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="w-3.5 h-3.5" /> },
-  { value: "slides", label: "Slide decks", icon: <Presentation className="w-3.5 h-3.5" /> },
-  { value: "file", label: "Files", icon: <Paperclip className="w-3.5 h-3.5" /> },
+  { value: "doc", label: "Documents", icon: <FileText className="size-icon-sm" /> },
+  { value: "notebook", label: "Notebooks", icon: <NotebookPen className="size-icon-sm" /> },
+  { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="size-icon-sm" /> },
+  { value: "slides", label: "Slide decks", icon: <Presentation className="size-icon-sm" /> },
+  { value: "file", label: "Files", icon: <Paperclip className="size-icon-sm" /> },
 ];
 // Ids of a folder plus everything under it — a folder can't be moved into its
 // own subtree, so these are disabled in the move picker.
@@ -409,12 +408,14 @@ export function ProjectDriveTab({
     [pickMoveDestination, moveItems],
   );
 
-  const filterControl = (
+  const filterControl = ({ search: searchField, end }: DriveToolbar) => (
     <DriveFilters
       items={projectDriveScope.items}
       typeOptions={PROJECT_TYPE_FILTERS.filter((f) => f.value !== "all") as TypeOption<Exclude<ProjectDriveTypeFilter, "all">>[]}
       typeValue={typeFilter}
       onTypeChange={setTypeFilter}
+      search={searchField}
+      end={end}
     />
   );
 
@@ -423,39 +424,29 @@ export function ProjectDriveTab({
   // sitting in Drive's toolbar. Without edit rights it greys out in place
   // rather than leaving a hole for the controls beside it to slide into.
   const newMenu = !canEdit ? (
-    <button
-      type="button"
-      disabled
-      data-testid={`drive-new-menu-${scopeId}-disabled`}
-      title="You don't have edit access to this project"
-      className={cn(DRIVE_TOOLBAR_BTN, "cursor-not-allowed opacity-40")}
-    >
-      <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} /> New
-      <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-    </button>
+    <Button data-testid={`drive-new-menu-${scopeId}-disabled`} disabledReason="You don't have edit access to this project">
+      <Plus className="size-icon" aria-hidden /> New
+      <ChevronDown className="size-icon-sm" aria-hidden />
+    </Button>
   ) : (
     <Menu
       align="right"
       ariaLabel="New in this project"
       trigger={
-        <button
-          type="button"
-          data-testid={`drive-new-menu-${scopeId}`}
-          className={DRIVE_TOOLBAR_BTN}
-        >
-          <Plus className="h-[18px] w-[18px]" strokeWidth={1.5} /> New
-          <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-        </button>
+        <Button data-testid={`drive-new-menu-${scopeId}`}>
+          <Plus className="size-icon" aria-hidden /> New
+          <ChevronDown className="size-icon-sm" aria-hidden />
+        </Button>
       }
     >
-      <Menu.Item icon={<FileText className="w-3.5 h-3.5" />} onSelect={() => void createDoc()}>
+      <Menu.Item icon={<FileText className="size-icon-sm" />} onSelect={() => void createDoc()}>
         <span data-testid={`drive-new-doc-${scopeId}`}>New document</span>
       </Menu.Item>
-      <Menu.Item icon={<FolderPlus className="w-3.5 h-3.5" />} onSelect={() => void createFolder()}>
+      <Menu.Item icon={<FolderPlus className="size-icon-sm" />} onSelect={() => void createFolder()}>
         <span data-testid={`drive-new-folder-${scopeId}`}>New folder</span>
       </Menu.Item>
       <Menu.Separator />
-      <Menu.Item icon={<Upload className="w-3.5 h-3.5" />} disabled={uploading} onSelect={() => inputRef.current?.click()}>
+      <Menu.Item icon={<Upload className="size-icon-sm" />} disabled={uploading} onSelect={() => inputRef.current?.click()}>
         <span data-testid={`drive-new-upload-${scopeId}`}>{uploading ? "Uploading…" : "Upload files"}</span>
       </Menu.Item>
     </Menu>

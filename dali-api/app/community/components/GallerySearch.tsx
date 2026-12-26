@@ -119,7 +119,7 @@ export function GallerySearch({
   const posts = items.filter((i) => i.kind === "post");
 
   return (
-    <div role="search" className="relative min-w-[200px] max-w-md flex-1">
+    <div role="search" className="relative min-w-[200px] flex-1 sm:max-w-[280px]">
       <SearchInput
         ref={inputRef}
         value={value}
@@ -144,7 +144,7 @@ export function GallerySearch({
         >
           {searching ? (
             <div role="status" aria-live="polite" className="flex items-center gap-2 px-2.5 py-2 text-sm text-os-muted">
-              <Loader2 className="h-4 w-4 animate-spin text-os-accent motion-reduce:animate-none" aria-hidden />
+              <Loader2 className="size-icon animate-spin text-os-accent-ink motion-reduce:animate-none" aria-hidden />
               Searching…
             </div>
           ) : items.length === 0 ? (
@@ -195,7 +195,7 @@ export function GallerySearch({
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <p className="px-2.5 pb-1 pt-2 text-xs font-semibold uppercase tracking-widest text-os-grey first:pt-1">
+    <p className="px-2.5 pb-1 pt-2 text-xs font-semibold text-muted-foreground first:pt-1">
       {children}
     </p>
   );

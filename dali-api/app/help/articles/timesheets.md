@@ -11,7 +11,7 @@ Paid work at DALI is logged on the Timesheet view of the [Calendar](/calendar). 
 
 ## Switch to the Timesheet view
 
-Open [Calendar](/calendar) and click **Timesheet** in the toggle at the top (the other choice is **Calendar**). The grid then shows your logged hours instead of events. The left rail changes to your roles and hour totals.
+Open [Calendar](/calendar) and click the **Timesheet** tab. The grid then shows your logged hours instead of events. The left rail changes to your roles and hour totals.
 
 ## Log hours
 

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Button } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useLocation } from "react-router";
@@ -77,7 +78,7 @@ export function PasskeyEnrollmentPrompt() {
     <Modal open onClose={dismiss} labelledBy={headingId} initialFocusRef={setUpRef}>
       <h2
         id={headingId}
-        className="font-heading text-lg font-bold text-foreground"
+        className="text-lg font-bold text-foreground"
       >
         Sign in faster next time
       </h2>
@@ -86,29 +87,23 @@ export function PasskeyEnrollmentPrompt() {
         your device, no code to type.
       </p>
       {error && (
-        <p className="mt-3 text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">
+        <Notice tone="danger" className="mt-3">
           {error}
-        </p>
+        </Notice>
       )}
       <div className="mt-5 flex flex-col gap-2">
         <Button
           ref={setUpRef}
           variant="primary"
-          size="md"
           onClick={() => void setUpPasskey()}
-          disabled={busy}
+          pending={busy}
           className="w-full"
         >
-          {busy ? "Waiting for passkey…" : "Set up a passkey"}
+          Set up a passkey
         </Button>
-        <button
-          type="button"
-          onClick={dismiss}
-          disabled={busy}
-          className="w-full rounded-xl border border-border bg-card text-foreground font-heading font-semibold py-3 hover:border-os-accent transition disabled:opacity-50"
-        >
+        <Button variant="secondary" onClick={dismiss} disabled={busy} className="w-full">
           Not now
-        </button>
+        </Button>
       </div>
     </Modal>
   );

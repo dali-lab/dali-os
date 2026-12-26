@@ -246,7 +246,7 @@ export function AddressInput({
                   }}
                   className={cn(
                     "flex w-full flex-col rounded-lg px-3 py-1.5 text-left text-sm transition-colors",
-                    i === activeIndex ? "bg-os-container" : "hover:bg-os-container",
+                    i === activeIndex ? "bg-muted" : "hover:bg-muted",
                   )}
                   {...getItemProps({
                     onMouseDown: (e) => e.preventDefault(),

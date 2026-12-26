@@ -1,3 +1,4 @@
+import { SkeletonText } from "~/components/ui/Skeleton";
 import { useEffect, useState } from "react";
 import { formatDateShort } from "~/lib/display";
 import { StatusDot } from "~/projects/progress/PropertyChip";
@@ -150,7 +151,7 @@ export function useTaskMentionCard(taskId: string): CardTask | null | "loading" 
  *  full status/assignee/due-date panel. */
 export function taskMentionHoverContent(task: CardTask | null | "loading", fallbackLabel: string) {
   if (task === "loading") {
-    return <span className="text-muted-foreground">Loading…</span>;
+    return <SkeletonText lines={2} label="Loading task" className="w-40 py-1" />;
   }
   if (!task) {
     return <span className="font-medium text-foreground">{fallbackLabel}</span>;

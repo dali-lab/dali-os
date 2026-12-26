@@ -35,8 +35,7 @@ export function FieldPair({ children }: { children: ReactNode }) {
   return <div className="os-field-row">{children}</div>;
 }
 
-// A block below the fields — links, attachments, comments — fenced with a rule
-// and named in caps.
+// A named block below the fields: links, attachments, comments.
 export function ModalSection({
   title,
   className,
@@ -47,37 +46,10 @@ export function ModalSection({
   children: ReactNode;
 }) {
   return (
-    <>
-      <div className="os-modal-divider" aria-hidden />
-      <div>
-        <span className={cn("block", "os-section-header")}>{title}</span>
-        <div className={cn("flex flex-col", className)}>{children}</div>
-      </div>
-    </>
-  );
-}
-
-// One field in a property panel: a caption stacked over its value.
-export function PropRow({
-  label,
-  hint,
-  required = false,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  // Marks the field as one create mode won't submit without.
-  required?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="os-field-group min-w-0">
-      <span className="os-field-label">
-        {label}
-        {required && <span className="os-required-mark">*</span>}
-      </span>
-      <div className="min-w-0">{children}</div>
-      {hint && <span className="os-field-hint">{hint}</span>}
+    <div className="mt-6">
+      <span className={cn("block", "os-section-header")}>{title}</span>
+      <div className={cn("flex flex-col", className)}>{children}</div>
     </div>
   );
 }
+

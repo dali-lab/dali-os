@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // Scavenger-hunt mechanic — client half (specs/archive/activities.md §8): the Surface
 // (submit + progress + leaderboard, shown in the shell's activity modal) and
 // the admin config editor (the code list). Codes are submitted from the modal,
@@ -10,7 +11,7 @@ import { useFetcher } from "react-router";
 import { CheckCircle2, Circle, ExternalLink, Lightbulb, Lock, Plus, Sparkles, Trash2, Trophy, Users } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 import { DEFAULT_HINT_POLICY } from "~/lib/activities";
 import type {
@@ -120,20 +121,17 @@ function Surface({
             disabled={!active}
             className="flex-1"
           />
-          <button
+          <Button pending={busy}
             type="submit"
             disabled={busy || !code.trim() || !active}
-            className={buttonClasses("primary", "md")}
+            
           >
-            {busy ? "Checking…" : "Submit"}
-          </button>
+            Submit
+          </Button>
         </fetcher.Form>
         {fetcher.data?.message &&
           (fetcher.data.ok ? (
-            <p className="mt-3 flex items-center gap-2 rounded-lg border border-os-green/30 bg-os-green/10 px-3 py-2 text-sm text-os-green">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              {fetcher.data.message}
-            </p>
+            <Notice tone="success" className="mt-3">{fetcher.data.message}</Notice>
           ) : (
             <p className="mt-2 text-sm text-destructive">{fetcher.data.message}</p>
           ))}
@@ -142,8 +140,8 @@ function Surface({
       {/* Progress */}
       <section className="rounded-xl border border-border bg-card p-5">
         {p.team && (
-          <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
-            <Users className="h-3.5 w-3.5 shrink-0 text-accent-coral" />
+          <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-muted-foreground">
+            <Users className="size-icon-sm shrink-0 text-os-accent-ink" />
             <span>
               You're hunting with{" "}
               <span className="font-medium text-foreground">{p.team.name}</span>
@@ -158,8 +156,8 @@ function Surface({
           </p>
         )}
         {p.teamless && (
-          <p className="mb-3 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
-            This hunt is scored by team and you're not on one yet — ask Core to
+          <p className="mb-3 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-muted-foreground">
+            This hunt is scored by team and you're not on one yet. Ask Core to
             pair you up. Codes you enter now still count once you are.
           </p>
         )}
@@ -168,8 +166,8 @@ function Surface({
             {p.team ? "Your team's progress" : "Your progress"}
           </h2>
           {p.complete ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent-coral/10 px-2.5 py-1 text-xs font-medium text-accent-coral">
-              <CheckCircle2 className="h-3.5 w-3.5" /> All found!
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent-coral/10 px-2.5 py-1 text-xs font-medium text-os-accent-ink">
+              <CheckCircle2 className="size-icon-sm" /> All found!
             </span>
           ) : (
             <span className="text-sm text-muted-foreground">
@@ -197,9 +195,9 @@ function Surface({
             href={p.instructionsUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 text-sm text-accent-coral hover:underline"
+            className="mt-3 inline-flex items-center gap-1.5 text-sm text-os-accent-ink hover:underline"
           >
-            <ExternalLink className="h-3.5 w-3.5" /> Open the instructions
+            <ExternalLink className="size-icon-sm" /> Open the instructions
           </a>
         )}
       </section>
@@ -208,7 +206,7 @@ function Surface({
       {board && board.rows.length > 0 && (
         <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Trophy className="h-4 w-4 text-accent-coral" />{" "}
+            <Trophy className="size-icon text-os-accent-ink" />{" "}
             {board.mode === "team" ? "Team leaderboard" : "Leaderboard"}
           </h2>
           <ol className="flex flex-col divide-y divide-border">
@@ -223,7 +221,7 @@ function Surface({
                   key={r.id}
                   className={cn(
                     "flex items-start justify-between gap-3 py-2 text-sm",
-                    isMe && "font-semibold text-accent-coral",
+                    isMe && "font-semibold text-os-accent-ink",
                   )}
                 >
                   <span className="flex min-w-0 items-start gap-3">
@@ -341,9 +339,9 @@ function ClueRow({
       <div className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 items-start gap-2">
           {clue.found ? (
-            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-coral" />
+            <CheckCircle2 className="mt-0.5 size-icon-sm shrink-0 text-os-accent-ink" />
           ) : (
-            <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <Circle className="mt-0.5 size-icon-sm shrink-0 text-muted-foreground" />
           )}
           <span
             className={cn(
@@ -367,38 +365,34 @@ function ClueRow({
           <button
             type="button"
             onClick={() => onUse(unlocked)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent/10 px-2 py-0.5 text-xs font-medium text-os-accent hover:bg-os-accent/20"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent-ink/10 px-2 py-0.5 text-xs font-medium text-os-accent-ink hover:bg-os-accent-ink/20"
           >
-            <Sparkles className="h-3 w-3" aria-hidden /> Code unlocked
+            <Sparkles className="size-icon-sm" aria-hidden /> Code unlocked
           </button>
         ) : text ? (
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="shrink-0 text-xs font-medium text-accent-coral hover:underline"
+            className="shrink-0 text-xs font-medium text-os-accent-ink hover:underline"
           >
             {open ? "Hide hint" : "Show hint"}
           </button>
         ) : clue.unlocksAt != null ? (
           <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-            <Lock className="h-3 w-3" /> Unlocks {formatUnlock(clue.unlocksAt)}
+            <Lock className="size-icon-sm" /> Unlocks {formatUnlock(clue.unlocksAt)}
           </span>
         ) : clue.cost != null ? (
           <fetcher.Form method="post" action={submitAction} className="shrink-0">
             <input type="hidden" name="reveal" value={clue.id} />
-            <button
-              type="submit"
-              disabled={busy || !active}
-              className="text-xs font-medium text-accent-coral hover:underline disabled:opacity-50"
-            >
-              {busy ? "Revealing…" : clue.cost > 0 ? `Reveal hint (−${clue.cost} pts)` : "Reveal hint"}
-            </button>
+            <Button type="submit" variant="ghost" size="sm" pending={busy} disabled={busy || !active}>
+              {clue.cost > 0 ? `Reveal hint (−${clue.cost} pts)` : "Reveal hint"}
+            </Button>
           </fetcher.Form>
         ) : null}
       </div>
       {!clue.found && open && text && (
         <p className="mt-1 ml-5 flex items-start gap-1.5 text-muted-foreground">
-          <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-coral" />
+          <Lightbulb className="mt-0.5 size-icon-sm shrink-0 text-os-accent-ink" />
           {text}
         </p>
       )}
@@ -451,7 +445,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
             value={cfg.leaderboard}
             onChange={(leaderboard) => update({ leaderboard })}
             options={[
-              { value: "public", label: "Public — everyone sees it" },
+              { value: "public", label: "Public, everyone sees it" },
               { value: "core", label: "Core only" },
               { value: "off", label: "Off" },
             ]}
@@ -472,9 +466,9 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
       </div>
 
       {/* Hint policy — configurable per activity */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-popover p-4">
         <div className="flex items-center gap-2">
-          <Lightbulb className="h-4 w-4 text-accent-coral" />
+          <Lightbulb className="size-icon text-os-accent-ink" />
           <h3 className="text-sm font-semibold text-foreground">Hints</h3>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -488,7 +482,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
               value={policy.mode}
               onChange={(mode) => updatePolicy({ mode })}
               options={[
-                { value: "free", label: "Free — reveal anytime" },
+                { value: "free", label: "Free, reveal anytime" },
                 { value: "points", label: "Costs points" },
                 { value: "delay", label: "Unlock after a delay" },
               ]}
@@ -527,12 +521,12 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
           <h3 className="text-sm font-semibold text-foreground">
             Codes ({cfg.codes.length})
           </h3>
-          <button type="button" onClick={addCode} className={buttonClasses("secondary", "sm")}>
-            <Plus className="h-3.5 w-3.5" /> Add code
+          <button type="button" onClick={addCode} className={buttonClasses("secondary")}>
+            <Plus className="size-icon-sm" /> Add code
           </button>
         </div>
         {cfg.codes.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+          <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
             No codes yet. Add one for each thing to find.
           </p>
         ) : (
@@ -540,7 +534,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
             {cfg.codes.map((c, i) => (
               <div
                 key={c.id}
-                className="flex flex-col gap-2 rounded-md border border-border bg-background p-2"
+                className="flex flex-col gap-2 rounded-md border border-border bg-popover p-2"
               >
                 <div className="grid grid-cols-[1fr_1fr_4rem_auto] items-end gap-2">
                   <Field label="Code">
@@ -572,9 +566,9 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
                     type="button"
                     onClick={() => removeCode(i)}
                     aria-label="Remove code"
-                    className={buttonClasses("ghost", "sm")}
+                    className={buttonClasses("ghost")}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="size-icon-sm" />
                   </button>
                 </div>
                 <Field label="Shows on">
@@ -638,7 +632,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      <span className="text-[11px] font-semibold text-muted-foreground">
         {label}
       </span>
       {children}

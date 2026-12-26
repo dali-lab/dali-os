@@ -58,7 +58,7 @@ export function MeetingsSection({
       {grid}
     <section className="bg-card border border-border rounded-lg p-4">
       <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-3">
-        <CalendarDays className="w-4 h-4" /> Meetings
+        <CalendarDays className="size-icon" /> Meetings
       </h2>
       <div className="flex flex-col divide-y divide-border">
         {meetings.map((m) => (
@@ -67,7 +67,7 @@ export function MeetingsSection({
             to={`/calendar/meeting/${m.id}`}
             className="py-2.5 flex items-center justify-between gap-3 text-sm group"
           >
-            <span className="truncate font-medium text-foreground group-hover:text-os-accent">
+            <span className="truncate font-medium text-foreground group-hover:text-os-accent-ink">
               {m.title}
             </span>
             <span className="text-xs text-muted-foreground flex-shrink-0">

@@ -70,7 +70,7 @@ export function FeatureEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={done}>
+        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={done}>
           Done
         </button>
       </div>
@@ -99,12 +99,12 @@ export function FeatureEditor({
         </div>
           <div className="dali-cmp-feature-edit__artbtns">
             <button type="button" disabled={uploading} aria-label={f.image ? "Change image" : "Add image"} onClick={() => fileRef.current?.click()}>
-              <ImagePlus size={14} strokeWidth={1.5} aria-hidden />
+              <ImagePlus className="size-icon-sm" aria-hidden />
               {uploading ? "Uploading" : f.image ? "Change image" : "Add image"}
             </button>
             {f.image && (
               <button type="button" aria-label="Remove image" title="Remove image" onClick={() => set({ image: "" })}>
-                <X size={14} strokeWidth={1.5} aria-hidden />
+                <X className="size-icon-sm" aria-hidden />
               </button>
             )}
           </div>
@@ -156,7 +156,7 @@ export function FeatureEditor({
                   setPopOpen(true);
                 }}
               >
-                <Plus size={12} strokeWidth={1.5} aria-hidden />
+                <Plus className="size-icon-sm" aria-hidden />
                 Add button
               </button>
             )}

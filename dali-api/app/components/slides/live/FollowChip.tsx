@@ -11,14 +11,14 @@ export function FollowChip({ presenterName, index, total, onBrowse }: FollowChip
   return (
     <div
       role="status"
-      className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-os-container bg-os-card px-3 py-1.5 text-xs text-os-fg shadow-lg"
+      className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-border bg-popover px-3 py-1.5 text-xs text-foreground shadow-lg"
     >
       <span className="h-2 w-2 rounded-full bg-os-green" aria-hidden />
       <span>
         Following {presenterName} · Slide {index + 1} of {total}
       </span>
       <span aria-hidden>·</span>
-      <Button variant="ghost" size="xs" onClick={onBrowse}>
+      <Button variant="ghost" size="sm" onClick={onBrowse}>
         Browse on my own
       </Button>
     </div>

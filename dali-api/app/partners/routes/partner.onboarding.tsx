@@ -1,10 +1,11 @@
+import { Notice } from "~/components/ui/Notice";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/partner.onboarding";
 import { prisma } from "~/lib/db.server";
 import { requirePartnerCandidate } from "~/partners/lib/partner-auth.server";
 import { findOrLinkPartnerContact } from "~/partners/lib/partner-auth.server";
 import { useOsShellRoot } from "~/lib/os-shell";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [
@@ -55,23 +56,23 @@ export default function PartnerOnboarding({ actionData }: Route.ComponentProps) 
   useOsShellRoot(true);
 
   return (
-    <div className="os-shell flex min-h-screen items-center justify-center bg-os-bg px-6 py-12 text-foreground">
-      <div className="w-full max-w-md rounded-os-card bg-os-card p-8">
-        <span className="font-os-logo text-2xl font-semibold text-os-accent">
+    <div className="os-shell flex min-h-screen items-center justify-center bg-background px-6 py-12 text-foreground">
+      <div className="w-full max-w-md rounded-os-card bg-card p-8 border border-border">
+        <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">
           dali.os
         </span>
         <h1 className="font-heading text-3xl font-bold text-foreground mt-6 mb-2">
           You're signed in
         </h1>
-        <p className="text-os-grey mb-8">
+        <p className="text-muted-foreground mb-8">
           as <span className="font-medium text-foreground">{email}</span>.
           Tell us your name and you're all set.
         </p>
 
         {error && (
-          <p className="mb-4 text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">
+          <Notice tone="danger" className="mb-4">
             {error}
-          </p>
+          </Notice>
         )}
 
         <Form method="post" className="os-form flex flex-col gap-5">
@@ -100,13 +101,13 @@ export default function PartnerOnboarding({ actionData }: Route.ComponentProps) 
             </div>
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={submitting}
-            className={buttonClasses("primary", "md", "mt-2 w-full")}
+            pending={submitting}
+            className="mt-2 w-full"
           >
-            {submitting ? "Saving…" : "Continue"}
-          </button>
+            Continue
+          </Button>
         </Form>
       </div>
     </div>

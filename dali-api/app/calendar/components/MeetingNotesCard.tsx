@@ -1,16 +1,16 @@
+import { formatDateShort } from "~/lib/display";
 import { Link } from "react-router";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import { NoteFaces } from "~/calendar/components/NoteFaces";
 import { AddMeetingNoteButton, OpenMeetingNoteButton } from "~/calendar/components/AddMeetingNoteModal";
-import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { cn } from "~/lib/cn";
 import type { NotesStream, StreamRow } from "~/calendar/lib/notes-stream";
 
-const startClass = buttonClasses("ghost", "xs", "font-semibold text-os-accent");
+const startClass = buttonClasses("ghost", "sm");
 
 export function rowDate(startIso: string): string {
-  return formatInTimeZone(startIso, APPLICATION_TZ, { month: "short", day: "numeric" });
+  return formatDateShort(startIso);
 }
 
 export function rowCaption(row: StreamRow): string {
@@ -93,7 +93,7 @@ export function MeetingNotesCard({
       <div className="flex items-center justify-between gap-3">
         <h2 className={sectionTitle}>Notes</h2>
         {canChange && (
-          <Button variant="ghost" size="xs" onClick={onChange} className="font-semibold text-os-accent">
+          <Button variant="ghost" size="sm" onClick={onChange}>
             Change
           </Button>
         )}
@@ -101,16 +101,16 @@ export function MeetingNotesCard({
       {audience && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {audience.showFaces && <NoteFaces people={audience.people} total={audience.total} />}
-          <p className="text-sm text-os-grey">{audience.sentence}</p>
+          <p className="text-sm text-muted-foreground">{audience.sentence}</p>
         </div>
       )}
       {notebook && (
-        <Link to={`/documents/${notebook.id}`} className="w-fit text-sm text-os-accent hover:underline">
+        <Link to={`/documents/${notebook.id}`} className="w-fit text-sm text-os-accent-ink hover:underline">
           {notebook.path}
         </Link>
       )}
       {rows.length > 0 && (
-        <ul className="flex flex-col divide-y divide-os-container overflow-hidden rounded-os-item bg-os-bg">
+        <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-os-item bg-popover">
           {rows.map((row) => (
             <li key={row.originalStart} className="flex items-center gap-4 px-4 py-2.5">
               <span
@@ -124,7 +124,7 @@ export function MeetingNotesCard({
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate text-sm",
-                  row.kind === "cancelled" || (!row.noteId && row.kind !== "upcoming") ? "text-os-muted" : "text-os-grey",
+                  row.kind === "cancelled" || (!row.noteId && row.kind !== "upcoming") ? "text-os-muted" : "text-muted-foreground",
                 )}
               >
                 {rowCaption(row)}
@@ -141,7 +141,7 @@ export function MeetingNotesCard({
         </ul>
       )}
       {earlierHref && stream.earlierCount > 0 && (
-        <Link to={earlierHref} preventScrollReset className="w-fit text-sm font-medium text-os-accent hover:underline">
+        <Link to={earlierHref} preventScrollReset className="w-fit text-sm font-medium text-os-accent-ink hover:underline">
           Show earlier
         </Link>
       )}

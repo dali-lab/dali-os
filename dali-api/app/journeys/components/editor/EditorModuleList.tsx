@@ -30,6 +30,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Select } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
+import { Pill } from "~/components/ui/Pill";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { cn } from "~/lib/cn";
@@ -55,7 +56,7 @@ import { applyDrop, dndId, moduleListCollision, moduleOf, parseDndId } from "./m
 import type { ModuleSlot } from "~/journeys/lib/journey-edit";
 
 type Panel = "slides" | "lab" | "quiz";
-const ICON = "h-4 w-4";
+const ICON = "size-icon";
 
 type DragBits = Pick<ReturnType<typeof useDraggable>, "attributes" | "listeners" | "setActivatorNodeRef">;
 
@@ -68,11 +69,11 @@ function DragHandle({ drag, label, className }: { drag: DragBits; label: string;
       {...drag.listeners}
       aria-label={label}
       className={cn(
-        "grid shrink-0 cursor-grab touch-none place-items-center rounded text-os-muted transition-colors hover:text-os-grey active:cursor-grabbing",
+        "grid shrink-0 cursor-grab touch-none place-items-center rounded-md text-os-muted transition-colors hover:text-muted-foreground active:cursor-grabbing",
         className,
       )}
     >
-      <GripVertical className="h-3.5 w-3.5" aria-hidden />
+      <GripVertical className="size-icon-sm" aria-hidden />
     </button>
   );
 }
@@ -103,7 +104,7 @@ function Row({
       ref={rowRef}
       style={style}
       className={cn(
-        "group flex items-center gap-3 rounded-os-item px-2 py-1.5 text-[13px] transition-colors hover:bg-os-hover focus-within:bg-os-hover",
+        "group flex items-center gap-3 rounded-os-item px-2 py-1.5 text-sm transition-colors hover:bg-os-hover focus-within:bg-os-hover",
         drag && "-ml-5 pl-0",
         dragging && "opacity-40",
       )}
@@ -155,8 +156,8 @@ function DropZone({ id, label, children }: { id: string; label: string; children
 
 function AddRow({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={buttonClasses("ghost", "xs", "mt-1")}>
-      <Plus className="h-3.5 w-3.5" aria-hidden />
+    <button type="button" onClick={onClick} className={buttonClasses("ghost", "sm", "mt-1")}>
+      <Plus className="size-icon-sm" aria-hidden />
       {label}
     </button>
   );
@@ -167,6 +168,7 @@ function ModuleCard({
   journey,
   mod,
   issues,
+  change,
   onChange,
   dropTarget,
 }: {
@@ -174,6 +176,7 @@ function ModuleCard({
   journey: Journey;
   mod: JourneyModule;
   issues: JourneyIssue[];
+  change?: "Added" | "Edited";
   onChange: (fn: (j: Journey) => Journey) => void;
   dropTarget: boolean;
 }) {
@@ -193,7 +196,7 @@ function ModuleCard({
   const deletePage = async (page: LessonPage) => {
     const ok = await dialog.confirm({
       title: `Delete ${page.title.trim() || "this page"}?`,
-      confirmLabel: "Delete page",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) setPages((ps) => ps.filter((p) => p.id !== page.id));
@@ -204,7 +207,7 @@ function ModuleCard({
     const ok = await dialog.confirm({
       title: `Delete ${moduleTitle(mod)}?`,
       description: "Its pages, slides, lab and quiz go with it. Modules that built on it lose that prerequisite.",
-      confirmLabel: "Delete module",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) onChange((d) => removeModule(d, mod.id));
@@ -217,7 +220,7 @@ function ModuleCard({
   };
 
   const panelBody = (p: Panel) => (
-    <div className="os-glass-well mt-2 rounded-os-item p-4">
+    <div className="border border-border bg-os-well mt-2 rounded-os-item p-4">
       {p === "slides" && <SlidesTab module={mod} onChange={update} />}
       {p === "lab" && <LabTab module={mod} onChange={update} />}
       {p === "quiz" && <QuizTab module={mod} onChange={update} />}
@@ -229,24 +232,23 @@ function ModuleCard({
       ref={sortable.setNodeRef}
       style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
       className={cn(
-        "overflow-hidden os-glass rounded-os-card transition-shadow",
+        "overflow-hidden border border-border bg-card rounded-os-card transition-shadow",
         sortable.isDragging && "opacity-40",
-        dropTarget && "ring-2 ring-os-focus",
+        dropTarget && "ring-2 ring-ring",
       )}
     >
       <div className="flex items-center gap-4 px-2 py-2 pr-5">
         <DragHandle drag={sortable} label={`Drag to reorder ${moduleTitle(mod)}`} className="-mr-3 h-10 w-5" />
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
+        <IconButton
+          label={`${open ? "Collapse" : "Expand"} ${moduleTitle(mod)}`}
+          icon={ChevronDown}
+          size="md"
+          iconClassName={cn("transition-transform", !open && "-rotate-90")}
           aria-expanded={open}
-          aria-label={`${open ? "Collapse" : "Expand"} ${moduleTitle(mod)}`}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item text-os-grey transition-colors hover:bg-os-hover"
-        >
-          <ChevronDown className={cn("h-4 w-4 transition-transform", !open && "-rotate-90")} aria-hidden />
-        </button>
-        <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-os-grey">{index + 1}</span>
-        <span className="h-6 w-px shrink-0 bg-os-container" aria-hidden />
+          onClick={() => setOpen((v) => !v)}
+        />
+        <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
+        <span className="h-6 w-px shrink-0 bg-muted" aria-hidden />
         <TextInput
           variant="bare"
           aria-label="Module title"
@@ -255,19 +257,20 @@ function ModuleCard({
           onChange={(e) => update((m) => ({ ...m, title: e.target.value }))}
           className="min-w-0 flex-1 text-sm font-semibold"
         />
-        <span className="shrink-0 text-xs text-os-grey">
+        {change && <Pill>{change}</Pill>}
+        <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">
           {count} {count === 1 ? "item" : "items"}
         </span>
         {issues.length > 0 && (
           <span title={issues.map((i) => i.message).join("\n")} className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-os-amber">
-            <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+            <AlertTriangle className="size-icon-sm" aria-hidden />
             {issues.length}
           </span>
         )}
       </div>
 
       {open && (
-        <div className="space-y-5 border-t border-os-container px-4 pb-4 pt-3">
+        <div className="space-y-5 border-t border-border px-4 pb-4 pt-3">
           <div className="space-y-2 px-2">
             <TextArea
               variant="bare"
@@ -277,9 +280,9 @@ function ModuleCard({
               value={mod.summary}
               placeholder="Add a summary learners see on the map"
               onChange={(e) => update((m) => ({ ...m, summary: e.target.value }))}
-              className="w-full text-[13px] leading-5 text-os-grey"
+              className="w-full text-sm leading-5 text-muted-foreground"
             />
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-os-grey">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
               <label className="flex items-center gap-2">
                 <span>Time</span>
                 <TextInput
@@ -296,16 +299,13 @@ function ModuleCard({
                 <span>Requires</span>
                 {prerequisites.length === 0 && <span className="text-os-muted">nothing</span>}
                 {prerequisites.map((p) => (
-                  <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-os-container py-0.5 pl-2.5 pr-1 text-xs text-foreground">
+                  <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-muted py-0.5 pl-2.5 pr-1 text-xs text-foreground">
                     {moduleTitle(p)}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${moduleTitle(p)} as a prerequisite`}
+                    <IconButton
+                      label={`Remove ${moduleTitle(p)} as a prerequisite`}
+                      icon={X}
                       onClick={() => onChange((d) => removeDependency(d, mod.id, p.id))}
-                      className="grid h-4 w-4 place-items-center rounded-full text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
-                    >
-                      <X className="h-3 w-3" aria-hidden />
-                    </button>
+                    />
                   </span>
                 ))}
                 {candidates.length > 0 && (
@@ -358,7 +358,7 @@ function ModuleCard({
                   icon={<Presentation className={ICON} aria-hidden />}
                   kind="Slides"
                   actions={
-                    <button type="button" onClick={() => togglePanel("slides")} aria-expanded={panel === "slides"} className={buttonClasses("ghost", "xs")}>
+                    <button type="button" onClick={() => togglePanel("slides")} aria-expanded={panel === "slides"} className={buttonClasses("ghost", "sm")}>
                       {panel === "slides" ? "Done" : "Edit"}
                     </button>
                   }
@@ -385,7 +385,7 @@ function ModuleCard({
                   icon={<Folder className={ICON} aria-hidden />}
                   kind="Assignment"
                   actions={
-                    <button type="button" onClick={() => togglePanel("lab")} aria-expanded={panel === "lab"} className={buttonClasses("ghost", "xs")}>
+                    <button type="button" onClick={() => togglePanel("lab")} aria-expanded={panel === "lab"} className={buttonClasses("ghost", "sm")}>
                       {panel === "lab" ? "Done" : "Edit"}
                     </button>
                   }
@@ -409,7 +409,7 @@ function ModuleCard({
                   icon={<ListChecks className={ICON} aria-hidden />}
                   kind="Quiz"
                   actions={
-                    <button type="button" onClick={() => togglePanel("quiz")} aria-expanded={panel === "quiz"} className={buttonClasses("ghost", "xs")}>
+                    <button type="button" onClick={() => togglePanel("quiz")} aria-expanded={panel === "quiz"} className={buttonClasses("ghost", "sm")}>
                       {panel === "quiz" ? "Done" : "Edit"}
                     </button>
                   }
@@ -428,8 +428,8 @@ function ModuleCard({
           </DropZone>
 
           <div className="flex justify-end px-2">
-            <button type="button" onClick={deleteModule} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            <button type="button" onClick={deleteModule} className={buttonClasses("ghost", "md")}>
+              <Trash2 className="size-icon-sm" aria-hidden />
               Delete module
             </button>
           </div>
@@ -467,10 +467,13 @@ function dragLabel(journey: Journey, id: UniqueIdentifier): string {
 export function EditorModuleList({
   journey,
   issues,
+  changes = {},
   onChange,
 }: {
   journey: Journey;
   issues: JourneyIssue[];
+  /** What a live journey's draft changed, by module. */
+  changes?: Record<string, "Added" | "Edited">;
   onChange: (fn: (j: Journey) => Journey) => void;
 }) {
   const sensors = useSlideSortSensors(4);
@@ -478,7 +481,7 @@ export function EditorModuleList({
   const [dropModuleId, setDropModuleId] = useState<string | null>(null);
 
   if (journey.modules.length === 0) {
-    return <p className="px-4 py-3 text-sm text-os-muted">No modules yet. Add the first one.</p>;
+    return <p className="px-4 py-3 text-sm text-muted-foreground">No modules yet. Add the first one.</p>;
   }
 
   const reset = () => {
@@ -523,6 +526,7 @@ export function EditorModuleList({
               journey={journey}
               mod={mod}
               issues={issues.filter((x) => x.moduleId === mod.id)}
+              change={changes[mod.id]}
               onChange={onChange}
               dropTarget={dropModuleId === mod.id}
             />
@@ -531,8 +535,8 @@ export function EditorModuleList({
       </SortableContext>
       <DragOverlay dropAnimation={null}>
         {activeId != null && (
-          <div className="flex items-center gap-2 os-glass rounded-os-item px-3 py-2 text-[13px] font-semibold text-foreground shadow-lg">
-            <GripVertical className="h-3.5 w-3.5 text-os-muted" aria-hidden />
+          <div className="flex items-center gap-2 border border-border bg-card rounded-os-item px-3 py-2 text-sm font-semibold text-foreground shadow-lg">
+            <GripVertical className="size-icon-sm text-os-muted" aria-hidden />
             {name(activeId)}
           </div>
         )}
