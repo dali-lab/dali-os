@@ -2129,6 +2129,35 @@ html.dark .guest-day--picked {
   }
 }
 
+/* The glow behind learner pages (journeys/components/JourneyGround.tsx). */
+.os-journey-ground {
+  position: relative;
+  isolation: isolate;
+  --color-os-muted: color-mix(in srgb, var(--color-os-fg) 78%, transparent);
+}
+.os-journey-glow {
+  --glow: color-mix(in srgb, var(--color-os-dot-queued) 20%, transparent);
+  --glow-2: color-mix(in srgb, var(--color-os-dot-active) 18%, transparent);
+  position: absolute;
+  inset: -24px -20px 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 30rem at 6% -6%, var(--glow), transparent 70%),
+    radial-gradient(60% 32rem at 98% 10%, var(--glow-2), transparent 70%);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent);
+}
+@media (min-width: 1024px) {
+  .os-journey-glow {
+    inset: -32px -64px 0;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .os-journey-glow {
+    display: none;
+  }
+}
+
 /* Picture cards (ui/CoverCard.tsx). */
 @layer components {
   .os-cover-card {
