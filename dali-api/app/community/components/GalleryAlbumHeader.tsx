@@ -5,6 +5,7 @@ import { Check, Download, MoreHorizontal, Play } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu } from "~/components/ui/floating";
@@ -145,6 +146,12 @@ function ChangeCoverDialog({
         subtitle={`${album.title} · ${photoCount(album.count)}`}
         onClose={onClose}
       />
+      {photos.length === 0 && album.count > 0 && (
+        <NoResults compact title="No photos match your search">
+          Clear the search to pick from the whole album.
+        </NoResults>
+      )}
+      {album.count === 0 && <p className="text-sm text-muted-foreground">This album has no photos to choose from.</p>}
       <ul className="grid max-h-[50vh] grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-4">
         {photos.map((p) => (
           <li key={p.id}>

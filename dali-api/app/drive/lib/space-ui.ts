@@ -71,6 +71,7 @@ export function spaceSubtitle(facts: Pick<SpaceFacts, "kind" | "startTerm" | "pa
 }
 
 export function membersChipLabel(kind: SpaceKind, count: number): string | null {
+  if (count === 0) return null;
   if (kind === "project") return `Project team, ${count}`;
   if (kind === "course") return `Course members, ${count}`;
   if (kind === "core") return `Core, ${count}`;

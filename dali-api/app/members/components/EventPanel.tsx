@@ -104,6 +104,11 @@ export function EventPanel({
 
         <section className="mt-4">
           <h3 className="text-xs font-semibold text-muted-foreground">{event.goingCount} going</h3>
+          {event.attendees.length === 0 && event.goingCount <= 1 && (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {going ? "Just you so far." : "No one has said they're going yet."}
+            </p>
+          )}
           <ul className="mt-2 flex flex-col gap-2">
             {event.attendees.map((a) => (
               <li key={a.id}>

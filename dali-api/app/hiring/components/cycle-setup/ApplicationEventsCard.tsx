@@ -261,7 +261,7 @@ function EventRow({
   for (const r of roster) {
     if (r.applicant && !r.present) walkInOptions.set(r.userId, { value: r.userId, label: r.name });
   }
-  for (const u of searchHits) {
+  for (const u of searchHits ?? []) {
     if (!presentIds.has(u.id) && !walkInOptions.has(u.id)) {
       walkInOptions.set(u.id, { value: u.id, label: u.email ? `${u.name} · ${u.email}` : u.name });
     }

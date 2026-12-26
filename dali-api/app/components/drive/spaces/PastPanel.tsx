@@ -6,6 +6,8 @@ import { ColumnFilters, useColumnFilters, type FilterColumn } from "~/projects/c
 import { groupPastByTerm, pastMembersLabel, pastRowLine, type PastSpace } from "~/drive/lib/space-ui";
 import { SpaceTile } from "./SpaceTile";
 import { useFetchedJson } from "./use-fetched-json";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 
 const MINE = "Mine";
 const OTHERS = "Others";
@@ -59,7 +61,20 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
         />
       </div>
       {fetched.status === "error" && <p className="text-sm text-muted-foreground">Couldn't load past spaces.</p>}
-      {fetched.status === "ready" && groups.length === 0 && <p className="text-sm text-muted-foreground">No past spaces match.</p>}
+      {fetched.status === "ready" && all.length === 0 && (
+        <EmptyState art="folder-upload" title="No past spaces yet">
+          Projects and courses you were part of show up here once they end.
+        </EmptyState>
+      )}
+      {all.length > 0 && groups.length === 0 && (
+        <NoResults
+          title="No past spaces match"
+          onClear={() => {
+            setQuery("");
+            columnFilters.setFilters([]);
+          }}
+        />
+      )}
       {groups.map((group) => (
         <section key={group.term ?? "none"} data-testid={`past-group-${group.term ?? "none"}`} className="flex flex-col">
           <h2 className="flex items-baseline gap-2 pb-1 text-sm font-semibold text-foreground">

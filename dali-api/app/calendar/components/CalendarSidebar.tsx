@@ -164,8 +164,11 @@ export function MeetWith({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search people or groups"
         />
-        {(groupMatches.length > 0 || matches.length > 0) && (
+        {q && (
           <div className={`absolute left-0 right-0 top-[calc(100%+4px)] ${Z.popover} max-h-56 overflow-y-auto os-surface p-1`}>
+            {groupMatches.length + matches.length === 0 && (
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">No people or groups match</p>
+            )}
             {groupMatches.map((g) => (
               <button
                 key={g.id}

@@ -5,9 +5,12 @@ vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   purgeExpiredRecordings: vi.fn().mockResolvedValue({ count: 0, capped: false }),
 }));
 
+vi.mock("~/lib/gmail-integration.server", () => ({ encryptStoredSenderTokens: vi.fn().mockResolvedValue(0) }));
+
 import { prisma } from "~/lib/db.server";
 import { purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
 import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
+import { encryptStoredSenderTokens } from "~/lib/gmail-integration.server";
 import { jobByName } from "~/jobs/registry";
 
 const mockPrisma = prisma as unknown as Record<
@@ -147,5 +150,16 @@ describe("retention-janitor", () => {
       },
       data: { subject: null },
     });
+  });
+
+  it("encrypts sender tokens still stored bare and reports how many", async () => {
+    vi.mocked(encryptStoredSenderTokens).mockResolvedValueOnce(4);
+    const result = await runRetentionJanitor({
+      now: new Date("2026-07-15T12:00:00Z"),
+      lastSuccessAt: null,
+      settings: { retentionMonths: 6, meetingTranscriptDays: 365, jobRunDays: 30 },
+    });
+    expect(result.items).toBe(10);
+    expect(result.note).toContain("senderTokensEncrypted=4");
   });
 });

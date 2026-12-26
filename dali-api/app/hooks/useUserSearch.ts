@@ -7,8 +7,8 @@ const DEBOUNCE_MS = 150;
 
 /** Debounced lookup against /api/users/search (Core/Admin only). Results are
  *  only returned while they still match the current query, so a slow reply
- *  for an earlier keystroke never shows up under a newer one. */
-export function useUserSearch(query: string): UserSearchResult[] {
+ *  for an earlier keystroke never shows up under a newer one. Null until then. */
+export function useUserSearch(query: string): UserSearchResult[] | null {
   const [results, setResults] = useState<{ q: string; users: UserSearchResult[] }>({ q: "", users: [] });
   useEffect(() => {
     const q = query.trim();
@@ -29,5 +29,6 @@ export function useUserSearch(query: string): UserSearchResult[] {
       controller.abort();
     };
   }, [query]);
-  return results.q === query.trim() ? results.users : [];
+  const q = query.trim();
+  return q.length >= USER_SEARCH_MIN_CHARS && results.q === q ? results.users : null;
 }

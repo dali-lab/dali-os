@@ -101,6 +101,7 @@ function TaskRow({
             </Button>
           }
         >
+          {data.members.length === 0 && <MenuItem disabled>No one is on this project yet</MenuItem>}
           {data.members.map((m) => (
             <MenuItem key={m.id} onSelect={() => void actions.assign(task, m.id)}>
               {m.name}

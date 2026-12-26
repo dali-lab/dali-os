@@ -74,6 +74,7 @@ export type DriveBrowserProps = {
   currentScopeId: string | null;
   currentFolderId: string | null;
   typeFilter: DriveTypeFilter;
+  onClearType?: () => void;
   search: string;
   onSearchChange: (q: string) => void;
   onNavigate: (scopeId: string | null, folderId: string | null) => void;
@@ -161,6 +162,7 @@ export function DriveBrowser({
   currentScopeId,
   currentFolderId,
   typeFilter,
+  onClearType,
   search,
   onSearchChange,
   onNavigate,
@@ -958,6 +960,8 @@ export function DriveBrowser({
                       emptyMessage={
                         scopes.find((sc) => sc.id === sId)?.loaded === false
                           ? <SkeletonRows rows={4} lines={1} />
+                          : typeFilter !== "all"
+                          ? "Nothing of that type here."
                           : sId === SHARED_SPACE_KEY
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
@@ -1075,6 +1079,7 @@ export function DriveBrowser({
                       hasActivePartner && onTogglePartnerVisible ? onTogglePartnerVisible : undefined
                     }
                     dragging={!!activeDrag}
+                    onClearType={typeFilter === "all" ? undefined : onClearType}
                   />
                 )}
               </div>

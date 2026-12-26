@@ -275,9 +275,14 @@ function AddDocumentModal({
   const toast = useToast();
   const run = useNotebookRequest();
   const [options, setOptions] = useState<{ value: string; label: string; description?: string }[]>([]);
+  const [searched, setSearched] = useState(false);
 
   async function search(query: string) {
-    if (query.trim().length < 2) return;
+    if (query.trim().length < 2) {
+      setOptions([]);
+      setSearched(false);
+      return;
+    }
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}`, { credentials: "include" });
       if (!res.ok) return;
@@ -289,6 +294,7 @@ function AddDocumentModal({
           .filter((r) => r.type === "document")
           .map((r) => ({ value: r.id, label: r.title || "Untitled", description: r.subtitle })),
       );
+      setSearched(true);
     } catch {
       toast.error("Search failed");
     }
@@ -304,7 +310,7 @@ function AddDocumentModal({
         options={options}
         ariaLabel="Search documents"
         placeholder="Search documents you can edit"
-        emptyLabel="Type at least two letters to search"
+        emptyLabel={searched ? "No documents match" : "Type at least two letters to search"}
         onQueryChange={(q) => void search(q)}
         onChange={(pageId) => void run(notebookRequest(notebookId, { intent: "add-page", pageId }), onAdded)}
       />

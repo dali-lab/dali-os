@@ -246,4 +246,9 @@ describe("proposed times", () => {
     expect(container.textContent).toContain("Already answered");
     expect(container.textContent).toContain("Ada");
   });
+
+  it("says when nobody is on the attendance list", async () => {
+    await mount({ panel: { ...panel("Here"), rows: [] } });
+    expect(container.textContent).toContain("Nobody is on the attendance list yet.");
+  });
 });

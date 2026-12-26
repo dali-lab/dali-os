@@ -399,6 +399,12 @@ describe("check-in", () => {
     expect(items).toEqual(["Ada Lovelace", "Grace Hopper", "Linus Torvalds"]);
   });
 
+  it("says so when nobody is on the project to assign", async () => {
+    await mount({ boardData: { attention: attention(), members: [] } });
+    await click(button("Assign", rowFor("Log bugs")));
+    expect(document.body.querySelector('[role="menuitem"]')?.textContent).toBe("No one is on this project yet");
+  });
+
   it("hides the buttons from people who cannot edit", async () => {
     await mount({ canEdit: false, boardData: { attention: attention() } });
     expect(rowFor("Queue reports offline").querySelectorAll("button")).toHaveLength(0);

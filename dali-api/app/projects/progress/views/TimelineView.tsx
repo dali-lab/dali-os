@@ -143,7 +143,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
   const { timeline, data, tasks, canEdit } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
   const { zoom, termParam, write } = useTimelineParams();
-  const { filters } = useBoardFilters();
+  const { filters, clear: clearFilters } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
   const dependencyIndex = useDependencyIndex();
   const [weekPx, setWeekPx] = usePersistedState<number | null>(`dali.progress.weekWidth.${data.projectId}`, null, isWeekZoom);
@@ -162,11 +162,11 @@ function PlanTimelineView(_props: TimelineViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, terms.length, term?.code, data.todayMs, teamSizes]);
 
+  const scoped = useMemo(
+    () => (zoom === "term" ? epicsInTerm(timeline?.epics ?? [], term) : (timeline?.epics ?? [])),
+    [timeline, zoom, term],
+  );
   const allRows = useMemo(() => {
-    const scoped =
-      zoom === "term"
-        ? epicsInTerm(timeline?.epics ?? [], term)
-        : (timeline?.epics ?? []);
     const epics = applyPlanFilters(scoped, tasks, filters, data.todayMs);
     const mutedBeforeMs = zoom === "all" ? (columns.find((c) => c.current)?.startMs ?? null) : null;
     const built = buildEpicRows({
@@ -188,7 +188,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
       mutedBeforeMs,
     });
     return unscheduledLast(built);
-  }, [timeline, tasks, data.rollups, sprints, zoom, columns, term, filters, data.todayMs]);
+  }, [scoped, tasks, data.rollups, sprints, zoom, columns, filters, data.todayMs]);
   const rows = useMemo(
     () => filterRowsByDependencies(allRows, filters.dependencies, dependencyIndex),
     [allRows, filters.dependencies, dependencyIndex],
@@ -296,6 +296,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
           toast.error(e instanceof Error ? e.message : "The story could not be added.");
         }
       }}
+      onClearFilters={scoped.length > 0 ? clearFilters : undefined}
       emptyArt="timeline-bars"
       emptyText="Epics and their stories appear here once the team plans them."
       planning={planning.value}

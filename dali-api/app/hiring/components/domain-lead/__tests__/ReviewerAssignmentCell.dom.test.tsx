@@ -47,5 +47,6 @@ describe("ReviewerAssignmentCell", () => {
   it("has no controls when read-only", () => {
     const { container } = mount(false);
     expect(container.querySelectorAll("button").length).toBe(0);
+    expect(container.textContent).toBe("No reviewers");
   });
 });

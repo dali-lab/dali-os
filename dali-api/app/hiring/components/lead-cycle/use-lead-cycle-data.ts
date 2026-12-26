@@ -50,7 +50,7 @@ export function useLeadCycleData({
   const [savedConfig, setSavedConfig] = useState<InterviewConfig>(DEFAULT_CONFIG);
   const [configSaving, setConfigSaving] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
-  const [availableRooms, setAvailableRooms] = useState<{ id: string; name: string }[]>([]);
+  const [availableRooms, setAvailableRooms] = useState<{ id: string; name: string }[] | null>(null);
   const [holdConflicts, setHoldConflicts] = useState<RoomHoldConflict[] | null>(null);
   const [reviewers, setReviewers] = useState<CycleReviewer[]>([]);
   const [interviewers, setInterviewers] = useState<CycleInterviewer[]>([]);

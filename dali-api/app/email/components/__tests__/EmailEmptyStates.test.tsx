@@ -14,4 +14,11 @@ describe("InboxEmpty", () => {
     expect(html).toContain('data-empty-state-art="inbox-tray"');
     expect(html).toContain("Nothing here");
   });
+
+  it("offers to clear a search that found nothing", () => {
+    const html = renderToStaticMarkup(<InboxEmpty hasInbox onClearSearch={() => {}} />);
+    expect(html).toContain("No mail matches your search");
+    expect(html).toContain("Clear filters");
+    expect(html).not.toContain("no mail in this folder");
+  });
 });

@@ -31,14 +31,14 @@ const interview = (over: Record<string, unknown> = {}) => ({
 
 const loadInterviews = vi.fn();
 
-function mount({ interviewers = [] as unknown[], interviews = [interview()], pendingInvites = [] as unknown[], confidentialityRequired = null as string | null, hiringEmails = {} as Record<string, unknown>, config = {} as Record<string, unknown>, savedConfig = undefined as Record<string, unknown> | undefined } = {}) {
+function mount({ interviewers = [] as unknown[], interviews = [interview()], pendingInvites = [] as unknown[], confidentialityRequired = null as string | null, hiringEmails = {} as Record<string, unknown>, availableRooms = [] as { id: string; name: string }[] | null, config = {} as Record<string, unknown>, savedConfig = undefined as Record<string, unknown> | undefined } = {}) {
   const base = { slotDurationMinutes: 30, bufferMinutes: 15, dayStartHour: 9, dayEndHour: 18, interviewStartDate: "", interviewEndDate: "", rescheduleNoticeHours: 12, cancelNoticeHours: 0, bookingNoticeHours: 12, timezone: "America/New_York", roomIds: [], holdRooms: false };
   const state = {
     config: { ...base, ...config },
     savedConfig: { ...base, ...(savedConfig ?? config) },
     setConfig: vi.fn(),
     configSaving: false,
-    availableRooms: [],
+    availableRooms,
     holdConflicts: null,
     interviewers,
     interviews,
@@ -163,5 +163,11 @@ describe("InterviewsTab", () => {
   it("shows no save bar for a saved round with no edits", () => {
     const { container } = mount({ config: { id: "ic1", ...ROUND } });
     expect(buttons(container)).not.toContain("Save changes");
+  });
+
+  it("says when there are no rooms to book, but not while they load", () => {
+    expect(mount({ availableRooms: [] }).container.textContent).toContain("No rooms to book");
+    expect(mount({ availableRooms: null }).container.textContent).not.toContain("No rooms to book");
+    expect(mount({ availableRooms: [{ id: "r1", name: "Studio" }] }).container.textContent).not.toContain("No rooms to book");
   });
 });

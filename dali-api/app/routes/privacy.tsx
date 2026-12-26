@@ -1,19 +1,13 @@
-// Public privacy policy. Required for Google OAuth verification — Google's
-// reviewer loads this URL while validating the consent screen, so it must be
-// (a) reachable without authentication and (b) explicitly describe what the
-// app does with each requested Google scope. Keep the Google Calendar /
-// Gmail sections accurate against app/lib/google-calendar.ts and
-// app/lib/gmail.ts — if those change, update this page in the same PR.
+// Google OAuth verification loads this page signed out and checks that it covers every scope the app requests.
 
 import type { Route } from "./+types/privacy";
-import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { useOsShellRoot } from "~/lib/os-shell";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Privacy policy · DALI OS" },
 ];
 
-const LAST_UPDATED = "December 14, 2026";
+const LAST_UPDATED = "December 26, 2026";
 
 export default function PrivacyPolicy() {
   useOsShellRoot(true);
@@ -26,127 +20,111 @@ export default function PrivacyPolicy() {
 
       <Section title="Who this applies to">
         <p>
-          DALI OS is an internal tool operated by the{" "}
-          <a
-            href="https://dali.dartmouth.edu"
-            className="text-os-accent-ink underline"
-          >
-            DALI Lab
-          </a>{" "}
-          at Dartmouth College. This policy covers the data the application
-          collects, stores, and transmits when you sign in or link a Google
-          account.
+          DALI OS is operated by the <a href="https://dali.dartmouth.edu" className="text-os-accent-ink underline">DALI Lab</a> at Dartmouth College. This policy covers the data it holds about members, alumni, applicants, students, partners, and guests, across the website, apps, and Chrome extensions.
         </p>
       </Section>
 
       <Section title="What we collect">
-        <ul className="list-disc pl-6 space-y-1.5">
+        <ul className="list-disc pl-6 space-y-1.5 mt-2">
           <li>
-            <strong>Account profile</strong>: your name, Dartmouth or DALI
-            email address, and profile photo, used to identify you inside the
-            app.
+            <strong>Account profile</strong>: your name, email addresses, NetID, photo, Dartmouth affiliation, and details you or the Lab add, such as phone number, birthday, ethnicity, dietary restrictions, location, work history, and resume.
           </li>
           <li>
-            <strong>Membership and role data</strong>: your team assignments,
-            domain eligibility, lab role, and project participation — managed
-            by DALI staff and used to scope what you can see and do in the
-            app.
+            <strong>Lab records</strong>: roles, projects, meetings, attendance, courses, applications and their reviews, signed agreements, partner contacts, and bookings.
           </li>
           <li>
-            <strong>Work content you create</strong>: forms, tasks, comments,
-            announcements, documents, and similar artifacts you author or
-            collaborate on within the app.
+            <strong>Hours and money</strong>: logged hours, payroll records, expenses, receipts, and lab card statements.
           </li>
           <li>
-            <strong>Google account data</strong> (only if you choose to link a
-            Google account — see the next section).
+            <strong>Content you create</strong>: documents, tasks, comments, forms, messages, photos, and files.
+          </li>
+          <li>
+            <strong>Meeting recordings</strong>: audio, transcripts, and notes, when someone records a meeting.
+          </li>
+          <li>
+            <strong>Usage and security data</strong>: pages visited, errors, sign-ins, and important actions, some with IP address and browser.
+          </li>
+          <li>
+            <strong>Google account data</strong>: if you link a Google account (see the next sections).
           </li>
         </ul>
       </Section>
 
       <Section title="Google account data (Calendar)">
         <p>
-          You can optionally link a Google account so the app can read your
-          calendar availability and create meetings on your behalf. When you
-          authorize this, the application requests the OAuth scope{" "}
-          <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-            https://www.googleapis.com/auth/calendar
-          </code>{" "}
-          and uses it to:
+          Linking a Google account is optional. For Calendar, the application requests the scope <Code>https://www.googleapis.com/auth/calendar</Code> and uses it to:
         </p>
         <ul className="list-disc pl-6 space-y-1.5 mt-2">
           <li>
-            <strong>Read your free/busy times</strong> across your linked
-            calendars to find mutual availability when scheduling meetings
-            with other lab members. The app reads busy time blocks only — it
-            does not read event titles, descriptions, attendee identities, or
-            attachments.
+            List your calendars and read your events, including titles, descriptions, locations, and guests, to show and search them in the app.
           </li>
           <li>
-            <strong>List your calendars</strong> (id and display name only) so
-            you can choose which calendar should receive new events the app
-            creates.
+            Find times you are free. People scheduling with you see your availability, not your event details.
           </li>
           <li>
-            <strong>Create calendar events</strong> when you or another lab
-            member schedules a meeting through the app, and update those
-            events' attendee response status as members RSVP.
+            Create events, and change, delete, or respond to events when you ask, including ones the app did not create.
+          </li>
+          <li>
+            Keep DALI meetings in sync. Details of a linked event are saved and shown to the people invited.
           </li>
         </ul>
-        <p className="mt-3">
-          The app does <strong>not</strong> read, modify, or delete calendar
-          events that it did not create. It does not access any other Google
-          service through your linked account beyond the scopes listed above.
-        </p>
       </Section>
 
       <Section title="Google account data (Gmail)">
+        <ul className="list-disc pl-6 space-y-1.5 mt-2">
+          <li>
+            <strong>Shared sending accounts</strong>: send lab email with <Code>https://www.googleapis.com/auth/gmail.send</Code>. They can also host calendar invites, and the hiring account can be read with <Code>https://www.googleapis.com/auth/gmail.readonly</Code>.
+          </li>
+          <li>
+            <strong>The Email tab</strong>: lets members connect project, shared, and in some cases their own DALI inbox with <Code>https://www.googleapis.com/auth/gmail.modify</Code>, to read, search, label, archive, and send mail. Only you can see your personal inbox in the app.
+          </li>
+        </ul>
         <p>
-          A single shared lab account (
-          <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-            {APPLICATIONS_FROM_EMAIL}
-          </code>
-          ) is authorized with the scope{" "}
-          <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-            https://www.googleapis.com/auth/gmail.send
-          </code>{" "}
-          so the application can send transactional email — interview
-          invitations, decision notifications, and similar lab correspondence
-          — from that single address. The app does not read inboxes, list
-          messages, or access any user's personal Gmail.
+          Mail stays in Gmail. For the shared hiring and partner inboxes, we save each message’s sender, subject, and date to link it to an applicant or partner.
         </p>
       </Section>
 
-      <Section title="How we store Google tokens">
+      <Section title="How we store and use Google data">
         <p>
-          OAuth access and refresh tokens issued to the application are
-          encrypted with AES-256-GCM before being written to the database. The
-          encryption key is held only in the deployment's runtime environment
-          and is not stored alongside the tokens. Tokens are scoped to your
-          user record and are deleted when you disconnect the integration or
-          when an administrator removes you from the lab.
+          OAuth tokens are encrypted with AES-256-GCM before being saved, and the key is kept outside the database. Disconnecting an account deletes its token.
+        </p>
+        <p>
+          Our use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" className="text-os-accent-ink underline">Google API Services User Data Policy</a>, including the Limited Use requirements.
+        </p>
+      </Section>
+
+      <Section title="AI features">
+        <p>
+          When you use an AI feature, the content it needs is sent to Anthropic or Dartmouth Chat. This can include documents, email threads, calendar results, meeting transcripts, resumes, and receipts. Meeting notes can be written automatically once a transcript is ready.
+        </p>
+        <p>
+          AI assistants you connect yourself can access what you allow, and their provider’s terms apply.
+        </p>
+      </Section>
+
+      <Section title="Meeting recordings">
+        <p>
+          Recordings are transcribed on Modal. Audio is deleted about a day after transcription and transcripts after about a year. Notes and transcript text added to a document stay there. Anyone who can open the meeting’s note can open its transcript.
         </p>
       </Section>
 
       <Section title="How we use this data">
-        <ul className="list-disc pl-6 space-y-1.5">
-          <li>To authenticate you and authorize what you can do in the app.</li>
+        <ul className="list-disc pl-6 space-y-1.5 mt-2">
           <li>
-            To display lab content (projects, tasks, applications, calendars,
-            announcements) to the people who should see it.
+            To sign you in and decide what you can see and do.
           </li>
           <li>
-            To schedule and update calendar events you participate in, when
-            you have opted in to the Google Calendar integration.
+            To run Lab hiring, staffing, projects, education, scheduling, payroll, partnerships, and community features.
           </li>
           <li>
-            To send transactional email from the lab's shared account
-            (interview invitations, decisions, scheduling confirmations).
+            To send email, in-app, and Slack notifications.
+          </li>
+          <li>
+            To keep the app secure, fix problems, and see which parts are used.
           </li>
         </ul>
-        <p className="mt-3">
-          We do <strong>not</strong> use your data for advertising, profiling,
-          training machine-learning models, or sale to third parties.
+        <p>
+          We do <strong>not</strong> use your data for advertising, training machine-learning models, or sale to third parties.
         </p>
       </Section>
 
@@ -184,84 +162,62 @@ export default function PrivacyPolicy() {
         </ul>
       </Section>
 
+      <Section title="JobX timesheet extension" id="jobx-extension">
+        <p>
+          The DALI OS JobX Timesheet extension for Chrome reads your roles and hours from DALI OS and your existing JobX entries, and saves the entries you review to JobX. It keeps your last role and fill result in your browser, never stores passwords, and sends nothing anywhere else.
+        </p>
+      </Section>
+
       <Section title="Who we share data with">
         <p>
-          DALI OS data is not sold or shared with third parties for marketing.
-          The application relies on the following processors, each handling
-          only the data needed to perform its function:
+          The application relies on these services, each handling only the data needed for its function:
         </p>
         <ul className="list-disc pl-6 space-y-1.5 mt-2">
           <li>
-            <strong>Neon</strong> — managed PostgreSQL hosting (all
-            application data).
+            <strong>Neon, Fly.io, AWS S3, and a hosted Redis service</strong>: database, hosting, file storage, and live updates.
           </li>
           <li>
-            <strong>Fly.io</strong> — application hosting and request
-            handling.
+            <strong>Google</strong>: Calendar, Gmail, Workspace accounts, Wallet passes, and fonts.
           </li>
           <li>
-            <strong>Google</strong> — Calendar / Gmail APIs (only for accounts
-            you have linked or, in the case of Gmail, the shared lab account).
+            <strong>Anthropic and Dartmouth Chat</strong>: AI features.
           </li>
           <li>
-            <strong>AWS S3</strong> — file uploads attached to forms and
-            applications.
+            <strong>Modal</strong>: transcription and gallery photo search.
           </li>
           <li>
-            <strong>Slack</strong> — optional notifications routed to a
-            member's Slack DM, if a Slack user id is on file.
+            <strong>Slack and GitHub</strong>: messages, channels, code access, tasks, and bug reports.
+          </li>
+          <li>
+            <strong>Zoom, Apple, and Expo</strong>: interview links, Wallet passes, and mobile app updates.
+          </li>
+          <li>
+            <strong>OpenStreetMap and OpenFreeMap</strong>: location lookup and maps.
+          </li>
+          <li>
+            <strong>Dartmouth</strong>: directory, course, and ledger lookups.
           </li>
         </ul>
+        <p>
+          The public DALI website can show staffed members’ name, photo, class year, majors, roles, terms, and LinkedIn link. Email us to ask for a change. Anything shared by public link can be opened by anyone with the link. Webhooks that members set up send events to the address they choose.
+        </p>
       </Section>
 
       <Section title="How to revoke access">
         <p>
-          You can disconnect your linked Google account at any time from{" "}
-          <a href="/settings/connected-apps" className="text-os-accent-ink underline">
-            Settings → Connected Apps
-          </a>{" "}
-          inside DALI OS. Doing so deletes the stored tokens for that account
-          and stops the application from making Calendar API calls on your
-          behalf.
-        </p>
-        <p className="mt-3">
-          You can also revoke the application's access directly from your
-          Google account at{" "}
-          <a
-            href="https://myaccount.google.com/permissions"
-            className="text-os-accent-ink underline"
-            rel="noreferrer"
-          >
-            myaccount.google.com/permissions
-          </a>
-          . Revoking there invalidates the stored tokens immediately; the next
-          API call from the app will fail and the integration will be marked
-          disconnected.
+          Disconnect Google Calendar and connected apps under <a href="/settings/connections" className="text-os-accent-ink underline">Settings → Connections</a>, and inboxes from the Email tab. You can also revoke access from <a href="https://myaccount.google.com/permissions" className="text-os-accent-ink underline">your Google account</a>. Connections are not removed automatically when you leave the Lab.
         </p>
       </Section>
 
       <Section title="Data retention">
         <p>
-          Account, membership, and content data persists for as long as you
-          are an active or alumni member of the DALI Lab. Google OAuth tokens
-          are deleted when you disconnect the integration. Application logs
-          containing request metadata are retained for up to 30 days for
-          operational purposes.
+          Read notifications and sent message records are deleted after about six months. Recordings are deleted as described above, and Google tokens when you disconnect. Other data, including profiles, applications, content, and usage and security logs, has no fixed end date and is kept until it is deleted.
         </p>
       </Section>
 
       <Section title="How to request deletion">
         <p>
-          To request deletion of your data, email{" "}
-          <a
-            href="mailto:staff@dali.dartmouth.edu"
-            className="text-os-accent-ink underline"
-          >
-            staff@dali.dartmouth.edu
-          </a>
-          . We will remove identifying account information within 30 days,
-          subject to records the Lab is required to retain for academic or
-          administrative reasons.
+          To request deletion of your data, email <a href="mailto:staff@dali.dartmouth.edu" className="text-os-accent-ink underline">staff@dali.dartmouth.edu</a>. We will remove identifying account information within 30 days, subject to records the Lab is required to retain for academic or administrative reasons.
         </p>
       </Section>
 
@@ -288,6 +244,10 @@ export default function PrivacyPolicy() {
       </Section>
     </main>
   );
+}
+
+function Code({ children }: { children: string }) {
+  return <code className="rounded bg-muted px-1.5 py-0.5 text-xs break-all">{children}</code>;
 }
 
 function Section({

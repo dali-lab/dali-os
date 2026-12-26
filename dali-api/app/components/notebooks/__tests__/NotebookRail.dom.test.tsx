@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
+import { typeInto } from "~/test-utils/render";
 import { createRoot, type Root } from "react-dom/client";
 import { Outlet, createRoutesStub } from "react-router";
 import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
@@ -1124,5 +1125,18 @@ describe("NoteLocationLine", () => {
     container.remove();
     await line({ notebook: { ...notebook, canEdit: false } });
     expect(el()).toBeNull();
+  });
+
+  it("says no documents match once a search comes back empty", async () => {
+    await rail();
+    await menuItem("Add", "Existing document");
+    const box = document.body.querySelector<HTMLInputElement>('[role="dialog"] input')!;
+    await act(async () => box.focus());
+    await act(async () => box.click());
+    expect(document.body.textContent).toContain("Type at least two letters to search");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ results: [] }))));
+    await act(async () => typeInto(box, "zzz"));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 400))));
+    expect(document.body.textContent).toContain("No documents match");
   });
 });

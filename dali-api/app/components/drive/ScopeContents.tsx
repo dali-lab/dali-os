@@ -21,6 +21,7 @@ import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { Truncated } from "~/components/ui/Truncated";
 import { ItemTitle } from "./inline-rename";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { ModifiedCaption, RowTags, RowAudience } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { EmptyLine } from "./SearchResults";
@@ -49,6 +50,7 @@ export function ScopeContents({
   onToggleFavorite,
   onTogglePartnerVisible,
   dragging,
+  onClearType,
 }: {
   scope: DriveTreeScope;
   /** The space's top level, where folders sit in a band above the files. */
@@ -64,13 +66,17 @@ export function ScopeContents({
   onToggleFavorite?: (item: DriveItem) => void;
   onTogglePartnerVisible?: (item: DriveItem, next: boolean) => void;
   dragging: boolean;
+  /** Set while a type filter narrows the listing. */
+  onClearType?: () => void;
 }) {
   const t = useDriveText();
   const isSharedSpace = scope.id === SHARED_SPACE_KEY;
   const spaces = useSpacesLayout();
   if (scope.loaded === false) return <SkeletonRows rows={3} lines={1} className="px-3" />;
   if (listing.length === 0) {
-    const empty = isSharedSpace ? (
+    const empty = onClearType ? (
+      <NoResults title="Nothing of that type here" onClear={onClearType} />
+    ) : isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>
     ) : (
       <EmptyState art="folder-upload" title="This folder is empty"><EmptyFolderLine /></EmptyState>

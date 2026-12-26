@@ -363,7 +363,9 @@ export function CoursePeople({
   const group = (label: string, people: { id: string; name: string; photoUrl: string | null; isMe?: boolean }[]) => (
     <section className="flex flex-col gap-3">
       <SectionHeading title={label} count={people.length} />
-      {people.length > 0 && (
+      {people.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No students yet.</p>
+      ) : (
         <ul className={ROWS_CLASS}>
           {people.map((p) => (
             <li key={p.id} className={cn(ROW_CLASS, "flex items-center gap-3 px-4 py-2.5")}>

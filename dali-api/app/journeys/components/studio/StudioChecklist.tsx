@@ -36,6 +36,7 @@ export function StudioChecklist({
   canTick: boolean;
   onToggleSelf: (criterionId: string) => void;
 }) {
+  if (results.length === 0) return <p className="text-sm text-muted-foreground">Nothing to check yet.</p>;
   return (
     <div className="space-y-7">
       {GROUPS.map(({ mode, title, hint }) => {

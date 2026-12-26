@@ -164,6 +164,9 @@ export function AccountsModal({
                     </div>
                     {subscribed && (
                       <div className="mt-1 flex flex-col pl-3">
+                        {c.inboxes.length === 0 && (
+                          <p className="py-1 text-sm text-muted-foreground">No inboxes in this category yet.</p>
+                        )}
                         {c.inboxes.map((inbox) => (
                           <Row key={inbox.id} title={inbox.label} subtitle={inbox.label === inbox.address ? undefined : inbox.address}>
                             <StatusDot error={inbox.syncError} />

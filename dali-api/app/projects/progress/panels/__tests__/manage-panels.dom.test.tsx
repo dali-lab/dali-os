@@ -196,6 +196,19 @@ describe("EpicPanel with epic management", () => {
     expect(q("[data-panel-body=epic]")!.textContent).toContain("Sprints 2 – 5");
   });
 
+  it("says why the sprint picker is empty when the project has no terms", async () => {
+    calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, startsAt: null, endsAt: null } });
+    await render({ url: "/?side=epic:e1", options, timeline, data: { ...thursdayTermData(), terms: [] } });
+    await click(q("[aria-label='Sprints: Not scheduled']")!);
+    expect(document.body.textContent).toContain("No sprints yet. They come from the project's terms.");
+  });
+
+  it("says when an epic has no tasks outside a story", async () => {
+    calls = mockFetch({ "GET /api/epics/e1": epicDetail });
+    await render({ url: "/?side=epic:e1", options, timeline, tasks: [] });
+    expect(q("[data-panel-body=epic]")!.textContent).toContain("No tasks outside a story.");
+  });
+
   it("offers Set sprints for an epic without dates, and shows viewers a dash", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, startsAt: null, endsAt: null } });
     await render({ url: "/?side=epic:e1", options, timeline, data: thursdayTermData() });

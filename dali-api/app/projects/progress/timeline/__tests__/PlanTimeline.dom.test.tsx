@@ -393,4 +393,12 @@ describe("PlanTimeline expand all", () => {
     setup({ expandAll: false });
     expect(screen.queryByText("Sign up")).toBeNull();
   });
+
+  it("offers to clear filters when they hide every epic", () => {
+    const onClearFilters = vi.fn();
+    setup({ rows: [], onClearFilters });
+    expect(screen.queryByText("No epics yet")).toBeNull();
+    act(() => screen.getByText("Clear filters").click());
+    expect(onClearFilters).toHaveBeenCalledOnce();
+  });
 });

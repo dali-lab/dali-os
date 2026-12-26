@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
+import { typeInto } from "~/test-utils/render";
 import { createRoot, type Root } from "react-dom/client";
 
 const confirm = vi.fn();
@@ -247,5 +248,16 @@ describe("ShareDialog same as folder", () => {
     await click(audience());
     await click([...document.querySelectorAll('[role="option"]')][0]);
     expect(posts.find((p) => p.intent === "general-access")).toMatchObject({ linkAccess: "Inherit" });
+  });
+
+  it("says when no one has the name typed, only once the search is back", async () => {
+    vi.useFakeTimers();
+    stubFetch();
+    await mount();
+    await act(async () => typeInto(document.querySelector("input")!, "zzz"));
+    expect(text()).not.toContain("No one by that name");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(300)));
+    expect(text()).toContain("No one by that name");
+    vi.useRealTimers();
   });
 });

@@ -96,7 +96,7 @@ export type KanbanBoardProps<TCard> = {
    */
   dropPlaceholder?: boolean;
   error?: string | null;
-  /** What an empty column says, naming this board's things. `null` for a bare drop slot. */
+  /** What an empty column says, naming this board's things. `null` when something else in the column speaks for it. */
   emptyLabel: ReactNode;
   /** Shown in place of the columns when a search or filter hides every card. */
   noResults?: ReactNode;
@@ -301,12 +301,12 @@ function BoardColumn<TCard>({
         placeholder || (
           column.renderEmpty ? (
             column.renderEmpty()
-          ) : (
+          ) : emptyLabel === null ? null : (
             <div
               data-empty-column
               className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground"
             >
-              {emptyLabel && <ArrowDown className="size-icon" aria-hidden />}
+              <ArrowDown className="size-icon" aria-hidden />
               {emptyLabel}
             </div>
           )

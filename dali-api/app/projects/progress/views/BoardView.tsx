@@ -247,6 +247,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
           Add task
         </button>
       ) : null,
+      renderEmpty: addable ? undefined : () => <p className="px-2 py-1.5 text-xs text-muted-foreground">No tasks</p>,
     });
   }
 

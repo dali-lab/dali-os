@@ -253,6 +253,11 @@ export function TrashPage({
       )}
       {!loading && !error && (shown.length > 0 || pager.hasMore) && (
         <>
+          {shown.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {q ? "Nothing matches so far. Load more to keep looking." : "Load more to see the rest of Trash."}
+            </p>
+          ) : (
           <Table>
             <thead>
               <tr>
@@ -307,6 +312,7 @@ export function TrashPage({
               })}
             </tbody>
           </Table>
+          )}
           <LoadMore {...pager} />
         </>
       )}

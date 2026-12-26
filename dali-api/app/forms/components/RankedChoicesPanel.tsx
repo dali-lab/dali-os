@@ -68,6 +68,7 @@ export function RankedChoicesPanel({
               value={block.choiceKey}
               ariaLabel={`Choice ${i + 1} question`}
               placeholder="Pick the choice question"
+              emptyLabel="This form has no choice questions yet"
               options={choiceOptions}
               buttonClassName="w-full"
               onChange={(v) => update(i, { choiceKey: v })}

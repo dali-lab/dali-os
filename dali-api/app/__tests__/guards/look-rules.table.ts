@@ -668,7 +668,6 @@ export const RULES = {
   "em dash in copy": {
     use: "A period, a comma or a colon.",
     find: each((e) => e.name !== "code" && [...e.text, ...["title", "description", "hint", "label", "placeholder", "content", "body", "message"].flatMap(e.strings)].some((t) => /[\w.,)'’”] ?— ?[\w(“"']/.test(t))),
-    except: { "routes/privacy.tsx": "legal text", "routes/terms.tsx": "legal text" },
     breaks: ["<p>Not saved yet — save this form.</p>", '<EmptyState description="Nothing here — add one." />'],
     allows: ["<td>—</td>", "<p>Dec 21 – 27</p>"],
   },

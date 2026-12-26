@@ -129,6 +129,9 @@ function SprintsMenu({
 
   return (
     <div className="flex w-80 flex-col gap-1 p-1">
+      {options.length === 0 && strip.length === 0 && (
+        <p className="px-2 py-1.5 text-sm text-muted-foreground">No sprints yet. They come from the project's terms.</p>
+      )}
       {options.length > 0 && (
         <ul className="flex flex-col" aria-label="Sprint ranges">
           {options.map((o) => (

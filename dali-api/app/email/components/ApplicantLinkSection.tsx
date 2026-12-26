@@ -47,7 +47,7 @@ export function ApplicantLinkSection({
   const listRef = useRef<Array<HTMLElement | null>>([]);
   const panelClass = usePanelClass();
   const results = useUserSearch(query);
-  const open = focused && results.length > 0;
+  const open = focused && results !== null;
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data) {
@@ -156,6 +156,7 @@ export function ApplicantLinkSection({
                 className={cn(panelClass, "max-w-[20rem] overflow-y-auto")}
                 {...getFloatingProps()}
               >
+                {results.length === 0 && <li className="px-3 py-1.5 text-sm text-muted-foreground">No one matches</li>}
                 {results.map((r, i) => (
                   <li key={r.id} role="none">
                     <button

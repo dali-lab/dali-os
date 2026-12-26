@@ -209,4 +209,14 @@ describe("TrashPage", () => {
     await click(button("Clear filters"));
     expect(byTestId("trash-item-note")).not.toBeNull();
   });
+
+  it("asks to load more instead of showing an empty table when a search misses what is loaded", async () => {
+    fetchMock.mockResolvedValue(respond({ items: listed, nextCursor: "c1", retentionDays }));
+    await mount();
+    expect(document.querySelector("table")).not.toBeNull();
+    await act(async () => typeInto(document.querySelector("input")!, "zzz"));
+    expect(document.querySelector("table")).toBeNull();
+    expect(text()).toContain("Nothing matches so far. Load more to keep looking.");
+    expect(button("Load more")).toBeTruthy();
+  });
 });

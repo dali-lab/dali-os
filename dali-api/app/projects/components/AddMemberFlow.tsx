@@ -295,7 +295,7 @@ export function AddMemberFlow({
                       </h4>
                       {availableProjects.length === 0 ? (
                         <p className="text-xs text-muted-foreground px-1">
-                          Already staffed on every project.
+                          {projects.length === 0 ? "No projects this term." : "Already staffed on every project."}
                         </p>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
@@ -360,6 +360,7 @@ export function AddMemberFlow({
                     <span className="text-muted-foreground">Project</span>
                     <Select
                       ariaLabel="Project to mentor"
+                      emptyLabel="No projects this term"
                       value={mentorProjectId}
                       onChange={(v) => setMentorProjectId(v)}
                       options={projects.map((p) => ({ value: p.id, label: p.name }))}

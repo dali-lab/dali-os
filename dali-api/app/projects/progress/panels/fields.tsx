@@ -252,6 +252,7 @@ export function ChecklistField({
   }
   return (
     <div className="flex flex-col gap-1.5">
+      {disabled && items.length === 0 && <p className="text-xs text-muted-foreground">No checklist.</p>}
       <ul className="flex flex-col gap-1">
         {items.map((item, i) => (
           <li key={`${i}:${item.text}`} className="flex items-center gap-2">

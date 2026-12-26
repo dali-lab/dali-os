@@ -64,6 +64,19 @@ describe("Select", () => {
     expect(trigger?.textContent).toContain("Pick one");
   });
 
+  it.each([
+    [undefined, "Nothing to choose from"],
+    ["No meetings yet", "No meetings yet"],
+  ])("opens on a line of words when there are no options", async (emptyLabel, said) => {
+    mount(createElement(Select, { options: [], ariaLabel: "Meeting", emptyLabel }));
+    await act(async () => {
+      (container.querySelector("button") as HTMLButtonElement).click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(document.body.textContent).toContain(said);
+    expect(document.body.querySelector("[role='option']")).toBeNull();
+  });
+
   describe("searchable", () => {
     const grouped: SelectOption<string>[] = [
       { value: "none", label: "None" },
@@ -115,6 +128,12 @@ describe("Select", () => {
       expect(rows()).toEqual(["BillingEpic", "InvoicesStory in Billing"]);
       const flat = document.body.querySelectorAll("[role='option']")[1]!;
       expect(flat.getAttribute("data-indent")).toBeNull();
+    });
+
+    it("says so when there is nothing to search", async () => {
+      await open(undefined, { options: [], emptyLabel: "No epics yet" });
+      expect(document.body.textContent).toContain("No epics yet");
+      expect(document.body.textContent).not.toContain("No matches");
     });
 
     it("shows a no matches line when nothing matches", async () => {
