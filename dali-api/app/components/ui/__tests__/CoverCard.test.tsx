@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
@@ -27,8 +28,20 @@ it("puts the menu above the card's link, and leaves room for it beside the name"
   const html = render(<button type="button">Actions</button>);
   expect(html).toMatch(/<div class="[^"]*z-10[^"]*"><button type="button">Actions/);
   expect(html.match(/<a .*?<\/a>/)![0]).not.toContain("Actions");
-  expect(html).toContain("pr-14");
-  expect(render()).not.toContain("pr-14");
+  expect(render()).not.toContain("z-10");
+});
+
+it("opens from anywhere on the card, the picture included", () => {
+  const holder = document.createElement("div");
+  holder.innerHTML = renderToStaticMarkup(
+    <MemoryRouter>
+      <CoverCard to="/p" cover={null} title="Hood" facts="Museum" status="Active" menu={<i />} action={<b />} />
+    </MemoryRouter>,
+  );
+  const link = holder.querySelector("a")!;
+  expect(link.className).toContain("after:inset-0");
+  for (let el: HTMLElement = link.parentElement!; el.tagName !== "ARTICLE"; el = el.parentElement!)
+    expect(el.className).not.toMatch(/(^| )(relative|absolute|fixed|sticky)( |$)/);
 });
 
 it("shrinks the picture, not the words, when it fills a short row", () => {
@@ -38,7 +51,7 @@ it("shrinks the picture, not the words, when it fills a short row", () => {
     </MemoryRouter>,
   );
   expect(html).toMatch(/<div class="[^"]*min-h-0 flex-1[^"]*"><i>/);
-  expect(html).toMatch(/<div class="[^"]*shrink-0[^"]*"><h2/);
+  expect(html).toMatch(/<div class="[^"]*shrink-0[^"]*"><div class="[^"]*"><h2/);
   expect(html).not.toContain("min-h-24");
 });
 

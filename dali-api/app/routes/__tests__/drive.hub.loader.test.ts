@@ -159,6 +159,15 @@ describe("drive hub loader", () => {
     expect(res.headers.get("Location")).toBe("/drive?scope=projects-all&folder=other-folder&select=x");
   });
 
+  it("sends it there too when the viewer has no project this term", async () => {
+    vi.mocked(loadDriveScopeList).mockResolvedValue(DRIVES.filter((d) => d.id !== "projects") as never);
+    vi.mocked(loadDriveScopeContents).mockImplementation(async (_a, ids) => ids.map((id) => filled(id, ["other-folder"])) as never);
+    const res = await thrown(run("http://localhost/drive?scope=projects&folder=other-folder&select=x"));
+    expect(res.headers.get("Location")).toBe("/drive?scope=projects-all&folder=other-folder&select=x");
+    const gone = await thrown(run("http://localhost/drive?scope=projects&folder=no-such-folder"));
+    expect(gone.headers.get("Location")).toBe("/drive");
+  });
+
   it("keeps a link to a folder in the viewer's own project where it is", async () => {
     vi.mocked(loadDriveScopeContents).mockResolvedValue([filled("projects", ["mine-folder"])] as never);
     const data = await run("http://localhost/drive?scope=projects&folder=mine-folder");

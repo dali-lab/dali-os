@@ -30,9 +30,9 @@ vi.mock("~/collab/read", () => ({ readDocAsBlocks: vi.fn() }));
 
 import { action } from "~/signing/routes/core.agreements.$id";
 
-function run(fields: Record<string, string>) {
+function run(fields: Record<string, string>, search = "") {
   const body = new URLSearchParams({ intent: "update", ...fields });
-  const request = new Request("http://x/documents/agreement/doc-1", { method: "POST", body });
+  const request = new Request(`http://x/documents/agreement/doc-1${search}`, { method: "POST", body });
   return action({ request, params: { id: "doc-1" } } as never);
 }
 
@@ -84,6 +84,17 @@ describe("agreement update: partner contract template type", () => {
     const res = (await run({ kind: "PartnerContract" })) as Response;
     expect(res.status).toBe(302);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("where a save lands", () => {
+  it.each([
+    ["?view=settings", { kind: "PartnerContract" }],
+    ["?view=signatures", { intent: "rescind", bindingId: "b1" }],
+  ])("stays on %s", async (search, fields) => {
+    h.rescindBinding.mockResolvedValue({ ok: true });
+    const res = (await run(fields as Record<string, string>, search)) as Response;
+    expect(res.headers.get("Location")).toBe(`/documents/agreement/doc-1${search}`);
   });
 });
 

@@ -99,6 +99,31 @@ describe("ColumnFilters", () => {
     expect(count("Engineering")).toBe("1");
   });
 
+  it("counts and keeps a hidden column's filter, without offering it", async () => {
+    const seen: ColumnFilter[][] = [];
+    const term = { columnKey: "role", values: ["Developer"] };
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        createElement(ColumnFilters, {
+          columns: [columns[0]!, { ...columns[1]!, scope: true, hidden: true }],
+          rows,
+          filters: [term, { columnKey: "domain", values: ["Design"] }],
+          onChange: (next) => seen.push(next),
+          shownCount: 1,
+        }),
+      ),
+    );
+    expect(q("button[aria-label^='Role']")).toBeNull();
+    await click(q(PILL));
+    const design = all("[role='option']").find((o) => o.textContent?.includes("Design"));
+    expect(design?.querySelector(".tabular-nums")?.textContent).toBe("1");
+    await click(byText("button", "Clear"));
+    expect(seen.at(-1)).toEqual([term]);
+  });
+
   it("filters picker options by search", async () => {
     await mount();
     await click(q("button[aria-haspopup='dialog']"));

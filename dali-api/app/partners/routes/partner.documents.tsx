@@ -31,9 +31,7 @@ function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
     <ul className="flex flex-col gap-2">
       {invoices.map((inv) => {
         const title = [inv.reference ?? "Invoice", inv.projectName].filter(Boolean).join(" · ");
-        const detail = [inv.note, inv.issuedAt ? `Issued ${formatDay(inv.issuedAt)}` : null]
-          .filter(Boolean)
-          .join(" · ");
+        const detail = inv.issuedAt ? `Issued ${formatDay(inv.issuedAt)}` : null;
         return (
           <li key={inv.id} className="flex items-center gap-4 rounded-os-card bg-card p-4 border border-border">
             <div className="min-w-0 flex-1">

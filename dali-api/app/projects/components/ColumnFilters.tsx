@@ -26,6 +26,8 @@ export type FilterColumn = {
   /** Clear leaves it alone (a term). */
   scope?: boolean;
   required?: boolean;
+  /** Picked somewhere else on the page: it still counts here, but gets no filter of its own. */
+  hidden?: boolean;
   // Option order when alphabetical is wrong for the column (terms, newest first).
   order?: readonly string[];
   // Display text for an option; the value itself is what rows are matched on.
@@ -114,7 +116,7 @@ export function ColumnFilters({
     ).length;
   };
 
-  const barColumns: FilterBarColumn[] = columns.map((col) => {
+  const barColumns: FilterBarColumn[] = columns.filter((c) => !c.hidden).map((col) => {
     const selected = filterValues(filters, col.key);
     const labels = selected.map(col.optionLabel ?? ((v) => v));
     const onClear = () => onChange(clearFilterColumn(filters, col.key));

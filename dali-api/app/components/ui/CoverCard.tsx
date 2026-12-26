@@ -110,19 +110,21 @@ export function CoverCard({
       <div className={cn("relative overflow-hidden bg-os-well", fill ? "min-h-0 flex-1" : "h-[156px] shrink-0 max-md:h-[120px]")} style={coverStyle}>
         {cover}
       </div>
-      <div className={cn("relative flex flex-col gap-1 p-4", fill ? "shrink-0" : "flex-1", menu ? "pr-14" : undefined)}>
-        <h2 className="flex min-w-0 items-start gap-1.5 text-base font-bold text-foreground" style={titleStyle}>
-          {icon && <span className="flex h-[1lh] shrink-0 items-center">{icon}</span>}
-          {name}
-        </h2>
-        {facts && (
-          <p className="truncate text-sm text-muted-foreground" title={factsTitle}>
-            {facts}
-          </p>
-        )}
-        {status && <div className="flex flex-wrap items-center gap-1.5 pt-1">{status}</div>}
-        {menu && <div className="absolute right-3 top-4 z-10">{menu}</div>}
-        {action && <div className="relative z-10 mt-auto pt-3">{action}</div>}
+      <div className={cn("flex gap-2 p-4", fill ? "shrink-0" : "flex-1")}>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h2 className="flex min-w-0 items-start gap-1.5 text-base font-bold text-foreground" style={titleStyle}>
+            {icon && <span className="flex h-[1lh] shrink-0 items-center">{icon}</span>}
+            {name}
+          </h2>
+          {facts && (
+            <p className="truncate text-sm text-muted-foreground" title={factsTitle}>
+              {facts}
+            </p>
+          )}
+          {status && <div className="flex flex-wrap items-center gap-1.5 pt-1">{status}</div>}
+          {action && <div className="relative z-10 mt-auto pt-3">{action}</div>}
+        </div>
+        {menu && <div className="relative z-10 -mr-1 shrink-0 self-start">{menu}</div>}
       </div>
     </article>
   );

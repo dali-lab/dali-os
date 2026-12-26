@@ -249,7 +249,6 @@ export type InvoiceRow = {
   id: string;
   reference: string | null;
   projectName: string | null;
-  note: string | null;
   amountCents: number;
   status: "Issued" | "Paid";
   issuedAt: string | null;
@@ -266,7 +265,6 @@ export async function listPartnerInvoices(orgIds: string[]): Promise<InvoiceRow[
       id: true,
       reference: true,
       projectId: true,
-      note: true,
       amountCents: true,
       status: true,
       issuedAt: true,
@@ -283,7 +281,6 @@ export async function listPartnerInvoices(orgIds: string[]): Promise<InvoiceRow[
     id: r.id,
     reference: r.reference,
     projectName: r.projectId ? (names.get(r.projectId) ?? null) : null,
-    note: r.note,
     amountCents: r.amountCents,
     status: r.status as "Issued" | "Paid",
     issuedAt: r.issuedAt?.toISOString() ?? null,

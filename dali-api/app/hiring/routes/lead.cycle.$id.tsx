@@ -51,7 +51,7 @@ export const meta: Route.MetaFunction = ({ data }) => {
 };
 
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
-  return skipClientOnlySearchChange(args, []);
+  return skipClientOnlySearchChange(args, ["tab"]);
 }
 
 export async function loader(args: Route.LoaderArgs) {

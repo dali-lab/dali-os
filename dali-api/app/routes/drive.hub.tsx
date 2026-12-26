@@ -132,7 +132,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     inHiringLibrary ? null : loadSpacesColumn({ userId, isCore: roles.isCore, termId }),
   ]);
   const drives = await loadDriveScopeList(args);
-  if (requestedScope && url.pathname === "/drive" && !DRIVE_PLACES.has(requestedScope) && !drives.some((d) => d.id === requestedScope)) throw redirect("/drive");
 
   let open = requestedScope && drives.some((d) => d.id === requestedScope) ? ((await loadDriveScopeContents(args, [requestedScope]))[0] ?? null) : null;
   if (requestedScope === "projects" && requestedFolder && !open?.items.some((i) => i.id === requestedFolder)) {
@@ -143,6 +142,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       throw redirect(`${url.pathname}?${next}`);
     }
   }
+  if (requestedScope && url.pathname === "/drive" && !DRIVE_PLACES.has(requestedScope) && !drives.some((d) => d.id === requestedScope)) throw redirect("/drive");
 
   return {
     driveScopes: drives.map((d) => (open && d.id === open.id ? open : d)),

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionsTab } from "../SessionsTab";
 import { button, courseData, find, mountCourse, NOW, press, text } from "./fixtures";
@@ -69,6 +70,24 @@ describe("Attendance", () => {
     await press(button("Save attendance"));
     expect(posts).toEqual([{ intent: "save-attendance", sessionId: "s1", "mark-a1": "Present", "mark-a2": "Present" }]);
     expect(button("Save attendance")).toBeUndefined();
+  });
+
+  it("shows the new session's own marks when the session changes under an open list", async () => {
+    const two = [student("a1", "Ada Lovelace", { s1: "Present", s2: "Absent" }, 1)];
+    function Reloading() {
+      const [id, setId] = useState("s1");
+      return (
+        <>
+          <button type="button" onClick={() => setId("s2")}>Reload lands</button>
+          <SessionsTab data={data({ attendanceMatrix: { ...matrix, students: two }, roster: { session: { id } } })} />
+        </>
+      );
+    }
+    const posts = await mountCourse(<Reloading />, { url: URL_ });
+    await press(button("Take attendance"));
+    await press(button("Reload lands"));
+    await press(button("Save attendance"));
+    expect(posts).toEqual([{ intent: "save-attendance", sessionId: "s2", "mark-a1": "Absent" }]);
   });
 
   it("opens and closes self check-in", async () => {

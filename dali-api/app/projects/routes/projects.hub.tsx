@@ -57,7 +57,7 @@ type ProjectStatus = "Active" | "Paused" | "Archived";
 // so its column is only for matching.
 const COLUMNS: FilterColumn[] = [
   { key: "status", label: "Status", icon: CircleDot },
-  { key: "term", label: "Term", scope: true },
+  { key: "term", label: "Term", scope: true, hidden: true },
   { key: "website", label: "Website", icon: Globe },
   { key: "partner", label: "Partner", icon: Handshake },
 ];
@@ -416,7 +416,7 @@ export default function ProjectsListPage() {
             </Button>
           )
         }
-        columns={COLUMNS.filter((c) => c.key !== "term")}
+        columns={COLUMNS}
         rows={filterRows}
         filters={columnFilters.filters}
         onChange={columnFilters.setFilters}
