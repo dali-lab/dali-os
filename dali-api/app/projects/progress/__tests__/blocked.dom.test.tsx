@@ -122,6 +122,15 @@ describe("Blocked mark on the Board", () => {
 });
 
 describe("Blocked mark and column on the List", () => {
+  it("says only Blocked below wide screens, so the task name keeps its room", async () => {
+    await mount("/?view=list&sprint=all");
+    const mark = rowOf("Map layers")!.querySelector<HTMLElement>("[data-blocked-mark]")!;
+    const rest = [...mark.querySelectorAll("span")].find((n) => n.textContent === " by Map tile caching")!;
+    expect(rest.className).toBe("hidden 2xl:inline");
+    expect(mark.getAttribute("aria-label")).toBe("Blocked by Map tile caching");
+    expect(await hoverList(mark)).toContain("Map tile caching");
+  });
+
   it("marks a blocked row", async () => {
     await mount("/?view=list&sprint=all");
     expect(rowOf("Map layers")!.querySelector("[data-blocked-mark]")!.textContent).toBe("Blocked by Map tile caching");

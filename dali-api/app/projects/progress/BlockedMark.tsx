@@ -13,10 +13,13 @@ function statusText(status: string): string {
 export function BlockedMark({
   blockers,
   iconOnly = false,
+  compact = false,
   className,
 }: {
   blockers: readonly DependencyNode[];
   iconOnly?: boolean;
+  /** Says only "Blocked" until the screen is wide; the tooltip names the task either way. */
+  compact?: boolean;
   className?: string;
 }) {
   const label = blockedLabel(blockers);
@@ -53,7 +56,15 @@ export function BlockedMark({
         ) : (
           <Pill tone="danger" className="min-w-0 max-w-full">
             <Ban aria-hidden className="size-icon-sm shrink-0" />
-            <span className="truncate">{label}</span>
+            <span className="truncate">
+              {compact ? (
+                <>
+                  Blocked<span className="hidden 2xl:inline">{label.slice("Blocked".length)}</span>
+                </>
+              ) : (
+                label
+              )}
+            </span>
           </Pill>
         )}
       </span>

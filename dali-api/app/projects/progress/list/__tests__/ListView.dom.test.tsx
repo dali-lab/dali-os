@@ -194,7 +194,7 @@ describe("ListView", () => {
 
   it("shows the default columns with Epic off and Task always present", async () => {
     await render();
-    expect(headers()).toEqual(["", "Task", "Story", "Status", "Sprint", "Deadline", "Owner", "Moved count"]);
+    expect(headers()).toEqual(["", "Task", "Story", "Status", "Sprint", "Deadline", "Owner", "Moved"]);
   });
 
   it("leaves Moved count out when nothing moved", async () => {
@@ -203,7 +203,7 @@ describe("ListView", () => {
       taskFields: Object.fromEntries(Object.entries(data.taskFields).map(([id, f]) => [id, { ...f, carryCount: 0 }])),
     };
     await render("/?view=list", true, tasks, options, still);
-    expect(headers()).not.toContain("Moved count");
+    expect(headers()).not.toContain("Moved");
   });
 
   it("tags the story and epic cells of a task whose epic is archived", async () => {
@@ -241,7 +241,9 @@ describe("ListView", () => {
     await render();
     const tones = [...container.querySelectorAll("[data-tone]")].map((n) => n.getAttribute("data-tone"));
     expect(tones).toEqual(["overdue", "soon"]);
-    expect(container.textContent).toContain("From sprint 5 · 2×");
+    const label = [...container.querySelectorAll("tbody span")].find((n) => n.textContent === "From sprint 5 · 2×")!;
+    expect(label.className).toContain("2xl:not-sr-only");
+    expect(label.previousElementSibling!.textContent).toBe("2×");
   });
 
   it("opens the task panel from the title button", async () => {

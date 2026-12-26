@@ -2256,6 +2256,12 @@ html.dark .guest-day--picked {
 }
 
 /* Tables (ui/Table.tsx). */
+@layer utilities {
+  .os-table :is(th, td) > label:has(> span > .dali-check) {
+    display: flex;
+    width: fit-content;
+  }
+}
 @layer components {
   .os-table {
     width: 100%;

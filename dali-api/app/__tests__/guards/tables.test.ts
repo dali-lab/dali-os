@@ -23,6 +23,10 @@ describe("tables", () => {
     expect(own).toEqual([]);
   });
 
+  it("center a checkbox on its row", () => {
+    expect(APP_CSS).toMatch(/\.os-table :is\(th, td\) > label:has\(> span > \.dali-check\) \{\s*display: flex;/);
+  });
+
   it("fill a pinned cell, so columns scroll under it unseen", () => {
     expect(APP_CSS).toMatch(/\.os-table \.sticky \{\s*background-color: var\(--color-card\);/);
   });

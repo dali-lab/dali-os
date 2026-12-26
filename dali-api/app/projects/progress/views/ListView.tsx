@@ -9,6 +9,7 @@ import { useRevalidator } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useRowSelection } from "~/hooks/useRowSelection";
+import { Tooltip } from "~/components/ui/floating";
 import { Pill } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { useToast } from "~/components/ui/toast";
@@ -53,8 +54,8 @@ function ParentName({ id, names, archived, dash }: {
   const name = id ? names.get(id) : undefined;
   if (!id || !name) return <>{dash}</>;
   return (
-    <span className="flex max-w-[11rem] items-center gap-1.5 2xl:max-w-[14rem]">
-      <span className="min-w-0 truncate">{name}</span>
+    <span className="flex max-w-[8.5rem] items-center gap-1.5 2xl:max-w-[14rem]">
+      <span className="min-w-0 truncate" title={name}>{name}</span>
       {archived.has(id) && <ArchivedTag />}
     </span>
   );
@@ -134,7 +135,16 @@ function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos,
       return blockers.length > 0 ? <span className="block max-w-[16rem] truncate">{blockers.map((b) => b.title).join(", ")}</span> : dash;
     case "moved": {
       const carry = carryLabel(task, task.sprintStartsOn, sprints);
-      return carry ? <Pill>{carry.label}</Pill> : null;
+      return carry ? (
+        <Tooltip content={carry.label}>
+          <span tabIndex={0} className="inline-flex rounded-full">
+            <Pill>
+              <span aria-hidden className="2xl:hidden">{task.carryCount}×</span>
+              <span className="sr-only 2xl:not-sr-only 2xl:whitespace-nowrap">{carry.label}</span>
+            </Pill>
+          </span>
+        </Tooltip>
+      ) : null;
     }
     default:
       return dash;
@@ -236,7 +246,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                     {LIST_COLUMN_LABELS[c]}
                   </th>
                 ) : (
-                  <SortableTh key={c} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
+                  <SortableTh key={c} label={c === "moved" ? "Moved" : LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
                 ),
               )}
             </tr>
@@ -257,7 +267,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                       <Checkbox tone="os" aria-label={`Select ${isOutreach ? alumNameOf(t, outreach?.alumni ?? new Map()) : t.title}`} checked={isSelected} onChange={onRowChange(t.id)} />
                     </td>
                   )}
-                  {!isOutreach && <td className="w-full min-w-[18rem] max-w-0">
+                  {!isOutreach && <td className="w-full min-w-[18rem] max-w-0 lg:min-w-[21.75rem]">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -266,8 +276,8 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                       >
                         {t.title}
                       </button>
-                      <span className="flex min-w-0 empty:hidden">
-                        <BlockedMark blockers={blockersFor(t.id)} />
+                      <span className="flex min-w-0 shrink-0 empty:hidden 2xl:min-w-[5.5rem] 2xl:max-w-fit 2xl:shrink 2xl:grow 2xl:basis-0">
+                        <BlockedMark compact blockers={blockersFor(t.id)} />
                       </span>
                       {attention && reason && reason !== "carried" && (
                         <AttentionChip reason={reason} task={t} nowMs={attention.nowMs} />
