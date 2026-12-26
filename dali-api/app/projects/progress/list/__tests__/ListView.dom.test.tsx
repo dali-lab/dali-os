@@ -246,6 +246,14 @@ describe("ListView", () => {
     expect(label.previousElementSibling!.textContent).toBe("2×");
   });
 
+  it("gives a shortened story name in full on hover, and the task name the most room", async () => {
+    await render();
+    const row = [...container.querySelectorAll("tbody tr")].find((r) => r.textContent!.includes("Zeta task"))!;
+    const story = row.querySelector("td:nth-child(3) [title]")!;
+    expect(story.getAttribute("title")).toBe(story.textContent);
+    expect(row.querySelector("td:nth-child(2)")!.className).toContain("w-full");
+  });
+
   it("opens the task panel from the title button", async () => {
     const router = await render();
     await click(container.querySelector("tbody tr td:nth-child(2) button")!);
