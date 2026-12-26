@@ -86,6 +86,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 - **Row 1**: the tabs, then every button at the right end, 6px above the line
   (below it when narrow): grey, the one filled, the gear (`settings`, also in ⋯).
   `PageTabRow` with `controls`, or `PageRowControls` in a `PageRowControlsScope`.
+  `shrinks` lets a button drop to its icon before the row wraps.
 - **Row 2**: the term, search (280px), Filter, the applied chips, then at the right
   the count and the List or Board switch. `FilterBar` draws it.
 - With no tabs, buttons go beside the title, or end row 2 if there is no title.
