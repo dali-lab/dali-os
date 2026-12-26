@@ -37,8 +37,6 @@ export function resolveAttentionSettings(stored: unknown): AttentionSettings {
   return out;
 }
 
-export const ATTENTION_FLAG = "progress-attention";
-
 export type TaskReason = "quiet-in-progress" | "quiet-in-review" | "carried" | "unassigned-in-sprint";
 
 export const TASK_REASONS: readonly TaskReason[] = [

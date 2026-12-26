@@ -20,7 +20,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_epic` has a `comment` action that adds a comment to an epic (`epicId`, `body`).
 - Events `epic.comment.created`, `epic.comment.updated` and `epic.comment.deleted`, and `story.reordered` when an epic's stories change order.
 - `manage_story` has a `reorder` action that sets the order of an epic's stories (`epicId` and `storyIds`, listing every story in the epic that is not archived).
-- `get_task`, `list_my_tasks`, `list_board_tasks` and `list_epics` return `attention`, the reasons a task or epic needs a look, for members who have Progress attention turned on. `list_my_tasks` and `list_board_tasks` take `attention: true` to return only those tasks.
+- `get_task`, `list_my_tasks`, `list_board_tasks` and `list_epics` return `attention`, the reasons a task or epic needs a look. `list_my_tasks` and `list_board_tasks` take `attention: true` to return only those tasks.
 - `manage_task` has an `acknowledge_attention` action that marks a quiet task as still being worked on (`taskId`).
 - `manage_agreement` has a `rescind` action that takes an agreement out of force and tells the people asked to sign (`documentId`, `bindingId`, optional `note`).
 - Events `signing.binding.rescinded` and `partner.contract.withdrawn`.
@@ -30,6 +30,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `list_infrastructure`, `get_project_infrastructure`, the `attention` fields and filters, and `manage_task` `acknowledge_attention` no longer depend on a feature flag. Role checks stay the same.
 - `create_member` returns `warnings` when the person it promotes has an open hiring application, because making them a member doesn't accept it.
 - `close_out_education_offering` no longer issues certificates for workshops. It still archives them and grants instructor CE credits.
 - `enhance_meeting_notes` corrects misheard names and terms against the project's team, PI, partner contacts, epics, stories and shared documents. An action item can carry `ownerHeard`, the owner's name as the transcript had it.

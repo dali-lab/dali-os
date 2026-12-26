@@ -39,22 +39,22 @@ export function sideOf(view: ProgressView): ProgressSide {
   return view === "timeline" || view === "outline" ? "plan" : "tasks";
 }
 
-export function availableViews(kind: BoardKind, epicFlag = false): ProgressView[] {
+export function availableViews(kind: BoardKind): ProgressView[] {
   const policy = boardPolicy(kind);
-  return policy.views.filter((v) => v !== "outline" || (epicFlag && policy.epicManagement));
+  return policy.views.filter((v) => v !== "outline" || policy.epicManagement);
 }
 
-export function availableSides(kind: BoardKind, epicFlag: boolean): ProgressSide[] {
-  const views = availableViews(kind, epicFlag);
+export function availableSides(kind: BoardKind): ProgressSide[] {
+  const views = availableViews(kind);
   return (["tasks", "plan"] as const).filter((side) => views.some((v) => sideOf(v) === side));
 }
 
-export function layoutsFor(side: ProgressSide, kind: BoardKind, epicFlag: boolean): ProgressView[] {
-  return availableViews(kind, epicFlag).filter((v) => sideOf(v) === side);
+export function layoutsFor(side: ProgressSide, kind: BoardKind): ProgressView[] {
+  return availableViews(kind).filter((v) => sideOf(v) === side);
 }
 
-export function parseView(value: string | null | undefined, kind: BoardKind, epicFlag = false): ProgressView {
-  return availableViews(kind, epicFlag).find((v) => v === value) ?? "board";
+export function parseView(value: string | null | undefined, kind: BoardKind): ProgressView {
+  return availableViews(kind).find((v) => v === value) ?? "board";
 }
 
 export type RememberedLayouts = { tasks: TaskLayout; plan: PlanLayout };
@@ -65,9 +65,8 @@ export function layoutForSide(
   side: ProgressSide,
   remembered: RememberedLayouts,
   kind: BoardKind,
-  epicFlag: boolean,
 ): ProgressView {
-  const options = layoutsFor(side, kind, epicFlag);
+  const options = layoutsFor(side, kind);
   return options.find((v) => v === remembered[side]) ?? options[0] ?? "board";
 }
 

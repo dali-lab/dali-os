@@ -55,4 +55,4 @@ The one write on this surface. The body is JSON:
 | `addons` | No | Up to 10 strings. |
 | `notes` | No | Up to 4000 characters. |
 
-It only ever emails a fixed inbox, so a key cannot be used to send mail anywhere else. The route is behind the `website-meeting-requests` flag and answers `404` while the flag is off.
+It only ever emails a fixed inbox, so a key cannot be used to send mail anywhere else.

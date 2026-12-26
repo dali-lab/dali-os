@@ -5,6 +5,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("../_board-sprints", () => ({ loadBoardGrid: vi.fn(async () => null), gridSprints: vi.fn(() => []) }));
 vi.mock("~/projects/lib/rollup-status.server", () => ({ loadProjectRollups: vi.fn() }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();

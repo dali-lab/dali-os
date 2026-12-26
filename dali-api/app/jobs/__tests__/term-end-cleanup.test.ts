@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
-  flag: vi.fn(),
   termFindFirst: vi.fn(),
   taskFindMany: vi.fn(),
   taskUpdateMany: vi.fn(),
@@ -23,7 +22,6 @@ vi.mock("~/lib/db.server", () => ({
     epic: { findMany: m.epicFindMany },
   },
 }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: m.flag }));
 vi.mock("~/lib/events/emit.server", () => ({
   SYSTEM: { kind: "system" },
   memberActor: (id: string) => ({ kind: "member", id }),
@@ -45,7 +43,6 @@ const TERM = { startDate: new Date("2026-09-14T00:00:00Z"), endDate: new Date("2
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.flag.mockResolvedValue(true);
   m.termFindFirst.mockResolvedValue(TERM);
   m.taskFindMany.mockResolvedValue([]);
   m.projectFindMany.mockResolvedValue([]);
@@ -58,14 +55,6 @@ beforeEach(() => {
 const run = (at = NOW, deadline = FAR) => runTermEndCleanup(at, deadline, jobFailures("test"));
 
 describe("term-end cleanup gating", () => {
-  it("does nothing while progress-attention is not on for everyone", async () => {
-    m.flag.mockResolvedValue(false);
-    await expect(run()).resolves.toEqual({ epicsArchived: 0, tasksClosed: 0, truncated: false });
-    expect(m.flag).toHaveBeenCalledWith("progress-attention");
-    expect(m.termFindFirst).not.toHaveBeenCalled();
-    expect(m.taskFindMany).not.toHaveBeenCalled();
-  });
-
   it("does nothing when no term has ended", async () => {
     m.termFindFirst.mockResolvedValue(null);
     await run();

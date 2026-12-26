@@ -88,7 +88,6 @@ export function WardrobePage({ data, view }: { data: WardrobeData; view: "store"
     <main className={`ag-page ag-page-closet ag-page-${view}`}>
       <GameAudio music={inCloset ? "home" : "store"} />
       <AvatarCreator
-        journeys={data.journeys}
         startOnEarn={searchParams.get("tab") === "earn"}
         exit={
           avatar ? (

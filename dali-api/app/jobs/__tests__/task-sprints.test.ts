@@ -5,12 +5,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emitMany: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/projects/lib/sprint-boundaries.server", () => ({ loadMeetingDates: vi.fn().mockResolvedValue([]) }));
 
 import { prisma } from "~/lib/db.server";
 import { emitMany } from "~/lib/events/emit.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { loadMeetingDates } from "~/projects/lib/sprint-boundaries.server";
 import { withStandardProjectsOnly } from "~/lib/project-kind-filter";
 import { runTaskSprints } from "~/jobs/task-sprints.server";
@@ -41,7 +39,6 @@ const ctx = (now = NOW) => ({ now, lastSuccessAt: null, settings: {} });
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(loadMeetingDates).mockResolvedValue([]);
-  vi.mocked(isFeatureEnabledForEveryone).mockResolvedValue(false);
   mockPrisma.task.findMany.mockResolvedValue([]);
   mockPrisma.task.updateMany.mockResolvedValue({ count: 0 });
   mockPrisma.project.findMany.mockResolvedValue([]);
@@ -49,13 +46,7 @@ beforeEach(() => {
 });
 
 describe("task-sprints", () => {
-  it("leaves the term-end cleanup alone while progress-attention is off", async () => {
-    await runTaskSprints(ctx());
-    expect(isFeatureEnabledForEveryone).toHaveBeenCalledWith("progress-attention");
-    expect(mockPrisma.term.findFirst).not.toHaveBeenCalled();
-  });
-
-  it("runs the sprint work with the flag off", async () => {
+  it("runs the sprint work with nothing to clean up", async () => {
     const result = await runTaskSprints(ctx());
     expect(result.items).toBe(0);
     expect(mockPrisma.task.findMany).toHaveBeenCalled();

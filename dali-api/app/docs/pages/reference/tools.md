@@ -1235,13 +1235,12 @@ Return metadata and signed download URLs for all versions of a project file (new
 
 ### `get_project_infrastructure`
 
-One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, Fly apps (running first; long-asleep apps folded) and each Neon database with its branches as a tree from Neon's parent links, estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.
+One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, Fly apps (running first; long-asleep apps folded) and each Neon database with its branches as a tree from Neon's parent links, estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Personal keys only
 - **Effect:** Read only
-- **Feature flag:** `infra-dashboard`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -1631,7 +1630,7 @@ List the tasks on the Core or Education taskboard. Core: Core members only. Educ
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `attention` | boolean | No | true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag. |
+| `attention` | boolean | No | true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). |
 | `board` | enum | Yes | Which taskboard to read. One of `"core"`, `"education"`. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
 | `dependencies` | enum | No | blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on. One of `"blocked"`, `"blocking"`. |
@@ -1979,7 +1978,7 @@ This tool takes no input.
 
 ### `list_infrastructure`
 
-Read-only view of the Fly.io + Neon fleet for all projects. Returns per-project app/machine counts, Neon project/endpoint states, a Vaultwarden group summary (members, not staffed, awaiting confirm, without 2FA), and the Neon plan with estimated month-to-date and last-month dollars (from published rates; the invoice is authoritative). Requires the infra-dashboard feature flag and Core access.
+Read-only view of the Fly.io + Neon fleet for all projects. Returns per-project app/machine counts, Neon project/endpoint states, a Vaultwarden group summary (members, not staffed, awaiting confirm, without 2FA), and the Neon plan with estimated month-to-date and last-month dollars (from published rates; the invoice is authoritative). Requires Core access.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members
@@ -2223,7 +2222,7 @@ List project tasks the authenticated DALI OS member is assigned to. Defaults to 
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `attention` | boolean | No | true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag. |
+| `attention` | boolean | No | true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
 | `dependencies` | enum | No | blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on. One of `"blocked"`, `"blocking"`. |
 | `limit` | integer | No | Page size (default 50, max 100). Minimum 1. Maximum 100. |

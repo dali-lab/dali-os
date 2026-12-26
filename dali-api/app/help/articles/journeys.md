@@ -1,7 +1,6 @@
 ---
 title: Onboarding journeys
 summary: Work through self-paced onboarding modules with lessons, labs and quizzes, and (for owners and Core) build and publish journeys.
-flag: onboarding-journeys
 paths: [/journeys, /journeys/:domain, /journeys/:domain/:journeyId, /journeys/:domain/:journeyId/:moduleId, /journeys/:domain/:journeyId/edit, /journeys/:domain/:journeyId/preview, /journeys/access, /journeys/reviews]
 keywords: [onboarding, journey, module, lab, quiz, lesson, progress, training]
 questions: ["How do I find my onboarding journeys?","How do I build and publish a journey?","How do I share editing on a journey?"]

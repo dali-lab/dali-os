@@ -53,7 +53,7 @@ describe("display controls", () => {
   });
 
   it("gives Outline its own Display with columns and Show archived and no task controls", () => {
-    const c = displayControls("Standard", "outline", { unified: true })!;
+    const c = displayControls("Standard", "outline")!;
     expect(c.planColumns.map((x) => x.label)).toEqual(["Status", "Sprints", "Tasks done", "Owner"]);
     expect(c.toggles).toEqual(["showArchived"]);
     expect(c.columns).toEqual([]);
@@ -61,18 +61,17 @@ describe("display controls", () => {
     expect(toggleLabel("Standard", "showArchived")).toBe("Show archived");
   });
 
-  it("gives Timeline a Display with stories expanded and milestones, and none for Education or flag off", () => {
-    const c = displayControls("Standard", "timeline", { unified: true })!;
+  it("gives Timeline a Display with stories expanded and milestones, and none for Education", () => {
+    const c = displayControls("Standard", "timeline")!;
     expect(c.toggles).toEqual(["expandStories", "showMilestones"]);
     expect(toggleLabel("Standard", "expandStories")).toBe("Show stories expanded");
     expect(toggleLabel("Standard", "showMilestones")).toBe("Show milestones");
-    expect(displayControls("Standard", "timeline")).toBeNull();
-    expect(displayControls("EducationBoard", "timeline", { unified: true })).toBeNull();
+    expect(displayControls("EducationBoard", "timeline")).toBeNull();
   });
 
   it("keeps the task list and board Display free of Plan controls", () => {
     for (const view of ["board", "list"] as const) {
-      const c = displayControls("Standard", view, { unified: true })!;
+      const c = displayControls("Standard", view)!;
       expect(c.planColumns).toEqual([]);
       expect(c.toggles).not.toContain("showArchived");
     }

@@ -23,10 +23,7 @@ describe("visibleTabs", () => {
     expect(visibleTabs(payroll, true).map((t) => t.key)).toEqual(["hire-setup", "reconcile"]);
   });
 
-  it("hides a flagged tab until its flag is on for the viewer", () => {
-    const infrastructure = sectionByKey("infrastructure")!;
-    expect(visibleTabs(infrastructure, true)).toEqual([]);
-    expect(visibleTabs(infrastructure, true, { "infra-dashboard": true }).map((t) => t.key)).toEqual(["infrastructure"]);
+  it("lists the Platform tabs for admins", () => {
     expect(visibleTabs(platform, true).map((t) => t.key)).toEqual(["jobs", "flags"]);
   });
 
@@ -34,8 +31,7 @@ describe("visibleTabs", () => {
     const infrastructure = sectionByKey("infrastructure")!;
     expect(infrastructure.path).toBe("/admin/infrastructure");
     expect(infrastructure.alert).toBe("infrastructure");
-    expect(sectionLanding(infrastructure, false, { "infra-dashboard": true })).toBe("/admin/infrastructure");
-    expect(sectionLanding(infrastructure, false)).toBeNull();
+    expect(sectionLanding(infrastructure, false)).toBe("/admin/infrastructure");
   });
 });
 

@@ -22,7 +22,6 @@ import {
   listSelectableForms,
   setSlotBinding,
   setSlotGate,
-  setSlotPublished,
   applySlotColumnOp,
 } from "~/projects/lib/form-slots";
 import { prisma } from "~/lib/db.server";
@@ -484,118 +483,6 @@ function wireTx() {
   mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(emit).mockResolvedValue(undefined);
 }
-
-describe("setSlotPublished", () => {
-  it("refuses when no form is connected to the slot", async () => {
-    vi.resetAllMocks();
-    wireTx();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue(null);
-
-    const result = await setSlotPublished("cyc-1", "intent-to-work", true, "u1");
-
-    expect(result.ok).toBe(false);
-    expect(mockPrisma.form.update).not.toHaveBeenCalled();
-  });
-
-  it("opens the bound form and keeps its saved schedule", async () => {
-    vi.resetAllMocks();
-    wireTx();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
-    mockPrisma.form.findUnique.mockResolvedValue({
-      publicToken: "tok",
-      _count: { versions: 2 },
-    });
-
-    const result = await setSlotPublished("cyc-1", "intent-to-work", true, "u1");
-
-    expect(result).toEqual({ ok: true });
-    expect(mockPrisma.staffingCycleFormBinding.findUnique).toHaveBeenCalledWith({
-      where: { staffingCycleId_slot: { staffingCycleId: "cyc-1", slot: "intent-to-work" } },
-      select: { id: true, formId: true },
-    });
-    expect(mockPrisma.form.update).toHaveBeenCalledWith({
-      where: { id: "form-1" },
-      data: { published: true, publicToken: "tok" },
-    });
-    expect(emitTermFormPublished).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
-      binding: { id: "b-1", slot: "intent-to-work", cycleId: "cyc-1" },
-      actor: { kind: "member", userId: "u1" },
-      via: "slot",
-    });
-    expect(emitTermFormClosed).not.toHaveBeenCalled();
-  });
-
-  it("passes the acting member to the publish event", async () => {
-    vi.resetAllMocks();
-    wireTx();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
-    mockPrisma.form.findUnique.mockResolvedValue({ published: false, publicToken: "tok", _count: { versions: 2 } });
-
-    await setSlotPublished("cyc-1", "intent-to-work", true, "u1");
-
-    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
-      type: "form.published",
-      entityId: "form-1",
-      actor: { kind: "member", userId: "u1" },
-      data: {},
-      request: undefined,
-    });
-  });
-
-  it("saves the window it is given", async () => {
-    vi.resetAllMocks();
-    wireTx();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
-    mockPrisma.form.findUnique.mockResolvedValue({ publicToken: "tok", _count: { versions: 2 } });
-    const closesAt = new Date("2099-01-01T00:00:00Z");
-
-    await setSlotPublished("cyc-1", "intent-to-work", true, "u1", { closesAt });
-
-    expect(mockPrisma.form.update).toHaveBeenCalledWith({
-      where: { id: "form-1" },
-      data: { published: true, publicToken: "tok", closesAt },
-    });
-  });
-
-  it("closes the bound form", async () => {
-    vi.resetAllMocks();
-    wireTx();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
-    mockPrisma.form.findUnique.mockResolvedValue({
-      publicToken: "tok",
-      _count: { versions: 2 },
-    });
-
-    await setSlotPublished("cyc-1", "level-up", false, "u1");
-
-    expect(mockPrisma.form.update).toHaveBeenCalledWith({
-      where: { id: "form-1" },
-      data: { published: false },
-    });
-    expect(emitTermFormClosed).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
-      binding: { id: "b-1", slot: "level-up", cycleId: "cyc-1" },
-      actor: { kind: "member", userId: "u1" },
-    });
-    expect(emitTermFormPublished).not.toHaveBeenCalled();
-  });
-
-  it("passes the publish error through", async () => {
-    vi.resetAllMocks();
-    wireTx();
-    mockPrisma.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "b-1", formId: "form-1" });
-    mockPrisma.form.findUnique.mockResolvedValue({
-      publicToken: null,
-      _count: { versions: 0 },
-    });
-
-    const result = await setSlotPublished("cyc-1", "project-bids", true, "u1");
-
-    expect(result).toEqual({
-      ok: false,
-      error: "Add at least one question version before publishing.",
-    });
-  });
-});
 
 describe("applySlotColumnOp", () => {
   const QUESTIONS = [

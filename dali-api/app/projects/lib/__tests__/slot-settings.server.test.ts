@@ -11,19 +11,16 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
 vi.mock("../term-forms-actions.server", () => ({ closeTermForm: h.closeTermForm, reopenTermForm: h.reopenTermForm }));
-vi.mock("../term-forms-flag.server", () => ({ termFormsEnabled: vi.fn() }));
 vi.mock("../intent-validation", () => ({ resyncIntentSets: vi.fn() }));
 vi.mock("../form-slots", () => ({
   getSlotBinding: vi.fn(),
   setSlotBinding: vi.fn(),
   setSlotColumnMapping: vi.fn(),
   setSlotGate: vi.fn(),
-  setSlotPublished: vi.fn(),
 }));
 
-import { termFormsEnabled } from "../term-forms-flag.server";
 import { resyncIntentSets } from "../intent-validation";
-import { getSlotBinding, setSlotBinding, setSlotColumnMapping, setSlotGate, setSlotPublished } from "../form-slots";
+import { getSlotBinding, setSlotBinding, setSlotColumnMapping, setSlotGate } from "../form-slots";
 import { changeSlotForm, changeSlotLock, changeSlotOpen, saveSlotMapping } from "../slot-settings.server";
 
 const LOCKED = { ok: false, error: "Only the newest term's form can be changed.", status: 409 };
@@ -38,7 +35,6 @@ function newerTermHasForm(yes: boolean) {
 beforeEach(() => {
   vi.resetAllMocks();
   newerTermHasForm(false);
-  vi.mocked(termFormsEnabled).mockResolvedValue(false);
 });
 
 describe("past-term lock", () => {
@@ -48,8 +44,8 @@ describe("past-term lock", () => {
     expect(await changeSlotOpen("c26f", "level-up", true, "u1")).toEqual(LOCKED);
     expect(await changeSlotLock("c26f", "level-up", "Members", "u1")).toEqual(LOCKED);
     expect(setSlotBinding).not.toHaveBeenCalled();
-    expect(setSlotPublished).not.toHaveBeenCalled();
     expect(setSlotGate).not.toHaveBeenCalled();
+    expect(h.reopenTermForm).not.toHaveBeenCalled();
     expect(h.prisma.staffingCycleFormBinding.findFirst).toHaveBeenCalledWith({
       where: { slot: "level-up", staffingCycle: { term: { sortKey: { gt: 264 } } } },
       select: { id: true },
@@ -77,20 +73,12 @@ describe("past-term lock", () => {
 });
 
 describe("changeSlotOpen", () => {
-  it("with term forms on, closes and reopens through the term actions", async () => {
-    vi.mocked(termFormsEnabled).mockResolvedValue(true);
+  it("closes and reopens through the term actions", async () => {
     h.closeTermForm.mockResolvedValue({ ok: true });
     h.reopenTermForm.mockResolvedValue({ ok: false, error: "No form.", status: 404 });
     expect(await changeSlotOpen("c27w", "level-up", false, "u1")).toEqual({ ok: true });
     expect(h.closeTermForm).toHaveBeenCalledWith({ actorId: "u1", slot: "level-up", termId: "t26f" });
     expect(await changeSlotOpen("c27w", "level-up", true, "u1")).toEqual({ ok: false, error: "No form.", status: 404 });
-    expect(setSlotPublished).not.toHaveBeenCalled();
-  });
-
-  it("with term forms off, uses the publish switch", async () => {
-    vi.mocked(setSlotPublished).mockResolvedValue({ ok: true });
-    expect(await changeSlotOpen("c27w", "level-up", true, "u1")).toEqual({ ok: true });
-    expect(setSlotPublished).toHaveBeenCalledWith("c27w", "level-up", true, "u1");
   });
 });
 

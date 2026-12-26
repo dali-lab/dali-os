@@ -12,19 +12,14 @@ vi.mock("~/lib/app-env", () => ({
   getAppEnv: vi.fn(() => "prod"),
   PARTNERS_FROM_EMAIL: "partners@dali.dartmouth.edu",
 }));
-vi.mock("~/lib/feature-flags.server", () => ({
-  isFeatureEnabledForEveryone: vi.fn(async () => true),
-}));
 vi.mock("~/lib/api-key-auth.server", () => ({ authenticateApiKey: vi.fn() }));
 
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { authenticateApiKey } from "~/lib/api-key-auth.server";
 import { apiError } from "~/lib/api-v1.server";
 import { handleWebsiteMeetingRequest } from "../public-meeting-request.server";
 
 const mockEnqueue = enqueueOutbound as unknown as ReturnType<typeof vi.fn>;
-const mockFlag = isFeatureEnabledForEveryone as unknown as ReturnType<typeof vi.fn>;
 
 const mockAuth = authenticateApiKey as unknown as ReturnType<typeof vi.fn>;
 const KEY = "dali_sak_publicsitekey";
@@ -52,7 +47,6 @@ function req(payload: unknown, opts: { key?: string | null; method?: string; raw
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockFlag.mockResolvedValue(true);
   mockAuth.mockImplementation(async (request: Request) =>
     request.headers.get("Authorization") === `Bearer ${KEY}`
       ? { ok: true }
@@ -152,13 +146,6 @@ describe("POST /api/v1/public/partner-meeting-requests", () => {
     });
     expect((await handleWebsiteMeetingRequest(legacy)).status).toBe(401);
     expect(mockAuth).toHaveBeenCalledWith(legacy, { surface: "public" });
-    expect(mockEnqueue).not.toHaveBeenCalled();
-  });
-
-  it("returns 404 and sends nothing when the flag is off", async () => {
-    mockFlag.mockResolvedValue(false);
-    expect((await handleWebsiteMeetingRequest(req(body))).status).toBe(404);
-    expect(mockFlag).toHaveBeenCalledWith("website-meeting-requests", expect.any(Request));
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
 

@@ -24,11 +24,10 @@ describe("activeQuickItem", () => {
     expect(activeQuickItem("/drive/folder/abc", { pinned })).toBe("/drive");
   });
 
-  it("lights Journeys for a new member when onboarding journeys are on", () => {
+  it("lights Journeys for a new member", () => {
     const roles = { hasAlumniView: false, isNewMember: true };
-    const flags = { "onboarding-journeys": true };
-    const newMemberPinned = pinnedNavItems(roles, flags);
-    expect(activeQuickItem("/journeys", { pinned: newMemberPinned, flags, roles })).toBe("/journeys");
+    const newMemberPinned = pinnedNavItems(roles);
+    expect(activeQuickItem("/journeys", { pinned: newMemberPinned, roles })).toBe("/journeys");
   });
 
   it("gives alumni Home at / with Community off the quick row, and pins nothing", () => {

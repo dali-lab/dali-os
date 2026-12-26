@@ -229,16 +229,13 @@ export function LayoutOS({
   }
   // Every nav matcher below has to be handed the same map.
   const navFlags = {
-    'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
-    'core-term-forms': useFeatureFlag('core-term-forms'),
-    'infra-dashboard': useFeatureFlag('infra-dashboard'),
     'pixel-lab-members': useFeatureFlag('pixel-lab-members'),
   }
   const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)
   const areas = visibleAreas(roleFlags, navFlags)
   const routeArea = areaForPath(path, navFlags, roleFlags)
-  const pinned = pinnedNavItems(roleFlags, navFlags)
+  const pinned = pinnedNavItems(roleFlags)
   const home = HOME_NAV_ITEM
   const activeArea = routeArea ?? areas.find((a) => a.key === lastAreaKey) ?? areas[0]
   // Calendar, email and drive have no area of their own, so their page accent

@@ -18,7 +18,6 @@ import { getAgreementsOverview } from "~/signing/lib/console.server";
 import { resolveTermFilter } from "~/lib/terms";
 import { activateVersion } from "~/signing/lib/activate.server";
 import { notifySignRequest } from "~/signing/lib/notify.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadAgreementsNeedsCore } from "~/signing/lib/needs-core.server";
 import { AgreementsConsole } from "~/signing/components/AgreementsConsole";
 import { SCOPES, AUDIENCES, CADENCES, REMIND_THROTTLE_MS } from "~/signing/lib/document-config";
@@ -38,9 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const overview = await getAgreementsOverview({
     termId: termFilter.termId ?? undefined,
   });
-  const needsCore = (await isFeatureEnabled("core-term-forms", auth.user.sub, roles, request))
-    ? await loadAgreementsNeedsCore()
-    : null;
+  const needsCore = await loadAgreementsNeedsCore();
   return {
     ...overview,
     terms: termFilter.terms,

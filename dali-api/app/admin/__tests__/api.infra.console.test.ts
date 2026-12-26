@@ -15,7 +15,6 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/log.server", () => ({ logError: vi.fn() }));
 vi.mock("~/jobs/infra-snapshot.server", () => ({ refreshProjectInfra: refreshProject }));
@@ -26,7 +25,6 @@ vi.mock("~/lib/infra/neon.server", () => ({ listBranches: vi.fn(), deleteBranch:
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { logAuditEvent } from "~/lib/audit";
 import * as fly from "~/lib/infra/fly.server";
 import * as neon from "~/lib/infra/neon.server";
@@ -82,7 +80,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   m(requireAuth).mockResolvedValue({ ok: true, user: { sub: "ada" } });
   roles();
-  m(isFeatureEnabled).mockResolvedValue(true);
   loadProjectInfra.mockResolvedValue(deserto());
   creds.mockResolvedValue({ flyWriteToken: "fly-write-fake" });
   m(neon.listBranches).mockResolvedValue([
@@ -111,7 +108,6 @@ describe("access", () => {
   it.each([
     ["Core is signed out", () => m(requireAuth).mockResolvedValue({ ok: false, response: new Response("no", { status: 401 }) }), 401],
     ["the viewer isn't Core", () => roles({ isCore: false, isAdmin: false }), 403],
-    ["the flag is off", () => m(isFeatureEnabled).mockResolvedValue(false), 403],
     ["Core isn't an admin, for a bulk delete", () => roles({ isAdmin: false }), 403],
   ])("refuses when %s", async (_, setup, status) => {
     setup();

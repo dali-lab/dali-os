@@ -26,8 +26,7 @@ import { ProjectPlanningTable } from "../components/ProjectPlanningTable";
 import { loadPlanningData } from "../lib/planning-gap.server";
 import { buildPlanningGap, buildPlanningProjects, findPlanningProject, type IntentSetup } from "../lib/planning-gap";
 import { TermFilter } from "~/components/TermFilter";
-import { useFeatureFlag } from "~/components/FeatureFlags";
-import { slotBoardHref } from "~/projects/lib/term-forms-copy";
+import { termFormHref } from "~/projects/lib/term-forms-copy";
 
 export const handle = { hideBreadcrumbs: true, areaSubnav: true };
 
@@ -257,8 +256,7 @@ export default function PartnersPlanning() {
     [data, includePotential, includeBacklog],
   );
   const termCode = data.terms.find((t) => t.id === data.termId)?.code ?? "this term";
-  const termFormsOn = useFeatureFlag("core-term-forms");
-  const termHref = slotBoardHref("intent-to-work", termFormsOn, data.termId ? new URLSearchParams({ term: data.termId }) : undefined);
+  const termHref = termFormHref("intent-to-work", data.termId);
 
   const rowControls: PageRowControl[] = [
     ...(view === "domain" && data.hasIntentData

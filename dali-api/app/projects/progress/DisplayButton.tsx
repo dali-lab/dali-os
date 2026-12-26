@@ -9,9 +9,9 @@ import type { GroupBy } from "./state";
 
 export function DisplayButton() {
   const { boardKind } = useProgress();
-  const { view, unified } = useProgressView();
+  const { view } = useProgressView();
   const { prefs, setPrefs, setGroup } = useDisplayPrefs();
-  const controls = displayControls(boardKind, view, { unified });
+  const controls = displayControls(boardKind, view);
   if (!controls) return null;
 
   return (

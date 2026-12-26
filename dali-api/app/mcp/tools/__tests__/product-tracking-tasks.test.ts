@@ -14,6 +14,9 @@ vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn().mockResolvedValue({}),
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
+vi.mock("~/projects/lib/attention-settings.server", () => ({
+  attentionSettings: vi.fn(async () => ({ inProgressQuietDays: 10, inReviewQuietDays: 5, carrySprints: 3 })),
+}));
 vi.mock("~/projects/lib/sprint-boundaries.server", () => ({ loadMeetingDates: vi.fn() }));
 vi.mock("~/projects/lib/task-create.server", () => ({
   createTask: vi.fn(),
@@ -325,11 +328,10 @@ describe("get_task", () => {
     await expect(runGetTask("u1", { taskId: "t1" })).resolves.toMatchObject({ id: "t1" });
   });
 
-  it("skips the sprint lookup for an unplanned task", async () => {
+  it("leaves the sprint out for an unplanned task", async () => {
     db.task.findUnique.mockResolvedValue(row("Standard", { sprintStartsOn: null }));
     const out = await runGetTask("u1", { taskId: "t1" });
     expect(out).toMatchObject({ sprintStartsOn: null, sprintNumber: null });
-    expect(db.project.findUnique).not.toHaveBeenCalled();
   });
 });
 

@@ -5,8 +5,8 @@ vi.mock("~/lib/auth", () => ({
   redirectPartnerToPortal: vi.fn(),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/drive/lib/space-data.server", () => ({ loadSpacesColumn: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/drive/lib/drive-scopes.server", () => ({
@@ -24,7 +24,6 @@ vi.mock("~/drive/lib/drive-hub.server", () => ({
 import { requireAuth, redirectPartnerToPortal } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadSpacesColumn } from "~/drive/lib/space-data.server";
 import { loadDriveScopeContents, loadDriveScopeList } from "~/drive/lib/drive-scopes.server";
 import {
@@ -63,37 +62,27 @@ beforeEach(() => {
   vi.mocked(loadAllDocTags).mockResolvedValue([{ id: "t1" }] as never);
 });
 
-describe("drive hub loader: Drive spaces flag", () => {
+describe("drive hub loader: spaces", () => {
   const COLUMN = { showCore: false, projects: [], allProjectsCount: 0, courses: [], allCoursesCount: 0, pastCount: 0 };
 
-  it("sends no spaces column and no owner names with the flag off, as before", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    const data = await run();
-    expect(data.spaces).toBeNull();
-    expect(loadSpacesColumn).not.toHaveBeenCalled();
-    expect(vi.mocked(loadDriveScopeList).mock.calls[0][0]).toMatchObject({ withOwners: false });
-  });
-
-  it("sends the spaces column for the viewer and term, and asks for owner names, with the flag on", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+  it("sends the spaces column for the viewer and term, and asks for owner names", async () => {
     vi.mocked(loadSpacesColumn).mockResolvedValue(COLUMN as never);
     const data = await run();
     expect(data.spaces).toEqual(COLUMN);
     expect(loadSpacesColumn).toHaveBeenCalledWith({ userId: "u1", isCore: false, termId: "t1" });
     expect(vi.mocked(loadDriveScopeList).mock.calls[0][0]).toMatchObject({ withOwners: true });
-    expect(isFeatureEnabled).toHaveBeenCalledWith("drive-spaces", "u1", ROLES, expect.anything());
   });
 
-  it("keeps the library route on the old layout even with the flag on", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+  it("keeps the library route without the spaces column", async () => {
     vi.mocked(findHiringFolder).mockResolvedValue("hiring-folder");
     const data = await run("http://localhost/hiring/library?scope=core&folder=hiring-folder");
     expect(data.spaces).toBeNull();
+    expect(loadSpacesColumn).not.toHaveBeenCalled();
   });
 });
 
 describe("drive hub loader", () => {
-  it("returns the drive list and tags with the flags, loading no drive's contents at the chooser", async () => {
+  it("returns the drive list and tags, loading no drive's contents at the chooser", async () => {
     const data = await run();
     expect(data).toMatchObject({
       driveScopes: DRIVES,

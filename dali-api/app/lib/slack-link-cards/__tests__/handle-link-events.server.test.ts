@@ -12,7 +12,6 @@ const h = vi.hoisted(() => ({
 
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: () => "https://os.example.edu" }));
 vi.mock("~/lib/db.server", () => ({ prisma: { user: { findUnique: h.findUser } } }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: h.enabled }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({})) }));
 vi.mock("~/slack/lib/send-gate", () => ({ slackSendAllowed: h.allowed }));
 vi.mock("~/slack/lib/slack-client", () => ({
@@ -74,7 +73,6 @@ describe("handleLinkShared", () => {
   it.each([
     ["Slack sending is off here", () => h.allowed.mockReturnValue(false), shared(), false],
     ["the poster has no linked DALI OS account", () => h.findUser.mockResolvedValue(null), shared(), false],
-    ["the flag is off for the poster", () => h.enabled.mockResolvedValue(false), shared(), false],
     ["the item gets no card", () => h.card.mockResolvedValue(null), shared(), false],
     ["the channel is shared with another organization", () => {}, shared(), true],
     ["Slack says the channel is shared", () => h.info.mockResolvedValue({ isPrivate: true, isShared: true }), shared(), undefined],

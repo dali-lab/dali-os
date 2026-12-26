@@ -93,7 +93,7 @@ describe("loadPaperworkInput", () => {
 
   it("reads staffing forms with the request so the term lookup is shared", async () => {
     await loadPaperworkInput("u1", roles(), request, NOW);
-    expect(m.listMemberStaffingForms).toHaveBeenCalledWith("u1", request);
+    expect(m.listMemberStaffingForms).toHaveBeenCalledWith("u1");
   });
 
   it("leaves classes out when there's no term", async () => {
@@ -200,7 +200,7 @@ describe("loadPaperworkCount", () => {
     m.listOutstandingBindings.mockResolvedValue([{ bindingId: "b1" }, { bindingId: "b2" }]);
     m.listMemberStaffingForms.mockResolvedValue([{ submitted: false }, { submitted: true }]);
     expect(await loadPaperworkCount("u1", request)).toBe(4);
-    expect(m.listMemberStaffingForms).toHaveBeenCalledWith("u1", request);
+    expect(m.listMemberStaffingForms).toHaveBeenCalledWith("u1");
     expect(m.prisma.expense.count).toHaveBeenCalledWith({ where: { submitterId: "u1", status: "RETURNED" } });
   });
 });

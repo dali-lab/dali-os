@@ -1,10 +1,8 @@
 // MCP `list_infrastructure` — read-only Fly.io + Neon fleet view.
 // Reuses loadFleet() from ~/lib/infra/dashboard.server.ts. mcp:admin, Core leads only.
-// Also checks the infra-dashboard feature flag.
 
 import { getUserRoles } from "~/lib/roles";
 import { AdminForbiddenError as McpForbiddenError } from "./errors";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadFleet } from "~/lib/infra/dashboard.server";
 import type { McpCtx } from "../../registry";
 
@@ -15,7 +13,7 @@ export const LIST_INFRASTRUCTURE_TOOL = {
     "Returns per-project app/machine counts, Neon project/endpoint states, a Vaultwarden group summary " +
     "(members, not staffed, awaiting confirm, without 2FA), and the Neon plan with " +
     "estimated month-to-date and last-month dollars (from published rates; the invoice is authoritative). " +
-    "Requires the infra-dashboard feature flag and Core access.",
+    "Requires Core access.",
   inputSchema: {
     type: "object" as const,
     properties: {},
@@ -31,15 +29,6 @@ export async function runListInfrastructure(ctx: McpCtx) {
   const roles = await getUserRoles(ctx.user.id, ctx.request);
   if (!roles.isCore) {
     throw new McpForbiddenError("Only Core leads can view infrastructure.");
-  }
-  const flagEnabled = await isFeatureEnabled(
-    "infra-dashboard",
-    ctx.user.id,
-    roles,
-    ctx.request,
-  );
-  if (!flagEnabled) {
-    throw new McpForbiddenError("Infrastructure dashboard feature flag is not enabled.");
   }
 
   const { projects, lastSweep, protectedFly, protectedNeon } = await loadFleet();

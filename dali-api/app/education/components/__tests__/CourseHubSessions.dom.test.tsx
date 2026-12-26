@@ -12,7 +12,6 @@ vi.mock("~/components/collab/PresenceProvider", () => ({
 
 import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
-import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { CourseHub, type HubData } from "../CourseHub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -68,7 +67,7 @@ const hub = (): HubData =>
 let container: HTMLDivElement;
 let root: Root;
 
-async function mount(data: HubData, basePath = "/education/off1", journeysOn = false, tab = "sessions") {
+async function mount(data: HubData, basePath = "/education/off1", tab = "sessions") {
   const Stub = createRoutesStub([
     { path: "/", Component: () => <CourseHub data={data} basePath={basePath} />, loader: () => null },
   ]);
@@ -80,10 +79,7 @@ async function mount(data: HubData, basePath = "/education/off1", journeysOn = f
       createElement(
         ToastProvider,
         null,
-        createElement(FeatureFlagsProvider, {
-          flags: { "onboarding-journeys": journeysOn },
-          children: createElement(DialogProvider, null, createElement(Stub, { initialEntries: [`/?tab=${tab}`] })),
-        }),
+        createElement(DialogProvider, null, createElement(Stub, { initialEntries: [`/?tab=${tab}`] })),
       ),
     ),
   );
@@ -124,32 +120,20 @@ describe("CourseHub sessions", () => {
   });
 
   it("links a portal student's session modules to the portal journey", async () => {
-    await mount(hub(), "/portal/education/off1", true);
+    await mount(hub(), "/portal/education/off1");
     const moduleLinks = Array.from(sessionItem("1. Kickoff")!.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(moduleLinks).toEqual(["/portal/education/off1/journey/m1", "/portal/education/off1/journey/m2"]);
   });
 
   it("shows the journey card on the portal overview, linked inside the portal", async () => {
-    await mount(hub(), "/portal/education/off1", true, "overview");
+    await mount(hub(), "/portal/education/off1", "overview");
     expect(document.body.textContent).toContain("Product design");
     expect(links().find((a) => a.textContent === "Continue journey")?.getAttribute("href")).toBe("/portal/education/off1/journey");
   });
 
   it("keeps the member journey card on member links", async () => {
-    await mount(hub(), "/education/off1", false, "overview");
+    await mount(hub(), "/education/off1", "overview");
     expect(links().find((a) => a.textContent === "Continue journey")?.getAttribute("href")).toBe("/journeys/design/j1");
-  });
-
-  it("leaves the journey off the portal hub while journeys are off", async () => {
-    await mount(hub(), "/portal/education/off1", false, "overview");
-    expect(links().some((a) => a.textContent === "Continue journey")).toBe(false);
-    act(() => root.unmount());
-    container.remove();
-
-    await mount(hub(), "/portal/education/off1");
-    expect(document.body.textContent).toContain("1. Kickoff");
-    expect(document.body.textContent).not.toContain("Plan this story");
-    expect(links().some((a) => a.textContent === "Start module")).toBe(false);
   });
 
   it("shows sessions on a read-only month calendar", async () => {

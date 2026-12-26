@@ -71,7 +71,7 @@ Slack will verify the request URL once on save — the route returns the `challe
 
 ## Link cards
 
-Behind the `slack-link-previews` feature flag. When someone posts a link to a document, meeting, project or task, Slack sends `link_shared` and the app replies with a preview, if the person posting can open the item (matched by `User.slackUserId`). Everyone in the conversation sees it, guests included.
+When someone posts a link to a document, meeting, project or task, Slack sends `link_shared` and the app replies with a preview, if the person posting can open the item (matched by `User.slackUserId`). Everyone in the conversation sees it, guests included.
 
 | Link | Preview |
 |---|---|

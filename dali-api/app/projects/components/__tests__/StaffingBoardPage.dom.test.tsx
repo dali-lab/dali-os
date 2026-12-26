@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { createRoutesStub, useLocation } from "react-router";
+import { createRoutesStub, useLoaderData, useLocation } from "react-router";
 import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 
 const prisma = vi.hoisted(() => ({
@@ -25,26 +25,17 @@ vi.mock("~/lib/roles", () => ({
   currentTerm: vi.fn(),
 }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
-vi.mock("~/components/os-chrome", () => ({
-  useOsChrome: () => ({ pageTitle: "" }),
-}));
 vi.mock("~/admin/lib/eligibility.server", () => ({
   applyEligibilityWithNotify: vi.fn(),
-}));
-vi.mock("~/projects/lib/term-forms-flag.server", () => ({
-  termFormsEnabled: vi.fn(async () => false),
-  withQuery: (path: string) => path,
 }));
 vi.mock("~/projects/lib/staffing-cycle", () => ({ ensureStaffingCycle: vi.fn() }));
 vi.mock("~/projects/lib/intent-validation", () => ({ resyncIntentSets: vi.fn() }));
 vi.mock("~/projects/lib/form-slots", () => ({
   getSlotBinding: vi.fn(),
   isGateAudience: vi.fn(),
-  listSelectableForms: vi.fn(),
   setSlotBinding: vi.fn(),
   setSlotColumnMapping: vi.fn(),
   setSlotGate: vi.fn(),
-  setSlotPublished: vi.fn(),
 }));
 vi.mock("~/projects/lib/submission-view.server", () => ({
   buildSubmissionView: vi.fn(),
@@ -63,11 +54,11 @@ import { canManageStaffing, canViewStaffing, currentTerm } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { ALL_TERMS } from "~/lib/terms.shared";
 import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
-import { getSlotBinding, listSelectableForms } from "~/projects/lib/form-slots";
+import { getSlotBinding } from "~/projects/lib/form-slots";
 import { buildSubmissionView } from "~/projects/lib/submission-view.server";
-import * as intentToWork from "../core.intent-to-work";
-import * as projectBids from "../core.project-bids";
-import * as levelUp from "../core.level-up";
+import { loadSlotBoard, type SlotBoardLoad } from "~/projects/lib/slot-board-page.server";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
+import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -100,10 +91,23 @@ const row = (
 });
 
 const BOARDS = [
-  { name: "Intent to Work", path: "/core/intent-to-work", route: intentToWork },
-  { name: "Project Bids", path: "/core/project-bids", route: projectBids },
-  { name: "Level Up", path: "/core/level-up", route: levelUp },
-];
+  { name: "Intent to work", path: "/core/term-forms/intent-to-work", slot: "intent-to-work" },
+  { name: "Project bids", path: "/core/term-forms/project-bids", slot: "project-bids" },
+  { name: "Level up", path: "/core/term-forms/level-up", slot: "level-up" },
+] as const;
+
+function Board({ name, slot }: (typeof BOARDS)[number]) {
+  const data = useLoaderData() as SlotBoardLoad;
+  return (
+    <StaffingBoardPage
+      data={data}
+      slot={slot}
+      label={name}
+      emptyLabel="No responses yet."
+      termForm={{ adding: false, onAddClose: () => {} }}
+    />
+  );
+}
 
 let container: HTMLDivElement;
 let root: Root;
@@ -118,13 +122,13 @@ async function mount(board: (typeof BOARDS)[number], entry: string = board.path)
   const Stub = createRoutesStub([
     {
       path: board.path,
-      loader: board.route.loader as never,
-      shouldRevalidate: board.route.shouldRevalidate as never,
+      loader: ({ request }) => loadSlotBoard(request, board.slot, { withTermColumns: true }),
+      shouldRevalidate: (args) => skipClientOnlySearchChange(args, ["term"]),
       Component: () =>
         createElement(
           SidePanelSlotProvider,
           null,
-          createElement("div", null, createElement(board.route.default as never), createElement(LocationProbe)),
+          createElement("div", null, createElement(Board, board), createElement(LocationProbe)),
         ),
     },
   ]);
@@ -135,15 +139,12 @@ async function mount(board: (typeof BOARDS)[number], entry: string = board.path)
   await act(async () => {});
 }
 
-const picker = () =>
-  document.querySelector<HTMLButtonElement>("button[aria-label='Filter by term']");
-
 const domainPicker = () =>
   document.querySelector<HTMLButtonElement>("button[aria-label='Filter by domain']");
 
 const text = () => document.body.textContent ?? "";
 
-async function pick(label: string, trigger = picker) {
+async function pick(label: string, trigger: () => HTMLElement | null) {
   await act(async () => {
     trigger()!.click();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -186,7 +187,6 @@ beforeEach(() => {
       ({ id: `cycle-${termId}`, name: `${termCode} Staffing` }) as never,
   );
   vi.mocked(getSlotBinding).mockResolvedValue(null as never);
-  vi.mocked(listSelectableForms).mockResolvedValue([] as never);
   vi.mocked(buildSubmissionView).mockResolvedValue({
     rows: [],
     tableColumns: [],
@@ -209,35 +209,25 @@ afterEach(() => {
   container.remove();
 });
 
-describe.each(BOARDS)("$name term picker", (board) => {
-  it("defaults to the current term", async () => {
-    await mount(board);
-    expect(picker()?.textContent).toContain("26F");
-    expect(ensureStaffingCycle).toHaveBeenCalledWith("t-26f", "26F");
-  });
-
-  it("opens on the term named in the URL", async () => {
+describe.each(BOARDS)("$name term", (board) => {
+  it("reads the term in the URL", async () => {
     await mount(board, `${board.path}?term=${SPRING.id}`);
-    expect(picker()?.textContent).toContain("26S");
-  });
-
-  it("reloads the board for the term you pick", async () => {
-    await mount(board);
-    await pick("26S");
-    expect(picker()?.textContent).toContain("26S");
     expect(ensureStaffingCycle).toHaveBeenLastCalledWith("t-26s", "26S");
-    expect(vi.mocked(buildSubmissionView).mock.lastCall?.[0]).toMatchObject({
-      cycleIds: ["cycle-t-26s"],
-    });
+    expect(vi.mocked(buildSubmissionView).mock.lastCall?.[0]).toMatchObject({ cycleIds: ["cycle-t-26s"] });
   });
 
-  it("offers All terms, which reads every cycle", async () => {
-    await mount(board);
-    await pick("All terms");
-    expect(picker()?.textContent).toContain("All terms");
+  it("reads every cycle for all terms", async () => {
+    await mount(board, `${board.path}?term=${ALL_TERMS}`);
     expect(vi.mocked(buildSubmissionView).mock.lastCall?.[0]).toMatchObject({
       cycleIds: ["cycle-t-26f", "cycle-t-26s"],
     });
+  });
+
+  it("says so when there is no term to show", async () => {
+    vi.mocked(currentTerm).mockResolvedValue(null as never);
+    vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], selected: "", termId: null, isAll: false } as never);
+    await mount(board);
+    expect(text()).toContain("No active staffing term right now.");
   });
 });
 
@@ -339,17 +329,6 @@ describe.each(BOARDS)("$name search and column filters in the URL", (board) => {
     expect(text()).toContain("Ada Example");
     expect(text()).not.toContain("Grace Example");
   });
-
-  it("keeps search, domain and filters when the term changes", async () => {
-    await mount(board, `${board.path}?q=a&domain=d-design&f.status=Yes`);
-    await pick("26S");
-    const params = new URLSearchParams(search);
-    expect(params.get("term")).toBe("t-26s");
-    expect(params.get("q")).toBe("a");
-    expect(params.get("domain")).toBe("d-design");
-    expect(params.getAll("f.status")).toEqual(["Yes"]);
-    expect(ensureStaffingCycle).toHaveBeenLastCalledWith("t-26s", "26S");
-  });
 });
 
 describe.each(BOARDS)("$name response table", (board) => {
@@ -369,31 +348,10 @@ describe.each(BOARDS)("$name response table", (board) => {
     } as never);
   });
 
-  const settingsButton = () => document.querySelector(`button[aria-label='${board.name} settings']`);
   const memberButton = () =>
     Array.from(document.querySelectorAll<HTMLButtonElement>("tbody button")).find(
       (b) => b.textContent === "Ada Example",
     );
-
-  it("says which form it collects with", async () => {
-    await mount(board);
-    expect(text()).toContain("Collecting with Staffing form");
-    expect(text()).toContain("Open");
-    expect(text()).toContain("Locks the app for returning members");
-    expect(settingsButton()).toBeTruthy();
-  });
-
-  it("gives viewers the line without the settings menu", async () => {
-    vi.mocked(canManageStaffing).mockResolvedValue(false);
-    await mount(board);
-    expect(text()).toContain("Collecting with Staffing form");
-    expect(settingsButton()).toBeNull();
-  });
-
-  it("shows no settings line for all terms", async () => {
-    await mount(board, `${board.path}?term=${ALL_TERMS}`);
-    expect(text()).not.toContain("Collecting with");
-  });
 
   const panel = () => document.querySelector("[data-side-panel-slot] [data-side-panel=response]");
 
@@ -413,24 +371,12 @@ describe.each(BOARDS)("$name response table", (board) => {
     expect(new URLSearchParams(search).get("open")).toBeNull();
   });
 
-  const addButton = () =>
-    Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Add response");
   const deleteButton = () =>
     Array.from(document.querySelectorAll("[data-side-panel-slot] button")).find((b) => b.textContent === "Delete response");
 
-  it("offers Add response to managers on a single term only", async () => {
-    await mount(board);
-    expect(addButton()).toBeTruthy();
-    act(() => root.unmount());
-    container.remove();
-    await mount(board, `${board.path}?term=${ALL_TERMS}`);
-    expect(addButton()).toBeUndefined();
-  });
-
-  it("gives viewers no Add response or Delete response", async () => {
+  it("gives viewers no Delete response", async () => {
     vi.mocked(canManageStaffing).mockResolvedValue(false);
     await mount(board, `${board.path}?open=ada`);
-    expect(addButton()).toBeUndefined();
     expect(deleteButton()).toBeUndefined();
   });
 
@@ -445,11 +391,5 @@ describe.each(BOARDS)("$name response table", (board) => {
     const form = deleteButton()!.closest("form")!;
     expect(new FormData(form).get("intent")).toBe("delete-response");
     expect(new FormData(form).get("submissionId")).toBe("s1");
-  });
-
-  it("says to connect a form from the menu when none is connected", async () => {
-    vi.mocked(getSlotBinding).mockResolvedValue(null as never);
-    await mount(board);
-    expect(text()).toContain("Connect a form from the ⋯ menu above");
   });
 });

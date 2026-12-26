@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { notify } from "~/lib/notify.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
@@ -33,8 +32,6 @@ export const STALE_AFTER_MS = 5 * 60_000;
 const PAGE_LOAD_TIMEOUT_MS = 1_500;
 const NOTICE_REPEAT_MS = 7 * 24 * 3_600_000;
 const CANCELLED_POLL_MS = 30 * 24 * 3_600_000;
-
-export const googleReconcileEnabled = () => isFeatureEnabledForEveryone("google-reconcile");
 
 const readerSelect = {
   id: true,
@@ -250,7 +247,6 @@ const isStale = (readAt: Date | null, now: Date, ms = STALE_AFTER_MS) => !readAt
 
 export async function reconcileForPageLoad(meetingId: string): Promise<void> {
   try {
-    if (!(await googleReconcileEnabled())) return;
     const row = await prisma.scheduledMeeting.findUnique({
       where: { id: meetingId },
       select: { googleReadAt: true, externalEventId: true },
@@ -270,8 +266,7 @@ export function reconcileAfterResponse(meetingIds: string[]): void {
   if (ids.length === 0) return;
   void (async () => {
     try {
-      if (!(await googleReconcileEnabled())) return;
-      const rows = await prisma.scheduledMeeting.findMany({
+        const rows = await prisma.scheduledMeeting.findMany({
         where: { id: { in: ids }, externalEventId: { not: null }, status: { not: "Cancelled" } },
         select: { id: true, googleReadAt: true },
       });
@@ -289,7 +284,6 @@ export function reconcileAfterResponse(meetingIds: string[]): void {
 export async function reconcileBeforeSend(meetingId: string, hasUnclaimedRecipient: boolean): Promise<boolean> {
   if (!hasUnclaimedRecipient) return false;
   try {
-    if (!(await googleReconcileEnabled())) return false;
     const row = await prisma.scheduledMeeting.findUnique({ where: { id: meetingId }, select: { googleReadAt: true, externalEventId: true } });
     if (!row?.externalEventId || !isStale(row.googleReadAt, new Date())) return false;
     const result = await reconcileMeeting(meetingId);
@@ -302,7 +296,6 @@ export async function reconcileBeforeSend(meetingId: string, hasUnclaimedRecipie
 
 export async function readBeforeWrite(meetingId: string): Promise<void> {
   try {
-    if (!(await googleReconcileEnabled())) return;
     await reconcileMeeting(meetingId);
   } catch (err) {
     console.error(`[google-reconcile] read-before-write ${meetingId} failed`, err);
@@ -387,7 +380,6 @@ const liveSelect = {
 } as const;
 
 export async function runGoogleMeetingSync({ now, settings }: JobContext): Promise<JobResult> {
-  if (!(await googleReconcileEnabled())) return { items: 0, note: "flag off" };
   const revoked = new Set<string>();
   const limit = settings.maxMeetings ?? 40;
 

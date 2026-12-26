@@ -2,8 +2,6 @@ import type { KnownBlock } from "@slack/web-api";
 import { isPrivateCoreChannel } from "~/core/lib/core-channel.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getUserRoles } from "~/lib/roles";
 import { slackSendAllowed } from "~/slack/lib/send-gate";
 import { conversationInfo, unfurlLinks } from "~/slack/lib/slack-client";
 import { buildCardBlocks } from "./card-blocks";
@@ -33,7 +31,7 @@ export async function handleLinkShared(event: LinkSharedEvent, sharedWithOtherOr
   if (links.length === 0) return;
 
   const poster = await prisma.user.findUnique({ where: { slackUserId: event.user }, select: { id: true } });
-  if (!poster || !(await isFeatureEnabled("slack-link-previews", poster.id, await getUserRoles(poster.id)))) return;
+  if (!poster) return;
   if (sharedWithOtherOrgs === undefined && (await conversationInfo(event.channel))?.isShared !== false) return;
 
   const inCoreChannel =

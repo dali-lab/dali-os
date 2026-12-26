@@ -1,11 +1,9 @@
 import { prisma } from "~/lib/db.server";
 import { acknowledgeAttention, TaskAttentionError } from "~/projects/lib/task-attention.server";
 import { McpForbiddenError, McpInvalidError, McpNotFoundError } from "../errors";
-import { requireAttentionSettings } from "./_attention";
 import { canEditProject } from "./access";
 
 export async function runAcknowledgeAttention(callerId: string, input: { taskId: string }) {
-  await requireAttentionSettings(callerId);
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },
     select: { projectId: true, assignees: { select: { userId: true } } },

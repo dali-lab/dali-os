@@ -1,7 +1,6 @@
 ---
 title: Stuck work and the sprint check-in
 summary: See which tasks and epics have gone quiet, fix them from the board, ask a teammate if they are still on a task, and what happens to untouched work when a term ends.
-flag: progress-attention
 keywords: [stale, stuck, quiet, attention, check-in, nudge, still on it, carried, overdue epic, needs attention, backlog clean-up]
 questions: ["Why is a task outlined in amber?", "How do I ask a teammate if they are still on a task?", "What happens to old Backlog tasks at the end of a term?"]
 ---

@@ -100,7 +100,7 @@ describe("ProgressTab", () => {
   it("opens on the board with the current sprint in the picker", async () => {
     await render("Standard");
     expect(container.querySelector("[data-view=board]")).not.toBeNull();
-    expect(radios()).toEqual(["Board", "List", "Timeline"]);
+    expect(radios()).toEqual(["Tasks", "Plan", "Board", "List"]);
     expect(container.textContent).toContain("Sprint 6");
     expect(container.textContent).toContain("Current");
   });
@@ -139,12 +139,12 @@ describe("ProgressTab", () => {
     expect(document.body.textContent).toContain("All sprints");
   });
 
-  it("hides sprint, filter and display controls on the timeline", async () => {
+  it("swaps the sprint picker for the term on the timeline, keeping Filter and Display", async () => {
     await render("Standard", "/?view=timeline");
     expect(container.querySelector("[data-view=timeline]")).not.toBeNull();
     expect(container.querySelector("[aria-label=Sprint]")).toBeNull();
-    expect(container.textContent).not.toContain("Display");
-    expect(container.textContent).not.toContain("Filter");
+    expect(container.textContent).toContain("Display");
+    expect(container.textContent).toContain("Filter");
   });
 
   it("shows a count badge for active filters", async () => {

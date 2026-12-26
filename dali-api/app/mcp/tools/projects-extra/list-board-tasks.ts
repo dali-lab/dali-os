@@ -6,7 +6,8 @@ import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { McpForbiddenError, McpInvalidError } from "../../errors";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../../pagination";
 import { currentGridSprint, isoDay, loadBoardGrid } from "../_board-sprints";
-import { ATTENTION_FILTER_PROPERTY, attentionSettingsFor, attentionWhere, requireAttentionSettings, taskReasons } from "../_attention";
+import { ATTENTION_FILTER_PROPERTY, attentionWhere, taskReasons } from "../_attention";
+import { attentionSettings } from "~/projects/lib/attention-settings.server";
 import { BLOCKED_BY_SELECT, DEPENDENCIES_FILTER_PROPERTY, dependenciesWhere, isTaskBlocked } from "../_dependencies";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 100 };
@@ -66,8 +67,8 @@ export async function runListBoardTasks(callerId: string, input: Input) {
   const board = await (input.board === "core" ? getCoreBoardProject() : getEducationBoardProject());
   const window = offsetWindow(input, PAGE_LIMITS);
   const now = new Date();
-  const settings = input.attention ? await requireAttentionSettings(callerId) : await attentionSettingsFor(callerId);
-  const grid = settings ? await loadBoardGrid(board.id, now) : null;
+  const settings = await attentionSettings();
+  const grid = await loadBoardGrid(board.id, now);
   const currentStart = grid ? (currentGridSprint(grid, now)?.startsOn ?? null) : null;
   const fetched = await prisma.task.findMany({
     where: {
@@ -78,7 +79,7 @@ export async function runListBoardTasks(callerId: string, input: Input) {
       ...(input.offeringId ? { offeringId: input.offeringId } : {}),
       ...(dueBefore ? { dueAt: { lte: dueBefore } } : {}),
       ...dependenciesWhere(input.dependencies),
-      ...(input.attention && settings ? attentionWhere(settings, now, currentStart) : {}),
+      ...(input.attention ? attentionWhere(settings, now, currentStart) : {}),
     },
     orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
     skip: window.skip,
@@ -118,7 +119,7 @@ export async function runListBoardTasks(callerId: string, input: Input) {
       createdAt: t.createdAt.toISOString(),
       assigneeUserIds: t.assignees.map((a) => a.userId),
       blocked: isTaskBlocked(t),
-      ...(settings ? { attention: taskReasons(t, settings, now, currentStart) } : {}),
+      attention: taskReasons(t, settings, now, currentStart),
     })),
   };
 }

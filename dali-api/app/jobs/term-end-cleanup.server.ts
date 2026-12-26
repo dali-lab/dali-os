@@ -1,10 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import { DAY_MS } from "~/lib/lab-weeks.shared";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { autoCloseStaleBacklog } from "~/projects/lib/task-status.server";
 import { archiveEpicsAsSystem } from "~/projects/lib/epics.server";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
-import { ATTENTION_FLAG } from "~/projects/lib/attention";
 import type { JobFailures } from "~/lib/job-failures.server";
 
 export const CLEANUP_WINDOW_DAYS = 30;
@@ -83,7 +81,6 @@ async function archiveDoneEpics(term: { endDate: Date }, now: Date, deadline: nu
 }
 
 export async function runTermEndCleanup(now: Date, deadline: number, failures: JobFailures): Promise<TermEndCleanup> {
-  if (!(await isFeatureEnabledForEveryone(ATTENTION_FLAG))) return NOTHING;
   const term = await prisma.term.findFirst({
     where: { endDate: { lt: now } },
     orderBy: { endDate: "desc" },

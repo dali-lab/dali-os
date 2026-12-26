@@ -14,7 +14,7 @@ Where it lives:
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `dali-api/app/app.css`                          | The tokens (`--color-os-*`, `--radius-os-*`, `--font-os`), the light-mode palette, the accent, and the `.os-*` component rules                                  |
 | `dali-api/app/components/os-chrome.ts`          | `useOsChrome()`, the page dress as class strings, and `modalCardClass(size)`                                                                                    |
-| `dali-api/app/components/os-page.tsx`           | Hub-page parts: `PageTabRow`, `PageRowControls`, `DetailRow`, `DetailEditRow`, `OS_DETAIL_CARD`, `HeroClusterLabel`                                             |
+| `dali-api/app/components/os-page.tsx`           | Hub-page parts: `PageTabRow`, `PageRowControls`, `DetailRow`, `DetailEditRow`, `OS_DETAIL_CARD`                                                                 |
 | `dali-api/app/components/ui/floating/styles.ts` | Popover, menu, select and filter-pill dress (`OS_SURFACE_CLASS`, `OS_PANEL_CLASS`, `OS_FILTER_PILL_CLASS`)                                                      |
 | `dali-api/app/components/LayoutOS.tsx`          | The member shell: rail, page bar, mobile top bar and drawer, and the per-page accent                                                                            |
 | `dali-api/app/components/shell/`                | `Rail`, `PageBar` (+ `page-bar-slot.tsx`, `OverflowMenu`, `PageBarTitleCrumb`), `AreaTile`, `RailEdgeHandle`, `RoutedPage`, `rail-model.ts`                     |
@@ -359,7 +359,7 @@ own bell.
 
 - Open with the content. Hub pages (project detail, member profile) put
   `chrome.pageTitle` on the ground under the bar, then `PageTabRow`,
-  `HeroClusterLabel` for labelled clusters, and `OS_DETAIL_CARD` with
+  and `OS_DETAIL_CARD` with
   `DetailRow` / `DetailEditRow` for facts.
 - Use **a few deliberate cards**, not one per section and not none. Things
   that are objects (a facts summary, a sidebar list, a table) get a
@@ -652,7 +652,7 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
   own row under the island. There are no fixed breakpoints. The island never
   folds and the gear never moves: the island leaves room for it, so on a phone
   the gear stays on the island's line and a long strip scrolls instead.
-- **Band header** (projects, behind `project-band-header`): an `os-band` band
+- **Band header** (projects): an `os-band` band
   (navy) with the emoji, title, partner and terms, outlined role chips and team
   avatars on the left, and the cover on the right at 342px by 128px with 12px
   corners, hidden below `md`. A pattern cover paints the band in its card color

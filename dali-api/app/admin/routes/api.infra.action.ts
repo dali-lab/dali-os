@@ -2,7 +2,6 @@ import type { Route } from "./+types/api.infra.action";
 import { z } from "zod";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore, isAdmin, getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { parseJson } from "~/lib/validate";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
@@ -135,9 +134,6 @@ export async function action({ request }: Route.ActionArgs) {
   if (!auth.ok) return auth.response;
   if (!(await isCore(auth.user.sub))) return forbidden(request);
   const roles = await getUserRoles(auth.user.sub, request);
-  if (!(await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))) {
-    return forbidden(request);
-  }
 
   const parsed = await parseJson(request, Body);
   if (parsed instanceof Response) return parsed;

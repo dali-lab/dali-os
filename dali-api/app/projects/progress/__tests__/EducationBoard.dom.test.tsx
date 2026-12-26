@@ -222,10 +222,10 @@ describe("Education timeline", () => {
     expect(q('[data-row="o3"]')).not.toBeNull();
   });
 
-  it("offers Term and Year zoom", async () => {
+  it("steps terms instead of offering a zoom switch", async () => {
     await mount("/?view=timeline");
-    const labels = [...document.querySelectorAll('[aria-label="Timeline zoom"] [role=radio]')].map((r) => r.textContent);
-    expect(labels).toEqual(["Term", "Year"]);
+    expect(q('[aria-label="Timeline zoom"]')).toBeNull();
+    expect(q("[data-timeline-controls]")!.textContent).toContain("26F");
   });
 
   it("filters the board to an offering when its row is clicked", async () => {

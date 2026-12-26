@@ -248,7 +248,7 @@ function addMeetTarget(e: ExternalEventDTO): EventBlock["addMeet"] {
   if (e.pending || !e.eventId || !e.linkId || !e.calendarId) return undefined;
   if (e.links?.some((l) => l.kind === "video")) return undefined;
   const allowed = isTrackedMeeting(e.meeting)
-    ? e.writable && e.meeting?.trackedEdit?.passThrough
+    ? e.writable && e.meeting?.trackedEdit
     : e.meeting
       ? e.meeting.canInvite
       : e.writable;
@@ -285,7 +285,7 @@ export function buildExternalLayer(
   for (const e of visibleExternalEvents(data.externalEvents, hiddenCalendarIds)) {
     if (e.allDay) continue; // all-day events render in the band, not the grid
     const editable = e.writable && Boolean(e.eventId);
-    const locked = isTrackedMeeting(e.meeting) && !e.meeting?.trackedEdit?.passThrough;
+    const locked = isTrackedMeeting(e.meeting) && !e.meeting?.trackedEdit;
     placeBlock(
       days,
       data.timezone,
