@@ -1,6 +1,7 @@
 import { prisma, Prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { CREDENTIAL_EVENT_TYPES } from "~/lib/outbound-keys.server";
+import { encryptStoredSenderTokens } from "~/lib/gmail-integration.server";
 import { purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
 
 const OUTBOUND_PAYLOAD_STRIP_HOURS = 24;
@@ -64,6 +65,8 @@ export async function runRetentionJanitor({
   const jobRunCutoff = new Date(now.getTime() - settings.jobRunDays * 86_400_000);
   const jobRuns = await prisma.jobRun.deleteMany({ where: { startedAt: { lt: jobRunCutoff } } });
 
+  const senderTokens = await encryptStoredSenderTokens();
+
   const recordingsCapped = meetingRecordings.capped;
   return {
     items:
@@ -72,12 +75,14 @@ export async function runRetentionJanitor({
       meetingLogs.count +
       meetingRecordings.count +
       outboundDeleted.count +
-      jobRuns.count,
+      jobRuns.count +
+      senderTokens,
     note:
       `notifications=${notifications.count} taskReminders=${taskReminders.count} ` +
       `meetingLogs=${meetingLogs.count} meetingRecordings=${meetingRecordings.count} ` +
       `outboundStripped=${outboundStripped.count} subjectsStripped=${subjectsStripped.count} outboundDeleted=${outboundDeleted.count} ` +
       `jobRuns=${jobRuns.count}` +
+      (senderTokens ? ` senderTokensEncrypted=${senderTokens}` : "") +
       (recordingsCapped ? "; recording purge hit its per-run limit, the rest goes next run" : ""),
   };
 }

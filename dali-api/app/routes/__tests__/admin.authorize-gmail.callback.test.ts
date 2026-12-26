@@ -4,7 +4,7 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/app-env", () => ({ getApiBaseUrl: () => "http://api" }));
-const env: Record<string, string> = { GMAIL_CLIENT_ID: "id", GMAIL_CLIENT_SECRET: "secret" };
+const env: Record<string, string> = { GMAIL_CLIENT_ID: "id", GMAIL_CLIENT_SECRET: "secret", CALENDAR_TOKEN_KEY: Buffer.alloc(32, 1).toString("base64") };
 vi.mock("~/lib/env.server", () => ({ getEnv: () => env }));
 vi.mock("~/lib/google-oauth", () => ({
   exchangeGoogleCode: vi.fn(),
@@ -22,6 +22,7 @@ import { isAdmin } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { exchangeGoogleCode } from "~/lib/google-oauth";
 import { prisma } from "~/lib/db.server";
+import { decrypt } from "~/calendar/lib/calendar-crypto.server";
 import { loader } from "../admin.authorize-gmail.callback";
 
 const idToken = (email: string, email_verified = true) =>
@@ -48,6 +49,15 @@ beforeEach(() => {
 });
 
 describe("Gmail sender connect callback", () => {
+  it("stores the refresh token encrypted", async () => {
+    await call();
+    const { create, update } = vi.mocked(prisma.gmailIntegration.upsert).mock.calls[0][0];
+    for (const stored of [create.oauthTokens, update.oauthTokens as string]) {
+      expect(stored).not.toContain("secret-refresh-token");
+      expect(decrypt(stored)).toBe("secret-refresh-token");
+    }
+  });
+
   it("audits the connection with the purpose and mailbox, never the token", async () => {
     const res = await call();
     expect(res.status).toBe(302);

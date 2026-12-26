@@ -350,7 +350,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "retention-janitor",
     description:
-      "Deletes read notifications and stale reminder-ledger rows older than the retention window, finalized meeting transcripts older than their own window, and old job run history.",
+      "Deletes read notifications and stale reminder-ledger rows older than the retention window, finalized meeting transcripts older than their own window, and old job run history. Also encrypts any email sender sign-in still stored unencrypted.",
     intervalMinutes: 1440,
     settings: [
       {

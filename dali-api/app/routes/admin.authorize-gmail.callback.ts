@@ -14,6 +14,7 @@ import { getApiBaseUrl } from '~/lib/app-env'
 import { exchangeGoogleCode, GoogleOAuthError } from '~/lib/google-oauth'
 import { EMAIL_PURPOSES, isAllowedSenderAccount, isEmailPurpose, type EmailPurposeKey } from '~/lib/email-identities'
 import { getEnv } from "~/lib/env.server";
+import { encrypt } from "~/calendar/lib/calendar-crypto.server";
 
 const GMAIL_STATE_COOKIE = '__dali_gmail_oauth_state'
 
@@ -150,11 +151,12 @@ export async function loader({ request }: { request: Request }) {
   // the consent screen, so this is the truth about read access, not SCOPES.
   const scopes = (tokens.scope ?? '').split(' ').filter(Boolean)
 
+  const oauthTokens = encrypt(refreshToken)
   const integration = await prisma.gmailIntegration.upsert({
     where: { userId_purpose: { userId: user.id, purpose } },
     update: {
       sendAsEmail,
-      oauthTokens: refreshToken,
+      oauthTokens,
       tokenExpiresAt,
       scopes,
       enabled: true,
@@ -164,7 +166,7 @@ export async function loader({ request }: { request: Request }) {
       userId: user.id,
       purpose,
       sendAsEmail,
-      oauthTokens: refreshToken,
+      oauthTokens,
       tokenExpiresAt,
       scopes,
       enabled: true,
