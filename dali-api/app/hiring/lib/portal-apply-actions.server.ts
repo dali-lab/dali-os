@@ -436,6 +436,12 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   if (asked !== null && submittingDomainIds.length === 0) {
     return { error: "Finish at least one domain to submit." };
   }
+  // Saving overwrites every open domain, so one reviewers can already read has to stay complete too.
+  const checkedDomainIds = selectedDomainIds.filter(
+    id =>
+      submittingDomainIds.includes(id) ||
+      (!closedDomainIds.has(id) && allDas.some(da => da.domainId === id && da.submittedAt)),
+  );
 
   const continued = await loadContinued(applicationId);
   const generalQuestions = generalFrozen
@@ -464,7 +470,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   };
   for (const da of domainAnswers) {
     const dbDa = allDas.find(d => d.id === da.domainApplicationId);
-    if (!dbDa || !submittingDomainIds.includes(dbDa.domainId)) continue;
+    if (!dbDa || !checkedDomainIds.includes(dbDa.domainId)) continue;
     Object.assign(wordCountErrors, validateWordLimits(visibleByDa.get(dbDa.id) ?? [], postedAnswers(da)));
   }
   if (Object.keys(wordCountErrors).length > 0) {
@@ -485,7 +491,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
       }
     }
   }
-  for (const domainId of submittingDomainIds) {
+  for (const domainId of checkedDomainIds) {
     const dbDa = allDas.find(d => d.domainId === domainId);
     if (!dbDa) {
       missingRequired.push(`selected domain has no application record`);
@@ -509,7 +515,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   const answerSets: { questions: Question[]; answers: Record<string, string>; stored: Record<string, unknown> }[] = [
     { questions: visibleGeneral, answers, stored: storedOf(application.answers) },
   ];
-  for (const domainId of submittingDomainIds) {
+  for (const domainId of checkedDomainIds) {
     const dbDa = allDas.find(d => d.domainId === domainId);
     if (!dbDa) continue;
     answerSets.push({

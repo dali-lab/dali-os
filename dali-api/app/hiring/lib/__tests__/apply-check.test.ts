@@ -103,6 +103,15 @@ describe("submitPlan", () => {
     expect(plan).toMatchObject({ sendIds: ["eng"], label: "Submit changes" });
   });
 
+  it("sends nothing while a submitted domain is missing an answer", () => {
+    const plan = submitPlan(checkApplication(base()), [open[0], { ...open[1], submitted: true }]);
+    expect(plan).toMatchObject({
+      sendIds: [],
+      blocked: "Finish the submitted answers for Design first",
+      summary: "1 answer is missing.",
+    });
+  });
+
   it("is blocked with no open domain", () => {
     expect(submitPlan(checkApplication({ ...base(), openDomainIds: [] }), []).blocked).toBe("Pick a domain that is still open");
   });

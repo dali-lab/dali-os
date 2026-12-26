@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { parseFileAnswer } from "~/forms/lib/form-answers";
-import { linkAnswer, neutralFileName, proseLinks } from "./blind-answers";
+import { isIdentifyingQuestion, linkAnswer, neutralFileName, proseLinks } from "./blind-answers";
 import { applicationState } from "./application-pipeline-filter";
 import { seesAllCycleDomains } from "./cycle-access.server";
 import type { Question } from "~/types";
@@ -65,7 +65,7 @@ export async function openBlindAnswer(args: {
   }
 
   const question = ((questions ?? []) as unknown as Question[]).find((q) => q.key === questionKey);
-  if (!question) return null;
+  if (!question || isIdentifyingQuestion(question)) return null;
   const raw = (answers as Record<string, unknown> | null)?.[questionKey];
   if (question.type === "file") {
     const key = parseFileAnswer(raw)[index];

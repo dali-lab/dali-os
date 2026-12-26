@@ -198,6 +198,46 @@ describe("submit", () => {
       expect(submitApplication).not.toHaveBeenCalled();
     });
 
+    describe("with the other domain already submitted", () => {
+      const send = (folio: string) =>
+        runPortalApplyAction(
+          submitPost({
+            ...both,
+            submitDomainIds: JSON.stringify(["dom-1"]),
+            domainAnswers: JSON.stringify([{ domainApplicationId: "da-2", answers: { folio } }]),
+          }),
+        ) as Promise<any>;
+      const submittedWith = (question: object) =>
+        db.domainApplication.findMany.mockResolvedValue([
+          da(),
+          da({
+            id: "da-2",
+            domainId: "dom-2",
+            submittedAt: new Date("2026-10-01T12:00:00Z"),
+            answers: { folio: "https://ada.example" },
+            challengeFormVersion: { questions: [question] },
+          }),
+        ]);
+
+      it("refuses to blank its required answer, and saves nothing", async () => {
+        submittedWith(required("folio").questions[0]);
+        expect((await send("")).error).toContain("1 unanswered");
+        expect(db.application.update).not.toHaveBeenCalled();
+        expect(submitApplication).not.toHaveBeenCalled();
+      });
+
+      it("refuses an answer over its word limit", async () => {
+        submittedWith({ key: "folio", type: "textarea", required: true, data: { label: "folio", maxWords: 1 } });
+        expect(Object.keys((await send("two words")).wordCountErrors)).toEqual(["folio"]);
+        expect(submitApplication).not.toHaveBeenCalled();
+      });
+
+      it("goes through while it is still complete", async () => {
+        submittedWith(required("folio").questions[0]);
+        expect((await send("Still here")).status).toBe(302);
+      });
+    });
+
     it("refuses to submit nothing", async () => {
       expect(await runPortalApplyAction(submitPost({ ...both, submitDomainIds: "[]" }))).toEqual({
         error: "Finish at least one domain to submit.",

@@ -117,7 +117,8 @@ export function submitPlan(
 ): SubmitPlan {
   const finished = openDomains.filter((d) => (check.byDomain[d.id] ?? []).length === 0);
   const unfinished = openDomains.filter((d) => !finished.includes(d));
-  const ready = check.shared.length === 0 ? finished : [];
+  const nowIncomplete = unfinished.filter((d) => d.submitted);
+  const ready = check.shared.length === 0 && nowIncomplete.length === 0 ? finished : [];
   const issues = [...check.shared, ...Object.values(check.byDomain).flat()];
   const anySubmitted = openDomains.some((d) => d.submitted);
   const fresh = ready.filter((d) => !d.submitted);
@@ -129,9 +130,11 @@ export function submitPlan(
   const blocked =
     openDomains.length === 0
       ? "Pick a domain that is still open"
-      : ready.length === 0
-        ? "Finish the answers listed here first"
-        : null;
+      : nowIncomplete.length > 0
+        ? `Finish the submitted answers for ${names(nowIncomplete)} first`
+        : ready.length === 0
+          ? "Finish the answers listed here first"
+          : null;
   const summary =
     openDomains.length === 0
       ? "Every domain you picked has closed. Add an open one to submit."
