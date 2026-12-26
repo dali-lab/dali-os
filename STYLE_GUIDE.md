@@ -346,6 +346,16 @@ so the page still belongs here.
 - **Props**: `eyebrow` (the date), `title`, and `actions`, which sit at the right and move below
   the title when the page is narrow.
 
+### Color card: `CoverCard variant="color"`
+
+- **For**: a thing with a color of its own that people tell apart by it, like a Resources hub, or
+  one with no picture, like a course with no cover. The name is larger, three lines of facts fit,
+  the cover sits at the side, and an arrow or the card's action ends it.
+- **Not for**: projects, people, or cards that would all be the same color. Those use a plain
+  `CoverCard`.
+- **Props**: `color` is an id from `CARD_COLORS`: the owner's pick, or one color for each kind. The
+  rest are the same as a plain `CoverCard`.
+
 ## 12. Values
 
 <!-- generated: npm run docs:style -->

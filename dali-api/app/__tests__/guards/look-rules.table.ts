@@ -523,6 +523,18 @@ export const RULES = {
     breaks: ['<li className={cn("border-l-2", late && "border-os-amber")} />', '<button className="border-l-4 border-l-os-accent-ink" />'],
     allows: ['<blockquote className="border-l-2 border-border" />', '<div className="border-l-2 border-border pl-3" />'],
   },
+  "color card by hand": {
+    use: 'CoverCard variant="color", with a color from CARD_COLORS.',
+    find: each((e) => /rounded-os-card|rounded-xl/.test(e.cls) && (/cardColorHex\(|--art-/.test(e.attr("style") ?? "") || /bg-\[(?:color:)?var\(--art-/.test(e.cls))),
+    breaks: ['<Link className="rounded-os-card p-4" style={{ backgroundColor: cardColorHex(hub.color) }} />', '<div className={cn("rounded-xl", "bg-[var(--art-plum)]")} />'],
+    allows: ['<CoverCard variant="color" color="plum" title="Design" cover={art} />', '<span className="rounded-full" style={{ background: cardColorHex(c.id) }} />'],
+  },
+  "color card restyled": {
+    use: "The card's own look. className is for layout.",
+    find: each((e) => e.name === "CoverCard" && (/(?<![\w:-])(?:bg-|text-(?!left)|border|shadow|rounded|p[xy]?-)/.test(e.cls) || /backgroundColor|background:|color:/.test(e.attr("style") ?? ""))),
+    breaks: ['<CoverCard className="bg-os-green/10" title="Ada" cover={art} />', '<CoverCard variant="color" color="plum" style={{ backgroundColor: hue }} title="Ada" cover={art} />'],
+    allows: ['<CoverCard className="h-full" title="Ada" cover={art} />'],
+  },
   "shadow on a card": {
     use: "A 1px line. Only what floats casts a shadow.",
     find: each((e) => has(e.cls, "bg-card") && /(?<![\w:-])shadow-(?:sm|md|lg|xl|2xl|\[)/.test(e.cls) && !has(e.cls, "absolute|fixed|sticky") && !/isDragging|dragging|overlay/i.test(e.attr("className") ?? "")),

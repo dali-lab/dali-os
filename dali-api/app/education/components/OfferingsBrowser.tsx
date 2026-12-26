@@ -1,5 +1,6 @@
 import { TermPicker } from "~/components/TermPicker";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
+import type { CardColor } from "~/components/cover/CoverPattern";
 import { CoverCard } from "~/components/ui/CoverCard";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
@@ -29,6 +30,7 @@ export type BrowseOffering = {
   title: string;
   type: OfferingType;
   coverSrc: string | null;
+  iconEmoji: string | null;
   termCode: string | null;
   startsAt: string | Date | null;
   endsAt: string | Date | null;
@@ -168,31 +170,31 @@ function sessionsLabel(n: number) {
   return `${n} session${n === 1 ? "" : "s"}`;
 }
 
+const TYPE_COLOR: Record<OfferingType, CardColor> = { Miniseries: "forest", Workshop: "wine", Fellowship: "plum" };
+
 function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base }) {
+  const shared = {
+    to: `${base}/${offering.id}`,
+    title: offering.title,
+    status: <Pill dot={offering.signUpsOpen ? "done" : "unset"}>{signUpStateLabel(offering)}</Pill>,
+    facts: [
+      whenLabel(offering),
+      offering.type,
+      termText(offering, base),
+      sessionsLabel(offering.sessionCount),
+      ...offering.locations.slice(0, 1),
+    ]
+      .filter(Boolean)
+      .join(", "),
+    action: <OfferingAction offering={offering} base={base} block />,
+  };
+  if (offering.coverSrc) return <CoverCard {...shared} cover={<OfferingCoverArt src={offering.coverSrc} className="h-full" />} />;
   return (
     <CoverCard
-      to={`${base}/${offering.id}`}
-      cover={
-        <OfferingCoverArt src={offering.coverSrc} className="h-full">
-          {!offering.coverSrc && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <OfferingTypeTile type={offering.type} size="lg" />
-            </div>
-          )}
-        </OfferingCoverArt>
-      }
-      title={offering.title}
-      status={<Pill dot={offering.signUpsOpen ? "done" : "unset"}>{signUpStateLabel(offering)}</Pill>}
-      facts={[
-        whenLabel(offering),
-        offering.type,
-        termText(offering, base),
-        sessionsLabel(offering.sessionCount),
-        ...offering.locations.slice(0, 1),
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      action={<OfferingAction offering={offering} base={base} block />}
+      {...shared}
+      variant="color"
+      color={TYPE_COLOR[offering.type]}
+      cover={<OfferingTypeTile type={offering.type} iconEmoji={offering.iconEmoji} size="cover" />}
     />
   );
 }

@@ -2027,6 +2027,36 @@ html.dark .guest-day--picked {
       transform: translateY(-2px);
     }
   }
+  .os-cover-card--color {
+    gap: 16px;
+    min-height: 196px;
+    padding: 16px;
+    border-color: transparent;
+    color: var(--os-on-art-ink);
+  }
+  .os-cover-card--color:hover {
+    border-color: var(--os-on-art-line);
+  }
+  .os-cover-card--color [data-slot="facts"] {
+    color: color-mix(in srgb, var(--os-on-art-ink) 82%, transparent);
+  }
+  .os-cover-card--color [data-slot="cover"] {
+    background-color: color-mix(in srgb, var(--os-on-art-ink) 12%, transparent);
+  }
+  .os-cover-card--color .dali-btn--secondary {
+    background: color-mix(in srgb, var(--os-on-art-ink) 14%, transparent);
+    color: var(--os-on-art-ink);
+  }
+  .os-cover-card--color .dali-btn--secondary:hover {
+    background: color-mix(in srgb, var(--os-on-art-ink) 24%, transparent);
+  }
+  .os-cover-card--color [data-slot="arrow"] {
+    border-color: var(--os-on-art-line);
+    transition: background-color var(--dur-press) var(--ease-os);
+  }
+  .os-cover-card--color:hover [data-slot="arrow"] {
+    background-color: color-mix(in srgb, var(--os-on-art-ink) 14%, transparent);
+  }
 }
 
 /* Menus (ui/floating/Menu.tsx): what deletes sits after a line. */
