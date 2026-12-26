@@ -43,6 +43,7 @@ import { getMyWorkData } from "~/hiring/lib/my-work.server";
 import { loadDomainLeadDashboard } from "~/hiring/lib/domain-lead-dashboard.server";
 import { loader as delibsBoard } from "~/hiring/routes/domain-lead.delibs.$id";
 import { action as autoAssign } from "~/hiring/routes/api.cycles.$cycleId.domains.$domainId.auto-assign";
+import { action as setCycleStatus } from "~/hiring/routes/api.cycles.$cycleId.status";
 import { loader as interviewsApi } from "~/hiring/routes/api.cycles.$cycleId.interviews";
 import { action as scheduleInterview } from "~/hiring/routes/api.domain-applications.$id.schedule-interview";
 
@@ -257,6 +258,45 @@ describe("who still sees an application", () => {
     await submit();
     await withdraw();
     expect(await seenBy()).toEqual(HIDDEN);
+  });
+});
+
+describe("a domain left out when the others were sent", () => {
+  const complete = async () => {
+    session.userId = ids.admin;
+    return setCycleStatus({
+      request: new Request(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ newStatus: "Completed" }),
+      }),
+      params: { cycleId: ids.cycle },
+      context: {},
+    } as never);
+  };
+
+  beforeEach(async () => {
+    await withdraw();
+    await reopen();
+    await submit([ids.eng, ids.design], [ids.design]);
+  });
+
+  it("stays off the delibs boards and counts until it is sent", async () => {
+    expect(await seenBy()).toMatchObject({ autoAssigned: 0, delibs: [], leadDelibCount: 0, myDelibs: [] });
+    await setCycle("Open");
+    await submit();
+    expect(await seenBy()).toMatchObject({ autoAssigned: 1, delibs: [ids.engDa], leadDelibCount: 1, myDelibs: [ids.engDa] });
+  });
+
+  it("doesn't hold up completing the cycle, but an undecided sent domain does", async () => {
+    await setCycle("UnderReview");
+    const held = await complete();
+    expect(held.status).toBe(409);
+    expect(await held.json()).toMatchObject({ undecidedApplications: 1 });
+    await prisma.decision.create({
+      data: { domainApplicationId: ids.designDa, type: "Rejected", stage: "Released", madeById: ids.admin },
+    });
+    expect((await complete()).status).toBe(200);
   });
 });
 

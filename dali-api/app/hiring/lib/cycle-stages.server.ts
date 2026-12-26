@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
+import { submittedDomainApplicationFilter } from "./application-pipeline-filter";
 import { delibRounds, parseTimeline } from "./cycle-timeline";
 
 // Which of a cycle's domain applications land on a delib round's board, from
@@ -10,12 +11,14 @@ import { delibRounds, parseTimeline } from "./cycle-timeline";
 export type CycleForRounds = { id: string; timeline: unknown };
 
 const UNDECIDED = {
+  ...submittedDomainApplicationFilter,
   decisions: { none: { stage: { in: ["Final", "Released"] } } },
 } satisfies Prisma.DomainApplicationWhereInput;
 
 // Someone invited to interview carries an InvitedToInterview decision, so
 // later rounds only rule out people who already have an outcome.
 const NO_OUTCOME = {
+  ...submittedDomainApplicationFilter,
   decisions: {
     none: { type: { in: ["Accepted", "Waitlisted", "Rejected"] }, stage: { in: ["Final", "Released"] } },
   },

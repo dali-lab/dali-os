@@ -10,6 +10,7 @@ import { recordCycleStatus } from "~/hiring/lib/cycle-status.server";
 import { isCycleAdmin, hasCycleAccess } from "~/lib/roles";
 import { autoCloseIfExpired, invalidateActiveCycles } from "~/hiring/lib/cycles";
 import { applicantGroup, isMemberApplicants } from "~/hiring/lib/applicant-groups.server";
+import { submittedDomainApplicationFilter } from "~/hiring/lib/application-pipeline-filter";
 import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import type { Route } from "./+types/api.cycles.$cycleId.status";
@@ -115,6 +116,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const undecided = await prisma.domainApplication.count({
       where: {
         selected: true,
+        ...submittedDomainApplicationFilter,
         application: await inReviewWhere({ applicationCycleId: params.cycleId! }),
         decisions: {
           none: { stage: "Released", type: { in: ["Accepted", "Waitlisted", "Rejected"] } },
