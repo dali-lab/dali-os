@@ -1,7 +1,3 @@
-// Public terms of service. Required for Google OAuth verification — paired
-// with /privacy. Kept short and accurate; updates ride alongside changes to
-// privacy.tsx.
-
 import type { Route } from "./+types/terms";
 import { useOsShellRoot } from "~/lib/os-shell";
 
@@ -9,7 +5,7 @@ export const meta: Route.MetaFunction = () => [
   { title: "Terms of Service · DALI OS" },
 ];
 
-const LAST_UPDATED = "May 20, 2026";
+const LAST_UPDATED = "December 26, 2026";
 
 export default function TermsOfService() {
   useOsShellRoot(true);
@@ -22,33 +18,36 @@ export default function TermsOfService() {
 
       <Section title="About DALI OS">
         <p>
-          DALI OS is an internal application operated by the{" "}
+          DALI OS is operated by the{" "}
           <a
             href="https://dali.dartmouth.edu"
             className="text-accent-coral underline"
           >
             DALI Lab
           </a>{" "}
-          at Dartmouth College for hiring, staffing, scheduling, and
-          collaboration. It is provided to Lab members, applicants, and
-          authorized partners for use in connection with Lab activities.
+          at Dartmouth College for hiring, staffing, scheduling, courses,
+          collaboration and community. It is provided to Lab members, alumni,
+          applicants, students in DALI courses and partners. Some pages, such
+          as booking links and shared documents, are open to anyone with the
+          link. These terms cover the website, the desktop and mobile apps, and
+          the Chrome extensions.
         </p>
       </Section>
 
       <Section title="Who may use it">
         <p>
-          Access is granted by DALI Lab staff. By signing in you confirm that
-          you are using a Dartmouth, DALI, or otherwise-authorized account
-          extended to you for this purpose. Accounts may not be shared, and
-          credentials may not be transferred.
+          The Lab decides who gets an account and what it can do. By signing in
+          or using a public page you agree to these terms. Use only your own
+          account, and don&apos;t share your sign-in, API keys or connected-app
+          access with anyone else.
         </p>
       </Section>
 
       <Section title="Acceptable use">
         <ul className="list-disc pl-6 space-y-1.5">
           <li>
-            Use DALI OS only for Lab-related work and only for the purposes
-            granted to your role.
+            Use DALI OS for Lab work, courses, applications, partnerships and
+            community activities, within the access your role gives you.
           </li>
           <li>
             Do not attempt to access data or features outside the scope of
@@ -75,6 +74,21 @@ export default function TermsOfService() {
         </p>
       </Section>
 
+      <Section title="Recording meetings">
+        <p>
+          Before you record a meeting, tell everyone in it. Get an applicant’s permission before recording an interview, and follow any consent law that applies. Don’t record meetings where protected information, such as patient or student records, will be discussed.
+        </p>
+      </Section>
+
+      <Section title="AI features, connected apps and API keys">
+        <p>
+          AI results can be wrong or incomplete. Check them before you rely on them or share them. Don’t use AI features with information you aren’t allowed to share with an AI provider.
+        </p>
+        <p>
+          If you connect an AI assistant, create an API key or set up a webhook, you are responsible for what it does with your access and for where it sends data. Keep keys secret and revoke any you no longer use.
+        </p>
+      </Section>
+
       <Section title="Privacy">
         <p>
           Use of DALI OS is also governed by our{" "}
@@ -82,17 +96,21 @@ export default function TermsOfService() {
             Privacy Policy
           </a>
           , which describes what data the application collects and how it is
-          handled — including the data accessed when you link a Google
+          handled, including the data accessed when you link a Google
           account.
         </p>
       </Section>
 
       <Section title="Third-party services">
         <p>
-          DALI OS integrates with third-party services (Google, Slack, AWS,
-          Neon, Fly.io, among others). Your use of those services through the
-          application is also subject to their respective terms. Linking a
-          Google account is optional; you can disconnect it at any time.
+          DALI OS relies on third-party services such as Google, Slack, GitHub,
+          Zoom, Anthropic and AWS. The{" "}
+          <a href="/privacy" className="text-accent-coral underline">
+            Privacy Policy
+          </a>{" "}
+          lists them. Your use of those services through DALI OS may also be
+          subject to their terms. Linking a Google account is optional, and you
+          can disconnect it at any time.
         </p>
       </Section>
 
@@ -129,9 +147,9 @@ export default function TermsOfService() {
         <p>
           Access may be revoked at the Lab's discretion, including when you
           are no longer affiliated with the Lab. You may stop using the
-          application at any time. Provisions intended to survive termination
-          — including those concerning ownership, no warranty, and
-          limitation of liability — will continue to apply.
+          application at any time. Provisions intended to survive termination,
+          including those concerning ownership, no warranty and limitation of
+          liability, will continue to apply.
         </p>
       </Section>
 
