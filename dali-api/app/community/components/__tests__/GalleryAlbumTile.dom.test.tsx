@@ -11,6 +11,7 @@ vi.mock("react-router", () => ({
   ),
   useFetcher: () => ({ submit: vi.fn(), state: "idle" }),
 }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }));
 vi.mock("~/components/ReactionBar", () => ({ ReactionPicker: () => null }));
 vi.mock("~/community/components/GalleryPostMenu", () => ({ GalleryPostMenu: () => null }));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
