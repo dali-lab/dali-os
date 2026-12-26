@@ -37,7 +37,7 @@ function row(over: Partial<TimelineRow> = {}): TimelineRow {
         hover: { kind: "story", kicker: "k", title: "Sign up", line: null, status: { tone: "progress", label: "x" }, meta: "", tasks: [], hint: null },
       },
     ],
-    hover: { kind: "epic", kicker: "EPIC", title: "Onboarding", status: { tone: "progress", label: "x" }, summary: "", stories: [], unstoried: null, hint: null },
+    hover: { kind: "epic", kicker: "EPIC", title: "Onboarding", status: { tone: "progress", label: "x" }, summary: "", stories: [], unstoried: null },
     ...over,
   };
 }
@@ -147,6 +147,47 @@ describe("PlanTimeline", () => {
     expect(scroller.scrollLeft).toBeGreaterThan(0);
     expect(scroller.className).toContain("snap-x snap-mandatory");
     expect(scroller.querySelector("[data-column]")!.className).toContain("snap-start");
+  });
+
+  it("zooms the weeks in and out and keeps the same weeks in the middle", () => {
+    const onWeekPxChange = vi.fn();
+    const { props, container } = setup({ onWeekPxChange });
+    const weeks = props.columns.length;
+    const scroller = container.querySelector<HTMLElement>("[data-timeline-scroll]")!;
+    const grid = scroller.firstElementChild as HTMLElement;
+    fireEvent.click(screen.getByLabelText("Zoom out"));
+    expect(onWeekPxChange).toHaveBeenLastCalledWith(120);
+    Object.defineProperty(scroller, "clientWidth", { value: 860 });
+    scroller.scrollLeft = 400;
+    fireEvent.click(screen.getByLabelText("Zoom in"));
+    expect(onWeekPxChange).toHaveBeenLastCalledWith(240);
+    act(() => root!.render(<PlanTimeline {...props} weekPx={240} />));
+    expect(grid.style.minWidth).toBe(`${weeks * 240}px`);
+    expect(scroller.scrollLeft).toBeCloseTo((400 + 430) * (240 / WEEK_COLUMN_PX) - 430);
+  });
+
+  it("turns off Zoom out once every week fits and Zoom in at the widest", () => {
+    const zoom = (label: string) => screen.getByLabelText(label) as HTMLButtonElement;
+    setup({ onWeekPxChange: vi.fn(), weekPx: MIN_COLUMN_PX });
+    expect([zoom("Zoom out").disabled, zoom("Zoom in").disabled]).toEqual([true, false]);
+    cleanup();
+    setup({ onWeekPxChange: vi.fn(), weekPx: 400 });
+    expect([zoom("Zoom out").disabled, zoom("Zoom in").disabled]).toEqual([false, true]);
+  });
+
+  it("offers zoom only on a week grid that can save it", () => {
+    setup();
+    expect(screen.queryByLabelText("Zoom in")).toBeNull();
+    cleanup();
+    setup({ onWeekPxChange: vi.fn(), columns: columnsForAllTerms([TERM], d("2026-04-22")) });
+    expect(screen.queryByLabelText("Zoom in")).toBeNull();
+  });
+
+  it("runs the grid down the page only when asked to", () => {
+    const { container } = setup({ fill: true });
+    expect(container.querySelector("[data-timeline]")!.className).toContain("md:min-h-");
+    cleanup();
+    expect(setup().container.querySelector("[data-timeline]")!.className).not.toContain("md:min-h-");
   });
 
   it("fits every term to the width with no sideways scroll", () => {

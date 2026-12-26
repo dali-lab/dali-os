@@ -7,6 +7,7 @@ import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
 import type { KanbanBoardProps } from "~/components/board/KanbanBoard";
 import { ProgressProvider } from "../../context";
+import { NewTaskProvider } from "../../new-task";
 import { useBoardFilters, useDisplayPrefs, useSidePanel, useSprintSelection } from "../../hooks";
 import { displayStorageKey, type DisplayPrefs } from "../../state";
 import type { BoardKind, ProgressBoardData, ProgressTask } from "../../types";
@@ -217,7 +218,9 @@ async function mount(
                 timeline: null,
               }}
             >
-              <Harness openTask={opts.openTask ?? (() => {})} />
+              <NewTaskProvider>
+                <Harness openTask={opts.openTask ?? (() => {})} />
+              </NewTaskProvider>
             </ProgressProvider>
             </DialogProvider>
           </ToastProvider>

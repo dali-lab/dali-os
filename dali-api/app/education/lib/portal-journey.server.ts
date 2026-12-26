@@ -5,6 +5,7 @@ import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getModule } from "~/journeys/lib/journey";
 import { loadLearnerJourney, type JourneyViewer } from "~/journeys/lib/journeys.server";
+import { loadMyLabSite } from "~/journeys/lib/lab-site.server";
 import { loadMySubmission } from "~/journeys/lib/studio.server";
 import { progressAction } from "~/journeys/lib/progress-action.server";
 import { portalJourneyPath } from "~/journeys/lib/paths";
@@ -43,7 +44,8 @@ export async function loadPortalJourneyModule(request: Request, offeringId: stri
   const mod = getModule(data.journey, moduleId);
   if (!mod) throw redirect(portalJourneyPath(offeringId));
   const submission = mod.studio ? await loadMySubmission(viewer, data.journey.id, mod.id) : null;
-  return { ...data, module: mod, submission };
+  const labSite = mod.lab ? await loadMyLabSite(viewer, data.journey.id, mod.id) : null;
+  return { ...data, module: mod, submission, labSite };
 }
 
 export async function portalProgressAction(request: Request, offeringId: string) {

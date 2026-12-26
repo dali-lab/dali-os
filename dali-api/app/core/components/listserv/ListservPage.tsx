@@ -69,13 +69,13 @@ type StatusParam = keyof typeof STATUS_BY_PARAM;
 const STATUS_PARAMS = Object.keys(STATUS_BY_PARAM) as StatusParam[];
 
 const LEAD_GROUPS: [ListservStatus, string][] = [
-  ["Submitted", "Needs review"],
+  ["Submitted", "To review"],
   ["ChangesRequested", "Waiting on the submitter"],
   ["Approved", "Ready to send"],
   ["Sent", "Sent"],
 ];
 const MEMBER_GROUPS: [ListservStatus, string][] = [
-  ["ChangesRequested", "Changes requested"],
+  ["ChangesRequested", "Needs changes"],
   ["Submitted", "In review"],
   ["Approved", "Approved, going out soon"],
   ["Sent", "Sent"],

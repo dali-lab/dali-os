@@ -128,6 +128,13 @@ describe("Tasks and Plan switches", () => {
 });
 
 describe("toolbar order", () => {
+  it("groups the layouts with Filter and Display, apart from Tasks | Plan", async () => {
+    await mount();
+    const group = button("Display")!.closest(".ml-auto")!;
+    expect(group.contains(byLabel("Layout"))).toBe(true);
+    expect(group.contains(byLabel("Progress area"))).toBe(false);
+  });
+
   it.each(["/", "/?view=list", "/?view=timeline", "/?view=outline"])("is the same on %s", async (url) => {
     await mount(url);
     const toolbar = q("[role=toolbar]")!;

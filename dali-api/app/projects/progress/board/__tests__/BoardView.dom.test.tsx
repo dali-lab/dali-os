@@ -5,7 +5,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
 import type { KanbanBoardProps } from "~/components/board/KanbanBoard";
+import { DialogProvider } from "~/components/ui/dialog";
 import { ProgressProvider } from "../../context";
+import { NewTaskProvider } from "../../new-task";
+import { NewTaskDialog } from "../../new-task/NewTaskDialog";
 import { useBoardFilters, useDisplayPrefs, useSidePanel, useSprintSelection } from "../../hooks";
 import { displayStorageKey, type DisplayPrefs } from "../../state";
 import type { BoardKind, ProgressBoardData, ProgressTask } from "../../types";
@@ -233,7 +236,12 @@ async function mount(
                 timeline: null,
               }}
             >
-              <Harness openTask={opts.openTask ?? (() => {})} />
+              <DialogProvider>
+                <NewTaskProvider>
+                  <Harness openTask={opts.openTask ?? (() => {})} />
+                  <NewTaskDialog />
+                </NewTaskProvider>
+              </DialogProvider>
             </ProgressProvider>
           </ToastProvider>
         ),
@@ -614,63 +622,75 @@ describe("BoardView drops", () => {
   });
 });
 
-describe("BoardView inline add", () => {
+describe("BoardView Add task", () => {
+  const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
+  const titleInput = () => dialog()!.querySelector<HTMLInputElement>('[aria-label="Task title"]')!;
+  const created = () => calls("/api/projects/p1/tasks", "POST").map(bodyOf);
+
   async function add(columnId: string, title: string) {
     await click(button("Add task", column(columnId)));
-    const input = column(columnId).querySelector("input") as HTMLInputElement;
-    await type(input, title);
-    await enter(input);
+    await type(titleInput(), title);
+    await enter(titleInput());
   }
 
-  it("inherits status, sprint and creator in status grouping", async () => {
-    responses["POST /api/projects/p1/tasks"] = { id: "n1", dueAt: iso(sprint(1) + 6 * DAY), dueAtDefault: true };
+  it("opens the New task dialog instead of a form inside the column", async () => {
     await mount();
+    expect(dialog()).toBeNull();
     await click(button("Add task", column("InProgress")));
-    const chips = column("InProgress").querySelector('[data-testid="inline-add"]')!.textContent!;
-    expect(chips).toContain("Sprint 6");
-    expect(chips).toContain("In progress");
-    expect(chips).toContain("You");
-    expect(chips).toContain("Enter adds the task");
-    const input = column("InProgress").querySelector("input") as HTMLInputElement;
-    await type(input, "Wire it");
-    await enter(input);
-    expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toEqual({
-      title: "Wire it",
-      status: "InProgress",
-      assigneeIds: ["u1"],
-      sprintStartsOn: iso(sprint(1)),
-    });
-    expect(calls("/api/tasks/n1", "PATCH")).toHaveLength(0);
-    expect(cardsIn("InProgress").join(" ")).toContain("Wire it");
-    expect(input.value).toBe("");
+    expect(dialog()!.textContent).toContain("New task");
+    expect(column("InProgress").querySelector("input")).toBeNull();
   });
 
-  it("inherits the story in story grouping", async () => {
+  it("fills in status, sprint and creator in status grouping, then closes", async () => {
+    responses["POST /api/projects/p1/tasks"] = { id: "n1" };
+    await mount();
+    await add("InProgress", "Wire it");
+    expect(created()).toEqual([
+      { title: "Wire it", status: "InProgress", assigneeIds: ["u1"], sprintStartsOn: iso(sprint(1)) },
+    ]);
+    expect(dialog()).toBeNull();
+  });
+
+  it("fills in the story in story grouping", async () => {
     responses["POST /api/projects/p1/tasks"] = { id: "n2" };
     await mount({ url: "/?group=story" });
     await add("story:s2", "Bill it");
-    expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toMatchObject({ title: "Bill it", status: "Todo", storyId: "s2" });
+    expect(created()[0]).toMatchObject({ title: "Bill it", status: "Todo", storyId: "s2" });
+  });
+
+  it("leaves the story empty from the No story column even with a story's task open", async () => {
+    responses["POST /api/projects/p1/tasks"] = { id: "n5" };
+    await mount({ url: "/?group=story&side=task:a", tasks: [...baseTasks(), task({ id: "n" })] });
+    await add("story:none", "Loose");
+    expect(created()[0]).not.toHaveProperty("storyId");
+  });
+
+  it("fills in the offering in offering grouping", async () => {
+    responses["POST /api/projects/p1/tasks"] = { id: "n6" };
+    await mount({ kind: "EducationBoard", stored: { group: "offering", showEmptyGroups: true } });
+    await add("offering:o1", "Print handouts");
+    expect(created()[0]).toMatchObject({ title: "Print handouts", offeringId: "o1" });
   });
 
   it("assigns the column's owner in owner grouping", async () => {
     responses["POST /api/projects/p1/tasks"] = { id: "n3" };
     await mount({ stored: { group: "owner" } });
     await add("owner:u2", "Hers");
-    expect(bodyOf(calls("/api/projects/p1/tasks", "POST")[0]!)).toMatchObject({ assigneeIds: ["u2"] });
-    expect(calls("/api/tasks/n3", "PATCH")).toHaveLength(0);
+    expect(created()[0]).toMatchObject({ assigneeIds: ["u2"] });
   });
 
   it("leaves a task unassigned from the Unassigned column", async () => {
     responses["POST /api/projects/p1/tasks"] = { id: "n4" };
     await mount({ stored: { group: "owner" } });
     await add("owner:none", "Nobody's");
-    expect(calls("/api/tasks/n4", "PATCH")).toHaveLength(0);
+    expect(created()).toHaveLength(1);
+    expect(created()[0]).not.toHaveProperty("assigneeIds");
   });
 
-  it("does not add an empty title and hides the add row when read-only", async () => {
+  it("does not create an empty title and hides Add task when read-only", async () => {
     await mount();
     await add("Todo", "   ");
-    expect(calls("/api/projects/p1/tasks")).toHaveLength(0);
+    expect(created()).toHaveLength(0);
     act(() => root.unmount());
     container.remove();
     await mount({ canEdit: false });

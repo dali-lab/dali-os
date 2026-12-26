@@ -11,6 +11,7 @@ import { ModuleOutline, type ModuleView } from "~/journeys/components/ModuleOutl
 import { StatusChip } from "~/journeys/components/StatusChip";
 import { PreviewBanner } from "~/journeys/components/PreviewBanner";
 import { LabIDE } from "~/journeys/components/lab/LabIDE";
+import { LearnerCodeLab } from "~/journeys/components/lab/LearnerCodeLab";
 import { LearnerStudioLab } from "~/journeys/components/studio/LearnerStudioLab";
 import { QuizView } from "~/journeys/components/quiz/QuizView";
 import { ModuleSlides } from "~/journeys/components/ModuleSlides";
@@ -26,7 +27,8 @@ import {
   slideCount,
   type ActivityKind,
 } from "~/journeys/lib/journey";
-import type { Journey, JourneyModule } from "~/journeys/lib/types";
+import type { Journey, JourneyModule, Lab } from "~/journeys/lib/types";
+import type { LabSite } from "~/journeys/lib/lab-site.server";
 import type { LabSubmission } from "~/journeys/lib/studio.server";
 
 function useProgressWriter(serverKeys: string[], preview: boolean) {
@@ -62,11 +64,12 @@ export interface JourneyModuleData {
   started: boolean;
   completed: string[];
   submission: LabSubmission | null;
+  labSite: LabSite | null;
   preview: boolean;
 }
 
 export function JourneyModuleView({ data, links }: { data: JourneyModuleData; links: Pick<LearnerJourneyLinks, "base" | "edit"> }) {
-  const { journey, module: mod, started, completed: serverKeys, submission, preview } = data;
+  const { journey, module: mod, started, completed: serverKeys, submission, labSite, preview } = data;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { completed, record, saving } = useProgressWriter(serverKeys, preview);
@@ -163,6 +166,17 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
     : mod.quiz
       ? { label: "Take the quiz", onClick: () => setView("quiz") }
       : { label: "Back to lesson", onClick: () => setView("lesson") };
+
+  const codeLab = (lab: Lab) => ({
+    lab,
+    title: moduleTitle(mod),
+    subtitle: `${journeyTitle(journey)}, lab`,
+    isCompleted: labDone,
+    onComplete: () => finishActivity("lab"),
+    completeLabel: mod.quiz && !quizDone ? "Continue to quiz" : "Complete module",
+    onExit: () => setView("lesson"),
+    exitLabel: "Lesson",
+  });
 
   const dialog = (
     <CompletionDialog
@@ -261,19 +275,12 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
                 onExit={() => setView("lesson")}
               />
             ) : (
-              mod.lab && (
-                <LabIDE
-                  key={mod.id}
-                  lab={mod.lab}
-                  title={moduleTitle(mod)}
-                  subtitle={`${journeyTitle(journey)}, lab`}
-                  isCompleted={labDone}
-                  onComplete={() => finishActivity("lab")}
-                  completeLabel={mod.quiz && !quizDone ? "Continue to quiz" : "Complete module"}
-                  onExit={() => setView("lesson")}
-                  exitLabel="Lesson"
-                />
-              )
+              mod.lab &&
+              (preview ? (
+                <LabIDE key={mod.id} {...codeLab(mod.lab)} />
+              ) : (
+                <LearnerCodeLab key={mod.id} moduleId={mod.id} saved={labSite} {...codeLab(mod.lab)} />
+              ))
             )}
           </div>,
           document.body,

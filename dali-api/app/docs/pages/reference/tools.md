@@ -490,7 +490,7 @@ Start posting one photo to the Community gallery. Returns a presigned S3 POST an
 
 ### `create_member`
 
-Create a lab member, or promote the existing User to a member when any given identity (email or NetID) already belongs to one. An existing User only has blank fields filled; values already set are never overwritten. The email is routed by suffix: @dali.dartmouth.edu to daliEmail, @dartmouth.edu to dartmouthEmail, anything else to personalEmail; explicit identity fields override that routing. With a NetID and no email, the email and class year come from the Dartmouth directory; a NetID the directory doesn't know creates the member with no email. Sends no email or notification. Intended for admin backfill. Core members only.
+Create a lab member, or promote the existing User to a member when any given identity (email or NetID) already belongs to one. An existing User only has blank fields filled; values already set are never overwritten. The email is routed by suffix: @dali.dartmouth.edu to daliEmail, @dartmouth.edu to dartmouthEmail, anything else to personalEmail; explicit identity fields override that routing. With a NetID and no email, the email and class year come from the Dartmouth directory; a NetID the directory doesn't know creates the member with no email. It never accepts a hiring application: when the person has an open one, the result's warnings say how to record the acceptance, so pass them on to the user. Sends no email or notification. Intended for admin backfill. Core members only.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members

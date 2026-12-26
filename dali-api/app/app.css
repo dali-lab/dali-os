@@ -1139,6 +1139,20 @@ select:not(:disabled) {
    ground, and light solidifies them, because the same alpha over white washes
    toward the pale ink the chip carries. */
 :root {
+  --os-code-keyword:     #ff8e7f;
+  --os-code-control:     #d58fd6;
+  --os-code-function:    #d2a8ff;
+  --os-code-variable:    #8cc4ff;
+  --os-code-parameter:   #ffa657;
+  --os-code-type:        #5fd0b0;
+  --os-code-constant:    #6ca6e8;
+  --os-code-number:      #b5cea8;
+  --os-code-string:      #a5d6ff;
+  --os-code-comment:     #8f98a3;
+  --os-code-bracket-1:   #ffd34d;
+  --os-code-bracket-2:   #da7fdc;
+  --os-code-bracket-3:   #4fa6ff;
+
   --os-epic-fill:        rgba(124, 92, 214, 0.8);
   --os-epic-edge:        rgba(124, 92, 214, 0.8);
   --os-epic-ink:         #ece3ff;
@@ -1412,6 +1426,20 @@ html.light .os-shell,
      disappears, and a fully saturated solid reads as a dark bar. The ink is a
      deep shade of the plate's own hue, which is what carries the contrast at
      this luminance. */
+  --os-code-keyword:     #b3261e;
+  --os-code-control:     #9b1fa0;
+  --os-code-function:    #6d3fd0;
+  --os-code-variable:    #0b5cad;
+  --os-code-parameter:   #a14300;
+  --os-code-type:        #0b6e5f;
+  --os-code-constant:    #2a4bc4;
+  --os-code-number:      #3d6b00;
+  --os-code-string:      #0a3069;
+  --os-code-comment:     #5a6875;
+  --os-code-bracket-1:   #8a5a00;
+  --os-code-bracket-2:   #a3248f;
+  --os-code-bracket-3:   #0a63c9;
+
   --os-epic-fill:        #a48bf0;
   --os-epic-edge:        #7c5ce0;
   --os-epic-ink:         #241056;

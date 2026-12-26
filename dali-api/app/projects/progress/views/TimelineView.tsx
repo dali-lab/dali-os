@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useRevalidator } from "react-router";
+import { usePersistedState } from "~/hooks/usePersistedState";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useEpicManagement, useProgress } from "../context";
@@ -26,6 +27,7 @@ import {
 } from "../timeline/actions";
 import { planEmptyBody, useCarryoverPreview } from "../timeline/carryover-preview";
 import { useCreateRequest } from "../timeline/planning";
+import { isWeekZoom } from "../timeline/layout";
 import { applyWeekToBoardParams } from "../timeline/params";
 import { useTimelineParams } from "../timeline/TimelineControls";
 import {
@@ -149,6 +151,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
   const { filters } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
   const dependencyIndex = useDependencyIndex();
+  const [weekPx, setWeekPx] = usePersistedState<number | null>(`dali.progress.weekWidth.${data.projectId}`, null, isWeekZoom);
   const revalidator = useRevalidator();
   const dialog = useDialog();
   const toast = useToast();
@@ -187,11 +190,10 @@ function PlanTimelineView(_props: TimelineViewProps) {
         carryCount: t.carryCount,
       })),
       audience: "team",
-      canEdit,
       mutedBeforeMs,
     });
     return unified ? unscheduledLast(built) : built;
-  }, [timeline, tasks, data.rollups, sprints, canEdit, zoom, columns, epicScope, term, unified, filters, data.todayMs]);
+  }, [timeline, tasks, data.rollups, sprints, zoom, columns, epicScope, term, unified, filters, data.todayMs]);
   const rows = useMemo(
     () => filterRowsByDependencies(allRows, filters.dependencies, dependencyIndex),
     [allRows, filters.dependencies, dependencyIndex],
@@ -306,6 +308,9 @@ function PlanTimelineView(_props: TimelineViewProps) {
       expandAll={unified && prefs.expandStories}
       dependencies={dependencyIndex}
       overruns={overruns}
+      weekPx={weekPx}
+      onWeekPxChange={setWeekPx}
+      fill
     />
     {planning.dialog}
     </div>

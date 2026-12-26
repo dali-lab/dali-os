@@ -217,7 +217,7 @@ describe("Listserv", () => {
     await mount(Listserv);
     expect(text()).toContain("1 email ready to send");
     expect(rows().map((r) => r.match(/Subject (ready|old|sent)/)?.[1])).toEqual(["old", "ready", "sent"]);
-    expect([...host.querySelectorAll("section h2")].map((h) => h.textContent)).toEqual(["Needs review", "Ready to send", "Sent"]);
+    expect([...host.querySelectorAll("section h2")].map((h) => h.textContent)).toEqual(["To review", "Ready to send", "Sent"]);
     expect(rows().map((r) => r.match(/Ready to send|In review|Sent/)?.[0])).toEqual(["In review", "Ready to send", "Sent"]);
   });
 
@@ -307,8 +307,8 @@ describe("Listserv", () => {
       row(6, "ChangesRequested", "2026-05-01"),
     ];
     const ids = (isLead: boolean) => groupSubmissions(rows, { isLead, viewerId: "me" }).map((g) => [g.title, g.items.map((s) => s.id)]);
-    expect(ids(true)).toEqual([["Needs review", [5, 4, 3]], ["Waiting on the submitter", [6]], ["Sent", [2, 1]]]);
-    expect(ids(false)).toEqual([["Changes requested", [6]], ["In review", [4, 5, 3]], ["Sent", [2, 1]]]);
+    expect(ids(true)).toEqual([["To review", [5, 4, 3]], ["Waiting on the submitter", [6]], ["Sent", [2, 1]]]);
+    expect(ids(false)).toEqual([["Needs changes", [6]], ["In review", [4, 5, 3]], ["Sent", [2, 1]]]);
   });
 });
 

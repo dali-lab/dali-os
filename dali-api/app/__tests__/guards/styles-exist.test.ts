@@ -13,6 +13,7 @@ const files = appSourceFiles().filter((f) => !/^components\/(alumni-game|home\/l
 
 /** Names with no rule of their own: hooks for code and tests, BlockNote's, and one styled in its own component. */
 const HOOKS = [
+  "cm-indent-guides",
   "bn-menu-item",
   "bn-shadcn",
   "bn-thread-comment",

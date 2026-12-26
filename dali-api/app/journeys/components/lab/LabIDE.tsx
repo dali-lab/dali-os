@@ -1,7 +1,7 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, BookOpenCheck, Check, FolderTree, RotateCcw } from "lucide-react";
 import { StatusTag } from "~/components/ui/Pill";
-import { useState } from "react";
-import { ArrowLeft, BookOpenCheck, FolderTree, RotateCcw } from "lucide-react";
-import type { Lab } from "~/journeys/lib/types";
+import type { Lab, LabFiles } from "~/journeys/lib/types";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useMediaQuery } from "~/hooks/useIsMobile";
@@ -11,6 +11,7 @@ import { FileTree } from "./FileTree";
 import { EditorPane } from "./EditorPane";
 import { LabGuide } from "./LabGuide";
 import { LabPreview } from "./LabPreview";
+import type { LabSiteLink } from "./LabSiteBar";
 import { LabConsole } from "./LabConsole";
 import { LabCheckFrame } from "./LabCheckFrame";
 import { Splitter } from "./Splitter";
@@ -31,6 +32,10 @@ export interface LabIDEProps {
   onExit: () => void;
   exitLabel: string;
   completeLabel?: string;
+  /** The learner's saved files; the starter files when there are none. */
+  savedFiles?: LabFiles;
+  onFilesChange?: (files: LabFiles) => void;
+  site?: LabSiteLink;
 }
 
 export function LabIDE({
@@ -42,8 +47,13 @@ export function LabIDE({
   onExit,
   exitLabel,
   completeLabel = "Complete module",
+  savedFiles,
+  onFilesChange,
+  site,
 }: LabIDEProps) {
-  const state = useLab(lab);
+  const state = useLab(lab, savedFiles);
+  const { files } = state;
+  useEffect(() => onFilesChange?.(files), [files, onFilesChange]);
   const { runtime, tabs } = state;
   const dialog = useDialog();
   const [side, setSide] = useState<SidePanel | null>("guide");
@@ -83,7 +93,7 @@ export function LabIDE({
       minFirst={20}
       minSecond={10}
       className="h-full"
-      first={<LabPreview doc={runtime.previewDoc} onRefresh={runtime.rerun} frameRef={runtime.previewRef} />}
+      first={<LabPreview doc={runtime.previewDoc} onRefresh={runtime.rerun} frameRef={runtime.previewRef} site={site} />}
       second={<LabConsole logs={runtime.logs} onClear={runtime.clearLogs} />}
     />
   );

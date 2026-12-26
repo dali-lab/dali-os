@@ -41,7 +41,7 @@ function epic(id: string, title: string, children: TimelineRow[] = [], total = 0
     total,
     muted: false,
     children,
-    hover: { kind: "epic", kicker: "EPIC", title, status: { tone: "progress", label: "x" }, summary: "", stories: [], unstoried: null, hint: null },
+    hover: { kind: "epic", kicker: "EPIC", title, status: { tone: "progress", label: "x" }, summary: "", stories: [], unstoried: null },
   };
 }
 

@@ -859,6 +859,11 @@ export const prisma = {
   onboardingLabSubmission: {
     findMany: vi.fn().mockResolvedValue([]),
   },
+  onboardingLabSite: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    upsert: vi.fn(),
+  },
   educationSession: {
     findUnique: vi.fn(),
     findFirst: vi.fn(),

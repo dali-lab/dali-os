@@ -9,7 +9,7 @@ import { columnsForTerm, type TimelineRow } from "../sources";
 const d = (s: string) => Date.parse(`${s}T00:00:00Z`);
 const TERM = { code: "26S", startsAt: "2026-03-30T00:00:00.000Z", endsAt: "2026-06-10T00:00:00.000Z" };
 
-const hover = { kind: "epic" as const, kicker: "EPIC", title: "x", status: { tone: "progress" as const, label: "x" }, summary: "", stories: [], unstoried: null, hint: null };
+const hover = { kind: "epic" as const, kicker: "EPIC", title: "x", status: { tone: "progress" as const, label: "x" }, summary: "", stories: [], unstoried: null };
 const storyHover = { kind: "story" as const, kicker: "k", title: "x", line: null, status: { tone: "progress" as const, label: "x" }, meta: "", tasks: [], hint: null };
 
 function row(id: string, title: string, start: string, end: string, over: Partial<TimelineRow> = {}): TimelineRow {

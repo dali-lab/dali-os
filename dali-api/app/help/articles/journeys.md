@@ -31,6 +31,8 @@ Click a module on the map to see what is inside, or click the **Continue** butto
 
 In a module you can work through the lesson, then a lab, then a quiz, if the module has them. Buttons walk you through: **Open the lab**, **Take the quiz** and **Mark module complete**, and after a lab or quiz, **Continue to quiz** or **Complete module**. Finishing a module unlocks the modules that depended on it. Finishing the last one shows **Journey complete**.
 
+In a code lab, the editor colors your code, suggests what to type next, and closes brackets, quotes and tags for you. Press Enter or Tab to take a suggestion. It underlines problems as you type: point at one to see what is wrong, or click it in the list under the editor to jump to it. These shortcuts work too (use Ctrl instead of Cmd on Windows): **Cmd+F** to find and replace, **Cmd+/** to turn a line into a comment, **Cmd+D** to select the next match, and **Option+Up** or **Option+Down** to move a line. Tab indents your code, so to move out of the editor with the keyboard, press **Escape**, then **Tab**. Your files save as you go, so you can leave and come back. The link above the preview opens your site on its own page. Click **Open site**, or copy the link and paste it in your browser. Refresh that page to see new changes. Only you can open the link, and you need to be signed in. **Reset** puts the starter files back.
+
 A quiz has a passing score the author set. Some labs are design labs that you **Submit for review** (**Resubmit for review** after changes are requested). A reviewer approves your work or requests changes. The module completes after approval.
 
 ## Build a journey

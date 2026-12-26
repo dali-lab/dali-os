@@ -27,12 +27,14 @@ const question = z.discriminatedUnion("type", [
   }),
 ]);
 
+export const labFilesSchema = z
+  .record(z.string().min(1).max(300), z.string().max(200_000))
+  .refine((files) => Object.keys(files).length <= 100, "A lab can have at most 100 files.");
+
 const lab = z.object({
   title: shortText,
   intro: longText,
-  files: z
-    .record(z.string().min(1).max(300), z.string().max(200_000))
-    .refine((files) => Object.keys(files).length <= 100, "A lab can have at most 100 files."),
+  files: labFilesSchema,
   defaultFile: z.string().max(300).optional(),
   steps: z
     .array(

@@ -48,7 +48,6 @@ export function HoverBody({ model }: { model: HoverModel }) {
               {model.unstoried && <li className="text-xs text-muted-foreground">{model.unstoried}</li>}
             </ul>
           )}
-          {model.hint && <p className="text-xs text-muted-foreground">{model.hint}</p>}
         </div>
       );
     case "story":

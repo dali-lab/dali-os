@@ -146,6 +146,8 @@ clearable filter drawn as tabs, a tab bar built in a page.
   and ink pairs. Don't add hues.
 - On a band (`bg-os-band`), text and chips use the `os-on-band` and `os-band-*`
   tokens. Over cover art, use `--os-on-art-*`. Art keeps its colors in dark.
+- Code in the journey lab uses `--os-code-*`, and `--os-code-bracket-{1,2,3}` by nesting depth. Each
+  is at least 4.5:1 on `os-well`.
 - Calendar events wear `.event-pastel`. `.os-glass` is only for tools over a canvas.
 - `desktop/`, `ios/` and `jobx-extension/` copy these values: change them too.
 

@@ -67,7 +67,6 @@ export function PartnerRoadmap({
         sprints: progress.sprints,
         tasks: [],
         audience: "partner",
-        canEdit: false,
         mutedBeforeMs: zoom === "all" ? (columns.find((c) => c.current)?.startMs ?? null) : null,
       }),
     [epics, progress, zoom, columns],

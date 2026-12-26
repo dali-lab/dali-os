@@ -117,6 +117,14 @@ describe("Plan list mode", () => {
     expect(q('[aria-label="Progress area"]') !== null).toBe(kind === "EducationBoard");
   });
 
+  it("indents stories past their epic's name and draws the guide line only on them", async () => {
+    await mountPlan();
+    const story = q('tr[data-row="story"] td')!.className;
+    expect(story).toContain("first:pl-[64px]!");
+    expect(story).toContain("before:w-px");
+    expect(q('tr[data-row="epic"] td')!.className).not.toContain("before:w-px");
+  });
+
   it("renders open epics with their stories, columns and derived owners", async () => {
     await mountPlan();
     const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
@@ -344,9 +352,9 @@ describe("outline nesting", () => {
     const cell = (el: Element | null | undefined) => el?.closest("td")?.className ?? "";
     const addStory = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Add story");
     const nested = cell(document.querySelector('tr[data-row="story"] button, tr[data-row="story"] a'));
-    expect(nested).toMatch(/first:pl-14/);
+    expect(nested).toMatch(/first:pl-\[64px\]!/);
     expect(cell(document.querySelector('tr[data-row="loose"] button'))).toBe(nested);
     expect(cell(addStory)).toBe(nested);
-    expect(cell(document.querySelector('tr[data-row="epic"] button'))).not.toContain("pl-14");
+    expect(cell(document.querySelector('tr[data-row="epic"] button'))).not.toContain("pl-[64px]");
   });
 });

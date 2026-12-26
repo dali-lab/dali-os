@@ -34,7 +34,8 @@ function shownColumns(visible: Record<PlanColumn, boolean>): PlanColumn[] {
   return PLAN_COLUMNS.filter((c) => visible[c]);
 }
 const DASH = <span className="text-muted-foreground">—</span>;
-const NESTED = "pl-14 first:pl-14";
+const NESTED =
+  "relative first:pl-[64px]! touch:first:pl-[80px]! before:pointer-events-none before:absolute before:inset-y-0 before:left-[25px] before:w-px before:bg-border touch:before:left-[34px]";
 const ROW = "border-b border-border last:border-b-0";
 const LINK =
   "block max-w-[28rem] truncate text-left text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";

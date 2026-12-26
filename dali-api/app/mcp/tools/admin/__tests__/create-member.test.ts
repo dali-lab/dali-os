@@ -56,6 +56,7 @@ beforeEach(() => {
   mockPrisma.user.findFirst.mockResolvedValue(null);
   mockPrisma.user.create = vi.fn().mockResolvedValue({ id: "new-1" });
   mockPrisma.user.update.mockResolvedValue({});
+  mockPrisma.application.findMany.mockResolvedValue([]);
   mockPrisma.dALIMember = {
     findUnique: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockResolvedValue({ id: "m1" }),
@@ -238,6 +239,73 @@ describe("create_member", () => {
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
     expect(assignHandleIfMissing).not.toHaveBeenCalled();
     expect(out).toEqual({ id: "existing-1", created: false });
+  });
+
+  describe("open hiring applications", () => {
+    const released = (type: string) => ({ stage: "Released", type, interviewRoundId: null });
+    const application = (domain: Record<string, unknown> = {}, statusUpdates = ["Submitted"]) => {
+      const updates = statusUpdates.map((newStatus, i) => ({ newStatus, createdAt: new Date(2026, 9, i + 1) }));
+      return {
+        id: "app-1",
+        applicationType: "Standard",
+        statusUpdates: updates,
+        applicationCycle: { id: "c1", name: "Fall 2026 Hiring", statusUpdates: [{ newStatus: "UnderReview" }] },
+        domainApplications: [
+          {
+            id: "da-1",
+            submittedAt: new Date(2026, 9, 1),
+            closureReason: null,
+            decisions: [],
+            interviews: [],
+            application: { statusUpdates: updates },
+            domain: { name: "Data Development" },
+            ...domain,
+          },
+        ],
+      };
+    };
+    const promote = (app: ReturnType<typeof application>) => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: "existing-1", dartmouthEmail: null, daliMember: null });
+      mockPrisma.application.findMany.mockResolvedValue([app]);
+      return runCreateMember(makeCtx(), { ...BASE, email: "ada@example.com" });
+    };
+
+    it.each([
+      ["undecided", {}],
+      ["invited to interview", { decisions: [released("InvitedToInterview")] }],
+      [
+        "interviewed",
+        {
+          decisions: [released("InvitedToInterview")],
+          interviews: [{ status: "Completed", interviewRoundId: "interviews" }],
+        },
+      ],
+      ["accepted but not released", { decisions: [{ ...released("Accepted"), stage: "Final" }] }],
+    ])("still promotes and warns when an application is %s", async (_label, domain) => {
+      const out = await promote(application(domain));
+      expect(mockPrisma.dALIMember.create).toHaveBeenCalledWith({ data: { userId: "existing-1" } });
+      expect(mockPrisma.application.findMany.mock.calls[0][0].where).toEqual({ userId: "existing-1" });
+      expect(out).toEqual({
+        id: "existing-1",
+        created: false,
+        warnings: [expect.stringMatching(/Data Development application in Fall 2026 Hiring.*\/hiring\/applications\/da-1/)],
+      });
+    });
+
+    it("points a waitlisted applicant at Waitlists", async () => {
+      const out = await promote(application({ decisions: [released("Waitlisted")] }));
+      expect(out).toMatchObject({ warnings: [expect.stringContaining("/hiring/waitlists")] });
+    });
+
+    it.each([
+      ["accepted", application({ decisions: [released("Accepted")] })],
+      ["rejected", application({ decisions: [released("Rejected")] })],
+      ["closed by another acceptance", application({ closureReason: "AcceptedElsewhere" })],
+      ["withdrawn", application({}, ["Submitted", "Withdrawn"])],
+      ["never submitted", application({ submittedAt: null }, ["Draft"])],
+    ])("does not warn when the application is %s", async (_label, app) => {
+      expect(await promote(app)).toEqual({ id: "existing-1", created: false });
+    });
   });
 
   it.each([
