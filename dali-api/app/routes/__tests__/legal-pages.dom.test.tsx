@@ -34,8 +34,9 @@ describe("privacy policy", () => {
 
 describe("terms of service", () => {
   it("covers recording, AI and API keys, and links to the privacy policy", () => {
-    expect(terms).toContain("Recording meetings");
-    expect(terms).toContain("AI features, connected apps and API keys");
+    expect(terms).toContain("before you record it");
+    expect(terms).toContain("AI features");
+    expect(terms).toContain("API keys");
     expect(terms).toContain('href="/privacy"');
   });
 });

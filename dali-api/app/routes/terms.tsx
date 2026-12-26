@@ -18,36 +18,34 @@ export default function TermsOfService() {
 
       <Section title="About DALI OS">
         <p>
-          DALI OS is operated by the{" "}
+          DALI OS is an application operated by the{" "}
           <a
             href="https://dali.dartmouth.edu"
             className="text-accent-coral underline"
           >
             DALI Lab
           </a>{" "}
-          at Dartmouth College for hiring, staffing, scheduling, courses,
-          collaboration and community. It is provided to Lab members, alumni,
-          applicants, students in DALI courses and partners. Some pages, such
-          as booking links and shared documents, are open to anyone with the
-          link. These terms cover the website, the desktop and mobile apps, and
-          the Chrome extensions.
+          at Dartmouth College for hiring, staffing, scheduling, education,
+          and collaboration. It is provided to Lab members, alumni,
+          applicants, students, partners, and guests for use in connection
+          with Lab activities.
         </p>
       </Section>
 
       <Section title="Who may use it">
         <p>
-          The Lab decides who gets an account and what it can do. By signing in
-          or using a public page you agree to these terms. Use only your own
-          account, and don&apos;t share your sign-in, API keys or connected-app
-          access with anyone else.
+          Accounts are for the person they were issued to. Accounts, API keys,
+          and other credentials may not be shared or transferred. Some pages,
+          such as booking links, are open without an account; these terms
+          apply there too.
         </p>
       </Section>
 
       <Section title="Acceptable use">
         <ul className="list-disc pl-6 space-y-1.5">
           <li>
-            Use DALI OS for Lab work, courses, applications, partnerships and
-            community activities, within the access your role gives you.
+            Use DALI OS only for Lab-related work and community activities,
+            and only for the purposes granted to your role.
           </li>
           <li>
             Do not attempt to access data or features outside the scope of
@@ -62,6 +60,14 @@ export default function TermsOfService() {
             Do not use the application to send unsolicited messages or
             otherwise misuse its email or calendar integrations.
           </li>
+          <li>
+            Tell everyone in a meeting before you record it, and get an
+            applicant's permission before recording an interview.
+          </li>
+          <li>
+            You are responsible for what AI assistants, API keys, and webhooks
+            you set up do with your access.
+          </li>
         </ul>
       </Section>
 
@@ -74,18 +80,10 @@ export default function TermsOfService() {
         </p>
       </Section>
 
-      <Section title="Recording meetings">
+      <Section title="AI features">
         <p>
-          Before you record a meeting, tell everyone in it. Get an applicant’s permission before recording an interview, and follow any consent law that applies. Don’t record meetings where protected information, such as patient or student records, will be discussed.
-        </p>
-      </Section>
-
-      <Section title="AI features, connected apps and API keys">
-        <p>
-          AI results can be wrong or incomplete. Check them before you rely on them or share them. Don’t use AI features with information you aren’t allowed to share with an AI provider.
-        </p>
-        <p>
-          If you connect an AI assistant, create an API key or set up a webhook, you are responsible for what it does with your access and for where it sends data. Keep keys secret and revoke any you no longer use.
+          Some features send content to an AI provider. Results may be wrong;
+          check them before relying on them.
         </p>
       </Section>
 
@@ -103,14 +101,10 @@ export default function TermsOfService() {
 
       <Section title="Third-party services">
         <p>
-          DALI OS relies on third-party services such as Google, Slack, GitHub,
-          Zoom, Anthropic and AWS. The{" "}
-          <a href="/privacy" className="text-accent-coral underline">
-            Privacy Policy
-          </a>{" "}
-          lists them. Your use of those services through DALI OS may also be
-          subject to their terms. Linking a Google account is optional, and you
-          can disconnect it at any time.
+          DALI OS integrates with third-party services (Google, Slack, AWS,
+          Neon, Fly.io, Anthropic, among others). Your use of those services through the
+          application is also subject to their respective terms. Linking a
+          Google account is optional; you can disconnect it at any time.
         </p>
       </Section>
 
@@ -148,8 +142,8 @@ export default function TermsOfService() {
           Access may be revoked at the Lab's discretion, including when you
           are no longer affiliated with the Lab. You may stop using the
           application at any time. Provisions intended to survive termination,
-          including those concerning ownership, no warranty and limitation of
-          liability, will continue to apply.
+          including those concerning ownership, no warranty, and
+          limitation of liability, will continue to apply.
         </p>
       </Section>
 
