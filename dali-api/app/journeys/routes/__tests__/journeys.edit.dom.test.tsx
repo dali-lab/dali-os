@@ -154,6 +154,17 @@ describe("journey editor", () => {
     expect(sent).toEqual([{ intent: "discard" }]);
   });
 
+  it("leaves a changed Drive deck out of what discarding loses", async () => {
+    await open({ published: { ...DRAFT, modules: [mod("a"), mod("z")] }, staleDecks: ["a"] });
+    await select("discard");
+    expect(document.body.textContent).toContain("You lose 1 edit: 1 module removed.");
+  });
+
+  it("offers no Discard when only a Drive deck changed, since there is nothing to put back", async () => {
+    await open({ published: DRAFT, staleDecks: ["a"] });
+    expect(menu.map((i) => i.key)).not.toContain("discard");
+  });
+
   it("offers Publish changes when only a Drive deck changed", async () => {
     await open({ published: DRAFT, staleDecks: ["a"] });
     await click(button("Publish changes"));
