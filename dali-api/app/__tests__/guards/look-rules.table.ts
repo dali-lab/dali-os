@@ -30,6 +30,7 @@ const lineOf = (source: string, index: number) => source.slice(0, index).split("
 const matches = (source: string, re: RegExp) => [...source.matchAll(re)].map((m) => lineOf(source, m.index));
 const level = (el: El) =>
   el.name === "PageTitle" || el.name === "RecordHeader" ? 1
+  : el.name === "DisplayTitle" ? Number(/\d/.exec(el.attr("as") ?? "")?.[0] ?? (el.attr("as") ? 0 : 2))
   : el.name === "SectionHeading" ? (el.attr("level") === "{3}" ? 3 : 2)
   : Number(/^h([1-6])$/.exec(el.name)?.[1] ?? 0);
 
@@ -379,6 +380,18 @@ export const RULES = {
     },
     breaks: ['<header><h1 className="text-2xl">Projects</h1><p>Everything we build.</p></header>'],
     allows: ["<PageTitle hidden>Projects</PageTitle>"],
+  },
+  "display heading where people work": {
+    use: "PageTitle, SectionHeading or ModalHeader. DisplayTitle is for a front page, a color card or a result.",
+    find: each((e) => e.name === "DisplayTitle" && inside(e, /^(Table|FilterBar|PageTabRow|Tabs|RecordHeader|SidePanelContent|PanelHeader|ModalHeader|ModalFooter|KanbanBoard|FormField)$/)),
+    breaks: ['<Table><tbody><tr><td><DisplayTitle size="card">Ada</DisplayTitle></td></tr></tbody></Table>', '<ModalHeader><DisplayTitle size="moment">New project</DisplayTitle></ModalHeader>'],
+    allows: ['<header><DisplayTitle as="h1" size="page">Everything DALI</DisplayTitle></header>'],
+  },
+  "display heading restyled": {
+    use: "A size of DisplayTitle. className is for layout.",
+    find: each((e) => e.name === "DisplayTitle" && /(?<![\w-])(?:font-|text-(?:xs|sm|base|lg|2xl|3xl|\[)|tracking-|leading-)/.test(e.cls)),
+    breaks: ['<DisplayTitle size="page" className="text-sm font-bold">Stories</DisplayTitle>'],
+    allows: ['<DisplayTitle size="page" className="mt-2 text-center">Stories</DisplayTitle>'],
   },
   "empty header row": {
     use: "PageTitle hidden on its own, with no header around it.",

@@ -3,7 +3,7 @@
 How the web app (`dali-api/`) looks, as short rules. **Values come from the
 code. Rules come from this guide. Where they disagree, that is a bug to fix.**
 
-Change a token or a rule and you change this file with it. The tables in [section 11](#11-values)
+Change a token or a rule and you change this file with it. The tables in [section 12](#12-values)
 are generated from `app.css`: run `npm run docs:style` in `dali-api/`.
 
 ## 1. The short version
@@ -16,6 +16,8 @@ are generated from `app.css`: run `npm run docs:style` in `dali-api/`.
   1px line. Only things that float cast a shadow.
 - The section color is for the main button, the open tab, the open sidebar row and links. Everything
   else is neutral.
+- Calm by default, expressive where a page has something to say, with a part from
+  [section 11](#11-expressive-parts).
 - Look at your page in light, in dark and at 390px wide before you call it done.
 
 ## 2. Page titles and the trail
@@ -146,8 +148,8 @@ clearable filter drawn as tabs, a tab bar built in a page.
 
 ## 7. Type, corners and space
 
-Mulish for everything. Plus Jakarta Sans (`font-os-logo`) is only the `dali.os`
-wordmark.
+Mulish for everything. Plus Jakarta Sans is only the `dali.os` wordmark (`font-os-logo`) and
+`DisplayTitle` (section 11).
 
 | Size | Class | Use |
 |---|---|---|
@@ -317,7 +319,27 @@ rail and page bar, `size-icon-xl` (24) in tiles. One rule draws every line at
   can't grow.
 - What opens on hover has a tap or long-press path too.
 
-## 11. Values
+## 11. Expressive parts
+
+Calm by default, expressive where a page has something to say. A celebration, a front page or a
+choice someone made can have color, large type or a mood of its own. It comes from a named part,
+so the page still belongs here.
+
+- Each part owns its color, type and size. A page picks a part and passes words and data. Restyling
+  one with classes, or drawing the look by hand, fails the guard tests.
+- One loud thing per view. If everything on a page is special, nothing is.
+- Color always comes with words or an icon that say the same thing.
+- If no part fits, add one: component, tests, and a section here. Don't list your page as an exception.
+
+### Display heading: `DisplayTitle`
+
+- **For**: the name on a front page, a color card or a result. Plus Jakarta Sans, 600.
+- **Not for**: toolbars, tables, tabs, dialogs, panels, settings or a record's name. Those are
+  `PageTitle` and `SectionHeading`.
+- **Props**: `size` is `page` (32 to 48px), `moment` (24 to 32px) or `card` (20px); `as` is the
+  heading level.
+
+## 12. Values
 
 <!-- generated: npm run docs:style -->
 

@@ -248,6 +248,7 @@
 
   --font-os: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-os-logo: "Plus Jakarta Sans", "Mulish", ui-sans-serif, system-ui, sans-serif;
+  --font-os-display: var(--font-os-logo);
 
   --radius: 8px;
   --font-sans: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -1977,6 +1978,29 @@ html.dark .guest-day:not(.guest-day--picked):hover {
 html.dark .guest-day--picked {
   background-color: var(--color-os-accent);
   color: var(--color-os-on-accent);
+}
+
+/* Display headings (ui/DisplayTitle.tsx). */
+@layer components {
+  .os-display {
+    font-family: var(--font-os-display);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .os-display--page {
+    font-size: clamp(32px, 8vw, 48px);
+  }
+  .os-display--moment {
+    font-size: clamp(24px, 6vw, 32px);
+  }
+  .os-display--card {
+    font-size: 20px;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
 }
 
 /* Picture cards (ui/CoverCard.tsx). */

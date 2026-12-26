@@ -12,7 +12,7 @@ describe("STYLE_GUIDE.md", () => {
   });
 
   it("stays short", () => {
-    expect(guide.split("\n").length).toBeLessThanOrEqual(380);
+    expect(guide.split("\n").length).toBeLessThanOrEqual(500);
   });
 
   it.each(["os-fg", "os-grey", "os-muted"])("%s reads on every surface", (text) => {

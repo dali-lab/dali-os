@@ -40,6 +40,13 @@ describe("type scale", () => {
     expect(uses(/(?<![\w-])font-heading(?![\w-])/)).toEqual([]);
   });
 
+  it("keeps the display face inside DisplayTitle", () => {
+    const face = /font-os-display|(?<![\w-])os-display(?![\w])/;
+    expect(FILES.filter(({ src }) => face.test(src)).map(({ f }) => f)).toEqual(["components/ui/DisplayTitle.tsx"]);
+    expect('<h1 className="font-os-display text-3xl">Stories</h1>').toMatch(face);
+    expect('<DisplayTitle size="page">Stories</DisplayTitle>').not.toMatch(face);
+  });
+
   it("keeps the wordmark face for the wordmark", () => {
     expect(FILES.filter(({ src }) => /font-os-logo/.test(src) && !/dali/.test(src)).map(({ f }) => f)).toEqual([]);
   });
