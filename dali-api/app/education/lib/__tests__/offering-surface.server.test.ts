@@ -158,6 +158,12 @@ describe("loadHub / hubAction", () => {
     expect((await loadHub(args("http://x/hub?as=student"), PORTAL_SURFACE)).previewAsStudent).toBe(false);
   });
 
+  it("treats a manager taking the course as a student", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: true });
+    await loadHub(args(), MEMBER_SURFACE);
+    expect(m.getHubData).toHaveBeenLastCalledWith(expect.objectContaining({ applicationId: "ap", isManager: false }));
+  });
+
   it("404s when there is no hub", async () => {
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
     m.getHubData.mockResolvedValue(null);

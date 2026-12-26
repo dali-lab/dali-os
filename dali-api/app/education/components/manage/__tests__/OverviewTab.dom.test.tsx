@@ -98,3 +98,21 @@ describe("Instructors", () => {
     expect(["Add", "Invite from outside", "Remove Ada Lovelace"].filter((l) => button(l))).toEqual([]);
   });
 });
+
+describe("someone who runs the course", () => {
+  const hrefs = () => Array.from(document.body.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+
+  it("can open the sign-up page while it takes sign-ups", async () => {
+    await show({}, { registrationClosesAt: FUTURE });
+    expect(find("a", "Sign-up page")?.getAttribute("href")).toBe("/education/off1?as=applicant");
+  });
+
+  it("stays in the instructor view from tab to tab when they are also taking it", async () => {
+    const data = courseData({}, {});
+    await mountCourse(<ManageCourse course={header(data)} data={data} ownPlace />, { url: "/education/off1?as=manage" });
+    expect(find("a", "Your course page")?.getAttribute("href")).toBe("/education/off1");
+    const tabs = hrefs().filter((h) => h?.includes("tab="));
+    expect(tabs.length).toBeGreaterThan(3);
+    for (const href of tabs) expect(href).toContain("as=manage");
+  });
+});

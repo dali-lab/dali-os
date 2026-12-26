@@ -125,6 +125,7 @@ export function OfferingSignUpPage({
   opensAt = null,
   now: loadedAt,
   base,
+  headerAction,
 }: {
   course: CourseHeaderData;
   offering: SignUpPageOffering;
@@ -137,6 +138,7 @@ export function OfferingSignUpPage({
   opensAt?: string | Date | null;
   now?: string;
   base: "/education" | "/portal/education";
+  headerAction?: ReactNode;
 }) {
   const now = loadedAt ? new Date(loadedAt) : new Date();
   const { sessions } = offering;
@@ -203,7 +205,7 @@ export function OfferingSignUpPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <CourseHeader course={course} tallCover />
+      <CourseHeader course={course} tallCover action={headerAction} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_304px]">
         <div className="flex min-w-0 flex-col gap-6 max-lg:contents">
           <div className="max-lg:order-2">

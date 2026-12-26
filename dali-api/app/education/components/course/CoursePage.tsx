@@ -8,6 +8,7 @@ import type { OfferingSurface } from "~/education/lib/offering-surface";
 import { CourseHub } from "~/education/components/CourseHub";
 import { OfferingSignUpPage } from "~/education/components/OfferingSignUpPage";
 import { ManageCourse } from "~/education/components/manage/ManageCourse";
+import { manageCoursePath } from "~/education/lib/studio-model";
 
 function PreviewNotice({ base, showing }: { base: string; showing: "student" | "applicant" }) {
   const navigate = useNavigate();
@@ -26,21 +27,26 @@ function PreviewNotice({ base, showing }: { base: string; showing: "student" | "
         </>
       }
     >
-      {showing === "student" ? "This is what students see" : "This is what people see before they sign up"}
+      {showing === "student" ? "This is what students see" : "This is the sign-up page. You can sign up here too"}
     </Notice>
   );
 }
 
 export function CoursePage({ surface, data }: { surface: OfferingSurface; data: CoursePageData }) {
   const base = `${surface.base}/${data.course.id}`;
-  if (data.view === "manage") return <ManageCourse course={data.course} data={data.manage} />;
+  if (data.view === "manage") return <ManageCourse course={data.course} data={data.manage} ownPlace={data.ownPlace} />;
+  const manage = data.ownPlace && (
+    <Link to={manageCoursePath(data.course.id)} className={buttonClasses("secondary")}>
+      Manage
+    </Link>
+  );
   return (
     <div className="flex flex-col gap-6">
       {data.preview && <PreviewNotice base={base} showing={data.view === "student" ? "student" : "applicant"} />}
       {data.view === "student" ? (
-        <CourseHub course={data.course} data={data.hub} basePath={base} preview={data.preview} />
+        <CourseHub course={data.course} data={data.hub} basePath={base} preview={data.preview} headerAction={manage} />
       ) : (
-        <OfferingSignUpPage {...data.signUp} course={data.course} base={surface.base} />
+        <OfferingSignUpPage {...data.signUp} course={data.course} base={surface.base} headerAction={manage} />
       )}
     </div>
   );

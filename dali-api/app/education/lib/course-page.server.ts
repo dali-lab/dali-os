@@ -10,14 +10,15 @@ import { hubAction, loadHub, withdrawOfferingAction } from "~/education/lib/offe
 import { loadManageOffering } from "~/education/lib/manage-offering.server";
 import { runManageOfferingAction } from "~/education/lib/manage-offering-actions.server";
 import { sendsAway, type OfferingSurface } from "./offering-surface";
-import { courseSearch } from "./studio-model";
+import { asksForManage, courseSearch, holdsAPlace } from "./studio-model";
 
 type CourseArgs = { request: Request; params: { offeringId?: string } };
 
 /**
  * One address for a course. People who run it get the course with every tab,
  * enrolled students get the first four, everyone else gets the sign-up page.
- * `?as=student` and `?as=applicant` let a manager look at the other two.
+ * `?as=student` and `?as=applicant` let a manager look at the other two. A manager
+ * with their own sign-up gets their own page first, and `?as=manage` for the rest.
  */
 export async function loadCoursePage({ request, params }: CourseArgs, surface: OfferingSurface) {
   const auth = await requireAuth(request);
@@ -30,23 +31,24 @@ export async function loadCoursePage({ request, params }: CourseArgs, surface: O
     return redirect(`${surface.otherBase}/${offeringId}${url.search}`);
   }
 
-  const as = isManager ? url.searchParams.get("as") : null;
-  if (isManager && as !== "student" && as !== "applicant") {
+  const application = await getMyApplication(auth.user.sub, offeringId);
+  const ownPlace = isManager && holdsAPlace(application?.status);
+  const as = isManager && !ownPlace ? url.searchParams.get("as") : null;
+  if (isManager && (ownPlace ? asksForManage(url.searchParams) : as !== "student" && as !== "applicant")) {
     const manage = await loadManageOffering(request, offeringId);
     if (manage instanceof Response) return manage;
     recordRouteVisit(auth.user.sub, `${surface.base}/${offeringId}`, manage.offering.title, request);
-    return { view: "manage" as const, course: courseHeaderData(manage.offering), manage };
+    return { view: "manage" as const, course: courseHeaderData(manage.offering), manage, ownPlace };
   }
 
   const offering = await getOfferingDetail(offeringId);
   if (!offering) throw new Response("Not found", { status: 404 });
-  const application = await getMyApplication(auth.user.sub, offeringId);
   if (offering.status === "Draft" && !isManager && !application) throw new Response("Not found", { status: 404 });
 
   const course = { ...courseHeaderData(offering), photos: offering.photos };
   if (as === "student" || (as !== "applicant" && application?.status === "Approved")) {
     const { hub, collabToken } = await loadHub({ request, params }, surface);
-    return { view: "student" as const, course, hub, collabToken, preview: as === "student" };
+    return { view: "student" as const, course, hub, collabToken, preview: as === "student", ownPlace };
   }
 
   if (surface.kind === "member") recordRouteVisit(auth.user.sub, `${surface.base}/${offeringId}`, offering.title, request);
@@ -54,6 +56,7 @@ export async function loadCoursePage({ request, params }: CourseArgs, surface: O
     view: "sign-up" as const,
     course,
     preview: as === "applicant",
+    ownPlace,
     signUp: await offeringPageData(offering, application?.status ?? null, isManager, application?.waitlistRank ?? null),
   };
 }

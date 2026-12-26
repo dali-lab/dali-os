@@ -18,7 +18,7 @@ import { InstructorPicker } from "~/education/components/InstructorPicker";
 import { OfferingPhotosField } from "~/education/components/OfferingPhotos";
 import { certificateRule } from "~/education/lib/completion-rule";
 import type { ManageOfferingData } from "~/education/lib/manage-offering.server";
-import { courseStatusWord, setupChecklist, type SetupItem } from "~/education/lib/studio-model";
+import { courseStatusWord, setupChecklist, type CourseTab, type SetupItem } from "~/education/lib/studio-model";
 
 export function buildSetupItems({ offering, descriptionHtml, questionCount }: ManageOfferingData): SetupItem[] {
   const { sessions } = offering;
@@ -48,7 +48,7 @@ function signUpFigure({ offering }: ManageOfferingData): string {
   }
 }
 
-export function OverviewTab({ data, items }: { data: ManageOfferingData; items: SetupItem[] }) {
+export function OverviewTab({ data, items, href }: { data: ManageOfferingData; items: SetupItem[]; href: (tab: CourseTab) => string }) {
   const { offering, applications } = data;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -56,7 +56,6 @@ export function OverviewTab({ data, items }: { data: ManageOfferingData; items: 
   const waitlisted = applications.filter((a) => a.status === "Waitlisted").length;
   const certificate = certificateRule(offering);
   const next = nextUp(offering.sessions);
-  const base = `/education/${offering.id}`;
 
   const figures = [
     {
@@ -93,9 +92,9 @@ export function OverviewTab({ data, items }: { data: ManageOfferingData; items: 
     }
     const to =
       item.key === "sessions"
-        ? `${base}?tab=sessions`
+        ? href("sessions")
         : item.key === "closes"
-          ? `${base}?tab=settings`
+          ? href("settings")
           : offering.applicationFormId
             ? `/forms/edit/${offering.applicationFormId}`
             : null;
@@ -145,7 +144,7 @@ export function OverviewTab({ data, items }: { data: ManageOfferingData; items: 
             <NextSession
               session={next}
               action={
-                <Link to={`${base}?tab=sessions&open=${next.id}`} className={buttonClasses("secondary")}>
+                <Link to={`${href("sessions")}&open=${next.id}`} className={buttonClasses("secondary")}>
                   Open session
                 </Link>
               }

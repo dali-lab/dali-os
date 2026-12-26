@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { CalendarDays, Check, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Reply, Users } from "lucide-react";
 import { useFeatureFlag } from "~/components/FeatureFlags";
@@ -111,11 +111,13 @@ export function CourseHub({
   data,
   basePath,
   preview = false,
+  headerAction,
 }: {
   course: CourseHeaderData & { photos?: OfferingPhoto[] };
   data: HubData;
   basePath: string;
   preview?: boolean;
+  headerAction?: ReactNode;
 }) {
   const [searchParams] = useSearchParams();
   const journeysOn = useFeatureFlag("onboarding-journeys");
@@ -134,7 +136,7 @@ export function CourseHub({
 
   return (
     <div className="flex flex-col gap-6">
-      <CourseHeader course={course} />
+      <CourseHeader course={course} action={headerAction} />
       <PageTabRow
         label="Course"
         tabs={STUDENT_TABS.map((t) => ({

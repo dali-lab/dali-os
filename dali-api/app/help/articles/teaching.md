@@ -15,7 +15,7 @@ Go to [Teaching](/education/teaching) for the courses you teach and what each on
 
 The page has seven tabs: **Overview**, **Sessions**, **Discussions**, **People**, **Curriculum**, **Applications** and **Wrap up**. **Settings** is the gear at the end of the row.
 
-To see the page the way a student does, choose **Student view** in the page's More actions menu. Session times and deadlines are in Eastern time for everyone.
+To see the page the way a student does, choose **Student view** in the page's More actions menu, or **Sign-up page** at the top while sign-up is open. If you have signed up for a course you also run, its page opens as your own course page, with a **Manage** button that takes you to these tabs. Session times and deadlines are in Eastern time for everyone.
 
 ## Create a course (Core)
 

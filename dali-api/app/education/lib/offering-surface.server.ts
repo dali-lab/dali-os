@@ -247,7 +247,7 @@ export async function loadHub({ request, params }: OfferingArgs, surface: Offeri
     offeringId: params.offeringId!,
     userId: auth.user.sub,
     applicationId,
-    isManager: isManager && !previewAsStudent,
+    isManager: isManager && !previewAsStudent && applicationId === null,
   });
   if (!hub) throw new Response("Not found", { status: 404 });
   if (surface.kind === "member") {

@@ -1,8 +1,8 @@
-import { useNavigate, useActionData, useSearchParams, useSubmit } from "react-router";
+import { Link, useNavigate, useActionData, useSearchParams, useSubmit } from "react-router";
 import { BookOpen, ClipboardList, Eye, GraduationCap, LockKeyhole, Settings, Trash2 } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Notice } from "~/components/ui/Notice";
 import { quoted } from "~/lib/confirm-copy";
@@ -16,6 +16,7 @@ import {
   closeOutCopy,
   COURSE_TAB_LABELS,
   courseStatusWord,
+  manageCoursePath,
   offeringStage,
   resolveCourseTab,
   setupItemsLeft,
@@ -70,7 +71,16 @@ function resultLine(result: CourseActionData, certificates: boolean): string | n
 }
 
 /** The course as the people who run it see it. */
-export function ManageCourse({ course, data }: { course: CourseHeaderData; data: ManageOfferingData }) {
+export function ManageCourse({
+  course,
+  data,
+  ownPlace = false,
+}: {
+  course: CourseHeaderData;
+  data: ManageOfferingData;
+  /** They have a sign-up of their own, so the bare address is their student page. */
+  ownPlace?: boolean;
+}) {
   const { offering, applications, attendanceMatrix, isCore } = data;
   const base = `/education/${offering.id}`;
   const [searchParams] = useSearchParams();
@@ -79,7 +89,10 @@ export function ManageCourse({ course, data }: { course: CourseHeaderData; data:
   const { confirm } = useDialog();
   const result = useActionData<CourseActionData>();
   const tab = resolveCourseTab(searchParams.get("tab"));
-  const href = (t: CourseTab) => (t === "overview" ? base : `${base}?tab=${t}`);
+  const href = (t: CourseTab) => {
+    const search = t === "overview" ? "" : `?tab=${t}`;
+    return ownPlace ? manageCoursePath(offering.id, search) : `${base}${search}`;
+  };
 
   const stage = offeringStage(offering);
   const items = buildSetupItems(data);
@@ -124,7 +137,7 @@ export function ManageCourse({ course, data }: { course: CourseHeaderData; data:
     <div className="flex flex-col gap-6">
       <PageBarMenuItems
         items={[
-          { group: "place", key: "student-view", label: "Student view", icon: Eye, to: `${base}?as=student` },
+          { group: "place", key: "student-view", label: ownPlace ? "Your course page" : "Student view", icon: Eye, to: ownPlace ? base : `${base}?as=student` },
           { group: "place", key: "settings", label: "Settings", icon: Settings, to: href("settings") },
           (stage === "Open for sign-up" || stage === "Running") && {
             group: "end",
@@ -155,7 +168,23 @@ export function ManageCourse({ course, data }: { course: CourseHeaderData; data:
             },
         ]}
       />
-      <CourseHeader course={course} manager />
+      <CourseHeader
+        course={course}
+        manager
+        action={
+          ownPlace ? (
+            <Link to={base} className={buttonClasses("secondary")}>
+              Your course page
+            </Link>
+          ) : (
+            courseStatusWord(offering) === "Open for sign-up" && (
+              <Link to={`${base}?as=applicant`} className={buttonClasses("secondary")}>
+                Sign-up page
+              </Link>
+            )
+          )
+        }
+      />
       {tab === "overview" && <CourseStageBar stage={stage} action={nextStep} />}
       <PageTabRow
         label="Course"
@@ -172,7 +201,7 @@ export function ManageCourse({ course, data }: { course: CourseHeaderData; data:
       {result?.error && tab !== "settings" && <Notice tone="danger">{result.error}</Notice>}
       {message && <Notice tone="success">{message}</Notice>}
 
-      {tab === "overview" && <OverviewTab data={data} items={items} />}
+      {tab === "overview" && <OverviewTab data={data} items={items} href={href} />}
       {tab === "sessions" && <SessionsTab data={data} />}
       {tab === "discussions" && (
         <CourseDiscussions

@@ -9,6 +9,7 @@ import { useMemo, type ComponentProps } from "react";
 import { Link, useNavigate } from "react-router";
 import { Check, Shapes } from "lucide-react";
 import type { OfferingType } from "~/education/lib/offering-type";
+import { holdsAPlace, manageCoursePath } from "~/education/lib/studio-model";
 import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
 import { OfferingCoverArt } from "~/education/components/OfferingCover";
 import { filterCountText } from "~/components/FilterBar";
@@ -122,13 +123,28 @@ type Base = "/education" | "/portal/education";
 const termText = (o: BrowseOffering, base: Base) =>
   o.termCode && (base === "/portal/education" ? termCodeLabel(o.termCode) : o.termCode);
 
+/** Opens the course as a person taking it, which for someone who runs it is not where Manage goes. */
+const coursePath = (o: BrowseOffering, base: Base) =>
+  `${base}/${o.id}${o.canManage && !holdsAPlace(o.myStatus) ? "?as=applicant" : ""}`;
+
 function OfferingAction({ offering, base, block = false }: { offering: BrowseOffering; base: Base; block?: boolean }) {
   const width = block ? "w-full justify-center" : "";
   if (offering.canManage) {
-    return (
-      <Link to={`/education/${offering.id}`} className={buttonClasses("secondary", "md", width)}>
+    const mine = holdsAPlace(offering.myStatus);
+    const manage = (
+      <Link
+        to={mine ? manageCoursePath(offering.id) : `/education/${offering.id}`}
+        className={buttonClasses("secondary", "md", width)}
+      >
         Manage
       </Link>
+    );
+    if (!mine) return manage;
+    return (
+      <div className={cn("flex items-center gap-2", block ? "w-full" : "justify-end")}>
+        <OfferingAction offering={{ ...offering, canManage: false }} base={base} block={block} />
+        {manage}
+      </div>
     );
   }
   if (offering.myStatus === "Approved") {
@@ -171,7 +187,7 @@ function sessionsLabel(n: number) {
 function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base }) {
   return (
     <CoverCard
-      to={`${base}/${offering.id}`}
+      to={coursePath(offering, base)}
       cover={
         <OfferingCoverArt src={offering.coverSrc} className="h-full">
           {!offering.coverSrc && (
@@ -215,12 +231,12 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
           {offerings.map((o) => (
             <tr
               key={o.id}
-              onClick={() => navigate(`${base}/${o.id}`)}
+              onClick={() => navigate(coursePath(o, base))}
               className="cursor-pointer"
             >
               <td>
                 <Link
-                  to={`${base}/${o.id}`}
+                  to={coursePath(o, base)}
                   onClick={(e) => e.stopPropagation()}
                   className="font-semibold text-foreground hover:underline"
                 >
