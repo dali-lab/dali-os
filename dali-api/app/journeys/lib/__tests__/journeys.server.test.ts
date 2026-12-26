@@ -436,11 +436,11 @@ describe("revisions", () => {
     const before = createJourneyContent();
     const after = { ...before, title: "Renamed" };
     db.onboardingJourneyRevision.findMany.mockResolvedValue([
-      { id: "r2", createdAt: new Date(V2), kind: "edit", versionNumber: null, content: after, createdBy: null },
-      { id: "r1", createdAt: new Date(V1), kind: "edit", versionNumber: null, content: before, createdBy: null },
+      { id: "r2", createdAt: new Date(V2), kind: "edit", versionNumber: null, content: after, author: { firstName: "Ada", lastName: "Byte", photoUrl: null } },
+      { id: "r1", createdAt: new Date(V1), kind: "edit", versionNumber: null, content: before, author: null },
     ]);
     const result = await listRevisions(member, "j1");
-    expect(result).toMatchObject({ ok: true, revisions: [{ id: "r2", changes: ["Renamed the journey to “Renamed”"] }, { id: "r1", changes: [] }] });
+    expect(result).toMatchObject({ ok: true, revisions: [{ id: "r2", author: { name: "Ada Byte" }, changes: ["Renamed the journey to “Renamed”"] }, { id: "r1", author: null, changes: [] }] });
   });
 
   it("doesn't list history to people who can't edit", async () => {

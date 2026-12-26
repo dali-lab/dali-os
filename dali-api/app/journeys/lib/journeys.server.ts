@@ -148,7 +148,8 @@ export interface JourneySummary {
   creator: JourneyCreator | null;
 }
 
-const CREATOR_SELECT = { createdBy: { select: { firstName: true, lastName: true, photoUrl: true } } } as const;
+const CREATOR_FIELDS = { select: { firstName: true, lastName: true, photoUrl: true } } as const;
+const CREATOR_SELECT = { createdBy: CREATOR_FIELDS } as const;
 const creatorName = (row: { createdBy: { firstName: string | null; lastName: string | null } | null }) =>
   row.createdBy ? fullName(row.createdBy) || null : null;
 async function creatorOf(row: {
@@ -628,7 +629,7 @@ export async function listRevisions(viewer: JourneyViewer, journeyId: string, li
     where: { journeyId },
     orderBy: { createdAt: "desc" },
     take: limit + 1,
-    select: { id: true, createdAt: true, kind: true, versionNumber: true, content: true, ...CREATOR_SELECT, authorId: true },
+    select: { id: true, createdAt: true, kind: true, versionNumber: true, content: true, author: CREATOR_FIELDS },
   });
   const revisions: RevisionEntry[] = [];
   for (let i = 0; i < Math.min(rows.length, limit); i++) {
@@ -639,7 +640,7 @@ export async function listRevisions(viewer: JourneyViewer, journeyId: string, li
       createdAt: r.createdAt.toISOString(),
       kind: r.kind as RevisionEntry["kind"],
       versionNumber: r.versionNumber,
-      author: await creatorOf({ createdBy: r.createdBy }),
+      author: await creatorOf({ createdBy: r.author }),
       changes: before ? describeChanges(content(before.content), content(r.content)) : [],
     });
   }
