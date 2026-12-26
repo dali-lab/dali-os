@@ -546,7 +546,8 @@ export function InterviewsTab({
           <div className={os.fieldLabel}>
             Interview rooms
             <div className="flex flex-wrap gap-4">
-              {availableRooms.map(room => (
+              {availableRooms?.length === 0 && <span className="text-sm font-normal text-muted-foreground">No rooms to book</span>}
+              {(availableRooms ?? []).map(room => (
                 <Checkbox
                   key={room.id}
                   label={room.name}

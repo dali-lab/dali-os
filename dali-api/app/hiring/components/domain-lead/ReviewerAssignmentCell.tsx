@@ -171,6 +171,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
           <Select
             value={selectedReviewerId}
             placeholder="Select..."
+            emptyLabel="Every reviewer is already assigned"
             onChange={(v) => setSelectedReviewerId(v)}
             options={available.map((cr) => {
               const m = cr.user;
@@ -202,6 +203,8 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
         <Button variant="secondary" size="sm" onClick={() => setAdding(true)}>
           <Plus className="size-icon-sm" /> Add reviewer
         </Button>
+      ) : localReviews.length === 0 ? (
+        <span className="text-sm text-muted-foreground">No reviewers</span>
       ) : null}
       {openReview && (
         <ReviewModal

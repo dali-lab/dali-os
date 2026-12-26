@@ -726,4 +726,15 @@ describe("BoardView cards", () => {
     expect(todo.count ?? todo.cards.length).toBe(cardsIn("Todo").length);
     expect(captured.props!.emptyLabel).toBeNull();
   });
+
+  it("says an empty column is empty only where Add task doesn't already", async () => {
+    await mount({ tasks: [task({ id: "n", status: "Todo" })] });
+    expect(column("Done").textContent).toContain("Add task");
+    expect(column("Done").textContent).not.toContain("No tasks");
+    act(() => root.unmount());
+    container.remove();
+    await mount({ canEdit: false, tasks: [task({ id: "n", status: "Todo" })] });
+    expect(column("Done").textContent).toContain("No tasks");
+    expect(column("Todo").textContent).not.toContain("No tasks");
+  });
 });

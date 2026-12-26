@@ -75,4 +75,9 @@ describe("StudioChecklist", () => {
     render([result(crit("a", "auto", ""), "fail")]);
     expect(container.textContent).toContain("Untitled criterion");
   });
+
+  it("says when there is nothing to check", () => {
+    render([]);
+    expect(container.textContent).toBe("Nothing to check yet.");
+  });
 });

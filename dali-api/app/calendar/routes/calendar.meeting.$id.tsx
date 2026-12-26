@@ -1088,6 +1088,7 @@ export default function CalendarMeetingPage() {
           />
         )}
 
+        {d.panel.rows.length === 0 && <p className="text-sm text-muted-foreground">Nobody is on the attendance list yet.</p>}
         {d.panel.rows.length > 0 && (
           <div
             key={`roster-${d.occurrenceStart}`}

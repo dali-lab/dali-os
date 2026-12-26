@@ -92,4 +92,13 @@ describe("MeetWith", () => {
     expect(onPickGroup).not.toHaveBeenCalled();
     expect(input().value).toBe("");
   });
+
+  it("says when nobody matches", async () => {
+    await mount();
+    expect(container.textContent).not.toContain("No people or groups match");
+    await type("zzz");
+    expect(container.textContent).toContain("No people or groups match");
+    await type("ada");
+    expect(container.textContent).not.toContain("No people or groups match");
+  });
 });

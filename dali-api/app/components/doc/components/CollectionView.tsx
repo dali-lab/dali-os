@@ -195,6 +195,9 @@ export function CollectionView({ fields, items }: ComponentData) {
       <div className="dali-cmp-coll__body" inert={!open}>
         <div className="dali-cmp-coll__inner">
           <CollectionFilters categories={categories} active={category} onChange={setCategory} />
+          {shown.length === 0 && (
+            <p className="text-sm text-muted-foreground">{category ? "Nothing in this category yet." : "Nothing here yet."}</p>
+          )}
           <div className="dali-cmp-coll__grid">
             {shown.map((it, i) => {
               const href = safeHref(it.href);

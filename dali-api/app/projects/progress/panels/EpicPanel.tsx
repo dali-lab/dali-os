@@ -256,7 +256,8 @@ export function EpicPanel({ id }: EpicPanelProps) {
       </PanelSection>
 
       <PanelSection title="Tasks without a story" count={looseTasks.length}>
-        <ul className="flex flex-col empty:hidden">
+        <ul className="flex flex-col">
+          {looseTasks.length === 0 && <li className="text-xs text-muted-foreground">No tasks outside a story.</li>}
           {looseTasks.map((t) => (
             <PanelListRow key={t.id} title={t.title} onOpen={() => openTask(t.id)}>
               <TaskStatusPill status={t.status} />

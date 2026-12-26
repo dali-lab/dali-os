@@ -6,6 +6,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Notice } from "~/components/ui/Notice";
 import { IconButton } from "~/components/ui/IconButton";
 import { Z } from "~/components/ui/z";
@@ -171,7 +172,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
               <span className="truncate">Continue: {next.title}</span>
               <ArrowRight className="size-icon shrink-0" aria-hidden />
             </Link>
-          ) : (
+          ) : total > 0 && (
             <span className="inline-flex items-center gap-2 text-sm font-medium text-os-green">
               <PartyPopper className="size-icon" aria-hidden />
               Journey complete
@@ -191,7 +192,11 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
         </div>
       </header>
 
-      {layout === "list" ? (
+      {total === 0 ? (
+        <EmptyState art="path-flag" title="No modules yet">
+          Modules show up here once they're added in the editor.
+        </EmptyState>
+      ) : layout === "list" ? (
         <div>
           <ModuleListView journey={journey} basePath={basePath} completed={completed} openAll={preview} />
         </div>

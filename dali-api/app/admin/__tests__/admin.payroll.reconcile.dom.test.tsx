@@ -122,6 +122,8 @@ async function click(el: Element) {
   await act(async () => {});
 }
 
+const noExternal = { ...LOADER_DATA, reconciliation: { ...REC, external: { ...REC.external, totalHours: 0, totalPay: 0, jobs: [] } } };
+
 beforeEach(() => {
   actionSpy.mockReset();
   loads.mockReset();
@@ -213,6 +215,13 @@ describe("Payroll reconcile page", () => {
     expect(text()).toContain("Unknown person");
     expect(text()).toContain("Not in DALI OS, still counted");
     expect(text()).not.toContain("Rate mismatch");
+  });
+
+  it("says there are no outside hours instead of opening an empty table", async () => {
+    await mount(noExternal);
+    await click(tab("External"));
+    expect(text()).toContain("No hours outside DALI jobs this term.");
+    expect(document.querySelector("table")).toBeNull();
   });
 
   it("external is collapsed until opened", async () => {

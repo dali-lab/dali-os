@@ -154,6 +154,7 @@ export function SetupTab({
                   name="domainId"
                   defaultValue=""
                   placeholder="Pick a domain"
+                  emptyLabel="Every domain is already added"
                   options={(data.allDomains ?? [])
                     .filter((d) => !(cycle.domains ?? []).some((cd) => cd.domainId === d.id))
                     .map((d): SelectOption => ({ value: d.id, label: d.name }))}

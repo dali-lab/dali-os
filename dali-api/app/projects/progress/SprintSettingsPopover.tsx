@@ -96,6 +96,7 @@ export function SprintSettingsPopover({
             ariaLabel="Recurring meeting"
             value={draft.meetingId ?? ""}
             placeholder="Choose a recurring meeting"
+            emptyLabel="No repeating meetings here yet. Add one in the Calendar."
             disabled={!editable}
             options={data.meetingOptions.map((m) => ({ value: m.id, label: m.title }))}
             onChange={(meetingId) => setDraft((d) => ({ ...d, meetingId }))}

@@ -109,6 +109,7 @@ export function CommentsRail({
   registerRefresh?: (refresh: () => void, threads: () => Comment[], actions: ThreadActions) => void;
 }) {
   const [comments, setComments] = useState<Comment[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
@@ -128,6 +129,7 @@ export function CommentsRail({
     if (!res.ok) return;
     const b = (await res.json()) as { comments: Comment[] };
     setComments(b.comments);
+    setLoaded(true);
   }
 
   useEffect(() => {
@@ -263,6 +265,8 @@ export function CommentsRail({
           />
         </div>
       )}
+
+      {!canComment && loaded && threads.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
 
       {threads.length > 0 && (
         <ul className="flex flex-col">

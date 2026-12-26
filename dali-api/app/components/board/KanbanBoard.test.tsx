@@ -53,6 +53,10 @@ describe("KanbanBoard render output", () => {
     expect(html).toContain("data-empty-column");
   });
 
+  it("draws no empty box when the board has no words for it", () => {
+    expect(render({ columns: cols(), emptyLabel: null })).not.toContain("data-empty-column");
+  });
+
   it("honors a custom emptyLabel", () => {
     const html = render({ columns: cols(), emptyLabel: "Nothing here" });
     expect(html).toContain("Nothing here");

@@ -140,6 +140,7 @@ export function FormBindingRow({
                 name="formId"
                 defaultValue={binding?.formId ?? ""}
                 placeholder="Choose a form"
+                emptyLabel="No forms yet"
                 ariaLabel={title}
                 options={bindableFormOptions(forms)}
                 buttonClassName="w-full"

@@ -94,3 +94,12 @@ describe("FeedbackResults", () => {
     expect(html).not.toContain("4.5");
   });
 });
+
+describe("FeedbackResults", () => {
+  it("says when nobody answered a question", () => {
+    const skipped = { id: "s1", rows: [], submitterName: null };
+    const html = render({ summary: { total: 1, questions: [summary.questions[2]!] }, submissions: [skipped] });
+    expect(html).toContain("Nobody answered this.");
+    expect(render({})).not.toContain("Nobody answered this.");
+  });
+});

@@ -236,6 +236,7 @@ export function FeedbackResults({
             <div key={q.key} className="border-t border-border pt-4">
               <h3 className="text-sm font-semibold text-foreground">{q.label}</h3>
               {q.tally && <p className="mt-1 text-sm text-muted-foreground">{q.tally}</p>}
+              {!q.tally && answers.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Nobody answered this.</p>}
               <ul className="mt-2 flex flex-col gap-2 empty:hidden">
                 {answers.map(({ id, row, name }) => (
                   <li key={id} className="whitespace-pre-wrap text-sm text-foreground">

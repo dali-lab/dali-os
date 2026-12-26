@@ -12,7 +12,7 @@ vi.mock("~/components/collab/PresenceProvider", () => ({
 
 import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
-import { CourseHub, type HubData } from "../CourseHub";
+import { CoursePeople, CourseHub, type HubData } from "../CourseHub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -313,5 +313,13 @@ describe("CourseHub for a student", () => {
     await mount(hub(), "/?tab=settings");
     expect(text()).toContain("About this course");
     expect(text()).not.toMatch(/Curriculum|Applications|Wrap up|Settings/);
+  });
+
+  it("says there are no students when only an instructor is listed", async () => {
+    const root = createRoot((container = document.body.appendChild(document.createElement("div"))));
+    act(() => root.render(<CoursePeople instructors={[{ id: "i1", name: "Ada Park", photoUrl: null }]} classmates={[]} />));
+    expect(container.textContent).toContain("Ada Park");
+    expect(container.textContent).toContain("No students yet.");
+    act(() => root.unmount());
   });
 });

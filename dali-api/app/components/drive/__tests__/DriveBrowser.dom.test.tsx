@@ -63,6 +63,7 @@ type MountOptions = {
   revealRename?: boolean;
   inlineRename?: boolean;
   typeFilter?: DriveTypeFilter;
+  onClearType?: () => void;
   scopes?: DriveTreeScope[];
   canUpload?: boolean;
   receiverViewer?: { isCore: boolean; isProjectMember: boolean };
@@ -85,6 +86,7 @@ async function mount(opts: MountOptions = {}) {
       currentScopeId: loc.scopeId,
       currentFolderId: loc.folderId,
       typeFilter: opts.typeFilter ?? "all",
+      onClearType: opts.onClearType,
       search: searchState,
       onSearchChange: vi.fn(),
       onNavigate: (scopeId: string | null, folderId: string | null) => {
@@ -2347,5 +2349,21 @@ describe("DriveBrowser: the row menu follows capabilities", () => {
     await mount({ view: "list", scopes: [withCan({ edit: true, organize: true, delete: true, share: true }), mine] });
     await contextMenu(row("doc", "d1"));
     for (const label of ["Rename", "Move to…", "Delete"]) expect(itemOf(label)?.disabled).toBe(false);
+  });
+});
+
+describe("a type filter that matches nothing", () => {
+  it("offers to clear the filter instead of calling the folder empty", async () => {
+    const onClearType = vi.fn();
+    await mount({ view: "list", typeFilter: "rubric", scopes: [{ ...lab, items: lab.items.filter((i) => i.type === "doc") }], onClearType });
+    expect(document.body.textContent).toContain("Nothing of that type here");
+    expect(document.body.textContent).not.toContain("This folder is empty");
+    await act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!.click());
+    expect(onClearType).toHaveBeenCalledOnce();
+  });
+
+  it("says so in columns too", async () => {
+    await mount({ typeFilter: "rubric", scopes: [{ ...lab, items: lab.items.filter((i) => i.type === "doc") }] });
+    expect(document.body.textContent).toContain("Nothing of that type here");
   });
 });

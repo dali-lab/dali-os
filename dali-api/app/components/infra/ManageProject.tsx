@@ -363,6 +363,11 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
           </tr>
         </thead>
         <tbody>
+          {np.endpoints.length === 0 && (
+            <tr>
+              <td colSpan={5} className="text-muted-foreground">No computes on this project.</td>
+            </tr>
+          )}
           {np.endpoints.map((e) => (
             <EndpointRow key={e.id} project={p} np={np} e={e} infra={infra} endpointAction={endpoint} />
           ))}

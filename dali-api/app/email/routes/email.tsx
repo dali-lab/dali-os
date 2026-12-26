@@ -223,6 +223,11 @@ export default function EmailPage() {
     return `?${next.toString()}`;
   };
 
+  const clearSearch = () => {
+    setSearch("");
+    if (data.query) navigate(withParams({ q: null, ask: null, in: null, t: null }));
+  };
+
   const runSearch = async () => {
     const text = search.trim();
     if (!text) {
@@ -431,10 +436,7 @@ export default function EmailPage() {
                     label="Clear search"
                     icon={X}
                     className="absolute right-1.5 top-1/2 -translate-y-1/2"
-                    onClick={() => {
-                      setSearch("");
-                      if (data.query) navigate(withParams({ q: null, ask: null, in: null, t: null }));
-                    }}
+                    onClick={clearSearch}
                   />
                 )
               )}
@@ -491,7 +493,7 @@ export default function EmailPage() {
                   )}
                 </div>
               ) : threads.length === 0 ? (
-                <InboxEmpty hasInbox={connected.length > 0} />
+                <InboxEmpty hasInbox={connected.length > 0} onClearSearch={data.query ? clearSearch : undefined} />
               ) : (
                 <>
                   {threads.map((t) => {

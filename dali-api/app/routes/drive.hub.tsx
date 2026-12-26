@@ -682,6 +682,7 @@ export default function DriveHub() {
           currentScopeId={effectiveScopeId}
           currentFolderId={currentFolderId}
           typeFilter={typeFilter}
+          onClearType={() => setTypeFilter("all")}
           search={search}
           onSearchChange={onSearchChange}
           onNavigate={onNavigate}

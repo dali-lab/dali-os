@@ -288,7 +288,8 @@ Ask: does the person need the page behind it while they use it?
 - Search or filters that match nothing: `NoResults`. It has the search drawing, what
   didn't match, and Clear filters, which clears both. In a menu or popover, where the
   drawing would crowd the list, use `compact`.
-- Inside a card: one 13px grey line.
+- Inside a card: one 13px grey line. A menu or picker that opens with nothing in it says why
+  (`emptyLabel`). Never an empty box.
 
 ### Saving and loading
 

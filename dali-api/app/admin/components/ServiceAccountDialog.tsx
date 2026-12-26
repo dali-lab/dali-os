@@ -90,6 +90,7 @@ export function ServiceAccountDialog({
               defaultValue={account?.projectId ?? undefined}
               options={options.projects.map((p) => ({ value: p.id, label: p.name }))}
               placeholder="Choose a project"
+              emptyLabel="No projects yet"
               ariaLabel="Project"
               required
               buttonClassName="w-full"

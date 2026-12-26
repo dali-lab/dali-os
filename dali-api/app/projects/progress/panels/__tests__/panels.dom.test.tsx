@@ -301,6 +301,14 @@ describe("TaskPanel autosave", () => {
     expect(q("[data-panel-body=task]")!.textContent).toContain("Looks good");
   });
 
+  it("tells viewers a task has no checklist", async () => {
+    await render({ url: "/?side=task:t2", canEdit: false });
+    expect(q("[data-panel-body=task]")!.textContent).toContain("No checklist.");
+    cleanup();
+    await render({ url: "/?side=task:t2" });
+    expect(q("[data-panel-body=task]")!.textContent).not.toContain("No checklist.");
+  });
+
   it("is read-only for viewers", async () => {
     await render({ url: "/?side=task:t1", canEdit: false });
     expect(byLabel<HTMLInputElement>("Title")!.disabled).toBe(true);

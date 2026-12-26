@@ -105,4 +105,10 @@ describe("journey module links", () => {
     await mount(() => <ModuleRoute {...({ loaderData } as unknown as Parameters<typeof ModuleRoute>[0])} />, "/");
     expect(hrefs()).toContain("/journeys/web/j1");
   });
+
+  it("does not call a journey with no modules complete", async () => {
+    await mount(() => <JourneyMapView data={mapData({ journey: { ...journey, modules: [] }, preview: true })} links={PORTAL} />);
+    expect(document.body.textContent).toContain("No modules yet");
+    expect(document.body.textContent).not.toContain("Journey complete");
+  });
 });

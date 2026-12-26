@@ -69,3 +69,13 @@ describe("EventPanel Escape", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe("EventPanel guest list", () => {
+  it.each([
+    [{ goingCount: 0, viewerGoing: false }, "No one has said they're going yet."],
+    [{ goingCount: 1, viewerGoing: true }, "Just you so far."],
+  ])("says who is going when the list is empty", async (over, said) => {
+    await mountPage(<EventPanel event={{ ...event, ...over }} tz="America/New_York" onClose={() => {}} onEdit={() => {}} />);
+    expect(document.body.textContent).toContain(said);
+  });
+});

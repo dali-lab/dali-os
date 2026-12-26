@@ -277,7 +277,7 @@ test.describe('Drive hub', () => {
   });
 
   // ── Test I: New→Agreement (Core) ─────────────────────────────────────────────
-  test('(I) New→Agreement creates an agreement and navigates to /documents/agreement/', async ({
+  test('(I) New→Agreement creates an agreement and opens it without a naming prompt', async ({
     page,
   }) => {
     await page.goto('/drive?scope=core');
@@ -286,16 +286,8 @@ test.describe('Drive hub', () => {
     await expect(page.getByTestId('drive-new-agreement')).toBeVisible();
     await page.getByTestId('drive-new-agreement').click();
 
-    // A naming prompt now precedes creation (consistent with New document).
-    const input = page.locator('[role="dialog"] input[type="text"]');
-    await input.waitFor();
-    await input.fill(`E2E agreement ${Date.now()}`);
-
-    await Promise.all([
-      page.waitForURL(/\/documents\/agreement\//, { timeout: 10_000 }),
-      page.getByRole('button', { name: 'Create' }).click(),
-    ]);
-    expect(page.url()).toMatch(/\/documents\/agreement\//);
+    await page.waitForURL(/\/documents\/agreement\//, { timeout: 15_000 });
+    await expect(page.locator('[role="dialog"] input[type="text"]')).toHaveCount(0);
   });
 
   // ── Test J: real dnd-kit drag moves a doc into a folder ──────────────────────

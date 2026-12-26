@@ -103,6 +103,7 @@ export function VaultManageDialog({
           <span>2FA</span>
           <span />
         </div>
+        {data.members.length === 0 && <p className={`${ROW_CLASS} text-muted-foreground`}>No one is in this group yet.</p>}
         {data.members.map((m) => {
           const status = MEMBER_STATUS[m.status];
           return (

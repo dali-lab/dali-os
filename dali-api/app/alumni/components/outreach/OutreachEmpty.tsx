@@ -43,25 +43,14 @@ export function NoMatches() {
   );
 }
 
-export function EmptyColumnCard() {
-  return (
-    <div data-empty-column className="flex items-center gap-2 rounded-os-item border border-dashed border-border p-3 opacity-60" aria-hidden>
-      <div className="h-5 w-5 shrink-0 rounded-full bg-muted" />
-      <div className="flex flex-1 flex-col gap-1.5">
-        <div className="h-1.5 w-3/4 rounded-full bg-muted" />
-        <div className="h-1.5 w-1/2 rounded-full bg-muted" />
-      </div>
-    </div>
-  );
-}
-
 export function EmptyInitiativeColumn({ initiative }: { initiative: OutreachInitiative }) {
   const { data, canEdit } = useProgress();
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <EmptyColumnCard />
-      {initiative.roles.every((r) => r.archived) && (
+      {!initiative.roles.every((r) => r.archived) ? (
+        <p data-empty-column className="px-1 text-sm text-muted-foreground">No alumni</p>
+      ) : (
         <div data-no-roles className="flex items-center justify-between gap-2 px-1 text-sm text-muted-foreground">
           <span>No roles yet</span>
           {canEdit && (

@@ -138,4 +138,9 @@ describe("stateTone", () => {
     for (const s of ["idle", "stopped", "suspended"]) expect(stateTone(s)).toBe("idle");
     expect(stateTone("init")).toBe("warn");
   });
+
+  it("says when a database project has no computes", async () => {
+    await mount(project({ neon: { orgId: "org", projects: [neonProject({ name: "Deserto db", branches: [branch("b0", "main", { default: true })], endpoints: [] })] } }));
+    expect(text()).toContain("No computes on this project.");
+  });
 });

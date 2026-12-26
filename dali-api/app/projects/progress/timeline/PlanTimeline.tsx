@@ -40,6 +40,7 @@ import { MilestoneChip } from "./MilestoneChip";
 import { carryLabel, isUnscheduled, type TimelineMilestone, type TimelineRow } from "./sources";
 import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { movedOrder, type PlanKind } from "./actions";
 import { NameField } from "./NameField";
 import { NewStoryRow } from "./NewStoryRow";
@@ -107,6 +108,8 @@ export type PlanTimelineProps = {
   onAddStory?: (epicId: string) => void;
   emptyText: string;
   emptyArt?: EmptyStateArt;
+  /** Set when there are epics and filters could be hiding them. */
+  onClearFilters?: () => void;
   measuredWidth?: number;
   planning?: TimelinePlanning;
   groupUnscheduled?: boolean;
@@ -370,6 +373,14 @@ export function PlanTimeline(props: PlanTimelineProps) {
     setDrag(null);
     if (!cur) return;
     if (cur.span.startMs !== origin.startMs || cur.span.endMs !== origin.endMs) props.onReschedule?.(origin.id, cur.span);
+  }
+
+  if (rows.length === 0 && props.onClearFilters && !newEpicField) {
+    return (
+      <NoResults title="No epics match" onClear={props.onClearFilters}>
+        Epics show up here when their stories or tasks match the filters.
+      </NoResults>
+    );
   }
 
   if (rows.length === 0 && plan) {

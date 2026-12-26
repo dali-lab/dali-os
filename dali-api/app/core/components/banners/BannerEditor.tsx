@@ -430,6 +430,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                     value={draft.untilFormId || undefined}
                     ariaLabel="Form"
                     placeholder="Pick a form"
+                    emptyLabel="No forms yet"
                     buttonClassName="w-full"
                     options={data.forms.map((f) => ({
                       value: f.id,

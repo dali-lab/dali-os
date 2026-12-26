@@ -196,7 +196,7 @@ export function ShareDialog({
   const [inherited, setInherited] = useState<InheritedScope | null>(null);
   const [sources, setSources] = useState<AccessSources | null>(null);
   const [query, setQuery] = useState("");
-  const [members, setMembers] = useState<Option[]>([]);
+  const [members, setMembers] = useState<Option[] | null>(null);
   const [groups, setGroups] = useState<Option[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -241,11 +241,11 @@ export function ShareDialog({
     if (!open) return;
     const q = query.trim();
     if (q.length < 2) {
-      setMembers([]);
+      setMembers(null);
       return;
     }
     const t = setTimeout(() => {
-      void post({ intent: "share-options", q }).then((d) => setMembers(d.members ?? []));
+      void post({ intent: "share-options", q }).then((d) => setMembers(d.members ?? null));
     }, 200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -382,7 +382,8 @@ export function ShareDialog({
           size="sm"
           containerClassName="w-full"
         />
-        {members.length > 0 && (
+        {members?.length === 0 && <p className="px-2 text-sm text-muted-foreground">No one by that name</p>}
+        {members && members.length > 0 && (
           <ul className="flex flex-col gap-0.5 border border-border rounded-md p-1">
             {members.map((m) => {
               const shared = alreadyShared.has(`User:${m.id}`);

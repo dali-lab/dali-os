@@ -1147,6 +1147,7 @@ function ExternalPanel({ rec }: { rec: ReconciliationResult }) {
   const [open, setOpen] = useState(false);
   const ext = rec.external;
   const people = new Set(ext.jobs.map((j) => j.netId)).size;
+  if (ext.jobs.length === 0) return <PanelEmpty>No hours outside DALI jobs this term.</PanelEmpty>;
 
   return (
     <div className="flex flex-col gap-3">

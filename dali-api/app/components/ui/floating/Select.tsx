@@ -126,6 +126,7 @@ export function Select<T extends string = string>({
   searchable = false,
   searchPlaceholder = "Search",
   noMatchesLabel = "No matches",
+  emptyLabel = "Nothing to choose from",
 }: {
   /** Controlled value. Omit for uncontrolled/form usage (see `name`). */
   value?: T;
@@ -160,6 +161,8 @@ export function Select<T extends string = string>({
   searchable?: boolean;
   searchPlaceholder?: string;
   noMatchesLabel?: string;
+  /** What the open list says when there are no options. */
+  emptyLabel?: string;
 }) {
   const panelClass = usePanelClass();
   const isControlled = value !== undefined;
@@ -332,7 +335,7 @@ export function Select<T extends string = string>({
                   onQuery={setQuery}
                   onChoose={choose}
                   placeholder={searchPlaceholder}
-                  noMatchesLabel={noMatchesLabel}
+                  noMatchesLabel={options.length === 0 ? emptyLabel : noMatchesLabel}
                   ariaLabel={ariaLabel}
                 />
               </div>
@@ -343,6 +346,9 @@ export function Select<T extends string = string>({
                 className={`${panelClass} max-w-[18rem]`}
                 {...getFloatingProps()}
               >
+                {options.length === 0 && (
+                  <li className="px-3 py-2 text-sm text-muted-foreground">{emptyLabel}</li>
+                )}
                 {options.map((o, i) => {
                   const isSelected = o.value === selected;
                   const isActive = i === activeIndex;

@@ -349,4 +349,12 @@ describe("Timeline empty state", () => {
     expect(button("Bring over unfinished epics")).toBeNull();
     expect(carryoverGets(calls)).toEqual([]);
   });
+
+  it("clears filters that hide every epic on the timeline", async () => {
+    const { router } = await mount({ url: "/?view=timeline&owner=nobody" });
+    expect(document.body.textContent).toContain("No epics match");
+    await click(button("Clear filters"));
+    expect(router.state.location.search).not.toContain("owner");
+    expect(document.body.textContent).not.toContain("No epics match");
+  });
 });

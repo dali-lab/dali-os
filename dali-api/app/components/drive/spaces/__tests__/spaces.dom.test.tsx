@@ -376,6 +376,19 @@ describe("PastPanel", () => {
     await act(async () => q("past-space-c")!.click());
     expect(onOpenSpace).toHaveBeenCalledWith(spaces[2]);
   });
+
+  it("tells no past spaces apart from filters that match none", async () => {
+    stubFetch({ "/api/drive/past": { spaces: [] } });
+    await mount(createElement(MemoryRouter, null, createElement(PastPanel, { onOpenSpace: vi.fn() })));
+    expect(container.textContent).toContain("No past spaces yet");
+    act(() => root.unmount());
+    container.remove();
+    stubFetch({ "/api/drive/past": { spaces } });
+    await mount(createElement(MemoryRouter, { initialEntries: ["/?q=zzz"] }, createElement(PastPanel, { onOpenSpace: vi.fn() })));
+    expect(container.textContent).toContain("No past spaces match");
+    await act(async () => all("button").find((b) => b.textContent === "Clear filters")!.click());
+    expect(shown()).toHaveLength(3);
+  });
 });
 
 describe("a space's line", () => {

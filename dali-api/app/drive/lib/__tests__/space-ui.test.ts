@@ -52,6 +52,7 @@ describe("space header facts", () => {
     expect(membersChipLabel("project", 6)).toBe("Project team, 6");
     expect(membersChipLabel("course", 18)).toBe("Course members, 18");
     expect(membersChipLabel("core", 9)).toBe("Core, 9");
+    expect(membersChipLabel("project", 0)).toBeNull();
     expect(membersChipLabel("mine", 1)).toBeNull();
     expect(membersChipLabel("lab", 1)).toBeNull();
   });
