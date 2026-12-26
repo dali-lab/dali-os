@@ -738,6 +738,7 @@ export function StaffingBoard({
   const columns: KanbanColumn<MemberCardModel>[] = [
     {
       id: UNASSIGNED,
+      tint: "quiet",
       cards: unassignedCards,
       className: shell(),
       listClassName: listClass,

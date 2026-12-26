@@ -73,9 +73,10 @@ describe("old status looks", () => {
     expect(uiPill.filter(({ src }) => /<Pill\s[^>]*\s(tone|size|outline)[=\s>]/.test(src)).map(({ f }) => f)).toEqual([]);
   });
 
-  it("boards have no colored header and cards no stripe", () => {
+  it("only a column's tint colors a board header, and cards have no stripe", () => {
     expect(APP_CSS).not.toMatch(/--os-status-\w+-(header|dot)/);
     expect(offenders(/--os-status-\w+-header|os-board-title|accentEdge|headerStyle/)).toEqual([]);
+    expect(offenders(/data-tint=/)).toEqual(["components/board/KanbanBoard.tsx"]);
   });
 
   it("every board column comes from the shared column", () => {

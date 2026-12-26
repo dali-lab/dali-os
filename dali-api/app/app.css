@@ -2003,6 +2003,34 @@ html.dark .guest-day--picked {
   }
 }
 
+/* Board columns that wear a tint (board/KanbanBoard.tsx). */
+@layer components {
+  [data-tint="unset"] {
+    --column-tint: var(--color-os-dot-unset);
+  }
+  [data-tint="queued"] {
+    --column-tint: var(--color-os-dot-queued);
+  }
+  [data-tint="active"] {
+    --column-tint: var(--color-os-dot-active);
+  }
+  [data-tint="waiting"] {
+    --column-tint: var(--color-os-dot-waiting);
+  }
+  [data-tint="done"] {
+    --column-tint: var(--color-os-dot-done);
+  }
+  [data-tint="stopped"] {
+    --column-tint: var(--color-os-dot-stopped);
+  }
+  [data-tint]:not([data-tint="quiet"]) > [data-slot="header"] {
+    border-radius: 11px 11px 0 0;
+    padding-bottom: 8px;
+    background-color: color-mix(in srgb, var(--column-tint) 16%, transparent);
+    --color-os-muted: color-mix(in srgb, var(--color-os-fg) 80%, transparent);
+  }
+}
+
 /* Picture cards (ui/CoverCard.tsx). */
 @layer components {
   .os-cover-card {

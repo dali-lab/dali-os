@@ -97,6 +97,7 @@ export function RenewalsBoard({
       id: col,
       title: RENEWAL_COLUMN_LABELS[col],
       meaning: MEANING[col],
+      tint: "status",
       className: "w-full md:flex-1 md:min-w-[16rem]",
       headerExtra: spots ? <span className="shrink-0 text-xs text-os-muted">{spots}</span> : undefined,
       cards: list,

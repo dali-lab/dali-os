@@ -145,6 +145,8 @@ export function PartnerBoard({
       return {
         id: stage,
         collapsed: true,
+        meaning: STAGE_TONE[stage],
+        tint: "status",
         className: "w-full md:w-11",
         headerExtra: (
           <Tooltip content={`Expand ${label}`}>
@@ -183,6 +185,7 @@ export function PartnerBoard({
       id: stage,
       title: label,
       meaning: STAGE_TONE[stage],
+      tint: "status",
       className: "w-full md:flex-1 md:min-w-[15rem]",
       headerExtra: (
           <IconButton

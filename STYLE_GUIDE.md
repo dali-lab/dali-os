@@ -119,7 +119,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 - `Pill` without a dot is a plain label. A domain, term or tag keeps its own
   chip (`DomainChips`, `BoardCardChip`).
 - **Board columns** are a card: 1px line, 12px corners. The header is the dot, the name and the count.
-  No colored header, no stripe on a card. Task boards keep a quiet "Add task" in each column, which
+  The header is colored only by a column's `tint` (section 11). No stripe on a card. Task boards keep a quiet "Add task" in each column, which
   starts it in that status; other boards have none. Use `KanbanBoard`, or `board/column.tsx`.
 - Tasks, stories and epics: `StatusDot`, `StatusPill` and `TASK_STATUS_OPTIONS`
   in `app/projects/progress/PropertyChip.tsx`.
@@ -355,6 +355,15 @@ so the page still belongs here.
   `CoverCard`.
 - **Props**: `color` is an id from `CARD_COLORS`: the owner's pick, or one color for each kind. The
   rest are the same as a plain `CoverCard`.
+
+### Column tint: `tint` on a `KanbanBoard` column
+
+- **For**: `tint="status"` washes the header in its dot's color, on a board people scan by stage:
+  partner applications, renewals, outreach. `tint="quiet"` gives a column a quiet ground when it
+  isn't one of the steps, like Unassigned in Staffing.
+- **Not for**: task boards, where the cards matter more than the columns. Never tint the cards.
+- The dot, the name and the count stay, so the color is never the only sign. `status` needs a
+  `meaning` and does nothing without one.
 
 ## 12. Values
 
