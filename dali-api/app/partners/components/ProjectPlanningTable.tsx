@@ -17,7 +17,7 @@ function ProjectRow({
 }) {
   const cells = (
     <>
-      <span className="min-w-0 truncate font-semibold text-foreground">
+      <span className={cn("min-w-0 truncate", row.counted ? "font-semibold text-foreground" : "text-muted-foreground")}>
         {row.iconEmoji && <span aria-hidden className="mr-1.5">{row.iconEmoji}</span>}
         {row.name}
       </span>
@@ -25,7 +25,7 @@ function ProjectRow({
         <Pill dot={PLANNING_STATE_MEANING[row.state]}>{planningStateLabel(row)}</Pill>
       </span>
       <span className="min-w-0 truncate text-muted-foreground">{row.piName ?? "No PI"}</span>
-      <span className={cn("tabular-nums", row.counted ? "text-foreground" : "text-os-muted")}>{row.spots}</span>
+      <span className={cn("tabular-nums", row.counted ? "text-foreground" : "text-os-muted")}>{row.counted || row.spots === 0 ? row.spots : `+${row.spots}`}</span>
       <span className="min-w-0 truncate text-muted-foreground">
         {row.domains.length > 0 ? row.domains.map((d) => `${d.name} ${d.count}`).join(", ") : "No spots set"}
       </span>
@@ -35,7 +35,7 @@ function ProjectRow({
     <button
       type="button"
       onClick={() => onRowClick(row.kind, row.refId)}
-      className={cn(GRID, ROW_CLASS, "w-full")}
+      className={cn(GRID, ROW_CLASS, "w-full", !row.counted && "bg-os-well")}
     >
       {cells}
     </button>
@@ -84,6 +84,7 @@ export function ProjectPlanningTable({
       </div>
     );
   }
+  const waiting = [...renewing, ...fresh].reduce((n, r) => (r.counted ? n : n + r.spots), 0);
   return (
     <div className="overflow-x-auto rounded-os-card bg-card border border-border">
       <div className="min-w-[840px]">
@@ -100,7 +101,12 @@ export function ProjectPlanningTable({
           <span>Total</span>
           <span />
           <span />
-          <span className="col-span-2 tabular-nums">{spotsLabel(totals.renewing, totals.fresh)}</span>
+          <span className="col-span-2 tabular-nums">
+            {spotsLabel(totals.renewing, totals.fresh)}
+            {waiting > 0 && (
+              <span className="block text-sm font-normal text-muted-foreground">+{waiting} more if the undecided ones go ahead</span>
+            )}
+          </span>
         </div>
         {maintaining.length > 0 && (
           <>

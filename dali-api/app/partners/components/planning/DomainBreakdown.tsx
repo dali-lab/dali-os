@@ -51,11 +51,11 @@ export function DomainBreakdown({
 function BreakdownCells({ row }: { row: PlanningBreakdownRow }) {
   return (
     <>
-      <span className={cn(INDENT, "min-w-0 truncate text-foreground")}>
+      <span className={cn(INDENT, "min-w-0 truncate", row.counted ? "text-foreground" : "text-muted-foreground")}>
         {row.iconEmoji && <span aria-hidden className="mr-1.5">{row.iconEmoji}</span>}
         {row.name}
       </span>
-      <span className={cn("tabular-nums", row.counted ? "text-foreground" : "text-os-muted")}>{row.count}</span>
+      <span className={cn("tabular-nums", row.counted ? "text-foreground" : "text-os-muted")}>{row.counted ? row.count : `+${row.count}`}</span>
       <span />
       <span>
         <Pill dot={PLANNING_STATE_MEANING[row.state]}>{planningStateLabel(row)}</Pill>
