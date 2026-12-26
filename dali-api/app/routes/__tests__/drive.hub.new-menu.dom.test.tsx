@@ -91,7 +91,7 @@ async function mountMenu(s: Scope, currentFolderId: string | null = null, action
         uploading: false,
         onTemplate: () => {},
         currentFolderId,
-        onCreated,
+        onOpen,
       }),
     );
   });
@@ -177,52 +177,37 @@ describe("New menu: New notebook", () => {
     expect(labels.slice(labels.indexOf("New whiteboard"), labels.indexOf("New notebook") + 1)).toEqual(["New whiteboard", "New slide deck", "New notebook"]);
   });
 
-  it("posts a lab notebook and reveals it in place", async () => {
+  it("creates a lab notebook without asking for a name and opens it", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: "nb1" }) });
     vi.stubGlobal("fetch", fetchMock);
-    prompt.mockResolvedValue("  Weekly  ");
     await mountMenu(scope({ id: "lab" }), "f1");
     await choose("lab");
-    expect(prompt).toHaveBeenCalledWith(expect.objectContaining({ title: "New notebook", defaultValue: "New notebook" }));
+    expect(prompt).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/notebooks");
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body)).toEqual({
-      title: "Weekly",
+      title: "Untitled notebook",
       workspaceType: "Lab",
       workspaceId: null,
       parentPageId: "f1",
       templatePageId: null,
     });
-    expect(onCreated).toHaveBeenCalledWith("nb1");
-    expect(assign).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("/documents/nb1");
   });
 
   it("posts a project notebook with the project id", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: "nb2" }) });
     vi.stubGlobal("fetch", fetchMock);
-    prompt.mockResolvedValue("Sprint log");
     await mountMenu(scope({ id: "p1" }));
     await choose("p1");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
-      title: "Sprint log",
       workspaceType: "Project",
       workspaceId: "p1",
       parentPageId: null,
     });
-    expect(onCreated).toHaveBeenCalledWith("nb2");
-  });
-
-  it("posts nothing when the name prompt is cancelled", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    prompt.mockResolvedValue(null);
-    await mountMenu(scope({ id: "lab" }));
-    await choose("lab");
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(assign).not.toHaveBeenCalled();
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledWith("/documents/nb2");
   });
 
   it("shows the server's message and stays put when the create fails", async () => {
@@ -230,12 +215,10 @@ describe("New menu: New notebook", () => {
       "fetch",
       vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "Folder is too deeply nested" }) }),
     );
-    prompt.mockResolvedValue("Deep");
     await mountMenu(scope({ id: "lab" }));
     await choose("lab");
     expect(toastError).toHaveBeenCalledWith("Folder is too deeply nested");
-    expect(assign).not.toHaveBeenCalled();
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });
 
@@ -314,15 +297,16 @@ describe("New menu: creating in place", () => {
     },
   );
 
-  it("a new form still opens its editor", async () => {
+  it("a new form is created without a prompt and opened at once", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, formId: "form1" }) }));
-    prompt.mockResolvedValue("Survey");
     await mountMenu(scope({ id: "lab" }));
     await act(async () => {
       document.querySelector<HTMLElement>('[data-testid="drive-new-form"]')!.closest<HTMLElement>('[role="menuitem"]')!.click();
     });
-    expect(assign).toHaveBeenCalledWith("/forms/edit/form1");
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(prompt).not.toHaveBeenCalled();
+    const body = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1].body as FormData;
+    expect(body.get("name")).toBe("Untitled form");
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("/forms/edit/form1");
   });
 });
 
@@ -357,17 +341,16 @@ describe("New menu: agreements and rubrics", () => {
   it("creates a rubric in the open folder and opens its editor", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, rubricId: "r1" }) });
     vi.stubGlobal("fetch", fetchMock);
-    prompt.mockResolvedValue("  Design rubric ");
     await mountMenu(scope({ id: "core", rootFolderId: "core-root" }), "sub", {}, true);
     await click("drive-new-rubric");
-    expect(posted(fetchMock)).toEqual({ url: "/api/rubrics", body: { name: "Design rubric", folderPageId: "sub" } });
-    expect(assign).toHaveBeenCalledWith("/hiring/rubrics/r1");
+    expect(posted(fetchMock)).toEqual({ url: "/api/rubrics", body: { name: "Untitled rubric", folderPageId: "sub" } });
+    expect(prompt).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledWith("/hiring/rubrics/r1");
   });
 
   it("files a rubric at the Core root when no folder is open, and the server puts it in the Hiring folder", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, rubricId: "r1" }) });
     vi.stubGlobal("fetch", fetchMock);
-    prompt.mockResolvedValue("Design rubric");
     await mountMenu(scope({ id: "core", rootFolderId: "core-root" }), null, {}, true);
     await click("drive-new-rubric");
     expect(posted(fetchMock).body.folderPageId).toBe("core-root");
@@ -375,32 +358,35 @@ describe("New menu: agreements and rubrics", () => {
 
   it("says so and stays put when the rubric can't be created", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "Forbidden" }) }));
-    prompt.mockResolvedValue("Design rubric");
     await mountMenu(scope({ id: "core" }), null, {}, true);
     await click("drive-new-rubric");
     expect(toastError).toHaveBeenCalledWith("Couldn't create the rubric");
-    expect(assign).not.toHaveBeenCalled();
-  });
-
-  it("posts nothing when the rubric name prompt is cancelled", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    prompt.mockResolvedValue(null);
-    await mountMenu(scope({ id: "core" }), null, {}, true);
-    await click("drive-new-rubric");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("creates an agreement in the open folder", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, redirected: true, url: "http://x/core/agreements/a1" });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, redirected: true, url: "http://x/documents/agreement/a1" });
     vi.stubGlobal("fetch", fetchMock);
-    prompt.mockResolvedValue("NDA");
     await mountMenu(scope({ id: "core", rootFolderId: "core-root" }), "legal", {}, true);
     await click("drive-new-agreement");
     const { url, body } = posted(fetchMock);
     expect(url).toBe("/core/agreements");
-    expect(body).toMatchObject({ intent: "create", name: "NDA", folderPageId: "legal" });
-    expect(assign).toHaveBeenCalledWith("http://x/documents/agreement/a1");
+    expect(body).toMatchObject({ intent: "create", name: "Untitled agreement", folderPageId: "legal" });
+    expect(prompt).not.toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledWith("/documents/agreement/a1");
+  });
+
+  it.each([
+    ["refuses", async () => ({ ok: false, redirected: false, url: "http://x/core/agreements" })],
+    ["shows an error page", async () => ({ ok: true, redirected: false, url: "http://x/core/agreements" })],
+    ["sends them to sign in", async () => ({ ok: true, redirected: true, url: "http://x/login" })],
+    ["can't be reached", async () => Promise.reject(new TypeError("offline"))],
+  ])("says so when the server %s instead of making the agreement", async (_what, answer) => {
+    vi.stubGlobal("fetch", vi.fn(answer));
+    await mountMenu(scope({ id: "core" }), null, {}, true);
+    await click("drive-new-agreement");
+    expect(toastError).toHaveBeenCalledWith("Couldn't create the agreement");
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });
 
@@ -452,7 +438,7 @@ describe("New menu: New deck from PowerPoint", () => {
     await pick(pptxFile());
     expect(createSlides).toHaveBeenCalledWith("Q4 review");
     expect(pptx.stashImport).toHaveBeenCalledWith("deck1", { slides, skipped: { chart: 1 } });
-    expect(onCreated).toHaveBeenCalledWith("deck1");
+    expect(onOpen).toHaveBeenCalledWith("/slides/deck1");
   });
 
   it("rejects a file that isn't a .pptx before reading it", async () => {
@@ -462,7 +448,7 @@ describe("New menu: New deck from PowerPoint", () => {
     expect(toastError).toHaveBeenCalledWith(expect.stringContaining(".pptx"));
     expect(pptx.parsePptxFile).not.toHaveBeenCalled();
     expect(createSlides).not.toHaveBeenCalled();
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("creates no deck when the file can't be read", async () => {
@@ -472,7 +458,7 @@ describe("New menu: New deck from PowerPoint", () => {
     await pick(pptxFile());
     expect(createSlides).not.toHaveBeenCalled();
     expect(toastError).toHaveBeenCalledWith("That file couldn't be read.", expect.anything());
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it("opens the empty deck and says so when the slides can't be carried over", async () => {
@@ -480,13 +466,13 @@ describe("New menu: New deck from PowerPoint", () => {
     await mountMenu(scope({ id: "lab" }), null, { createSlides: vi.fn().mockResolvedValue("deck2") });
     await pick(pptxFile());
     expect(toastError).toHaveBeenCalledWith(expect.stringContaining("Import slides"), expect.anything());
-    expect(onCreated).toHaveBeenCalledWith("deck2");
+    expect(onOpen).toHaveBeenCalledWith("/slides/deck2");
   });
 
   it("stops when the deck can't be created", async () => {
     await mountMenu(scope({ id: "lab" }), null, { createSlides: vi.fn().mockResolvedValue(null) });
     await pick(pptxFile());
     expect(pptx.stashImport).not.toHaveBeenCalled();
-    expect(onCreated).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });

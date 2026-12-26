@@ -131,6 +131,21 @@ describe("DriveHub spaces", () => {
     expect(q("drive-space-home")!.getAttribute("aria-current")).toBe("page");
   });
 
+  it("shows a folder made from Home in My Drive, with its name ready to type", async () => {
+    const data = { ...base, spaces: SPACES, driveScopes: [{ ...scopes[0], items: [item("folder", "f9", null, { title: "New folder" })] }, ...scopes.slice(1)] };
+    FETCHED["/api/notes"] = { id: "f9" };
+    vi.stubGlobal("CSS", { escape: (v: string) => v });
+    Element.prototype.scrollIntoView = () => {};
+    await mountHub("/drive", data);
+    await click("drive-new-menu-mine");
+    await act(async () => document.querySelector<HTMLElement>('[data-testid="drive-new-folder-mine"]')!.closest<HTMLElement>('[role="menuitem"]')!.click());
+    await settle();
+    await settle();
+    delete FETCHED["/api/notes"];
+    expect(search).toContain("scope=mine");
+    expect([...container!.querySelectorAll("input")].map((i) => i.value)).toContain("New folder");
+  });
+
   it("opens Lab with its fixed line and no info card or members chip", async () => {
     await mountHub("/drive?scope=lab", { ...base, spaces: SPACES });
     expect(q("space-title")!.textContent).toBe("Lab");

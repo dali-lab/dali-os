@@ -339,6 +339,8 @@ export default function DriveHub() {
     });
   }
 
+  const onHome = !!spaces && !searchParams.get("scope");
+
   // Per-scope action factory map. Creates land in the current folder for the
   // scope being browsed; other scopes (search-result rows) only rename/move/
   // delete, so their create-folder target doesn't matter.
@@ -354,7 +356,10 @@ export default function DriveHub() {
           toast,
           driveNameOf: (drive) => driveName(driveScopes, drive),
           revalidate: () => revalidate([scope.id]),
-          onCreated: (id, opts) => onCreated(id, opts, scope.id),
+          onCreated: (id, opts) => {
+            if (onHome) onNavigate(scope.id, null);
+            onCreated(id, opts, scope.id);
+          },
           onOpen: openCreated,
           hiding: { hide: pendingHidden.hide },
           history,
@@ -364,7 +369,7 @@ export default function DriveHub() {
     return map;
     // pendingHidden.hide is stable; the object changes with the hidden set, which the actions don't read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [driveScopes, effectiveScopeId, currentFolderId, toast, revalidate, onCreated, openCreated, history, pendingHidden.hide]);
+  }, [driveScopes, effectiveScopeId, currentFolderId, toast, revalidate, onCreated, openCreated, onHome, onNavigate, history, pendingHidden.hide]);
   const scopeActionsRef = useRef(scopeActionsMap);
   scopeActionsRef.current = scopeActionsMap;
 
@@ -449,7 +454,6 @@ export default function DriveHub() {
     [effectiveScopeId, scopeActionsMap, driveScopes, toast, history, revalidate, pendingHidden],
   );
 
-  const onHome = !!spaces && !searchParams.get("scope");
   const createScope = currentScope ?? (onHome ? (driveScopes.find((s) => s.id === "mine") ?? null) : null);
 
   function uploadTargetFor(folderId: string | null): UploadTarget | UploadBlocked {
@@ -628,10 +632,7 @@ export default function DriveHub() {
         uploading={uploading}
         onTemplate={() => setTemplatePickerOpen(true)}
         currentFolderId={currentFolderId}
-        onCreated={(id) => {
-          if (onHome) onNavigate(createScope.id, null);
-          onCreated(id);
-        }}
+        onOpen={openCreated}
       />
     ) : (
       <Button

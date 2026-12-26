@@ -240,6 +240,14 @@ Ask: does the person need the page behind it while they use it?
   `PanelRow`s: `PANEL_FIELD` for one people can change, `PanelFact` for one they can't.
 - Feedback is `useToast()`.
 
+### Creating from New
+
+- An item with its own page is made at once as "Untitled …" and opened. Never ask for a
+  name first. Its name must be editable on that page.
+- A folder stays in the list with its name ready to type. A copy of a template or a file
+  takes that name.
+- If creating fails, say so in a toast, or in the picker it was made from.
+
 ### Destructive actions
 
 - Anything that deletes, revokes, or can't be undone in the app confirms first

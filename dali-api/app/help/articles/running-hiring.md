@@ -75,4 +75,4 @@ Applicants who weren't accepted can ask for feedback on each role they applied t
 
 ## Library and Drive folders
 
-[Library](/hiring/library) opens the Hiring folders in Drive: rubrics, application templates and hiring forms. Open a rubric to edit its criteria (label, max score, description) and save a new version. A cycle uses the version you picked for it, so a new version does not change a cycle that is already using an older one. Agreements live here too; open one to see who has signed. [Drive folders](/hiring/drive-folders) sets where new hiring forms and application templates are saved.
+[Library](/hiring/library) opens the Hiring folders in Drive: rubrics, application templates and hiring forms. Open a rubric to rename it from its name in the breadcrumb, or to edit its criteria (label, max score, description) and save a new version. A cycle uses the version you picked for it, so a new version does not change a cycle that is already using an older one. Agreements live here too; open one to see who has signed. [Drive folders](/hiring/drive-folders) sets where new hiring forms and application templates are saved.

@@ -4,7 +4,7 @@ import type { Route } from './+types/rubrics.$id'
 import { prisma } from '~/lib/db.server'
 import { HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireCoreOrDomainLead } from "~/lib/auth";
-import { createRubricVersion } from '~/hiring/lib/rubrics.server'
+import { createRubricVersion, renameRubric } from '~/hiring/lib/rubrics.server'
 import { redirectToLogin } from '~/lib/login-next'
 import { getCollabToken } from "~/lib/collab-token.server";
 import { RubricDetail } from '~/hiring/components/RubricDetail'
@@ -60,6 +60,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     await createRubricVersion({ rubricId: params.id, criteria, actorId: user.id, request })
 
     return redirect(`/hiring/rubrics/${params.id}`)
+  }
+
+  if (intent === 'rename') {
+    const name = String(formData.get('name') ?? '').trim()
+    if (!name) return Response.json({ error: 'Enter a name' }, { status: 400 })
+    if (!(await renameRubric({ rubricId: params.id, name, actorId: user.id, request }))) {
+      throw new Response('Not found', { status: 404 })
+    }
   }
 
   return null
