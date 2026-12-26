@@ -35,7 +35,7 @@ export async function moveTask(id: string, status: "Done" | ProjectWorkItem["sta
     method: "POST",
     credentials: "include",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ status, position: 0 }),
+    body: JSON.stringify({ status, position: 0, ...(status !== "Done" && { undoDone: true }) }),
   });
   if (!res.ok) throw new Error(`move failed: ${res.status}`);
   return (await res.json()) as { canReopen?: boolean };
