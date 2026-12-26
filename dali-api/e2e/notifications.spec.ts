@@ -119,10 +119,8 @@ test.describe.serial('Mention notifications', () => {
     await member.page.goto('/');
     const bell = await openBell(member.page);
     const card = bell
-      .locator('div')
-      .filter({ hasText: `You were mentioned on: ${title}` })
-      .filter({ has: member.page.getByRole('button', { name: 'Confirm' }) })
-      .last();
+      .getByRole('article')
+      .filter({ hasText: `You were mentioned on: ${title}` });
     await expect(card).toBeVisible();
     await expect(card.getByRole('link', { name: 'Open' })).toHaveAttribute(
       'href',

@@ -18,7 +18,7 @@ export const BOLD_NOT_A_LABEL: Record<string, string[]> = {
   "groups": ["Auto groups"],
   "hiring": ["In Progress"],
   "infrastructure-setup": ["Database on Neon", "App on Fly", "Code on GitHub"],
-  "journeys": ["New [domain] journey"],
+  "journeys": ["New [domain] journey", "Cmd+F", "Cmd+/", "Cmd+D", "Option+Up", "Option+Down"],
   "meetings": ["3/4 free"],
   "notifications": ["Locked rows", "Core and admin rows", "N more", "Mark read"],
   "partner-portal": ["Teammates"],
