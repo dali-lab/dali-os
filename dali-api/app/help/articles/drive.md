@@ -40,10 +40,12 @@ Use the **Search Drive** box in the toolbar to search across every drive you can
 
 Open a drive or folder, then click **New**.
 
-- **New document**, **New whiteboard** and **New slide deck** (then **Blank deck**) create an "Untitled" item in the folder you are viewing and open it right away. Rename it from its page.
+Everything you create opens right away with an "Untitled" name. Rename it by clicking its name at the top of the page. Folders are the exception: they stay in the list so you can type their name.
+
+- **New document**, **New whiteboard**, **New notebook** and **New form** start empty.
+- **New slide deck** starts from **Blank deck**, **From template** or **From PowerPoint**. The last two take the name of the template or file.
 - **New folder** creates "New folder" and lets you type its name in the row.
-- **New notebook** and **New form** ask for a name first.
-- **New agreement** and **New rubric** appear in Core, for Core members. A new rubric goes in the Hiring folder unless you are viewing a folder inside it. Both ask for a name, then create the item in the folder you are viewing and open it.
+- **New agreement** and **New rubric** appear in Core, for Core members. A new rubric goes in the Hiring folder unless you are viewing a folder inside it.
 - **From template…** starts a document from a template (not offered in My Drive).
 - **Upload files** picks files from your computer. You can also drag files into the folder.
 

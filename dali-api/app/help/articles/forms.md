@@ -25,7 +25,7 @@ If you see "You don't have access to this form", the form is limited to certain 
 ## Create a form
 
 1. Open [Drive](/drive), go to the folder where the form should live, and choose **New form** from the New menu.
-2. Name it and select **Create**. The form editor opens.
+2. The form editor opens. Click "Untitled form" at the top to name it.
 3. Add questions with **Add question**, at the right end of the tab row, drag to reorder, and mark each as required if people must answer it.
 
 Anyone who can edit the folder can create a form there. Outside a folder, any lab member can.

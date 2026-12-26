@@ -370,10 +370,11 @@ export function ProjectDriveTab({
     else toast.error("Couldn't create the document");
   }, [createPage, navigate, toast]);
 
+  const [createdFolderId, setCreatedFolderId] = useState<string>();
   const createFolder = useCallback(async () => {
     const id = await createPage("Folder", "New folder");
     if (id) {
-      toast.success("Created “New folder”");
+      setCreatedFolderId(id);
       revalidate();
     } else {
       toast.error("Couldn't create the folder");
@@ -478,6 +479,8 @@ export function ProjectDriveTab({
         }
         filterControl={filterControl}
         newMenu={newMenu}
+        revealId={createdFolderId}
+        revealRename
         parentCrumb={{ label: "Projects", onSelect: () => void navigate("/drive?scope=projects") }}
         onLeaveToDrive={() => void navigate("/drive")}
         embeddedScopeId={scopeId}

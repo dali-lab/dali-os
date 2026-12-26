@@ -23,6 +23,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `get_task`, `list_my_tasks`, `list_board_tasks` and `list_epics` return `attention`, the reasons a task or epic needs a look. `list_my_tasks` and `list_board_tasks` take `attention: true` to return only those tasks.
 - `manage_task` has an `acknowledge_attention` action that marks a quiet task as still being worked on (`taskId`).
 - `manage_agreement` has a `rescind` action that takes an agreement out of force and tells the people asked to sign (`documentId`, `bindingId`, optional `note`).
+- The `hiring.rubric.renamed` event fires when a rubric is renamed.
 - Events `signing.binding.rescinded` and `partner.contract.withdrawn`.
 - `get_activity` reads one activity in full. For a scavenger hunt that includes every code and the site spots a code can show on. Core only.
 - The `timesheet.extension.connected` event fires the first time a member's JobX extension reads their hours. Only that member sees it.

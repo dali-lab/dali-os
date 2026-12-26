@@ -215,6 +215,7 @@ export function RubricDetail() {
   return (
     <ManagedEditorShell
       name={rubric.name}
+      rename={{ name: rubric.name, renameIntent: 'rename' }}
       isDrafting={isCreatingVersion}
       primaryAction={
         !isCreatingVersion && rubric.versions.length > 0 && (

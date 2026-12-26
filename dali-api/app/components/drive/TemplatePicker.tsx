@@ -81,6 +81,7 @@ export function TemplatePicker({
 
   async function selectTemplate(templateId: string) {
     setCreating(templateId);
+    setError(null);
     try {
       const res = await fetch("/api/page-templates", {
         method: "POST",
@@ -92,6 +93,7 @@ export function TemplatePicker({
       const { id } = await res.json() as { id: string };
       window.location.assign(`/documents/${id}`);
     } catch {
+      setError("Couldn't create the document");
       setCreating(null);
     }
   }
