@@ -334,7 +334,7 @@ export function SlideStage({
           <div ref={stageRef} data-agent-stage>
             {agentCss && <style>{agentCss}</style>}
             <SlideRender
-              className="rounded-os-card shadow-sm"
+              className="rounded-os-card shadow-sm ring-1 ring-border"
               slide={slide}
               theme={themeId}
               placeholders={editable}

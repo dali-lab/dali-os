@@ -12,6 +12,7 @@ import { actingSet, dropIndex } from "../filmstrip-select";
 import { actionIds, findAction, sectionActions, stageActions, thumbnailActions } from "../actions";
 import { Filmstrip } from "../Filmstrip";
 import { GridView } from "../GridView";
+import { ReadOnlyDeck } from "../ReadOnlyDeck";
 import { LayoutGalleryModal, LayoutGrid } from "../LayoutPicker";
 import { NewSlideSplit } from "../NewSlideSplit";
 import { BackgroundSection, TransitionSection } from "../SlideSettings";
@@ -201,6 +202,25 @@ describe("filmstrip sections", () => {
   it("has no headers for a deck without sections", () => {
     render(createElement(Filmstrip, props(deck(2).slides)));
     expect(container.querySelector("[data-section-header]")).toBeNull();
+  });
+});
+
+describe("a white slide in the white editor", () => {
+  it("keeps an edge in the strip, the grid, the read-only view and the layout pictures", () => {
+    const { slides } = deck(2);
+    const shared = { slides, themeId: "dali-light", currentId: slides[0].id, selectedIds: [], editable: true, onSelect: noop, onMove: noop };
+    const strip = { ...shared, peers: new Map(), onAdd: noop, onDuplicate: noop, onDelete: noop };
+    for (const el of [
+      createElement(Filmstrip, strip),
+      createElement(GridView, { ...shared, onOpen: noop }),
+      createElement(ReadOnlyDeck, shared),
+    ]) {
+      render(el);
+      const button = container.querySelector("button[aria-label='Slide 2']")!;
+      expect(button.className).toMatch(/(^| )ring-border( |$)/);
+    }
+    render(createElement(LayoutGrid, { themeId: "dali-light", onPick: noop }));
+    for (const thumb of container.querySelectorAll("[data-layout-thumb]")) expect(thumb.className).toContain("ring-border");
   });
 });
 

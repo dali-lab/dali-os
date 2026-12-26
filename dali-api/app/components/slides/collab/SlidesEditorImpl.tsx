@@ -647,7 +647,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
           onDelete={remove}
           onMove={onMoveSlides}
         />}
-        <div className="relative flex min-w-0 flex-1 flex-col">
+        <div className="relative flex min-w-0 flex-1 flex-col bg-page">
           {find.open && <FindBar find={find} />}
           {gridOpen ? (
             <GridView

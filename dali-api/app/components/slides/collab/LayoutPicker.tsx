@@ -27,7 +27,7 @@ export function LayoutGlyph({ layout }: { layout: LayoutDef }) {
 /** A layout drawn the way a slide using it looks in the deck's theme, with hints in the empty boxes. */
 export function LayoutThumb({ layout, themeId }: { layout: LayoutDef; themeId: string }) {
   return (
-    <span className="block overflow-hidden rounded-[3px]" data-layout-thumb={layout.id}>
+    <span className="block overflow-hidden rounded-[3px] ring-1 ring-border" data-layout-thumb={layout.id}>
       <ScaledSlide slide={{ id: layout.id, pos: 0, layoutId: layout.id, elements: [] }} theme={themeId} placeholders className="pointer-events-none" />
     </span>
   );
