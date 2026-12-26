@@ -3,7 +3,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { ToastProvider } from "~/components/ui/toast";
 import { boardData, cleanup as cleanupHarness, click, flush, mockFetch, render as renderTab, start, DAY } from "../../__tests__/harness";
 import { CarryoverDialog, carryoverToast, rowDetail, sprintsLabel } from "../CarryoverDialog";
@@ -31,18 +30,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderDialog(opts: { flag?: boolean; open?: boolean; onClose?: () => void } = {}) {
+async function renderDialog(opts: { open?: boolean; onClose?: () => void } = {}) {
   const onClose = opts.onClose ?? vi.fn();
   const router = createMemoryRouter(
     [
       {
         path: "/",
         element: (
-          <FeatureFlagsProvider flags={{ "epic-story-management": opts.flag ?? true }}>
             <ToastProvider>
               <CarryoverDialog projectId="p1" open={opts.open ?? true} onClose={onClose} />
             </ToastProvider>
-          </FeatureFlagsProvider>
         ),
       },
     ],
@@ -184,14 +181,13 @@ describe("timeline toolbar entry", () => {
   const moreButton = () =>
     document.querySelector<HTMLButtonElement>('[data-timeline-controls] button[aria-label="Actions for the timeline"]');
 
-  async function show(opts: { flag?: boolean; canEdit?: boolean; kind?: "Standard" | "CoreBoard"; epics?: unknown[] }) {
+  async function show(opts: { canEdit?: boolean; kind?: "Standard" | "CoreBoard"; epics?: unknown[] }) {
     mockFetch({ [`GET ${LIST_URL}`]: listing });
     await renderTab({
       url: "/?view=timeline",
       kind: opts.kind,
       canEdit: opts.canEdit,
       data: boardData(opts.kind),
-      flags: { "epic-story-management": opts.flag ?? true },
       timeline: { epics: (opts.epics ?? [oldEpic]) as never, terms },
     });
   }
@@ -204,10 +200,7 @@ describe("timeline toolbar entry", () => {
     expect(document.querySelector("[role=dialog]")?.textContent).toContain("Bring over unfinished epics");
   });
 
-  it("is hidden with the flag off, without edit access, on boards without epics, or once the term has dated epics", async () => {
-    await show({ flag: false });
-    expect(moreButton()).toBeNull();
-    cleanupHarness();
+  it("is hidden without edit access, on boards without epics, or once the term has dated epics", async () => {
     await show({ canEdit: false });
     expect(moreButton()).toBeNull();
     cleanupHarness();

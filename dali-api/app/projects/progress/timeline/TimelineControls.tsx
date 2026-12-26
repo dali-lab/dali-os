@@ -1,21 +1,16 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
-import { useProgressView } from "../hooks";
 import { useSearchParams } from "react-router";
-import { Menu, MenuItem , Select } from "~/components/ui/floating";
+import { Menu, MenuItem } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
-import { Toggle } from "~/components/ui/Toggle";
 import { useEpicManagement, useProgress } from "../context";
 import { CarryoverDialog } from "./CarryoverDialog";
 import {
-  applyEpicScopeToParams,
   applyTermToParams,
   applyZoomToParams,
-  parseEpicScope,
   parseZoom,
   stepTerm,
   TIMELINE_PARAMS,
-  type TimelineEpicScope,
   type TimelineZoom,
 } from "./params";
 import { pickTerm, type TermInput } from "./sources";
@@ -69,20 +64,11 @@ export function useTimelineParams() {
   return {
     zoom: parseZoom(params.get(TIMELINE_PARAMS.zoom), boardKind),
     termParam: params.get(TIMELINE_PARAMS.term),
-    epicScope: parseEpicScope(params.get(TIMELINE_PARAMS.epics)),
-    setZoom: (zoom: TimelineZoom) => write((p) => applyZoomToParams(p, zoom)),
-    setTerm: (code: string | null) => write((p) => applyTermToParams(p, code)),
-    setEpicScope: (scope: TimelineEpicScope) => write((p) => applyEpicScopeToParams(p, scope)),
     write,
   };
 }
 
 export function TimelineControls() {
-  const { unified } = useProgressView();
-  return unified ? <TermStepper /> : <LegacyTimelineControls />;
-}
-
-function TermStepper() {
   const { timeline, data, boardKind } = useProgress();
   const { zoom, termParam, write } = useTimelineParams();
   const terms = timeline?.terms ?? [];
@@ -122,49 +108,6 @@ function TermStepper() {
         ))}
       </Menu>
       <IconButton label="Next term" icon={ChevronRight} disabled={!next} onClick={() => go(next)} />
-      <CarryoverMenu />
-    </div>
-  );
-}
-
-function LegacyTimelineControls() {
-  const { timeline, data, boardKind } = useProgress();
-  const { zoom, termParam, epicScope, setZoom, setTerm, setEpicScope } = useTimelineParams();
-  const terms = timeline?.terms ?? [];
-  if (terms.length === 0) return null;
-  const codes = [...terms].sort((a, b) => a.startsAt.localeCompare(b.startsAt)).map((t) => t.code);
-  const shown = pickTerm(terms, data.todayMs, termParam)?.code ?? null;
-  const prev = stepTerm(codes, shown, -1);
-  const next = stepTerm(codes, shown, 1);
-  return (
-    <div className="flex flex-1 flex-wrap items-center gap-2" data-timeline-controls>
-      <Select
-        ariaLabel="Timeline range"
-        size="sm"
-        buttonClassName="w-36"
-        value={zoom}
-        onChange={setZoom}
-        options={[
-          { value: "term", label: "One term" },
-          boardKind === "EducationBoard" ? { value: "year", label: "Whole year" } : { value: "all", label: "All terms" },
-        ]}
-      />
-      {zoom === "term" && shown && (
-        <div className="flex items-center gap-1">
-          <IconButton label="Previous term" icon={ChevronLeft} disabled={!prev} onClick={() => setTerm(prev)} />
-          <span className="min-w-12 text-center text-sm font-medium text-foreground">{shown}</span>
-          <IconButton label="Next term" icon={ChevronRight} disabled={!next} onClick={() => setTerm(next)} />
-        </div>
-      )}
-      {zoom === "term" && boardKind === "Standard" && (
-        <Toggle
-          tone="os"
-          className="ml-auto"
-          label="Epics from other terms"
-          checked={epicScope === "all"}
-          onChange={(e) => setEpicScope(e.target.checked ? "all" : "term")}
-        />
-      )}
       <CarryoverMenu />
     </div>
   );

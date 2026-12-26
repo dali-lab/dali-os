@@ -62,7 +62,7 @@ export const CORE_CLUSTERS: NavCluster[] = [
   },
 ];
 
-/** The Core settings hub: doors to the setup pages, shown when `core-term-forms` is on. */
+/** The Core settings hub: doors to the setup pages. */
 export const CORE_SETTINGS_CLUSTER: NavCluster = {
   key: "settings",
   label: "Core settings",
@@ -73,7 +73,7 @@ export const CORE_SETTINGS_CLUSTER: NavCluster = {
     { key: "access", label: "Roles & domains", to: "/core/access", icon: Shield, description: "Who holds which role in each domain." },
     { key: "drive-folders", label: "Drive folders", to: "/core/drive-folders", icon: FolderCog, description: "Where Core files meeting notes, agreements and templates." },
     { key: "email", label: "Email templates", to: "/core/communications/email", icon: Mail, description: "The words in every email the app sends." },
-    { key: "slack", label: "Slack", to: "/core/slack", icon: Hash, flag: "slack-link-previews", description: "Where links to Core meeting notes show their text." },
+    { key: "slack", label: "Slack", to: "/core/slack", icon: Hash, description: "Where links to Core meeting notes show their text." },
   ],
 };
 
@@ -83,9 +83,6 @@ export const CORE_SETTINGS_CLUSTER: NavCluster = {
 // bought an extra hop between the sidebar and the page.
 const STANDALONE_LABELS: Record<string, string> = {
   staffing: "Staffing",
-  "intent-to-work": "Intent to work",
-  "project-bids": "Project bids",
-  "level-up": "Level up",
   access: "Roles & domains",
   agreements: "Agreements",
   "term-forms": "Term forms",

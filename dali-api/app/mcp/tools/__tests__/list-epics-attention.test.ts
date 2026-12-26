@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ settings: vi.fn(), grid: vi.fn() }));
+const m = vi.hoisted(() => ({ grid: vi.fn() }));
 
 vi.mock("~/lib/db.server");
 vi.mock("~/projects/lib/rollup-status.server", () => ({ loadProjectRollups: vi.fn() }));
-vi.mock("../_attention", () => ({ attentionSettingsFor: m.settings }));
 vi.mock("../_board-sprints", () => ({
   loadBoardGrid: m.grid,
   gridSprints: () => [
@@ -49,7 +48,6 @@ beforeEach(() => {
     { id: "t2", epicId: "fine", storyId: null, startsAt: null, dueAt: null, status: "Todo", sprintStartsOn: null },
   ]);
   vi.mocked(loadProjectRollups).mockResolvedValue({ epics: new Map(), stories: new Map() });
-  m.settings.mockResolvedValue({ inProgressQuietDays: 10, inReviewQuietDays: 5, carrySprints: 3 });
   m.grid.mockResolvedValue({});
 });
 
@@ -75,12 +73,5 @@ describe("list_epics attention", () => {
     } as never);
     const out = await runListEpics("u1", { projectId: "p1" });
     expect((out.epics[0] as { attention?: string[] }).attention).toEqual([]);
-  });
-
-  it("leaves the field out while the flag is off", async () => {
-    m.settings.mockResolvedValue(null);
-    const out = await runListEpics("u1", { projectId: "p1" });
-    expect(out.epics[0]).not.toHaveProperty("attention");
-    expect(m.grid).not.toHaveBeenCalled();
   });
 });

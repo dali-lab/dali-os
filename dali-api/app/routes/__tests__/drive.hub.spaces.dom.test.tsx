@@ -4,13 +4,13 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, Outlet, useLocation } from "react-router";
 
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true), redirectPartnerToPortal: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/drive/lib/drive-scopes.server", () => ({ loadDriveScopes: vi.fn() }));
 vi.mock("~/drive/lib/drive-roots.server", () => ({ findHiringFolder: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/drive/lib/space-data.server", () => ({ loadSpacesColumn: vi.fn() }));
 vi.mock("~/drive/lib/drive-hub.server", () => ({
   loadProjectWorkspaces: vi.fn(),
@@ -123,31 +123,7 @@ async function click(testId: string) {
   await settle();
 }
 
-describe("DriveHub with the Drive spaces flag off", () => {
-  it("is the old hub: no spaces column, the Drive title, no space header", async () => {
-    await mountHub("/drive?scope=lab", { ...base, spaces: null });
-    expect(q("drive-spaces-column")).toBeNull();
-    expect(q("space-line")).toBeNull();
-    expect(q("drive-home")).toBeNull();
-    expect(container!.querySelector("h1")?.textContent).toBe("Drive");
-    expect(q("drive-item-owner")).toBeNull();
-    expect(q("drive-new-menu-lab")).not.toBeNull();
-  });
-
-  it("still opens Trash from its address", async () => {
-    await mountHub("/drive?scope=trash", { ...base, spaces: null });
-    expect(q("drive-trash")).not.toBeNull();
-    expect(q("drive-browser")).toBeNull();
-  });
-
-  it("shows the drive chooser at /drive, not Home", async () => {
-    await mountHub("/drive", { ...base, spaces: null });
-    expect(q("drive-home")).toBeNull();
-    expect(q("drive-scope-lab")).not.toBeNull();
-  });
-});
-
-describe("DriveHub with the Drive spaces flag on", () => {
+describe("DriveHub spaces", () => {
   it("lands on Home when no scope is in the URL, with the spaces column beside it", async () => {
     await mountHub("/drive", { ...base, spaces: SPACES });
     expect(q("drive-spaces-column")).not.toBeNull();

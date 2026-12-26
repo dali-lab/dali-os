@@ -103,7 +103,9 @@ function Watch(props: SpotLoaderProps & { onCode: (code: string | null) => void 
   const code = useSpotCodeFor(props);
   const onCode = useRef(props.onCode);
   onCode.current = props.onCode;
-  useEffect(() => onCode.current(code), [code]);
+  useEffect(() => {
+    onCode.current(code);
+  }, [code]);
   return null;
 }
 

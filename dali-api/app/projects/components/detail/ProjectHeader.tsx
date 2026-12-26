@@ -2,92 +2,26 @@ import { useState } from "react";
 import { useSubmit } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { TextInput } from "~/components/ui/TextInput";
-import { DomainChips } from "~/components/DomainChips";
-import { HeroClusterLabel } from "~/components/os-page";
 import { cn } from "~/lib/cn";
 import { PANE_BLEED_TOP_CLASS } from "~/components/shell/pane-gutter";
 import { ImagePlus, SmilePlus } from "lucide-react";
 import { CoverTile, cardColorHex, coverGround, parseCover } from "~/components/cover/CoverPattern";
 import { GeneratedArt } from "~/components/cover/GeneratedArt";
 import { ProjectCoverModal } from "~/projects/components/ProjectCoverModal";
-import { ProjectImageBanner } from "~/projects/components/ProjectImageBanner";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { ProjectIconDialog, ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
-import { maintenanceLabel } from "~/partners/lib/partner-renewals";
 import { type LoaderData } from "~/projects/components/detail/types";
 
-// Above this many terms the row collapses its middle so a long-running project
-// doesn't push a wall of chips across the hero. Terms are chronological, so we
-// keep the first and last few (the span endpoints) and hide the run between
-// behind a "+N" that expands in place.
-const TERMS_COLLAPSE_THRESHOLD = 8;
-const TERMS_HEAD = 3;
-const TERMS_TAIL = 3;
-function TermChip({ code }: { code: string }) {
-  return (
-    <span className="rounded-os-item bg-muted px-3 py-1 text-sm font-semibold text-foreground">
-      {code}
-    </span>
-  );
-}
-function TermsChips({ terms }: { terms: { code: string }[] }) {
-  const [expanded, setExpanded] = useState(false);
-  const collapsible = terms.length > TERMS_COLLAPSE_THRESHOLD;
-
-  if (!collapsible || expanded) {
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        {terms.map((t) => (
-          <TermChip key={t.code} code={t.code} />
-        ))}
-        {collapsible && (
-          <button
-            type="button"
-            onClick={() => setExpanded(false)}
-            className="rounded-os-item px-2.5 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            Show less
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  const head = terms.slice(0, TERMS_HEAD);
-  const tail = terms.slice(terms.length - TERMS_TAIL);
-  const hidden = terms.length - TERMS_HEAD - TERMS_TAIL;
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {head.map((t) => (
-        <TermChip key={t.code} code={t.code} />
-      ))}
-      <button
-        type="button"
-        onClick={() => setExpanded(true)}
-        aria-label={`Show ${hidden} more terms`}
-        className="rounded-os-item bg-muted/60 px-3 py-1 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      >
-        +{hidden}
-      </button>
-      {tail.map((t) => (
-        <TermChip key={t.code} code={t.code} />
-      ))}
-    </div>
-  );
-}
 export function ProjectHeader({
   project,
   partnerNames,
   canEdit,
-  band = false,
   people = [],
 }: {
   project: LoaderData["project"];
   partnerNames: string[];
   canEdit: boolean;
-  band?: boolean;
   people?: { userId: string; name: string; photoUrl: string | null }[];
 }) {
   const submit = useSubmit();
@@ -133,72 +67,24 @@ export function ProjectHeader({
     );
   }
 
-  // Actual terms vs the expected span: when they differ, the label reads
-  // "Terms · N of M" so a partially-scheduled project reads as such.
-  // termCount is the expected target.
-  const actualTermCount = project.actualTermCount;
-  const termsClusterLabel =
-    actualTermCount === project.termCount
-      ? "Terms"
-      : `Terms · ${actualTermCount} of ${project.termCount}`;
-
-  // The design's right-hand clusters: a muted label over a row of plain chips,
-  // the same dress for terms and roles. Read-only in the hero: terms and roles
-  // are project scope, so Core edits them in the Settings tab, not
-  // from the title row.
-  const osTagGroup = (
-    <div className="flex flex-wrap items-start gap-6">
-      <HeroClusterLabel label={termsClusterLabel}>
-        {project.terms.length === 0 ? (
-          <span className="text-sm text-os-muted">No terms yet</span>
-        ) : (
-          <TermsChips terms={project.terms} />
-        )}
-      </HeroClusterLabel>
-
-      <HeroClusterLabel label="Roles">
-        {project.domains.length === 0 && project.derivedDomains.length === 0 ? (
-          <span className="text-sm text-os-muted">No roles yet</span>
-        ) : (
-          // A role is a role: the set derived from bids and assignments (a
-          // project staffed before anyone declared its domains) reads the same
-          // as a declared one.
-          <DomainChips
-            items={project.domains.length > 0 ? project.domains : project.derivedDomains}
-          />
-        )}
-      </HeroClusterLabel>
-
-      {project.maintenancePlan && (
-        <HeroClusterLabel label="Maintenance">
-          <span className="rounded-full border border-os-accent-ink/40 bg-os-accent-ink/10 px-2.5 py-0.5 text-sm font-medium text-os-accent-ink">
-            {maintenanceLabel(project.maintenancePlan)}
-          </span>
-        </HeroClusterLabel>
-      )}
-    </div>
-  );
-
   // Name, status and icon edit in place — no edit mode, no form wrapper. Each
   // control saves on its own (rename on blur/Enter, status and icon on change),
   // so the hero never swaps into a differently-shaped editor. A viewer who
   // can't edit gets the same three elements, read-only.
-  const nameColor = band ? "text-os-on-band" : "text-foreground";
-  const nameFont = "text-2xl font-bold";
-  const nameClasses = cn(nameFont, nameColor);
+  const nameClasses = "text-2xl font-bold text-os-on-band";
   const titleCluster = (
     <>
       {/* Real project icon at the title's own size — the design prints the
           emoji inline with the heading. The picker renders the same glyph and
           opens on click, so read and edit look identical until you click. */}
-      {canEdit && (project.iconEmoji || !band) ? (
+      {canEdit && project.iconEmoji ? (
         <ProjectIconPicker
           iconEmoji={project.iconEmoji}
           editing
           onChange={(v) => saveHeader({ iconEmoji: v })}
         />
       ) : (
-        (project.iconEmoji || !band) && <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
+        project.iconEmoji && <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
       )}
       {canEdit && editingName ? (
         <TextInput
@@ -222,10 +108,8 @@ export function ProjectHeader({
           // some other width the moment you click it.
           style={{ width: `${Math.max(nameDraft.length, 8) + 1}ch` }}
           className={cn(
-            nameFont,
-            nameColor,
-            "max-w-full",
-            band ? "border-b border-os-band-line focus:border-os-on-band" : "border-b border-os-container-hi focus:border-os-accent-ink",
+            nameClasses,
+            "max-w-full border-b border-os-band-line focus:border-os-on-band",
           )}
         />
       ) : (
@@ -235,10 +119,7 @@ export function ProjectHeader({
               type="button"
               title="Rename project"
               onClick={startRename}
-              className={cn(
-                "-mx-1 cursor-text rounded-md px-1 text-left transition-colors",
-                band ? "hover:bg-os-band-chip" : "hover:bg-muted/40",
-              )}
+              className="-mx-1 cursor-text rounded-md px-1 text-left transition-colors hover:bg-os-band-chip"
             >
               {project.name}
             </button>
@@ -250,121 +131,85 @@ export function ProjectHeader({
     </>
   );
 
-  if (band) {
-    const subtitle = [partnerNames.join(", "), project.terms.map((t) => t.code).join(", ")]
-      .filter(Boolean)
-      .join(", ");
-    const roles = project.domains.length > 0 ? project.domains : project.derivedDomains;
-    const parsed = parseCover(project.imageUrl);
-    return (
-      <header
-        data-testid="project-band"
-        style={parsed ? { backgroundColor: cardColorHex(parsed.card) } : undefined}
-        className={cn("@container flex gap-6 bg-os-band px-5 py-5 text-os-on-band sm:px-10 lg:px-16", PANE_BLEED_TOP_CLASS)}
-      >
-        <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
-          <div className="flex flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">{titleCluster}</div>
-            {subtitle && <p className="text-sm text-os-on-band-meta">{subtitle}</p>}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {roles.map((d) => (
-              <span
-                key={d.id}
-                className="inline-flex h-[26px] items-center rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band"
-              >
-                {d.name}
-              </span>
-            ))}
-            {people.length > 0 && (
-              <div className="flex items-center gap-1.5">
-                {people.map((p) => (
-                  <Avatar
-                    key={p.userId}
-                    name={p.name}
-                    photoUrl={p.photoUrl}
-                    size="compact"
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+  const subtitle = [partnerNames.join(", "), project.terms.map((t) => t.code).join(", ")]
+    .filter(Boolean)
+    .join(", ");
+  const roles = project.domains.length > 0 ? project.domains : project.derivedDomains;
+  const parsed = parseCover(project.imageUrl);
+  return (
+    <header
+      data-testid="project-band"
+      style={parsed ? { backgroundColor: cardColorHex(parsed.card) } : undefined}
+      className={cn("@container flex gap-6 bg-os-band px-5 py-5 text-os-on-band sm:px-10 lg:px-16", PANE_BLEED_TOP_CLASS)}
+    >
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">{titleCluster}</div>
+          {subtitle && <p className="text-sm text-os-on-band-meta">{subtitle}</p>}
         </div>
-        <div className="relative hidden h-[104px] w-[278px] shrink-0 overflow-hidden rounded-xl @2xl:block">
-          {parsed ? (
-            <div className="h-full w-full" style={{ backgroundColor: coverGround(project.imageUrl!) }}>
-              <CoverTile url={project.imageUrl!} />
+        <div className="flex flex-wrap items-center gap-2">
+          {roles.map((d) => (
+            <span
+              key={d.id}
+              className="inline-flex h-[26px] items-center rounded-full border border-os-band-line bg-os-band-chip px-2.5 text-xs font-semibold text-os-on-band"
+            >
+              {d.name}
+            </span>
+          ))}
+          {people.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              {people.map((p) => (
+                <Avatar
+                  key={p.userId}
+                  name={p.name}
+                  photoUrl={p.photoUrl}
+                  size="compact"
+                />
+              ))}
             </div>
-          ) : project.imageUrlResolved ? (
-            <img src={project.imageUrlResolved} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <GeneratedArt />
           )}
         </div>
-        {canEdit && (
-          <PageBarMenuItems
-            items={[
-              {
-                group: "contents",
-                key: "icon",
-                label: project.iconEmoji ? "Change icon" : "Add icon",
-                icon: SmilePlus,
-                onSelect: () => setIconOpen(true),
-              },
-              { group: "contents", key: "cover", label: "Change cover", icon: ImagePlus, onSelect: () => setCoverOpen(true) },
-            ]}
-          />
-        )}
-        {iconOpen && (
-          <ProjectIconDialog
-            iconEmoji={project.iconEmoji}
-            onChange={(v) => saveHeader({ iconEmoji: v })}
-            onClose={() => setIconOpen(false)}
-          />
-        )}
-        {coverOpen && (
-          <ProjectCoverModal
-            projectId={project.id}
-            initialCover={project.imageUrl}
-            initialImageUrl={project.imageUrlResolved}
-            onClose={() => setCoverOpen(false)}
-          />
-        )}
-      </header>
-    );
-  }
-
-  return (
-    <header className={cn("flex flex-col", "gap-6")}>
-      <ProjectImageBanner
-        projectId={project.id}
-        projectName={project.name}
-        initialPreviewUrl={project.imageUrlResolved}
-        canEdit={canEdit}
-        frameClassName="h-[275px] rounded-os-card"
-      />
-      <div className="min-w-0 flex-1">
-        {/* The edit control is its own column at the far right, outside the
-            row that wraps: while it rode along with the tag clusters it got
-            pushed onto a line of its own under Roles as soon as they filled
-            the row, and opening the editor re-flowed the clusters with it. */}
-        <div className={cn("flex items-start justify-between", "gap-4")}>
-          <div
-            className={cn(
-              "min-w-0 flex-1",
-              "flex flex-wrap items-center justify-between gap-x-6 gap-y-4",
-            )}
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">{titleCluster}</div>
-            </div>
-
-            {/* os: the design's hero-meta row — title left, the term and role
-                clusters right, both inside the wrapping column. */}
-            {osTagGroup}
-          </div>
-        </div>
       </div>
+      <div className="relative hidden h-[104px] w-[278px] shrink-0 overflow-hidden rounded-xl @2xl:block">
+        {parsed ? (
+          <div className="h-full w-full" style={{ backgroundColor: coverGround(project.imageUrl!) }}>
+            <CoverTile url={project.imageUrl!} />
+          </div>
+        ) : project.imageUrlResolved ? (
+          <img src={project.imageUrlResolved} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <GeneratedArt />
+        )}
+      </div>
+      {canEdit && (
+        <PageBarMenuItems
+          items={[
+            {
+              group: "contents",
+              key: "icon",
+              label: project.iconEmoji ? "Change icon" : "Add icon",
+              icon: SmilePlus,
+              onSelect: () => setIconOpen(true),
+            },
+            { group: "contents", key: "cover", label: "Change cover", icon: ImagePlus, onSelect: () => setCoverOpen(true) },
+          ]}
+        />
+      )}
+      {iconOpen && (
+        <ProjectIconDialog
+          iconEmoji={project.iconEmoji}
+          onChange={(v) => saveHeader({ iconEmoji: v })}
+          onClose={() => setIconOpen(false)}
+        />
+      )}
+      {coverOpen && (
+        <ProjectCoverModal
+          projectId={project.id}
+          initialCover={project.imageUrl}
+          initialImageUrl={project.imageUrlResolved}
+          onClose={() => setCoverOpen(false)}
+        />
+      )}
     </header>
   );
 }

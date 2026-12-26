@@ -139,7 +139,7 @@ describe("renderMemberEmailDocument frame", () => {
   it("renders the primary button with the link and label", () => {
     const { html } = renderMemberEmailDocument(ARGS);
     expect(html).toMatch(
-      new RegExp(`<a href="${BASE}/projects/1/tasks/2"[^>]*>Open the task</a>`),
+      /<a href="https:\/\/os\.dali\.dartmouth\.edu\/projects\/1\/tasks\/2"[^>]*>Open the task<\/a>/,
     );
     expect(html).toContain("#2f5fb5");
   });

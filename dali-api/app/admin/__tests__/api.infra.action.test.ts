@@ -8,7 +8,6 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn(), getUserRoles: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/infra/project-infra.server", () => ({ getProjectInfraCreds: vi.fn() }));
 vi.mock("~/lib/infra/fly.server", () => ({
@@ -32,7 +31,6 @@ vi.mock("~/lib/infra/neon.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore, isAdmin, getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { logAuditEvent } from "~/lib/audit";
 import { getProjectInfraCreds } from "~/lib/infra/project-infra.server";
 import * as fly from "~/lib/infra/fly.server";
@@ -133,7 +131,6 @@ beforeEach(() => {
   m(isCore).mockResolvedValue(true);
   m(isAdmin).mockResolvedValue(false);
   m(getUserRoles).mockResolvedValue({ isCore: true, isAdmin: false });
-  m(isFeatureEnabled).mockResolvedValue(true);
   m(getProjectInfraCreds).mockResolvedValue(CREDS);
   m(neon.pollOperations).mockResolvedValue(undefined);
   m(neon.endpointAction).mockResolvedValue(["op1"]);
@@ -445,19 +442,6 @@ describe("infra action per-intent behavior", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: "Fly didn't accept the org token. Paste a new one to continue." });
     expect(logAuditEvent).not.toHaveBeenCalled();
-  });
-});
-
-describe("infra action feature flag", () => {
-  it("refuses every intent when infra-dashboard is off, before reading the project", async () => {
-    m(isFeatureEnabled).mockResolvedValue(false);
-    m(isAdmin).mockResolvedValue(true);
-    for (const body of [...Object.values(CORE_BODIES), ...Object.values(ADMIN_BODIES)]) {
-      expect((await call(body)).status).toBe(403);
-    }
-    expect(isFeatureEnabled).toHaveBeenCalledWith("infra-dashboard", "ada", expect.anything(), expect.anything());
-    expect(getProjectInfraCreds).not.toHaveBeenCalled();
-    expectNoWrites();
   });
 });
 

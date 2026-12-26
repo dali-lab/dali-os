@@ -6,7 +6,6 @@ vi.mock("react-router", () => ({ useSubmit: () => vi.fn() }));
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/components/cover/GeneratedArt", () => ({ GeneratedArt: () => <div /> }));
 vi.mock("~/projects/components/ProjectCoverModal", () => ({ ProjectCoverModal: () => null }));
-vi.mock("~/projects/components/ProjectImageBanner", () => ({ ProjectImageBanner: () => <div /> }));
 vi.mock("~/projects/components/ProjectIconPicker", () => ({ ProjectIconPicker: () => null, ProjectIconDialog: () => null }));
 const menuRows: string[] = [];
 vi.mock("~/components/shell/page-bar-slot", () => ({
@@ -35,14 +34,14 @@ const project = {
   maintenancePlan: null,
 } as never;
 
-const mount = (band: boolean, canEdit = false) =>
+const mount = (canEdit = false) =>
   renderDom(
-    <ProjectHeader project={project} partnerNames={[]} canEdit={canEdit} band={band} />,
+    <ProjectHeader project={project} partnerNames={[]} canEdit={canEdit} />,
   );
 
 describe("ProjectHeader band", () => {
   it("runs edge to edge with square corners under the top bar", () => {
-    const header = mount(true).container.querySelector<HTMLElement>('[data-testid="project-band"]')!;
+    const header = mount().container.querySelector<HTMLElement>('[data-testid="project-band"]')!;
     for (const c of PANE_BLEED_TOP_CLASS.split(" ")) expect(header.classList.contains(c)).toBe(true);
     expect(header.className).not.toContain("rounded");
     expect(header.className).toContain("lg:px-16");
@@ -53,14 +52,8 @@ describe("ProjectHeader band", () => {
     expect(PANE_BLEED_TOP_CLASS.split(" ").sort()).toEqual(gutter.map((c) => c.replace(/(^|:)p([xt])-/, "$1-m$2-")).sort());
   });
 
-  it("leaves the flag-off header without a band", () => {
-    const { container } = mount(false);
-    expect(container.querySelector('[data-testid="project-band"]')).toBeNull();
-    expect(container.querySelector("header")!.className).not.toContain("-mx-");
-  });
-
   it.each([true, false])("keeps the name a heading (can rename: %s)", (canEdit) => {
-    const { container } = mount(true, canEdit);
+    const { container } = mount(canEdit);
     const h1 = container.querySelector("h1")!;
     expect(h1.getAttribute("role")).toBeNull();
     expect(h1.querySelector("button")?.title).toBe(canEdit ? "Rename project" : undefined);
@@ -68,9 +61,9 @@ describe("ProjectHeader band", () => {
 
   it("offers Add icon and Change cover in the page menu, only to editors", () => {
     menuRows.length = 0;
-    mount(true, false);
+    mount();
     expect(menuRows).toEqual([]);
-    const { container } = mount(true, true);
+    const { container } = mount(true);
     expect(menuRows).toEqual(["Add icon", "Change cover"]);
     expect(container.textContent).not.toContain("Add icon");
     expect(container.textContent).not.toContain("Change cover");

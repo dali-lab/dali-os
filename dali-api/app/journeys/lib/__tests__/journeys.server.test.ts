@@ -26,7 +26,6 @@ const db = vi.hoisted(() => ({
   $transaction: vi.fn(),
 }));
 const roles = vi.hoisted(() => ({ getUserRoles: vi.fn(), isInstructor: vi.fn(), leadDomainIds: vi.fn() }));
-const flags = vi.hoisted(() => ({ isFeatureEnabled: vi.fn() }));
 const decks = vi.hoisted(() => ({ copyJourneyDecks: vi.fn(), withLiveDecks: vi.fn() }));
 
 vi.mock("~/lib/db.server", async () => {
@@ -38,7 +37,6 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", () => roles);
-vi.mock("~/lib/feature-flags.server", () => flags);
 vi.mock("../journey-decks.server", () => decks);
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 
@@ -132,24 +130,19 @@ describe("who can do what", () => {
 });
 
 describe("resolveJourneyViewer", () => {
-  it("is null for non-members and when the flag is off", async () => {
+  it("is null for non-members", async () => {
     roles.getUserRoles.mockResolvedValue({ isLabMember: false });
-    expect(await resolveJourneyViewer("u")).toBeNull();
-    roles.getUserRoles.mockResolvedValue({ isLabMember: true, isCore: false, isDomainLead: false });
-    flags.isFeatureEnabled.mockResolvedValue(false);
     expect(await resolveJourneyViewer("u")).toBeNull();
   });
 
   it("collects the domains a lead leads", async () => {
     roles.getUserRoles.mockResolvedValue({ isLabMember: true, isCore: false, isInstructor: false, isDomainLead: true });
-    flags.isFeatureEnabled.mockResolvedValue(true);
     roles.leadDomainIds.mockResolvedValue(["d1", "d2"]);
     expect(await resolveJourneyViewer("u")).toEqual({ id: "u", isCore: false, isInstructor: false, leadDomainIds: ["d1", "d2"] });
   });
 
   it("marks instructors", async () => {
     roles.getUserRoles.mockResolvedValue({ isLabMember: true, isCore: false, isInstructor: true, isDomainLead: false });
-    flags.isFeatureEnabled.mockResolvedValue(true);
     expect(await resolveJourneyViewer("u")).toEqual({ id: "u", isCore: false, isInstructor: true, leadDomainIds: [] });
   });
 });

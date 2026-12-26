@@ -12,7 +12,6 @@ type RouteModule = { handle?: unknown; meta?: (args: unknown) => { title?: strin
 const modules = import.meta.glob<RouteModule>(["../../**/routes/**/*.tsx", "../../routes/*.tsx"]);
 
 const ID = "clxyzabcdefghijklmnop";
-const FLAGS = { "core-term-forms": true, "onboarding-journeys": true, "infra-dashboard": true };
 const NAMES = new Set([
   "title", "name", "trailLabel", "firstName", "lastName", "applicantName", "cycleName", "meetingLabel",
   "projectName", "offeringTitle", "documentName", "body", "partnerName", "section",
@@ -62,7 +61,7 @@ function trailOf(file: string, search: string): string | null {
   const title = stripAppTitle(chain.at(-1)!.meta?.({ data: LOADED, params: {} })?.[0]?.title ?? "");
   const crumbs: Crumb[] | null = portal
     ? resolveHandleTrail(matches, search)
-    : pageBarCrumbs({ path: path + search, trail: resolvePageBarTrail(matches, path, search)?.crumbs ?? [], title, flags: FLAGS });
+    : pageBarCrumbs({ path: path + search, trail: resolvePageBarTrail(matches, path, search)?.crumbs ?? [], title, flags: {} });
   return crumbs && crumbs.map((c) => c.label).join(" / ");
 }
 

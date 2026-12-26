@@ -1,6 +1,6 @@
 import { termSeason, termCodeLabel } from "~/lib/display";
 import { describe, expect, it, vi } from "vitest";
-import { changeFormWarning, lockMissingNote, lockPillLabel, undoOpeningDescription, combineLocal, dayBefore, formsSummary, nameList, pageSubtitle, pickerCount, rowActions, rowChip, rowDetail, rowProgress, slotBoardHref, slotBoardPath, splitLocal, termFormHref, toast, TERM_SLOT_CONFIG, type CopyRow } from "../term-forms-copy";
+import { changeFormWarning, lockMissingNote, lockPillLabel, undoOpeningDescription, combineLocal, dayBefore, formsSummary, nameList, pageSubtitle, pickerCount, rowActions, rowChip, rowDetail, rowProgress, splitLocal, termFormHref, toast, TERM_SLOT_CONFIG, type CopyRow } from "../term-forms-copy";
 
 vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
@@ -180,13 +180,6 @@ describe("links", () => {
     expect(termFormHref("level-up", "t1")).toBe("/core/term-forms/level-up?term=t1");
     expect(termFormHref("level-up", "t1", { action: "open" })).toBe("/core/term-forms/level-up?term=t1&action=open");
     expect(termFormHref("project-bids")).toBe("/core/term-forms/project-bids");
-  });
-
-  it("points at the old board with the flag off and Term forms with it on", () => {
-    expect(slotBoardPath("intent-to-work", false)).toBe("/core/intent-to-work");
-    expect(slotBoardPath("intent-to-work", true)).toBe("/core/term-forms/intent-to-work");
-    expect(slotBoardHref("project-bids", true, new URLSearchParams({ term: "t1" }))).toBe("/core/term-forms/project-bids?term=t1");
-    expect(slotBoardHref("project-bids", false)).toBe("/core/project-bids");
   });
 });
 

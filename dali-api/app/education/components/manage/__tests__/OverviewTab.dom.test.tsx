@@ -5,6 +5,7 @@ vi.mock("~/components/doc", () => ({ DocEditor: () => <div>description editor</d
 vi.mock("~/components/collab/PresenceProvider", () => ({ PresenceProvider: ({ children }: { children: React.ReactNode }) => children }));
 
 import { ManageCourse } from "../ManageCourse";
+import { buildSetupItems } from "../OverviewTab";
 import { answer, button, courseData, find, header, mountCourse, NOW, press, text } from "./fixtures";
 
 const show = (over: Record<string, unknown> = {}, offering: Record<string, unknown> = {}, options = {}) => {
@@ -115,4 +116,15 @@ describe("someone who runs the course", () => {
     expect(tabs.length).toBeGreaterThan(3);
     for (const href of tabs) expect(href).toContain("as=manage");
   });
+});
+
+it.each([
+  ["", false],
+  ["<p></p>", false],
+  ["<p> </p><p><br></p>", false],
+  ["<p>Learn <b>React</b></p>", true],
+  ["Plain words", true],
+])("counts the description %j as written: %s", (descriptionHtml, written) => {
+  const items = (html: string) => JSON.stringify(buildSetupItems(courseData({ descriptionHtml: html }, draft) as never));
+  expect(items(descriptionHtml) === items("<p>Something</p>")).toBe(written);
 });

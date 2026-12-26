@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { setFeatureFlag } from './helpers';
 import { PROJECT_ID, MEMBER_A, ageTask, stamp, addMembers, removeMembers, cleanupTagged } from './projects.helpers';
 
 const TAG = stamp();
@@ -13,16 +12,12 @@ let assignmentIds: string[] = [];
 test.describe.configure({ timeout: 90_000 });
 
 test.beforeAll(async () => {
-  await setFeatureFlag('epic-story-management', true);
-  await setFeatureFlag('progress-attention', true);
   assignmentIds = await addMembers([MEMBER_A.email]);
 });
 
 test.afterAll(async () => {
   await cleanupTagged(TAG);
   await removeMembers(assignmentIds);
-  await setFeatureFlag('epic-story-management', false);
-  await setFeatureFlag('progress-attention', false);
 });
 
 test.beforeEach(async ({ loginAs }) => {

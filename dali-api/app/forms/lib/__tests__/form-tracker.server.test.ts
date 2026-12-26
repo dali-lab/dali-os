@@ -10,14 +10,12 @@ vi.mock("~/forms/lib/form-usages.server", () => ({
   managingUsage: vi.fn().mockReturnValue(null),
 }));
 
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: vi.fn() }));
 vi.mock("~/projects/lib/term-forms.server", () => ({
   isRosterSlot: (slot: string) => slot === "intent-to-work" || slot === "project-bids",
   resolveFormRoster: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
 import { resolveFormRoster } from "~/projects/lib/term-forms.server";
 import { formUsages } from "~/forms/lib/form-usages.server";
 import { logAuditEvent } from "~/lib/audit";
@@ -352,7 +350,6 @@ describe("staffing slot forms (Term forms)", () => {
   beforeEach(() => {
     vi.mocked(formUsages).mockResolvedValue([staffing] as never);
     vi.mocked(managingUsage).mockReturnValue(staffing as never);
-    vi.mocked(isFeatureSwitchedOn).mockResolvedValue(true);
     vi.mocked(resolveFormRoster).mockResolvedValue({
       slot: "project-bids",
       cycleId: "c1",
@@ -370,12 +367,6 @@ describe("staffing slot forms (Term forms)", () => {
       { userId: "cy", sources: ["Lab members"], responded: false, dismissed: false },
     ]);
     expect(await loadTrackerCounts("f1")).toEqual({ expected: 3, responded: 1 });
-  });
-
-  it("stays null with the flag off, as before", async () => {
-    vi.mocked(isFeatureSwitchedOn).mockResolvedValue(false);
-    expect(await computeFormTracker("f1")).toBeNull();
-    expect(resolveFormRoster).not.toHaveBeenCalled();
   });
 
   it("stays null for level up and for other managed kinds", async () => {

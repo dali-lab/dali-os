@@ -14,7 +14,6 @@ vi.mock("~/calendar/lib/general-calendar", () => ({
 
 vi.mock("~/calendar/lib/tracked-edit.server", () => ({
   trackedBlockedMessages: vi.fn(async (ms: { id: string }[]) => new Map(ms.map((m) => [m.id, `blocked ${m.id}`]))),
-  trackedPassThroughEnabled: vi.fn(async () => true),
 }));
 vi.mock("~/calendar/lib/repeat-terms.server", () => ({
   repeatTermOptions: vi.fn(async () => [
@@ -24,7 +23,7 @@ vi.mock("~/calendar/lib/repeat-terms.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { meetingsForExternalEvents } from "~/calendar/lib/calendar-external.server";
-import { trackedBlockedMessages, trackedPassThroughEnabled } from "~/calendar/lib/tracked-edit.server";
+import { trackedBlockedMessages } from "~/calendar/lib/tracked-edit.server";
 import type { CalendarEvent } from "~/calendar/lib/google-calendar.server";
 
 vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
@@ -76,21 +75,12 @@ beforeEach(() => {
 });
 
 describe("meetingsForExternalEvents tracked edit state", () => {
-  it("carries the blocked copy and the pass-through flag for a tracked meeting", async () => {
+  it("carries the blocked copy for a tracked meeting", async () => {
     mockPrisma.scheduledMeeting.findMany.mockResolvedValue([{ ...baseMeeting(), participantUserIds: ["viewer-1"], googleEventOrigin: "Tracked" }]);
 
     const result = await meetingsForExternalEvents([baseEvent()], "viewer-1", false, false);
 
-    expect(result.get("evt-1")!.trackedEdit).toEqual({ message: "blocked m1", passThrough: true });
-  });
-
-  it("reports pass-through off when the flag is off", async () => {
-    vi.mocked(trackedPassThroughEnabled).mockResolvedValueOnce(false);
-    mockPrisma.scheduledMeeting.findMany.mockResolvedValue([{ ...baseMeeting(), participantUserIds: ["viewer-1"], googleEventOrigin: "Tracked" }]);
-
-    const result = await meetingsForExternalEvents([baseEvent()], "viewer-1", false, false);
-
-    expect(result.get("evt-1")!.trackedEdit).toEqual({ message: "blocked m1", passThrough: false });
+    expect(result.get("evt-1")!.trackedEdit).toEqual({ message: "blocked m1" });
   });
 
   it("adds nothing, and asks nothing, for a meeting DALI created", async () => {
@@ -100,7 +90,6 @@ describe("meetingsForExternalEvents tracked edit state", () => {
 
     expect(result.get("evt-1")!.trackedEdit).toBeUndefined();
     expect(trackedBlockedMessages).not.toHaveBeenCalled();
-    expect(trackedPassThroughEnabled).not.toHaveBeenCalled();
   });
 });
 

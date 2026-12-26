@@ -42,16 +42,6 @@ export function termFormHref(slot: Slot, termId?: string | null, extra?: Record<
   return `/core/term-forms/${slot}${qs ? `?${qs}` : ""}`;
 }
 
-/** Where a slot's board lives: the Term forms page with the flag on, the old page otherwise. */
-export function slotBoardPath(slot: Slot, termFormsOn: boolean): string {
-  return termFormsOn ? `/core/term-forms/${slot}` : `/core/${slot}`;
-}
-
-export function slotBoardHref(slot: Slot, termFormsOn: boolean, query?: URLSearchParams | string): string {
-  const qs = query ? query.toString() : "";
-  return `${slotBoardPath(slot, termFormsOn)}${qs ? `?${qs}` : ""}`;
-}
-
 function stateDetail(row: CopyRow, reusesFrom: string | null | undefined): string | null {
   const b = row.binding;
   if (row.state === "closed") return b?.closedAt ? `Closed ${formatDateShort(b.closedAt)}` : "Closed";

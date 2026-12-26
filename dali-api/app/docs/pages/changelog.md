@@ -20,11 +20,13 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_epic` has a `comment` action that adds a comment to an epic (`epicId`, `body`).
 - Events `epic.comment.created`, `epic.comment.updated` and `epic.comment.deleted`, and `story.reordered` when an epic's stories change order.
 - `manage_story` has a `reorder` action that sets the order of an epic's stories (`epicId` and `storyIds`, listing every story in the epic that is not archived).
-- `get_task`, `list_my_tasks`, `list_board_tasks` and `list_epics` return `attention`, the reasons a task or epic needs a look, for members who have Progress attention turned on. `list_my_tasks` and `list_board_tasks` take `attention: true` to return only those tasks.
+- `get_task`, `list_my_tasks`, `list_board_tasks` and `list_epics` return `attention`, the reasons a task or epic needs a look. `list_my_tasks` and `list_board_tasks` take `attention: true` to return only those tasks.
 - `manage_task` has an `acknowledge_attention` action that marks a quiet task as still being worked on (`taskId`).
 - `manage_agreement` has a `rescind` action that takes an agreement out of force and tells the people asked to sign (`documentId`, `bindingId`, optional `note`).
 - Events `signing.binding.rescinded` and `partner.contract.withdrawn`.
 - `get_activity` reads one activity in full. For a scavenger hunt that includes every code and the site spots a code can show on. Core only.
+- The `timesheet.extension.connected` event fires the first time a member's JobX extension reads their hours. Only that member sees it.
+- `manage_activity` accepts two more scavenger hunt spots: `timesheet-entry` (logging hours) and `jobx-extension` (connecting the JobX extension).
 
 ### Changed
 
@@ -33,6 +35,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_journey` `publish` works on a journey that is already live, and the journey tools can edit its draft without unpublishing. People who already started keep their version until they choose the new one, and `offered` counts them.
 - `get_application` hides identifying answers from a reviewer during blind review: they read "Hidden in blind review", names and links are masked in prose, and uploads and links come as DALI OS addresses (the links from a prose answer sit under its key with `~links` added). `search` leaves out applications the reviewer sees blind. Leads get the same data as before.
 - The `close_out_education_offering` preview lists who already has a certificate in `issuedTo`.
+- `list_infrastructure`, `get_project_infrastructure`, the `attention` fields and filters, and `manage_task` `acknowledge_attention` no longer depend on a feature flag. Role checks stay the same.
 - `create_member` returns `warnings` when the person it promotes has an open hiring application, because making them a member doesn't accept it.
 - `close_out_education_offering` no longer issues certificates for workshops. It still archives them and grants instructor CE credits.
 - `enhance_meeting_notes` corrects misheard names and terms against the project's team, PI, partner contacts, epics, stories and shared documents. An action item can carry `ownerHeard`, the owner's name as the transcript had it.

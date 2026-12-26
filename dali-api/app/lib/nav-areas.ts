@@ -466,21 +466,12 @@ const REGROUPED_AREAS: NavArea[] = [
       CORE_MILESTONES_NAV_ITEM,
       { label: "Staffing", href: "/core/staffing", icon: Kanban },
       { label: "Partners", href: "/core/partners", icon: Handshake },
+      CORE_TERM_FORMS_NAV_ITEM,
+      CORE_AGREEMENTS_NAV_ITEM,
       CORE_EXPENSE_REVIEW_NAV_ITEM,
       CORE_ALUMNI_NAV_ITEM,
-      {
-        label: "Intent to work",
-        href: "/core/intent-to-work",
-        icon: ClipboardPen,
-      },
-      { label: "Project bids", href: "/core/project-bids", icon: Gavel },
-      { label: "Level up", href: "/core/level-up", icon: ArrowUpCircle },
-      { label: "Roles & domains", href: "/core/access", icon: Shield },
       ...coreClusterSubtabs,
-      // Agreements left Admin's Documents cluster; it is lab process, not
-      // system administration. It renders its own Core compliance console.
-      CORE_AGREEMENTS_NAV_ITEM,
-      { label: "Drive folders", href: "/core/drive-folders", icon: FolderCog },
+      CORE_SETTINGS_NAV_ITEM,
     ],
   },
   {
@@ -630,43 +621,13 @@ export function areaIconFor(key: string): LucideIcon | undefined {
  */
 export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   const hidden = new Set<string>();
-  hidden.add("/community");
-  if (!flags["onboarding-journeys"]) hidden.add(ONBOARDING_NAV_ITEM.href);
-  if (!flags["infra-dashboard"]) hidden.add("/admin/infrastructure");
-  return REGROUPED_AREAS.map((a) =>
-    a.key === "community" && !flags["pixel-lab-members"]
-      ? { ...a, subtabs: a.subtabs.filter((t) => t.href !== ALUMNI_GAME_NAV_ITEM.href) }
-      : a.key === "projects" ||
-    a.key === "core" ||
-    a.key === "education" ||
-    a.key === "admin"
-      ? {
-          ...a,
-          subtabs: (a.key === "core" && flags["core-term-forms"]
-            ? coreTermFormsSubtabs()
-            : a.subtabs
-          ).filter((t) => !hidden.has(t.href)),
-        }
-      : a,
-  );
-}
-
-function coreTermFormsSubtabs(): SubTab[] {
-  const communications = coreClusterSubtabs.filter((t) =>
-    t.href.startsWith("/core/communications"),
-  );
-  return [
-    CORE_TASKBOARD_NAV_ITEM,
-    CORE_MILESTONES_NAV_ITEM,
-    { label: "Staffing", href: "/core/staffing", icon: Kanban },
-    { label: "Partners", href: "/core/partners", icon: Handshake },
-    CORE_TERM_FORMS_NAV_ITEM,
-    CORE_AGREEMENTS_NAV_ITEM,
-    CORE_EXPENSE_REVIEW_NAV_ITEM,
-    CORE_ALUMNI_NAV_ITEM,
-    ...communications,
-    CORE_SETTINGS_NAV_ITEM,
-  ];
+  if (!flags["pixel-lab-members"]) hidden.add(ALUMNI_GAME_NAV_ITEM.href);
+  return REGROUPED_AREAS.map((a) => ({
+    ...a,
+    subtabs: a.subtabs.filter(
+      (t) => !hidden.has(t.href) && !(a.key === "projects" && t.href === "/community"),
+    ),
+  }));
 }
 
 const RESOURCES_NAV_ITEM: SubTab = {
@@ -678,11 +639,10 @@ const RESOURCES_NAV_ITEM: SubTab = {
 /** The nav items pinned above the area dropdown, after Home / My tasks / Calendar. */
 export function pinnedNavItems(
   r: Pick<RoleFlags, "hasAlumniView" | "isNewMember"> = { hasAlumniView: false },
-  flags: Partial<FeatureFlagMap> = {},
 ): SubTab[] {
   if (r.hasAlumniView) return [];
   const drive: SubTab = { label: "Drive", href: "/drive", icon: HardDrive };
-  return r.isNewMember && flags["onboarding-journeys"]
+  return r.isNewMember
     ? [drive, RESOURCES_NAV_ITEM, ONBOARDING_NAV_ITEM]
     : [drive, RESOURCES_NAV_ITEM];
 }
@@ -785,7 +745,7 @@ export const ROOMS_NAV_ITEM: SubTab = {
 // favorite saved under the old nav still resolves its area and icon.
 const ALL_AREAS: NavArea[] = [
   ...NAV_AREAS,
-  ...areasFor({ "onboarding-journeys": true }),
+  ...areasFor(),
 ];
 
 // These matchers are handed a live URL, not a bare pathname: the sidebar

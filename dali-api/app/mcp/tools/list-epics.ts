@@ -10,7 +10,6 @@ import { rollupFields } from "./_status-override";
 import { requireBoardRead } from "./access";
 import { McpNotFoundError } from "../errors";
 import { epicAttention, type EpicTask } from "~/projects/lib/attention";
-import { attentionSettingsFor } from "./_attention";
 import { gridSprints, loadBoardGrid } from "./_board-sprints";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
@@ -50,7 +49,7 @@ export async function runListEpics(callerId: string, input: Input) {
   if (!project) throw new McpNotFoundError("Project not found");
   await requireBoardRead(callerId, project.kind);
   const live = input.includeArchived ? {} : { archivedAt: null };
-  const [fetched, rollups, planTasks, settings] = await Promise.all([
+  const [fetched, rollups, planTasks] = await Promise.all([
     prisma.epic.findMany({
       where: { projectId: input.projectId, ...live },
       orderBy: [{ position: "asc" }, { id: "asc" }],
@@ -86,12 +85,10 @@ export async function runListEpics(callerId: string, input: Input) {
       where: { projectId: input.projectId, archivedAt: null },
       select: { id: true, epicId: true, storyId: true, startsAt: true, dueAt: true, status: true, sprintStartsOn: true },
     }),
-    attentionSettingsFor(callerId),
   ]);
   const now = new Date();
-  const sprints = settings
-    ? await loadBoardGrid(input.projectId, now).then((g) => (g ? gridSprints(g) : []))
-    : [];
+  const grid = await loadBoardGrid(input.projectId, now);
+  const sprints = grid ? gridSprints(grid) : [];
   const storyEpic = new Map(fetched.flatMap((e) => e.stories.map((s) => [s.id, e.id] as const)));
   const epicTasks = new Map<string, EpicTask[]>();
   for (const t of planTasks) {
@@ -149,22 +146,18 @@ export async function runListEpics(callerId: string, input: Input) {
     successMetric: e.successMetric ?? null,
     archivedAt: e.archivedAt?.toISOString() ?? null,
     ...dependencyFields(e.id),
-    ...(settings
-      ? {
-          attention: epicAttention(
-            {
-              id: e.id,
-              startsAt: e.startsAt,
-              endsAt: e.endsAt,
-              archived: e.archivedAt !== null,
-              closed: ["Done", "Cancelled"].includes(rollups.epics.get(e.id)?.effective ?? ""),
-            },
-            epicTasks.get(e.id) ?? [],
-            sprints,
-            now.getTime(),
-          ).map((a) => a.reason),
-        }
-      : {}),
+    attention: epicAttention(
+      {
+        id: e.id,
+        startsAt: e.startsAt,
+        endsAt: e.endsAt,
+        archived: e.archivedAt !== null,
+        closed: ["Done", "Cancelled"].includes(rollups.epics.get(e.id)?.effective ?? ""),
+      },
+      epicTasks.get(e.id) ?? [],
+      sprints,
+      now.getTime(),
+    ).map((a) => a.reason),
     stories: e.stories.map((s) => ({
       id: s.id,
       title: s.title,

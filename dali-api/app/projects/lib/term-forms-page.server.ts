@@ -20,7 +20,7 @@ export function slotFromParams(slot: string | undefined): Slot {
 }
 
 export async function loadTermFormsOverviewPage(request: Request) {
-  const access = await requireTermFormsAccess(request, "/core");
+  const access = await requireTermFormsAccess(request);
   if (access instanceof Response) return access;
   const [{ rows, terms, termId }, needsCore, current] = await Promise.all([
     loadTermFormsForTerm(new URL(request.url).searchParams.get("term")),
@@ -45,10 +45,15 @@ export async function loadTermFormsOverviewPage(request: Request) {
 
 export async function loadTermFormBoardPage(request: Request, slotParam: string | undefined) {
   const slot = slotFromParams(slotParam);
-  const access = await requireTermFormsAccess(request, `/core/${slot}`);
+  const access = await requireTermFormsAccess(request);
   if (access instanceof Response) return access;
 
   const url = new URL(request.url);
+  if (url.searchParams.get("settings") === "1") {
+    url.searchParams.delete("settings");
+    url.searchParams.set("view", "settings");
+    return redirect(`${url.pathname}?${url.searchParams}`);
+  }
   const termParam = url.searchParams.get("term");
   const page = await loadTermFormPage(slot, termParam);
   if (!page) {

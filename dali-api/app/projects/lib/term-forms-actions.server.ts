@@ -2,7 +2,6 @@ import { PAST_TERM_LOCKED } from "./term-forms-copy";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { canManageStaffing, getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { emitTermFormBindingChanged, emitTermFormClosed, emitTermFormPublished } from "./term-form-events.server";
 import { setFormPublished } from "~/forms/lib/form-publish.server";
@@ -481,9 +480,6 @@ export async function handleTermFormsAction(request: Request): Promise<Response>
   const actorId = auth.user.sub;
   const roles = await getUserRoles(actorId, request);
   if (!roles.canViewStaffing) return Response.json({ error: "Forbidden" }, { status: 403 });
-  if (!(await isFeatureEnabled("core-term-forms", actorId, roles, request))) {
-    return Response.json({ error: "Not found" }, { status: 404 });
-  }
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");

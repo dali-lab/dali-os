@@ -66,8 +66,8 @@ describe("help articles", () => {
       .map((f) => readFileSync(f, "utf8"))
       .join("\n")
       .replace(/^\s*(?:import |export .* from |\/\/|\*|\/\*).*$/gm, "")
-      .replace(/&amp;/g, "&")
       .replace(/&apos;|&rsquo;/g, "'")
+      .replace(/&amp;/g, "&")
       .replace(/[^\x00-\xff]/g, (c) => (c === "’" ? "'" : "?"));
     const bold = articles
       .filter((a) => !ABOUT_ANOTHER_APP.has(a.slug))

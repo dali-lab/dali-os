@@ -496,7 +496,7 @@ export default function StaffingPage() {
       {!data.bidsFormBound && (
         <Notice tone="warning">
           This term has no Project Bids form. One can be connected on the{" "}
-          <Link to="/core/project-bids" className="underline underline-offset-2 hover:opacity-80">
+          <Link to="/core/term-forms/project-bids" className="underline underline-offset-2 hover:opacity-80">
             Project Bids page
           </Link>
           .

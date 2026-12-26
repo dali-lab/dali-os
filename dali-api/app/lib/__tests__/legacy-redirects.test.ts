@@ -39,7 +39,7 @@ const CASES: Case[] = [
   ["/intern-to-full?x=1", "/fellowship", 301],
   ["/help/calendar?x=1", "/help/articles/calendar", 301],
 
-  ["/internal-processes/level-up?term=t1", "/core/level-up?term=t1", 302],
+  ["/internal-processes/level-up?term=t1", "/core/term-forms/level-up?term=t1", 302],
   ["/core/access/roles?x=1", "/core/access?x=1", 302],
   ["/core/access/domains", "/core/access", 302],
   ["/core/communications/email-senders?x=1", "/admin/messaging/senders", 302],
@@ -58,12 +58,13 @@ const CASES: Case[] = [
   ["/forms/responses/f1?version=3&x=1", "/forms/edit/f1?tab=summary&version=3", 302],
 
   ["/projects/staffing?term=25F", "/core/staffing?term=25F", 302],
-  ["/projects/intent-to-work", "/core/intent-to-work", 302],
-  ["/projects/intent-to-work/u1?term=x", "/core/intent-to-work/u1?term=x", 302],
-  ["/projects/project-bids", "/core/project-bids", 302],
-  ["/projects/project-bids/u1?term=x", "/core/project-bids/u1?term=x", 302],
-  ["/projects/level-up", "/core/level-up", 302],
-  ["/projects/level-up/u1?term=x", "/core/level-up/u1?term=x", 302],
+  ...["/core", "/projects"].flatMap((area) =>
+    ["intent-to-work", "project-bids", "level-up"].flatMap((slot): Case[] => [
+      [`${area}/${slot}`, `/core/term-forms/${slot}`, 302],
+      [`${area}/${slot}?term=t1&settings=1`, `/core/term-forms/${slot}?term=t1&settings=1`, 302],
+      [`${area}/${slot}/u1?term=x`, `/core/term-forms/${slot}?open=u1&term=x`, 302],
+    ]),
+  ),
   ["/admin/announcements?formId=f1&audience=all", "/core/communications/announcements?formId=f1&audience=all", 302],
   ["/admin/email?key=hiring%3Adecision%3ARejected", "/core/communications/email?key=hiring%3Adecision%3ARejected", 302],
 ];

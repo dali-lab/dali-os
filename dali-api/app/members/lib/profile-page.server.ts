@@ -4,6 +4,7 @@
 // resolve.
 
 import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
+import { storedAvatar, type AvatarConfig } from "~/components/alumni-game/pixel-avatar";
 import { myCeStatus } from "~/education/lib/ce-credits.server";
 import {
   createWorkExperience,
@@ -230,6 +231,8 @@ export type ProfilePageData = {
   } | null;
   /** Whether this member made a pixel self, so the lab has a board for notes. */
   hasPixelBoard: boolean;
+  /** The member's pixel self, or null when they have none or the viewer can't enter the lab. */
+  pixelCharacter: AvatarConfig | null;
   /** Education engagement — attended offerings (note lanes excluded) and
    *  offerings taught. Loaded for self and Core viewers only; null hides the
    *  card entirely for peer viewers. */
@@ -577,7 +580,20 @@ export async function loadProfilePage({
         },
       },
       linkedinUrl: true,
-      pixelAvatar: { select: { userId: true } },
+      pixelAvatar: {
+        select: {
+          skinTone: true,
+          eyeColor: true,
+          hairColor: true,
+          hairstyle: true,
+          outfit: true,
+          bottom: true,
+          shoes: true,
+          face: true,
+          item: true,
+          items: true,
+        },
+      },
       resumeKey: true,
       resumeFileName: true,
       resumeSizeBytes: true,
@@ -719,6 +735,8 @@ export async function loadProfilePage({
     pixelAvatar,
     ...memberFields
   } = member;
+  const showPixelSelf =
+    pixelAvatar != null && (await canEnterPixelLab(viewerId, isSelf ? roles : await getUserRoles(viewerId, request), request));
 
   return {
     member: {
@@ -779,8 +797,8 @@ export async function loadProfilePage({
     canSeeGroups,
 
     mentorshipPanel,
-    hasPixelBoard:
-      pixelAvatar != null && (await canEnterPixelLab(viewerId, isSelf ? roles : await getUserRoles(viewerId, request), request)),
+    hasPixelBoard: showPixelSelf,
+    pixelCharacter: showPixelSelf ? storedAvatar(pixelAvatar) : null,
   };
 }
 

@@ -1,8 +1,6 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireEnrollment } from "./access.server";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getModule } from "~/journeys/lib/journey";
 import { loadLearnerJourney, type JourneyViewer } from "~/journeys/lib/journeys.server";
 import { loadMyLabSite } from "~/journeys/lib/lab-site.server";
@@ -15,10 +13,6 @@ const hubPath = (offeringId: string) => `/portal/education/${offeringId}`;
 export async function requirePortalJourney(request: Request, offeringId: string) {
   const { auth } = await requireEnrollment(request, offeringId, "portal");
   const userId = auth.user.sub;
-  const roles = await getUserRoles(userId, request);
-  if (!(await isFeatureEnabled("onboarding-journeys", userId, roles, request))) {
-    throw new Response("Not found", { status: 404 });
-  }
   const offering = await prisma.educationOffering.findUnique({
     where: { id: offeringId },
     select: { id: true, title: true, journey: { select: { id: true, domainId: true } } },

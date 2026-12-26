@@ -113,12 +113,6 @@ export default [
     route("core", "core/routes/core.hub.tsx"),
     route("core/milestones", "core/routes/core.milestones.tsx"),
     route("core/staffing", "core/routes/core.staffing.tsx"),
-    route("core/intent-to-work", "core/routes/core.intent-to-work.tsx"),
-    route("core/intent-to-work/:userId", "core/routes/core.intent-to-work.$userId.tsx"),
-    route("core/project-bids", "core/routes/core.project-bids.tsx"),
-    route("core/project-bids/:userId", "core/routes/core.project-bids.$userId.tsx"),
-    route("core/level-up", "core/routes/core.level-up.tsx"),
-    route("core/level-up/:userId", "core/routes/core.level-up.$userId.tsx"),
     route("core/term-forms", "core/routes/core.term-forms.tsx"),
     route("core/term-forms/:slot", "core/routes/core.term-forms.$slot.tsx"),
     route("core/settings", "core/routes/core.settings.tsx"),
@@ -240,7 +234,7 @@ export default [
     route("community/gallery/albums/:albumId/download", "community/routes/community.gallery.albums.$albumId.download.ts"),
     route("community/gallery/:postId", "community/routes/community.gallery.$postId.tsx"),
     route("community/gallery/:postId/download", "community/routes/community.gallery.$postId.download.ts"),
-    // Onboarding journeys (`onboarding-journeys` flag). /onboarding is the
+    // Onboarding journeys . /onboarding is the
     // first-login profile form, so the journeys live under their own prefix.
     layout("journeys/routes/journeys.layout.tsx", [
       route("journeys", "journeys/routes/journeys.tsx"),

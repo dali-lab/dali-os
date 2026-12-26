@@ -228,49 +228,44 @@ describe("views by side", () => {
     expect(["board", "list", "timeline", "outline"].map((v) => sideOf(v as never))).toEqual(["tasks", "tasks", "plan", "plan"]);
   });
 
-  it("offers Outline only on Standard boards with the epic flag on", () => {
-    expect(availableViews("Standard", true)).toEqual(["board", "list", "timeline", "outline"]);
-    expect(availableViews("Standard", false)).toEqual(["board", "list", "timeline"]);
-    expect(availableViews("Standard")).toEqual(["board", "list", "timeline"]);
-    expect(availableViews("EducationBoard", true)).toEqual(["board", "list", "timeline"]);
-    for (const kind of ["CoreBoard", "AlumniOutreach"] as const) expect(availableViews(kind, true)).toEqual(["board", "list"]);
+  it("offers Outline only on Standard boards", () => {
+    expect(availableViews("Standard")).toEqual(["board", "list", "timeline", "outline"]);
+    expect(availableViews("EducationBoard")).toEqual(["board", "list", "timeline"]);
+    for (const kind of ["CoreBoard", "AlumniOutreach"] as const) expect(availableViews(kind)).toEqual(["board", "list"]);
   });
 
   it("gives Standard and Education both sides and Core and Outreach only Tasks", () => {
-    expect(availableSides("Standard", true)).toEqual(["tasks", "plan"]);
-    expect(availableSides("EducationBoard", true)).toEqual(["tasks", "plan"]);
-    expect(availableSides("CoreBoard", true)).toEqual(["tasks"]);
-    expect(availableSides("AlumniOutreach", true)).toEqual(["tasks"]);
+    expect(availableSides("Standard")).toEqual(["tasks", "plan"]);
+    expect(availableSides("EducationBoard")).toEqual(["tasks", "plan"]);
+    expect(availableSides("CoreBoard")).toEqual(["tasks"]);
+    expect(availableSides("AlumniOutreach")).toEqual(["tasks"]);
   });
 
   it("lists the layouts of each side per kind", () => {
-    expect(layoutsFor("tasks", "Standard", true)).toEqual(["board", "list"]);
-    expect(layoutsFor("plan", "Standard", true)).toEqual(["timeline", "outline"]);
-    expect(layoutsFor("plan", "Standard", false)).toEqual(["timeline"]);
-    expect(layoutsFor("plan", "EducationBoard", true)).toEqual(["timeline"]);
-    expect(layoutsFor("plan", "CoreBoard", true)).toEqual([]);
+    expect(layoutsFor("tasks", "Standard")).toEqual(["board", "list"]);
+    expect(layoutsFor("plan", "Standard")).toEqual(["timeline", "outline"]);
+    expect(layoutsFor("plan", "EducationBoard")).toEqual(["timeline"]);
+    expect(layoutsFor("plan", "CoreBoard")).toEqual([]);
   });
 
   it("parses old links and new values for every kind", () => {
-    expect(parseView("timeline", "Standard", true)).toBe("timeline");
-    expect(parseView("list", "Standard", true)).toBe("list");
-    expect(parseView("outline", "Standard", true)).toBe("outline");
-    expect(parseView("outline", "Standard", false)).toBe("board");
-    expect(parseView("outline", "EducationBoard", true)).toBe("board");
-    expect(parseView("timeline", "EducationBoard", true)).toBe("timeline");
+    expect(parseView("timeline", "Standard")).toBe("timeline");
+    expect(parseView("list", "Standard")).toBe("list");
+    expect(parseView("outline", "Standard")).toBe("outline");
+    expect(parseView("outline", "EducationBoard")).toBe("board");
+    expect(parseView("timeline", "EducationBoard")).toBe("timeline");
     for (const kind of ["CoreBoard", "AlumniOutreach"] as const) {
-      expect(parseView("timeline", kind, true)).toBe("board");
-      expect(parseView("outline", kind, true)).toBe("board");
-      expect(parseView("list", kind, true)).toBe("list");
+      expect(parseView("timeline", kind)).toBe("board");
+      expect(parseView("outline", kind)).toBe("board");
+      expect(parseView("list", kind)).toBe("list");
     }
-    for (const kind of KINDS) expect(parseView("nope", kind, true)).toBe("board");
+    for (const kind of KINDS) expect(parseView("nope", kind)).toBe("board");
   });
 
   it("returns to the remembered layout of a side, falling back to the first available one", () => {
-    expect(layoutForSide("plan", { tasks: "list", plan: "outline" }, "Standard", true)).toBe("outline");
-    expect(layoutForSide("tasks", { tasks: "list", plan: "outline" }, "Standard", true)).toBe("list");
-    expect(layoutForSide("plan", { tasks: "board", plan: "outline" }, "Standard", false)).toBe("timeline");
-    expect(layoutForSide("plan", { tasks: "board", plan: "outline" }, "EducationBoard", true)).toBe("timeline");
+    expect(layoutForSide("plan", { tasks: "list", plan: "outline" }, "Standard")).toBe("outline");
+    expect(layoutForSide("tasks", { tasks: "list", plan: "outline" }, "Standard")).toBe("list");
+    expect(layoutForSide("plan", { tasks: "board", plan: "outline" }, "EducationBoard")).toBe("timeline");
   });
 });
 

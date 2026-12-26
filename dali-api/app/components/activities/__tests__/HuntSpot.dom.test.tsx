@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, useFetcher } from "react-router";
 import { ActivitiesProvider, OPEN_ACTIVITY_EVENT } from "~/components/activities/ActivitiesProvider";
-import { HuntSpot, HuntSpotCard } from "~/components/activities/HuntSpot";
+import { HuntSpot, HuntSpotCard, SpotCodeWatcher } from "~/components/activities/HuntSpot";
 import type { ActiveActivity } from "~/lib/activities";
 import type { HuntSpotKey } from "~/activities/hunt-spots";
 
@@ -70,6 +70,19 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   document.body.innerHTML = "";
+});
+
+describe("SpotCodeWatcher", () => {
+  it("survives a callback that returns the code it stores", async () => {
+    codes["pixel-fridge"] = "COLD";
+    const stored: { current: string | null } = { current: null };
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    await mount([hunt(["pixel-fridge"])], createElement(SpotCodeWatcher, { spot: "pixel-fridge", onCode: (code) => (stored.current = code) }));
+    await act(async () => {});
+    expect(stored.current).toBe("COLD");
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
 });
 
 describe("HuntSpot", () => {

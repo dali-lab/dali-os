@@ -3,7 +3,6 @@ import { memberActor, withEvents } from "~/lib/events/emit.server";
 import { recordMeetingCancelled } from "~/calendar/lib/meeting-events.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
-import { googleReconcileEnabled } from "~/calendar/lib/google-reconcile.server";
 import { revokedLinkIds } from "~/calendar/lib/google-read-error";
 import { MAYBE_DELETED_TEXT } from "~/calendar/lib/google-sync-copy";
 import {
@@ -36,7 +35,6 @@ export async function loadGoogleSyncState(args: {
   isCore: boolean;
   now?: Date;
 }): Promise<GoogleSyncState | null> {
-  if (!(await googleReconcileEnabled())) return null;
   const now = args.now ?? new Date();
   const meeting = await prisma.scheduledMeeting.findUnique({
     where: { id: args.meetingId },
@@ -115,7 +113,6 @@ export async function loadGoogleSyncState(args: {
 export type MaybeDeletedResult = { ok: true } | { ok: false; error: string; status: number };
 
 async function flaggedMeeting(meetingId: string, viewerId: string) {
-  if (!(await googleReconcileEnabled())) return { error: { ok: false, error: "Not found", status: 404 } as const };
   const meeting = await prisma.scheduledMeeting.findUnique({
     where: { id: meetingId },
     select: {

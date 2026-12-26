@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { CalendarDays, Check, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Reply, Users } from "lucide-react";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { PageTabRow } from "~/components/os-page";
 import { SectionHeading } from "~/components/SectionHeading";
 import { Avatar } from "~/components/ui/Avatar";
@@ -120,10 +119,9 @@ export function CourseHub({
   headerAction?: ReactNode;
 }) {
   const [searchParams] = useSearchParams();
-  const journeysOn = useFeatureFlag("onboarding-journeys");
   const journey = !basePath.startsWith("/portal")
     ? data.journey
-    : journeysOn && data.journey
+    : data.journey
       ? withJourneyBase(data.journey, portalJourneyPath(data.offering.id))
       : null;
   const tab = resolveCourseTab(searchParams.get("tab"), "student");

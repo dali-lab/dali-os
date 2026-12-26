@@ -23,7 +23,7 @@ import { courseStatusWord, setupChecklist, type CourseTab, type SetupItem } from
 export function buildSetupItems({ offering, descriptionHtml, questionCount }: ManageOfferingData): SetupItem[] {
   const { sessions } = offering;
   return setupChecklist({
-    hasDescription: descriptionHtml.replace(/<[^>]*>/g, "").trim() !== "",
+    hasDescription: descriptionHtml.split(/<[^>]*>/).some((text) => text.trim() !== ""),
     sessionsSummary:
       sessions.length > 0
         ? `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}, ${formatDateRange(sessions[0]!.datetime, sessions.at(-1)!.datetime)}`

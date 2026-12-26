@@ -145,23 +145,42 @@ test.describe('Drive on phones @mobile', () => {
     await expect(desk.getByTestId('drive-sort-modified')).toBeVisible();
     await expect(desk.getByTestId('drive-select-mode')).toBeVisible();
     const deskCols = await desk.getByTestId('drive-list-header').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-    expect(deskCols).toBe(4);
+    expect(deskCols).toBe(6);
     await desk.context().close();
   });
 
   test('a touch tablet keeps every list column and widens the actions column for 40px buttons', async ({ page, browser }) => {
     const { folderId, docIds } = await createFolderWithDocs(page, 1);
-    const ctx = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 900, height: 1000 }, baseURL: baseURL() });
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 1280, height: 900 }, baseURL: baseURL() });
     await dismissFirstRunPrompts(ctx, baseURL());
     await ctx.addInitScript(() => window.localStorage.setItem('dali_drive_view', 'list'));
     const tab = await ctx.newPage();
     await tab.goto(`/dev-login-as?daliEmail=${encodeURIComponent(ADMIN)}`, { waitUntil: 'domcontentloaded' });
     await openFolder(tab, folderId, docIds[0]);
     const cols = await tab.getByTestId('drive-list-header').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').map(parseFloat));
-    expect(cols).toHaveLength(4);
-    expect(cols[3]).toBeGreaterThanOrEqual(80);
+    expect(cols).toHaveLength(6);
+    expect(cols[5]).toBeGreaterThanOrEqual(80);
     await expect(tab.getByTestId('drive-sort-modified')).toBeVisible();
     await ctx.close();
+  });
+
+  test('the spaces list opens from a button on a phone and closes once a space is picked', async ({ page }) => {
+    await page.goto('/drive', { waitUntil: 'domcontentloaded' });
+    const menu = page.getByTestId('drive-places-button');
+    await expect(menu).toContainText('Home', { timeout: 90_000 });
+    await expect(page.getByTestId('drive-spaces-column')).toBeHidden();
+    await assertNoHorizontalOverflow(page, { label: 'drive home' });
+    const drawer = page.getByRole('dialog', { name: 'Places' });
+    await expect(async () => {
+      await menu.tap();
+      await expect(drawer).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 60_000 });
+    const lab = drawer.getByTestId('drive-space-lab');
+    await expectTouchTarget(lab, 40, 'Lab');
+    await lab.tap();
+    await expect(page).toHaveURL(/scope=lab/);
+    await expect(drawer).toHaveCount(0);
+    await expect(menu).toContainText('Lab');
   });
 
   test('a tap on a document opens it', async ({ page }) => {

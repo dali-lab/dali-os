@@ -35,6 +35,6 @@ describe("Core settings", () => {
   });
 
   it("shows the Slack page only once Slack previews are on", () => {
-    expect(CORE_SETTINGS_CLUSTER.sections.find((s) => s.key === "slack")?.flag).toBe("slack-link-previews");
+    expect(CORE_SETTINGS_CLUSTER.sections.find((s) => s.key === "slack")).toBeDefined();
   });
 });

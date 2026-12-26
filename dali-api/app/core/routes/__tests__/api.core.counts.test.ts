@@ -3,14 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   getUserRoles: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   termForms: vi.fn(),
   agreements: vi.fn(),
 }));
 
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("~/projects/lib/term-forms-needs-core.server", () => ({ loadTermFormsNeedsCore: m.termForms }));
 vi.mock("~/signing/lib/needs-core.server", () => ({ loadAgreementsNeedsCore: m.agreements }));
 
@@ -24,7 +22,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "core" } });
   m.getUserRoles.mockResolvedValue({ canViewStaffing: true });
-  m.isFeatureEnabled.mockResolvedValue(true);
   m.termForms.mockResolvedValue({ count: 5, items: [] });
   m.agreements.mockResolvedValue({ count: 2, items: [] });
 });
@@ -46,13 +43,6 @@ describe.each([
   it("is zero for non-Core without counting", async () => {
     m.getUserRoles.mockResolvedValue({ canViewStaffing: false });
     expect(await (await call(loader, path)).json()).toEqual({ count: 0 });
-    expect(fn()).not.toHaveBeenCalled();
-  });
-
-  it("is zero with the flag off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect(await (await call(loader, path)).json()).toEqual({ count: 0 });
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("core-term-forms", "core", expect.anything(), expect.any(Request));
     expect(fn()).not.toHaveBeenCalled();
   });
 });

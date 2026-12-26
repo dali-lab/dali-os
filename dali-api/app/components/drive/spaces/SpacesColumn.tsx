@@ -68,11 +68,19 @@ export function SpacesList({
   className,
 }: SpacesListProps & { className?: string }) {
   const navRef = useRef<HTMLElement | null>(null);
-  const [pill, setPill] = useState<{ top: number; height: number } | null>(null);
+  const [pill, setPill] = useState<{ top: number; height: number; left: number; width: number } | null>(null);
   const activeKey = "id" in active ? `${active.kind}:${active.id}` : active.kind;
   useLayoutEffect(() => {
-    const row = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    setPill(row ? { top: row.offsetTop, height: row.offsetHeight } : null);
+    const nav = navRef.current;
+    const place = () => {
+      const row = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+      setPill(row ? { top: row.offsetTop, height: row.offsetHeight, left: row.offsetLeft, width: row.offsetWidth } : null);
+    };
+    place();
+    if (!nav || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(place);
+    ro.observe(nav);
+    return () => ro.disconnect();
   }, [activeKey, data]);
   const spaceRows = (kind: "project" | "course", spaces: SpaceLink[]) =>
     spaces.map((s) => (

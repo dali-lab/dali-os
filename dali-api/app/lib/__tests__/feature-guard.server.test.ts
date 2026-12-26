@@ -39,12 +39,12 @@ beforeEach(() => {
 });
 
 describe("guardFeatureOutsideAlumniView", () => {
-  const opts = { flag: "drive-spaces" as const, page: false, json: (error: string) => ({ error }), unauthorizedMessage: "nope" };
+  const opts = { flag: "project-overview" as const, page: false, json: (error: string) => ({ error }), unauthorizedMessage: "nope" };
 
   it("returns the user and roles for a member with the flag on, checking the named flag", async () => {
     const r = await guardFeatureOutsideAlumniView(request, opts);
     expect(r).toMatchObject({ ok: true, userId: "u1", roles: { hasAlumniView: false } });
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("drive-spaces", "u1", { hasAlumniView: false }, request);
+    expect(m.isFeatureEnabled).toHaveBeenCalledWith("project-overview", "u1", { hasAlumniView: false }, request);
   });
 
   it("checks no flag when none is named", async () => {

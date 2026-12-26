@@ -44,11 +44,6 @@ beforeEach(() => {
 });
 
 describe("get_project_infrastructure", () => {
-  it("is a read tool behind the infra-dashboard flag", () => {
-    expect(GET_PROJECT_INFRASTRUCTURE_TOOL.requiredScope).toBe("mcp:read");
-    expect(PROJECTS_EXTRA_TOOLS.find((t) => t.def.name === "get_project_infrastructure")?.featureFlag).toBe("infra-dashboard");
-  });
-
   it("refuses someone who isn't a lab member", async () => {
     vi.mocked(getUserRoles).mockResolvedValue({ isCurrentMember: false } as never);
     await expect(runGetProjectInfrastructure(ctx, { projectId: "p1" })).rejects.toThrow("Only lab members");

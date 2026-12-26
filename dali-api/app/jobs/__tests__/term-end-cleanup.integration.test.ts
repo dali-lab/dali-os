@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const flag = vi.hoisted(() => ({ on: true }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: vi.fn(async () => flag.on) }));
 
 import { prisma } from "~/lib/db.server";
 import { makeProject, makeUser } from "~/lib/__tests__/integration-fixtures.docs";
@@ -35,7 +33,6 @@ async function seed() {
 }
 
 beforeEach(() => {
-  flag.on = true;
 });
 
 describe("term-end cleanup", () => {
@@ -87,17 +84,6 @@ describe("term-end cleanup", () => {
     expect(archived.archivedAt).toEqual(NOW);
     expect(archived.archivedById).toBeNull();
     expect((await prisma.epic.findUniqueOrThrow({ where: { id: open.id } })).archivedAt).toBeNull();
-  });
-
-  it("changes nothing while the flag is off", async () => {
-    const { term, task, project } = await seed();
-    const stale = await task("Untouched", { activityAt: new Date(term.startDate.getTime() - 5 * DAY) });
-    const epic = await prisma.epic.create({ data: { projectId: project.id, title: "Done", statusOverride: "Done", endsAt: ENDED } });
-    flag.on = false;
-
-    expect(await run()).toEqual({ epicsArchived: 0, tasksClosed: 0, truncated: false });
-    expect((await prisma.task.findUniqueOrThrow({ where: { id: stale.id } })).status).toBe("Backlog");
-    expect((await prisma.epic.findUniqueOrThrow({ where: { id: epic.id } })).archivedAt).toBeNull();
   });
 
   it("leaves paused projects alone", async () => {

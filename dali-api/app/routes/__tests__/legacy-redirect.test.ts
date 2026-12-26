@@ -13,7 +13,7 @@ describe("legacy-redirect loader", () => {
   it("uses a temporary redirect where the old URL always did", () => {
     const res = run("http://localhost/projects/level-up/u1?term=x");
     expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe("/core/level-up/u1?term=x");
+    expect(res.headers.get("Location")).toBe("/core/term-forms/level-up?open=u1&term=x");
   });
 
   it("answers 404 for a path the table does not know", () => {

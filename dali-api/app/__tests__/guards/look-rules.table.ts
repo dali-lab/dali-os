@@ -455,7 +455,6 @@ export const RULES = {
       "components/TagPicker.tsx": "a tag people made, with its remove button",
       "calendar/components/MonthGrid.tsx": "a mark inside a calendar cell",
       "components/meeting-recorder/RecordingTranscript.tsx": "the line being played",
-      "projects/components/detail/ProjectHeader.tsx": "on a band",
       "hiring/components/lead-cycle/InterviewCoverage.tsx": "a heat grid",
     },
     breaks: [

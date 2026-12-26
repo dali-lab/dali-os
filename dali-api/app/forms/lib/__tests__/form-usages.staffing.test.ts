@@ -54,28 +54,13 @@ describe("staffing usage", () => {
   });
 
   it.each(["intent-to-work", "project-bids", "level-up"])(
-    "links %s to its own page, on the bound term, with settings open",
+    "links %s to the Term forms page",
     async (slot) => {
       mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
         { slot, staffingCycle: { term: { id: "term-27w", code: "27W" } } },
       ]);
 
       const usages = await formUsages("form-1");
-
-      expect(managingUsage(usages)?.href).toBe(
-        `/core/${slot}?term=term-27w&settings=1`,
-      );
-    },
-  );
-
-  it.each(["intent-to-work", "project-bids", "level-up"])(
-    "links %s to the Term forms page when core-term-forms is on",
-    async (slot) => {
-      mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
-        { slot, staffingCycle: { term: { id: "term-27w", code: "27W" } } },
-      ]);
-
-      const usages = await formUsages("form-1", { termForms: true });
 
       expect(managingUsage(usages)?.href).toBe(
         `/core/term-forms/${slot}?term=term-27w&view=settings`,

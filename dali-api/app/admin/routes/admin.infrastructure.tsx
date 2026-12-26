@@ -2,7 +2,7 @@ import { Notice } from "~/components/ui/Notice";
 // Admin → Infrastructure. The Core console: what needs a person across every
 // project's Fly apps, Neon databases and Vaultwarden groups, and one row per
 // project. Renders from the cached sweeps, never from live provider calls;
-// "Check now" runs the sweep again. Behind the `infra-dashboard` flag.
+// "Check now" runs the sweep again.
 
 import { FilterBar } from "~/components/FilterBar";
 import { PageTitle } from "~/components/PageTitle";
@@ -18,7 +18,6 @@ import { Button } from "~/components/ui/Button";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { buildConsole, hasInfrastructure } from "~/lib/infra/console-model";
 import { loadConsoleInput } from "~/lib/infra/console.server";
 import { recordNeedsYouCount } from "~/lib/infra/needs-count.server";
@@ -36,9 +35,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const roles = await getUserRoles(auth.user.sub, request);
   if (!roles.isCore) return redirect("/");
-  if (!(await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))) {
-    return redirect("/admin");
-  }
 
   const now = new Date();
   const input = await loadConsoleInput(now);

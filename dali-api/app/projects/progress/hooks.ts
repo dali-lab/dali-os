@@ -2,7 +2,6 @@ import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { type SetURLSearchParams } from "react-router";
 import { recordPanelWriteOptions } from "~/components/side-panel/use-side-panel";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { useProgress } from "./context";
 import { flattenSprints, type FlatSprint } from "./sprints";
 import type { BoardKind, ProgressTask } from "./types";
@@ -15,7 +14,6 @@ import {
   parseDue,
   usesDueFilter,
   applySideToParams,
-  availableViews,
   browserStorage,
   defaultDisplayPrefs,
   displayStorageKey,
@@ -66,20 +64,17 @@ function useParamWriter(options: () => WriteOptions = () => URL_WRITE) {
 
 export function useProgressView(): {
   view: ProgressView;
-  views: ProgressView[];
   side: ProgressSide;
   sides: ProgressSide[];
   layouts: ProgressView[];
-  unified: boolean;
   setView: (next: ProgressView) => void;
   setSide: (next: ProgressSide) => void;
 } {
   const { boardKind } = useProgress();
-  const unified = useFeatureFlag("epic-story-management");
   const [params] = useQueuedSearchParams();
   const write = useParamWriter();
   const { prefs } = useDisplayPrefs();
-  const view = parseView(params.get(PARAMS.view), boardKind, unified);
+  const view = parseView(params.get(PARAMS.view), boardKind);
   const side = sideOf(view);
   const setView = useCallback(
     (next: ProgressView) =>
@@ -90,29 +85,27 @@ export function useProgressView(): {
     [write],
   );
   const setSide = useCallback(
-    (next: ProgressSide) => setView(layoutForSide(next, prefs.layouts, boardKind, unified)),
-    [setView, prefs.layouts, boardKind, unified],
+    (next: ProgressSide) => setView(layoutForSide(next, prefs.layouts, boardKind)),
+    [setView, prefs.layouts, boardKind],
   );
   return {
     view,
-    views: availableViews(boardKind, unified),
     side,
-    sides: availableSides(boardKind, unified),
-    layouts: layoutsFor(side, boardKind, unified),
-    unified,
+    sides: availableSides(boardKind),
+    layouts: layoutsFor(side, boardKind),
     setView,
     setSide,
   };
 }
 
 export function useRememberLayout(): void {
-  const { view, side, unified } = useProgressView();
+  const { view, side } = useProgressView();
   const { prefs, setPrefs } = useDisplayPrefs();
   const remembered = prefs.layouts[side];
   useEffect(() => {
-    if (!unified || remembered === view) return;
+    if (remembered === view) return;
     setPrefs((current) => ({ layouts: { ...current.layouts, [side]: view } }));
-  }, [view, side, unified, remembered, setPrefs]);
+  }, [view, side, remembered, setPrefs]);
 }
 
 export type SprintSelection = {

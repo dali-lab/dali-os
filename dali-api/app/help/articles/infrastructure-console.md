@@ -2,7 +2,6 @@
 title: Infrastructure console
 summary: See what needs Core across every project's apps, databases and shared passwords, and clean up what is no longer used.
 audience: [core, admin]
-flag: infra-dashboard
 paths: [/admin/infrastructure]
 keywords: [infrastructure, console, fly, neon, vaultwarden, cleanup, branches, limit, quota, needs you, link, assign]
 questions: ["What does Needs you show?","How do I delete unused apps and databases in bulk?","How do I see projects by cost?"]

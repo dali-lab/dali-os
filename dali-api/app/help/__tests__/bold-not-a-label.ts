@@ -32,7 +32,7 @@ export const BOLD_NOT_A_LABEL: Record<string, string[]> = {
   "rooms": ["Book now", "Book later", "End early", "Extend 15 min"],
   "running-hiring": ["Release all", "Release shown"],
   "running-staffing": ["Level Up → P2", "Data Dev P1", "3 of 4"],
-  "scavenger-hunt": ["Unlocked by doing something"],
+  "scavenger-hunt": ["Unlocked by doing something", "Connect the JobX extension"],
   "search": ["Download › PDF"],
   "slack-link-previews": ["Meeting notes and documents", "Whiteboards, slides and files", "Open notes"],
   "slides": ["Add a slide", "Type in a slide", "Move, duplicate or delete a slide", "Move, resize and rotate", "Move a layout box", "Remove a layout box", "Select several", "Fine tuning", "Delete, copy and paste", "Empty space on the slide", "A slide in the list", "Skip slide", "Copy slide", "Text you are typing in", "Unskip slide", "⌘+", "⌘−", "⌥⌘I", "⌘⇧\\", "Layout gallery", "Save a whole deck", "Save slides to the library", "Save slide to library", "Start a deck from a template", "Add saved slides to a deck", "Delete a template", "What it can do", "What it can't do", "Not shared live", "Theme variables", "Comment on a slide", "Comment on this slide", "Comment on a spot or a text box", "Comment on words", "Add comment"],

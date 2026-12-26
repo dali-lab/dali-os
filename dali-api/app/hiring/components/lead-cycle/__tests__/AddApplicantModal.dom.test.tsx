@@ -77,7 +77,7 @@ async function mount() {
 
 const text = () => document.body.textContent ?? "";
 function fieldNamed(label: string): HTMLInputElement | HTMLTextAreaElement {
-  const caption = [...document.querySelectorAll("label, span")].find((el) => el.textContent?.replace("*", "").trim() === label);
+  const caption = [...document.querySelectorAll("label, span")].find((el) => el.textContent?.replace(/\*/g, "").trim() === label);
   const scope = caption?.closest("label.os-field-group") ?? caption?.parentElement;
   const input = scope?.querySelector("input, textarea");
   if (!input) throw new Error(`field "${label}" not found`);

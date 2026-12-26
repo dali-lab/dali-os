@@ -86,22 +86,6 @@ export function DetailEditRow({
   );
 }
 
-/** The label a hero cluster wears (Terms, Roles) above its chips. */
-export function HeroClusterLabel({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
 
 export type PageTabControl = {
   kind?: "button";

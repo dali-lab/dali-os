@@ -401,6 +401,13 @@ so the page still belongs here.
   shows a face in place of the icon. `align="start"` in a dialog or a card. `fill` covers its box in
   color, for a screen read from across a room.
 
+### Pixel character: `PixelCharacter` and `PixelLinks`
+
+- **For**: a member's own character from the pixel lab, at the top right of their profile. The links
+  beside it are the game's cream buttons, and only the member sees them.
+- **Not for**: a photo or a list of people, which use `Avatar`, or any other button on a page.
+- It keeps the game's art, font and colors, and holds still under reduced motion.
+
 ### Learner pages: `JourneyGround`
 
 - **For**: a journey's lesson, slides and quiz. A soft glow sits behind the page so learning has a

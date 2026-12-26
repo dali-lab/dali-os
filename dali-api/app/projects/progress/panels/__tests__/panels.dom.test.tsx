@@ -520,13 +520,12 @@ describe("StoryPanel", () => {
     expect(rows.map(dotOf)).toEqual(["queued", "done"]);
   });
 
-  it("colors the status of each story and loose task in an epic", async () => {
+  it("colors the status of each loose task in an epic", async () => {
     await render({
       url: "/?side=epic:e1",
       tasks: [...defaultTasks, task({ id: "t9", title: "Loose task", epicId: "e1", status: "InReview" })],
     });
-    const row = (title: string) => [...document.querySelectorAll("li")].find((li) => li.textContent?.startsWith(title))!;
-    expect(dotOf(row("Login story"))).toBe("active");
+    const row = (title: string) => [...document.querySelectorAll("li")].find((li) => li.textContent?.includes(title))!;
     expect(dotOf(row("Loose task"))).toBe("waiting");
   });
 
@@ -583,9 +582,9 @@ describe("EpicPanel", () => {
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { statusOverride: null } }]);
   });
 
-  it("saves the description and opens a story from the list", async () => {
+  it("saves the outcome and opens a story from the list", async () => {
     const { router } = await render({ url: "/?side=epic:e1" });
-    const desc = byLabel<HTMLTextAreaElement>("Description")!;
+    const desc = byLabel<HTMLTextAreaElement>("Outcome")!;
     expect(desc.value).toBe("Old epic");
     await type(desc, "Fresh");
     await blur(desc);
@@ -615,23 +614,6 @@ describe("epic and story dependencies", () => {
       { id: "s9", title: "Invoices", epicId: "e2" },
     ],
   } as unknown as typeof defaultOptions;
-
-  it("sets what an epic is blocked by", async () => {
-    await render({ url: "/?side=epic:e1", options });
-    const panel = q("[data-panel-body=epic]")!;
-    expect(panel.textContent).not.toContain("Not blocked");
-    await pick(byLabel("Blocked by"), "Billing");
-    expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { dependsOn: ["e2"] } }]);
-  });
-
-  it("only offers stories from the same epic", async () => {
-    await render({ url: "/?side=story:s1", options });
-    await click(byLabel("Blocked by"));
-    const labels = [...document.querySelectorAll<HTMLElement>("[role=option]")].map((o) => o.textContent?.trim());
-    expect(labels.some((l) => l?.startsWith("Reset password"))).toBe(true);
-    expect(labels.some((l) => l?.startsWith("Invoices"))).toBe(false);
-    expect(labels.some((l) => l?.startsWith("Login story"))).toBe(false);
-  });
 
   it("lists what a story is blocked by and what it blocks, and opens them", async () => {
     calls = mockFetch({

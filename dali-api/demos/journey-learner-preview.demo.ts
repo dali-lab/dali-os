@@ -1,10 +1,8 @@
-import { expect, setFeatureFlag, test } from './lib/demo';
+import { expect, test } from './lib/demo';
 
 test('journeys: preview a draft as a learner with every module open', async ({ page, stage, loginAs }) => {
-  await setFeatureFlag('onboarding-journeys', true);
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
 
-  // Flag rows are cached for 15s server-side.
   await expect(async () => {
     await page.goto('/journeys/fullstack/demo-journey-web-foundations/edit');
     await expect(page.getByRole('button', { name: 'Preview' })).toBeEnabled({ timeout: 3_000 });

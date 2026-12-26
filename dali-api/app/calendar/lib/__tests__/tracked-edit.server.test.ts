@@ -7,7 +7,6 @@ vi.mock("~/lib/db.server", () => ({
     user: { findMany: vi.fn() },
   },
 }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: vi.fn() }));
 vi.mock("~/calendar/lib/fake-gcal.server", () => ({ fakeGcalEnabled: () => false, FAKE_GCAL_TOKEN: "fake" }));
 vi.mock("~/calendar/lib/general-calendar", () => ({
   generalCalendarId: vi.fn(),
@@ -22,7 +21,6 @@ vi.mock("~/calendar/lib/google-event-reads.server", async () => {
 });
 
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { generalCalendarId, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import {
   GoogleReadError,
@@ -91,7 +89,6 @@ const link = (id: string, email: string) => ({ id, userId: "viewer", externalEma
 beforeEach(() => {
   vi.resetAllMocks();
   clearTrackedAccessCache();
-  vi.mocked(isFeatureEnabledForEveryone).mockResolvedValue(true);
   vi.mocked(generalCalendarId).mockReturnValue(GENERAL);
   vi.mocked(isGeneralCalendarEvent).mockImplementation((id) => id === GENERAL);
   db.scheduledMeeting.findUnique.mockResolvedValue(meeting());
@@ -230,13 +227,6 @@ describe("trackedEditAccess", () => {
 
   it("refuses when the viewer has no Google link, without reading anything", async () => {
     db.userCalendarLink.findMany.mockResolvedValue([]);
-
-    expect(await trackedEditAccess("m1", "viewer")).toMatchObject({ editable: false });
-    expect(readEvent).not.toHaveBeenCalled();
-  });
-
-  it("refuses without reading Google when the flag is off", async () => {
-    vi.mocked(isFeatureEnabledForEveryone).mockResolvedValue(false);
 
     expect(await trackedEditAccess("m1", "viewer")).toMatchObject({ editable: false });
     expect(readEvent).not.toHaveBeenCalled();

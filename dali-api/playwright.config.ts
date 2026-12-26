@@ -20,8 +20,7 @@ export default defineConfig({
       testIgnore: [/reviewer\.spec|mobile-[\w-]+\.spec/, PROJECT_BOARD_SPECS],
     },
     {
-      // These specs staff the same member on the same seeded project and flip the
-      // epic-story-management flag, so two of them at once collide.
+      // These specs staff the same member on the same seeded project, so two of them at once collide.
       name: 'chromium-project-board',
       use: { ...devices['Desktop Chrome'] },
       testMatch: PROJECT_BOARD_SPECS,

@@ -7,7 +7,8 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { isOpenStatus } from "~/projects/lib/blocked";
-import { attentionSettingsFor, taskReasons } from "./_attention";
+import { attentionSettings } from "~/projects/lib/attention-settings.server";
+import { taskReasons } from "./_attention";
 import { currentGridSprint } from "./_board-sprints";
 import { requireBoardRead } from "./access";
 import { isoDay, loadBoardGrid, sprintByStart } from "./_board-sprints";
@@ -105,8 +106,8 @@ export async function runGetTask(callerId: string, input: Input) {
   if (task.project.kind === "AlumniOutreach") {
     throw new GetTaskError("Alumni outreach cards are not read with the task tools", 400);
   }
-  const settings = await attentionSettingsFor(callerId);
-  const grid = task.sprintStartsOn || settings ? await loadBoardGrid(task.project.id) : null;
+  const settings = await attentionSettings();
+  const grid = await loadBoardGrid(task.project.id);
   const sprint = grid ? sprintByStart(grid, task.sprintStartsOn) : null;
   const { rows: newestComments, page: commentsPage } = keysetPage(
     task.comments,
@@ -115,7 +116,7 @@ export async function runGetTask(callerId: string, input: Input) {
   );
 
   const now = new Date();
-  const attention = taskReasons(
+  const attention = task.archivedAt ? undefined : taskReasons(
     {
       status: task.status,
       activityAt: task.activityAt,
@@ -124,7 +125,7 @@ export async function runGetTask(callerId: string, input: Input) {
       sprintStartsOn: task.sprintStartsOn,
       assignees: task.assignees.map((a) => ({ userId: a.user.id })),
     },
-    task.archivedAt ? null : settings,
+    settings,
     now,
     grid ? (currentGridSprint(grid, now)?.startsOn ?? null) : null,
   );

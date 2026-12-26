@@ -36,6 +36,14 @@ export const PAYROLL_EVENTS = {
     visibility: "payroll-time-entry-owner",
     audit: false,
   },
+  "timesheet.extension.connected": {
+    label: "JobX extension connected",
+    area: "payroll",
+    entity: "User",
+    data: z.object({ userId: z.string() }),
+    visibility: "payroll-time-entry-owner",
+    audit: false,
+  },
   "payroll.period.imported": {
     label: "Payroll period imported",
     area: "payroll",

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/drive/lib/drive-scope-args.server", () => ({ buildDriveScopeArgs: vi.fn() }));
 vi.mock("~/drive/lib/drive-scopes.server", () => ({ loadDriveScopeContents: vi.fn() }));
 vi.mock("~/drive/lib/drive-hub.server", () => ({ loadItemTagIds: vi.fn() }));
@@ -11,7 +10,6 @@ vi.mock("~/drive/lib/drive-hub.server", () => ({ loadItemTagIds: vi.fn() }));
 import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { buildDriveScopeArgs } from "~/drive/lib/drive-scope-args.server";
 import { loadDriveScopeContents } from "~/drive/lib/drive-scopes.server";
 import { loadItemTagIds } from "~/drive/lib/drive-hub.server";
@@ -27,7 +25,6 @@ beforeEach(() => {
   vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as never);
   vi.mocked(resolveTermFilter).mockResolvedValue({ isAll: false, termId: "t1" } as never);
-  vi.mocked(isFeatureEnabled).mockResolvedValue(false);
   vi.mocked(buildDriveScopeArgs).mockResolvedValue(ARGS as never);
   vi.mocked(loadDriveScopeContents).mockResolvedValue([lab] as never);
   vi.mocked(loadItemTagIds).mockResolvedValue({ d1: ["tag1"] });
@@ -78,12 +75,8 @@ describe("GET /api/drive/scope", () => {
     expect(buildDriveScopeArgs).not.toHaveBeenCalled();
   });
 
-  it("names item owners only with the Drive spaces flag on", async () => {
+  it("names item owners", async () => {
     await get();
-    expect(vi.mocked(buildDriveScopeArgs).mock.calls[0][0]).toMatchObject({ withOwners: false });
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    await get();
-    expect(vi.mocked(buildDriveScopeArgs).mock.calls[1][0]).toMatchObject({ withOwners: true });
-    expect(isFeatureEnabled).toHaveBeenCalledWith("drive-spaces", "u1", expect.anything(), expect.anything());
+    expect(vi.mocked(buildDriveScopeArgs).mock.calls[0][0]).toMatchObject({ withOwners: true });
   });
 });

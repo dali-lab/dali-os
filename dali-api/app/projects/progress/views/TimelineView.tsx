@@ -4,7 +4,7 @@ import { usePersistedState } from "~/hooks/usePersistedState";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useEpicManagement, useProgress } from "../context";
-import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel } from "../hooks";
+import { useBoardFilters, useDisplayPrefs, useSidePanel } from "../hooks";
 import { applyPlanFilters } from "../state";
 import { useDependencyIndex } from "../dependencies";
 import { useNewTask } from "../new-task";
@@ -146,8 +146,7 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
 function PlanTimelineView(_props: TimelineViewProps) {
   const { timeline, data, tasks, canEdit } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
-  const { zoom, termParam, epicScope, write } = useTimelineParams();
-  const { unified } = useProgressView();
+  const { zoom, termParam, write } = useTimelineParams();
   const { filters } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
   const dependencyIndex = useDependencyIndex();
@@ -169,10 +168,10 @@ function PlanTimelineView(_props: TimelineViewProps) {
 
   const allRows = useMemo(() => {
     const scoped =
-      zoom === "term" && (unified || epicScope === "term")
+      zoom === "term"
         ? epicsInTerm(timeline?.epics ?? [], term)
         : (timeline?.epics ?? []);
-    const epics = unified ? applyPlanFilters(scoped, tasks, filters, data.todayMs) : scoped;
+    const epics = applyPlanFilters(scoped, tasks, filters, data.todayMs);
     const mutedBeforeMs = zoom === "all" ? (columns.find((c) => c.current)?.startMs ?? null) : null;
     const built = buildEpicRows({
       epics,
@@ -192,8 +191,8 @@ function PlanTimelineView(_props: TimelineViewProps) {
       audience: "team",
       mutedBeforeMs,
     });
-    return unified ? unscheduledLast(built) : built;
-  }, [timeline, tasks, data.rollups, sprints, zoom, columns, epicScope, term, unified, filters, data.todayMs]);
+    return unscheduledLast(built);
+  }, [timeline, tasks, data.rollups, sprints, zoom, columns, term, filters, data.todayMs]);
   const rows = useMemo(
     () => filterRowsByDependencies(allRows, filters.dependencies, dependencyIndex),
     [allRows, filters.dependencies, dependencyIndex],
@@ -240,8 +239,8 @@ function PlanTimelineView(_props: TimelineViewProps) {
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const labMilestones = useMemo(() => withChecks(data.labMilestones, checks), [data.labMilestones, checks]);
   const milestones = useMemo(
-    () => (zoom === "term" && (!unified || prefs.showMilestones) ? milestonesForColumns(columns, labMilestones, termCodeById) : []),
-    [zoom, columns, labMilestones, termCodeById, unified, prefs.showMilestones],
+    () => (zoom === "term" && prefs.showMilestones ? milestonesForColumns(columns, labMilestones, termCodeById) : []),
+    [zoom, columns, labMilestones, termCodeById, prefs.showMilestones],
   );
 
   function toggleCheck(itemId: string, done: boolean) {
@@ -304,8 +303,8 @@ function PlanTimelineView(_props: TimelineViewProps) {
       emptyArt="timeline-bars"
       emptyText="Epics and their stories appear here once the team plans them."
       planning={planning.value}
-      groupUnscheduled={unified}
-      expandAll={unified && prefs.expandStories}
+      groupUnscheduled
+      expandAll={prefs.expandStories}
       dependencies={dependencyIndex}
       overruns={overruns}
       weekPx={weekPx}

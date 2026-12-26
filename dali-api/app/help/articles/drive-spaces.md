@@ -2,12 +2,11 @@
 title: Drive spaces
 summary: Find your work by space in Drive: Home, My Drive, Lab, Core, your projects and courses, and Past, and copy things out of read-only spaces.
 audience: [alumni]
-flag: drive-spaces
 keywords: [drive, space, home, past, ended, archived, read-only, copy, owner, who can see it, project space, course space]
 questions: ["Where did the list of drives go?","How do I get to a project that has ended?","How do I copy a document out of a past project?"]
 ---
 
-This is what Drive looks like with spaces turned on. A list of spaces sits on the left of the Drive page. Each space is one place where a group keeps its documents and files.
+A list of spaces sits on the left of the Drive page. On a phone or a narrow window, open the list from the button at the top of the page. Each space is one place where a group keeps its documents and files.
 
 ## The spaces list
 

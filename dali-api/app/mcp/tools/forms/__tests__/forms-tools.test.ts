@@ -115,7 +115,7 @@ function ctx(id = "u1") {
 const BIDS_26F = {
   kind: "staffing" as const,
   label: "26F Project Bids",
-  href: "/core/project-bids?term=t26f&settings=1",
+  href: "/core/term-forms/project-bids?term=t26f&settings=1",
   termCode: "26F",
   slot: "project-bids",
   key: "staffing:sc26f:project-bids",

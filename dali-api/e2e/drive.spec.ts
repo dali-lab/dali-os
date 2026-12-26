@@ -1,15 +1,13 @@
 import { test, expect, dismissFirstRunPrompts } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
-import { setFeatureFlag } from './helpers';
 import { mintUploadKey } from '../app/lib/upload-keys';
 
 // E2E tests for the Finder/Google-Drive-style Drive hub.
 //
 // Model after the redesign — you browse ONE location at a time:
-//   - Drive root lists the "drives" as folder rows: drive-scope-<id>
-//     ("mine" = My Drive, "lab" = Lab, "core" = Core, projects). Double-click a
-//     row (or deep-link ?scope=<id>) to enter it.
-//   - Location is URL state: /drive?scope=<id>&folder=<pageId>. No params = root.
+//   - The spaces column lists where you can go: drive-space-<id> (home, mine,
+//     lab, core, projects, courses, past, trash). Click one, or deep-link ?scope=<id>.
+//   - Location is URL state: /drive?scope=<id>&folder=<pageId>. No params = Home.
 //   - Breadcrumb bar: data-testid="drive-breadcrumb" with crumbs
 //     drive-crumb-scope / drive-crumb-<folderId>. Under the redesign the trail
 //     starts at the scope: the page's own <h1>Drive</h1> is the root, so there
@@ -46,29 +44,22 @@ test.describe('Drive hub', () => {
   });
 
   // ── Test A: root lists the drives + filter chips + breadcrumb; no root New ──
-  test('(A) Drive root lists drives with breadcrumb + filter chips; no New menu at root; every member has Drive nav', async ({
+  test('(A) Drive opens on Home with no New menu, a space has the filter and view controls, and every member has Drive nav', async ({
     page,
   }) => {
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
 
-    // The browser surface is present, and the page names the location you are
-    // at. That name is the redesign's root affordance — the breadcrumb opens at
-    // the scope once you enter one, and carries no root crumb of its own.
+    await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('drive-space-mine')).toBeVisible();
+    await expect(page.getByTestId('drive-space-lab')).toBeVisible();
+    await expect(page.getByTestId('drive-new-menu-lab')).toHaveCount(0);
+
+    await page.goto('/drive?scope=lab');
     await expect(page.getByTestId('drive-browser')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Drive', level: 1 })).toBeVisible();
-
-    // The drives are listed as rows (My Drive + Lab always; Core for Core users).
-    await expect(page.getByTestId('drive-scope-mine')).toBeVisible();
-    await expect(page.getByTestId('drive-scope-lab')).toBeVisible();
-
-    // Type filter control (Select dropdown) + view toolbar controls.
     await expect(page.getByTestId('drive-filter')).toBeVisible();
     await expect(page.getByTestId('drive-view-list')).toBeVisible();
     await expect(page.getByTestId('drive-view-grid')).toBeVisible();
-
-    // No contextual New menu at the Drive root — you pick a drive first.
-    await expect(page.getByTestId('drive-new-menu-lab')).toHaveCount(0);
 
     // ── A member with no special roles still gets the Drive ─────────────────
     const reviewerCtx = await page.context().browser()!.newContext();
@@ -122,7 +113,7 @@ test.describe('Drive hub', () => {
   });
 
   // ── Test C: double-click a drive, then navigate into a folder ───────────────
-  test('(C) Double-click into Lab, then into a folder shows the nested doc + breadcrumb', async ({
+  test('(C) Opening Lab, then a folder, shows the nested doc + breadcrumb', async ({
     page,
   }) => {
     const stamp = Date.now();
@@ -143,10 +134,9 @@ test.describe('Drive hub', () => {
     });
     expect(moveRes.ok(), `Move failed: ${await moveRes.text()}`).toBe(true);
 
-    // From the root, double-click the Lab drive to enter it.
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
-    await page.getByTestId('drive-scope-lab').dblclick();
+    await page.getByTestId('drive-space-lab').click();
 
     // The folder row is visible at the Lab top level; the nested doc is not.
     await expect(page.getByTestId(`drive-item-folder-${folderId}`)).toBeVisible();
@@ -174,18 +164,17 @@ test.describe('Drive hub', () => {
     expect(docRes.ok(), `Create doc failed: ${await docRes.text()}`).toBe(true);
     const { id: docId } = await docRes.json() as { id: string };
 
-    await page.goto('/drive');
+    await page.goto('/drive?scope=mine');
     await page.waitForLoadState('networkidle');
 
-    // Nothing is loaded at the drive list: the server's title match names the
-    // drive and the browser loads it before the hit can be drawn.
+    // Only My Drive is loaded: the server's title match names the Lab drive and
+    // the browser loads it before the hit can be drawn.
     await page.getByTestId('drive-search').fill(`searchable ${stamp}`);
     await expect(page.getByTestId('drive-search-results')).toBeVisible();
     await expect(page.getByTestId(`drive-search-hit-${docId}`)).toBeVisible({ timeout: 15_000 });
 
-    // Clearing search returns to the drives listing.
     await page.getByTestId('drive-search').fill('');
-    await expect(page.getByTestId('drive-scope-lab')).toBeVisible();
+    await expect(page.getByTestId('drive-search-results')).toHaveCount(0);
   });
 
   // ── Test E: type filter narrows the listing ─────────────────────────────────
@@ -271,12 +260,11 @@ test.describe('Drive hub', () => {
   });
 
   // ── Test H: Core drive auto-provisions for Core members ─────────────────────
-  test('(H) Core drive is listed at root for a Core member and accepts a new doc', async ({ page }) => {
+  test('(H) Core is in the spaces list for a Core member and accepts a new doc', async ({ page }) => {
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
 
-    // Core drive row is present at the root for the Core admin.
-    await expect(page.getByTestId('drive-scope-core')).toBeVisible();
+    await expect(page.getByTestId('drive-space-core')).toBeVisible();
 
     // Enter it and create a doc via its own New menu.
     await page.goto('/drive?scope=core');
@@ -361,7 +349,7 @@ test.describe('Drive hub', () => {
     // The doc leaves the Lab top level (now inside the folder). Navigate in.
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
-    await page.getByTestId('drive-scope-lab').dblclick();
+    await page.getByTestId('drive-space-lab').click();
     await page.getByTestId(`drive-item-folder-${folderId}`).dblclick();
     await expect(page.getByTestId(`drive-item-doc-${docId}`)).toBeVisible();
   });
@@ -534,7 +522,7 @@ test.describe('Drive loads one drive at a time', () => {
     await loginAs({ daliEmail: DRIVE_USER });
   });
 
-  test('(Q) The drive list loads no contents; opening a drive fetches only that drive', async ({ page }) => {
+  test('(Q) Home loads no drive contents; opening a drive fetches only that drive', async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem('dali_drive_view', 'columns'));
     const scopeRequests: string[] = [];
     page.on('request', (req) => {
@@ -543,16 +531,17 @@ test.describe('Drive loads one drive at a time', () => {
 
     await page.goto('/drive');
     await page.waitForLoadState('networkidle');
-    await expect(page.getByTestId('drive-scope-lab')).toBeVisible();
+    await expect(page.getByTestId('drive-home')).toBeVisible();
     expect(scopeRequests).toEqual([]);
 
-    await page.getByTestId('drive-scope-lab').dblclick();
-    await expect(page.getByTestId('drive-col-1')).toBeVisible();
+    await page.getByTestId('drive-space-lab').click();
+    await expect(page.getByTestId('drive-new-menu-lab')).toBeVisible();
     await expect.poll(() => scopeRequests).toEqual(['lab']);
 
-    await page.getByTestId('drive-title-root').click();
-    await page.getByTestId('drive-scope-lab').dblclick();
-    await expect(page.getByTestId('drive-col-1')).toBeVisible();
+    await page.getByTestId('drive-space-home').click();
+    await expect(page.getByTestId('drive-home')).toBeVisible();
+    await page.getByTestId('drive-space-lab').click();
+    await expect(page.getByTestId('drive-new-menu-lab')).toBeVisible();
     expect(scopeRequests).toEqual(['lab']);
   });
 
@@ -582,10 +571,9 @@ test.describe('Drive loads one drive at a time', () => {
     });
     expect(trashRes.ok(), `Trash failed: ${await trashRes.text()}`).toBe(true);
 
-    await page.goto('/drive');
+    await page.goto('/drive?scope=lab');
     await page.waitForLoadState('networkidle');
-    await page.getByRole('button', { name: 'More actions' }).click();
-    await page.getByRole('menuitem', { name: 'Trash' }).click();
+    await page.getByTestId('drive-space-trash').click();
     await expect(page).toHaveURL(/scope=trash/);
 
     await expect(page.getByText(`${title} and 1 item inside`)).toBeVisible();
@@ -595,17 +583,9 @@ test.describe('Drive loads one drive at a time', () => {
 });
 
 // ── Drag helper (adapted from kanban-drag.spec.ts) ────────────────────────────
-// With the `drive-spaces` flag forced on: a spaces column inside the Drive page, Home as the
+// A spaces column inside the Drive page, Home as the
 // landing page, space pages with a header and who-can-see column, and Past.
-test.describe('Drive spaces (flag on)', () => {
-  test.beforeAll(async () => {
-    await setFeatureFlag('drive-spaces', true);
-  });
-
-  test.afterAll(async () => {
-    await setFeatureFlag('drive-spaces', false);
-  });
-
+test.describe('Drive spaces', () => {
   test.beforeEach(async ({ loginAs }) => {
     await loginAs({ daliEmail: DRIVE_USER });
   });

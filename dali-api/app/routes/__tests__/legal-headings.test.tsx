@@ -14,7 +14,7 @@ it.each([
   ["Privacy policy", PrivacyPolicy],
 ] as const)("writes every heading on %s in sentence case", (title, Page) => {
   const html = renderToStaticMarkup(<MemoryRouter><Page /></MemoryRouter>);
-  const headings = [...html.matchAll(/<h([1-3])[^>]*>(.*?)<\/h\1>/g)].map((m) => m[2].replace(/<[^>]+>/g, "").replace(/^\d+\.\s*/, ""));
+  const headings = [...html.matchAll(/<h([1-3])[^>]*>(.*?)<\/h\1>/g)].map((m) => m[2].split(/<[^>]+>/).join("").replace(/^\d+\.\s*/, ""));
   expect(headings[0]).toBe(title);
   expect(headings.length).toBeGreaterThan(3);
   for (const heading of headings) {

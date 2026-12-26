@@ -2,7 +2,7 @@ import { BookOpen, CircleSlash, Clock, Layers, ListTree, TriangleAlert, UserRoun
 import { personOption } from "~/components/ui/PersonPicker";
 import { FilterBar, choiceFilter, listFilter, type FilterBarColumn } from "~/components/FilterBar";
 import { useProgress } from "./context";
-import { useBoardFilters, useProgressView } from "./hooks";
+import { useBoardFilters } from "./hooks";
 import { NO_OFFERING, offeringPickerOptions } from "./offerings";
 import { epicOptions } from "./panels/parent";
 import { NO_STORY, filterFields } from "./state";
@@ -16,7 +16,6 @@ export function useTaskFilterColumns(): FilterBarColumn[] {
   const { boardKind, options, data } = useProgress();
   const { filters, setFilters } = useBoardFilters();
   const fields = filterFields(boardKind);
-  const epicFilters = useProgressView().unified;
   const columns: FilterBarColumn[] = [];
 
   if (fields.includes("owner"))
@@ -30,7 +29,7 @@ export function useTaskFilterColumns(): FilterBarColumn[] {
         onChange: (owners) => setFilters({ owners }),
       }),
     );
-  if (fields.includes("epic") && (epicFilters || filters.epic))
+  if (fields.includes("epic"))
     columns.push(
       choiceFilter({
         key: "epic",
@@ -49,7 +48,7 @@ export function useTaskFilterColumns(): FilterBarColumn[] {
         icon: ListTree,
         value: filters.story,
         options: [
-          ...(epicFilters || filters.story === NO_STORY ? [{ value: NO_STORY, label: "No story" }] : []),
+          { value: NO_STORY, label: "No story" },
           ...options.stories
             .filter((s) => !s.archived || s.id === filters.story)
             .map((s) => ({ value: s.id, label: s.title, edge: "story" as const })),

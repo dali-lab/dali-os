@@ -249,28 +249,7 @@ describe("buildExternalLayer", () => {
     });
   });
 
-  it("locks Edit and drag on a tracked meeting's block, with the reason", () => {
-    const days = buildGridDays(WEEK, 7);
-    const data = fixture({
-      externalEvents: [
-        {
-          startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
-          title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
-          writable: true, organizerName: "Ada Lovelace",
-          meeting: {
-            googleEventOrigin: "Tracked",
-            trackedEdit: { message: "Time, title and guests come from Ada's Google Calendar. Ask Ada to change them.", passThrough: false },
-          },
-        },
-      ] as LoaderData["externalEvents"],
-    });
-    const block = buildExternalLayer(data, days, undefined, vi.fn(), vi.fn(), vi.fn(), vi.fn())[0][0];
-    expect(block.editLockedReason).toBe("Time, title and guests come from Ada's Google Calendar. Ask Ada to change them.");
-    expect(block.onMoveResize).toBeUndefined();
-    expect(block.onDelete).toBeDefined();
-  });
-
-  it("falls back to the generic copy when a tracked meeting carries no message", () => {
+  it("locks Edit and drag on a tracked meeting with no edit state, with the generic reason", () => {
     const days = buildGridDays(WEEK, 7);
     const data = fixture({
       externalEvents: [
@@ -283,6 +262,7 @@ describe("buildExternalLayer", () => {
     });
     const block = buildExternalLayer(data, days, undefined, vi.fn(), vi.fn(), vi.fn(), vi.fn())[0][0];
     expect(block.editLockedReason).toBe("Time, title and guests come from another Google Calendar.");
+    expect(block.onMoveResize).toBeUndefined();
   });
 
   it("unlocks Edit and drag on a tracked meeting when edits pass through to Google", () => {
@@ -293,7 +273,7 @@ describe("buildExternalLayer", () => {
           startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
           title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
           writable: true,
-          meeting: { googleEventOrigin: "Tracked", trackedEdit: { message: "blocked", passThrough: true } },
+          meeting: { googleEventOrigin: "Tracked", trackedEdit: { message: "blocked" } },
         },
       ] as LoaderData["externalEvents"],
     });
@@ -1030,11 +1010,8 @@ describe("buildExternalLayer addMeet", () => {
   });
 
   it("is offered on a tracked meeting only when edits pass through to Google", () => {
-    const tracked = (passThrough: boolean) => ({
-      writable: true,
-      meeting: { canInvite: true, googleEventOrigin: "Tracked", trackedEdit: { message: "blocked", passThrough } },
-    });
-    expect(addMeetFor(tracked(false))).toBeUndefined();
-    expect(addMeetFor(tracked(true))).toBeDefined();
+    const meeting = { canInvite: true, googleEventOrigin: "Tracked" };
+    expect(addMeetFor({ writable: true, meeting })).toBeUndefined();
+    expect(addMeetFor({ writable: true, meeting: { ...meeting, trackedEdit: { message: "blocked" } } })).toBeDefined();
   });
 });

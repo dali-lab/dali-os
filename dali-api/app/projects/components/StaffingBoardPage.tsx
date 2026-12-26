@@ -1,15 +1,11 @@
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
-import { PageTitle } from "~/components/PageTitle";
 import { Layers } from "lucide-react";
-import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useMemo, type ComponentProps, type ReactNode } from "react";
 import { useFilteredList } from "~/hooks/useFilteredList";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { Button } from "~/components/ui/Button";
-import { TermPicker } from "~/components/TermPicker";
 import { ColumnFilters, useColumnFilters } from "~/projects/components/ColumnFilters";
 import { BoardCsvLink, BoardTable, type BoardRow } from "~/projects/components/BoardTable";
-import { BoardSettings } from "~/projects/components/BoardSettings";
 import { AddResponseDialog } from "~/projects/components/AddResponseDialog";
 import { choiceFilter } from "~/components/FilterBar";
 import type { Slot } from "~/projects/lib/form-slots";
@@ -35,16 +31,11 @@ export function StaffingBoardPage<R extends Row>({
   label: string;
   emptyLabel: string;
   tableProps?: Pick<ComponentProps<typeof BoardTable<R>>, "trailing" | "drawerFooter">;
-  termForm?: TermFormMode;
+  termForm: TermFormMode;
   children?: ReactNode;
 }) {
   if (data.gate === "no-cycle") {
-    return (
-      <div className="flex flex-col gap-4">
-        <PageTitle hidden>{label}</PageTitle>
-        <p className="text-sm text-muted-foreground">No active staffing term right now.</p>
-      </div>
-    );
+    return <p className="text-sm text-muted-foreground">No active staffing term right now.</p>;
   }
   return (
     <Loaded data={data} slot={slot} label={label} emptyLabel={emptyLabel} tableProps={tableProps} termForm={termForm}>
@@ -67,15 +58,12 @@ function Loaded<R extends Row>({
   label: string;
   emptyLabel: string;
   tableProps?: Pick<ComponentProps<typeof BoardTable<R>>, "trailing" | "drawerFooter">;
-  termForm?: TermFormMode;
+  termForm: TermFormMode;
   children?: ReactNode;
 }) {
   const [domainId, setDomainId] = useSearchParamState("domain");
   const [search, setSearch] = useSearchParamState("q", { debounceMs: 300 });
   const columnFilters = useColumnFilters(data.tableColumns, [], { inUrl: true });
-  const [localAdding, setLocalAdding] = useState(false);
-  const adding = termForm ? termForm.adding : localAdding;
-  const setAdding = termForm ? (open: boolean) => !open && termForm.onAddClose() : setLocalAdding;
 
   const { filtered } = useFilteredList(data.submissions, {
     search,
@@ -91,25 +79,12 @@ function Loaded<R extends Row>({
 
   return (
     <div className="flex flex-col gap-4">
-      {!termForm && <PageTitle hidden>{label}</PageTitle>}
-
-      {!data.isAll && !termForm && (
-        <BoardSettings
-          slotLabel={label}
-          binding={data.binding}
-          forms={data.selectableForms}
-          canManage={data.canManage}
-          pastTerm={data.pastTerm}
-          inTermForm={!!termForm}
-        />
-      )}
-
-      {adding && data.cycle.id && (
+      {termForm.adding && data.cycle.id && (
         <AddResponseDialog
           cycleId={data.cycle.id}
           slot={slot}
           slotLabel={label}
-          onClose={() => setAdding(false)}
+          onClose={termForm.onAddClose}
         />
       )}
 
@@ -121,7 +96,6 @@ function Loaded<R extends Row>({
       )}
 
       <ColumnFilters
-        lead={!termForm && <TermPicker terms={data.termOptions} selected={data.selectedTerm} />}
         search={{ value: search, onChange: setSearch, placeholder: "Search by name or email", label: "Search submissions" }}
         extraColumns={[
           choiceFilter({
@@ -140,23 +114,16 @@ function Loaded<R extends Row>({
         shownCount={filtered.length}
         noun={["response", "responses"]}
         end={
-          <>
-            {!data.noFormConnected && (
-              <BoardCsvLink slot={slot} matching={filtered.length} total={data.submissions.length} />
-            )}
-            {!termForm && data.canManage && data.cycle.id && data.binding && (
-              <Button variant="secondary" onClick={() => setAdding(true)}>
-                Add response
-              </Button>
-            )}
-          </>
+          !data.noFormConnected && (
+            <BoardCsvLink slot={slot} matching={filtered.length} total={data.submissions.length} />
+          )
         }
       />
 
       <div className="overflow-hidden rounded-os-card bg-card border border-border">
         {data.noFormConnected ? (
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-            Connect a form from the ⋯ menu above so members can submit.
+            No form is connected for this term.
           </div>
         ) : (
           <BoardTable

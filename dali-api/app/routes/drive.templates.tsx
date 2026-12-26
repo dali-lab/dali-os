@@ -12,7 +12,6 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { SpacesFrame } from "~/components/drive/spaces/SpacesFrame";
 import { loadSpacesColumn } from "~/drive/lib/space-data.server";
 import { spaceHref } from "~/drive/lib/space-ui";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getUserRoles } from "~/lib/roles";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { loadTemplates, type TemplateItem, type TemplateKind } from "~/drive/lib/drive-templates.server";
@@ -31,8 +30,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const userId = auth.user.sub;
   const roles = await getUserRoles(userId, request);
-  const [templates, spacesOn] = await Promise.all([loadTemplates(userId), isFeatureEnabled("drive-spaces", userId, roles, request)]);
-  const spaces = spacesOn ? await loadSpacesColumn({ userId, isCore: roles.isCore, termId: null }) : null;
+  const [templates, spaces] = await Promise.all([
+    loadTemplates(userId),
+    loadSpacesColumn({ userId, isCore: roles.isCore, termId: null }),
+  ]);
   return { templates, userId, spaces };
 }
 
@@ -87,44 +88,39 @@ export default function DriveTemplates() {
   const byKind = (kind: TemplateKind) => templates.items.filter((i) => i.kind === kind);
   const hasAny = templates.items.length > 0;
 
-  const page = (
-    <div className="w-full flex flex-col gap-6">
-      <PageTitle hidden>Templates</PageTitle>
-
-      {!hasAny && <EmptyTemplates />}
-
-      {KIND_META.map(({ kind, label, blurb }) => {
-        const items = byKind(kind);
-        if (items.length === 0) return null;
-        return (
-          <section key={kind} className="flex flex-col gap-2">
-            <SectionHeading title={label} hint={blurb} />
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((item) => (
-                <li key={`${item.kind}:${item.id}`}>
-                  <TemplateCard
-                    item={item}
-                    creating={creating === item.id}
-                    disabled={creating !== null}
-                    onUse={() => void onUse(item)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
-  );
-
-  if (!spaces) return page;
   return (
     <SpacesFrame
       data={spaces}
       active={{ kind: "templates" }}
       onNavigate={(scope, folder) => void navigate(scope ? spaceHref(scope, folder) : "/drive")}
     >
-      {page}
+      <div className="w-full flex flex-col gap-6">
+        <PageTitle hidden>Templates</PageTitle>
+
+        {!hasAny && <EmptyTemplates />}
+
+        {KIND_META.map(({ kind, label, blurb }) => {
+          const items = byKind(kind);
+          if (items.length === 0) return null;
+          return (
+            <section key={kind} className="flex flex-col gap-2">
+              <SectionHeading title={label} hint={blurb} />
+              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {items.map((item) => (
+                  <li key={`${item.kind}:${item.id}`}>
+                    <TemplateCard
+                      item={item}
+                      creating={creating === item.id}
+                      disabled={creating !== null}
+                      onUse={() => void onUse(item)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     </SpacesFrame>
   );
 }

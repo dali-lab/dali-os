@@ -6,10 +6,9 @@ import { FAVORITES_CHANGED_EVENT } from "~/components/favorites-live";
 import { useLoaderData, useSearchParams, useNavigate, useLocation, redirect } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/drive.hub";
-import { FileText, ClipboardList, FileSignature, Paperclip, Plus, ChevronDown, LayoutTemplate, Trash2, Shapes, Presentation, NotebookPen } from "lucide-react";
+import { FileText, ClipboardList, FileSignature, Paperclip, Plus, ChevronDown, Shapes, Presentation, NotebookPen } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadSpacesColumn } from "~/drive/lib/space-data.server";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
@@ -47,7 +46,6 @@ import { ALL_PROJECTS_SPACE_KEY, isProcessRootSpace, isVirtualSpace, sharedSpace
 import { NewMenu } from "~/components/drive/NewMenu";
 import { TemplatePicker, type TemplateTarget } from "~/components/drive/TemplatePicker";
 import { TrashPage } from "~/components/drive/TrashPage";
-import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
 import { SpacesFrame } from "~/components/drive/spaces/SpacesFrame";
 import type { ActiveSpace } from "~/components/drive/spaces/SpacesColumn";
@@ -127,12 +125,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   }
 
   const inHiringLibrary = url.pathname.startsWith("/hiring/library");
-  const spacesOn = !inHiringLibrary && (await isFeatureEnabled("drive-spaces", userId, roles, request));
   const termId = termFilter.isAll ? null : termFilter.termId;
   const [args, allTags, spaces] = await Promise.all([
-    buildDriveScopeArgs({ auth, isCore: roles.isCore, termId, request, withOwners: spacesOn || inHiringLibrary }),
+    buildDriveScopeArgs({ auth, isCore: roles.isCore, termId, request, withOwners: true }),
     loadAllDocTags(),
-    spacesOn ? loadSpacesColumn({ userId, isCore: roles.isCore, termId }) : null,
+    inHiringLibrary ? null : loadSpacesColumn({ userId, isCore: roles.isCore, termId }),
   ]);
   const drives = await loadDriveScopeList(args);
   if (requestedScope && url.pathname === "/drive" && !DRIVE_PLACES.has(requestedScope) && !drives.some((d) => d.id === requestedScope)) throw redirect("/drive");
@@ -668,24 +665,6 @@ export default function DriveHub() {
           <HuntSpot spot="drive-star" recheckEvent={FAVORITES_CHANGED_EVENT} />
         </div>
       )}
-      {!spaces && (
-        <PageBarMenuItems
-          items={[
-            { group: "place", key: "drive-templates", label: "Templates", icon: LayoutTemplate, to: "/drive/templates" },
-            { group: "place", key: "drive-trash", label: "Trash", icon: Trash2, to: "/drive?scope=trash" },
-          ]}
-        />
-      )}
-      {!spaces && !isHiringLibrary && spaceView !== "trash" && (
-        <>
-          <PageTitle hidden>Drive</PageTitle>
-          {effectiveScopeId && (
-            <Button variant="ghost" size="sm" data-testid="drive-title-root" className="self-start" onClick={() => onNavigate(null, null)}>
-              All drives
-            </Button>
-          )}
-        </>
-      )}
       {spaces && spaceView === "home" && <HomePanel spaces={[...spaces.projects, ...spaces.courses]} onOpen={(href) => void navigate(href)} actions={toolbarActions} />}
       {spaces && spaceView === "past" && (
         <PastPanel onOpenSpace={(space) => void navigate(spaceHref(space.scope, space.id, { term: "all" }))} />
@@ -760,13 +739,13 @@ export default function DriveHub() {
 
   return (
     <DriveHistoryContext.Provider value={history}>
-      <SpacesLayoutContext.Provider value={!!spaces || isHiringLibrary}>
+      <SpacesLayoutContext.Provider value>
         {spaces ? (
           <SpacesFrame data={spaces} active={activeSpace} space={headerSpace} facts={spaceFacts} trashVersion={trashVersion} onNavigate={onNavigate}>
             {body}
           </SpacesFrame>
         ) : (
-          <div className={cn("w-full flex flex-col gap-4", isHiringLibrary && "os-enter-rise")}>{body}</div>
+          <div className={"w-full flex flex-col gap-4 os-enter-rise"}>{body}</div>
         )}
       </SpacesLayoutContext.Provider>
     </DriveHistoryContext.Provider>

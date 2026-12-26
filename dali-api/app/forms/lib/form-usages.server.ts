@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { SLOTS, isSlot } from "~/projects/lib/form-slots";
 import { parseColumnMapping, type ColumnMappingEntry } from "~/projects/lib/slot-roles";
-import { slotBoardPath } from "~/projects/lib/term-forms-copy";
+import { termFormHref } from "~/projects/lib/term-forms-copy";
 import { applicantPortalPath } from "~/lib/applicant-portal-path";
 
 export type FormUsageKind =
@@ -88,10 +88,7 @@ const EDUCATION_SLOT_LABELS: Record<string, string> = {
   "instructor-exit": "instructor exit survey",
 };
 
-export async function formUsages(
-  formId: string,
-  { termForms = false }: { termForms?: boolean } = {},
-): Promise<FormUsage[]> {
+export async function formUsages(formId: string): Promise<FormUsage[]> {
   const [
     mentorshipLinks,
     onboardingBinding,
@@ -182,7 +179,7 @@ export async function formUsages(
       key: `staffing:${b.staffingCycleId}:${b.slot}`,
       label: `${b.staffingCycle.term.code} ${slotName}`,
       href: isSlot(b.slot)
-        ? `${slotBoardPath(b.slot, termForms)}?term=${encodeURIComponent(b.staffingCycle.term.id)}&${termForms ? "view=settings" : "settings=1"}`
+        ? termFormHref(b.slot, b.staffingCycle.term.id, { view: "settings" })
         : "/core/staffing",
       controlsOpen: true,
       oneResponse: true,
