@@ -206,6 +206,21 @@ describe("PageTabRow", () => {
     expect(seen).toEqual(["full", "icons", "menu", "stacked", "menu", "icons", "full", "full"]);
   });
 
+  it("shrinks a button that asks for it to its icon before it wraps under the tabs", () => {
+    mockWidths({ tabs: 200, controls: { full: 170, icons: 170, menu: 70 } });
+    const control: PageRowControl = { key: "new", label: "New task", icon: Plus, primary: true, shrinks: true, shortcut: "C", onClick: () => {} };
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} controls={[control]} />);
+    resize!(500);
+    expect(container.querySelector("button")!.textContent).toBe("New taskC");
+    resize!(300);
+    expect(densityOf(container)).toBe("menu");
+    expect(container.querySelector("button")!.textContent).toBe("");
+    expect(container.querySelector("button")!.getAttribute("aria-label")).toBe("New task");
+    resize!(230);
+    expect(densityOf(container)).toBe("stacked");
+    expect(container.querySelector("button")!.textContent).toBe("New taskC");
+  });
+
   it("measures again when the controls change", () => {
     mockWidths();
     const { container, rerender } = mountRow();

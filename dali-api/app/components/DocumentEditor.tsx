@@ -945,7 +945,7 @@ export function DocumentEditor({
             A flat meeting note starts at the canvas edge with a short top. */}
         <div
           className={
-            inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : cn("px-4 pb-6 pt-12 sm:px-7", !typo.fullWidth && "mx-auto max-w-reading")
+            inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : cn("px-4 pb-6 pt-12 sm:px-7", !typo.fullWidth && "mx-auto max-w-[calc(var(--container-reading)+2*(54px+1.75rem))]")
           }
         >
           {/* The title block's left padding matches the .bn-editor

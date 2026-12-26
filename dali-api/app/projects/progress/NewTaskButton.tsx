@@ -50,6 +50,7 @@ export function NewTaskButton() {
     label: alumni ? "Add alum" : "New task",
     icon: Plus,
     primary: true,
+    shrinks: true,
     shortcut: "C",
     disabled: alumni && !!outreach?.initiatives.every((i) => i.archived),
     onClick: () => newTask.open(),

@@ -7,6 +7,7 @@ import { Tooltip } from "~/components/ui/floating/Tooltip";
 import { formatClock } from "./transcript";
 import { summarizeEnhanceMarks } from "./enhance-plan";
 import { formatDateTime } from "~/lib/display";
+import { browserZone } from "~/lib/timezone";
 import type { UseMeetingRecording } from "./use-meeting-recording";
 import type { Channel } from "./types";
 import { RecordingTranscript } from "./RecordingTranscript";
@@ -372,7 +373,7 @@ export function statusLineFor(rec: UseMeetingRecording, state: RailState): React
       break;
     }
     case "enhanced":
-      text = `Enhanced ${rec.enhancedAt ? formatDateTime(rec.enhancedAt) : ""}${rec.enhancedByName ? ` by ${rec.enhancedByName}` : ""}.`;
+      text = `Enhanced ${rec.enhancedAt ? formatDateTime(rec.enhancedAt, browserZone()) : ""}${rec.enhancedByName ? ` by ${rec.enhancedByName}` : ""}.`;
       if (rec.reviewedAt) text += " Reviewed.";
       if (namesChangedSinceEnhance(rec)) {
         text += " Names changed since these notes were written. Enhance again to update them.";

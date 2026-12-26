@@ -66,7 +66,7 @@ export function ReadOnlyDeck({
                     aria-label={`Slide ${i + 1}`}
                     className={cn(
                       "block min-w-0 flex-1 overflow-hidden rounded-lg ring-2 transition-shadow",
-                      slide.id === current.id ? "ring-os-accent-ink" : "ring-transparent hover:ring-border",
+                      slide.id === current.id ? "ring-os-accent-ink" : "ring-border hover:ring-muted-foreground/40",
                     )}
                   >
                     <ScaledSlide slide={slide} theme={themeId} className="pointer-events-none" />
@@ -79,7 +79,7 @@ export function ReadOnlyDeck({
             <FitBox>
               {() => (
                 <CommentableStage slide={current} comments={comments}>
-                  <ReadOnlySlide className="rounded-os-card shadow-sm" slide={current} themeId={themeId} />
+                  <ReadOnlySlide className="rounded-os-card shadow-sm ring-1 ring-border" slide={current} themeId={themeId} />
                 </CommentableStage>
               )}
             </FitBox>

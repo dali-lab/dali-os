@@ -209,6 +209,29 @@ describe("one address for a course", () => {
     expect(await run("?as=applicant")).toMatchObject({ view: "sign-up", preview: true });
   });
 
+  it.each(["Approved", "Submitted", "Waitlisted"])("opens a manager's own page first once they are %s", async (own) => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    applied(own);
+    const view = own === "Approved" ? "student" : "sign-up";
+    for (const search of ["", "?tab=sessions", "?as=student", "?as=applicant"]) {
+      expect(await run(search)).toMatchObject({ view, preview: false, ownPlace: true });
+    }
+    for (const search of ["?as=manage", "?tab=applications", "?tab=sessions&view=attendance"]) {
+      expect(await run(search)).toMatchObject({ view: "manage", ownPlace: true });
+    }
+  });
+
+  it.each(["Rejected", "Withdrawn"])("keeps the instructor view first for a manager who is %s", async (own) => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    applied(own);
+    expect(await run()).toMatchObject({ view: "manage", ownPlace: false });
+  });
+
+  it("does not open the instructor view for someone who only asks for it", async () => {
+    applied("Approved");
+    expect(await run("?as=manage")).toMatchObject({ view: "student", ownPlace: false });
+  });
+
   it("ignores a preview asked for by someone who doesn't run it", async () => {
     expect(await run("?as=student")).toMatchObject({ view: "sign-up", preview: false });
     expect(loadHub).not.toHaveBeenCalled();

@@ -73,6 +73,14 @@ async function type(value: string) {
 const text = () => host.textContent ?? "";
 
 describe("journeys domain page search", () => {
+  it("gives the domain and search the whole row on a phone, with the buttons under it", async () => {
+    await mount();
+    const group = host.querySelector("header > div")!;
+    expect(group.contains(search())).toBe(true);
+    expect([...group.classList]).toEqual(expect.arrayContaining(["w-full", "sm:w-auto", "sm:flex-1"]));
+    expect(group.classList).not.toContain("flex-1");
+  });
+
   it("puts the domain first in the row, then the search", async () => {
     await mount();
     const row = host.querySelector("header")!;

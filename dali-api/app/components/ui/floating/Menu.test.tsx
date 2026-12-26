@@ -119,6 +119,13 @@ describe("Menu.Sub and checked rows", () => {
     expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
   });
 
+  it("stays open when a mouse clicks the row it just hovered", () => {
+    openWithSub(() => {});
+    hover("mouse");
+    act(() => sub().click());
+    expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+  });
+
   it("opens from the right arrow key", () => {
     openWithSub(() => {});
     act(() => void sub().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));

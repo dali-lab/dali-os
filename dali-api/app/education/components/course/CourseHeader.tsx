@@ -21,12 +21,14 @@ export function CourseHeader({
   course,
   manager = false,
   tallCover = false,
+  action,
   children,
 }: {
   course: CourseHeaderData;
   manager?: boolean;
   /** On a phone, the sign-up page leads with the cover instead of the small square. */
   tallCover?: boolean;
+  action?: ReactNode;
   children?: ReactNode;
 }) {
   const status = courseStatusWord(course);
@@ -57,6 +59,7 @@ export function CourseHeader({
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{courseLine(course, { zone: !manager })}</p>
         </div>
+        {action && <div className="shrink-0">{action}</div>}
       </div>
       {children}
     </header>

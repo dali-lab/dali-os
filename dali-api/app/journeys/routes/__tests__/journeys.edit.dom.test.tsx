@@ -8,13 +8,14 @@ vi.mock("~/journeys/lib/journeys.server", () => ({}));
 vi.mock("~/journeys/components/AccessDialog", () => ({ AccessDialog: () => <p>Access dialog</p> }));
 const edit = vi.fn();
 const publish = vi.fn();
-const autosave = vi.hoisted(() => ({ draft: null as unknown, state: "saved", publishedTo: null as unknown }));
+const autosave = vi.hoisted(() => ({ draft: null as unknown, state: "saved", publishedTo: null as unknown, error: null as string | null }));
 vi.mock("~/journeys/components/editor/useDraftAutosave", () => ({
   useDraftAutosave: (draft: unknown) => ({
     draft: autosave.draft ?? draft,
     edit,
     publish,
     state: autosave.state,
+    error: autosave.error,
     pending: null,
     mergedCount: 0,
     publishedTo: autosave.publishedTo,
@@ -87,7 +88,7 @@ const click = (el: HTMLElement) => act(async () => el.click());
 const select = (key: string) => act(async () => (menu.find((i) => i.key === key) as { onSelect: () => void }).onSelect());
 
 beforeEach(() => {
-  Object.assign(autosave, { draft: null, state: "saved", publishedTo: null });
+  Object.assign(autosave, { draft: null, state: "saved", publishedTo: null, error: null });
   sent.length = 0;
   edit.mockClear();
   publish.mockClear();
@@ -152,6 +153,31 @@ describe("journey editor", () => {
     expect(document.body.textContent).toContain("You lose 1 edit: 1 module removed. The live version stays as it is.");
     await click(button("Discard"));
     expect(sent).toEqual([{ intent: "discard" }]);
+  });
+
+  it("leaves a changed Drive deck out of what discarding loses", async () => {
+    await open({ published: { ...DRAFT, modules: [mod("a"), mod("z")] }, staleDecks: ["a"] });
+    await select("discard");
+    expect(document.body.textContent).toContain("You lose 1 edit: 1 module removed.");
+  });
+
+  it("offers no Discard when only a Drive deck changed, since there is nothing to put back", async () => {
+    await open({ published: DRAFT, staleDecks: ["a"] });
+    expect(menu.map((i) => i.key)).not.toContain("discard");
+  });
+
+  it.each([
+    ["conflict", "Someone else changed this journey."],
+    ["error", "Journey not found."],
+  ])("closes the publish dialog on a %s, so the reason is in view", async (state, message) => {
+    const editor = { published: { ...DRAFT, modules: [mod("z")] } };
+    await open(editor);
+    await click(button("Publish changes"));
+    expect(document.querySelector("[role=dialog]")).not.toBeNull();
+    Object.assign(autosave, { state, error: message });
+    await open(editor);
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(host.textContent).toContain(message);
   });
 
   it("offers Publish changes when only a Drive deck changed", async () => {

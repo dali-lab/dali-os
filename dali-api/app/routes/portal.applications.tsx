@@ -228,7 +228,7 @@ export default function PortalApplications() {
                       </Link>
                       <p className="text-sm text-muted-foreground">Applied {formatDateShort(a.submittedAt)}</p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2 text-sm text-foreground max-sm:w-full max-sm:justify-between">
+                    <div className="flex shrink-0 items-center gap-2 text-sm text-foreground max-sm:w-full max-sm:justify-between sm:ml-auto">
                       {a.offeringType}
                       {a.certificateId && (
                         <Link

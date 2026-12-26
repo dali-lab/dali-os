@@ -258,7 +258,7 @@ describe("My tasks project work", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (url.endsWith("/move")) moves.push(JSON.parse(String(init?.body)).status);
+        if (url.endsWith("/move")) moves.push(JSON.parse(String(init?.body)));
         return Response.json({ ok: true });
       }),
     );
@@ -275,7 +275,10 @@ describe("My tasks project work", () => {
     const [message, options] = toast.success.mock.lastCall!;
     expect(message).toBe("Work p1 is done");
     await act(async () => options.actions[0].onClick());
-    expect(moves).toEqual(["Done", "InProgress"]);
+    expect(moves).toEqual([
+      { status: "Done", position: 0 },
+      { status: "InProgress", position: 0, undoDone: true },
+    ]);
     expect(tick("Work p1").getAttribute("aria-checked")).toBe("false");
     expect(tabs()[0]).toBe("Project work2");
   });

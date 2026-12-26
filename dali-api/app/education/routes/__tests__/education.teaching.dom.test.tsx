@@ -53,8 +53,8 @@ it("groups courses by stage and links to what each one needs next", () => {
   ]);
   expect([...el.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([expect.stringContaining("Running"), expect.stringContaining("Ended")]);
   expect(el.textContent).toContain("Miniseries, 27W, 2 of 6 sessions held, 14 students");
-  expect(links(el)).toContainEqual(["Mark attendance, Session 2", "/education/o1?tab=sessions&view=attendance&session=s2"]);
-  expect(links(el)).toContainEqual(["Close out", "/education/o2?tab=wrap-up"]);
+  expect(links(el)).toContainEqual(["Mark attendance, Session 2", "/education/o1?as=manage&tab=sessions&view=attendance&session=s2"]);
+  expect(links(el)).toContainEqual(["Close out", "/education/o2?as=manage&tab=wrap-up"]);
 });
 
 it("says when a course needs nothing", () => {

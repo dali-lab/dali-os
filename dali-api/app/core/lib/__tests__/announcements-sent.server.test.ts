@@ -10,7 +10,9 @@ vi.mock("~/lib/db.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import {
+  NO_ANNOUNCEMENT_FILTER,
   SENT_PAGE_SIZE,
+  loadPendingAnnouncements,
   loadSentAnnouncements,
 } from "~/core/lib/announcements-sent.server";
 
@@ -45,6 +47,11 @@ beforeEach(() => {
   p.scheduledAnnouncement.findMany.mockResolvedValue([]);
   p.notification.groupBy.mockResolvedValue([]);
   p.user.findMany.mockResolvedValue([{ id: "ada", firstName: "Ada", lastName: "Lovelace" }]);
+});
+
+it("lists what is still to go out soonest first", async () => {
+  await loadPendingAnnouncements([], new Map(), NO_ANNOUNCEMENT_FILTER);
+  expect(p.scheduledAnnouncement.findMany.mock.calls[0][0].orderBy).toEqual([{ sendAt: "asc" }, { id: "asc" }]);
 });
 
 describe("loadSentAnnouncements", () => {

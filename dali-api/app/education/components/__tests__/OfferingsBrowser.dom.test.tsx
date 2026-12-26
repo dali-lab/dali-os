@@ -82,6 +82,23 @@ describe("OfferingsBrowser", () => {
     expect(actionFor("c")?.textContent).toBe("View");
   });
 
+  it("keeps Open course beside Manage for someone who runs a course they are taking", () => {
+    mount([offering("e", { canManage: true, signedUp: true, myStatus: "Approved" })]);
+    const links = [...container.querySelectorAll("article a[class*=dali-btn]")];
+    expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Open course", "/education/e"],
+      ["Manage", "/education/e?as=manage"],
+    ]);
+  });
+
+  it.each(["card", "list"] as const)("opens the sign-up page from the title for someone who runs the course (%s)", (kind) => {
+    view.current = kind;
+    mount([offering("m", { canManage: true }), offering("o")]);
+    const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(expect.arrayContaining(["/education/m?as=applicant", "/education/m", "/education/o"]));
+    expect(hrefs).not.toContain("/education/o?as=applicant");
+  });
+
   it("shows a pending application as in review and links it to the offering", () => {
     mount([offering("p", { signedUp: true, myStatus: "Submitted" })]);
     expect(actionFor("p")?.textContent).toContain("In review");

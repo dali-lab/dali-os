@@ -7,13 +7,14 @@ import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 // dressed form — so a page's settings rail can repeat them four times over and
 // read from one source.
 
-/** Dialog widths: a confirm or one field, a form, a longer form, a picker or two columns, a workspace. */
+/** Dialog widths: a confirm or one field, a form, a longer form, a picker or two columns, a workspace, a form beside a week. */
 const MODAL_WIDTH = {
   small: "max-w-[420px]",
   medium: "max-w-[480px]",
   large: "max-w-[640px]",
   wide: "max-w-[840px]",
   full: "max-w-[960px]",
+  week: "max-w-[88rem]",
 } as const;
 export type ModalSize = keyof typeof MODAL_WIDTH;
 

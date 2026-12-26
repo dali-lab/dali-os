@@ -146,8 +146,13 @@ describe("startCollabServer", () => {
 
   it("attaches agent presence to the Hocuspocus instance and starts listening", async () => {
     await boot();
-    expect(m.attachAgentPresence).toHaveBeenCalledWith({ id: "hp" });
+    expect(m.attachAgentPresence).toHaveBeenCalledWith(expect.objectContaining({ id: "hp" }));
     expect(m.listen).toHaveBeenCalledOnce();
+  });
+
+  it("saves through the queue that retries, so one failed save can't end the process", async () => {
+    const { server } = await boot();
+    expect(server.hocuspocus.debouncer).toMatchObject({ debounce: expect.any(Function), executeNow: expect.any(Function) });
   });
 
   it("re-sends the agents in a room to a client the moment it connects", async () => {

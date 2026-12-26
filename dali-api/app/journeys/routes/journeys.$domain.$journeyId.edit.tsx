@@ -232,7 +232,8 @@ function JourneyEditor({
 
   const isLive = published !== null;
   const changes = useMemo(() => (published ? draftChanges(published, draft, staleDecks) : null), [published, draft, staleDecks]);
-  const hasChanges = !published || staleDecks.length > 0 || !sameContent(draft, published);
+  const draftDiffers = !published || !sameContent(draft, published);
+  const hasChanges = draftDiffers || staleDecks.length > 0;
   const changeTags = useMemo(() => {
     const tags: Record<string, "Added" | "Edited"> = {};
     for (const m of changes?.added ?? []) tags[m.id] = "Added";
@@ -243,6 +244,11 @@ function JourneyEditor({
   const labs = draft.modules.filter(hasLab).length;
   const starts = draft.modules.filter((m) => m.dependsOn.length === 0).length;
   const settled = state === "saved" && lifecycle.state === "idle";
+
+  // The reason a publish failed shows on the page, which the dialog would cover.
+  useEffect(() => {
+    if (state === "conflict" || state === "error") setOpen((o) => (o === "publish" ? null : o));
+  }, [state]);
 
   const handleAddModule = () => {
     const mod = createModule(draft, selectedId);
@@ -261,6 +267,7 @@ function JourneyEditor({
     lifecycle.submit(body, { method: "post", encType: "application/json" });
 
   const handleDiscard = async () => {
+    const changes = published && draftChanges(published, draft);
     const lost = changes && countChanges(changes);
     const ok = await dialog.confirm(
       isLive
@@ -334,7 +341,7 @@ function JourneyEditor({
           { group: "place", key: "access", label: "Access", icon: ShieldCheck, onSelect: () => setOpen("access") },
           { group: "contents", key: "history", label: "Version history", icon: History, onSelect: () => setOpen("history") },
           { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setOpen("settings") },
-          hasChanges &&
+          draftDiffers &&
             (isLive || isOwner) && { group: "end", key: "discard", label: "Discard changes", icon: Undo2, safety: "asks", disabled: !settled, onSelect: () => void handleDiscard() },
           isLive && { group: "end", key: "unpublish", label: "Unpublish", icon: Lock, safety: "asks", disabled: !settled, onSelect: () => void handleUnpublish() },
           isOwner && { group: "end", key: "delete", label: "Delete journey", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void handleDelete() },

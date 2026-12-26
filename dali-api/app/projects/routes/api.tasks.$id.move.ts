@@ -14,13 +14,15 @@ import { moveTask, TaskMoveError } from "../lib/task-status.server";
 //     column moves and within-column reordering.
 //   { status, position }   — legacy append-to-end shape.
 //   { status }             — the server appends to the end of that column.
-// Same permission model as task creation, plus an assignee may mark their own
+// Add undoDone: true to put a finished task back without filling in a sprint, due
+// date or assignee. Same permission model as task creation, plus an assignee may mark their own
 // task Done. The response adds autoAssignedUserId (the actor, when an
 // unassigned task moved to In progress).
 
-type Body =
+type Body = { undoDone?: boolean } & (
   | { status: string; orderedIds: string[]; position?: undefined }
-  | { status: string; position?: number; orderedIds?: undefined };
+  | { status: string; position?: number; orderedIds?: undefined }
+);
 
 function isBody(x: unknown): x is Body {
   if (!x || typeof x !== "object") return false;
@@ -90,6 +92,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       status: body.status,
       orderedIds: body.orderedIds,
       position: body.position,
+      undoDone: body.undoDone === true,
     });
   } catch (err) {
     if (err instanceof TaskMoveError) {

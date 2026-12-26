@@ -56,7 +56,7 @@ const generalAnswers = {
   netid: "f00qz77",
   email: "quillon.zmuda.31@example.edu",
   year: "2031",
-  why: "I'm Quillon and I want to build things. Write to me at quillon@zmuda.example.",
+  why: "I'm Quillon and I want to build things. Write to me at quillon@zmuda.example. My work: https://quillonzmuda.example/work, quillon to friends.",
   resume: RESUME_KEY,
   linkedin: "linkedin.com/in/quillonz",
 };
@@ -238,6 +238,7 @@ describe("what a blind reviewer is sent", () => {
       linkedin: "Hidden in blind review",
     });
     expect(data.application.answers.why).toMatch(/^I'm •{7} and I want to build things\./);
+    expect(data.application.answers["why~links"]).toMatch(/\/answer\/general\/why\/0\/Link-1$/);
     expect(data.application.answers.resume).toMatch(/\/answer\/general\/resume\/0\/File-1\.pdf$/);
     expect(data.application.domainApplications).toHaveLength(1);
     expect(data.application.domainApplications[0].answers.repo).toMatch(/\/repo\/0\/GitHub-link$/);
@@ -366,6 +367,12 @@ describe("opening a file or link from blind review", () => {
   it("sends the reviewer on to a link", async () => {
     const res = await open({ source: `domain~${ids.daId}`, questionKey: "repo" });
     expect([res.status, res.headers.get("location")]).toEqual([302, challengeAnswers.repo]);
+  });
+
+  it("sends the reviewer on to a link that sits inside a written answer", async () => {
+    const res = await open({ questionKey: "why", name: "Link-1" });
+    expect([res.status, res.headers.get("location")]).toEqual([302, "https://quillonzmuda.example/work"]);
+    expect((await open({ questionKey: "why", index: "1", name: "Link-2" })).status).toBe(404);
   });
 
   it("opens a file from the applicant's earlier application, but not one from someone else's", async () => {

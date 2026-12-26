@@ -83,7 +83,7 @@ export function estimateRecipients(
   return ids.size;
 }
 
-/** Everything still to go out, newest first. It sits above the sent pages, so it isn't paged. */
+/** Everything still to go out, soonest first. It sits above the sent pages, so it isn't paged. */
 export async function loadPendingAnnouncements(
   memberIds: string[],
   groupById: Map<string, { name: string; memberIds: string[] }>,
@@ -92,7 +92,7 @@ export async function loadPendingAnnouncements(
   if (filter.status === "sent") return [];
   const rows = await prisma.scheduledAnnouncement.findMany({
     where: { AND: [announcementWhere(filter), { sentAt: null }] },
-    orderBy: [{ sendAt: "desc" }, { id: "desc" }],
+    orderBy: [{ sendAt: "asc" }, { id: "asc" }],
   });
   const authorById = await authorNames(rows);
   return rows.map((r) => ({

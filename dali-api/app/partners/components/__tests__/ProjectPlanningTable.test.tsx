@@ -72,11 +72,22 @@ describe("ProjectPlanningTable", () => {
     expect(html.match(/type="button"/g)).toHaveLength(2);
   });
 
-  it("greys only the spots of a row left out of the totals, so its name stays readable", () => {
-    const html = render({ renewing: [row({ counted: false })] });
-    expect(html).toContain('tabular-nums text-os-muted">4</span>');
-    expect(html).toContain('font-semibold text-foreground">Gallery kiosk');
-    expect(render({ renewing: [row()] })).toContain('tabular-nums text-foreground">4</span>');
+  it("sets a row that isn't counted apart, and says what it would add", () => {
+    const html = render({
+      renewing: [row({ counted: false }), row({ key: "project:p2", name: "Kept" })],
+      fresh: [row({ key: "a", source: "new", counted: false, spots: 3 })],
+      totals: { renewing: 4, fresh: 0, spots: 4 },
+    });
+    expect(html).toContain('tabular-nums text-os-muted">+4</span>');
+    expect(html).toContain('text-muted-foreground">Gallery kiosk');
+    expect(html).toContain('font-semibold text-foreground">Kept');
+    expect(html).toContain("+7 more if the undecided ones go ahead");
+  });
+
+  it("says nothing about undecided rows when every row counts", () => {
+    const html = render({ renewing: [row()] });
+    expect(html).toContain('tabular-nums text-foreground">4</span>');
+    expect(html).not.toContain("undecided");
   });
 
   it("shows the state as a tag with its dot", () => {

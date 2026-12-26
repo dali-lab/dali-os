@@ -7,6 +7,7 @@ import {
   discardDraft,
   loadDomainJourneys,
   loadEditorJourney,
+  listRevisions,
   loadLearnerJourney,
   publishJourney,
   saveDraft,
@@ -136,6 +137,17 @@ describe("editing a live journey", () => {
       await reviewSubmission(j.author, waiting[0].submission.id, { mentorChecks: { c1: true }, note: "", decision: "approved" }),
     ).toEqual({ ok: true });
     expect(await completeSteps(j.learner, j.id, ["b#lab", "b"])).toMatchObject({ ok: true, completed: ["a", "b#lab", "b"] });
+  });
+
+  it("lists the edit history with who made each change", async () => {
+    const j = await setup();
+    await j.publish(withoutB);
+    const result = await listRevisions(j.author, j.id);
+    const { firstName, lastName } = await prisma.user.findUniqueOrThrow({ where: { id: j.author.id } });
+    expect(result).toMatchObject({ ok: true });
+    if (!result.ok) return;
+    expect(result.revisions.length).toBeGreaterThan(0);
+    expect(result.revisions[0]).toMatchObject({ kind: "publish", author: { name: `${firstName} ${lastName}` } });
   });
 
   it("publishing with nothing changed makes no version and pins nobody", async () => {

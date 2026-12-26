@@ -352,3 +352,17 @@ describe.each(["pageBar", "panel"] as const)("Version history shortcut in the %s
     expect(items().find((l) => l?.startsWith("Version history"))).toContain(VERSION_HISTORY_SHORTCUT);
   });
 });
+
+describe("the text column", () => {
+  const column = () => container.querySelector("[aria-label='Document title']")!.closest("[class*='sm:px-7']")!;
+
+  it("is the reading width plus the editor's gutters", async () => {
+    await mount("inline");
+    expect(column().className).toContain("max-w-[calc(var(--container-reading)+2*(54px+1.75rem))]");
+  });
+
+  it("has no limit on a full width page", async () => {
+    await mount("inline", { typography: { font: "sans", smallText: false, fullWidth: true, nestingGuides: false } });
+    expect(column().className).not.toContain("max-w-");
+  });
+});

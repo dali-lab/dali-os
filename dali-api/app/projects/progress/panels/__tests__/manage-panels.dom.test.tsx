@@ -244,11 +244,11 @@ describe("EpicPanel with epic management", () => {
     data.members = [...data.members, { id: "u9", name: "Not On Team", photoUrl: null }];
     await render({ url: "/?side=epic:e1", options, timeline, flags, data });
     await click(byLabel("Owner"));
-    expect(optionLabels()).toEqual(["No owner", "ALAda Lovelace", "GHGrace Hopper", "MMMo Mentor"]);
+    expect(optionLabels()).toEqual(["No owner", "AAda Lovelace", "GGrace Hopper", "MMo Mentor"]);
     await click(byLabel("Owner"));
     await pickPerson(byLabel("Owner"), "Grace Hopper");
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { ownerId: "u2" } }]);
-    expect(byLabel("Owner")!.textContent).toBe("GHGrace Hopper");
+    expect(byLabel("Owner")!.textContent).toBe("GGrace Hopper");
     calls.length = 0;
     await pick(byLabel("Owner"), "No owner");
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { ownerId: null } }]);
@@ -397,7 +397,7 @@ describe("EpicPanel with epic management", () => {
     await pickPerson(byLabel("Owner"), "Grace Hopper");
     await flush();
     expect(log.filter((c) => c.method === "POST")).toEqual([{ url: "/api/epics/e1", method: "POST", body: { ownerId: "u2" } }]);
-    expect(byLabel("Owner")!.textContent).toBe("ALAda Lovelace");
+    expect(byLabel("Owner")!.textContent).toBe("AAda Lovelace");
   });
 
   it("names who archived the epic by first name", async () => {
@@ -493,7 +493,7 @@ describe("StoryPanel with epic management", () => {
     expect(panel.textContent).not.toContain("This story is archived");
     await pickPerson(byLabel("Owner"), "Ada Lovelace");
     await flush();
-    expect(byLabel("Owner")!.textContent).toBe("GHGrace Hopper");
+    expect(byLabel("Owner")!.textContent).toBe("GGrace Hopper");
   });
 
   it("hides Add task on an archived story and on a story in an archived epic", async () => {

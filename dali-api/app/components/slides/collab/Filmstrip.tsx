@@ -123,7 +123,7 @@ function Item({
       aria-label={`Slide ${index + 1}`}
       className={cn(
         "block w-full overflow-hidden rounded-lg ring-2 transition-shadow",
-        active ? "ring-os-accent-ink" : selected ? "ring-os-accent-ink/50" : "ring-transparent hover:ring-border",
+        active ? "ring-os-accent-ink" : selected ? "ring-os-accent-ink/50" : "ring-border hover:ring-muted-foreground/40",
         slide.skipped && "opacity-50",
       )}
       {...(editable ? { ...attributes, ...listeners } : {})}
@@ -220,7 +220,7 @@ export function Filmstrip({
     onMove(String(active.id), String(over.id));
   };
   return (
-    <nav aria-label="Slides" className="flex min-h-0 w-44 shrink-0 flex-col gap-2 border-r border-border p-2 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:bg-popover max-md:shadow-lg">
+    <nav aria-label="Slides" className="flex min-h-0 w-44 shrink-0 flex-col gap-2 border-r border-border bg-page p-2 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:bg-popover max-md:shadow-lg">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={shown.map((s) => s.id)} strategy={verticalListSortingStrategy}>

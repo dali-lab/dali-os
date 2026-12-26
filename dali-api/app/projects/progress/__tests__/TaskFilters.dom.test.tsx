@@ -26,6 +26,6 @@ describe("Owner filter", () => {
     expect(ada!.querySelector("img")?.getAttribute("src")).toBe("https://img.example/ada.png");
     expect(grace!.textContent).toContain("Grace Hopper");
     expect(grace!.querySelector("img")).toBeNull();
-    expect(grace!.textContent).toContain("GH");
+    expect(grace!.textContent).toContain("GGrace Hopper");
   });
 });

@@ -6,7 +6,7 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { listTeaching } from "~/education/lib/offerings.server";
-import { OFFERING_STAGES, offeringStage, teachingNextAction } from "~/education/lib/studio-model";
+import { manageCoursePath, OFFERING_STAGES, offeringStage, teachingNextAction } from "~/education/lib/studio-model";
 import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
 import { SectionHeading } from "~/components/SectionHeading";
 import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
@@ -80,7 +80,7 @@ export default function Teaching() {
               });
               return (
                 <li key={o.id} className={cn(ROW_CLASS, "flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3")}>
-                  <Link to={`/education/${o.id}`} className="group flex min-w-0 flex-1 basis-60 items-center gap-3">
+                  <Link to={manageCoursePath(o.id)} className="group flex min-w-0 flex-1 basis-60 items-center gap-3">
                     <OfferingTypeTile type={o.type} iconEmoji={o.iconEmoji} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-foreground group-hover:underline">{o.title}</span>
@@ -88,7 +88,7 @@ export default function Teaching() {
                     </span>
                   </Link>
                   {action ? (
-                    <Link to={`/education/${o.id}${action.search}`} className={buttonClasses("secondary")}>
+                    <Link to={manageCoursePath(o.id, action.search)} className={buttonClasses("secondary")}>
                       {action.label}
                     </Link>
                   ) : (

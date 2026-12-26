@@ -6,7 +6,7 @@ import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { CoursePage } from "~/education/components/course/CoursePage";
 import { loadCoursePage, runCourseAction } from "~/education/lib/course-page.server";
 import { MEMBER_SURFACE, surfaceTitle } from "~/education/lib/offering-surface";
-import { COURSE_TAB_LABELS, resolveCourseTab } from "~/education/lib/studio-model";
+import { COURSE_TAB_LABELS, manageCoursePath, resolveCourseTab } from "~/education/lib/studio-model";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: surfaceTitle(MEMBER_SURFACE, data?.course.title ?? "Course") },
@@ -14,13 +14,13 @@ export const meta: Route.MetaFunction = ({ data }) => [
 
 export const handle = {
   breadcrumbTrail: (data: unknown, params: URLSearchParams) => {
-    const { view, course } = data as { view?: string; course?: { id: string; title: string } };
+    const { view, course, ownPlace } = data as { view?: string; ownPlace?: boolean; course?: { id: string; title: string } };
     if (!course) return null;
     if (view !== "manage") return [LISTS.offerings, { label: course.title }];
     const tab = resolveCourseTab(params.get("tab"));
     return [
       LISTS.teaching,
-      { label: course.title, to: `/education/${course.id}` },
+      { label: course.title, to: ownPlace ? manageCoursePath(course.id) : `/education/${course.id}` },
       ...(tab === "overview" ? [] : [{ label: COURSE_TAB_LABELS[tab] }]),
     ];
   },

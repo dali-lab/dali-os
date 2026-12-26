@@ -14,6 +14,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { browserZone } from "~/lib/timezone";
 import { BookingDetailPopover, bookingWhen } from "~/rooms/components/BookingDetailPopover";
 import { NoRoomsState } from "~/rooms/components/NoRoomsState";
 import { BookingModal, type BookingDraft } from "~/rooms/components/BookingModal";
@@ -84,7 +85,6 @@ const MEMBER_ACCESS = { canBookRooms: true, canLogTime: true };
 type RoomInfo = { id: string; name: string; description: string | null; capacity: number | null };
 type Detail = { item: ScheduleItem; roomId: string; anchor: DOMRect };
 
-const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const itemKey = (item: ScheduleItem) => `${item.kind}-${item.id}-${item.start}`;
 const organizerName = (item: ScheduleItem) => `${item.organizer.firstName} ${item.organizer.lastName}`;
 

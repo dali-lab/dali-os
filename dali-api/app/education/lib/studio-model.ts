@@ -68,6 +68,22 @@ export function resolveCourseTab(raw: string | null, audience: "manager" | "stud
   return tab;
 }
 
+const HOLDS_A_PLACE = new Set(["Submitted", "Approved", "Waitlisted"]);
+
+/** Whether someone's own sign-up is live, so the course page is theirs before it is a page to run. */
+export const holdsAPlace = (status: string | null | undefined) => HOLDS_A_PLACE.has(status ?? "");
+
+/** The instructor view, for someone who may also be taking the course. */
+export function manageCoursePath(offeringId: string, search = ""): string {
+  return `/education/${offeringId}?as=manage${search && `&${search.slice(1)}`}`;
+}
+
+/** An address only the instructor view can answer: asked for by name, or one of its own tabs. */
+export function asksForManage(params: URLSearchParams): boolean {
+  if (params.get("as") === "manage" || params.has("view")) return true;
+  return !(STUDENT_TABS as readonly string[]).includes(resolveCourseTab(params.get("tab")));
+}
+
 /** The query string of an old hub or manage address, in the course page's own words. */
 export function courseSearch(search: string): string {
   const params = new URLSearchParams(search);

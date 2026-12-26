@@ -1,4 +1,5 @@
 import { formatSessionWhen } from "~/lib/display";
+import { browserZone } from "~/lib/timezone";
 import { Link } from "react-router";
 import { CalendarDays, Pencil, X } from "lucide-react";
 import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
@@ -9,7 +10,7 @@ import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
 /** Date, times, and whether it repeats, on one line. */
 export function bookingWhen(item: ScheduleItem) {
-  const when = formatSessionWhen(item.start, item.end);
+  const when = formatSessionWhen(item.start, item.end, browserZone());
   return item.recurring ? `${when} · Repeats` : when;
 }
 

@@ -120,6 +120,8 @@ export type PageTabControl = {
   hint?: string | null;
   /** Key that does the same thing, shown on the button. */
   shortcut?: string;
+  /** In a tight row, drops to its icon instead of wrapping under the tabs. */
+  shrinks?: boolean;
   /** Other things the button can make, in a menu on its end. */
   more?: { key: string; label: string; shortcut?: string; onSelect: () => void }[];
 };
@@ -249,20 +251,22 @@ export function PageRowButton({
   const Icon = control.icon;
   if (control.primary) {
     const segment = buttonClasses("primary", "md", "shrink-0");
-    const main = (
+    const button = (
       <Button
         onClick={control.onClick}
         disabled={control.disabled}
         disabledReason={control.disabled && !control.more && control.hint}
         pending={control.pending}
         aria-keyshortcuts={control.shortcut}
+        aria-label={iconOnly ? control.label : undefined}
         className={cn("shrink-0", control.more && "rounded-r-none!")}
       >
         <Icon className="size-icon-sm" aria-hidden />
-        {control.label}
-        {control.shortcut && <kbd className={KBD_CLASS}>{control.shortcut}</kbd>}
+        {!iconOnly && control.label}
+        {!iconOnly && control.shortcut && <kbd className={KBD_CLASS}>{control.shortcut}</kbd>}
       </Button>
     );
+    const main = iconOnly && !control.hint ? <Tooltip content={control.label}>{button}</Tooltip> : button;
     if (!control.more) return control.hint && !control.disabled ? <Tooltip content={control.hint} variant="rich"><span className="inline-flex shrink-0">{main}</span></Tooltip> : main;
     return (
       <div className="inline-flex shrink-0 items-center" data-new-split>
@@ -584,7 +588,7 @@ function ControlsCluster({
       c.kind === "menu" ? (
         <RowMenu key={c.key} control={c} iconOnly={false} />
       ) : (
-        <PageRowButton key={c.key} control={c as PageTabControl} iconOnly={false} />
+        <PageRowButton key={c.key} control={c as PageTabControl} iconOnly={folded && !!(c as PageTabControl).shrinks} />
       ),
     );
   });

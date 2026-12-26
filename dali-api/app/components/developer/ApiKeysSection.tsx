@@ -23,6 +23,8 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
   const timeZone = useUserTimeZone();
   const expired = keyRow.status === "expired";
   const expiry = keyRow.expiresAt ? expiryNote(keyRow.expiresAt, timeZone) : { text: "Never expires", soon: false };
+  const access = keyRow.access === "write" ? "Read and write" : "Read only";
+  const lastUsed = keyRow.lastUsedAt ? `last used ${relativeTime(keyRow.lastUsedAt)}` : "never used";
   const result = fetcher.data;
 
   useEffect(() => {
@@ -53,6 +55,9 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
               <code className="font-mono">{keyRow.prefix}…</code>
               {`, created ${shortDate(keyRow.createdAt, timeZone)}`}
             </span>
+            <span className="block text-xs text-muted-foreground sm:hidden">
+              {access}, {lastUsed}
+            </span>
             {expired && keyRow.expiresAt ? (
               <span className="block text-xs text-destructive">Expired {shortDate(keyRow.expiresAt, timeZone)}</span>
             ) : (
@@ -61,8 +66,8 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
           </span>
         </span>
       </td>
-      <td className="whitespace-nowrap text-muted-foreground">{keyRow.access === "write" ? "Read and write" : "Read only"}</td>
-      <td className="whitespace-nowrap text-muted-foreground">
+      <td className="whitespace-nowrap text-muted-foreground max-sm:hidden">{access}</td>
+      <td className="whitespace-nowrap text-muted-foreground max-sm:hidden">
         {keyRow.lastUsedAt ? relativeTime(keyRow.lastUsedAt) : "Never used"}
       </td>
       <td className="w-px text-right">
@@ -123,8 +128,8 @@ export function ApiKeysSection({
           <thead>
             <tr>
               <th>Name</th>
-              <th>Can</th>
-              <th>Last used</th>
+              <th className="max-sm:hidden">Can</th>
+              <th className="max-sm:hidden">Last used</th>
               <th>
                 <span className="sr-only">Actions</span>
               </th>
