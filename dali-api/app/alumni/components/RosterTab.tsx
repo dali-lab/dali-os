@@ -1,8 +1,9 @@
 import { formatDateShort } from "~/lib/display";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Table } from "~/components/ui/Table";
-import { GraduationCap, ListChecks } from "lucide-react";
-import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { GraduationCap } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
@@ -74,7 +75,10 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
 
   const stage = parseRosterStage(stageParam);
   const classYear = parseClassYear(yearParam);
-  const counts = useMemo(() => stageCounts(rows.map((r) => r.stage)), [rows]);
+  const counts = useMemo(
+    () => stageCounts(filterRosterRows(rows, { stage: null, classYear, query }).map((r) => r.stage)),
+    [rows, classYear, query],
+  );
   const years = useMemo(() => classYearOptions(rows), [rows]);
   const shown = useMemo(
     () => sortRosterRows(filterRosterRows(rows, { stage, classYear, query }), sort),
@@ -161,14 +165,6 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
         search={{ value: query, onChange: setQuery, placeholder: "Search alumni" }}
         columns={[
           choiceFilter({
-            key: "stage",
-            label: "Stage",
-            icon: ListChecks,
-            value: stage,
-            options: ROSTER_STAGES.map((s) => ({ value: s, label: ROSTER_STAGE_LABELS[s], count: counts[s] })),
-            onChange: (next) => setStageParam(next ?? ""),
-          }),
-          choiceFilter({
             key: "year",
             label: "Class year",
             icon: GraduationCap,
@@ -177,7 +173,14 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
             onChange: (next) => setYearParam(next ?? ""),
           }),
         ]}
-        count={filterCountText(shown.length, rows.length, ["alum", "alumni"])}
+      />
+
+      <StatusCounts<RosterStage>
+        label="Stage"
+        bar
+        counts={ROSTER_STAGES.map((s) => ({ value: s, label: ROSTER_STAGE_LABELS[s], dot: STAGE_DOTS[s], count: counts[s] }))}
+        value={stage}
+        onChange={(next) => setStageParam(next ?? "")}
       />
 
       <Table minWidth={720}>

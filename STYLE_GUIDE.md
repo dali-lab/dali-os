@@ -87,8 +87,10 @@ clearable filter drawn as tabs, a tab bar built in a page.
   the count and the List or Board switch. `FilterBar` draws it.
 - With no tabs, buttons go beside the title, or end row 2 if there is no title.
 - "New X" is the one filled button there; a section's own "+ New key" is small and grey.
-- **Row 3**, only on a queue worked by status: `StatusCounts` ("In review 4"),
-  in place of Status in Filter and of the count. Zeros stay.
+- **Row 3**, on a queue worked by status, or a list whose counts are the news: `StatusCounts` ("In review 4"),
+  in place of Status in Filter and of the count. Zeros stay. `bar` adds a split bar for a set that
+  moves from the first status to the last, like the alumni roster. `label` names counts that aren't
+  statuses, like roles, and those have no dot.
 - The count comes from `filterCountText`: "4 of 18 applications" when filtered.
   The info icon follows it. Search boxes say "Search" and what they search.
 - Build filters with `choiceFilter` (one value), `listFilter` (several) or

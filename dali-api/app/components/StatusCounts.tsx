@@ -1,8 +1,8 @@
 import { StatusMark } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
-import type { StatusMeaning } from "~/lib/status-meaning";
+import { STATUS_DOT, type StatusMeaning } from "~/lib/status-meaning";
 
-export type StatusCount<T extends string = string> = { value: T; label: string; dot: StatusMeaning; count: number };
+export type StatusCount<T extends string = string> = { value: T; label: string; dot?: StatusMeaning; count: number };
 
 /**
  * "All 18, In review 4": the row under the toolbar of a queue someone works
@@ -13,6 +13,8 @@ export function StatusCounts<T extends string>({
   value,
   onChange,
   total = counts.reduce((n, c) => n + c.count, 0),
+  label = "Status",
+  bar = false,
   className,
 }: {
   counts: StatusCount<T>[];
@@ -21,9 +23,14 @@ export function StatusCounts<T extends string>({
   onChange: (value: T | null) => void;
   /** When the counts don't add up to everything in the list. */
   total?: number;
+  /** What the counts are of, when they aren't statuses. */
+  label?: string;
+  /** Adds a bar split by the counts, for a set that moves from the first status to the last. */
+  bar?: boolean;
   className?: string;
 }) {
-  const chip = (key: string, on: boolean, pick: T | null, label: string, count: number, dot?: StatusMeaning) => (
+  const sum = counts.reduce((n, c) => n + c.count, 0);
+  const chip = (key: string, on: boolean, pick: T | null, name: string, count: number, dot?: StatusMeaning) => (
     <button
       key={key}
       type="button"
@@ -37,14 +44,25 @@ export function StatusCounts<T extends string>({
       )}
     >
       {dot && <StatusMark meaning={dot} />}
-      {label}
+      {name}
       <span className="tabular-nums text-muted-foreground">{count}</span>
     </button>
   );
   return (
-    <div role="group" aria-label="Status" className={cn("flex flex-wrap gap-2", className)}>
-      {chip("all", value === null, null, "All", total)}
-      {counts.map((c) => chip(c.value, value === c.value, c.value, c.label, c.count, c.dot))}
+    <div className={cn("flex flex-col gap-3", className)}>
+      <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+        {chip("all", value === null, null, "All", total)}
+        {counts.map((c) => chip(c.value, value === c.value, c.value, c.label, c.count, c.dot))}
+      </div>
+      {bar && sum > 0 && (
+        <div aria-hidden data-slot="bar" className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+          {counts
+            .filter((c) => c.count > 0)
+            .map((c) => (
+              <span key={c.value} data-value={c.value} className={cn("min-w-1", STATUS_DOT[c.dot ?? "unset"])} style={{ flexGrow: c.count }} />
+            ))}
+        </div>
+      )}
     </div>
   );
 }

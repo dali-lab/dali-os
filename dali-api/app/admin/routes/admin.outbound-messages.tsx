@@ -3,8 +3,9 @@ import { Notice } from "~/components/ui/Notice";
 // and text search. Heavy columns (bodyHtml, attachments) are left out: the
 // retention janitor zeroes them after send and they don't help triage.
 
-import { ListChecks } from "lucide-react";
-import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+
+import { FilterBar } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useEffect, useState } from "react";
@@ -12,7 +13,7 @@ import { redirect, useFetcher, useLoaderData } from "react-router";
 import { ChevronDown, Hash, Mail, RotateCw, X } from "lucide-react";
 import type { Route } from "./+types/admin.outbound-messages";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, type Tone } from "~/admin/components/console-ui";
+import { TONE_DOT, Pill, type Tone } from "~/admin/components/console-ui";
 import { OutboundEmpty } from "~/admin/components/AdminEmptyStates";
 import { Tooltip } from "~/components/ui/floating";
 import { PagerLinks } from "~/components/ui/Pager";
@@ -400,18 +401,16 @@ export default function AdminOutboundMessages() {
 
       <FilterBar
         search={{ value: query, onChange: setQuery, placeholder: "Search recipient, event or subject", label: "Search messages" }}
-        columns={[
-          choiceFilter({
-            key: "status",
-            label: "Status",
-            icon: ListChecks,
-            value: status || null,
-            options: STATUSES.map((s) => ({ value: s, label: statusView(s).label, count: counts[s] ?? 0 })),
-            onChange: (next) => setStatus(next ?? ""),
-          }),
-        ]}
-        count={filterCountText(matching, total, ["message", "messages"])}
+        columns={[]}
       />
+      {(total > 0 || status) && (
+        <StatusCounts<(typeof STATUSES)[number]>
+          counts={STATUSES.map((s) => ({ value: s, label: statusView(s).label, dot: TONE_DOT[statusView(s).tone], count: counts[s] ?? 0 }))}
+          value={status || null}
+          onChange={(next) => setStatus(next ?? "")}
+          total={total}
+        />
+      )}
 
       <ul className={panel}>
         {messages.map((m) => (

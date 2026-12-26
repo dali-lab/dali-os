@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
+import { pickCount, statusCounts } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -96,11 +96,12 @@ describe("Alumni page", () => {
     expect(container.querySelector("table")).toBeNull();
   });
 
-  it("shows the roster on ?tab=roster with each stage count in the filter", async () => {
+  it("shows the roster on ?tab=roster with each stage count above the list", async () => {
     await render();
     expect(names()).toEqual(["Ada", "Alan", "Edsger", "Grace"]);
-    await openFilter("Stage");
-    expect(filterOptions()).toEqual(expect.arrayContaining(["Not invited1", "Onboarded1", "Link expired1"]));
+    expect(statusCounts("Stage")[0]).toBe("All4");
+    expect(statusCounts("Stage")).toEqual(expect.arrayContaining(["Not invited1", "Onboarded1", "Link expired1"]));
+    expect(container.querySelectorAll('[data-slot="bar"] [data-value]')).toHaveLength(4);
   });
 
   it("marks an alum whose only address is a Dartmouth one", async () => {
@@ -109,11 +110,11 @@ describe("Alumni page", () => {
     expect(text()).toContain("alan@dali.dartmouth.edu");
   });
 
-  it("filters by stage and clears it from the chip", async () => {
+  it("filters by stage, and All brings everyone back", async () => {
     await render();
-    await pickFilter("Stage", "Invited");
+    await pickCount("Stage", "Invited");
     expect(names()).toEqual(["Grace"]);
-    await removeFilter("Stage");
+    await pickCount("Stage", "All");
     expect(names()).toHaveLength(4);
   });
 

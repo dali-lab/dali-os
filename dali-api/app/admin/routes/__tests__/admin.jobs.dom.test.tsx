@@ -15,6 +15,7 @@ vi.mock("~/admin/adminNav", () => ({
   adminHandle: () => ({}),
 }));
 
+import { statusCounts } from "~/components/__tests__/filter-bar-helpers";
 import AdminJobs from "../admin.jobs";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -170,5 +171,17 @@ describe("admin jobs side panel", () => {
     await click(document.querySelector("[aria-label='Close panel']"));
     expect(document.body.textContent).not.toContain("Discard changes?");
     expect(panel()).toBeNull();
+  });
+});
+
+describe("counts above the list", () => {
+  it("count what needs a look and what is paused, within the search", async () => {
+    await mount("/?q=a");
+    expect(statusCounts()).toEqual(["All3", "Needs attention0", "Paused0"]);
+    act(() => root.unmount());
+    container.remove();
+    await mount("/?q=bravo&status=paused");
+    expect(statusCounts()).toEqual(["All1", "Needs attention0", "Paused0"]);
+    expect(container.querySelector("[aria-pressed=true]")!.textContent).toBe("Paused0");
   });
 });

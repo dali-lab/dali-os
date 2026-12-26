@@ -1,8 +1,9 @@
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { Table } from "~/components/ui/Table";
-import { ChartNoAxesColumnIncreasing, Layers, Users } from "lucide-react";
-import { FilterBar, choiceFilter, filterCountText, listFilter } from "~/components/FilterBar";
+import { ChartNoAxesColumnIncreasing, Layers } from "lucide-react";
+import { FilterBar, listFilter } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -424,19 +425,6 @@ export default function PayrollExport() {
             />
           }
           columns={[
-            choiceFilter({
-              key: "role",
-              label: "Role",
-              icon: Users,
-              value: view === "all" ? null : view,
-              options: [
-                { value: "Project", label: "Projects", count: projectRows.length },
-                { value: "Core", label: "Core", count: coreCandidates.length },
-                { value: "Instructor", label: "Instructors", count: instructorCandidates.length },
-                { value: "Technigala", label: "Technigala", count: technigalaHires.length },
-              ],
-              onChange: (next) => setView(next ?? "all"),
-            }),
             ...(termDomains.length > 0
               ? [
                   listFilter({
@@ -459,7 +447,6 @@ export default function PayrollExport() {
             }),
           ]}
           onClearAll={() => clearParams("role", "domain", "level")}
-          count={filterCountText(visible.length, rows.length, ["hire", "hires"])}
           end={
             <>
               {optIn &&
@@ -482,6 +469,17 @@ export default function PayrollExport() {
               <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
             </>
           }
+        />
+        <StatusCounts<Role>
+          label="Role"
+          counts={[
+            { value: "Project", label: "Projects", count: projectRows.length },
+            { value: "Core", label: "Core", count: coreCandidates.length },
+            { value: "Instructor", label: "Instructors", count: instructorCandidates.length },
+            { value: "Technigala", label: "Technigala", count: technigalaHires.length },
+          ]}
+          value={view === "all" ? null : view}
+          onChange={(next) => setView(next ?? "all")}
         />
         <p className={cn(bodyText, "flex flex-wrap items-center gap-1.5")}>
           <span>

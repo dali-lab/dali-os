@@ -52,3 +52,11 @@ export const clearFilters = () =>
     all("[data-slot=filter-bar] button").find((b) => b.textContent === "Clear"),
     "Clear",
   );
+
+const countGroup = (label: string) => all(`[role=group][aria-label="${label}"]`)[0];
+
+/** The chips of a `StatusCounts` row, as "label" plus its count. */
+export const statusCounts = (label = "Status") => [...(countGroup(label)?.querySelectorAll("button") ?? [])].map((b) => b.textContent);
+
+export const pickCount = (label: string, option: string) =>
+  press([...(countGroup(label)?.querySelectorAll("button") ?? [])].find((b) => b.textContent?.replace(/\d+$/, "") === option), `${label}: ${option}`);
