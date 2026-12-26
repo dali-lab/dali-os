@@ -39,6 +39,7 @@ export function NewStoryRow({
           ariaLabel="Epic"
           placeholder="Pick an epic"
           value={epicId}
+          buttonClassName="w-full"
           searchable
           searchPlaceholder="Search epics"
           options={epicOptions(epics)}

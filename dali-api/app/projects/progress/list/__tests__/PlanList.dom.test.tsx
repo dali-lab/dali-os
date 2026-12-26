@@ -116,6 +116,14 @@ describe("Plan list mode", () => {
     expect(q('tr[data-row="epic"] td')!.className).not.toContain("before:w-px");
   });
 
+  it("keeps epic names bolder than the stories under them", async () => {
+    await mountPlan();
+    expect(q('tr[data-row="story"] td')!.className).toContain("font-normal");
+    expect(q('tr[data-row="loose"] td')!.className).toContain("font-normal");
+    expect(q('tr[data-row="epic"] td')!.className).not.toContain("font-normal");
+    expect(q('tr[data-row="epic"] td .font-semibold')!.textContent).toBe("Accounts");
+  });
+
   it("renders open epics with their stories, columns and derived owners", async () => {
     await mountPlan();
     const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);

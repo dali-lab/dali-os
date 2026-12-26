@@ -119,7 +119,7 @@ export type PlanTimelineProps = {
 };
 
 const ROW_H = 60;
-const STORY_ROW_H = 46;
+const STORY_ROW_H = 44;
 const BAR_H = 36;
 const STORY_BAR_H = 28;
 const MILESTONE_LANE_H = 68;
@@ -746,7 +746,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
 
           {planEdit && (
             <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border px-2 text-xs text-muted-foreground">
-              {addingEpic && NEW_EPIC_HINT}
+              {addingEpic && (
+                <span className="sticky left-2" style={width > 0 ? { maxWidth: width - labelPx - 16 } : undefined}>
+                  {NEW_EPIC_HINT}
+                </span>
+              )}
             </div>
           )}
 

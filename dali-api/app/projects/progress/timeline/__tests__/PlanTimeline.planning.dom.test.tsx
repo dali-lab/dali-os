@@ -273,6 +273,14 @@ describe("PlanTimeline story menu", () => {
     click(label("Expand Onboarding"));
   }
 
+  it("gives story rows the same 44px as the outline, in both columns", () => {
+    setup({ planning: planning() });
+    expandFirst();
+    expect(q('[data-label="s1"]')!.style.height).toBe("44px");
+    expect(q('[data-row="s1"]')!.style.height).toBe("44px");
+    expect(q('[data-row="e1"]')!.style.height).toBe("60px");
+  });
+
   it("lists the story actions", () => {
     setup({ planning: planning() });
     expandFirst();
@@ -378,6 +386,15 @@ describe("PlanTimeline new epic row", () => {
     key(input, "Enter");
     await flush();
     expect(plan.onCreateEpic).toHaveBeenCalledWith("Payments");
+  });
+
+  it("pins the scheduling hint to the visible part of a scrolled grid", () => {
+    setup({ planning: planning(), measuredWidth: 1100 });
+    click(byText("New epic", "button"));
+    const hint = byText(NEW_EPIC_HINT, "[data-timeline-grid] span")!;
+    expect(hint.className).toContain("sticky");
+    expect(hint.className).toContain("left-2");
+    expect(hint.style.maxWidth).toBe("844px");
   });
 
   it("answers a create request: story under the selected epic, epic at the bottom", () => {

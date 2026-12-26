@@ -13,7 +13,7 @@ If you only have view access, you read the same page but can't edit. Who can ope
 
 ## Write with blocks
 
-Click the title to rename the document, or click its name in the breadcrumb at the top. Under the title are **Add icon** and **Add cover**. Core members can also add tags to project and General documents.
+Click the title to rename the document, or click its name in the breadcrumb at the top. Point at the title to see **Add icon** and **Add cover** under it. On a phone or tablet they are always there. Core members can also add tags to project and General documents, and tags already added stay in view.
 
 Type `/` on an empty line to open the slash menu, then keep typing to filter it. It offers headings, bullet, numbered and check lists, quotes, code, dividers, toggle lists, tables, images, files, videos, callouts, bookmarks, a page break and two or three column layouts. At the end of the menu are components: quick links, pinned cards, a timeline, a resource list, stats, a bar chart, a gallery, a feature, a collection, a spacer and custom code. Press Enter to insert the one you highlighted.
 
