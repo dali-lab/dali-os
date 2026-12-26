@@ -95,6 +95,14 @@ describe("ApiKeysSection", () => {
     expect(Array.from(container.querySelectorAll("button[aria-label^='Actions for']")).map((b) => b.getAttribute("aria-label"))).toEqual(["Actions for Task sync"]);
   });
 
+  it("folds access and last use into the first column on a phone, so the row menu stays on screen", async () => {
+    await mount(keysSection([key({ access: "write" })]));
+    const cells = [...container.querySelectorAll("tbody td")];
+    expect(cells.map((c) => c.classList.contains("max-sm:hidden"))).toEqual([false, true, true, false]);
+    expect(cells[0].querySelector(".sm\\:hidden")?.textContent).toBe("Read and write, never used");
+    expect(cells[3].querySelector("button")?.getAttribute("aria-label")).toBe("Actions for Standup bot");
+  });
+
   it("says Never expires on a key with no expiry", async () => {
     await mount(keysSection([key({ expiresAt: null })]));
     expect(container.textContent).toContain("Never expires");
