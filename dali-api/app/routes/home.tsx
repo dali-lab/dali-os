@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLoaderData } from "react-router";
-import { Bell, SquareCheck } from "lucide-react";
+import { TaskCardMedia } from "~/components/home/TaskCardMedia";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { listMyProjectTasks, listOpenTasks } from "~/lib/tasks.server";
 import { loadShellUser } from "~/lib/shell-user.server";
@@ -258,17 +258,6 @@ export default function Home() {
         }))}
       />
     </div>
-  );
-}
-
-function TaskCardMedia({ task }: { task: HomeTask }) {
-  const Icon = task.project ? SquareCheck : Bell;
-  return (
-    <span className="relative z-[2] flex size-full flex-col items-center justify-center gap-2 p-3 text-center">
-      <Icon className="size-icon-xl text-[var(--os-on-art-ink)] opacity-80" aria-hidden />
-      <span className="line-clamp-2 w-full text-sm text-[var(--os-on-art-ink)]">{task.title}</span>
-      {task.detail && <span className="w-full truncate text-xs text-[var(--os-on-art-ink)] opacity-60">{task.detail}</span>}
-    </span>
   );
 }
 
