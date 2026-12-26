@@ -39,6 +39,22 @@ describe("StatusCounts", () => {
     expect(mount(null, undefined, 9).chips[0].textContent).toBe("All9");
   });
 
+  it("adds a bar split by the counts when asked, leaving out the empty ones", () => {
+    mount(null);
+    expect(container.querySelector('[data-slot="bar"]')).toBeNull();
+    act(() => root.render(<StatusCounts bar counts={[...COUNTS, { value: "Late", label: "Late", dot: "stopped", count: 12 }]} value={null} onChange={vi.fn()} />));
+    const parts = [...container.querySelectorAll<HTMLElement>('[data-slot="bar"] [data-value]')];
+    expect(parts.map((p) => [p.dataset.value, p.style.flexGrow])).toEqual([["Submitted", "4"], ["Late", "12"]]);
+    expect(container.querySelector('[data-slot="bar"]')!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("can count something that isn't a status, with a name of its own and no dots", () => {
+    mount(null);
+    act(() => root.render(<StatusCounts label="Role" counts={[{ value: "Core", label: "Core", count: 1 }]} value={null} onChange={vi.fn()} />));
+    expect(container.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe("Role");
+    expect(container.querySelector("[data-meaning]")).toBeNull();
+  });
+
   it("marks the one picked, and All when none is", () => {
     expect(mount("Submitted").chips.map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
   });

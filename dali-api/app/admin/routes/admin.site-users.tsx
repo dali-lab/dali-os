@@ -1,8 +1,9 @@
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateTime } from "~/lib/display";
 import { Table } from "~/components/ui/Table";
-import { UserRound } from "lucide-react";
-import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+
+import { FilterBar } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { userTextWhere } from "~/lib/person-search";
 import { redirect, useLoaderData } from "react-router";
@@ -215,17 +216,14 @@ export default function AdminSiteUsers() {
 
       <FilterBar
         search={{ value: query, onChange: setQuery, placeholder: "Search by name or email", label: "Search users by name or email" }}
-        columns={[
-          choiceFilter({
-            key: "kind",
-            label: "Type",
-            icon: UserRound,
-            value: kindParam || null,
-            options: SITE_USER_KINDS.map((k) => ({ value: k, label: k, count: counts[k] })),
-            onChange: (next) => setKind(next ?? ""),
-          }),
-        ]}
-        count={filterCountText(total, all, ["user", "users"])}
+        columns={[]}
+      />
+      <StatusCounts<SiteUserKind>
+        label="Type"
+        counts={SITE_USER_KINDS.map((k) => ({ value: k, label: k, count: counts[k] }))}
+        value={kindParam || null}
+        onChange={(next) => setKind(next ?? "")}
+        total={all}
       />
 
       <div className="flex flex-col gap-2">

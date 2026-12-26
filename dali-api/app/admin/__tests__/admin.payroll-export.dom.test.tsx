@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { appliedFilters, clearFilters, filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
+import { appliedFilters, clearFilters, removeFilter, pickCount, statusCounts } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -122,14 +122,12 @@ describe("Payroll hire setup page", () => {
     expect(text()).not.toMatch(/hrs\s*\/\s*wk|\/ week/i);
   });
 
-  it("role filter shows counts and narrows the table", async () => {
+  it("counts each role up front, and a count narrows the table", async () => {
     await mount();
-    await openFilter("Role");
-    expect(filterOptions()).toEqual(["Projects2", "Core1", "Instructors1", "Technigala1"]);
-    await pickFilter("Role", "Core");
+    expect(statusCounts("Role")).toEqual(["All5", "Projects2", "Core1", "Instructors1", "Technigala1"]);
+    await pickCount("Role", "Core");
     expect(rowNames()).toEqual(["Alan Turing"]);
-    expect(text()).toContain("1 of 5 hires");
-    await pickFilter("Role", "Projects");
+    await pickCount("Role", "Projects");
     expect(rowNames()).toEqual(["Ada Lovelace", "Grace Hopper"]);
   });
 
@@ -161,7 +159,7 @@ describe("Payroll hire setup page", () => {
 
   it("check all and uncheck all work per opt-in role", async () => {
     await mount();
-    await pickFilter("Role", "Instructors");
+    await pickCount("Role", "Instructors");
     expect(text()).toContain("1 of 1 included");
     await click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Uncheck all")!);
     expect(text()).toContain("0 of 1 included");

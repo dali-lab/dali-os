@@ -1,7 +1,8 @@
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Table } from "~/components/ui/Table";
-import { ListChecks } from "lucide-react";
-import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+
+import { FilterBar } from "~/components/FilterBar";
+import { StatusCounts } from "~/components/StatusCounts";
 import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
@@ -466,7 +467,7 @@ export default function AdminJobs() {
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [filter, setFilter] = useSearchParamChoice<JobFilter>("status", ["all", "attention", "paused"], "all");
   const { id: openJob, open: openPanel, close: closePanel } = useRecordPanel("job");
-  const counts = filterCounts(jobs);
+  const counts = filterCounts(jobs.filter((j) => matchesJobQuery(j, query)));
   const visible = sortJobs(jobs).filter((j) => matchesJobFilter(j.health, filter) && matchesJobQuery(j, query));
 
   const openIndex = openJob ? visible.findIndex((j) => j.name === openJob) : -1;
@@ -479,26 +480,24 @@ export default function AdminJobs() {
         {jobs.length > 0 && (
           <FilterBar
             search={{ value: query, onChange: setQuery, placeholder: "Search jobs" }}
-            columns={[
-              choiceFilter({
-                key: "status",
-                label: "Status",
-                icon: ListChecks,
-                value: filter === "all" ? null : filter,
-                options: [
-                  { value: "attention", label: "Needs attention", count: counts.attention },
-                  { value: "paused", label: "Paused", count: counts.paused },
-                ],
-                onChange: (next) => setFilter(next ?? "all"),
-              }),
-            ]}
-            count={filterCountText(visible.length, jobs.length, ["job", "jobs"])}
+            columns={[]}
             end={
               <InfoTip content="Partial failures means some of a run's work did not go through. Overdue means the job has not run on schedule. Run now never overlaps a run in progress. History keeps runs that did work, failed, or were run by hand." />
             }
           />
         )}
       </div>
+      {jobs.length > 0 && (
+        <StatusCounts<Exclude<JobFilter, "all">>
+          counts={[
+            { value: "attention", label: "Needs attention", dot: "stopped", count: counts.attention },
+            { value: "paused", label: "Paused", dot: "waiting", count: counts.paused },
+          ]}
+          value={filter === "all" ? null : filter}
+          onChange={(next) => setFilter(next ?? "all")}
+          total={counts.all}
+        />
+      )}
       {jobs.length === 0 ? (
         <div className={panel}>
           <JobsEmpty />

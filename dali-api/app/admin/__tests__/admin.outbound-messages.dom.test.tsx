@@ -8,7 +8,9 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
+import { pickCount, statusCounts } from "~/components/__tests__/filter-bar-helpers";
 import { DialogProvider } from "~/components/ui/dialog";
+import { ToastProvider } from "~/components/ui/toast";
 import { getButton, renderDom } from "~/test-utils/render";
 import AdminOutboundMessages from "~/admin/routes/admin.outbound-messages";
 
@@ -16,7 +18,7 @@ let where = "";
 async function mount(search: string, over: Record<string, unknown>) {
   const Page = () => {
     where = useLocation().search;
-    return <DialogProvider><AdminOutboundMessages /></DialogProvider>;
+    return <ToastProvider><DialogProvider><AdminOutboundMessages /></DialogProvider></ToastProvider>;
   };
   const Stub = createRoutesStub([
     {
@@ -44,4 +46,12 @@ it("counts a status alone as a filter, and an outbox with no filter as empty", a
   const empty = await mount("", {});
   expect(empty.querySelector("[data-no-results]")).toBeNull();
   expect(empty.textContent).toContain("No messages yet");
+});
+
+it("shows how many failed without opening a filter, and one press lists them", async () => {
+  const el = await mount("?page=2", { counts: { Sent: 40, Dead: 3 }, total: 43, matching: 43 });
+  expect(statusCounts()).toEqual(["All43", "Pending0", "Sending0", "Sent40", "Failed3", "Cancelled0"]);
+  await pickCount("Status", "Failed");
+  await vi.waitFor(() => expect(where).toBe("?status=Dead"));
+  expect(el.querySelector('[role="group"] [data-meaning="stopped"]')).not.toBeNull();
 });

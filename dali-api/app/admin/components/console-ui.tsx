@@ -69,7 +69,7 @@ export function Sparkline({
   );
 }
 
-const TONE_DOT: Record<string, StatusMeaning> = { ok: "done", warn: "waiting", bad: "stopped", idle: "unset" };
+export const TONE_DOT: Record<string, StatusMeaning> = { ok: "done", warn: "waiting", bad: "stopped", idle: "unset" };
 
 /** The status pill: one neutral shape, with the state carried by its dot. */
 export function Pill({ tone, children, className }: { tone?: Tone | StatusMeaning; children: ReactNode; className?: string }) {
