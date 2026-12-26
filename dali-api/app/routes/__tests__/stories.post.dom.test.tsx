@@ -7,6 +7,7 @@ import { ToastProvider } from "~/components/ui/toast";
 import { renderDom } from "~/test-utils/render";
 
 const bar = vi.hoisted(() => ({ keys: [] as string[] }));
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/blog/lib/blog-post.server", () => ({}));
 vi.mock("~/blog/lib/blog-engagement.server", () => ({}));
 vi.mock("~/components/doc", () => ({ IMAGE_UPLOAD_ACCEPT: "", DocEditor: () => null }));
