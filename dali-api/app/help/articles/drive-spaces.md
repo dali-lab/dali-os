@@ -29,7 +29,7 @@ Search from the box at the top of Home, then narrow the results with **Filter**:
 
 Under **For your next meetings** you see up to two meetings coming up, with their notes and any documents attached to them. The section is hidden when you have no meetings.
 
-**Recent** shows four cards for what you opened or edited last. **Starred** lists your favorites with the space each one is in.
+**Recent** shows four cards for what you opened or edited last. **Favorites** lists your favorites with the space each one is in.
 
 ## Past
 

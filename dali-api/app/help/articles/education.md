@@ -26,7 +26,7 @@ If you are not in a course yet, the page offers a **Browse offerings** button.
 
 ## Find an offering
 
-Open [Offerings](/education/offerings). It opens on **Current & upcoming**: this term's offerings and any that start later, including ones with no dates yet. Use **Term** to see what ran in an earlier term, or pick **All terms**. Search by course name, use **Filters** to show only workshops, miniseries or fellowships, and switch between cards and a list. **Clear all** resets the search, filters and term.
+Open [Offerings](/education/offerings). It opens on **Current & upcoming**: this term's offerings and any that start later, including ones with no dates yet. Use **Term** to see what ran in an earlier term, or pick **All terms**. Search by course name, use **Filter** to show only workshops, miniseries or fellowships, and switch between cards and a list. **Clear** resets the search and filters and keeps the term. If nothing matches, **Clear filters** resets the term too.
 
 Each offering shows **Open for sign-up**, **Opens** with the date sign-ups open, or **Closed**, and open ones come first. The button on each one tells you where you stand: **Sign up**, **In review** while your application waits for a decision, **On the waitlist**, **Open course** once you are enrolled, or **View** once sign-ups have closed.
 

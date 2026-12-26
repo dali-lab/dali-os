@@ -48,6 +48,7 @@ specs/           design documents
 
 Documents sync through the Hocuspocus server (`app/collab/server.ts`) using Yjs, with Postgres for persistence and Redis for fan-out when `REDIS_URL` is set. There is one shared `<DocEditor>` in `app/components/doc/`, with capability presets in `features.ts`. Server reads go through `app/collab/read.ts`.
 
+- Saves go through `app/collab/save-queue.ts` instead of Hocuspocus's own debouncer. It retries a failed save for several minutes and keeps the document in memory meanwhile.
 - Legacy TipTap-era content converts lazily when a document loads (`app/collab/persistence.ts`). The decode layer in `app/collab/legacy/` reads old `"default"` fragments for good, so it stays.
 - Never decode a live Y.Doc on the server without cloning it first. y-prosemirror deletes content it cannot decode, and Hocuspocus broadcasts the deletion.
 - Schema changes to collaboratively edited documents can pass local tests and still break sync in production. Flag them in the pull request.

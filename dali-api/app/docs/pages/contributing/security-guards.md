@@ -4,13 +4,13 @@ description: "Static tests that check who can reach a route, what a query return
 questions: ["Why did a guard test fail on my pull request?","How do I make a route public on purpose?","How do I add an admin route?"]
 ---
 
-The tests in `app/__tests__/guards/` read the source code and fail when a change opens something up without saying so. They run with the unit tests, need no database, and finish in a few seconds:
+The security tests in `app/__tests__/guards/` read the source code and fail when a change opens something up without saying so. The same folder holds the design tests, covered in [Testing](/contributing/testing#design-guards). They all run with the unit tests, need no database, and finish in a few seconds:
 
 ```bash
 npx vitest run app/__tests__/guards
 ```
 
-Each guard has a list of today's known cases next to it. A new case fails the test. A known case that gets fixed also fails the test until you take it off the list, so the lists only get shorter. Changes to anything in that folder need a review from a code owner.
+Each security guard has a list of today's known cases next to it. A new case fails the test. A known case that gets fixed also fails the test until you take it off the list, so the lists only get shorter. Changes to anything in that folder need a review from a code owner.
 
 ## Route access
 

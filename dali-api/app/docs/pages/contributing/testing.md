@@ -52,6 +52,14 @@ npm run docs:reference
 
 and commit the result.
 
+## Design guards
+
+The other tests in `app/__tests__/guards/` hold pages to `STYLE_GUIDE.md`: colors, type, buttons, tables, statuses, empty states, page titles and more. They run with the unit tests. When one fails:
+
+- **A look rule** (`look-rules.test.ts`): use the shared part the message names. Each rule is in `look-rules.table.ts`. Don't add to `look-rules.baseline.json`.
+- **A page title or trail**: add the new route to `page-titles.table.ts`.
+- **The style guide tables**: a token changed in `app.css`. Run `npm run docs:style` and commit the result.
+
 ## Gotchas
 
 - Use Node 22. Node 25 breaks jsdom's `localStorage`. Run with `NODE_OPTIONS=--no-experimental-webstorage` if you must.

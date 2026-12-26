@@ -152,7 +152,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 - Code in the journey lab uses `--os-code-*`, and `--os-code-bracket-{1,2,3}` by nesting depth. Each
   is at least 4.5:1 on `os-well`.
 - Calendar events wear `.event-pastel`. `.os-glass` is only for tools over a canvas.
-- `desktop/`, `ios/` and `jobx-extension/` copy these values: change them too.
+- `desktop/`, `ios/`, `jobx-extension/` and `ems-extension/` copy these values: change them too.
 
 ## 7. Type, corners and space
 
@@ -223,7 +223,7 @@ Ask: does the person need the page behind it while they use it?
 | Surface | Use for | Not for |
 |---|---|---|
 | Side panel (`?side=`) | A record opened from a list or board; documents, Help, Ask | Creating; confirms |
-| `Modal` | Creating something from a few fields; a picker, consent | Records worked down a list; a modal from a modal |
+| `Modal` | Creating something from a few fields (`FormDialog`); a picker, consent | Records worked down a list; a modal from a modal |
 | `useDialog`, `useConfirmSubmit` | Confirm, alert, prompt, pick one | More than one field |
 | `Drawer` | Writing something long, such as an announcement or an email; mobile nav | Records |
 | `AnchoredCard`, `Popover` | Quick create or a peek at the click | Many sections |
@@ -269,6 +269,7 @@ Ask: does the person need the page behind it while they use it?
   labeled bars to drag (`PlanTimeline`) has 60px rows and 44px nested ones, zoom at its top left, and
   a grid that fills the page. Thin bars with no words take 44px.
 - In a table, numbers go right, row actions last, `SortableTh` sorts, `sticky left-0` pins.
+  `RowLink` on the name makes the whole row open it.
 - `CoverCard` for a thing with a picture: the cover, the title on up to two lines with a 32px ⋯ beside
   it (`menu`), one grey line of facts, then the status. Nothing sits on the picture.
 
@@ -278,7 +279,8 @@ Ask: does the person need the page behind it while they use it?
 - `Notice` for a message in the page or a dialog. Its icon carries the tone; the
   box stays white. Only the impersonation strip is tinted.
 - Stack with `Z` from `ui/z.ts`, or `isolate` and a small `z-*` inside one component.
-- Facts lists: `OS_DETAIL_CARD` with `DetailRow` / `DetailEditRow`.
+- Facts lists: `OS_DETAIL_CARD` with `DetailRow` / `DetailEditRow`. No value is `EMPTY_VALUE`.
+- `SectionNavLayout` with `NavSection` lists a long page's sections beside it.
 
 ### Empty states
 
