@@ -118,6 +118,13 @@ describe("ListView", () => {
     expect(titles()).toEqual(["Zeta task", "Alpha task", "Finished task"]);
   });
 
+  it("gives the task column only the room the others leave, so Status and Deadline stay in view", async () => {
+    await render();
+    const cell = container.querySelector("tbody td:nth-child(2)")!;
+    expect([...cell.classList]).toEqual(expect.arrayContaining(["w-full", "max-w-0"]));
+    expect(cell.querySelector("button")!.classList).toContain("min-w-0");
+  });
+
   it("hides finished tasks when Show done is off", async () => {
     window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ showDone: false }));
     await render();

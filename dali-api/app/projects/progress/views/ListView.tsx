@@ -53,7 +53,7 @@ function ParentName({ id, names, archived, dash }: {
   const name = id ? names.get(id) : undefined;
   if (!id || !name) return <>{dash}</>;
   return (
-    <span className="flex max-w-[14rem] items-center gap-1.5">
+    <span className="flex max-w-[11rem] items-center gap-1.5 2xl:max-w-[14rem]">
       <span className="min-w-0 truncate">{name}</span>
       {archived.has(id) && <ArchivedTag />}
     </span>
@@ -256,16 +256,18 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                       <Checkbox tone="os" aria-label={`Select ${isOutreach ? alumNameOf(t, outreach?.alumni ?? new Map()) : t.title}`} checked={isSelected} onChange={onRowChange(t.id)} />
                     </td>
                   )}
-                  {!isOutreach && <td className="min-w-[14rem]">
+                  {!isOutreach && <td className="w-full min-w-[18rem] max-w-0">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => openTask(t.id)}
-                        className="block max-w-[28rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="block min-w-0 truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {t.title}
                       </button>
-                      <BlockedMark blockers={blockersFor(t.id)} />
+                      <span className="flex min-w-0 empty:hidden">
+                        <BlockedMark blockers={blockersFor(t.id)} />
+                      </span>
                       {attention && reason && reason !== "carried" && (
                         <AttentionChip reason={reason} task={t} nowMs={attention.nowMs} />
                       )}
