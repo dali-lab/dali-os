@@ -7,6 +7,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { getCertificate } from "~/education/lib/certificates.server";
 import { getCertificateWebTemplate } from "~/education/lib/certificate-templates.server";
 import { isOfferingManager } from "~/education/lib/access.server";
+import { manageCoursePath } from "~/education/lib/studio-model";
 import { CertificateTemplateView } from "~/education/components/CertificateTemplateView";
 import { fieldValues, templateFieldSizes } from "~/education/lib/certificate-pdf.server";
 import { buttonClasses } from "~/components/ui/Button";
@@ -45,7 +46,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         to: `${auth.user.type === "member" ? "/education" : "/portal/education"}/${certificate.offeringId}`,
         label: "Back to course",
       }
-    : { to: `/education/${certificate.offeringId}`, label: "Back to course" };
+    : { to: manageCoursePath(certificate.offeringId), label: "Back to course" };
 
   return { certificate, isOwner, back, webTemplate, templateValues, fieldSizes };
 }

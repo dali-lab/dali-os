@@ -212,7 +212,7 @@ describe("loadProjectDetail", () => {
     ]);
   });
 
-  it("gives each board story its owner", async () => {
+  it("gives each board story its owner and dates", async () => {
     const { resolvePhotoUrl } = await import("~/lib/photo");
     vi.mocked(resolvePhotoUrl).mockImplementation(async (url) => (url ? `https://cdn.test/${url}` : null));
     const story = (id: string, priority: string | null, owner: unknown) => ({
@@ -238,7 +238,11 @@ describe("loadProjectDetail", () => {
           archivedAt: null,
           dependencies: [],
           stories: [
-            story("owned", "Must", { id: "u2", firstName: "Grace", lastName: "Hopper", photoUrl: "grace.png" }),
+            {
+              ...story("owned", "Must", { id: "u2", firstName: "Grace", lastName: "Hopper", photoUrl: "grace.png" }),
+              startsAt: new Date("2026-04-01"),
+              endsAt: new Date("2026-04-12"),
+            },
             story("open", null, null),
           ],
         },
@@ -249,8 +253,10 @@ describe("loadProjectDetail", () => {
       expect.objectContaining({
         id: "owned",
         owner: { id: "u2", name: "Grace Hopper", image: "https://cdn.test/grace.png" },
+        startsAt: "2026-04-01T00:00:00.000Z",
+        endsAt: "2026-04-12T00:00:00.000Z",
       }),
-      expect.objectContaining({ id: "open", owner: null }),
+      expect.objectContaining({ id: "open", owner: null, startsAt: null, endsAt: null }),
     ]);
   });
 

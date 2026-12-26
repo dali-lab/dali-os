@@ -25,7 +25,7 @@ export function useDraftAutosave<T>({
   const sending = useRef<T | null>(null);
   const failed = useRef<T | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const waiters = useRef<Array<() => void>>([]);
+  const waiters = useRef<Array<(saved: boolean) => void>>([]);
   const resultRef = useRef(result);
   resultRef.current = result;
   const sendRef = useRef(send);
@@ -37,7 +37,7 @@ export function useDraftAutosave<T>({
     if (sending.current || pending.current) return;
     const done = waiters.current;
     waiters.current = [];
-    done.forEach((resolve) => resolve());
+    done.forEach((resolve) => resolve(!failed.current));
   }, []);
 
   const sendNext = useCallback(() => {
@@ -73,10 +73,11 @@ export function useDraftAutosave<T>({
     [delay, sendNext],
   );
 
-  const flush = useCallback((): Promise<void> => {
+  /** Resolves to false when the last change couldn't be saved. */
+  const flush = useCallback((): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    return new Promise<void>((resolve) => {
+    return new Promise<boolean>((resolve) => {
       waiters.current.push(resolve);
       sendNext();
     });

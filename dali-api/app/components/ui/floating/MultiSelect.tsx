@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useId, useRef, useState, type ReactNode } from "react";
 import {
   autoUpdate,
@@ -170,6 +171,7 @@ export function MultiSelectList<T extends string = string>({
             setActiveIndex(null);
           }}
           onKeyDown={(e) => {
+            if (isComposing(e)) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               moveActive(e.key === "ArrowDown" ? 1 : -1);

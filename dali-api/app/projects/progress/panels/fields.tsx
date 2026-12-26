@@ -10,6 +10,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
+import { isComposing } from "~/components/ui/composing";
 import { CommentBox } from "~/components/CommentBox";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
@@ -159,7 +160,7 @@ export function TitleField({
         reverting.current = false;
       }}
       onKeyDown={(e) => {
-        if (e.key !== "Enter" && e.key !== "Escape") return;
+        if (isComposing(e) || (e.key !== "Enter" && e.key !== "Escape")) return;
         e.preventDefault();
         reverting.current = e.key === "Escape";
         e.currentTarget.blur();
@@ -279,7 +280,7 @@ export function ChecklistField({
             maxLength={CHECKLIST_MAX_TEXT}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !isComposing(e)) {
                 e.preventDefault();
                 add();
               }
@@ -349,7 +350,7 @@ export function CommentThread({
       return;
     }
     setComments((cur) => [...(cur ?? []), result.data as ThreadComment]);
-    setDraft("");
+    setDraft((cur) => (cur === draft ? "" : cur));
   }
 
   return (

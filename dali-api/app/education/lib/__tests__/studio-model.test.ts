@@ -45,6 +45,14 @@ describe("courseStatusWord", () => {
   });
 });
 
+describe("courseStatusWord for an archived course", () => {
+  const o = { status: "Archived", closedOutAt: null, registrationClosesAt: "2026-05-15T00:00:00Z", endsAt: null };
+  it("says Archived, not Draft, until it is closed out", () => {
+    expect(courseStatusWord(o, NOW)).toBe("Archived");
+    expect(courseStatusWord({ ...o, closedOutAt: "2026-05-02T00:00:00Z" }, NOW)).toBe("Closed out");
+  });
+});
+
 describe("resolveCourseTab", () => {
   it("keeps its own tabs and falls back to Overview", () => {
     expect(resolveCourseTab("curriculum")).toBe("curriculum");

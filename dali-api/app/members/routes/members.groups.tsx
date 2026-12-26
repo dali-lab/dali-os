@@ -31,6 +31,7 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { GroupActionsMenu } from "~/members/components/GroupActionsMenu";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
+import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { GroupRoster, type MemberCardData } from "~/members/components/GroupRoster";
 import { Plus, Trash2, ChevronRight, ChevronDown, Archive, ArchiveRestore, ExternalLink } from "lucide-react";
@@ -150,17 +151,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { groups, members, terms, canManage, viewerId: auth.user.sub };
 }
 
-// project:<id> / domain:<id> / term:<id> system groups mirror a People
-// directory filter 1:1, so the card links there instead of duplicating its
-// member list. Lab-wide (core/hiring/alumni) and offering groups have no
-// matching directory filter.
+// project:<id> and domain:<id> system groups mirror a People directory filter
+// 1:1, so the card links there instead of duplicating its member list. No other
+// group has a matching directory filter.
 export function directoryHrefForSystemKey(systemKey: string | null): string | null {
   if (!systemKey) return null;
   const [prefix, id] = systemKey.split(":", 2);
   if (!id) return null;
   if (prefix === "project") return `/members?project=${id}`;
   if (prefix === "domain") return `/members?domain=${id}`;
-  if (prefix === "term") return `/members?term=${id}`;
   return null;
 }
 
@@ -566,6 +565,7 @@ function GroupCard({
   onToggleSelected: () => void;
 }) {
   const fetcher = useFetcher();
+  useFetcherErrorToast(fetcher);
   const confirmSubmit = useConfirmSubmit();
   const [expanded, setExpanded] = useState(false);
   const [addingMember, setAddingMember] = useState(false);

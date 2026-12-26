@@ -26,11 +26,13 @@ vi.mock("~/lib/pageAccess.server", () => ({
   PAGE_ACCESS_SELECT: {},
   getPageAccess: vi.fn(),
 }));
+vi.mock("~/drive/lib/copy-destination.server", () => ({ canAddBeside: vi.fn(), resolveCopyDestination: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { createPage } from "~/drive/lib/page-create.server";
+import { canAddBeside, resolveCopyDestination } from "~/drive/lib/copy-destination.server";
 import { duplicatePage } from "../page-copy.server";
 
 const mockPrisma = prisma as any;
@@ -47,6 +49,8 @@ const SOURCE_PAGE = {
   iconEmoji: null,
   coverImageUrl: null,
   archivedAt: null,
+  linkAccess: "LabMembers" as string,
+  linkPermission: "Edit" as string,
 };
 
 const NEW_PAGE_ID = "new-page-id";
@@ -55,6 +59,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.page.findUnique.mockResolvedValue(SOURCE_PAGE);
   mockGetPageAccess.mockResolvedValue({ canEdit: true, canView: true, canComment: true });
+  vi.mocked(canAddBeside).mockResolvedValue(true);
+  vi.mocked(resolveCopyDestination).mockImplementation(async (_user, target) => ({ ok: true, dest: target.drive!, folderId: target.folderId, depth: -1 }));
   mockPrisma.page.findFirst.mockResolvedValue(null);
   mockCreatePage.mockResolvedValue({ id: NEW_PAGE_ID });
   mockPrisma.collabDocument.findUnique.mockResolvedValue(null);
@@ -143,18 +149,42 @@ describe("duplicatePage", () => {
     expect(mockPrisma.collabDocument.create).not.toHaveBeenCalled();
   });
 
-  it("throws when user lacks canEdit", async () => {
-    mockGetPageAccess.mockResolvedValue({ canEdit: false, canView: true, canComment: false });
+  it("refuses a copy beside the source for someone who can't add there, whatever they can do to the source", async () => {
+    vi.mocked(canAddBeside).mockResolvedValue(false);
+    await expect(duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "user-no-add" })).rejects.toMatchObject({
+      status: 403,
+      message: "Permission denied",
+    });
+    expect(mockCreatePage).not.toHaveBeenCalled();
+  });
 
+  it("refuses a named target the caller can't add to, whatever they can do to the source", async () => {
+    vi.mocked(resolveCopyDestination).mockResolvedValue({ ok: false, status: 403, error: "You can't add to that drive" });
     await expect(
-      duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "user-no-edit" }),
-    ).rejects.toThrow("Permission denied");
+      duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "user-1", workspaceTypeOverride: "Core", workspaceIdOverride: null, parentPageIdOverride: null }),
+    ).rejects.toMatchObject({ status: 403, message: "You can't add to that drive" });
+    expect(mockCreatePage).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["LabMembers", "Edit", "LabMembers", "Edit"],
+    ["Restricted", "View", "Restricted", "View"],
+    ["Inherit", "View", "Inherit", "View"],
+    ["Public", "View", "Inherit", "View"],
+  ])("keeps the source's access on a copy beside it: %s/%s", async (linkAccess, linkPermission, access, permission) => {
+    mockPrisma.page.findUnique.mockResolvedValue({ ...SOURCE_PAGE, linkAccess, linkPermission });
+    await duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "user-1" });
+    expect(mockCreatePage.mock.calls[0][0].data).toMatchObject({ linkAccess: access, linkPermission: permission });
+  });
+
+  it("gives a copy in a named target the access of the place it lands in", async () => {
+    mockPrisma.page.findUnique.mockResolvedValue({ ...SOURCE_PAGE, linkAccess: "Restricted", linkPermission: "View" });
+    await duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "user-1", workspaceTypeOverride: "Lab", workspaceIdOverride: null, parentPageIdOverride: "folder" });
+    expect(mockCreatePage.mock.calls[0][0].data).toMatchObject({ parentPageId: "folder", linkAccess: "Inherit", linkPermission: "View" });
   });
 
   it("hides a source the caller can't view, even when they can edit the target", async () => {
-    mockGetPageAccess
-      .mockResolvedValueOnce({ canEdit: false, canView: false, canComment: false })
-      .mockResolvedValueOnce({ canEdit: true, canView: true, canComment: true });
+    mockGetPageAccess.mockResolvedValue({ canEdit: false, canView: false, canComment: false });
 
     await expect(
       duplicatePage({
@@ -167,7 +197,7 @@ describe("duplicatePage", () => {
     expect(mockCreatePage).not.toHaveBeenCalled();
   });
 
-  it("checks view access on the source page and edit access on the target workspace", async () => {
+  it("checks view access on the source page and the right to add to the target", async () => {
     const source = { ...SOURCE_PAGE, workspaceType: "Member" as const, workspaceId: "owner-1" };
     mockPrisma.page.findUnique.mockResolvedValue(source);
 
@@ -179,11 +209,11 @@ describe("duplicatePage", () => {
       parentPageIdOverride: null,
     });
 
-    expect(mockGetPageAccess).toHaveBeenNthCalledWith(1, "owner-1", source);
-    expect(mockGetPageAccess).toHaveBeenNthCalledWith(
-      2,
+    expect(mockGetPageAccess).toHaveBeenCalledWith("owner-1", source, undefined);
+    expect(resolveCopyDestination).toHaveBeenCalledWith(
       "owner-1",
-      expect.objectContaining({ workspaceType: "Project", workspaceId: "proj-1", parentPageId: null }),
+      { folderId: null, drive: { workspaceType: "Project", workspaceId: "proj-1" } },
+      undefined,
     );
   });
 

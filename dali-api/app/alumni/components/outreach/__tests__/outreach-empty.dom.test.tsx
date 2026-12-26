@@ -125,6 +125,7 @@ describe("empty status columns", () => {
 describe("search and filters match nobody", () => {
   it.each([
     ["?q=zzz", "No alumni match “zzz”"],
+    ["?q=zzz%20", "No alumni match “zzz”"],
     ["?initiative=missing", "No alumni match these filters"],
     ["?q=zzz&initiative=missing", "No alumni match “zzz”"],
   ])("clears %s and shows the board again", async (search, title) => {

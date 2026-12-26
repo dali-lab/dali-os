@@ -22,6 +22,7 @@ import { withdrawApplication } from "~/hiring/lib/application-status.server";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { ApplicationHeader } from "~/components/portal/ApplicationHeader";
 import { DeadlineLine } from "~/hiring/components/ApplicationTracker";
+import { applicationState } from "~/hiring/lib/application-pipeline-filter";
 import { submittedEditAction } from "~/hiring/lib/tracker-stage";
 import { applicantDeadline, isDomainClosed } from "~/hiring/lib/domain-windows";
 import { SectionHeading } from "~/components/SectionHeading";
@@ -69,18 +70,18 @@ export async function loader({ request }: Route.LoaderArgs) {
   const submittedUpdate = [...(application?.statusUpdates ?? [])].reverse().find((u) => u.newStatus === "Submitted");
   if (!application || !submittedUpdate) return redirect("/portal");
 
-  const latestUpdate = application.statusUpdates[application.statusUpdates.length - 1];
-  const isWithdrawn = latestUpdate?.newStatus === "Withdrawn";
-  const withdrawnUpdate = isWithdrawn ? latestUpdate : null;
+  const state = applicationState(application.statusUpdates);
+  const withdrawnUpdate =
+    state === "Withdrawn" ? [...application.statusUpdates].reverse().find((u) => u.newStatus === "Withdrawn") : null;
   const active = await getActiveCycleById(application.applicationCycleId);
-  const canWithdraw = !!active && !isWithdrawn && hasUndecidedDomain(application.domainApplications);
+  const canWithdraw = !!active && state === "Submitted" && hasUndecidedDomain(application.domainApplications);
 
-  const selectedIds = application.domainApplications.map((da) => da.domainId);
+  const selectedIds = application.domainApplications.filter((da) => !da.closureReason).map((da) => da.domainId);
   const openDomains = (active?.domains ?? []).filter((d) => !isDomainClosed(d, active!));
   const deadline = active ? applicantDeadline(active.domains ?? [], active, selectedIds) : null;
   const edit = submittedEditAction({
     cycleStatus: active?.currentStatus ?? null,
-    applicationStatus: isWithdrawn ? "Withdrawn" : "Submitted",
+    applicationStatus: state,
     hasOpenSelectedDomain: openDomains.some((d) => selectedIds.includes(d.domainId)),
     addableDomainNames: [],
   });
@@ -126,6 +127,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           : null,
       submittedAt: submittedUpdate.createdAt.toISOString(),
       withdrawnAt: withdrawnUpdate?.createdAt.toISOString() ?? null,
+      reopened: state === "Draft",
       canWithdraw,
       canReopen: !!active && isOpenStudentsCycle(active),
       generalQuestions,
@@ -214,7 +216,7 @@ export async function action({ request }: Route.ActionArgs) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function PortalApplication() {
-  const { cycleId, cycleName, canEdit, deadline, originalDeadline, submittedAt, withdrawnAt, canWithdraw, canReopen, generalQuestions, generalAnswers, domains, referenceLabels } =
+  const { cycleId, cycleName, canEdit, deadline, originalDeadline, submittedAt, withdrawnAt, reopened, canWithdraw, canReopen, generalQuestions, generalAnswers, domains, referenceLabels } =
     useLoaderData<typeof loader>();
 
   const isWithdrawn = withdrawnAt !== null;
@@ -256,7 +258,7 @@ export default function PortalApplication() {
         tab="answers"
         edit={canEdit ? { label: "Edit application", href: `/portal/apply/${cycleId}` } : null}
       >
-        <span>Submitted {formatDeadline(submittedAt)}.</span>
+        {!reopened && <span>Submitted {formatDeadline(submittedAt)}.</span>}
         {canEdit && deadline && (
           <DeadlineLine lead="You can change it until" closeDate={deadline} originalCloseDate={originalDeadline} />
         )}
@@ -277,6 +279,22 @@ export default function PortalApplication() {
             {canReopen
               ? "If you change your mind, reopen it and submit it again before applications close."
               : "If you change your mind, contact the DALI team."}
+          </Notice>
+        )}
+
+        {reopened && (
+          <Notice
+            action={
+              canReopen && (
+                <Link to={`/portal/apply/${cycleId}`} className={buttonClasses("secondary", "sm")}>
+                  Continue application
+                </Link>
+              )
+            }
+          >
+            {canReopen
+              ? "This application isn't in review until you submit it again."
+              : "You reopened this application and didn't submit it again, so it wasn't reviewed."}
           </Notice>
         )}
 

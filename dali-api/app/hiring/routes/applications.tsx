@@ -24,6 +24,7 @@ import {
   type ApplicationFilters,
   type ApplicationSort,
 } from "~/hiring/lib/application-filters";
+import { domainApplicationState } from "~/hiring/lib/application-pipeline-filter";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import { CalendarDays, Layers, ListChecks, MailOpen } from "lucide-react";
@@ -198,6 +199,7 @@ export async function loader({ request }: Route.LoaderArgs) {
             id: true,
             domainId: true,
             submittedAt: true,
+            closureReason: true,
             domain: { select: { displayName: true } },
             application: {
               select: {
@@ -206,8 +208,7 @@ export async function loader({ request }: Route.LoaderArgs) {
                   select: { id: true, firstName: true, lastName: true, daliEmail: true, dartmouthEmail: true },
                 },
                 // Status is event-sourced via ApplicationStatusUpdate; the
-                // newest row is the current status. We also grab the most
-                // recent "Submitted" event's timestamp for the Submitted column.
+                // newest row is the current status.
                 statusUpdates: {
                   orderBy: { createdAt: "desc" },
                   select: { newStatus: true, createdAt: true },
@@ -224,7 +225,6 @@ export async function loader({ request }: Route.LoaderArgs) {
               },
             }),
             ...(showPipeline && {
-              closureReason: true,
               decisions: { orderBy: { createdAt: "desc" as const } },
             }),
             // Pipeline stage inference reads the interviews; the under-review
@@ -307,11 +307,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     .map((da) => {
       const blindLabel = blindLabels.get(da.id);
       const u = blindLabel ? blindUser(da.application.user, blindLabel) : da.application.user;
-      const updates = da.application.statusUpdates;
-      const status = updates[0]?.newStatus ?? "Draft";
-      const submittedAt = da.submittedAt && status !== "Draft"
-        ? (updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null)
-        : null;
+      const status = domainApplicationState({
+        submittedAt: da.submittedAt,
+        closureReason: da.closureReason,
+        statusUpdates: da.application.statusUpdates,
+      });
+      const submittedAt = status === "Draft" ? null : da.submittedAt;
       return {
         id: da.id,
         applicationId: da.application.id,

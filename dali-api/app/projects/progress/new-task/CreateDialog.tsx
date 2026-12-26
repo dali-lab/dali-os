@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
 import { TextInput } from "~/components/ui/TextInput";
+import { isComposing } from "~/components/ui/composing";
 import { Toggle } from "~/components/ui/Toggle";
 import { quoted } from "~/lib/confirm-copy";
 import { submitShortcutLabel } from "~/lib/shortcuts";
@@ -123,7 +124,7 @@ export function CreateDialog({
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+              if (e.key === "Enter" && !isComposing(e) && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
                 e.preventDefault();
                 void submit();
               }

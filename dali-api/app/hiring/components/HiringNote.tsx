@@ -37,7 +37,6 @@ function HiringNote({
 }) {
   const { panel, panelPad } = useOsChrome();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const [draft, setDraft] = useState(note ?? "");
   const saving = fetcher.state !== "idle";
 
   useEffect(() => {
@@ -51,21 +50,17 @@ function HiringNote({
         <TextArea
           name="note"
           aria-label="Note"
-          value={draft}
+          defaultValue={note ?? ""}
           maxLength={HIRING_NOTE_MAX}
           rows={3}
           autoFocus
-          onChange={(e) => setDraft(e.target.value)}
           placeholder="Add context for anyone reading this application"
         />
         {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            onClick={() => {
-              setDraft(note ?? "");
-              onEditing(false);
-            }}
+            onClick={() => onEditing(false)}
             className={buttonClasses("ghost")}
           >
             Cancel
@@ -87,10 +82,7 @@ function HiringNote({
         <IconButton
           label="Edit note"
           icon={Pencil}
-          onClick={() => {
-            setDraft(note);
-            onEditing(true);
-          }}
+          onClick={() => onEditing(true)}
         />
       )}
     </section>

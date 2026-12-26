@@ -26,6 +26,11 @@ describe("course page shouldRevalidate", () => {
     expect(shouldRevalidate(args("", "?as=student"))).toBe(true);
     expect(shouldRevalidate(args("?as=student", ""))).toBe(true);
   });
+  it("revalidates when the address starts or stops asking for the instructor view", () => {
+    expect(shouldRevalidate(args("?tab=curriculum", ""))).toBe(true);
+    expect(shouldRevalidate(args("?tab=sessions", "?tab=sessions&view=attendance"))).toBe(true);
+    expect(shouldRevalidate(args("?as=manage&tab=sessions", "?as=manage&tab=curriculum"))).toBe(false);
+  });
   it("revalidates after a mutation", () => {
     expect(shouldRevalidate(args("?tab=roster", "?tab=details", "POST"))).toBe(true);
   });

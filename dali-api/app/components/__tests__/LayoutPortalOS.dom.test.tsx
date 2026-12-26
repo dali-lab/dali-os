@@ -28,6 +28,7 @@ vi.mock("~/components/CommandPalette", () => ({
 
 import { LayoutPortalOS } from "../LayoutPortalOS";
 
+vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;
@@ -135,6 +136,20 @@ describe("LayoutPortalOS", () => {
     }, "/partner");
     expect(row("🥾Trail Map")).toBeDefined();
     expect(button("Account:", rail())!.textContent).toContain("Hood Museum");
+  });
+
+  it("lets a page's sticky parts stick to the window, under a header whose height it publishes", () => {
+    mount({ children: createElement("p", { id: "page" }, "page") });
+    const wrapper = container.querySelector("#page")!.parentElement!.className.split(" ");
+    expect(wrapper).toContain("overflow-x-clip");
+    expect(wrapper).not.toContain("overflow-x-hidden");
+    expect(document.documentElement.style.getPropertyValue("--os-shell-header-h")).toBe("0px");
+  });
+
+  it("offers Show sidebar only where the sidebar can show", async () => {
+    mount();
+    await click(rail().querySelector("button[aria-label='Hide sidebar']"));
+    expect(button("Show sidebar")!.closest(".hidden")!.className).toBe("hidden md:block");
   });
 
   it("opens the same rail in the phone drawer", async () => {

@@ -6,7 +6,7 @@ import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { CoursePage } from "~/education/components/course/CoursePage";
 import { loadCoursePage, runCourseAction } from "~/education/lib/course-page.server";
 import { MEMBER_SURFACE, surfaceTitle } from "~/education/lib/offering-surface";
-import { COURSE_TAB_LABELS, manageCoursePath, resolveCourseTab } from "~/education/lib/studio-model";
+import { asksForManage, COURSE_TAB_LABELS, manageCoursePath, resolveCourseTab } from "~/education/lib/studio-model";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: surfaceTitle(MEMBER_SURFACE, data?.course.title ?? "Course") },
@@ -29,6 +29,7 @@ export const handle = {
 const LOADER_SEARCH_PARAMS = ["session", "as"] as const;
 
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  if (asksForManage(args.currentUrl.searchParams) !== asksForManage(args.nextUrl.searchParams)) return args.defaultShouldRevalidate;
   return skipClientOnlySearchChange(args, LOADER_SEARCH_PARAMS);
 }
 
@@ -37,5 +38,6 @@ export const loader = (args: Route.LoaderArgs) => loadCoursePage(args, MEMBER_SU
 export const action = (args: Route.ActionArgs) => runCourseAction(args, MEMBER_SURFACE);
 
 export default function MemberCourse() {
-  return <CoursePage surface={MEMBER_SURFACE} data={useLoaderData<typeof loader>()} />;
+  const data = useLoaderData<typeof loader>();
+  return <CoursePage key={data.course.id} surface={MEMBER_SURFACE} data={data} />;
 }

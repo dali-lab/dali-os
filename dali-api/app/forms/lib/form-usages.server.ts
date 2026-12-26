@@ -89,6 +89,7 @@ const EDUCATION_SLOT_LABELS: Record<string, string> = {
 };
 
 export async function formUsages(formId: string): Promise<FormUsage[]> {
+  const { manageCoursePath } = await import("~/education/lib/studio-model");
   const [
     mentorshipLinks,
     onboardingBinding,
@@ -249,7 +250,7 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
       kind: "education",
       key: `education-application:${o.id}`,
       label: `${o.title}, application form`,
-      href: `/education/${o.id}`,
+      href: manageCoursePath(o.id),
       controlsOpen: true,
       oneResponse: true,
       ended: offeringEnded(o, now),
@@ -260,7 +261,7 @@ export async function formUsages(formId: string): Promise<FormUsage[]> {
       kind: "education",
       key: `education-feedback:${b.offering.id}:${b.slot}`,
       label: `${b.offering.title}, ${EDUCATION_SLOT_LABELS[b.slot] ?? b.slot}`,
-      href: `/education/${b.offering.id}`,
+      href: manageCoursePath(b.offering.id),
       controlsOpen: false,
       oneResponse: true,
       ended: offeringEnded(b.offering, now),

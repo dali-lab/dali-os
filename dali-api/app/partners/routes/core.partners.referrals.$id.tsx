@@ -7,7 +7,7 @@ import { Pill } from "~/components/ui/Pill";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
-import { Form, redirect, useFetcher, useLoaderData } from "react-router";
+import { Form, redirect, useActionData, useFetcher, useLoaderData } from "react-router";
 import {
   Handshake,
   Mail,
@@ -138,8 +138,14 @@ const TIER_ICON = {
 } as const;
 
 export default function ReferralDetail() {
+  const { referral } = useLoaderData<typeof loader>();
+  return <ReferralRecord key={referral.id} />;
+}
+
+function ReferralRecord() {
   const { referral, applications } = useLoaderData<typeof loader>();
-  const fetcher = useFetcher();
+  const link = useFetcher<{ ok?: boolean; error?: string }>();
+  const notesError = useActionData<{ error?: string }>()?.error;
   const Icon = TIER_ICON[referral.tier];
   const [notes, setNotes] = useState(referral.coreNotes ?? "");
 
@@ -167,6 +173,13 @@ export default function ReferralDetail() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mark.state, mark.data]);
+
+  const linkError = link.state === "idle" ? link.data?.error : undefined;
+  useEffect(() => {
+    if (linkError) toast.error(linkError);
+    // Same words twice are two refusals.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkError, link.data]);
 
   return (
     <div className="flex max-w-reading flex-col gap-6">
@@ -236,7 +249,7 @@ export default function ReferralDetail() {
             })),
           ]}
           onChange={(id) =>
-            fetcher.submit(
+            void link.submit(
               { intent: "link-application", partnerApplicationId: id },
               { method: "post" },
             )
@@ -294,6 +307,7 @@ export default function ReferralDetail() {
               placeholder="Internal notes: what Core has done, what to do next."
             />
           </label>
+          {notesError && <p className="text-xs text-destructive">{notesError}</p>}
           <div className="flex items-center justify-end">
             <button
               type="submit"

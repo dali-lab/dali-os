@@ -54,7 +54,8 @@ describe("the shared word list", () => {
 
   it("the old words for in review, needs changes and live stay gone", () => {
     const old = /["'>](Under review|Pending review|Waiting for review|Waiting on (review|approval)|Ready for review|Needs review|Changes requested|Rescinded|Didn't send|Sign-ups open)["'<]/;
-    expect(offenders(old)).toEqual([]);
+    const readsOldLinks = ["projects/lib/showcase-filter.ts"];
+    expect(offenders(old)).toEqual(readsOldLinks);
     expect(offenders(/<Pill[^>]*>\s*(Published|Completed)\s*<|(dot|tone): "done", label: "(Published|Completed)"/)).toEqual([]);
   });
 });

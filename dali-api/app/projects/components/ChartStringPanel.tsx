@@ -11,7 +11,7 @@
 
 import { termChoices } from "~/lib/terms.shared";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Info, Plus, History, AlertTriangle } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -144,6 +144,8 @@ export function ChartStringPanel({
     chartStringWarnings?: string[];
   }>();
   const [adding, setAdding] = useState(false);
+  const [handled, setHandled] = useState(fetcher.data);
+  const chartStringId = useId();
   const [showHistory, setShowHistory] = useState(false);
   // Controlled so choosing a GL project type can fill the string in.
   const [fundingType, setFundingType] = useState("");
@@ -173,8 +175,9 @@ export function ChartStringPanel({
   const superseded = chartStrings.filter((r) => !r.isCurrent);
 
   // Close the add form once a save lands, but keep any warnings visible.
-  if (adding && fetcher.state === "idle" && fetcher.data?.ok) {
-    setAdding(false);
+  if (!busy && fetcher.data !== handled) {
+    setHandled(fetcher.data);
+    if (fetcher.data?.ok) setAdding(false);
   }
 
   return (
@@ -347,12 +350,13 @@ export function ChartStringPanel({
             </div>
           )}
 
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              Chart string
+              <label htmlFor={chartStringId}>Chart string</label>
               <InfoTip content="GL is entity.org.funding.activity.subactivity. PTAEO is project.task.award.expenditure-type.org, and XXXXX in the expenditure type is expected because each charge sets its own." />
             </span>
             <TextInput
+              id={chartStringId}
               name="chartString"
               value={chartString}
               onChange={(e) => setChartString(e.target.value)}
@@ -360,7 +364,7 @@ export function ChartStringPanel({
               placeholder="523241.5000.B04662.XXXXX.330"
               required
             />
-          </label>
+          </div>
 
           {check && <LedgerCard check={check} onUse={setChartString} />}
 

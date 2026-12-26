@@ -1,6 +1,6 @@
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { DECISION_TONES, DECISION_STATUS_LABELS } from "~/hiring/lib/labels";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Select, Tooltip } from "~/components/ui/floating";
@@ -16,6 +16,7 @@ import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Gavel, Layers } from "lucide-react";
 import { DecisionEmailPreviewModal, decisionPreviewRecipient } from "~/hiring/components/lead-cycle/LeadCycleModals";
+import { sendJson } from "~/hiring/lib/lead-cycle-fetch";
 import { joinNames, acceptPreemptionWarning } from "~/hiring/components/lead-cycle/DomainOverridePanel";
 import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
 import type { TemplateSlot } from "~/hiring/lib/email-variables";
@@ -29,27 +30,38 @@ import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";
 import { IconButton } from "~/components/ui/IconButton";
 
 async function postRelease(id: string): Promise<string | null> {
-  try {
-    const res = await fetch(`/api/hiring/decisions/${id}/release`, { method: "POST", credentials: "include" });
-    if (res.ok) return null;
-    const body = await res.json().catch(() => ({}));
-    return body.error ?? `Couldn't release (HTTP ${res.status}).`;
-  } catch {
-    return "Couldn't reach the server.";
-  }
+  const sent = await sendJson(`/api/hiring/decisions/${id}/release`, "Couldn't release. Try again.");
+  return sent.ok || sent.body?.alreadyReleased ? null : sent.error;
 }
 
-export function usePendingDecisions(initial: PendingDecision[]) {
+export function usePendingDecisions(initial: PendingDecision[], onChanged?: () => void) {
   const toast = useToast();
   const dialog = useDialog();
   const [pendingDecisions, setPendingDecisions] = useState<PendingDecision[]>(initial);
-  const [releasing, setReleasing] = useState<string | null>(null);
+  const [releasing, setReleasing] = useState<string[]>([]);
   const [releasingAll, setReleasingAll] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [previewDecisionId, setPreviewDecisionId] = useState<string | null>(null);
+  const loaded = JSON.stringify(initial);
+  const [seen, setSeen] = useState(loaded);
+  if (loaded !== seen) {
+    setSeen(loaded);
+    if (releasing.length === 0 && !releasingAll && !finalizing) setPendingDecisions(initial);
+  }
+  const waiting = useRef(pendingDecisions);
+  waiting.current = pendingDecisions;
+  const sending = useRef(new Set<string>());
+  const canRelease = (id: string) => !sending.current.has(id) && waiting.current.some((d) => d.id === id);
+
+  async function release(id: string) {
+    sending.current.add(id);
+    const error = await postRelease(id);
+    sending.current.delete(id);
+    return error;
+  }
 
   async function confirmReleaseOne(d: PendingDecision) {
-    if (releasing === d.id) return;
+    if (!canRelease(d.id)) return;
     const warning = acceptPreemptionWarning(d);
     if (
       !(await dialog.confirm(
@@ -64,26 +76,31 @@ export function usePendingDecisions(initial: PendingDecision[]) {
       ))
     )
       return;
-    setReleasing(d.id);
-    const error = await postRelease(d.id);
+    if (!canRelease(d.id)) return;
+    setReleasing((prev) => [...prev, d.id]);
+    const error = await release(d.id);
     if (error) toast.error(error);
     else setPendingDecisions((prev) => prev.filter((p) => p.id !== d.id));
-    setReleasing(null);
+    setReleasing((prev) => prev.filter((id) => id !== d.id));
+    onChanged?.();
   }
 
-  async function releaseMany(ids: string[]) {
+  async function releaseMany(requested: string[]) {
+    const ids = requested.filter(canRelease);
     const released = new Set<string>();
     const errors: string[] = [];
     for (const id of ids) {
-      const error = await postRelease(id);
+      if (!canRelease(id)) continue;
+      const error = await release(id);
       if (error) errors.push(error);
       else released.add(id);
     }
     setPendingDecisions((prev) => prev.filter((p) => !released.has(p.id)));
     if (errors.length > 0) {
       const reasons = Array.from(new Set(errors)).join(" ");
-      toast.error(`Released ${released.size} of ${ids.length}. ${errors.length} couldn't be released: ${reasons}`);
+      toast.error(`Released ${released.size} of ${released.size + errors.length}. ${errors.length} couldn't be released: ${reasons}`);
     }
+    onChanged?.();
   }
 
   async function setStartTerm(d: PendingDecision, termId: string) {
@@ -115,20 +132,20 @@ export function usePendingDecisions(initial: PendingDecision[]) {
   async function finalizeDecisions(ids: string[]) {
     if (finalizing || ids.length === 0) return;
     setFinalizing(true);
-    try {
-      for (const id of ids) {
-        const res = await fetch(`/api/hiring/decisions/${id}/finalize`, { method: "POST", credentials: "include" });
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          toast.error(body.error ?? `Couldn't finalize (HTTP ${res.status}).`);
-          return;
-        }
-        const newFinal = await res.json();
-        setPendingDecisions((prev) => prev.map((p) => (p.id === id ? { ...p, id: newFinal.id, stage: "Final" } : p)));
+    const errors: string[] = [];
+    for (const id of ids) {
+      const sent = await sendJson<{ id: string }>(`/api/hiring/decisions/${id}/finalize`, "Couldn't finalize. Try again.");
+      if (sent.ok) {
+        setPendingDecisions((prev) => prev.map((p) => (p.id === id ? { ...p, id: sent.body.id, stage: "Final" } : p)));
+      } else if (sent.body?.alreadyFinalized) {
+        setPendingDecisions((prev) => prev.filter((p) => p.id !== id));
+      } else {
+        errors.push(sent.error);
       }
-    } finally {
-      setFinalizing(false);
     }
+    if (errors.length > 0) toast.error(Array.from(new Set(errors)).join(" "));
+    setFinalizing(false);
+    onChanged?.();
   }
 
   return {
@@ -231,7 +248,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
   });
   const drafts = filteredDecisions.filter((d) => d.stage === "Draft");
   const finals = filteredDecisions.filter((d) => d.stage === "Final");
-  const releasable = finals.filter((d) => isBound(d) && !missingStartTerm(d));
+  const releasable = finals.filter((d) => isBound(d) && !missingStartTerm(d) && !releasing.includes(d.id));
   const skippedNoEmail = finals.filter((d) => !isBound(d)).length;
   const skippedNoTerm = finals.filter(missingStartTerm).length;
   const skippedNote = [
@@ -284,7 +301,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
         <Button
           variant="secondary"
           onClick={() => confirmReleaseOne(d)}
-          pending={releasing === d.id}
+          pending={releasing.includes(d.id)}
           disabled={releasingAll}
           disabledReason={!hasBinding ? "Write this decision's email on Setup first." : noTerm && "Set a start term first."}
         >
@@ -323,7 +340,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
                 <span>
                   <Button
                     onClick={releaseAll}
-                    pending={releasingAll} disabled={releasable.length === 0}
+                    pending={releasingAll} disabled={releasable.length === 0 || releasing.length > 0}
                   >
                     {`Release ${filtersActive ? "shown" : "all"} (${releasable.length})`}
                   </Button>

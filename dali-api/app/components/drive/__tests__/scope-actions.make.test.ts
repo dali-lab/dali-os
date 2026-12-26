@@ -256,3 +256,30 @@ describe("a move that did nothing", () => {
     expect(onMoved).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }), expect.objectContaining({ renamedTo: "Report 2" }));
   });
 });
+
+describe("when the connection drops", () => {
+  beforeEach(() => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+  });
+
+  it("says a new document or folder couldn't be made", async () => {
+    const { actions, toast, onCreated, onOpen } = actionsFor({ id: "lab" });
+    await actions.createDoc();
+    await actions.createFolder();
+    expect(toast.error).toHaveBeenCalledTimes(2);
+    for (const [message] of toast.error.mock.calls) expect(message).toMatch(/^Couldn't create/);
+    expect(onCreated).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("says a rename failed, for a page and for an agreement", async () => {
+    const { actions, toast } = actionsFor({ id: "lab" });
+    await actions.rename(item("doc", "d1"), "New name");
+    await actions.rename(item("agreement", "a1"), "New name");
+    expect(toast.error.mock.calls).toEqual([["Couldn't rename"], ["Couldn't rename"]]);
+  });
+
+  it("reports a move that did not go through", async () => {
+    await expect(actionsFor({ id: "lab" }).actions.performMove(item("doc", "d1", "f1"), null)).resolves.toBe(false);
+  });
+});

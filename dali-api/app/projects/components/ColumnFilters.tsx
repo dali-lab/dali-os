@@ -32,6 +32,8 @@ export type FilterColumn = {
   order?: readonly string[];
   // Display text for an option; the value itself is what rows are matched on.
   optionLabel?: (value: string) => string;
+  // Values an old link may still carry, by what they are called now.
+  renamed?: Readonly<Record<string, string>>;
   // Leave off the per-option row counts when the values scope the data (a term) rather than tag rows.
   hideCounts?: boolean;
   // A picker of its own (a date range) in place of the value list. It reads and writes the column's values.
@@ -43,16 +45,19 @@ export type FilterColumn = {
 // params, so the view survives reload and the back button; `initial` applies
 // while the URL says nothing about filters.
 export function useColumnFilters(
-  columns: { key: string }[],
+  columns: Pick<FilterColumn, "key" | "renamed">[],
   initial: ColumnFilter[] = [],
   { inUrl = false }: { inUrl?: boolean } = {},
 ) {
   const [localFilters, setLocalFilters] = useState<ColumnFilter[]>(initial);
   const [searchParams, setSearchParams] = useQueuedSearchParams();
-  const urlFilters = useMemo(
-    () => (hasFilterParams(searchParams) ? readFilterParams(searchParams) : null),
-    [searchParams],
-  );
+  const urlFilters = useMemo(() => {
+    if (!hasFilterParams(searchParams)) return null;
+    return readFilterParams(searchParams).map((f) => {
+      const renamed = columns.find((c) => c.key === f.columnKey)?.renamed;
+      return renamed ? { ...f, values: [...new Set(f.values.map((v) => renamed[v] ?? v))] } : f;
+    });
+  }, [searchParams, columns]);
   const filters = inUrl ? (urlFilters ?? initial) : localFilters;
   const hasDefaults = initial.length > 0;
   const setFilters = useCallback(

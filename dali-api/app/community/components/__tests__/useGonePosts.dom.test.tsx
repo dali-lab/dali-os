@@ -3,17 +3,17 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
-const state = vi.hoisted(() => ({ fetchers: [] as { formData?: FormData }[] }));
+const state = vi.hoisted(() => ({ fetchers: [] as { state?: string; data?: { ok: boolean }; formData?: FormData }[] }));
 vi.mock("react-router", () => ({ useFetchers: () => state.fetchers }));
 
 import { useGonePosts } from "../useGonePosts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const form = (fields: Record<string, string>) => {
+const form = (fields: Record<string, string>, state = "loading", ok = true) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(fields)) f.set(k, v);
-  return { formData: f };
+  return { formData: f, state, data: { ok } };
 };
 
 let gone: ReadonlySet<string> = new Set();
@@ -43,6 +43,17 @@ describe("useGonePosts", () => {
     state.fetchers = [];
     render();
     expect([...gone].sort()).toEqual(["p1", "p2"]);
+  });
+
+  it("keeps a post whose delete or report was refused, or hasn't been answered yet", () => {
+    state.fetchers = [
+      form({ intent: "report", postId: "p1" }, "loading", false),
+      form({ intent: "delete", postId: "p2" }, "loading", false),
+      form({ intent: "report", postId: "p3" }, "submitting"),
+    ];
+    render();
+    render();
+    expect(gone.size).toBe(0);
   });
 
   it("keeps a post Core reported, since Core still sees it", () => {

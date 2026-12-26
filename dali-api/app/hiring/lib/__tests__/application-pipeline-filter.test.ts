@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   applicationState,
+  domainApplicationState,
+  inReviewDomainApplicationFilter,
   isInReviewPipeline,
   isReopenedDraft,
   isWithdrawn,
@@ -13,6 +15,26 @@ const log = (...statuses: string[]) =>
 describe("submittedDomainApplicationFilter", () => {
   it("requires the DomainApplication's own submittedAt to be set", () => {
     expect(submittedDomainApplicationFilter).toEqual({ submittedAt: { not: null } });
+  });
+});
+
+describe("inReviewDomainApplicationFilter", () => {
+  it("also leaves out a domain that was withdrawn or closed by an acceptance", () => {
+    expect(inReviewDomainApplicationFilter).toEqual({ submittedAt: { not: null }, closureReason: null });
+  });
+});
+
+describe("domainApplicationState", () => {
+  const sent = new Date("2026-01-02");
+  it.each([
+    ["Submitted", sent, null, ["Submitted"]],
+    ["Draft", null, null, ["Submitted"]],
+    ["Withdrawn", sent, "WithdrawnByApplicant", ["Submitted"]],
+    ["Submitted", sent, "AcceptedElsewhere", ["Submitted"]],
+    ["Withdrawn", sent, null, ["Submitted", "Withdrawn"]],
+    ["Draft", sent, null, ["Submitted", "Withdrawn", "Draft"]],
+  ])("is %s with submittedAt %s, closed as %s, after %j", (state, submittedAt, closureReason, statuses) => {
+    expect(domainApplicationState({ submittedAt, closureReason, statusUpdates: log(...statuses) })).toBe(state);
   });
 });
 

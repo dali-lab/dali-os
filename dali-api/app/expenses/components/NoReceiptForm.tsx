@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ModalCancel } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { FormField } from "~/components/ui/FormField";
@@ -167,7 +168,7 @@ export function NoReceiptForm({
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+        <ModalCancel onCancel={onCancel} />
         <Button
           disabled={busy || !noReceipt}
           onClick={() => {

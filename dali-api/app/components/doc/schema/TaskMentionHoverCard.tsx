@@ -167,7 +167,7 @@ export function taskMentionHoverContent(task: CardTask | null | "loading", fallb
         <span className="text-muted-foreground">Assigned to {task.assignee.name}</span>
       )}
       {task.dueAt && (
-        <span className="text-muted-foreground">Due {formatDateShort(task.dueAt)}</span>
+        <span className="text-muted-foreground">Due {formatDateShort(task.dueAt, "UTC")}</span>
       )}
     </span>
   );

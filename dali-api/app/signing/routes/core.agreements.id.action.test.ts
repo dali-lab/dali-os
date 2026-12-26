@@ -121,3 +121,11 @@ describe("agreement rescind", () => {
     expect(h.rescindBinding).not.toHaveBeenCalled();
   });
 });
+
+describe("agreement archive", () => {
+  it("goes back to the agreements in Core's Drive", async () => {
+    h.prisma.signingDocument = { update, findUnique: vi.fn().mockResolvedValue({ id: "doc-1", name: "Lab agreement", archivedAt: null }) };
+    const res = (await run({ intent: "archive" })) as Response;
+    expect(res.headers.get("Location")).toBe("/drive?scope=core&type=agreement");
+  });
+});

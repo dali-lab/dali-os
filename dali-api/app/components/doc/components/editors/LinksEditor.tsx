@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { Check, GripVertical, ImagePlus, Link2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "~/components/ui/toast";
@@ -41,6 +42,7 @@ function ResourceForm({
   onCancel: () => void;
   commitRef: FormCommitRef<ResourceFields>;
 }) {
+  const toast = useToast();
   const [f, setF] = useState(initial);
   const detailOpen = !!initial.meta;
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +93,10 @@ function ResourceForm({
     onSubmit(r.fields);
   };
   commitRef.current = () => {
+    if (uploading) {
+      setError("Wait for the image to finish uploading.");
+      return { kind: "blocked" };
+    }
     if (JSON.stringify(f) === JSON.stringify(initial)) return { kind: "skip" };
     const r = check();
     if ("error" in r) {
@@ -107,6 +113,7 @@ function ResourceForm({
       role="group"
       aria-label={submitLabel === "Add resource" ? "New resource" : "Edit resource"}
       onKeyDown={(e) => {
+        if (isComposing(e)) return;
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
@@ -179,6 +186,8 @@ function ResourceForm({
                 try {
                   imageTouched.current = true;
                   set({ image: await uploadEditorImage(file) });
+                } catch {
+                  toast.error("Upload failed.");
                 } finally {
                   setUploading(false);
                 }

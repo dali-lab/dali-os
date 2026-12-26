@@ -467,7 +467,11 @@ export function CanvasBoard({
         </p>
       )}
 
-      <div data-board-controls className={cn(PANEL, "absolute bottom-4 right-4 z-20 flex items-center gap-0.5 p-1")}>
+      <div data-board-controls className={cn(
+          PANEL,
+          "absolute bottom-4 right-4 z-20 flex items-center gap-0.5 p-1",
+          !readOnly && (tool === "sticky" || tool === "image" ? "max-sm:bottom-36" : "max-sm:bottom-20"),
+        )}>
         <IconButton label="Zoom out" icon={Minus} onClick={() => zoomBy(1 / 1.2)} tooltipSide="top" />
         <span className="w-12 text-center text-xs tabular-nums text-muted-foreground">{Math.round(view.k * 100)}%</span>
         <IconButton label="Zoom in" icon={Plus} onClick={() => zoomBy(1.2)} tooltipSide="top" />

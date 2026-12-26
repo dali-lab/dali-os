@@ -1,4 +1,5 @@
 import { formatDateShort } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useEffect, useMemo, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useRevalidator } from "react-router";
@@ -11,7 +12,7 @@ import { boardPolicy } from "~/projects/lib/board-policy";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "~/projects/progress/context";
 import { useSidePanel } from "~/projects/progress/hooks";
-import { useDraft, useSave } from "~/projects/progress/panels/autosave";
+import { useSavedDraft, useSave } from "~/projects/progress/panels/autosave";
 import { CommentThread, PanelRow, PanelSection } from "~/projects/progress/panels/fields";
 import type { SidePanelBodyProps } from "~/projects/progress/panels/props";
 import { useMoveTaskStatus } from "~/projects/progress/task-client";
@@ -41,6 +42,7 @@ export function AlumPanel({ id }: SidePanelBodyProps) {
 type History = Pick<AlumHistory, "statusChanges" | "others">;
 
 function AlumPanelBody({ id }: { id: string }) {
+  const timeZone = useUserTimeZone();
   const { tasks, data, canEdit } = useProgress();
   const { initiatives, alumni } = useOutreach();
   const task = tasks.find((t) => t.id === id)!;
@@ -51,8 +53,8 @@ function AlumPanelBody({ id }: { id: string }) {
   const { openTask } = useSidePanel();
   const [composing, setComposing] = useState(false);
   const [history, setHistory] = useState<History | null>(null);
-  const [status, setStatus] = useDraft<TaskStatus>(task.status);
-  const [owner, setOwner] = useDraft(task.assignees[0]?.id ?? NO_OWNER);
+  const [status, saveStatus] = useSavedDraft<TaskStatus>(task.status);
+  const [owner, saveOwner] = useSavedDraft(task.assignees[0]?.id ?? NO_OWNER);
 
   const alum = task.outreach?.alumId ? (alumni.get(task.outreach.alumId) ?? null) : null;
   const initiative = initiatives.find((i) => i.id === task.epicId) ?? null;
@@ -74,7 +76,7 @@ function AlumPanelBody({ id }: { id: string }) {
     };
   }, [id, activityKey]);
 
-  const dateLabel = (iso: string) => formatDateShort(iso);
+  const dateLabel = (iso: string) => formatDateShort(iso, timeZone);
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="alum">
@@ -103,12 +105,18 @@ function AlumPanelBody({ id }: { id: string }) {
             options={STATUS_OPTIONS}
             triggerIcon={<StatusDot status={status} />}
             disabled={!canEdit}
-            onChange={(next) => {
-              setStatus(next);
-              moveStatus(task, { status: next }, { onUndone: revalidate })
-                .then(revalidate)
-                .catch((e) => toast.error(e instanceof Error ? e.message : "Could not change the status."));
-            }}
+            onChange={(next) =>
+              saveStatus(next, async () => {
+                try {
+                  await moveStatus(task, { status: next }, { onUndone: revalidate });
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Could not change the status.");
+                  return false;
+                }
+                await revalidate();
+                return true;
+              })
+            }
           />
         </PanelRow>
         <PanelRow label="Owner">
@@ -117,10 +125,7 @@ function AlumPanelBody({ id }: { id: string }) {
             value={owner}
             options={ownerOptions}
             disabled={!canEdit}
-            onChange={(next) => {
-              setOwner(next);
-              void save(`/api/tasks/${id}`, "PATCH", { assigneeIds: next ? [next] : [] });
-            }}
+            onChange={(next) => saveOwner(next, () => save(`/api/tasks/${id}`, "PATCH", { assigneeIds: next ? [next] : [] }))}
           />
         </PanelRow>
         <PanelRow label="DALI OS">

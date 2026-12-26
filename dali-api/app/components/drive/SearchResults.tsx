@@ -35,6 +35,7 @@ export function SearchResults({
   onOpenLocation,
   getScopeActions,
   onToggleFavorite,
+  onClear,
 }: {
   hits: SearchHit[];
   selected: Set<string>;
@@ -43,10 +44,11 @@ export function SearchResults({
   onOpenLocation: (scopeId: string, folderId: string | null) => void;
   getScopeActions: (scopeId: string) => RowActions;
   onToggleFavorite?: (item: DriveItem) => void;
+  onClear?: () => void;
 }) {
   const t = useDriveText();
   const spaces = useSpacesLayout();
-  if (hits.length === 0) return <NoResults title="No files match" />;
+  if (hits.length === 0) return <NoResults title="No files match" onClear={onClear} />;
   return (
     <div className={cn("@container", spaces ? ROWS_CLASS : "p-1")} data-testid="drive-search-results">
       <div

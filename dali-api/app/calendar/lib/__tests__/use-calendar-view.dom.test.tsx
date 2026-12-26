@@ -36,6 +36,12 @@ describe("useCalendarView", () => {
     expect(state.onTodayNow).toBe(true);
   });
 
+  it("drops what opened a form when the dates change", () => {
+    open("?view=week&compose=meeting&invite=u1");
+    act(() => state.changeView("month"));
+    expect(search).toBe("?view=month");
+  });
+
   it("knows when today is out of view, and comes back to it", () => {
     open("?view=week&anchor=2026-11-02");
     expect(state.onTodayNow).toBe(false);

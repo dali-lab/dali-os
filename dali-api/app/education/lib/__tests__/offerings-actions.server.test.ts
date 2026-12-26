@@ -6,7 +6,9 @@ vi.mock("~/lib/db.server", () => {
     prisma: {
       educationOffering: model("findUnique", "findMany", "create", "update", "delete", "count"),
       educationSession: model("findUnique", "findFirst", "findMany", "create", "createManyAndReturn", "update", "delete", "deleteMany"),
-      educationApplication: model("findMany", "groupBy"),
+      educationApplication: model("findMany", "groupBy", "count"),
+      educationAnnouncement: model("count"),
+      educationAttendance: model("count"),
       educationInviteCancellation: model("createMany"),
       emsCancellationReminder: model("create"),
       educationAssignment: model("findMany", "delete"),
@@ -83,6 +85,7 @@ beforeEach(() => {
   vi.mocked(isOfferingManager).mockResolvedValue(true);
   sessionDb.findMany.mockResolvedValue([]);
   offeringDb.update.mockResolvedValue({});
+  for (const m of [appDb, p.educationAnnouncement, p.educationAttendance]) m.count.mockResolvedValue(0);
   vi.mocked(emit).mockResolvedValue(undefined);
   vi.mocked(emitMany).mockResolvedValue(undefined);
   sessionDb.createManyAndReturn.mockImplementation(async ({ data }: { data: unknown[] }) =>
@@ -532,6 +535,14 @@ describe("runOfferingAction: delete-offering", () => {
     expect(offeringDb.delete).not.toHaveBeenCalled();
   });
 
+  it("refuses when someone signs up between the check and the delete", async () => {
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Draft", type: "Workshop", title: "T", sessions: [] });
+    offeringDb.delete.mockRejectedValueOnce(Object.assign(new Error("fk"), { code: "P2003" }));
+    expect(await runOfferingAction(fd({ intent: "delete-offering", offeringId: "o1" }), "U")).toMatchObject({ status: 400 });
+    offeringDb.delete.mockRejectedValueOnce(new Error("db down"));
+    await expect(runOfferingAction(fd({ intent: "delete-offering", offeringId: "o1" }), "U")).rejects.toThrow("db down");
+  });
+
   it("removes instructors and sessions with the offering, then audits", async () => {
     offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Draft", type: "Workshop", title: "T", sessions: [] });
     expect(await runOfferingAction(fd({ intent: "delete-offering", offeringId: "o1" }), "U-Ada")).toEqual({ ok: true });
@@ -577,6 +588,9 @@ describe("runOfferingAction: sessions", () => {
     it("requires a start and an end, and rejects an end that is not after the start", async () => {
       expect(await run({ intent: "add-session" })).toEqual({ error: "Session date/time is required", status: 400 });
       expect(await run({ intent: "add-session", datetime: "2026-09-01T10:00" })).toEqual({ error: "Session end time is required", status: 400 });
+      for (const datetime of ["2026-09-01T11:59 PM", "2026-09-01 garbage"]) {
+        expect(await run({ intent: "add-session", datetime, endsAt: "2026-09-02T10:00" })).toEqual({ error: "Session date/time is required", status: 400 });
+      }
       expect(
         await run({ intent: "add-session", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T10:00" }),
       ).toEqual({ error: "Session end must be after its start", status: 400 });

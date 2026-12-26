@@ -1,8 +1,14 @@
 import type { CECompletion, OfferingType } from "~/generated/prisma/client";
+import { APPLICATION_TZ, zonedDayStartUtc } from "~/lib/timezone";
 
 export const CE_OFFERING_TYPES: OfferingType[] = ["Workshop", "Miniseries"];
 
 export type CeState = "auto" | "override" | "marked_incomplete" | "reflection_due" | "credit_due";
+
+/** `Term.endDate` is stored as UTC midnight of the last day, which is still open. */
+export function termClosesAt(endDate: Date): Date {
+  return zonedDayStartUtc(endDate.getUTCFullYear(), endDate.getUTCMonth() + 1, endDate.getUTCDate() + 1, APPLICATION_TZ);
+}
 
 export function ceState(args: {
   hasCredit: boolean;

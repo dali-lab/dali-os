@@ -113,6 +113,8 @@ export function CommentsRail({
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
+  const replyDraftRef = useRef(replyDraft);
+  replyDraftRef.current = replyDraft;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const dialog = useDialog();
@@ -260,7 +262,7 @@ export function CommentsRail({
             onChange={setDraft}
             busy={busy}
             onSubmit={async (segments) => {
-              if (await post(segments, null)) setDraft("");
+              if (await post(segments, null)) setDraft((now) => (now === draft ? "" : now));
             }}
           />
         </div>
@@ -315,9 +317,9 @@ export function CommentsRail({
                       }}
                       onSubmit={async (segments) => {
                         const ok = await post(segments, t.root.id);
-                        if (ok) {
+                        if (ok && replyDraftRef.current === replyDraft) {
                           setReplyDraft("");
-                          setReplyTo(null);
+                          setReplyTo((now) => (now === t.root.id ? null : now));
                         }
                       }}
                     />

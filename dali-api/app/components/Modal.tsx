@@ -5,6 +5,8 @@ import { X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { modalCardClass } from "~/components/os-chrome";
 import { Z } from "~/components/ui/z";
+import { isComposing } from "~/components/ui/composing";
+import { lockPageScroll } from "~/lib/page-scroll-lock";
 import { DialogContext, DISCARD_CHANGES } from "~/components/ui/dialog-context";
 import { FLOATING_LAYER_SELECTOR, isInFloatingLayer } from "~/components/ui/floating/outside";
 import { useTypedWork } from "~/components/ui/typed-work";
@@ -24,7 +26,11 @@ const FOCUSABLE_SELECTOR = [
 function getFocusable(container: HTMLElement): HTMLElement[] {
   const nodes = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
   return Array.from(nodes).filter(
-    el => !el.hasAttribute("disabled") && el.getAttribute("aria-hidden") !== "true",
+    el =>
+      !el.hasAttribute("disabled") &&
+      el.getAttribute("aria-hidden") !== "true" &&
+      !el.closest("[hidden]") &&
+      (el.checkVisibility?.({ visibilityProperty: true }) ?? true),
   );
 }
 
@@ -175,6 +181,7 @@ export function Modal({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  const layerWasPressedAway = useRef(false);
   const wasOpen = useRef(false);
   if (open && !wasOpen.current && typeof document !== "undefined") triggerRef.current = returnTarget(document.activeElement);
   wasOpen.current = open;
@@ -188,12 +195,14 @@ export function Modal({
   const latest = useRef({ onClose, disableEscape, isDirty });
   latest.current = { onClose, disableEscape, isDirty };
   const asking = useRef(false);
+  const question = useRef<AbortController | null>(null);
   const guard = useCallback<CloseGuard>(
     (close) => {
       if (asking.current) return;
       if (!dialogs || !(latest.current.isDirty ?? reported.current ?? hasTyped())) return close();
       asking.current = true;
-      void dialogs.confirm(DISCARD_CHANGES).then((discard) => {
+      question.current = new AbortController();
+      void dialogs.confirm({ ...DISCARD_CHANGES, signal: question.current.signal }).then((discard) => {
         asking.current = false;
         if (discard) close();
       });
@@ -214,16 +223,29 @@ export function Modal({
     pushOpen(self);
     const onTop = () => openStack[openStack.length - 1] === self;
 
+    let order = getFocusable(dialog);
     let lastInside: HTMLElement = initialFocusRef?.current ?? firstTarget(dialog);
     if (dialog.contains(document.activeElement)) lastInside = document.activeElement as HTMLElement;
     // preventScroll: the page behind must not jump to the dialog.
     else lastInside.focus({ preventScroll: true });
 
-    const isOutside = (el: Element | null) => !el || (!dialog.contains(el) && !isInFloatingLayer(el) && !el.closest("[data-toasts]"));
+    const inDialogBelow = (el: Element) => {
+      const other = el.closest("[aria-modal='true']");
+      return !!other && other !== overlay && !!(other.compareDocumentPosition(overlay) & Node.DOCUMENT_POSITION_FOLLOWING);
+    };
+    const isOutside = (el: Element | null) =>
+      !el || (!dialog.contains(el) && (inDialogBelow(el) || (!isInFloatingLayer(el) && !el.closest("[data-toasts]"))));
+    const resumeTarget = (focusable: HTMLElement[], back: boolean) => {
+      const list = focusable.includes(lastInside) ? focusable : order;
+      const at = list.indexOf(lastInside);
+      const ahead = back ? list.slice(0, Math.max(at, 0)).reverse() : list.slice(at + 1);
+      return ahead.find((el) => focusable.includes(el)) ?? focusable[back ? focusable.length - 1 : 0] ?? null;
+    };
     const onFocusIn = (e: FocusEvent) => {
       const target = e.target as HTMLElement;
       if (dialog.contains(target)) {
         lastInside = target;
+        order = getFocusable(dialog);
         return;
       }
       if (!onTop() || !isOutside(target)) return;
@@ -237,9 +259,9 @@ export function Modal({
       if (e.key === "Escape") layerWasOpen = hasLayerAbove(overlay);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!onTop()) return;
+      if (!onTop() || isComposing(e)) return;
       if (e.key === "Escape") {
-        if (layerWasOpen || latest.current.disableEscape) return;
+        if (e.defaultPrevented || layerWasOpen || latest.current.disableEscape) return;
         e.stopPropagation();
         dismiss();
         return;
@@ -248,7 +270,7 @@ export function Modal({
       const focusable = getFocusable(dialog);
       const active = document.activeElement;
       const next = isOutside(active)
-        ? (e.shiftKey ? focusable[focusable.length - 1] : focusable[0]) ?? null
+        ? resumeTarget(focusable, e.shiftKey)
         : nextTrapTarget(focusable, active, e.shiftKey);
       if (next) {
         e.preventDefault();
@@ -257,21 +279,26 @@ export function Modal({
         e.preventDefault();
       }
     };
+    const beforePointerDown = () => {
+      layerWasPressedAway.current = hasLayerAbove(overlay);
+    };
+    document.addEventListener("pointerdown", beforePointerDown, true);
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("keydown", beforeKeyDown, true);
     document.addEventListener("keydown", onKeyDown);
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
     bumpModalOpenCount(1);
 
     return () => {
+      document.removeEventListener("pointerdown", beforePointerDown, true);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("keydown", beforeKeyDown, true);
       document.removeEventListener("keydown", onKeyDown);
       openStack.splice(openStack.indexOf(self), 1);
       bumpModalOpenCount(-1);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
+      question.current?.abort();
       if (triggerRef.current?.isConnected) triggerRef.current.focus();
     };
   }, [open, mounted, initialFocusRef, dismiss]);
@@ -286,7 +313,7 @@ export function Modal({
       aria-modal="true"
       aria-labelledby={labelledBy}
       onMouseDown={e => {
-        if (e.target === e.currentTarget) dismiss();
+        if (e.target === e.currentTarget && !layerWasPressedAway.current) dismiss();
       }}
     >
       <div ref={dialogRef} className={container} tabIndex={-1}>

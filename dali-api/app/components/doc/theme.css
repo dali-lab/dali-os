@@ -401,7 +401,25 @@ html.dark .dali-doc .bn-thread-mark:not([data-orphan="true"]):hover {
  * also sets this bg, but the rule here ensures the wash appears even when the
  * editor is embedded in an iframe or rendered without the full shell. */
 .doc-surface {
+  --doc-clear-top: var(--doc-bar-h, 0px);
   background-color: var(--color-page);
+}
+/* Only a shell with the phone top bar (pt-os-topbar) has one to clear. */
+@media (max-width: 767.98px) {
+  .pt-os-topbar .doc-surface:not(.doc-surface--panel) {
+    --doc-clear-top: calc(var(--doc-bar-h, 0px) + var(--spacing-os-topbar));
+  }
+}
+
+.dali-doc [data-content-type="heading"] {
+  scroll-margin-top: calc(var(--doc-clear-top, 0px) + 1rem);
+}
+
+.dali-find-dock {
+  position: sticky;
+  top: var(--doc-clear-top, 0px);
+  z-index: 25;
+  height: 0;
 }
 
 /* Paper card: fluid, capped at 1400px, white surface, light hairline, soft

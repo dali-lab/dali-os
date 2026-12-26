@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Form, useFetcher, useSubmit } from "react-router";
+import { Form, useFetcher, useFormAction, useSubmit } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, EyeOff, X } from "lucide-react";
+import { useDialogDirty } from "~/components/Modal";
 import { FilterBar, dateRangeFilter } from "~/components/FilterBar";
 import { StatusCounts } from "~/components/StatusCounts";
 import { Button } from "~/components/ui/Button";
@@ -10,8 +11,9 @@ import { Drawer } from "~/components/ui/Drawer";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { IconButton } from "~/components/ui/IconButton";
+import { Notice } from "~/components/ui/Notice";
 import { StatusTag } from "~/components/ui/Pill";
-import { SaveStatus } from "~/components/ui/SaveStatus";
+import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
 import { Table } from "~/components/ui/Table";
 import { TextArea } from "~/components/ui/TextArea";
 import { useIsMobile } from "~/hooks/useIsMobile";
@@ -94,6 +96,7 @@ export function ApplicationsTab({
   const [from, setFrom] = useSearchParamState("from");
   const [to, setTo] = useSearchParamState("to");
   const [picked, setPicked] = useState<string | null>();
+  const [drafts] = useState<NoteDrafts>(() => new Map());
   const status = STATUSES.find((s) => s.value === rawStatus)?.value ?? null;
 
   if (applications.length === 0) {
@@ -128,11 +131,18 @@ export function ApplicationsTab({
   const selected = shown[at] ?? null;
   const pending = applications.filter((a) => a.status === "Submitted").length;
   const waitlist = status === "Waitlisted";
+  const ranked = applications.filter((a) => a.status === "Waitlisted").sort((a, b) => (a.waitlistRank ?? 0) - (b.waitlistRank ?? 0));
+  const narrowed = words !== "" || !!from || !!to;
   const clear = () => {
     setQuery("");
     setStatus("");
     setFrom("");
     setTo("");
+  };
+
+  const closeDrawer = () => {
+    if (selected && drafts.get(selected.id)?.failed) drafts.delete(selected.id);
+    setPicked(null);
   };
 
   const position = `${at + 1} of ${shown.length}`;
@@ -205,7 +215,7 @@ export function ApplicationsTab({
               </tr>
             </thead>
             <tbody>
-              {shown.map((a, i) => (
+              {shown.map((a) => (
                 <tr key={a.id} data-selected={selected?.id === a.id || undefined}>
                   {waitlist && <td className="tabular-nums">{a.waitlistRank !== null && ordinal(a.waitlistRank)}</td>}
                   <td>
@@ -223,8 +233,8 @@ export function ApplicationsTab({
                   {waitlist && (
                     <td>
                       <span className="flex justify-end gap-1">
-                        <MoveButton a={a} direction="up" disabled={i === 0} />
-                        <MoveButton a={a} direction="down" disabled={i === shown.length - 1} />
+                        <MoveButton a={a} direction="up" disabled={a.id === ranked[0]?.id} narrowed={narrowed} />
+                        <MoveButton a={a} direction="down" disabled={a.id === ranked.at(-1)?.id} narrowed={narrowed} />
                       </span>
                     </td>
                   )}
@@ -237,9 +247,9 @@ export function ApplicationsTab({
 
       {selected &&
         (phone ? (
-          <Drawer open onClose={() => setPicked(null)} title={position} headerActions={steps} footer={<Decisions a={selected} />}>
+          <Drawer open onClose={closeDrawer} title={position} headerActions={steps} footer={<Decisions key={selected.id} a={selected} />}>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-              <ApplicationDetail key={selected.id} a={selected} hasCertificates={hasCertificates} />
+              <ApplicationDetail key={selected.id} a={selected} hasCertificates={hasCertificates} drafts={drafts} />
             </div>
           </Drawer>
         ) : (
@@ -253,10 +263,10 @@ export function ApplicationsTab({
               <IconButton label="Close" icon={X} size="md" onClick={() => setPicked(null)} />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-5">
-              <ApplicationDetail key={selected.id} a={selected} hasCertificates={hasCertificates} />
+              <ApplicationDetail key={selected.id} a={selected} hasCertificates={hasCertificates} drafts={drafts} />
             </div>
             <div className="border-t border-border px-5 py-3.5">
-              <Decisions a={selected} />
+              <Decisions key={selected.id} a={selected} />
             </div>
           </aside>
         ))}
@@ -264,7 +274,17 @@ export function ApplicationsTab({
   );
 }
 
-function MoveButton({ a, direction, disabled }: { a: ReviewApplication; direction: "up" | "down"; disabled: boolean }) {
+function MoveButton({
+  a,
+  direction,
+  disabled,
+  narrowed,
+}: {
+  a: ReviewApplication;
+  direction: "up" | "down";
+  disabled: boolean;
+  narrowed: boolean;
+}) {
   return (
     <Form method="post">
       <input type="hidden" name="intent" value="move-waitlist-entry" />
@@ -276,6 +296,7 @@ function MoveButton({ a, direction, disabled }: { a: ReviewApplication; directio
         size="md"
         type="submit"
         disabled={disabled}
+        disabledReason={narrowed && "Clear the search and dates to change the order."}
       />
     </Form>
   );
@@ -283,12 +304,19 @@ function MoveButton({ a, direction, disabled }: { a: ReviewApplication; directio
 
 function Decisions({ a }: { a: ReviewApplication }) {
   const confirmSubmit = useConfirmSubmit();
+  const fetcher = useFetcher<{ error?: string }>();
+  const deciding = fetcher.formData?.get("status");
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {fetcher.state === "idle" && fetcher.data?.error && (
+        <Notice tone="danger" className="w-full">
+          {fetcher.data.error}
+        </Notice>
+      )}
       {(Object.keys(DECISIONS) as (keyof typeof DECISIONS)[])
         .filter((s) => s !== a.status)
         .map((s) => (
-          <Form
+          <fetcher.Form
             key={s}
             method="post"
             className={s === "Approved" ? "ml-auto" : undefined}
@@ -302,16 +330,16 @@ function Decisions({ a }: { a: ReviewApplication }) {
             <input type="hidden" name="intent" value="decide-application" />
             <input type="hidden" name="applicationId" value={a.id} />
             <input type="hidden" name="status" value={s} />
-            <Button type="submit" variant={s === "Approved" ? "primary" : "secondary"} tone={s === "Rejected" ? "danger" : undefined}>
+            <Button type="submit" variant={s === "Approved" ? "primary" : "secondary"} tone={s === "Rejected" ? "danger" : undefined} pending={deciding === s} disabled={!!deciding}>
               {DECISIONS[s].label}
             </Button>
-          </Form>
+          </fetcher.Form>
         ))}
     </div>
   );
 }
 
-function ApplicationDetail({ a, hasCertificates }: { a: ReviewApplication; hasCertificates: boolean }) {
+function ApplicationDetail({ a, hasCertificates, drafts }: { a: ReviewApplication; hasCertificates: boolean; drafts: NoteDrafts }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -324,43 +352,90 @@ function ApplicationDetail({ a, hasCertificates }: { a: ReviewApplication; hasCe
         </p>
       </div>
       {a.formSubmission ? <ApplicationAnswers rows={a.answerRows} /> : <p className="text-sm text-muted-foreground">No answers recorded.</p>}
-      <NotesFields a={a} hasCertificates={hasCertificates} />
+      <NotesFields a={a} hasCertificates={hasCertificates} drafts={drafts} />
     </div>
   );
 }
 
-function NotesFields({ a, hasCertificates }: { a: ReviewApplication; hasCertificates: boolean }) {
-  const fetcher = useFetcher();
-  const submit = useSubmit();
-  const [notes, setNotes] = useState({ feedback: a.note?.feedback ?? "", internalNote: a.note?.internalNote ?? "" });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const unsaved = useRef<Record<string, string> | null>(null);
-  const [touched, setTouched] = useState(false);
+type Notes = { feedback: string; internalNote: string };
+/** Only what was edited, kept until the save goes through, so it survives moving between people. */
+type NoteDraft = { lanes: Partial<Notes>; unsent: boolean; failed: boolean };
+type NoteDrafts = Map<string, NoteDraft>;
 
-  // Prev, Next and Close unmount this, and what was typed last has to be saved first.
+function NotesFields({ a, hasCertificates, drafts }: { a: ReviewApplication; hasCertificates: boolean; drafts: NoteDrafts }) {
+  const fetcher = useFetcher<{ error?: string }>();
+  const submit = useSubmit();
+  const here = useFormAction();
+  const [action] = useState(here);
+  const [notes, setNotes] = useState<Notes>({
+    feedback: a.note?.feedback ?? "",
+    internalNote: a.note?.internalNote ?? "",
+    ...drafts.get(a.id)?.lanes,
+  });
+  const [status, setStatus] = useState<SaveState>("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sent = useRef<Partial<Notes> | null>(null);
+  useDialogDirty(status === "error");
+
+  const takeUnsent = () => {
+    if (timer.current) clearTimeout(timer.current);
+    const draft = drafts.get(a.id);
+    if (!draft?.unsent) return null;
+    draft.unsent = false;
+    draft.failed = false;
+    return { ...draft.lanes };
+  };
+  const bodyOf = (lanes: Partial<Notes>) => ({ intent: "save-student-note", applicationId: a.id, ...lanes });
+  const send = () => {
+    const lanes = takeUnsent();
+    if (!lanes) return;
+    sent.current = lanes;
+    void fetcher.submit(bodyOf(lanes), { method: "post", action });
+  };
+
+  // Prev, Next, Close and leaving the page unmount this, and what was typed last has to be saved first.
   useEffect(
     () => () => {
-      if (timer.current) clearTimeout(timer.current);
-      if (unsaved.current) void submit(unsaved.current, { method: "post", navigate: false });
+      const lanes = takeUnsent();
+      if (!lanes) return;
+      setStatus("idle");
+      void submit(bodyOf(lanes), { method: "post", navigate: false, action });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
-  const change = (patch: Partial<typeof notes>) => {
-    const next = { ...notes, ...patch };
-    setNotes(next);
-    setTouched(true);
+  useEffect(() => {
+    const saved = sent.current;
+    if (fetcher.state !== "idle" || !saved) return;
+    sent.current = null;
+    const draft = drafts.get(a.id);
+    if (draft?.unsent) return;
+    if (fetcher.data?.error) {
+      if (draft) Object.assign(draft, { unsent: true, failed: true });
+      setStatus("error");
+      return;
+    }
+    drafts.delete(a.id);
+    setStatus("saved");
+  }, [fetcher.state, fetcher.data, drafts, a.id]);
+
+  const change = (patch: Partial<Notes>) => {
+    setNotes((n) => ({ ...n, ...patch }));
+    setStatus("saving");
+    const draft = drafts.get(a.id);
+    const isSaved = ([key, value]: [string, string]) => !draft?.unsent && value.trim() === (a.note?.[key as keyof Notes] ?? "");
+    const kept = Object.fromEntries(Object.entries(draft?.lanes ?? {}).filter((lane) => !isSaved(lane)));
+    drafts.set(a.id, { lanes: { ...kept, ...patch }, unsent: true, failed: false });
     if (timer.current) clearTimeout(timer.current);
-    const body = { intent: "save-student-note", applicationId: a.id, ...next };
-    unsaved.current = body;
-    timer.current = setTimeout(() => {
-      unsaved.current = null;
-      void fetcher.submit(body, { method: "post" });
-    }, 800);
+    timer.current = setTimeout(send, 800);
+  };
+  const retry = () => {
+    setStatus("saving");
+    send();
   };
 
-  const field = (key: keyof typeof notes, label: string, placeholder: string, hint: string, end?: ReactNode) => (
+  const field = (key: keyof Notes, label: string, placeholder: string, hint: string, end?: ReactNode) => (
     <label className="block">
       <span className="flex items-center justify-between gap-2">
         <span className="os-field-label">{label}</span>
@@ -384,7 +459,7 @@ function NotesFields({ a, hasCertificates }: { a: ReviewApplication; hasCertific
         "Feedback for the student",
         "What they did well, what to try next",
         hasCertificates ? "The student reads this on the course page and with their certificate." : "The student reads this on the course page.",
-        <SaveStatus state={fetcher.state !== "idle" ? "saving" : touched ? "saved" : "idle"} />,
+        <SaveStatus state={status} onRetry={retry} />,
       )}
       <Card tone="warning" className="p-4">
         {field(

@@ -116,3 +116,19 @@ describe("EditorBar", () => {
     expect(text("main")).toBe("LiveChanges not published");
   });
 });
+
+describe("a failed save", () => {
+  it("keeps Try again clear of Preview on a laptop by hiding the unpublished tag", () => {
+    const retry = vi.fn();
+    const bar = (save: "error" | "saved") => (
+      <EditorBar status="Live" hasChanges save={save} onRetrySave={retry} preview={{ to: "/p" }} publish={{ label: "Publish", onClick: () => {} }} />
+    );
+    const tag = () => [...container.querySelectorAll("#status span")].find((s) => s.textContent === "Changes not published")!;
+    mount(bar("saved"));
+    expect(tag().className).not.toContain("hidden");
+    mount(bar("error"));
+    expect(tag().className).toContain("md:max-xl:hidden");
+    act(() => button("Try again")!.click());
+    expect(retry).toHaveBeenCalledOnce();
+  });
+});

@@ -13,7 +13,7 @@ vi.mock("~/components/doc", () => ({
 
 const { Composer } = await import("../AnnouncementsPage");
 
-const data = { members: [], groups: [], publishedForms: [], pending: [], sent: [], sentNextCursor: null, matching: 0, total: 0 };
+const data = { members: [{ id: "u1", name: "Grace Hopper", email: null }], groups: [], publishedForms: [], pending: [], sent: [], sentNextCursor: null, matching: 0, total: 0 };
 
 function Host() {
   const [open, setOpen] = useState(true);
@@ -31,13 +31,15 @@ const byText = (text: string) => [...document.body.querySelectorAll<HTMLElement>
 const click = (el: HTMLElement) => act(async () => el.click());
 const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 
-async function sendWithTitle() {
-  const input = document.body.querySelector<HTMLInputElement>("input[placeholder='What do people need to do?']")!;
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  await act(async () => {
-    setter.call(input, "Hello");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+const titleField = () => document.body.querySelector<HTMLInputElement>("input[placeholder='What do people need to do?']")!;
+const setTitle = (value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(titleField(), value);
+    titleField().dispatchEvent(new Event("input", { bubbles: true }));
   });
+
+async function sendWithTitle() {
+  await setTitle("Hello");
   await click(byText("Send now")[0]);
   await flush();
   await click(byText("Send").at(-1)!);
@@ -61,9 +63,44 @@ describe("announcement composer body", () => {
     http.reply(200, { count: 1 });
     await mountPage(<Host />);
     await click(document.body.querySelector<HTMLElement>("[data-testid='type-body']")!);
+    await setTitle("Draft");
     await click(byText("Cancel")[0]);
+    await click(byText("Discard")[0]);
+    await flush();
     await click(document.body.querySelector<HTMLElement>("[data-testid='reopen']")!);
+    await click(byText("Whole lab · 1")[0]);
     await sendWithTitle();
     expect(http.last().body).not.toHaveProperty("bodyBlocks");
+  });
+
+  it("asks before Cancel drops a draft, and empties it only when discarded", async () => {
+    await mountPage(<Host />);
+    await setTitle("Draft");
+    await click(byText("Cancel")[0]);
+    await click(byText("Keep editing")[0]);
+    await flush();
+    expect(titleField().value).toBe("Draft");
+    await click(byText("Cancel")[0]);
+    await click(byText("Discard")[0]);
+    await flush();
+    expect(titleField()).toBeNull();
+    await click(document.body.querySelector<HTMLElement>("[data-testid='reopen']")!);
+    expect(titleField().value).toBe("");
+    expect(byText("Whole lab · 1")[0]!.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("asks before Cancel drops the people picked", async () => {
+    await mountPage(<Host />);
+    await click(byText("Whole lab · 1")[0]);
+    await click(document.body.querySelector<HTMLElement>("[aria-label='Add a person']")!);
+    await click([...document.body.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent!.includes("Grace"))!);
+    await click(byText("Cancel")[0]);
+    expect(byText("Keep editing")).toHaveLength(1);
+  });
+
+  it("closes without asking when nothing was entered", async () => {
+    await mountPage(<Host />);
+    await click(byText("Cancel")[0]);
+    expect(titleField()).toBeNull();
   });
 });

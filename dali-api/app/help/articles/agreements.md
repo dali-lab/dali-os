@@ -28,7 +28,7 @@ Click **Issue all** at the top of the console (or **Issue term agreements** in t
 ## Create an agreement
 
 1. In the [Drive](/drive), open the **Core** drive and choose **New** then **New agreement**. The agreement opens as "Untitled agreement", with no enforcement and no audience, so nothing is sent yet.
-2. Open **Settings**, the gear at the right end of the tab row, to set who it applies to. The agreement's name is at the top of the page and in the breadcrumb, and the status in the breadcrumb reads, for example, **v4 · In force** or **v2 · Draft**. To rename it, click its name in the breadcrumb, type a new name and press Enter:
+2. Open **Settings**, the gear at the right end of the tab row, to set who it applies to. The agreement's name is at the top of the page and in the breadcrumb, and the top bar shows whether the version you are looking at is **In force**, **Not in force** or a **Draft**, with its version number beside it. To rename it, click its name in the breadcrumb, type a new name and press Enter:
    - **Enforcement**: not enforced, hard-gate the app until signed, or gate hiring data (confidentiality).
    - **Audience**: manual (nobody is required automatically), new members, returning members, mentors, hiring participants, or everyone active this term.
    - **Cadence**: one time, each term, or each hiring cycle.
@@ -65,4 +65,4 @@ To bring it back, put a version in force again. Everyone who hasn't signed that 
 
 ## Partner contracts
 
-Contracts sent to partners use the same signing tools, and the partner signs from their portal. To make an agreement available as a contract, open it and choose **Partner contract template** from the **Type** menu at the top. Only Core can change this. The agreement appears in the contract list on a partner application once a version is published, and choosing **General** removes it from that list. See [Partner applications](/help/articles/partners).
+Contracts sent to partners use the same signing tools, and the partner signs from their portal. To make an agreement available as a contract, open it, open **Settings** (the gear at the right end of the tab row) and set **Type** to **Partner contract template**. Only Core can change this. The agreement appears in the contract list on a partner application once a version is published, and choosing **General** removes it from that list. See [Partner applications](/help/articles/partners).

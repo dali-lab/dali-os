@@ -216,9 +216,17 @@ describe("one address for a course", () => {
     for (const search of ["", "?tab=sessions", "?as=student", "?as=applicant"]) {
       expect(await run(search)).toMatchObject({ view, preview: false, ownPlace: true });
     }
-    for (const search of ["?as=manage", "?tab=applications", "?tab=sessions&view=attendance"]) {
-      expect(await run(search)).toMatchObject({ view: "manage", ownPlace: true });
-    }
+    expect(await run("?as=manage")).toMatchObject({ view: "manage", ownPlace: true });
+  });
+
+  it("names the instructor view in the address when a manager with their own place opens one of its tabs", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    applied("Approved");
+    const goes = async (search: string) => ((await run(search)) as Response).headers.get("Location");
+    expect(await goes("?tab=applications")).toBe("/education/o1?as=manage&tab=applications");
+    expect(await goes("?tab=sessions&view=attendance")).toBe("/education/o1?as=manage&tab=sessions&view=attendance");
+    expect(await goes("?as=student&tab=settings")).toBe("/education/o1?as=manage&tab=settings");
+    expect(loadManageOffering).not.toHaveBeenCalled();
   });
 
   it.each(["Rejected", "Withdrawn"])("keeps the instructor view first for a manager who is %s", async (own) => {
@@ -290,7 +298,9 @@ describe("old addresses", () => {
     expect(await go(oldHub, "/education/o1/hub?as=student")).toEqual([301, "/education/o1?as=student"]);
     expect(await go(oldManage as never, "/education/manage/o1?tab=attendance&session=s2")).toEqual([
       301,
-      "/education/o1?tab=sessions&session=s2&view=attendance",
+      "/education/o1?as=manage&tab=sessions&session=s2&view=attendance",
     ]);
+    expect(await go(oldManage as never, "/education/manage/o1")).toEqual([301, "/education/o1?as=manage"]);
+    expect(await go(oldManage as never, "/education/manage/o1?as=student")).toEqual([301, "/education/o1?as=manage"]);
   });
 });

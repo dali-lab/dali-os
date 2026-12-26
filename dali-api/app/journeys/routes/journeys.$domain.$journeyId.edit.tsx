@@ -1,6 +1,6 @@
 import { journeyTrail } from "~/journeys/lib/journey-trail";
 import { PageTitle } from "~/components/PageTitle";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { data, redirect, useFetcher, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { ArrowRight, History, Lock, Plus, Settings, ShieldCheck, Trash2, Undo2, Unlink2 } from "lucide-react";
 import { z } from "zod";
@@ -38,7 +38,7 @@ import {
   toDomain,
   unpublishJourney,
 } from "~/journeys/lib/journeys.server";
-import { hasLab, journeyTitle, sameContent } from "~/journeys/lib/journey";
+import { hasLab, journeyTitle } from "~/journeys/lib/journey";
 import { countChanges, draftChanges, sayChanges } from "~/journeys/lib/journey-diff";
 import { addDependency, createModule, removeDependency, updateModule } from "~/journeys/lib/journey-edit";
 import { validateJourney } from "~/journeys/lib/journey-validation";
@@ -109,6 +109,16 @@ export async function action({ request, params }: Route.ActionArgs) {
   return { ...result, intent: body.intent };
 }
 
+export async function clientAction({ serverAction }: Pick<Route.ClientActionArgs, "serverAction">) {
+  try {
+    const result = await serverAction();
+    return result instanceof Response || result.ok ? result : data(result, { status: result.status });
+  } catch (err) {
+    if (err instanceof Response) throw err;
+    return data({ ok: false as const, status: 0, error: "Your changes didn't save. Check your connection and try again." }, { status: 500 });
+  }
+}
+
 // Autosaves change nothing the page reads back, so skip reloading after them.
 export function shouldRevalidate({
   actionResult,
@@ -125,6 +135,14 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
   const { domain, editor } = loaderData;
   // Bumped after a discard so the working copy restarts from the server's draft.
   const [generation, setGeneration] = useState(0);
+  const onReplaced = useCallback(() => setGeneration((g) => g + 1), []);
+  // Loader data commits in a transition, so the editor restarts only once the reloaded draft is here.
+  const reloadedFrom = useRef<typeof editor | null>(null);
+  useEffect(() => {
+    if (!reloadedFrom.current || reloadedFrom.current === editor) return;
+    reloadedFrom.current = null;
+    onReplaced();
+  }, [editor, onReplaced]);
   if (!editor.role) {
     return (
       <NoEditAccess
@@ -140,11 +158,15 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
       key={`${editor.draft.id}:${generation}`}
       learners={editor.learners}
       staleDecks={editor.staleDecks}
-      onReplaced={() => setGeneration((g) => g + 1)}
+      onReplaced={onReplaced}
+      onReload={() => {
+        reloadedFrom.current = editor;
+      }}
       domain={domain}
       draft={editor.draft}
       published={editor.published}
       version={editor.version}
+      everPublished={editor.everPublished}
       isOwner={editor.role === "owner"}
     />
   );
@@ -174,7 +196,9 @@ function JourneyEditor({
   isOwner,
   learners,
   staleDecks,
+  everPublished,
   onReplaced,
+  onReload,
 }: {
   domain: { slug: string; name: string };
   draft: Journey;
@@ -184,8 +208,10 @@ function JourneyEditor({
   /** People who started it. */
   learners: number;
   staleDecks: string[];
+  everPublished: boolean;
   /** The server's draft replaced the one being edited, so start again from it. */
   onReplaced: () => void;
+  onReload: () => void;
 }) {
   const dialog = useDialog();
   const navigate = useNavigate();
@@ -193,9 +219,15 @@ function JourneyEditor({
   const { revalidate } = useRevalidator();
   const { draft, edit, state, error, publish, retry, publishing, publishedTo, pending, resolve, mergedCount } = useDraftAutosave(initialDraft, version);
   const [open, setOpen] = useState<"history" | "settings" | "access" | "publish" | null>(null);
+  const [reloading, setReloading] = useState(false);
+  const [moduleToShow, setModuleToShow] = useState<{ id: string } | null>(null);
   const toast = useToast();
+  // A kept tab runs its effects again each time it is shown.
+  const handled = useRef<{ mergedCount: number; published: unknown; lifecycle: unknown }>({ mergedCount: 0, published: null, lifecycle: undefined });
   useEffect(() => {
-    if (mergedCount > 0) toast.info("Merged in changes someone else saved.");
+    if (mergedCount === handled.current.mergedCount) return;
+    handled.current.mergedCount = mergedCount;
+    toast.info("Merged in changes someone else saved.");
   }, [mergedCount, toast]);
   const lifecycle = useFetcher<{ ok: boolean; intent?: string; error?: string }>();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -203,7 +235,8 @@ function JourneyEditor({
   const [params, setParams] = useSearchParams();
   const asked = params.get("layout");
   const layout: "map" | "list" = asked === "list" || asked === "map" ? asked : phone ? "list" : "map";
-  const setLayout = (next: "map" | "list") =>
+  const setLayout = (next: "map" | "list") => {
+    setModuleToShow(null);
     setParams(
       (prev) => {
         const p = new URLSearchParams(prev);
@@ -212,9 +245,11 @@ function JourneyEditor({
       },
       { replace: true },
     );
+  };
 
   useEffect(() => {
-    if (!publishedTo) return;
+    if (!publishedTo || handled.current.published === publishedTo) return;
+    handled.current.published = publishedTo;
     setOpen(null);
     const { offered } = publishedTo;
     toast.success(offered > 0 ? `Published. ${offered === 1 ? "1 person" : `${offered} people`} will be offered the update.` : "Published");
@@ -232,7 +267,7 @@ function JourneyEditor({
 
   const isLive = published !== null;
   const changes = useMemo(() => (published ? draftChanges(published, draft, staleDecks) : null), [published, draft, staleDecks]);
-  const draftDiffers = !published || !sameContent(draft, published);
+  const draftDiffers = !published || countChanges(draftChanges(published, draft)) > 0;
   const hasChanges = draftDiffers || staleDecks.length > 0;
   const changeTags = useMemo(() => {
     const tags: Record<string, "Added" | "Edited"> = {};
@@ -251,8 +286,9 @@ function JourneyEditor({
   }, [state]);
 
   const handleAddModule = () => {
-    const mod = createModule(draft, selectedId);
+    const mod = createModule(draft, layout === "map" ? selectedId : null);
     edit((j) => ({ ...j, modules: [...j.modules, mod] }));
+    if (layout === "list") return;
     setSelectedEdgeId(null);
     setSelectedId(mod.id);
   };
@@ -277,7 +313,9 @@ function JourneyEditor({
             confirmLabel: "Discard",
             tone: "destructive",
           }
-        : { title: "Discard this journey?", description: "It has never been published, so it's deleted.", confirmLabel: "Discard", tone: "destructive" },
+        : everPublished
+          ? { title: "Discard changes?", description: "The draft goes back to the last published version.", confirmLabel: "Discard", tone: "destructive" }
+          : { title: "Discard this journey?", description: "It has never been published, so it's deleted.", confirmLabel: "Discard", tone: "destructive" },
     );
     if (ok) send({ intent: "discard" });
   };
@@ -305,7 +343,8 @@ function JourneyEditor({
   // The fetcher goes idle only after the loaders have reloaded, so the fresh
   // draft is already in hand when the editor remounts.
   useEffect(() => {
-    if (lifecycle.state !== "idle" || !lifecycle.data) return;
+    if (lifecycle.state !== "idle" || !lifecycle.data || handled.current.lifecycle === lifecycle.data) return;
+    handled.current.lifecycle = lifecycle.data;
     if (!lifecycle.data.ok) toast.error(lifecycle.data.error ?? "That didn't work. Try again.");
     else if (lifecycle.data.intent !== "delete") onReplaced();
   }, [lifecycle.state, lifecycle.data, onReplaced, toast]);
@@ -313,7 +352,8 @@ function JourneyEditor({
   const openModule = (id: string) => {
     setOpen(null);
     setSelectedEdgeId(null);
-    setSelectedId(id);
+    if (layout === "map") setSelectedId(id);
+    else setModuleToShow({ id });
   };
 
   return (
@@ -378,9 +418,11 @@ function JourneyEditor({
             ) : (
               <Button
                 variant="secondary"
-                onClick={async () => {
-                  await revalidate();
-                  onReplaced();
+                pending={reloading}
+                onClick={() => {
+                  setReloading(true);
+                  onReload();
+                  void revalidate();
                 }}
               >
                 Reload
@@ -393,7 +435,18 @@ function JourneyEditor({
             : "Someone else changed this journey. Reload to get their version. Your last edits here aren't saved."}
         </Notice>
       )}
-      {state === "error" && error && <Notice tone="danger">{error}</Notice>}
+      {state === "error" && error && (
+        <Notice
+          tone="danger"
+          action={
+            <Button variant="secondary" onClick={retry}>
+              Try again
+            </Button>
+          }
+        >
+          {error}
+        </Notice>
+      )}
 
       {open === "access" && <AccessDialog journeyId={draft.id} onClose={() => setOpen(null)} />}
       {open === "settings" && <JourneySettingsDrawer journey={draft} isLive={isLive} onChange={edit} onClose={() => setOpen(null)} />}
@@ -422,7 +475,7 @@ function JourneyEditor({
 
       {layout === "list" ? (
         <div className="flex flex-col gap-4">
-          <EditorModuleList journey={draft} issues={issues} changes={changeTags} onChange={edit} />
+          <EditorModuleList journey={draft} issues={issues} changes={changeTags} moduleToShow={moduleToShow} onChange={edit} />
           <button type="button" onClick={handleAddModule} className={buttonClasses("secondary", "md", "self-start max-md:w-full")}>
             <Plus className="size-icon-sm" aria-hidden />
             Add module

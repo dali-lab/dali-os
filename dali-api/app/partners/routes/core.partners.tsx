@@ -1,8 +1,9 @@
 import { filterCountText } from "~/components/FilterBar";
 import { partnerTabHandle } from "~/partners/components/PartnerCrmNav";
 import { useMemo, useState } from "react";
-import { redirect, useLoaderData, useRevalidator, useSearchParams } from "react-router";
+import { redirect, useLoaderData, useRevalidator } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/core.partners";
@@ -154,7 +155,7 @@ export default function PartnersApplications() {
   } = useLoaderData<typeof loader>();
   const revalidator = useRevalidator();
   const [creating, setCreating] = useState(false);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
 
   const setParam = (key: string, value: string | null) =>
     setSearchParams(
@@ -260,6 +261,7 @@ export default function PartnersApplications() {
 
       {(openCard || creating) && (
         <PartnerApplicationModal
+          key={openCard?.id ?? "new"}
           card={openCard}
           canEdit
           domainOptions={domainOptions}

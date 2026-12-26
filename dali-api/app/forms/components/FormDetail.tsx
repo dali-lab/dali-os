@@ -56,18 +56,26 @@ export type FormVersion = ReturnType<
 // published fills always serve the latest frozen version, never the draft.
 // Publish freezes the draft into an immutable version (save-version).
 export function FormDetail() {
+  const { form } = useLoaderData<typeof loader>();
+  return <FormEditor key={form.id} />;
+}
+
+function FormEditor() {
   const { form, terms, projects, mappedQuestions, fillers, usages, managing, hiringLinks: rawHiringLinks, collabToken, results, summary, tracker, page } = useLoaderData<typeof loader>();
   // The staffing slot binding, if any: {{term}} in this form's questions
   // resolves from it (see FormBuilderTab's termBinding).
   const staffingBinding = usages.find((u) => u.kind === "staffing") ?? null;
   const hiringLinks: HiringFormLink[] = rawHiringLinks ?? [];
   const tz = useUserTimeZone();
+  // Saves can go out after the member has left, when the current URL is another page's.
+  const formAction = `/forms/edit/${form.id}`;
   const saveFetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const publishingEdits = saveFetcher.state !== "idle";
   const saveError =
     saveFetcher.data && "error" in saveFetcher.data ? saveFetcher.data.error : null;
   const draftFetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const discardFetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  const openFetcher = useFetcher<{ ok?: boolean; resumed?: boolean; error?: string }>();
   const dialog = useDialog();
   const toast = useToast();
   const renameFetcher = useFetcher();
@@ -83,6 +91,8 @@ export function FormDetail() {
       ? deleteFetcher.data.error
       : null;
 
+  const draftRef = useRef(form.draft);
+  draftRef.current = form.draft;
   const latestVersion = form.versions.length
     ? form.versions[form.versions.length - 1]
     : null;
@@ -111,7 +121,19 @@ export function FormDetail() {
     view !== "results" && (hasDraft || form.versions.length === 0),
   );
 
+  const opening = useRef<{ version: FormVersion; actions: BuilderAction[] } | null>(null);
+  const discarding = useRef(false);
+
+  const shownResultsId = view === "results" ? ((summary ?? results)?.versionId ?? null) : null;
+  useEffect(() => {
+    if (!shownResultsId) return;
+    opening.current = null;
+    setSelectedVersionId(shownResultsId);
+    setIsEditing(false);
+  }, [shownResultsId]);
+
   function showVersion(id: string, nextView: "questions" | "results") {
+    opening.current = null;
     setSelectedVersionId(id);
     setIsEditing(false);
     const version = form.versions.find((v) => v.id === id);
@@ -219,7 +241,7 @@ export function FormDetail() {
       fd.set("id", form.id);
       fd.set("questions", JSON.stringify(payload.questions));
       fd.set("description", isEmptyBlocks(payload.description) ? "" : JSON.stringify(payload.description));
-      draftFetcher.submit(fd, { method: "post" });
+      draftFetcher.submit(fd, { method: "post", action: formAction });
     },
     busy: draftFetcher.state !== "idle",
     result: draftFetcher.data,
@@ -232,41 +254,78 @@ export function FormDetail() {
     return () => void autosave.flush();
   }, [isEditing, editKey]);
 
-  const [startWith, setStartWith] = useState<BuilderAction | null>(null);
+  const [startWith, setStartWith] = useState<BuilderAction[]>([]);
   const builderRun = useRef<((action: BuilderAction) => void) | null>(null);
   /** Adds, opens or removes a question, in the draft: a saved version never changes. */
   function changeQuestions(action: BuilderAction) {
-    if (isEditing && builderRun.current) {
+    if (opening.current) opening.current.actions.push(action);
+    else if (isEditing && builderRun.current) {
       if (searchParams.has("tab")) setSearchParams({}, { replace: true, preventScrollReset: true });
       builderRun.current(action);
-    } else startEditing(undefined, action);
+    } else void openVersion(selectedVersion, action);
   }
 
-  // Open the builder and switch to it, seeded from (in order): an explicit
-  // source version, the resumable draft, the latest frozen version (so "New
-  // version" carries the current questions forward to add to), else blank.
-  function startEditing(from?: DraftPayload, action?: BuilderAction) {
-    setStartWith(action ?? null);
+  function startEditing(next: DraftPayload, actions: BuilderAction[] = []) {
+    setStartWith(actions);
     if (searchParams.has("tab")) {
       setSearchParams({}, { replace: true, preventScrollReset: true });
     }
-    const next = from ?? form.draft ?? blankSeed();
     setSeed(next);
+    setEdited(null);
     autosave.reset(next);
     setEditKey((k) => k + 1);
     setIsEditing(true);
   }
 
-  function editVersion(version: (typeof form.versions)[number], action?: BuilderAction) {
+  /** Opens the builder on the draft if there is one, else on `version` (the latest when left out). */
+  async function openVersion(version: FormVersion | null | undefined = latestVersion, action?: BuilderAction) {
+    const actions = action ? [action] : [];
+    const from = version ?? latestVersion;
+    if (form.draft || !from || !collabToken) {
+      startEditing(form.draft ?? (from ? { questions: from.questions, description: from.description } : blankSeed()), actions);
+      return;
+    }
+    const request = { version: from, actions };
+    opening.current = request;
+    const saved = await saveLastChange();
+    if (opening.current !== request) return;
+    if (!saved) {
+      opening.current = null;
+      return;
+    }
+    openFetcher.submit({ intent: "open-version", id: form.id, versionId: from.id }, { method: "post", action: formAction });
+  }
+
+  useEffect(() => {
+    if (openFetcher.state !== "idle" || !openFetcher.data || !opening.current) return;
+    const { version, actions } = opening.current;
+    opening.current = null;
+    if (!openFetcher.data.ok) {
+      toast.error("Couldn't open that version. Try again.");
+      resumeAutosave();
+      return;
+    }
     startEditing(
-      hasDraft ? undefined : { questions: version.questions, description: version.description },
-      action,
+      (openFetcher.data.resumed && form.draft) || { questions: version.questions, description: version.description },
+      actions,
     );
+  }, [openFetcher.state, openFetcher.data]);
+
+  function resumeAutosave() {
+    if (isEditing && builderSnapshot.current) onBuilderChange(builderSnapshot.current());
+  }
+
+  async function saveLastChange() {
+    if (autosave.status === "error") autosave.retry();
+    const saved = await autosave.flush();
+    if (!saved) toast.error("Couldn't save your last change.");
+    return saved;
   }
 
   async function publishEdits() {
-    await autosave.flush();
-    const snapshot = isEditing ? builderSnapshot.current?.() : form.draft;
+    if (isEditing) await autosave.flush();
+    else if (!(await saveLastChange())) return;
+    const snapshot = isEditing ? builderSnapshot.current?.() : draftRef.current;
     if (!snapshot) return;
     const fd = new FormData();
     fd.set("id", form.id);
@@ -274,7 +333,7 @@ export function FormDetail() {
     fd.set("publish", "true");
     fd.set("questions", JSON.stringify(snapshot.questions));
     fd.set("description", isEmptyBlocks(snapshot.description) ? "" : JSON.stringify(snapshot.description));
-    saveFetcher.submit(fd, { method: "post" });
+    saveFetcher.submit(fd, { method: "post", action: formAction });
   }
 
   async function discardDraft() {
@@ -286,12 +345,19 @@ export function FormDetail() {
     });
     if (!confirmed) return;
     await autosave.flush();
+    discarding.current = true;
     autosave.reset(blankSeed());
-    discardFetcher.submit({ intent: "discard-draft", id: form.id }, { method: "post" });
+    discardFetcher.submit({ intent: "discard-draft", id: form.id }, { method: "post", action: formAction });
   }
 
   useEffect(() => {
-    if (discardFetcher.state !== "idle" || !discardFetcher.data?.ok) return;
+    if (discardFetcher.state !== "idle" || !discardFetcher.data) return;
+    discarding.current = false;
+    if (!discardFetcher.data.ok) {
+      resumeAutosave();
+      return;
+    }
+    autosave.reset(blankSeed());
     if (form.versions.length > 0) {
       setIsEditing(false);
     } else {
@@ -307,7 +373,8 @@ export function FormDetail() {
 
   const [edited, setEdited] = useState<{ count: number; changed: boolean } | null>(null);
   const onBuilderChange = (payload: DraftPayload) => {
-    setEdited({ count: payload.questions.length, changed: serializeDraft(payload) !== serializeDraft(seed) });
+    if (discarding.current || opening.current) return;
+    setEdited({ count: payload.questions.length, changed: serializeDraft(payload) !== serializeDraft(blankSeed()) });
     autosave.schedule(payload);
   };
   const live = managing ? form.versions.length > 0 : form.published;
@@ -341,7 +408,7 @@ export function FormDetail() {
     form.published && form.publicToken
       ? `${typeof window !== "undefined" ? window.location.origin : ""}/forms/fill/${form.publicToken}`
       : null;
-  const publishToggle = usePublishToggle({ formId: form.id, name: form.name, published: form.published, inUse: usages.length > 0 });
+  const publishToggle = usePublishToggle({ formId: form.id, action: formAction, name: form.name, published: form.published, inUse: usages.length > 0 });
 
   async function copyFillLink() {
     if (!fillUrl) return;
@@ -354,7 +421,7 @@ export function FormDetail() {
   }
 
   const [icon, setIcon] = useState(form.iconEmoji ?? null);
-  const rename = (name: string) => renameFetcher.submit({ intent: "rename-form", id: form.id, name }, { method: "post" });
+  const rename = (name: string) => renameFetcher.submit({ intent: "rename-form", id: form.id, name }, { method: "post", action: formAction });
   useEffect(() => setIcon(form.iconEmoji ?? null), [form.iconEmoji]);
   const iconFetcher = useFetcher();
 
@@ -391,7 +458,7 @@ export function FormDetail() {
         onRename={rename}
         onIconChange={(next) => {
           setIcon(next);
-          iconFetcher.submit({ intent: "set-form-icon", id: form.id, iconEmoji: next ?? "" }, { method: "post" });
+          iconFetcher.submit({ intent: "set-form-icon", id: form.id, iconEmoji: next ?? "" }, { method: "post", action: formAction });
         }}
       />
       <EditorBar
@@ -414,11 +481,11 @@ export function FormDetail() {
           selectedVersionId={isEditing ? null : (selectedVersionId ?? null)}
           editingDraft={isEditing}
           tz={tz}
-          onOpenDraft={() => startEditing()}
-          onNewVersion={() => startEditing()}
+          onOpenDraft={() => void openVersion()}
+          onNewVersion={() => void openVersion()}
           onSelect={(v) => showVersion(v.id, "questions")}
           onResults={(v) => showVersion(v.id, "results")}
-          onEdit={(v) => editVersion(v)}
+          onEdit={(v) => void openVersion(v)}
           deleteFetcher={deleteFetcher}
           confirmSubmit={confirmSubmit}
         />
@@ -575,8 +642,8 @@ export function FormDetail() {
                       question={q}
                       number={isLayoutOnly(q.type) ? undefined : numbers.get(q.key)}
                       showIf={q.data.showIf ? showIfSentence(q.data.showIf, numbers, selectedVersion.questions) : null}
-                      onEdit={() => editVersion(selectedVersion, { edit: q.key })}
-                      onRemove={() => editVersion(selectedVersion, { remove: q.key })}
+                      onEdit={() => changeQuestions({ edit: q.key })}
+                      onRemove={() => changeQuestions({ remove: q.key })}
                     />
                   </QuestionIndent>
                 ))}
@@ -585,7 +652,7 @@ export function FormDetail() {
             )}
           </div>
         ) : (
-          <EmptyState art="answer-card" title="No questions yet" actions={<Button onClick={() => startEditing()}>Build the form</Button>}>
+          <EmptyState art="answer-card" title="No questions yet" actions={<Button onClick={() => void openVersion()}>Build the form</Button>}>
             Questions you add show up here.
           </EmptyState>
         )}
@@ -607,7 +674,7 @@ export function FormDetail() {
   );
 }
 
-function usePublishToggle({ formId, name, published, inUse }: { formId: string; name: string; published: boolean; inUse: boolean }) {
+function usePublishToggle({ formId, action, name, published, inUse }: { formId: string; action: string; name: string; published: boolean; inUse: boolean }) {
   const fetcher = useFetcher<{ error?: string }>();
   const dialog = useDialog();
 
@@ -622,7 +689,7 @@ function usePublishToggle({ formId, name, published, inUse }: { formId: string; 
     ) {
       return;
     }
-    fetcher.submit({ intent: published ? "unpublish-form" : "publish-form", id: formId }, { method: "post" });
+    fetcher.submit({ intent: published ? "unpublish-form" : "publish-form", id: formId }, { method: "post", action });
   }
 
   return { toggle, busy: fetcher.state !== "idle", error: fetcher.data?.error ?? null };

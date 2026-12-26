@@ -61,7 +61,7 @@ import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView }
 import { useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import { itemTrail, noteTabLabel, openingTab, noteTrail, tabWeekLabels, withLeafEmoji } from "~/components/notebooks/note-trail";
 import { termWindows } from "~/lib/terms";
-import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
+import { APPLICATION_TZ, getZonedYMD, ymdDayStartUtc } from "~/lib/timezone";
 import { EmptyNotebook } from "~/components/notebooks/EmptyNotebook";
 import { redirectToLogin } from "~/lib/login-next";
 import { walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
@@ -100,6 +100,15 @@ type NotebookPage = {
   parentPageId: string | null;
   templatePage?: { id: string } | null;
 };
+
+// A tab without a meeting can carry a bare date, stored as midnight UTC. A
+// meeting's start can fall on midnight UTC too, and is a real time.
+function noteDay(tab: { meetingNoteId: string | null; meetingOccurrenceStart: Date | null }): Date | null {
+  const start = tab.meetingOccurrenceStart;
+  const iso = start?.toISOString();
+  if (!iso || tab.meetingNoteId !== null || !iso.endsWith("T00:00:00.000Z")) return start;
+  return ymdDayStartUtc(iso.slice(0, 10), APPLICATION_TZ);
+}
 
 function notebookShell(
   nb: NotebookPage,
@@ -273,7 +282,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const mixed = new Set(visible.map((t) => t.meetingNote?.title)).size > 1;
     const canEditNotebook = notebookAccess.canEdit && !trashed;
     const weeks = tabWeekLabels(
-      visible.map((t) => t.meetingOccurrenceStart),
+      visible.map(noteDay),
       terms,
       APPLICATION_TZ,
     );
@@ -291,8 +300,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ...(meetingInfo ? { meetingInfo } : {}),
       tabs: visible.map((t, i) => {
         let date: string | null = null;
-        if (t.meetingOccurrenceStart) {
-          const ymd = getZonedYMD(t.meetingOccurrenceStart, APPLICATION_TZ);
+        const day = noteDay(t);
+        if (day) {
+          const ymd = getZonedYMD(day, APPLICATION_TZ);
           date = `${ymd.year}-${String(ymd.month).padStart(2, "0")}-${String(ymd.day).padStart(2, "0")}`;
         }
         return {
@@ -930,6 +940,7 @@ function DocumentPage() {
               )}
               {attendance?.selfCheckIn && (
                 <CheckInPanel
+                  key={`${attendance.meetingId}:${attendance.panel.startIso}`}
                   meetingId={attendance.meetingId}
                   meetingLabel={attendance.meetingLabel}
                   viewerInvited={attendance.viewerInvited}

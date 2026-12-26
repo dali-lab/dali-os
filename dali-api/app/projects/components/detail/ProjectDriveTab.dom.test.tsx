@@ -4,7 +4,7 @@ import { createRoutesStub, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
-import { renderDom } from "~/test-utils/render";
+import { renderDom, typeInto } from "~/test-utils/render";
 import { ProjectDriveTab } from "./ProjectDriveTab";
 
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
@@ -142,5 +142,57 @@ describe("New in a project's Drive tab", () => {
     await press("drive-new-folder-p1");
     expect(names(page)).not.toContain("New folder");
     expect(document.body.textContent).toContain("Couldn't create the folder");
+  });
+});
+
+describe("a type filter in a project's Drive tab", () => {
+  it("offers to clear a filter that matches nothing", async () => {
+    window.localStorage.setItem("dali_drive_view", "list");
+    const page = await mount({
+      items: [
+        { ...FOLDER, type: "doc", id: "d1", title: "Notes" },
+        { ...FOLDER, type: "whiteboard", id: "w1", title: "Sketch", parentFolderId: "f9" },
+      ],
+    });
+    const choose = async (label: string) => {
+      const found = [...document.querySelectorAll<HTMLElement>("button, [role=option]")].filter((el) => el.textContent?.startsWith(label));
+      await act(async () => found.at(-1)!.click());
+      await settle();
+    };
+    await choose("Filter");
+    await choose("Type");
+    await choose("Whiteboard");
+    expect(page.textContent).toContain("Nothing of that type here");
+    await act(async () => [...page.querySelectorAll("button")].filter((b) => b.textContent === "Clear filters").at(-1)!.click());
+    await settle();
+    window.localStorage.clear();
+    expect(page.textContent).not.toContain("Nothing of that type here");
+    expect(page.textContent).toContain("Notes");
+  });
+
+  it("clears the filter along with a search that matches nothing", async () => {
+    window.localStorage.setItem("dali_drive_view", "list");
+    const page = await mount({
+      items: [
+        { ...FOLDER, type: "doc", id: "d1", title: "Notes" },
+        { ...FOLDER, type: "whiteboard", id: "w1", title: "Sketch" },
+      ],
+    });
+    const choose = async (label: string) => {
+      const found = [...document.querySelectorAll<HTMLElement>("button, [role=option]")].filter((el) => el.textContent?.startsWith(label));
+      await act(async () => found.at(-1)!.click());
+      await settle();
+    };
+    await choose("Filter");
+    await choose("Type");
+    await choose("Whiteboard");
+    expect(page.textContent).toContain("1 of 2");
+    typeInto(page.querySelector<HTMLInputElement>('input[placeholder^="Search"]')!, "zzz");
+    await act(async () => void (await new Promise((r) => setTimeout(r, 400))));
+    expect(page.textContent).not.toContain("1 of 2");
+    await choose("Clear filters");
+    window.localStorage.clear();
+    expect(page.textContent).toContain("Notes");
+    expect(page.textContent).toContain("Sketch");
   });
 });

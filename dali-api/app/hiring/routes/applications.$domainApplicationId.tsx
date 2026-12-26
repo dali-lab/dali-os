@@ -42,6 +42,7 @@ import {
   buildApplicationTimeline,
   visibleTimeline,
 } from "~/hiring/lib/application-timeline";
+import { applicationState } from "~/hiring/lib/application-pipeline-filter";
 import { findFinalizableDraft } from "~/hiring/lib/decision-pills";
 import { getEducationEngagement } from "~/education/lib/engagement.server";
 import { EducationEngagementPanel } from "~/education/components/EducationEngagementPanel";
@@ -452,7 +453,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // to the hiring lead's Decisions list, and every other Finalize button lives
   // on the domain lead dashboard behind an UnderReview gate. So the page that
   // creates the Draft offers the next step itself.
-  const finalizableDraft = canMoveStage ? findFinalizableDraft(decisions) : null;
+  const finalizableDraft = canMoveStage ? findFinalizableDraft(decisionRows) : null;
 
   // For each delibs session, find which column this DA sits in (if any). Some
   // closed sessions may not contain the DA at all — exclude those.
@@ -504,18 +505,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 
   const cycleDomain = da.application.applicationCycle.domains.find((d) => d.domainId === effectiveDomainId);
-  const lastSubmittedAt = da.application.statusUpdates
-    .filter((u) => u.newStatus === "Submitted")
-    .reduce<Date | null>((latest, u) => (!latest || u.createdAt > latest ? u.createdAt : latest), null);
   const lateBy = lateByLabel(
-    da.submittedAt ? lastSubmittedAt : null,
+    applicationState(da.application.statusUpdates) === "Draft" ? null : da.submittedAt,
     cycleDomain ? domainCloseDate(cycleDomain, da.application.applicationCycle) : null,
   );
 
   const status = applicationStatusLook(
     pipelineStage(
       {
-        closureReason: da.closureReason,
+        closureReason:
+          da.closureReason === "AcceptedElsewhere" && !canSeePreReleaseDecisions ? null : da.closureReason,
         submittedAt: da.submittedAt,
         application: { statusUpdates: da.application.statusUpdates },
         decisions: [...decisionRows].reverse(),
@@ -663,7 +662,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   return { ok: true };
 }
 
-export default function ApplicationReadOnlyDetail() {
+export default function ApplicationReadOnlyRoute() {
+  const { domainApplicationId } = useLoaderData<typeof loader>();
+  return <ApplicationReadOnlyDetail key={domainApplicationId} />;
+}
+
+function ApplicationReadOnlyDetail() {
   const data = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
 

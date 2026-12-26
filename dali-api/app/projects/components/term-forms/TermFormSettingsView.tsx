@@ -10,7 +10,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { FormBindingRow, type BindableForm } from "~/forms/components/FormBindingRow";
 import { postTermFormAction, TERM_FORMS_ACTION_URL } from "~/projects/lib/term-forms-client";
-import { changeFormWarning, combineLocal, lockMissingNote, splitLocal, undoOpeningDescription, type TermFormSlot } from "~/projects/lib/term-forms-copy";
+import { changeFormWarning, combineEastern, lockMissingNote, splitEastern, undoOpeningDescription, type TermFormSlot } from "~/projects/lib/term-forms-copy";
 import type { TermFormBindingView, TermFormState } from "~/projects/lib/term-forms.server";
 
 const GATE_OPTIONS = [
@@ -31,7 +31,7 @@ export type TermFormSettingsProps = {
   responded: number;
   missing: number | null;
   gateAudience: string | null;
-  onUndone: () => void;
+  onUndone: () => void | Promise<void>;
   onChanged: () => void;
 };
 
@@ -55,10 +55,10 @@ export function TermFormSettingsView(props: TermFormSettingsProps) {
   const termName = termCodeLabel(term.code);
   const fields = { slot, termId: term.id };
 
-  const initialClose = splitLocal(binding.closesAt, "23:59");
+  const initialClose = splitEastern(binding.closesAt, "23:59");
   const [closeDate, setCloseDate] = useState(initialClose.date);
   const [closeTime, setCloseTime] = useState(initialClose.time);
-  const closesAt = combineLocal(closeDate, closeTime);
+  const closesAt = combineEastern(closeDate, closeTime);
   const closeChanged = (closesAt ?? null) !== (binding.closesAt ? new Date(binding.closesAt).toISOString() : null);
   const [gate, setGate] = useState(props.gateAudience ?? "");
   const [pending, setPending] = useState<"dates" | "lock" | "undo" | null>(null);
@@ -93,7 +93,7 @@ export function TermFormSettingsView(props: TermFormSettingsProps) {
       tone: "destructive",
     });
     if (!ok) return;
-    if (await post("undo", { intent: "undo-open" }, `${slotLabel} isn't open for ${termName} anymore.`)) onUndone();
+    if (await post("undo", { intent: "undo-open" }, `${slotLabel} isn't open for ${termName} anymore.`)) await onUndone();
   }
 
   const datesEditable = state === "open" || state === "scheduled";
@@ -119,7 +119,7 @@ export function TermFormSettingsView(props: TermFormSettingsProps) {
         </section>
 
         {datesEditable && (
-          <Section title="Close date" hint="Leave empty to keep it open until Core closes it.">
+          <Section title="Close date" hint="Eastern time. Leave empty to keep it open until Core closes it.">
             <div className="grid grid-cols-[1fr_auto_auto] gap-2">
               <DateField mode="date" value={closeDate} onChange={setCloseDate} ariaLabel="Close date" placeholder="Pick a date" />
               <TimeField value={closeTime} onChange={setCloseTime} ariaLabel="Close time" />

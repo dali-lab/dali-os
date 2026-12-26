@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MeetWith } from "~/calendar/components/CalendarSidebar";
+import type { DirectoryStatus } from "~/calendar/lib/participant-options";
 import type { GroupOption, UserOption } from "~/calendar/lib/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,13 +22,19 @@ const GROUPS: GroupOption[] = [
   { id: "g2", name: "Core", memberIds: ["u1"], projectId: null, systemKey: "core" },
 ];
 
-async function mount() {
+async function mount(directoryStatus?: DirectoryStatus) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () =>
     root.render(
-      createElement(MeetWith, { users: USERS, groups: GROUPS, onPick, onPickGroup }),
+      createElement(MeetWith, {
+        users: directoryStatus ? [] : USERS,
+        groups: directoryStatus ? [] : GROUPS,
+        directoryStatus,
+        onPick,
+        onPickGroup,
+      }),
     ),
   );
 }
@@ -91,6 +98,16 @@ describe("MeetWith", () => {
     expect(onPick).toHaveBeenCalledWith("u1");
     expect(onPickGroup).not.toHaveBeenCalled();
     expect(input().value).toBe("");
+  });
+
+  it.each([
+    ["loading", "Loading people and groups…"],
+    ["failed", "Couldn't load people and groups. Reload the page to try again."],
+  ] as const)("does not say nobody matches while the directory is %s", async (status, line) => {
+    await mount(status);
+    await type("ada");
+    expect(container.textContent).toContain(line);
+    expect(container.textContent).not.toContain("No people or groups match");
   });
 
   it("says when nobody matches", async () => {

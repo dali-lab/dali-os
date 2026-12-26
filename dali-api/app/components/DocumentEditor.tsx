@@ -1,5 +1,7 @@
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { buttonClasses } from "~/components/ui/Button";
+import { isComposing } from "~/components/ui/composing";
+import { savePageMeta as postPageMeta, savePageStyle } from "~/components/doc/save-page-meta";
 import {
   useCallback,
   useEffect,
@@ -7,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -300,19 +303,12 @@ export function DocumentEditor({
   const [typo, setTypo] = useState<PageTypography>(
     initialTypography ?? DEFAULT_TYPOGRAPHY,
   );
+  const savedTypoRef = useRef(typo);
 
   async function saveTypography(next: PageTypography) {
     setTypo(next);
-    try {
-      await fetch(`/api/pages/${pageId}/typography`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(next),
-      });
-    } catch {
-      // Keep the optimistic value; the next load resyncs from the server.
-    }
+    if (await savePageStyle(pageId, next, toast)) savedTypoRef.current = next;
+    else setTypo((now) => (now === next ? savedTypoRef.current : now));
   }
 
   // ⌘F / Ctrl-F — open find bar when focus is inside the doc surface.
@@ -500,19 +496,15 @@ export function DocumentEditor({
   }, [focusMentionUserId]);
 
   async function savePageMeta(patch: { iconEmoji?: string | null; coverImageUrl?: string | null }) {
+    const before = { iconEmoji, coverImageUrl };
     if (patch.iconEmoji !== undefined) setIconEmoji(patch.iconEmoji);
     if (patch.coverImageUrl !== undefined) setCoverImageUrl(patch.coverImageUrl);
-    try {
-      await fetch(`/api/documents/${pageId}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
+    if (await postPageMeta(pageId, patch, toast)) {
       revalidator.revalidate();
-    } catch (err) {
-      console.error("[document] failed to save page metadata", err);
+      return;
     }
+    if (patch.iconEmoji !== undefined) setIconEmoji((now) => (now === patch.iconEmoji ? before.iconEmoji : now));
+    if (patch.coverImageUrl !== undefined) setCoverImageUrl((now) => (now === patch.coverImageUrl ? before.coverImageUrl : now));
   }
 
   async function convertToNotebook() {
@@ -538,46 +530,41 @@ export function DocumentEditor({
     navigate(`/documents/${created.data.id}`);
   }
 
+  async function saveTemplateSetting(body: unknown, undo: () => void) {
+    const saved = await sendJson({ url: `/api/pages/${pageId}/template`, body });
+    if (saved.ok) {
+      revalidator.revalidate();
+      return;
+    }
+    undo();
+    toast.error("Couldn't change the template setting. Try again.");
+  }
+
   async function toggleTemplate() {
     const next = !templateMarked;
     setTemplateMarked(next);
-    await fetch(`/api/pages/${pageId}/template`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ intent: "setTemplate", isTemplate: next }),
-    });
-    revalidator.revalidate();
+    await saveTemplateSetting({ intent: "setTemplate", isTemplate: next }, () => setTemplateMarked(!next));
   }
 
   async function toggleProjectMeetingNoteTemplate() {
     const next = !projectMeetingNoteActive;
     setProjectMeetingNoteActive(next);
-    await fetch(`/api/pages/${pageId}/template`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ intent: "setProjectMeetingNoteTemplate", active: next }),
-    });
-    revalidator.revalidate();
+    await saveTemplateSetting({ intent: "setProjectMeetingNoteTemplate", active: next }, () => setProjectMeetingNoteActive(!next));
   }
 
   async function applyLabMeetingNoteDefault(next: MeetingNoteType | null) {
     const meetingType = next ?? labMeetingNoteDefault;
     if (!meetingType) return;
     setLabMeetingNoteDefaultState(next);
-    await fetch(`/api/pages/${pageId}/template`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ intent: "setLabMeetingNoteDefault", meetingType, active: next !== null }),
-    });
-    revalidator.revalidate();
+    await saveTemplateSetting({ intent: "setLabMeetingNoteDefault", meetingType, active: next !== null }, () =>
+      setLabMeetingNoteDefaultState(labMeetingNoteDefault),
+    );
   }
 
   // Debounced title save — fires at most once per 800ms burst.
   const titleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (titleTimer.current) clearTimeout(titleTimer.current); }, []);
+  const savedTitleRef = useRef(initialTitle.trim());
+  const sentTitleRef = useRef(initialTitle.trim());
 
   // FIX 5: read textContent from the DOM directly (not React state) to avoid
   // feeding state back into the controlled h1 which resets the caret to 0.
@@ -585,31 +572,35 @@ export function DocumentEditor({
     pendingTitleRef.current = text;
     setLocallyEdited(true);
     if (titleTimer.current) clearTimeout(titleTimer.current);
-    titleTimer.current = setTimeout(() => {
-      const trimmed = pendingTitleRef.current.trim();
-      if (trimmed) void persistTitle(trimmed);
-    }, 800);
+    titleTimer.current = setTimeout(() => flushTitle(), 800);
   }
 
-  async function persistTitle(trimmed: string) {
-    setSavingTitle(true);
-    try {
-      await fetch(`/api/documents/${pageId}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: trimmed }),
-      });
+  function flushTitle(leaving = false) {
+    if (titleTimer.current) clearTimeout(titleTimer.current);
+    titleTimer.current = null;
+    const trimmed = pendingTitleRef.current.trim();
+    if (trimmed && trimmed !== sentTitleRef.current) void persistTitle(trimmed, leaving);
+  }
+
+  async function persistTitle(trimmed: string, leaving = false) {
+    sentTitleRef.current = trimmed;
+    if (!leaving) setSavingTitle(true);
+    const saved = await postPageMeta(pageId, { title: trimmed }, toast, { keepalive: leaving });
+    if (!leaving) setSavingTitle(false);
+    if (saved) {
+      savedTitleRef.current = trimmed;
       revalidator.revalidate();
-      if (typeof window !== "undefined") {
-        window.parent.postMessage(
-          { type: "dali:documentTitleChanged", pageId, title: trimmed },
-          window.location.origin,
-        );
-      }
-    } finally {
-      setSavingTitle(false);
+      window.parent.postMessage(
+        { type: "dali:documentTitleChanged", pageId, title: trimmed },
+        window.location.origin,
+      );
+      return;
     }
+    if (sentTitleRef.current !== trimmed) return;
+    sentTitleRef.current = savedTitleRef.current;
+    if (titleFocusedRef.current || pendingTitleRef.current.trim() !== trimmed) return;
+    pendingTitleRef.current = savedTitleRef.current;
+    if (titleRef.current) titleRef.current.textContent = savedTitleRef.current;
   }
 
   function renameFromCrumb(name: string) {
@@ -625,8 +616,16 @@ export function DocumentEditor({
   useLayoutEffect(() => {
     if (titleRef.current) {
       titleRef.current.textContent = initialTitle;
-      pendingTitleRef.current = initialTitle;
     }
+    pendingTitleRef.current = initialTitle;
+    savedTitleRef.current = initialTitle.trim();
+    sentTitleRef.current = initialTitle.trim();
+    const leave = () => flushTitle(true);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId]);
 
@@ -647,6 +646,7 @@ export function DocumentEditor({
 
   // "Enter" in the title moves focus into the first editor block.
   function onTitleKeyDown(e: KeyboardEvent<HTMLHeadingElement>) {
+    if (isComposing(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       // Focus the BlockNote editor's first block. BlockNote's root div carries
@@ -982,9 +982,8 @@ export function DocumentEditor({
                   onFocus={() => { titleFocusedRef.current = true; }}
                   onBlur={(e) => {
                     titleFocusedRef.current = false;
-                    // Save on blur in addition to the debounce.
-                    const text = (e.currentTarget.textContent ?? "").replace(/\n/g, "");
-                    scheduleTitleSave(text);
+                    pendingTitleRef.current = (e.currentTarget.textContent ?? "").replace(/\n/g, "");
+                    flushTitle();
                   }}
                   onInput={(e) => scheduleTitleSave((e.currentTarget.textContent ?? "").replace(/\n/g, ""))}
                   onKeyDown={onTitleKeyDown}
@@ -1075,16 +1074,15 @@ export function DocumentEditor({
 
           {/* Body */}
           <div className="mt-4 relative" ref={bodyRef}>
-            {/* Find & replace bar: floats at the top-right of the document area,
-                above the editor, below the top bar. Unmounted when closed so
-                cleanup decorations fire via the FindReplaceBar unmount effect. */}
             {findOpen && liveEditorRef.current && (
-              <FindReplaceBar
-                editor={liveEditorRef.current}
-                canEdit={canEdit}
-                onClose={() => setFindOpen(false)}
-                initialQuery={findInitialQuery}
-              />
+              <div className="dali-find-dock">
+                <FindReplaceBar
+                  editor={liveEditorRef.current}
+                  canEdit={canEdit}
+                  onClose={() => setFindOpen(false)}
+                  initialQuery={findInitialQuery}
+                />
+              </div>
             )}
             {collabToken ? (
               <DocEditor
@@ -1226,7 +1224,11 @@ export function DocumentEditor({
   );
 
   const body = (
-    <div ref={docSurfaceRef} className={`doc-surface flex flex-col${flat ? "" : " min-h-screen"}`}>
+    <div
+      ref={docSurfaceRef}
+      className={`doc-surface flex flex-col${inPanel ? " doc-surface--panel" : ""}${flat ? "" : " min-h-screen"}`}
+      style={{ "--doc-bar-h": stickyTop } as CSSProperties}
+    >
       {inPageBar && (
         <PageBarTitle
           title={initialTitle}

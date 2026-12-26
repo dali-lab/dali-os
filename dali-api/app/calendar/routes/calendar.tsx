@@ -13,7 +13,11 @@ import {
 } from "~/calendar/components/lazy-overlays";
 import { whenIdle } from "~/components/NavPreloader";
 import { Eye, Loader2, PanelLeft, Plus } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Z } from "~/components/ui/z";
 import { getZonedYMD } from "~/lib/timezone";
+import { isoToZonedLocal } from "~/calendar/lib/composer-fields";
+import { dropOneVisitParams } from "~/calendar/lib/one-visit-params";
 import { payPeriodFor } from "~/lib/pay-period";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
@@ -93,7 +97,7 @@ export function shouldRevalidate({
   if (formMethod && formMethod.toUpperCase() !== "GET") return defaultShouldRevalidate;
   if (currentUrl.href === nextUrl.href) return defaultShouldRevalidate;
   if (currentUrl.pathname !== nextUrl.pathname) return defaultShouldRevalidate;
-  const cur = new URLSearchParams(currentUrl.search);
+  const cur = dropOneVisitParams(new URLSearchParams(currentUrl.search));
   const next = new URLSearchParams(nextUrl.search);
   const anchorOf = (p: URLSearchParams) => p.get("anchor") ?? p.get("weekStart");
   const sameAnchor = anchorOf(cur) === anchorOf(next);
@@ -187,7 +191,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   const closeSettings = () =>
     setSearchParams(
       (prev) => {
-        const next = new URLSearchParams(prev);
+        const next = dropOneVisitParams(new URLSearchParams(prev));
         next.delete("settings");
         return next;
       },
@@ -242,7 +246,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   // a project's "Schedule meeting" seeds its whole group.
   const [createModalUsers, setCreateModalUsers] = useState<string[]>([]);
   const [createModalGroups, setCreateModalGroups] = useState<string[]>([]);
-  const participants = useParticipantOptions(data.hasDirectory, createModalOpen);
+  const { options: participants, status: directoryStatus } = useParticipantOptions(data.hasDirectory, createModalOpen);
   // Every create path (grid drag, New button, project deep link) lands here.
   // Passing no slot opens the modal on its own defaults.
   const openCreateModal = (
@@ -404,12 +408,16 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     anchorMonth,
     rangeLabel,
     rangeTitle,
-    changeView,
+    changeView: showView,
     navigate,
     goToday,
     onTodayNow,
     goToDay,
   } = useCalendarView(data.timezone);
+  const changeView: typeof showView = (next, options) => {
+    setTimesheetSel(null);
+    showView(next, options);
+  };
   const retimeEntry = useRetimeTimeEntry(days, data.timezone);
   const rangeStartIso = rangeStart.toISOString();
   const rangeEndIso = rangeEnd.toISOString();
@@ -454,11 +462,13 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     Boolean(timesheetSel) ||
     Boolean(logHours) ||
     createModalOpen ||
+    Boolean(editMeetingId) ||
     Boolean(searchAnchor) ||
     linkedSettingsSection !== null;
   useEffect(() => {
     if (anyModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -581,16 +591,15 @@ function CalendarScreen({ data }: { data: LoaderData }) {
         onEntryClick: (t, startIso, endIso) => {
           if (t.id.startsWith("pending:")) return;
           const { dayIdx, startHour, endHour } = toGridRange(days, data.timezone, startIso, endIso);
-          const day = days[dayIdx];
-          if (!day) return;
+          if (dayIdx < 0) return;
           setTimesheetSel({
             mode: "edit",
             entry: t,
             dayIdx,
             startHour,
             endHour,
-            startLocal: dayHourToLocal(day.dateUtc, startHour),
-            endLocal: dayHourToLocal(day.dateUtc, endHour),
+            startLocal: isoToZonedLocal(startIso, data.timezone),
+            endLocal: isoToZonedLocal(endIso, data.timezone),
           });
         },
       }),
@@ -667,6 +676,22 @@ function CalendarScreen({ data }: { data: LoaderData }) {
 
   const linkedEvent =
     timesheetSel?.mode === "edit" ? linkedEventFor(timesheetSel.entry, data.externalEvents) : null;
+
+  const entryEditor =
+    timesheetSel?.mode === "edit" ? (
+      <TimesheetEditPopover
+        entry={timesheetSel.entry}
+        startLocal={timesheetSel.startLocal}
+        endLocal={timesheetSel.endLocal}
+        myRoles={data.myRoles}
+        linkedEvent={linkedEvent}
+        linkedEventCalendar={
+          linkedEvent?.calendarId ? calendarLabels(data).get(linkedEvent.calendarId) : undefined
+        }
+        timezone={data.timezone}
+        onClose={() => setTimesheetSel(null)}
+      />
+    ) : null;
 
   // A sensible default slot for the Add button, which has no drag to seed it:
   // today if it's in range, else the first visible day, 9am for the user's
@@ -759,7 +784,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
               className="max-md:order-4"
               open={Boolean(searchAnchor)}
               onToggle={setSearchAnchor}
-              shortcutEnabled={!anyModalOpen && !editMeetingId}
+              shortcutEnabled={!anyModalOpen}
             />
             <Button onClick={() => startCreate()} className="max-md:order-1 max-md:ml-auto">
               <Plus className="size-icon" />
@@ -791,6 +816,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
             onHoverRole={setHoveredRoleKey}
             users={participants.users}
             groups={participants.groups}
+            directoryStatus={directoryStatus}
             onMeetWith={(userId) => openCreateModal(undefined, undefined, [userId])}
             onMeetWithGroup={(groupId) => openCreateModal(undefined, undefined, [], [groupId])}
           />
@@ -868,24 +894,12 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                             <TimesheetDragPopover
                               startLocal={timesheetSel.startLocal}
                               endLocal={timesheetSel.endLocal}
+                              timezone={data.timezone}
                               myRoles={data.myRoles}
                               onClose={() => setTimesheetSel(null)}
                             />
                           ) : (
-                            <TimesheetEditPopover
-                              entry={timesheetSel.entry}
-                              startLocal={timesheetSel.startLocal}
-                              endLocal={timesheetSel.endLocal}
-                              myRoles={data.myRoles}
-                              linkedEvent={linkedEvent}
-                              linkedEventCalendar={
-                                linkedEvent?.calendarId
-                                  ? calendarLabels(data).get(linkedEvent.calendarId)
-                                  : undefined
-                              }
-                              timezone={data.timezone}
-                              onClose={() => setTimesheetSel(null)}
-                            />
+                            entryEditor
                           )
                       : undefined
                   }
@@ -914,10 +928,24 @@ function CalendarScreen({ data }: { data: LoaderData }) {
               )}
           </section>
         </div>
+      {view === "agenda" &&
+        entryEditor &&
+        createPortal(
+          <div
+            className={cn("fixed inset-0 flex items-center justify-center bg-os-overlay p-4", Z.modal)}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setTimesheetSel(null);
+            }}
+          >
+            {entryEditor}
+          </div>,
+          document.body,
+        )}
       {logHours && (
         <LogHoursDialog
           startLocal={logHours.startLocal}
           endLocal={logHours.endLocal}
+          timezone={data.timezone}
           myRoles={data.myRoles}
           onClose={() => setLogHours(null)}
         />
@@ -949,7 +977,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
               // Jump to the event's day in the viewer's timezone — an evening ET
               // event is the next UTC day, so navigate by the zoned Y-M-D, not the
               // raw instant.
-              const { year, month, day } = getZonedYMD(new Date(hit.startIso), data.timezone);
+              const { year, month, day } = getZonedYMD(new Date(hit.startIso), hit.allDay ? "UTC" : data.timezone);
               goToDay(new Date(Date.UTC(year, month - 1, day)));
               setSearchAnchor(null);
             }}
@@ -967,6 +995,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
         {createModalOpen && (
           <CreateEventModal
             data={{ ...data, weekStartIso, ...participants }}
+            directoryStatus={directoryStatus}
             startLocal={createModalSlot?.startLocal}
             endLocal={createModalSlot?.endLocal}
             initialUserIds={createModalUsers}

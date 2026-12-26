@@ -36,7 +36,9 @@ function useProgressWriter(serverKeys: string[], preview: boolean) {
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const toast = useToast();
   const [pending, setPending] = useState<string[]>([]);
-  useEffect(() => setPending([]), [serverKeys]);
+  useEffect(() => {
+    if (!preview) setPending([]);
+  }, [serverKeys, preview]);
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data && !fetcher.data.ok) {
       toast.error(fetcher.data.error ?? "Your progress didn't save. Try again.");
@@ -77,6 +79,9 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
   const [unlocked, setUnlocked] = useState<JourneyModule[] | null>(null);
   useEffect(() => setUnlocked(null), [mod.id]);
   const closeDialog = useCallback(() => setUnlocked(null), []);
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const status = getModuleStatus(mod, completed, preview);
   const basePath = links.base;
@@ -258,7 +263,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
         </div>
       )}
 
-      {view === "lab" && hasLab(mod) && status !== "locked" && typeof document !== "undefined" &&
+      {view === "lab" && hasLab(mod) && status !== "locked" && mounted &&
         createPortal(
           <div className={`fixed inset-0 ${Z.takeover} bg-background font-os text-foreground`}>
             {mod.studio ? (

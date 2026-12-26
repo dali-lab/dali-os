@@ -21,7 +21,6 @@ vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn(async () => 
 vi.mock("../../lib/visibility", () => ({ canViewMentorship: vi.fn(), canViewMentorNote: vi.fn() }));
 vi.mock("../../lib/pair-notebook.server", () => ({ ensureMentorNotePage: vi.fn() }));
 vi.mock("../../lib/note-body.server", () => ({ readMentorNoteBlocks: vi.fn(async () => []) }));
-vi.mock("../../components/BackLink", () => ({ BackLink: () => null }));
 vi.mock("../../components/MentorNoteView", () => ({ MentorNoteView: () => null }));
 
 import { requireAuth, isLabMemberSession } from "~/lib/auth";

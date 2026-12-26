@@ -3,9 +3,8 @@ import { Link, useFetcher } from "react-router";
 import { Select } from "~/components/ui/floating";
 import type { MaintenancePlan } from "~/generated/prisma/enums";
 import { centsToDollars, MAINTENANCE_PLANS, maintenanceLabel } from "../../lib/partner-renewals";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalCancel, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import type { PlanningProjectInfo } from "../../lib/planning-gap.server";
 import { PlanBlock, spotsKey, type CoreMember, type DomainOption } from "./PlanBlock";
@@ -25,7 +24,7 @@ type PlanningProjectProps = {
 export function PlanningProjectModal({ onClose, ...props }: PlanningProjectProps & { onClose: () => void }) {
   const { project, info } = props;
   return (
-    <Modal open isDirty={false} onClose={onClose} labelledBy="planning-project-title" containerClassName={modalCardClass("large")}>
+    <Modal open onClose={onClose} labelledBy="planning-project-title" containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId="planning-project-title"
         title={
@@ -43,9 +42,7 @@ export function PlanningProjectModal({ onClose, ...props }: PlanningProjectProps
         <Link to={`/projects/${project.id}`} className="text-sm font-medium text-os-accent-ink hover:underline">
           Open project →
         </Link>
-        <Button variant="ghost" onClick={onClose}>
-          Close
-        </Button>
+        <ModalCancel onCancel={onClose}>Close</ModalCancel>
       </div>
     </Modal>
   );

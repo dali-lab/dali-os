@@ -58,6 +58,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
       }
     } catch (e) {
       console.error("Failed to add reviewer:", e);
+      toast.error("Couldn't reach the server.");
     }
   }
 
@@ -135,6 +136,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
             tabIndex={0}
             onClick={() => setOpenReview(r)}
             onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 setOpenReview(r);

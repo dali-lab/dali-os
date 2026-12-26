@@ -22,6 +22,8 @@ import { Tooltip } from "~/components/ui/floating";
 import { MeetingStrip } from "~/components/meeting/MeetingStrip";
 import { meetingPlaceLabel, meetingSubtitle } from "~/components/meeting/meeting-strip-model";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
+import { savePageMeta } from "~/components/doc/save-page-meta";
 import { ItemMenu } from "~/components/drive/ItemMenu";
 import { acquireCollabDoc, releaseCollabDoc, nameToHexColor } from "~/components/doc/collab-doc";
 import { whiteboardRoomName } from "~/collab/roomName";
@@ -34,17 +36,13 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
   const { pageId, title, canEdit, collabToken, userName, photoUrl, meeting, canManageAccess, workspaceType } = props;
   const navigate = useNavigate();
   const revalidator = useRevalidator();
+  const toast = useToast();
   const [shareOpen, setShareOpen] = useState(false);
   const [emoji, setEmoji] = useState(props.iconEmoji);
   async function savePage(patch: { title?: string; iconEmoji?: string | null }) {
     if (patch.iconEmoji !== undefined) setEmoji(patch.iconEmoji);
-    await fetch(`/api/documents/${pageId}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    revalidator.revalidate();
+    if (await savePageMeta(pageId, patch, toast)) revalidator.revalidate();
+    else if (patch.iconEmoji !== undefined) setEmoji((now) => (now === patch.iconEmoji ? emoji : now));
   }
   const dialog = useDialog();
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);

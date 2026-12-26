@@ -19,7 +19,7 @@ Sometimes a domain is short after the cycle and someone applies another way, suc
 6. Write why they're being accepted after the cycle. The note is shown above their application.
 7. Select **Review and accept**, check what will happen, and preview the email if you like. Then select **Accept and send**.
 
-Accepting saves their application to the cycle, makes them a member of the domain, creates their DALI Google account and sends the Accepted email with their sign-in details, the same as releasing an acceptance from **Decisions to release**. A Completed cycle stays Completed. You can't undo it.
+Accepting saves their application to the cycle, makes them a member of the domain, creates their DALI Google account and sends the Accepted email with their sign-in details, the same as releasing an acceptance from **Decisions to release**. A cycle that is Done stays Done. You can't undo it.
 
 People you accept this way are listed under **Added after the cycle**, with a link to their application.
 

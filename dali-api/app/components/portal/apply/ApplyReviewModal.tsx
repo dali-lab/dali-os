@@ -2,7 +2,8 @@ import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { QuestionList } from "~/hiring/components/ApplicationAnswers";
-import { getDomainColor, getPickedQuestions, visibleGeneralParts, type DomainShape } from "~/hiring/lib/apply-sections";
+import { getDomainColor, getPickedQuestions, visibleGeneralParts, type DomainLock, type DomainShape } from "~/hiring/lib/apply-sections";
+import { returnsLine } from "~/hiring/lib/apply-check";
 import { joinNames } from "~/hiring/lib/tracker-stage";
 import { termCodeLabel } from "~/lib/display";
 import type { Question } from "~/types";
@@ -21,7 +22,7 @@ export type ApplyReviewModalProps = {
   startTermId: string | null;
   selectedDomainIds: string[];
   domains: DomainShape[];
-  closedDomainIds: Set<string>;
+  lockedDomains: Record<string, DomainLock>;
   formQuestions: Question[];
   answers: Record<string, string>;
   domainAnswers: Record<string, Record<string, string>>;
@@ -40,9 +41,9 @@ export function ApplyReviewModal({
   isAlreadySubmitted,
   startTermOptions,
   startTermId,
-  selectedDomainIds,
+  selectedDomainIds: allSelectedDomainIds,
   domains,
-  closedDomainIds,
+  lockedDomains,
   formQuestions,
   answers,
   domainAnswers,
@@ -51,6 +52,14 @@ export function ApplyReviewModal({
   continuedInterest,
   continuedAnswers,
 }: ApplyReviewModalProps) {
+  const lockedAs = (...locks: DomainLock[]) => allSelectedDomainIds.filter(id => locks.includes(lockedDomains[id]));
+  const namesOf = (ids: string[]) =>
+    ids.map(id => domains.find(d => d.id === id)?.name).filter((name): name is string => !!name);
+  const selectedDomainIds = allSelectedDomainIds.filter(
+    id => !lockedDomains[id] || ["inReview", "returning"].includes(lockedDomains[id]),
+  );
+  const returningNames = namesOf(lockedAs("returning"));
+  const unsentNames = namesOf(lockedAs("unsent"));
   return (
     <Modal
       open={open}
@@ -97,10 +106,10 @@ export function ApplyReviewModal({
             </p>
           )}
           {(() => {
-            const closedSelected = selectedDomainIds.filter(id => closedDomainIds.has(id));
+            const closedSelected = lockedAs("inReview");
             if (closedSelected.length === 0) return null;
             const openNames = selectedDomainIds
-              .filter(id => !closedDomainIds.has(id))
+              .filter(id => !lockedDomains[id])
               .map(id => domains.find(d => d.id === id)?.name)
               .filter(Boolean);
             const closedNames = closedSelected
@@ -113,6 +122,14 @@ export function ApplyReviewModal({
               </p>
             );
           })()}
+          {returningNames.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">{returnsLine(returningNames)}</p>
+          )}
+          {unsentNames.length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {joinNames(unsentNames)} closed before you submitted {unsentNames.length === 1 ? "it, so it" : "them, so they"} won't be reviewed.
+            </p>
+          )}
         </div>
 
         {(() => {

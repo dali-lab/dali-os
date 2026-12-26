@@ -1,13 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import type { Location } from "react-router";
-import { useLeaveGuard } from "~/components/leave-guard";
+import { leavesPage, useLeaveGuard } from "~/components/leave-guard";
 import { Button } from "~/components/ui/Button";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
 import { focusQuietly } from "~/lib/focus-quietly";
-
-const PAGE_TAB = ["tab"];
 
 type SaveBarProps = {
   dirty: boolean;
@@ -31,18 +28,12 @@ type SaveBarProps = {
 };
 
 /** The one place to save a page form: a card as wide as the form, floating at the bottom while something changed. It goes after the form's cards, never inside one. Leaving with edits asks first. */
-export function SaveBar({ dirty, leaveOn = PAGE_TAB, changed, ...bar }: SaveBarProps) {
+export function SaveBar({ dirty, leaveOn, changed, ...bar }: SaveBarProps) {
   const { saving = false, disabled = false, onDiscard, onSave } = bar;
   const saveRef = useRef<HTMLButtonElement>(null);
-  const blocks = ({ currentLocation, nextLocation }: { currentLocation: Location; nextLocation: Location }) => {
-    if (currentLocation.pathname !== nextLocation.pathname) return true;
-    const from = new URLSearchParams(currentLocation.search);
-    const to = new URLSearchParams(nextLocation.search);
-    return leaveOn.some((param) => from.get(param) !== to.get(param));
-  };
   useLeaveGuard({
     dirty: () => dirty && !saving && onDiscard !== undefined,
-    blocks,
+    blocks: leavesPage(leaveOn),
     changed: () => changed ?? [],
     save: disabled ? undefined : { start: () => startSave(saveRef.current, onSave), saving: () => saving },
   });

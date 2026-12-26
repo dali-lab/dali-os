@@ -45,6 +45,7 @@ import {
 } from "~/projects/components/ColumnFilters";
 import { clearFilterColumn, filterValues, type ColumnFilter } from "~/projects/lib/submission-filters";
 import {
+  RENAMED_SHOWCASE_LABELS,
   SHOWCASE_FILTER_NONE,
   type ShowcaseStatusValue,
 } from "../lib/showcase-filter";
@@ -58,7 +59,12 @@ type ProjectStatus = "Active" | "Paused" | "Archived";
 const COLUMNS: FilterColumn[] = [
   { key: "status", label: "Status", icon: CircleDot },
   { key: "term", label: "Term", scope: true, hidden: true },
-  { key: "website", label: "Website", icon: Globe },
+  {
+    key: "website",
+    label: "Website",
+    icon: Globe,
+    renamed: RENAMED_SHOWCASE_LABELS,
+  },
   { key: "partner", label: "Partner", icon: Handshake },
 ];
 
@@ -221,7 +227,7 @@ export async function action({ request }: Route.ActionArgs) {
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Could not save template." };
     }
-    return redirect(`/projects/${projectId}`);
+    return redirect(`/projects/${projectId}?tab=settings`);
   }
 
   const name = (form.get("name") as string | null)?.trim() ?? "";
@@ -238,6 +244,10 @@ export async function action({ request }: Route.ActionArgs) {
   };
   const iconEmoji = (form.get("iconEmoji") as string | null)?.trim() ?? "";
   const status = (form.get("status") as string | null) ?? "Active";
+  const STATUSES: ProjectStatus[] = ["Active", "Paused", "Archived"];
+  if (!STATUSES.includes(status as ProjectStatus)) {
+    return { error: "Invalid status." };
+  }
 
   // Start from template: when the create modal picked a template, build the new
   // project from its blueprint instead of a blank one.
@@ -250,6 +260,9 @@ export async function action({ request }: Route.ActionArgs) {
       const created = await instantiateProjectTemplate({
         templateId: fromTemplateId,
         name,
+        description: description || null,
+        status: status as ProjectStatus,
+        iconEmoji: iconEmoji || null,
         createdBy: auth.user.sub,
         initialTermId,
         partnerOrgId,
@@ -266,10 +279,6 @@ export async function action({ request }: Route.ActionArgs) {
   const partnerOrgId = (form.get("partnerOrgId") as string | null)?.trim() ?? "";
 
   if (!name) return { error: "A project name is required." };
-  const STATUSES: ProjectStatus[] = ["Active", "Paused", "Archived"];
-  if (!STATUSES.includes(status as ProjectStatus)) {
-    return { error: "Invalid status." };
-  }
   if (initialTermId) {
     const term = await prisma.term.findUnique({
       where: { id: initialTermId },

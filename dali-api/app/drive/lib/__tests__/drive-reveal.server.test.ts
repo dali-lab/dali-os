@@ -75,18 +75,18 @@ describe("driveRevealHref", () => {
 
   it("reveals the synthetic project folder for a page at a project's root", async () => {
     pages({ doc: doc({ parentPageId: null, workspaceType: "Project", workspaceId: "proj-1" }) });
-    expect(await driveRevealHref("doc", "viewer")).toBe("/drive?scope=projects&folder=proj-1&select=doc");
+    expect(await driveRevealHref("doc", "viewer")).toBe("/drive?scope=projects&folder=proj-1&select=doc&term=all");
   });
 
   it("reveals the synthetic offering folder for a page at an offering's root", async () => {
     pages({ doc: doc({ parentPageId: null, workspaceType: "EducationOffering", workspaceId: "off-1" }) });
-    expect(await driveRevealHref("doc", "viewer")).toBe("/drive?scope=education&folder=off-1&select=doc");
+    expect(await driveRevealHref("doc", "viewer")).toBe("/drive?scope=education&folder=off-1&select=doc&term=all");
   });
 
   it("prefers a real folder over the synthetic workspace folder", async () => {
     pages({ doc: doc({ workspaceType: "Project", workspaceId: "proj-1" }), sub: { kind: "Folder", parentPageId: null } });
     vi.mocked(driveFolderCrumbs).mockResolvedValue({ scope: "projects", folders: [folderCrumb("sub")] });
-    expect(await driveRevealHref("doc", "viewer")).toBe("/drive?scope=projects&folder=sub&select=doc");
+    expect(await driveRevealHref("doc", "viewer")).toBe("/drive?scope=projects&folder=sub&select=doc&term=all");
   });
 
   it("points a page reached only by a named share at Shared with me", async () => {

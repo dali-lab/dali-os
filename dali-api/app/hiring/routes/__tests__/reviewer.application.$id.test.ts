@@ -115,7 +115,7 @@ beforeEach(() => {
     lastName: "Iewer",
     email: "rev@x.com",
   });
-  mockPrisma.domainApplication = { findMany: vi.fn() };
+  mockPrisma.domainApplication = { findMany: vi.fn(), findFirst: vi.fn().mockResolvedValue(null) };
   mockPrisma.applicationReview = {
     findFirst: vi.fn().mockResolvedValue(null),
     findUnique: vi.fn().mockResolvedValue(null),
@@ -602,6 +602,40 @@ describe("reviewer.application.$id loader — application events engagement", ()
   });
 });
 
+describe("reviewer.application.$id loader — domains that left review", () => {
+  beforeEach(() => {
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ id: DESIGN_REVIEWER_ID, domainId: DESIGN_DOMAIN_ID }]);
+  });
+
+  it("asks only for domains still in review and drops leads-only fields", async () => {
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      { ...makeDA(DESIGN_DA_ID, DESIGN_DOMAIN_ID), interviewPrepNote: "Ask about the gap", closedAt: new Date(), closureReason: "AcceptedElsewhere" },
+    ]);
+    const result: any = await callLoader();
+    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].where).toMatchObject({
+      selected: true,
+      submittedAt: { not: null },
+      closureReason: null,
+    });
+    expect(result.application.domainApplications[0]).toMatchObject({ interviewPrepNote: null, closureReason: null, closedAt: null });
+    expect(result.domainClosed).toBe(false);
+  });
+
+  it("says the domain is closed when the applicant took it out, and opens no review", async () => {
+    mockPrisma.domainApplication.findMany.mockResolvedValue([]);
+    mockPrisma.domainApplication.findFirst.mockResolvedValue({ id: DESIGN_DA_ID });
+    const result: any = await callLoader();
+    expect(result.domainClosed).toBe(true);
+    expect(result.existingReview).toBeNull();
+    expect(mockPrisma.applicationReview.create).not.toHaveBeenCalled();
+  });
+
+  it("is not closed for a reviewer whose domain the applicant never picked", async () => {
+    mockPrisma.domainApplication.findMany.mockResolvedValue([]);
+    expect(((await callLoader()) as any).domainClosed).toBe(false);
+  });
+});
+
 describe("reviewer.application.$id action — save-review audit", () => {
   const EXISTING = {
     id: "review-1",
@@ -656,6 +690,22 @@ describe("reviewer.application.$id action — save-review audit", () => {
     await save({ scores: { craft: 4 }, overallRecommendation: "Lean Hire" });
     expect(mockPrisma.applicationReview.update).toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("refuses to write over a review that was submitted, and says so", async () => {
+    mockPrisma.applicationReview.findFirst.mockResolvedValue({ ...EXISTING, submittedAt: new Date() });
+    expect(await save({ scores: { craft: 1 }, overallRecommendation: "No Hire" })).toEqual({ saved: false, submitted: true });
+    expect(mockPrisma.applicationReview.update).not.toHaveBeenCalled();
+  });
+
+  it("looks for the review only on domains still in review", async () => {
+    await save({ scores: {}, overallRecommendation: "" });
+    expect(mockPrisma.applicationReview.findFirst.mock.calls[0][0].where.domainApplication).toEqual({
+      applicationId: APPLICATION_ID,
+      selected: true,
+      submittedAt: { not: null },
+      closureReason: null,
+    });
   });
 
   it("logs nothing, and says nothing was saved, when the reviewer has no review row to update", async () => {

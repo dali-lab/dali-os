@@ -74,7 +74,7 @@ async function mount(data: unknown = DATA, entry = "/admin/payroll/hire-setup") 
       path: "/admin/payroll/hire-setup",
       loader: ({ request }) => {
         loaderSpy(new URL(request.url));
-        return data;
+        return typeof data === "function" ? data(new URL(request.url)) : data;
       },
       action: async ({ request }) => {
         actionSpy(Object.fromEntries(await request.formData()));
@@ -115,6 +115,23 @@ afterEach(() => {
 });
 
 describe("Payroll hire setup page", () => {
+  it("starts the new term with its own people checked after a term switch", async () => {
+    const winter = {
+      ...DATA,
+      selectedTermId: "t-26w",
+      selectedTermCode: "26W",
+      coreCandidates: [{ ...DATA.coreCandidates[0], userId: "u-core-w" }],
+      instructorCandidates: [{ ...DATA.instructorCandidates[0], userId: "u-ins-w" }],
+    };
+    await mount((url: URL) => (url.searchParams.get("term") === "t-26w" ? winter : DATA));
+    await click(document.querySelector("button[aria-label='Term'], button[aria-label='Filter by term']")!);
+    await click([...document.querySelectorAll("[role='option']")].find((o) => o.textContent!.includes("26W"))!);
+    const params = new URL(csvHref(), "http://x").searchParams;
+    expect(params.get("term")).toBe("t-26w");
+    expect(params.get("core")).toBe("u-core-w");
+    expect(params.get("instructor")).toBe("u-ins-w");
+  });
+
   it("summarizes the export and lists every hire in one table", async () => {
     await mount();
     expect(text()).toContain("5 rows in the export: 2 project, 1 Core, 1 Instructors, 1 Technigala.");

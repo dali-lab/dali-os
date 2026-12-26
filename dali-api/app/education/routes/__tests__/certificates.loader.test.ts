@@ -87,6 +87,6 @@ describe("certificate back link", () => {
   it("sends an instructor back to the offering they manage", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "i1", type: "member" } } as never);
     vi.mocked(isOfferingManager).mockResolvedValue(true);
-    expect((await run()).back).toEqual({ to: "/education/o1", label: "Back to course" });
+    expect((await run()).back).toEqual({ to: "/education/o1?as=manage", label: "Back to course" });
   });
 });

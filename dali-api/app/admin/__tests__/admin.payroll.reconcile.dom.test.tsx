@@ -19,6 +19,7 @@ vi.mock("recharts", () => {
   return { BarChart: Pass, Bar: Pass, XAxis: Pass, YAxis: Pass, Tooltip: Pass, ResponsiveContainer: Pass, CartesianGrid: Pass };
 });
 
+import { ToastProvider } from "~/components/ui/toast";
 import PayrollReconcile, { shouldRevalidate } from "~/admin/routes/admin.payroll";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -88,19 +89,19 @@ let root: Root;
 const actionSpy = vi.fn();
 const loads = vi.fn();
 
-async function mount(data: unknown = LOADER_DATA) {
+async function mount(data: unknown = LOADER_DATA, entry = "/admin/payroll/reconcile", warnings: string[] = []) {
   const Stub = createRoutesStub([
     {
       path: "/admin/payroll/reconcile",
       loader: () => {
         loads();
-        return data;
+        return typeof data === "function" ? data(actionSpy.mock.calls.length > 0) : data;
       },
       shouldRevalidate,
       action: async ({ request }) => {
         const form = Object.fromEntries(await request.formData());
         actionSpy(form);
-        return { ok: true, projectId: form.projectId, chartString: "18.722.161028.128512.3000", warnings: [] };
+        return { ok: true, projectId: form.projectId, chartString: "18.722.161028.128512.3000", warnings };
       },
       Component: PayrollReconcile as never,
     },
@@ -109,7 +110,7 @@ async function mount(data: unknown = LOADER_DATA) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => root.render(createElement(Stub, { initialEntries: ["/admin/payroll/reconcile"] })));
+  await act(async () => root.render(createElement(ToastProvider, null, createElement(Stub, { initialEntries: [entry] }))));
   await act(async () => {});
 }
 
@@ -255,6 +256,30 @@ describe("Payroll reconcile page", () => {
     });
     expect(document.querySelector("[role='alert']")!.textContent).toContain("Saved");
   });
+
+  it.each(["/admin/payroll/reconcile", "/admin/payroll/reconcile?view=projects"])(
+    "says the string was saved and keeps its warnings once the project is no longer missing one, at %s",
+    async (entry) => {
+      const ended = "The award has ended.";
+      await mount(
+        (saved: boolean) => ({ ...LOADER_DATA, missingChartStrings: saved ? [] : LOADER_DATA.missingChartStrings }),
+        entry,
+        [ended],
+      );
+      const add = [...document.querySelectorAll("button")].filter((b) => b.textContent?.includes("Missing · Add"));
+      await click(add.at(-1)!);
+      const input = document.querySelector<HTMLInputElement>("input[name='chartString']")!;
+      input.value = "18.722.161028.128512.3000";
+      await act(async () => input.form!.requestSubmit());
+      await act(async () => {});
+      expect(text()).not.toContain("Missing · Add");
+      expect(document.querySelector("[data-toasts]")!.textContent).toContain("Chart string saved for zebraMD.");
+      const notice = document.querySelector("[data-notice='warning']")!;
+      expect(notice.textContent).toBe(`zebraMD: ${ended}`);
+      await click(notice.querySelector("[aria-label='Dismiss']")!);
+      expect(document.querySelector("[data-notice='warning']")).toBeNull();
+    },
+  );
 
   it("the warning can be dismissed", async () => {
     await mount();

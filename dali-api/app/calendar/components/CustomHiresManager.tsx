@@ -135,6 +135,9 @@ export function CustomHiresManager({
                       e.stopPropagation();
                       onArchive(h);
                     }}
+                    onClick={(e) => {
+                      if (e.detail === 0) onArchive(h);
+                    }}
                   />
                 </li>
               ))}

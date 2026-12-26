@@ -70,6 +70,11 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function ResourcesPage() {
+  const { page } = useLoaderData<typeof loader>();
+  return <HubContent key={page.id} />;
+}
+
+function HubContent() {
   const { page, docIds, canEdit, aiEnabled, collabToken, currentUserId, userName } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string; ok?: boolean }>();
@@ -120,7 +125,7 @@ export default function ResourcesPage() {
   }
 
   return (
-    <div onClick={focusEnd} style={{ "--hub-delay": "200ms" } as CSSProperties} className={`hub-rise flex-1 ${editing ? "pb-[55vh]" : ""}`}>
+    <>
       {canEdit && (
         <EditorBar
           status={page.published ? "Live" : "Draft"}
@@ -149,33 +154,35 @@ export default function ResourcesPage() {
           canEdit && { group: "end", key: "delete", label: "Delete hub", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void remove() },
         ]}
       />
-      <HubDocLinkScope hubId={page.id} docIds={docIds} editing={editing}>
-      {editing ? (
-        <DocEditor
-          key={page.id}
-          features="resource"
-          aiEnabled={aiEnabled}
-          collab={{
-            documentName: resourcesRoomName(page.id),
-            token: collabToken,
-            userName,
-            userId: currentUserId,
-          }}
-          onSyncStateChange={setSync}
-          onEditorReady={setEditor}
-          placeholder="Press '/' for blocks"
-          className="min-h-[70vh]"
-        />
-      ) : (
-        <DocEditor
-          key={`${page.id}-read`}
-          features="resource"
-          editable={false}
-          className="min-h-[70vh] [&_.bn-editor]:!px-0"
-          initialContent={rewriteHubDocLinks((preview && snapshot) || page.contentJson || [], page.id, new Set(docIds)) as never}
-        />
-      )}
-      </HubDocLinkScope>
-    </div>
+      <div onClick={focusEnd} style={{ "--hub-delay": "200ms" } as CSSProperties} className={`hub-rise flex-1 ${editing ? "pb-[55vh]" : ""}`}>
+        <HubDocLinkScope hubId={page.id} docIds={docIds} editing={editing}>
+        {editing ? (
+          <DocEditor
+            key={page.id}
+            features="resource"
+            aiEnabled={aiEnabled}
+            collab={{
+              documentName: resourcesRoomName(page.id),
+              token: collabToken,
+              userName,
+              userId: currentUserId,
+            }}
+            onSyncStateChange={setSync}
+            onEditorReady={setEditor}
+            placeholder="Press '/' for blocks"
+            className="min-h-[70vh]"
+          />
+        ) : (
+          <DocEditor
+            key={`${page.id}-read`}
+            features="resource"
+            editable={false}
+            className="min-h-[70vh] [&_.bn-editor]:!px-0"
+            initialContent={rewriteHubDocLinks((preview && snapshot) || page.contentJson || [], page.id, new Set(docIds)) as never}
+          />
+        )}
+        </HubDocLinkScope>
+      </div>
+    </>
   );
 }

@@ -19,6 +19,7 @@ vi.mock("~/admin/components/ServiceAccountDialog", () => ({ ServiceAccountDialog
 import AdminServiceAccount from "../admin.service-accounts.$id";
 
 const posts: unknown[] = [];
+let refuse: string | null = null;
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
 const click = async (scope: ParentNode, label: string) => {
   await act(async () => getButton(scope, label).click());
@@ -33,7 +34,7 @@ async function mount(disabled: boolean) {
       loader: () => ({ account, panel: {}, options: {}, canReceiveEvents: false }),
       action: async ({ request }) => {
         posts.push(Object.fromEntries(await request.formData()));
-        return null;
+        return refuse ? Response.json({ error: refuse }, { status: 400 }) : null;
       },
     },
   ]);
@@ -42,7 +43,10 @@ async function mount(disabled: boolean) {
   return container;
 }
 
-beforeEach(() => void (posts.length = 0));
+beforeEach(() => {
+  posts.length = 0;
+  refuse = null;
+});
 
 it("asks before turning an account off", async () => {
   const page = await mount(false);
@@ -59,4 +63,14 @@ it("asks before turning an account off", async () => {
 it("turns an account back on without asking", async () => {
   await click(await mount(true), "Turn on");
   expect(posts).toEqual([{ intent: "enable" }]);
+});
+
+it("says why an account could not be turned back on", async () => {
+  refuse = "The responsible person must be a current member.";
+  const page = await mount(true);
+  expect(page.querySelector("[role=alert]")).toBeNull();
+  await click(page, "Turn on");
+  expect(page.querySelector("[role=alert]")!.textContent).toBe(
+    "Lab kiosk is still turned off. The responsible person must be a current member. You can change its details in Edit.",
+  );
 });

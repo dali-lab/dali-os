@@ -82,6 +82,53 @@ describe("picking a time", () => {
     expect(chip.getAttribute("aria-pressed")).toBe("true");
   });
 
+  describe("a link that opens months ahead", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-10T12:00:00Z") });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const months = () => api.fetchSlots.mock.calls.map((c) => (c[1] as Date).toISOString().slice(0, 7));
+    const openFrom = (month: string | null) =>
+      api.fetchSlots.mockImplementation(async (_path: string, from: Date) => ({
+        durationMin: 30,
+        hostTimezone: "UTC",
+        reason: null,
+        slots:
+          from.toISOString().slice(0, 7) === month
+            ? [{ start: `${month}-09T10:00:00.000Z`, end: `${month}-09T10:30:00.000Z`, seatsLeft: 1, full: false }]
+            : [],
+      }));
+
+    it("finds the first open month one request at a time, then stops", async () => {
+      openFrom("2027-03");
+      const el = open({ link: { ...link, maxDaysAhead: 180 } });
+      await flush();
+      await flush();
+      expect(el.textContent).toContain("10:00 AM for Ada");
+      expect(el.textContent).not.toContain("No open times right now");
+      expect(months()).toEqual(["2026-12", "2027-01", "2027-02", "2027-03"]);
+    });
+
+    it("looks no further than the link books ahead", async () => {
+      openFrom(null);
+      const el = open({ link: { ...link, maxDaysAhead: 60 } });
+      await flush();
+      await flush();
+      expect(el.textContent).toContain("No open times right now");
+      expect(months()).toEqual(["2026-12", "2027-01", "2027-02"]);
+    });
+
+    it("stops at a month that fails to load", async () => {
+      api.fetchSlots.mockResolvedValue({ error: "server_error" });
+      open({ link: { ...link, maxDaysAhead: 180 } });
+      await flush();
+      await flush();
+      expect(months()).toEqual(["2026-12", "2027-01"]);
+    });
+  });
+
   it("shows the empty state when no times are open", async () => {
     api.fetchSlots.mockResolvedValue({ durationMin: 30, hostTimezone: "UTC", reason: "no_times", slots: [] });
     const el = open();

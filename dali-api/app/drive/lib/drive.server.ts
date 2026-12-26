@@ -1120,11 +1120,12 @@ export async function buildLinkedProcessMap(): Promise<Map<string, { label: stri
       });
     }
   }
+  const { manageCoursePath } = await import("~/education/lib/studio-model");
   for (const o of offeringAppForms) {
     if (o.applicationFormId && !map.has(o.applicationFormId)) {
       map.set(o.applicationFormId, {
         label: o.title,
-        href: `/education/${o.id}`,
+        href: manageCoursePath(o.id),
       });
     }
   }

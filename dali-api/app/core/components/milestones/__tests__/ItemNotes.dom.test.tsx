@@ -126,11 +126,22 @@ describe("ItemNotes", () => {
     expect(onSave).toHaveBeenLastCalledWith(null);
   });
 
-  it("does not save after it unmounts", () => {
+  it("saves a waiting edit once when it unmounts, and nothing later", () => {
     const { onSave } = setup();
+    edit([{ type: "paragraph", content: "Dra" }]);
     edit([{ type: "paragraph", content: "Draft" }]);
     unmount();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith([{ type: "paragraph", content: "Draft" }]);
     wait(NOTES_SAVE_DELAY_MS * 2);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves nothing when it unmounts with no edit waiting", () => {
+    const { onSave } = setup();
+    edit([{ type: "paragraph", content: "Draft" }]);
+    wait(NOTES_SAVE_DELAY_MS);
+    onSave.mockClear();
+    unmount();
     expect(onSave).not.toHaveBeenCalled();
   });
 });

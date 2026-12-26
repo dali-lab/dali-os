@@ -3,6 +3,7 @@ import { Link, useFetcher } from "react-router";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { relativeTime } from "~/lib/relative-time";
+import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { CALENDAR_CONNECT_URL } from "~/calendar/lib/sync-error";
 import { updatedFromGoogleText } from "~/calendar/lib/google-sync-copy";
 import type { GoogleSyncState } from "~/calendar/lib/google-sync-state.server";
@@ -25,6 +26,7 @@ function InfoRow({ children, action }: { children: ReactNode; action?: ReactNode
 
 export function GoogleSyncRows({ meetingId, state }: { meetingId: string; state: GoogleSyncState }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  useFetcherErrorToast(fetcher);
   const dialog = useDialog();
   const busy = fetcher.state !== "idle";
   const { continuation, unreachable, maybeDeleted } = state;

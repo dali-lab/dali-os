@@ -283,6 +283,25 @@ describe("My tasks project work", () => {
     expect(tabs()[0]).toBe("Project work2");
   });
 
+  it("takes a ticked task's unread pings with it", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    await mount("/notifications", {
+      ...base,
+      projectTasks: [work("p1")],
+      projectTotal: 1,
+      tasks: [{ ...task("n1"), eventType: "task.assigned", link: "/projects/proj?tab=board&task=p1" }],
+      taskTotal: 1,
+    });
+    expect(tabs()[0]).toBe("Project work1");
+    await act(async () => tick("Work p1").click());
+    expect(fetchMock).toHaveBeenCalledWith("/api/notifications/n1/read", expect.anything());
+    expect(text()).not.toContain("Task n1");
+    expect(groups().map(([heading]) => heading)).toEqual(["No due date"]);
+    expect(tabs()[0]).toBe("Project work");
+    expect(text()).toContain("My tasks (0)");
+  });
+
   it("offers no Undo to someone who can finish the task but not reopen it", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, canReopen: false })));
     await mount("/notifications", { ...base, projectTasks: [work("p1")], projectTotal: 1 });

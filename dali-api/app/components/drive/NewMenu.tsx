@@ -90,6 +90,7 @@ export function NewMenu({
   const rootBlock = groupRootBlock(scope, currentFolderId);
   const docBlock = isEducation ? educationCreateBlock(scope.items, currentFolderId, "FreeForm") : rootBlock;
   const folderBlock = isEducation ? educationCreateBlock(scope.items, currentFolderId, "Folder") : rootBlock;
+  const whiteboardBlock = docBlock ?? (isEducation ? "Courses can't hold whiteboards" : null);
   const notebook = notebookPlacement(scope, currentFolderId);
   const pptxInput = useRef<HTMLInputElement>(null);
   const [deckTemplatesOpen, setDeckTemplatesOpen] = useState(false);
@@ -229,30 +230,38 @@ export function NewMenu({
       </Menu.Item>
       <Menu.Item
         icon={<Shapes className="size-icon-sm" />}
-        disabled={docBlock !== null}
+        disabled={whiteboardBlock !== null}
         onSelect={() => void actions.createWhiteboard()}
       >
-        <CreateLabel testId={`drive-new-whiteboard-${scope.id}`} blockedReason={docBlock}>
+        <CreateLabel testId={`drive-new-whiteboard-${scope.id}`} blockedReason={whiteboardBlock}>
           New whiteboard
         </CreateLabel>
       </Menu.Item>
-      <Menu.Sub label="New slide deck" icon={<Presentation className="size-icon-sm" />} disabled={docBlock !== null}>
-        <Menu.Item onSelect={() => void actions.createSlides()}>
-          <CreateLabel testId={`drive-new-slides-${scope.id}`} blockedReason={docBlock}>
-            Blank deck
+      {isEducation ? (
+        <Menu.Item icon={<Presentation className="size-icon-sm" />} disabled onSelect={() => {}}>
+          <CreateLabel testId={`drive-new-slides-${scope.id}`} blockedReason={docBlock ?? "Courses can't hold slide decks"}>
+            New slide deck
           </CreateLabel>
         </Menu.Item>
-        <Menu.Item onSelect={() => setDeckTemplatesOpen(true)}>
-          <CreateLabel testId={`drive-new-slides-template-${scope.id}`} blockedReason={docBlock}>
-            From template
-          </CreateLabel>
-        </Menu.Item>
-        <Menu.Item onSelect={() => pptxInput.current?.click()}>
-          <CreateLabel testId={`drive-new-slides-pptx-${scope.id}`} blockedReason={docBlock}>
-            From PowerPoint
-          </CreateLabel>
-        </Menu.Item>
-      </Menu.Sub>
+      ) : (
+        <Menu.Sub label="New slide deck" icon={<Presentation className="size-icon-sm" />} disabled={docBlock !== null}>
+          <Menu.Item onSelect={() => void actions.createSlides()}>
+            <CreateLabel testId={`drive-new-slides-${scope.id}`} blockedReason={docBlock}>
+              Blank deck
+            </CreateLabel>
+          </Menu.Item>
+          <Menu.Item onSelect={() => setDeckTemplatesOpen(true)}>
+            <CreateLabel testId={`drive-new-slides-template-${scope.id}`} blockedReason={docBlock}>
+              From template
+            </CreateLabel>
+          </Menu.Item>
+          <Menu.Item onSelect={() => pptxInput.current?.click()}>
+            <CreateLabel testId={`drive-new-slides-pptx-${scope.id}`} blockedReason={docBlock}>
+              From PowerPoint
+            </CreateLabel>
+          </Menu.Item>
+        </Menu.Sub>
+      )}
       {notebook.kind !== "unavailable" && (
         <Menu.Item
           icon={<NotebookPen className="size-icon-sm" />}

@@ -1,4 +1,5 @@
 import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
+import { isoDatetime } from "./dates";
 import {
   createAssignment,
   updateAssignment,
@@ -85,7 +86,7 @@ export async function runManageEducationAssignment(ctx: McpCtx, args: Args) {
 
   const parseDueAt = (raw: string): Date | null => {
     if (raw.trim() === "") return null;
-    const d = zonedDateTimeLocalToUtc(raw, APPLICATION_TZ);
+    const d = zonedDateTimeLocalToUtc(isoDatetime(raw, "dueAt"), APPLICATION_TZ);
     if (!d || Number.isNaN(d.getTime())) throw new McpInvalidError(`dueAt is not a valid date: ${raw}`);
     return d;
   };

@@ -317,11 +317,11 @@ export async function loadTermFormPage(
   now = new Date(),
 ): Promise<{ row: TermFormRow; picker: TermFormPicker } | null> {
   const ctx = await loadCtx(now);
-  let term: { id: string; code: string; startDate?: Date } | null;
+  let term: RowTerm | null;
   if (termId) {
     term = await prisma.term.findUnique({
       where: { id: termId },
-      select: { id: true, code: true, startDate: true },
+      select: { id: true, code: true, startDate: true, endDate: true, sortKey: true },
     });
     if (!term) return null;
   } else {

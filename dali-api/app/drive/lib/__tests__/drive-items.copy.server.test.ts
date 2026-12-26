@@ -147,6 +147,11 @@ describe("copyItem: documents", () => {
     expect(copyPageContent).toHaveBeenCalledWith(expect.objectContaining({ id: "doc" }), "new-1", "u1");
   });
 
+  it("gives the copy the access of the place it lands in", async () => {
+    await copyPage("doc", intoProject);
+    expect(vi.mocked(createPage).mock.calls[0][0].data).toMatchObject({ linkAccess: "Inherit", linkPermission: "View" });
+  });
+
   it("refuses a destination the viewer cannot edit", async () => {
     vi.mocked(isProjectMember).mockResolvedValue(false);
     const result = await copyPage("doc", intoProject);
@@ -243,6 +248,7 @@ describe("copyItem: folders", () => {
     expect(made[1].parentPageId).toBe("new-1");
     expect(made[2].parentPageId).toBe("new-1");
     expect(made[3].parentPageId).toBe("new-2");
+    expect(made.every((d) => d.linkAccess === "Inherit" && d.linkPermission === "View")).toBe(true);
     expect(made.every((d) => d.workspaceType === "Project" && d.workspaceId === "now")).toBe(true);
     expect(m.page.findMany.mock.calls[0][0].where).toMatchObject({ archivedAt: null });
   });

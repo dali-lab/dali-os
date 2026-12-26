@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 const h = vi.hoisted(() => ({
   canEdit: false,
   canReopen: true,
+  reopened: false,
   withdrawnAt: null as string | null,
   confirm: vi.fn(),
   fetcher: { state: "idle", data: undefined as unknown, submit: () => {} },
@@ -32,7 +33,8 @@ vi.mock("react-router", async (importOriginal) => ({
     originalDeadline: null,
     submittedAt: "2026-12-02T03:00:00Z",
     withdrawnAt: h.withdrawnAt,
-    canWithdraw: h.withdrawnAt === null,
+    reopened: h.reopened,
+    canWithdraw: h.withdrawnAt === null && !h.reopened,
     canReopen: h.canReopen,
     generalQuestions: [{ key: "n", type: "short_text", required: false, data: { label: "Pronouns" } }],
     generalAnswers: {},
@@ -62,6 +64,7 @@ beforeEach(() => {
   h.fetcher.data = undefined;
   h.canEdit = false;
   h.canReopen = true;
+  h.reopened = false;
   h.withdrawnAt = null;
   h.confirm.mockReset();
 });
@@ -82,6 +85,16 @@ describe("portal.application page", () => {
     expect(host.textContent).toContain("Submitted Tue, Dec 1, 10:00 PM ET.");
     expect(host.textContent).toContain("PronounsNo answer");
     expect(host.textContent).not.toContain("—");
+  });
+
+  it("says a reopened application isn't in review, and links back to the form", async () => {
+    h.reopened = true;
+    await mount();
+    expect(host.textContent).not.toContain("Submitted Tue");
+    expect(host.textContent).not.toContain("Withdraw application");
+    expect(host.textContent).toContain("isn't in review until you submit it again");
+    const link = [...host.querySelectorAll("a")].find((a) => a.textContent === "Continue application");
+    expect(link?.getAttribute("href")).toBe("/portal/apply/c1");
   });
 
   it("sits beside the status tab, and links to the form only while it can be changed", async () => {

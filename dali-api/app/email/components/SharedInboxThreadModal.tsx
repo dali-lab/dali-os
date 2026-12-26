@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { MailBody } from "~/email/components/MailBody";
 import { shortDate } from "~/email/lib/format";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 
 type ThreadMessage = {
   id: string;
@@ -23,6 +24,7 @@ type ThreadMessage = {
 // thread-access resource route (hiring and the Partner CRM each gate theirs
 // differently); this component only renders whatever it returns.
 export function SharedInboxThreadModal({ url, onClose }: { url: string; onClose: () => void }) {
+  const timeZone = useUserTimeZone();
   const [state, setState] = useState<
     { status: "loading" } | { status: "error"; message: string } | { status: "ready"; messages: ThreadMessage[] }
   >({ status: "loading" });
@@ -75,7 +77,7 @@ export function SharedInboxThreadModal({ url, onClose }: { url: string; onClose:
                     {m.cc ? `, cc ${m.cc}` : ""}
                   </p>
                 </div>
-                <span className="shrink-0 text-xs text-muted-foreground">{shortDate(m.date)}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{shortDate(m.date, timeZone)}</span>
               </div>
               <MailBody html={m.html} text={m.text} />
               {m.attachments.length > 0 && (

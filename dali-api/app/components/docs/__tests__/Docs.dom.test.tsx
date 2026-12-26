@@ -59,8 +59,13 @@ describe("DocsArticle", () => {
     expect(container.textContent).toContain("Receive signed events.");
     const h2 = container.querySelector("h2")!;
     expect(h2.id).toBe("what-gets-delivered");
-    expect(h2.querySelector("a")?.getAttribute("href")).toBe("#what-gets-delivered");
+    expect(h2.querySelector("a")?.getAttribute("href")).toBe("/#what-gets-delivered");
     expect(container.querySelector("h3")?.id).toBe("a-code-step");
+  });
+
+  it("stops a section link below the page bar, at both heading levels", () => {
+    article("## What gets delivered\n\n### A step\n");
+    for (const h of container.querySelectorAll("h2, h3")) expect(h.className).toContain("scroll-mt-[calc(var(--spacing-os-topbar)+var(--os-shell-header-h,0px)");
   });
 
   it("renders a Note blockquote as a callout without the Note label", () => {
@@ -179,7 +184,7 @@ describe("DocsLayout", () => {
   it("lists the article's h2s under On this page and marks the first as current", () => {
     mountLayout();
     const outline = container.querySelector('nav[aria-label="On this page"]')!;
-    expect(Array.from(outline.querySelectorAll("a")).map((a) => a.getAttribute("href"))).toEqual(["#first", "#second"]);
+    expect(Array.from(outline.querySelectorAll("a")).map((a) => a.getAttribute("href"))).toEqual(["/#first", "/#second"]);
     expect(outline.querySelector('[aria-current="location"]')?.textContent).toBe("First");
     expect(container.textContent).toContain("Article");
   });

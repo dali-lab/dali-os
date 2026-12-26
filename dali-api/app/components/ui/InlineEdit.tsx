@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
 import { TextInput } from "./TextInput";
@@ -69,6 +70,7 @@ export function InlineEdit({
     onSettled?.();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (isComposing(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       if (!settled.current) {

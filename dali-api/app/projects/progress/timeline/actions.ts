@@ -15,14 +15,24 @@ async function postNew(url: string, body: unknown): Promise<string> {
   return String((await sendOrThrow(url, "POST", body)).id);
 }
 
-type NewDates = { startsAt?: string | null; endsAt?: string | null };
-
 function itemUrl(kind: PlanKind, id: string): string {
   return kind === "epic" ? `/api/epics/${id}` : `/api/stories/${id}`;
 }
 
-export function rescheduleEpic(id: string, span: Span): Promise<void> {
-  return post(`/api/epics/${id}`, epicDatesBody(span));
+type NewDates = { startsAt?: string | null; endsAt?: string | null };
+
+/** What a drag saves. The bar can be wider than the epic's own dates, so only the dragged end counts unless that alone would not be a valid span. */
+export function draggedDates(own: NewDates, span: Span, edge: "start" | "end"): NewDates {
+  const drawn = epicDatesBody(span);
+  if (!own.startsAt && !own.endsAt) return drawn;
+  const startMs = edge === "start" ? span.startMs : own.startsAt ? Date.parse(own.startsAt) : null;
+  const endMs = edge === "end" ? span.endMs : own.endsAt ? Date.parse(own.endsAt) : null;
+  if (startMs !== null && endMs !== null && endMs <= startMs) return drawn;
+  return edge === "start" ? { startsAt: drawn.startsAt } : { endsAt: drawn.endsAt };
+}
+
+export function rescheduleEpic(id: string, dates: NewDates): Promise<void> {
+  return post(`/api/epics/${id}`, dates);
 }
 
 export function createStory(epicId: string, title: string, fields: NewDates & { notes?: string } = {}): Promise<string> {

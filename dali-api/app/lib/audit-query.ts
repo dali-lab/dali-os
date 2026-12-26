@@ -126,7 +126,7 @@ export function activeFilterParams(filters: AuditFilters): URLSearchParams {
   if (filters.mcpReads) params.set("mcpReads", "1");
   if (filters.userId) params.set("userId", filters.userId);
   if (filters.targetId) params.set("targetId", filters.targetId);
-  if (filters.person) params.set("person", filters.person);
+  if (filters.person) params.set("q", filters.person);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
   return params;

@@ -62,7 +62,7 @@ export type ApplicationContextAccess =
 /** Same rule as the application detail page: leads read every domain and the lead-only sections, a reviewer only their domains. */
 export async function applicationContextAccess(
   userId: string,
-  da: Pick<ContextApplication, "domainId" | "application">,
+  da: { domainId: string; application: { applicationCycleId: string } },
   request?: Request,
 ): Promise<ApplicationContextAccess> {
   const cycleId = da.application.applicationCycleId;

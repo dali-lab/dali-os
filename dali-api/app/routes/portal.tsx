@@ -12,6 +12,7 @@ import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
 import { cycleDeadlineSummary, domainCloseDate, isDomainClosed } from "~/hiring/lib/domain-windows";
 import { domainApplicationStatusInclude, inferDomainApplicationStatus } from "~/hiring/lib/domain-application-status";
 import { listCatalog, registrationOpen, type CatalogOffering } from "~/education/lib/offerings.server";
+import { manageCoursePath } from "~/education/lib/studio-model";
 import { CalendarClock, Check, ChevronRight, NotebookPen, ScrollText } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { SectionHeading } from "~/components/SectionHeading";
@@ -107,6 +108,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         status: inferDomainApplicationStatus(da, cycle.currentStatus),
         open: cycle.currentStatus === "Open" && !isDomainClosed(window, cycle),
         closeDate: domainCloseDate(window, cycle)?.toISOString() ?? null,
+        sent: !!da.submittedAt && !da.closureReason,
       };
     });
 
@@ -323,7 +325,7 @@ function Teaching({ offerings }: { offerings: PortalData["teaching"]["offerings"
         {offerings.map((o) => (
           <li key={o.id} className={cn(ROW, "transition-colors hover:bg-os-card-hover")}>
             <div className="min-w-0">
-              <Link to={`/education/${o.id}`} className={ROW_LINK}>
+              <Link to={manageCoursePath(o.id)} className={ROW_LINK}>
                 {o.title}
               </Link>
               <p className="text-sm text-muted-foreground">Sessions, applications, attendance and grading</p>

@@ -2,7 +2,6 @@ import type { Tone } from "~/components/ui/tone";
 import type { StatusMeaning } from "~/lib/status-meaning";
 
 // Cycle / Application cycle status pills.
-// Matches lead.tsx, CycleSelector.tsx, lead.cycle.$id.tsx.
 export const STATUS_TONES: Record<string, StatusMeaning> = {
   Draft: "unset",
   Open: "done",

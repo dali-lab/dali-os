@@ -13,7 +13,7 @@ The [Admin overview](/admin) shows what needs attention right now. Each sidebar 
 
 ## Platform
 
-**Jobs** ([/admin/platform/jobs](/admin/platform/jobs)) lists the background jobs that run on a schedule, such as digests, reminders and scheduled announcements. Each row shows a status, the schedule and next run, and what the last run did: how many items it handled, how many failed, and a short note. Search by name, or use **Filter** to show only jobs that need attention or are paused.
+**Jobs** ([/admin/platform/jobs](/admin/platform/jobs)) lists the background jobs that run on a schedule, such as digests, reminders and scheduled announcements. Each row shows a status, the schedule and next run, and what the last run did: how many items it handled, how many failed, and a short note. Search by name, or select **Needs attention** or **Paused** above the list to see only those jobs.
 
 - **Healthy**: the last run finished with nothing failed.
 - **Partial failures**: some of the last run's work did not go through. The job's details show a sample of the errors, and the job tries that work again on its next run.

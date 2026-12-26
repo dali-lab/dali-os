@@ -38,7 +38,7 @@ export function SideCards({
               <FileText aria-hidden className="mt-0.5 size-icon shrink-0 text-muted-foreground" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-sm text-foreground">{n.meetingTitle}</span>
-                <span className="text-xs text-muted-foreground">{formatDay(new Date(n.occurredMs), "UTC")}</span>
+                <span className="text-xs text-muted-foreground">{formatDay(new Date(n.occurredMs))}</span>
               </span>
             </Link>
           ))

@@ -25,6 +25,7 @@ import { StatusMark } from "~/components/ui/Pill";
 import { formatInTimeZone } from "~/lib/timezone";
 import { BOOKING_LINKS_PATH, editLinkPath, useLinkActions } from "~/booking/components/use-link-actions";
 import { createLinkRequest, updateLinkRequest } from "~/booking/lib/host-client";
+import { validateSlug } from "~/booking/lib/slug";
 import { WindowsWeekGrid, type BusyWeek } from "~/booking/components/WindowsWeekGrid";
 import {
   AHEAD_OPTIONS,
@@ -326,6 +327,8 @@ export function LinkEditor(props: LinkEditorProps) {
   async function save() {
     const input = draftToInput(draft);
     if (!input.title) return setFailure({ field: "title", error: "invalid" });
+    const slugError = draft.slugTouched && (link ? slugChanged : slug !== "") ? validateSlug(slug) : null;
+    if (slugError) return setFailure({ field: "slug", error: slugError });
     setSaving(true);
     try {
       const result = link ? await updateLinkRequest(link.id, input) : await createLinkRequest(input);

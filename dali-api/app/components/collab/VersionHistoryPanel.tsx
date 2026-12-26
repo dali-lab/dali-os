@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateTime } from "~/lib/display";
 import { SkeletonRows, SkeletonText } from "~/components/ui/Skeleton";
@@ -68,6 +69,7 @@ function InlineLabelEditor({
   }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isComposing(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       onSave(value);

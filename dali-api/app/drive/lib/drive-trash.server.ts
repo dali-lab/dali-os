@@ -42,6 +42,8 @@ export type TrashItem = {
   inside: number;
   /** The drive it was in: `mine`, `lab`, `core`, `project:<id>` or `education:<id>`. */
   drive: string;
+  /** The project's or course's name, for an item from one. */
+  driveName?: string;
 };
 
 export type TrashDriveFilter = string;
@@ -287,6 +289,21 @@ async function insideCounts(pages: PageRow[]): Promise<Map<string, number>> {
   return counts;
 }
 
+async function spaceNames(items: TrashItem[]): Promise<Map<string, string>> {
+  const idsOf = (kind: string) => [
+    ...new Set(items.flatMap((i) => (i.drive?.startsWith(`${kind}:`) ? [i.drive.slice(kind.length + 1)] : []))),
+  ];
+  const [projectIds, offeringIds] = [idsOf("project"), idsOf("education")];
+  const [projects, offerings] = await Promise.all([
+    projectIds.length ? prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, name: true } }) : [],
+    offeringIds.length ? prisma.educationOffering.findMany({ where: { id: { in: offeringIds } }, select: { id: true, title: true } }) : [],
+  ]);
+  return new Map([
+    ...projects.map((p) => [`project:${p.id}`, p.name] as const),
+    ...offerings.map((o) => [`education:${o.id}`, o.title] as const),
+  ]);
+}
+
 const typeOfPage = (kind: string): TrashItemType => (kind === "Folder" ? "folder" : kind === "Form" ? "form" : "doc");
 
 export type TrashListArgs = {
@@ -373,8 +390,9 @@ export async function listTrash({
   ]
     .sort((a, b) => b.archivedAt.localeCompare(a.archivedAt) || b.id.localeCompare(a.id))
     .slice(0, limit);
+  const names = await spaceNames(items);
 
-  return { items, nextCursor: joinPairCursor(pageScan.nextCursor, fileScan.nextCursor) };
+  return { items: items.map((item) => ({ ...item, driveName: names.get(item.drive!) })), nextCursor: joinPairCursor(pageScan.nextCursor, fileScan.nextCursor) };
 }
 
 const refOf = (type: TrashItemType, id: string): DriveItemRef => ({ type: type === "file" ? "file" : "page", id });

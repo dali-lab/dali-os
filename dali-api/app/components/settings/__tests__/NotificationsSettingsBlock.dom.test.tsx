@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
+import { act, Activity, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
@@ -56,6 +56,58 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   saved.mockReset();
+});
+
+describe("NotificationsSettingsBlock edits", () => {
+  const inviteRow = (desktop: boolean) => ({ eventType: "meeting.invite", inApp: true, desktop, slackDm: false, digestFrequency: "Off" });
+
+  async function mountLive() {
+    let set!: (next: { prefs?: unknown[]; digestHourEt?: number; hidden?: boolean }) => void;
+    const Page = () => {
+      const [{ hidden, ...props }, setProps] = useState<Record<string, unknown>>({ prefs: [inviteRow(true)] });
+      set = (next) => setProps((prev) => ({ ...prev, ...next }));
+      return createElement(
+        Activity,
+        { mode: hidden ? "hidden" : "visible", children: createElement(NotificationsSettingsBlock, { ...base, ...props } as NotificationsSettingsData) },
+      );
+    };
+    const Stub = createRoutesStub([{ path: "/", Component: Page }]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(ToastProvider, null, createElement(Stub, { initialEntries: ["/"] }))));
+    return (next: Parameters<typeof set>[0]) => act(async () => set(next));
+  }
+
+  it("keeps an unsaved choice when the page's data reloads unchanged", async () => {
+    const update = await mountLive();
+    await act(async () => box("Meeting invites desktop").click());
+    expect(box("Meeting invites desktop").checked).toBe(false);
+    await update({ prefs: [inviteRow(true)] });
+    expect(box("Meeting invites desktop").checked).toBe(false);
+    expect(button("Save changes")).toBeDefined();
+  });
+
+  it("follows the saved choices when they change", async () => {
+    const update = await mountLive();
+    await update({ prefs: [inviteRow(false)] });
+    expect(box("Meeting invites desktop").checked).toBe(false);
+    expect(button("Save changes")).toBeUndefined();
+  });
+
+  it("keeps an unsaved choice and digest time while its tab is hidden", async () => {
+    const update = await mountLive();
+    const time = () => container.querySelector('[aria-label="Digest time"] [aria-checked="true"]')!.textContent;
+    const before = time();
+    await act(async () => box("Meeting invites desktop").click());
+    await act(async () => container.querySelector<HTMLElement>('[aria-label="Digest time"] [aria-checked="false"]')!.click());
+    const picked = time();
+    expect(picked).not.toBe(before);
+    await update({ hidden: true });
+    await update({ hidden: false });
+    expect(box("Meeting invites desktop").checked).toBe(false);
+    expect(time()).toBe(picked);
+  });
 });
 
 describe("NotificationsSettingsBlock", () => {

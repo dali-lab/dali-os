@@ -18,7 +18,7 @@ import {
   ProfileValidationError,
   type ProfileField,
 } from "./profile-update.server";
-import { redirect } from "react-router";
+import { redirect, replace } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { splitList } from "~/members/lib/list-input";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
@@ -1034,7 +1034,7 @@ export async function runProfileAction({
     throw e;
   }
 
-  return redirect(redirectPathFor(request, targetId));
+  return replace(redirectPathFor(request, targetId));
 }
 
 // /profile saves stay on /profile; /members/:id saves stay there. Falling

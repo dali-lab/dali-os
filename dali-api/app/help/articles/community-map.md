@@ -40,7 +40,7 @@ Click **Filter** under the search box, pick what to filter by, then choose. Each
 
 On the **People** tab:
 
-- **Who**: **Everyone**, **Alumni** or **Students**.
+- **Who**: **Alumni** or **Students**. Leave it off to see everyone.
 - **Class**: one or more class years.
 - **Role at DALI**: Design, Development, Product management and Core team, taken from their DALI terms.
 - **Project**: people who were on a project.
@@ -111,7 +111,7 @@ Every request shows who sent it, with their name, class and current DALI role. M
 
 1. Open the profile of someone who has coffee chats turned on. A **Coffee chat** button shows in the header only for those people, and never on your own profile.
 2. Click it and read the prompt. The person gets a notification and an email with your name, class and role.
-3. Click **Send invite**.
+3. Click **Send**.
 
 The button then reads **Coffee chat invite sent** and stays that way while the request is waiting. The same declined rules as resume reviews apply.
 
@@ -119,7 +119,7 @@ The button then reads **Coffee chat invite sent** and stays that way while the r
 
 1. Open the profile of someone who has resume reviews turned on. A **Resume review** button shows in the header only for those people.
 2. Click it and read the prompt. The person gets a notification and an email with your name, class and role.
-3. Click **Send request**.
+3. Click **Send**.
 
 The button then reads **Resume review requested** and stays that way. You can't send another to the same person while one is waiting. If they decline, you are told, along with the reason when they gave one. You can't ask again for 30 days, and the button shows the date it opens again, such as "Another coffee chat can be requested on Jan 2." The other kind of request is not affected.
 

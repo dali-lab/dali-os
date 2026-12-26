@@ -19,7 +19,7 @@ export interface SlidesEditorProps {
   /** The slide and thread a comment link names, to open on arrival. */
   link?: { slideId: string | null; threadId: string | null };
   /** Buttons that sit after Share in the page bar, such as Present. */
-  actionsSlot?: ReactNode | ((ctx: { currentSlideId: string | null }) => ReactNode);
+  actionsSlot?: ReactNode | ((ctx: { currentSlideId: string | null; empty: boolean }) => ReactNode);
 }
 
 const SlidesEditorImpl = lazy(() => import("./SlidesEditorImpl"));

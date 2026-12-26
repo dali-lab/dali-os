@@ -28,6 +28,7 @@ import {
   type OpenTabRequest,
 } from "~/lib/desktop-tabs";
 import { writeTabsSnapshotCookie } from "~/lib/desktop-tabs-pref";
+import { forgetClosedTabs, tabHasEdits } from "~/lib/tab-edits";
 import { pageScrollY } from "~/drive/lib/page-scroll";
 
 export const TABS_STORAGE_KEY = "dali:desktop-tabs:v1";
@@ -41,6 +42,7 @@ const TAB_STEP = { tabSwitch: true, keepPanel: true } as const;
 let state: DesktopTabsState = emptyTabsState();
 let navigator: Navigator | null = null;
 let persisting = true;
+let beforeStep: DesktopTabsState | null = null;
 let pendingScroll: { url: string; y: number } | null = null;
 const listeners = new Set<() => void>();
 
@@ -70,6 +72,7 @@ function persist() {
 function set(next: DesktopTabsState) {
   if (next === state) return;
   state = next;
+  forgetClosedTabs((id) => next.tabs.some((t) => t.id === id));
   persist();
   emit();
 }
@@ -166,7 +169,7 @@ export function startTabs(
 
 export const tabActions = {
   open(req: OpenTabRequest, opts: { ephemeral?: boolean; background?: boolean } = {}) {
-    moveTo(openTab(state, req, { id: newId(), now: Date.now(), ...opts }));
+    moveTo(openTab(state, req, { id: newId(), now: Date.now(), hasEdits: tabHasEdits, ...opts }));
   },
   newTab() {
     tabActions.open({ url: "/", label: "Home" });
@@ -185,7 +188,7 @@ export const tabActions = {
     moveTo(closeOtherTabs(state, id));
   },
   reopenClosed() {
-    moveTo(reopenClosedTab(state, { id: newId(), now: Date.now() }));
+    moveTo(reopenClosedTab(state, { id: newId(), now: Date.now(), hasEdits: tabHasEdits }));
   },
   activateIndex(index: number) {
     const tab = index < 0 ? state.tabs[state.tabs.length - 1] : state.tabs[index];
@@ -199,8 +202,14 @@ export const tabActions = {
   step(direction: "back" | "forward", steps = 1) {
     const result = stepTabHistory(state, direction, steps);
     if (!result) return;
+    beforeStep = state;
     set(result.state);
     navigator?.(result.target, TAB_STEP);
+  },
+  /** The step was called off: the tab goes back to the page it still shows. */
+  undoStep() {
+    if (beforeStep) set(beforeStep);
+    beforeStep = null;
   },
   togglePin(id: string) {
     set(togglePin(state, id));
@@ -217,6 +226,7 @@ export const tabActions = {
   /** Fed every router location change by the shell's recorder. Returns the
    *  scroll offset to restore when the change landed a tab switch. */
   record(url: string, navigationType: "PUSH" | "REPLACE" | "POP"): number | null {
+    beforeStep = null;
     set(recordLocation(state, url, navigationType));
     const pending = pendingScroll;
     pendingScroll = null;

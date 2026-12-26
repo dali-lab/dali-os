@@ -1,12 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import * as Y from "yjs";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
-const clearFormDraftRoom = vi.hoisted(() => vi.fn());
-vi.mock("~/collab/write", () => ({ clearFormDraftRoom }));
+const { clearFormDraftRoom, replaceFormDraftRoom, transactCollabDoc } = vi.hoisted(() => ({
+  clearFormDraftRoom: vi.fn(),
+  replaceFormDraftRoom: vi.fn(),
+  transactCollabDoc: vi.fn(),
+}));
+vi.mock("~/collab/write", () => ({ clearFormDraftRoom, replaceFormDraftRoom, transactCollabDoc }));
 
 // `Prisma` comes from the mocked ~/lib/db.server (which re-exports the namespace), so
 // the test and forms-data.ts share the same DbNull sentinel — and neither
@@ -22,6 +27,7 @@ const mockPrisma = prisma as unknown as {
   };
   formVersion: {
     findFirst: ReturnType<typeof vi.fn>;
+    findUnique: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
   };
   staffingCycleFormBinding: {
@@ -116,6 +122,47 @@ describe("runFormsAction discard-draft", () => {
 
     expect(res).toEqual({ error: "Not found", status: 404 });
     expect(mockPrisma.form.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("runFormsAction open-version", () => {
+  const questions = JSON.parse(ONE_QUESTION) as object[];
+  const open = () => runFormsAction(fd({ intent: "open-version", id: "form-1", versionId: "ver-1" }), "user-1");
+  const holds = (items: object[]) =>
+    transactCollabDoc.mockImplementation(async (name: string, _userId: string, read: (doc: Y.Doc) => unknown) => {
+      expect(name).toBe("form:form-1:draft");
+      const doc = new Y.Doc();
+      doc.getArray("items").push(items.map((item) => new Y.Map(Object.entries(item))));
+      return read(doc);
+    });
+  const version = (over: object = {}) =>
+    mockPrisma.formVersion.findUnique.mockResolvedValue({ formId: "form-1", questions, form: { draftQuestions: null }, ...over });
+
+  it("puts the version's questions in the shared draft", async () => {
+    version();
+    holds([{ key: "q2", type: "text", required: true, data: { label: "Other" } }]);
+    expect(await open()).toEqual({ ok: true });
+    expect(replaceFormDraftRoom).toHaveBeenCalledWith("form-1", questions, "user-1");
+    expect(mockPrisma.form.update).not.toHaveBeenCalled();
+  });
+
+  it("leaves a shared draft that already holds them alone", async () => {
+    version();
+    holds(questions.map((q) => Object.fromEntries(Object.entries(q).reverse())));
+    expect(await open()).toEqual({ ok: true });
+    expect(replaceFormDraftRoom).not.toHaveBeenCalled();
+  });
+
+  it("never replaces a saved draft", async () => {
+    version({ form: { draftQuestions: [] } });
+    expect(await open()).toEqual({ ok: true, resumed: true });
+    expect(replaceFormDraftRoom).not.toHaveBeenCalled();
+  });
+
+  it("404s for another form's version", async () => {
+    version({ formId: "form-2" });
+    expect(await open()).toEqual({ error: "Version not found", status: 404 });
+    expect(replaceFormDraftRoom).not.toHaveBeenCalled();
   });
 });
 

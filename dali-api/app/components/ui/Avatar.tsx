@@ -1,5 +1,6 @@
 import { cn } from "~/lib/cn";
 import { initialsFromName } from "~/lib/display";
+import { firstLetter } from "~/lib/first-letter";
 import { Tooltip } from "~/components/ui/floating";
 import { useAvatarStatus } from "~/components/presence/PresenceStatusProvider";
 import { formatLastActive } from "~/lib/presence";
@@ -65,7 +66,7 @@ export function Avatar({ photoUrl, name, size = "md", className, userId }: Avata
       )}
       aria-label={name}
     >
-      {size === "xs" || size === "compact" ? initialsFromName(name).slice(0, 1) : initialsFromName(name)}
+      {size === "xs" || size === "compact" ? firstLetter(name) || "?" : initialsFromName(name)}
     </div>
   );
 

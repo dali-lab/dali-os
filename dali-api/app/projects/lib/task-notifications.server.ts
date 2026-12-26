@@ -7,6 +7,7 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { extractHandlesFromText, notifyMentions, resolveHandles } from "~/lib/mentions.server";
+import { taskDeadline } from "~/lib/project-work";
 import { taskHref } from "~/lib/task-href";
 import { statusLabelFor } from "~/lib/task-status-labels";
 import { isTaskStatus } from "./task-board";
@@ -59,7 +60,7 @@ export async function notifyTaskAssigned(args: {
     message: {
       vars: { itemTitle: task.title, contextName: task.project.name },
       link: taskLink(task),
-      dueAt: task.dueAt,
+      dueAt: task.dueAt ? taskDeadline(task.dueAt) : null,
     },
     recipients: recipients.map((userId) => ({ userId })),
   });

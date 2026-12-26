@@ -1,4 +1,3 @@
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { StatusMark } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
@@ -27,12 +26,16 @@ import { fullName, formatSessionWhen } from "~/lib/display";
 import type { RsvpStatus } from "~/calendar/lib/types";
 import { isGuestEmail } from "~/calendar/lib/guest-emails";
 import {
-  toDatetimeLocal, HOURS, HOUR_PX, SNAP_HOURS,
+  HOURS, HOUR_PX, SNAP_HOURS,
   availabilityTint, dayHourToLocal, shiftWeekParam,
 } from "~/calendar/lib/event-block";
 import {
   WeekGrid, BlockBlock, useRefreshOnFocus, workingHoursStripeLayer,
 } from "~/calendar/components/WeekGrid";
+import { isoToZonedLocal, zonedLocalToIso } from "~/calendar/lib/composer-fields";
+import { buildGridDays } from "~/calendar/lib/layers";
+import { getZonedHourFraction, zonedDayStartUtc, zonedWallTimeUtc } from "~/lib/timezone";
+import { DIRECTORY_STATUS_LINE, type DirectoryStatus } from "~/calendar/lib/participant-options";
 import { findOptimalSlots, type RankedSlot } from "~/calendar/lib/optimal-times";
 import { slotStatus } from "~/calendar/lib/slot-availability";
 import { type GroupOption, type UserOption, type GroupAvailResponse, type WhDay, type EventBlock } from "~/calendar/lib/types";
@@ -137,6 +140,7 @@ export function ParticipantPicker({
   guestEmails = [],
   onChangeGuestEmails,
   fixedGuestEmails = [],
+  directoryStatus = "ready",
 }: {
   users: UserOption[];
   groups: GroupOption[];
@@ -157,6 +161,7 @@ export function ParticipantPicker({
   /** Guests the caller pre-invited (e.g. the partner in a scheduled interview) —
    *  rendered as chips with no remove button, since the caller owns the invite. */
   fixedGuestEmails?: string[];
+  directoryStatus?: DirectoryStatus;
 }) {
   const { fieldRadius } = useOsChrome();
   const panelClass = usePanelClass();
@@ -411,7 +416,9 @@ export function ParticipantPicker({
             {...getFloatingProps()}
           >
             {items.length === 0 ? (
-              <li className="px-2 py-2 text-xs text-muted-foreground">No matches.</li>
+              <li className="px-2 py-2 text-xs text-muted-foreground">
+                {directoryStatus === "ready" ? "No matches." : DIRECTORY_STATUS_LINE[directoryStatus]}
+              </li>
             ) : (
               items.map((it, i) => {
                 const isActive = i === activeIndex;
@@ -521,31 +528,31 @@ function optimalSlotLabel(s: RankedSlot, tz: string): string {
 // fed the grid's suggestions via ScheduleWeekGrid's onSuggestionsChange.
 export function OptimalTimePills({
   suggestions,
+  timezone,
   selectedStartLocal,
   onPick,
   label = "Best times",
 }: {
   suggestions: SlotSuggestions | null;
+  timezone: string;
   selectedStartLocal?: string;
   onPick: (startLocal: string, endLocal: string) => void;
   label?: string;
 }) {
-  const tz = useUserTimeZone();
+  const toLocal = (ms: number) => isoToZonedLocal(new Date(ms).toISOString(), timezone);
   if (!suggestions || suggestions.slots.length === 0) return null;
   return (
     <div>
       <span className="mb-1.5 block text-xs font-semibold text-foreground">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {suggestions.slots.map((s, i) => {
-          const active = selectedStartLocal === toDatetimeLocal(new Date(s.startMs));
+          const active = selectedStartLocal === toLocal(s.startMs);
           const allFree = s.freeCount === suggestions.knownCount;
           return (
             <button
               key={s.startMs}
               type="button"
-              onClick={() =>
-                onPick(toDatetimeLocal(new Date(s.startMs)), toDatetimeLocal(new Date(s.endMs)))
-              }
+              onClick={() => onPick(toLocal(s.startMs), toLocal(s.endMs))}
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground transition-colors",
                 active
@@ -561,7 +568,7 @@ export function OptimalTimePills({
               >
                 {i + 1}
               </span>
-              <span>{optimalSlotLabel(s, tz)}</span>
+              <span>{optimalSlotLabel(s, timezone)}</span>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
                 {allFree && <StatusMark meaning="done" />}
                 {allFree ? "All free" : `${s.freeCount}/${suggestions.knownCount} free`}
@@ -745,15 +752,7 @@ export function ScheduleWeekGrid({
   ]);
 
   // Build the 7-day axis from the week window so empty days still render.
-  const weekStart = new Date(weekStartIso);
-  const days = Array.from({ length: 7 }).map((_, i) => {
-    const dayDate = new Date(weekStart.getTime() + i * 24 * 60 * 60 * 1000);
-    return {
-      dayOfWeek: dayDate.getUTCDay(),
-      num: dayDate.getUTCDate(),
-      dateUtc: dayDate,
-    };
-  });
+  const days = buildGridDays(weekStartIso, 7, timezone);
 
   // When2Meet-style availability gradient: each 15-min cell is tinted by the
   // fraction of participants free at that time. We render the gradient as the
@@ -817,22 +816,41 @@ export function ScheduleWeekGrid({
         )
     : [];
 
-  // Epoch ms for a wall-clock hour on a grid column, built the same way
-  // `dayHourToLocal` builds the selected slot (browser-local Y/M/D + hour).
-  // Offsetting from `weekStart` instead only lines up when the week start is
-  // exactly local midnight — after week navigation it's UTC midnight, which
-  // shifted the tint by the zone offset so a green cell could read "0/N free".
+  const dayBounds = days.map(({ dateUtc: d }) => {
+    const midnight = (offset: number) =>
+      zonedDayStartUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate() + offset, timezone).getTime();
+    return { startMs: midnight(0), endMs: midnight(1) };
+  });
+
   function cellMs(colIdx: number, hour: number): number {
-    const d = days[colIdx].dateUtc;
-    const h = Math.floor(hour);
-    const mins = Math.round((hour - h) * 60);
-    return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, mins).getTime();
+    const minutes = Math.round(hour * 60);
+    const { startMs, endMs } = dayBounds[colIdx]!;
+    // Zone lookups are slow and this runs per cell, so only clock-change days pay for one.
+    if (endMs - startMs === 86_400_000) return startMs + minutes * 60_000;
+    const d = days[colIdx]!.dateUtc;
+    return zonedWallTimeUtc(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 0, minutes, timezone).getTime();
   }
 
   function wallHour(ms: number): number {
-    const d = new Date(ms);
-    return d.getHours() + d.getMinutes() / 60;
+    return getZonedHourFraction(new Date(ms), timezone);
   }
+
+  const selectedRange = (() => {
+    const startIso = zonedLocalToIso(selectedStartLocal ?? "", timezone);
+    const endIso = zonedLocalToIso(selectedEndLocal ?? "", timezone);
+    if (!startIso || !endIso || endIso <= startIso) return null;
+    const startHour = wallHour(Date.parse(startIso));
+    const sameDay = selectedStartLocal!.slice(0, 10) === selectedEndLocal!.slice(0, 10);
+    const duration = (sameDay ? wallHour(Date.parse(endIso)) : 24) - startHour;
+    if (duration <= 0) return null;
+    return {
+      dow: new Date(`${selectedStartLocal!.slice(0, 10)}T00:00:00Z`).getUTCDay(),
+      startHour,
+      duration,
+      startMs: Date.parse(startIso),
+      endMs: Date.parse(endIso),
+    };
+  })();
 
   function freeCountAtCell(cellStartMs: number, cellEndMs: number): number {
     let n = 0;
@@ -918,48 +936,36 @@ export function ScheduleWeekGrid({
     unknown: UserOption[];
   };
   let selectedSlot: SelectedSlot | null = null;
-  if (selectedStartLocal && selectedEndLocal && data?.perUser && participantIds.length > 0) {
-    const sd = new Date(selectedStartLocal);
-    const ed = new Date(selectedEndLocal);
-    if (!isNaN(sd.getTime()) && !isNaN(ed.getTime()) && ed.getTime() > sd.getTime()) {
-      const sameDay = sd.toDateString() === ed.toDateString();
-      const dow = sd.getDay();
-      const startHour = sd.getHours() + sd.getMinutes() / 60;
-      const endHour = ed.getHours() + ed.getMinutes() / 60;
-      const duration = sameDay ? endHour - startHour : 24 - startHour;
-      if (duration > 0) {
-        const slotStartMs = sd.getTime();
-        const slotEndMs = ed.getTime();
-        const usersById = new Map(users.map((u) => [u.id, u]));
-        const perUserById = new Map(data.perUser.map((p) => [p.userId, p]));
-        const available: UserOption[] = [];
-        const busy: UserOption[] = [];
-        const outsideHours: UserOption[] = [];
-        const unknown: UserOption[] = [];
-        for (const uid of participantIds) {
-          const user = usersById.get(uid) ?? {
-            id: uid,
-            firstName: uid,
-            lastName: "",
-            daliEmail: null,
-          };
-          // No busy source → availability unknown; never counted free or busy.
-          if (!isKnown(uid)) {
-            unknown.push(user);
-            continue;
-          }
-          const status = slotStatus(
-            perUserById.get(uid) ?? { free: [], working: [] },
-            slotStartMs,
-            slotEndMs,
-          );
-          if (status === "available") available.push(user);
-          else if (status === "outsideHours") outsideHours.push(user);
-          else busy.push(user);
-        }
-        selectedSlot = { dow, startHour, duration, available, busy, outsideHours, unknown };
+  if (selectedRange && data?.perUser && participantIds.length > 0) {
+    const { dow, startHour, duration, startMs, endMs } = selectedRange;
+    const usersById = new Map(users.map((u) => [u.id, u]));
+    const perUserById = new Map(data.perUser.map((p) => [p.userId, p]));
+    const available: UserOption[] = [];
+    const busy: UserOption[] = [];
+    const outsideHours: UserOption[] = [];
+    const unknown: UserOption[] = [];
+    for (const uid of participantIds) {
+      const user = usersById.get(uid) ?? {
+        id: uid,
+        firstName: uid,
+        lastName: "",
+        daliEmail: null,
+      };
+      // No busy source → availability unknown; never counted free or busy.
+      if (!isKnown(uid)) {
+        unknown.push(user);
+        continue;
       }
+      const status = slotStatus(
+        perUserById.get(uid) ?? { free: [], working: [] },
+        startMs,
+        endMs,
+      );
+      if (status === "available") available.push(user);
+      else if (status === "outsideHours") outsideHours.push(user);
+      else busy.push(user);
     }
+    selectedSlot = { dow, startHour, duration, available, busy, outsideHours, unknown };
   }
 
   // ── Aggregate mode (no perUser — the partner portal's endpoint) ──────────
@@ -980,26 +986,16 @@ export function ScheduleWeekGrid({
     outsideHours: boolean;
   };
   let aggregateSelected: AggregateSelected | null = null;
-  if (isAggregate && data && selectedStartLocal && selectedEndLocal) {
-    const sd = new Date(selectedStartLocal);
-    const ed = new Date(selectedEndLocal);
-    if (!isNaN(sd.getTime()) && !isNaN(ed.getTime()) && ed.getTime() > sd.getTime()) {
-      const sameDay = sd.toDateString() === ed.toDateString();
-      const dow = sd.getDay();
-      const startHour = sd.getHours() + sd.getMinutes() / 60;
-      const endHour = ed.getHours() + ed.getMinutes() / 60;
-      const duration = sameDay ? endHour - startHour : 24 - startHour;
-      if (duration > 0) {
-        const bucket = data.days.find((b) => b.dayOfWeek === dow);
-        const within = (rows: { startHour: number; durationHours: number }[] | undefined) =>
-          !!rows?.some(
-            (m) => m.startHour <= startHour && m.startHour + m.durationHours >= startHour + duration,
-          );
-        const free = within(bucket?.matches);
-        const outsideHours = !free && !within(bucket?.working);
-        aggregateSelected = { dow, startHour, duration, free, outsideHours };
-      }
-    }
+  if (isAggregate && data && selectedRange) {
+    const { dow, startHour, duration } = selectedRange;
+    const bucket = data.days.find((b) => b.dayOfWeek === dow);
+    const within = (rows: { startHour: number; durationHours: number }[] | undefined) =>
+      !!rows?.some(
+        (m) => m.startHour <= startHour && m.startHour + m.durationHours >= startHour + duration,
+      );
+    const free = within(bucket?.matches);
+    const outsideHours = !free && !within(bucket?.working);
+    aggregateSelected = { dow, startHour, duration, free, outsideHours };
   }
 
   // Best times, ranked from the availability the grid already loaded (see

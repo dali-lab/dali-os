@@ -11,6 +11,7 @@ import { Z } from "../ui/z";
 beforeEach(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+const wait = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
 const press = async (key: string, target: Element = document.activeElement ?? document.body) => {
   act(() => void target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
   await settle();
@@ -271,4 +272,146 @@ describe("toasts", () => {
     expect(document.querySelector("[data-toasts]")!.className).toContain(Z.toast);
     expect(layer(Z.toast)).toBeGreaterThan(layer(Z.modal));
   });
+});
+
+describe("a question over a dialog", () => {
+  const people = [
+    { value: "a", label: "Ada" },
+    { value: "c", label: "Cy" },
+  ];
+
+  it("takes the focus from the select that asked it", async () => {
+    function Ask() {
+      const dialog = useDialog();
+      return (
+        <Card title="Outer" onClose={() => {}}>
+          <Select ariaLabel="Who" value="a" options={people} onChange={() => void dialog.confirm({ title: "Sure?" })} />
+        </Card>
+      );
+    }
+    renderDom(<DialogProvider><Ask /></DialogProvider>);
+    await settle();
+    click(document.querySelector('[aria-label="Who"]')!);
+    await settle();
+    click([...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes("Cy"))!);
+    await wait(60);
+    expect(named("Sure?")!.contains(document.activeElement)).toBe(true);
+  });
+
+  it.each([Z.tooltip, Z.top])("shows above a dialog on layer %s", async (layer) => {
+    function Ask() {
+      const dialog = useDialog();
+      return (
+        <Modal open onClose={() => {}} labelledBy="host" layer={layer}>
+          <h2 id="host">Host</h2>
+          <button type="button" onClick={() => void dialog.confirm({ title: "Move it?" })}>Move</button>
+        </Modal>
+      );
+    }
+    renderDom(<DialogProvider><Ask /></DialogProvider>);
+    click(getButton(document, "Move"));
+    await settle();
+    expect(named("Move it?")!.className).toContain(Z.top);
+    expect(dialogs().at(-1)).toBe(named("Move it?"));
+  });
+
+  it("goes with the dialog that asked, and the page scrolls again", async () => {
+    let close = () => {};
+    function Page() {
+      const [open, setOpen] = useState(true);
+      close = () => setOpen(false);
+      return open ? <Card title="Outer" onClose={close} isDirty /> : null;
+    }
+    renderDom(<DialogProvider><Page /></DialogProvider>);
+    await settle();
+    await press("Escape");
+    expect(named("Discard changes?")).toBeDefined();
+    act(() => close());
+    await settle();
+    expect(dialogs()).toHaveLength(0);
+    expect(document.body.style.overflow).toBe("");
+  });
+});
+
+it("lets the page scroll once two nested dialogs close together", async () => {
+  function Page() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(false)}>Close both</button>
+        {open && <Card title="Outer" onClose={() => {}}><Card title="Inner" onClose={() => {}} /></Card>}
+      </>
+    );
+  }
+  renderDom(<Page />);
+  await settle();
+  expect(document.body.style.overflow).toBe("hidden");
+  click(getButton(document, "Close both"));
+  expect(document.body.style.overflow).toBe("");
+});
+
+describe("focus in a dialog", () => {
+  it("starts past a hidden file input", async () => {
+    renderDom(
+      <Card title="Outer" onClose={() => {}}>
+        <input type="file" hidden />
+        <button type="button">Choose photos</button>
+      </Card>,
+    );
+    await settle();
+    expect(document.activeElement).toBe(getButton(document, "Choose photos"));
+  });
+
+  it("goes on from where a removed row was", async () => {
+    function Rows() {
+      const [rows, setRows] = useState(["one", "two", "three"]);
+      return (
+        <Card title="Outer" onClose={() => {}}>
+          {rows.map((r) => (
+            <button key={r} type="button" onClick={() => setRows((all) => all.filter((x) => x !== r))}>{`Remove ${r}`}</button>
+          ))}
+        </Card>
+      );
+    }
+    renderDom(<Rows />);
+    await settle();
+    act(() => getButton(document, "Remove two").focus());
+    click(getButton(document, "Remove two"));
+    await settle();
+    await press("Tab");
+    expect(document.activeElement).toBe(getButton(document, "Remove three"));
+  });
+});
+
+it("a press outside an open list closes the list, and the next one the dialog", async () => {
+  const onClose = vi.fn();
+  renderDom(
+    <Card title="Outer" onClose={onClose}>
+      <Select ariaLabel="Who" value="a" options={[{ value: "a", label: "Ada" }]} onChange={() => {}} />
+    </Card>,
+  );
+  await settle();
+  click(document.querySelector('[aria-label="Who"]')!);
+  await wait(30);
+  const pressBackdrop = async () => {
+    for (const type of ["pointerdown", "mousedown"]) act(() => void dialogs()[0]!.dispatchEvent(new MouseEvent(type, { bubbles: true })));
+    await settle();
+  };
+  await pressBackdrop();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(document.querySelector("[role=listbox]")).toBeNull();
+  await pressBackdrop();
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it("leaves an Escape that something inside already used", async () => {
+  const onClose = vi.fn();
+  renderDom(
+    <Card title="Outer" onClose={onClose}>
+      <input id="naming" onKeyDown={(e) => e.key === "Escape" && e.preventDefault()} />
+    </Card>,
+  );
+  await settle();
+  await press("Escape", input("naming"));
+  expect(onClose).not.toHaveBeenCalled();
 });

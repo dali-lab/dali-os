@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { PenLine } from 'lucide-react'
 import type { PageMenuItem } from '~/components/shell/page-menu'
@@ -75,6 +76,7 @@ export function RenameCrumb({ title, onRename }: { title: string; onRename: (nam
       onFocus={(e) => e.currentTarget.select()}
       onBlur={() => finish(true)}
       onKeyDown={(e) => {
+        if (isComposing(e)) return
         if (e.key === 'Enter') finish(true)
         if (e.key === 'Escape') finish(false)
       }}

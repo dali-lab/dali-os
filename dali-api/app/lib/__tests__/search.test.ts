@@ -137,7 +137,7 @@ describe("computeHiringVisibility (leak-proofing)", () => {
     { applicationCycleId: "c1", domainId: "d2" },
   ];
 
-  it("Core sees everything", () => {
+  it("an Admin sees everything", () => {
     expect(computeHiringVisibility(true, [])).toEqual({ all: true });
   });
 
@@ -145,7 +145,7 @@ describe("computeHiringVisibility (leak-proofing)", () => {
     expect(computeHiringVisibility(false, rows)).toEqual({ all: false, pairs: rows });
   });
 
-  it("a non-Core user with no reviewer rows sees nothing", () => {
+  it("anyone else with no reviewer rows sees nothing", () => {
     expect(computeHiringVisibility(false, [])).toEqual({ all: false, pairs: [] });
   });
 });

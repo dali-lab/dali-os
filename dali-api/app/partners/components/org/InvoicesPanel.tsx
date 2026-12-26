@@ -1,4 +1,4 @@
-import { formatDateShort } from "~/lib/display";
+import { formatShortDay } from "../../lib/partner-home";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { Plus } from "lucide-react";
@@ -43,7 +43,7 @@ export interface InvoiceRow {
 function dateStr(value: string | Date | null): string | null {
   if (!value) return null;
   const d = value instanceof Date ? value : new Date(value);
-  return isNaN(d.getTime()) ? null : formatDateShort(d);
+  return isNaN(d.getTime()) ? null : formatShortDay(d);
 }
 
 function InvoiceStatusSelect({

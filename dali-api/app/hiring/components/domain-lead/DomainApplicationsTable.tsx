@@ -1,5 +1,6 @@
 import { Table } from "~/components/ui/Table";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { Link, useRevalidator } from "react-router";
 import { ChevronDown, ChevronUp, Gavel } from "lucide-react";
 import { useToast } from "~/components/ui/toast";
@@ -42,7 +43,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
   // create duplicate Final rows before the revalidate lands).
   const { finalize, finalizing } = useFinalizeDecisions();
   const filter: "all" | "finalize" = searchParams.get("app_filter") === "finalize" ? "finalize" : "all";
-  const query = searchParams.get("q") ?? "";
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   // Default sort is "none" — preserves the loader's order (newest application
   // first). Users opt into name/reviewer sort by clicking a column header.
   const sortParam = searchParams.get("sort");
@@ -59,7 +60,6 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
     }, { replace: true, preventScrollReset: true });
   };
   const setFilter = (next: "all" | "finalize") => updateParam("app_filter", next === "all" ? null : next);
-  const setQuery = (next: string) => updateParam("q", next.trim() === "" ? null : next);
   const toggleSort = (key: "name" | "reviewers") => {
     if (sortKey === key) {
       // Second click on the active column flips direction; a third click clears
@@ -99,17 +99,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
       .filter(Boolean),
   );
 
-  const finalizableApps = apps.filter((app) => {
-    const da = app.domainApplications[0];
-    if (!da) return false;
-    const decisions = da.decisions ?? [];
-    return decisions.some((d) => {
-      if (d.stage !== "Draft") return false;
-      return !decisions.some(
-        (other) => other.type === d.type && (other.stage === "Final" || other.stage === "Released")
-      );
-    });
-  });
+  const finalizableApps = apps.filter((app) => findFinalizableDraft(app.domainApplications[0]?.decisions ?? []) !== null);
 
   const baseApps = filter === "finalize" ? finalizableApps : apps;
   const lowerQuery = query.trim().toLowerCase();
@@ -273,12 +263,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             const da = app.domainApplications[0];
             const reviews = da?.reviews ?? [];
             const decisions = da?.decisions ?? [];
-            const draftToFinalize = decisions.find((d) => {
-              if (d.stage !== "Draft") return false;
-              return !decisions.some(
-                (other) => other.type === d.type && (other.stage === "Final" || other.stage === "Released")
-              );
-            });
+            const draftToFinalize = findFinalizableDraft(decisions);
             const pills = da
               ? summarizeDecisionPills({ decisions })
               : [];
@@ -362,12 +347,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
           const da = app.domainApplications[0];
           const reviews = da?.reviews ?? [];
           const decisions = da?.decisions ?? [];
-          const draftToFinalize = decisions.find((d) => {
-            if (d.stage !== "Draft") return false;
-            return !decisions.some(
-              (other) => other.type === d.type && (other.stage === "Final" || other.stage === "Released")
-            );
-          });
+          const draftToFinalize = findFinalizableDraft(decisions);
           const pills = da
             ? summarizeDecisionPills({ decisions })
             : [];

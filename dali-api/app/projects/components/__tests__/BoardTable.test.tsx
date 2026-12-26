@@ -12,6 +12,7 @@ const panelProps = vi.fn();
 vi.mock("react-router", () => ({
   useFetcher: () => ({ submit, state: "idle", data: undefined, Form: "form" }),
   useSearchParams: () => [urlParams, setParams],
+  useLocation: () => ({ pathname: "/", search: "" }),
   useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
 }));
 vi.mock("~/components/ui/floating", () => ({

@@ -38,7 +38,7 @@ export function NoMatches() {
   const { filters, clear } = useBoardFilters();
   return (
     <Panel>
-      <NoResults title={noMatchTitle(filters.query)} onClear={clear} />
+      <NoResults title={noMatchTitle(filters.query.trim())} onClear={clear} />
     </Panel>
   );
 }

@@ -21,6 +21,7 @@ import { requireAuth, unauthorized, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, isCore, getUserRoles } from "~/lib/roles";
 import { IconButton } from "~/components/ui/IconButton";
+import { useActionErrorToast } from "~/lib/useActionErrorToast";
 import { useDialog } from "~/components/ui/dialog";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -605,6 +606,7 @@ function RemindHeader({
     skipped?: number;
     error?: string;
   }>();
+  useActionErrorToast(fetcher.data);
   const dialog = useDialog();
   const busy = fetcher.state !== "idle" && fetcher.formData?.get("step") === step;
   // This fetcher is scoped to this step's RemindHeader, so idle + ok already
@@ -828,7 +830,7 @@ export default function HiringOnboarding() {
                   <th>Role</th>
                   {REMIND_STEPS.map((step) => (
                     <RemindHeader
-                      key={step}
+                      key={[step, remindCycle, selectedDomain, selectedTermId].join(":")}
                       step={step}
                       incompleteCount={incompleteCounts[step]}
                       cycle={remindCycle}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { CalendarDays, Check, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Reply, Users } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
@@ -38,7 +38,7 @@ export type HubData = {
   instructors: { id: string; name: string; photoUrl: string | null }[];
   classmates: { id: string; name: string; photoUrl: string | null; isMe: boolean }[];
   announcements: OfferingDiscussionPost[];
-  myAttendance?: { attended: number; held: number; total: number };
+  myAttendance?: { attended: number; held: number; unmarked: number; total: number };
   sessions: {
     id: string;
     sequence: number;
@@ -258,13 +258,13 @@ function YourProgress({
   preview: boolean;
   basePath: string;
 }) {
-  const { attended = 0, held = 0, total = 0 } = data.myAttendance ?? {};
+  const { attended = 0, held = 0, unmarked = 0, total = 0 } = data.myAttendance ?? {};
   const handedIn = data.assignments.filter((a) => a.mySubmittedAt).length;
   const rows = [
     ["Attended", held === 0 ? "No sessions yet" : `${attended} of ${held}${held < total ? " so far" : ""}`],
     data.assignments.length > 0 && ["Assignments", `${handedIn} of ${data.assignments.length} handed in`],
     course.sessionsForCertificate !== null &&
-      total > 0 && ["For a certificate", certificateLine(course.sessionsForCertificate, attended, total - held)],
+      total > 0 && ["For a certificate", certificateLine(course.sessionsForCertificate, attended, total - held + unmarked)],
   ].filter(Boolean) as [string, string][];
   return (
     <section className="flex flex-col gap-3">
@@ -414,11 +414,18 @@ function FormError({ error }: { error?: string }) {
 function NewPostForm() {
   const { fetcher, pending, error } = useDiscussionFetcher();
   const [body, setBody] = useState("");
+  const sent = useRef("");
   useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok) setBody("");
+    if (fetcher.state === "idle" && fetcher.data?.ok) setBody((now) => (now === sent.current ? "" : now));
   }, [fetcher.state, fetcher.data]);
   return (
-    <fetcher.Form method="post" className="os-form rounded-os-card bg-card p-5 border border-border">
+    <fetcher.Form
+      method="post"
+      onSubmit={() => {
+        sent.current = body;
+      }}
+      className="os-form rounded-os-card bg-card p-5 border border-border"
+    >
       <input type="hidden" name="intent" value="post-discussion" />
       <TextArea
         name="body"
@@ -527,8 +534,10 @@ function PostBody({
 function ReplyForm({ parentId }: { parentId: string }) {
   const [open, setOpen] = useState(false);
   const { fetcher, pending, error } = useDiscussionFetcher();
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const sent = useRef("");
   useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok) setOpen(false);
+    if (fetcher.state === "idle" && fetcher.data?.ok && boxRef.current?.value === sent.current) setOpen(false);
   }, [fetcher.state, fetcher.data]);
   if (!open) {
     return (
@@ -539,10 +548,17 @@ function ReplyForm({ parentId }: { parentId: string }) {
     );
   }
   return (
-    <fetcher.Form method="post" className="flex flex-col gap-2">
+    <fetcher.Form
+      method="post"
+      onSubmit={() => {
+        sent.current = boxRef.current?.value ?? "";
+      }}
+      className="flex flex-col gap-2"
+    >
       <input type="hidden" name="intent" value="post-discussion" />
       <input type="hidden" name="parentId" value={parentId} />
       <TextArea
+        ref={boxRef}
         name="body"
         required
         rows={2}

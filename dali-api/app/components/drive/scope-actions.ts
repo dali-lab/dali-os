@@ -118,7 +118,7 @@ export function groupRootBlock(scope: Pick<DriveTreeScope, "id" | "items">, fold
 
 export type FormPlacement = {
   folderPageId: string | null;
-  workspaceType?: "Lab" | "Core" | "Project" | "Member";
+  workspaceType?: "Lab" | "Core" | "Project" | "Member" | "EducationOffering";
   workspaceId?: string;
 };
 
@@ -132,8 +132,8 @@ export function formPlacement(scope: DriveTreeScope, folderId: string | null): F
     const workspaceId = resolveWorkspaceId(scope.items, folderId);
     const node = folderId ? scope.items.find((it) => it.id === folderId) : null;
     const realFolder = node?.parentFolderId === null ? null : folderId;
-    return kind === "projects-group" && workspaceId
-      ? { folderPageId: realFolder, workspaceType: "Project", workspaceId }
+    return workspaceId
+      ? { folderPageId: realFolder, workspaceType: kind === "projects-group" ? "Project" : "EducationOffering", workspaceId }
       : { folderPageId: realFolder };
   }
   return { folderPageId, workspaceType: kind === "core" ? "Core" : "Lab" };
@@ -196,7 +196,7 @@ export function makeScopeActions({
   // top level (rootParent) when browsing at the scope root.
   const createParent = currentFolderId ?? rootParent;
 
-  async function createPage(
+  async function postPage(
     pageKind: "FreeForm" | "Folder" | "Whiteboard" | "Slides",
     title: string,
     parentPageId: string | null,
@@ -255,6 +255,9 @@ export function makeScopeActions({
     return createdPage(res);
   }
 
+  const createPage = (...args: Parameters<typeof postPage>): Promise<CreatedPage> =>
+    postPage(...args).catch(() => ({ error: undefined }));
+
   async function createAndOpen(pageKind: "FreeForm" | "Whiteboard" | "Slides", title: string, failure: string): Promise<string | null> {
     const created = await createPage(pageKind, title, createParent);
     if ("id" in created) {
@@ -291,7 +294,7 @@ export function makeScopeActions({
     const next = title.trim();
     if (!next || next === item.title) return;
 
-    let res: Response;
+    let res: Response | null;
     if (item.type === "agreement") {
       const fd = new FormData();
       fd.set("intent", "rename");
@@ -300,16 +303,16 @@ export function makeScopeActions({
         method: "POST",
         body: fd,
         credentials: "include",
-      });
+      }).catch(() => null);
     } else {
-      res = await postItemAction({ action: "rename", item: itemRef(item), title: next });
+      res = await postItemAction({ action: "rename", item: itemRef(item), title: next }).catch(() => null);
     }
-    if (res.ok) {
+    if (res?.ok) {
       const saved = item.type === "agreement" ? null : ((await res.clone().json().catch(() => null)) as { title?: string } | null)?.title;
       toast.success(`Renamed to ${quoted(saved ?? next)}`);
       revalidate();
     } else {
-      toast.error((await driveErrorFrom(res)) ?? "Couldn't rename");
+      toast.error((res && (await driveErrorFrom(res))) ?? "Couldn't rename");
     }
   }
 
@@ -346,9 +349,9 @@ export function makeScopeActions({
     } else if (kind === "project") {
       destDrive = { workspaceType: "Project", workspaceId: scope.id };
     }
-    const res = await moveDriveItem(item, parent, parent === null ? destDrive : null);
-    if (!res.ok) {
-      const reason = await driveErrorFrom(res);
+    const res = await moveDriveItem(item, parent, parent === null ? destDrive : null).catch(() => null);
+    if (!res?.ok) {
+      const reason = res && (await driveErrorFrom(res));
       if (reason) opts?.onError?.(reason);
       return false;
     }

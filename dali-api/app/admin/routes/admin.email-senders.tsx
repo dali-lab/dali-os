@@ -6,6 +6,7 @@ import { Notice } from "~/components/ui/Notice";
 
 import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { useId } from "react";
 import { redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { PowerOff } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
@@ -161,6 +162,7 @@ function DailyUsage({
   todayCount: number;
   capped: boolean;
 }) {
+  const capId = useId();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const busy = fetcher.state !== "idle";
   const pct = dailyCap ? Math.round((todayCount / dailyCap) * 100) : null;
@@ -193,10 +195,11 @@ function DailyUsage({
       <fetcher.Form method="post" className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="intent" value="save-cap" />
         <input type="hidden" name="id" value={integrationId} />
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          Daily cap
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <label htmlFor={capId}>Daily cap</label>
           <InfoTip content="Maximum emails this sender may send per UTC day. Leave blank for uncapped." />
           <TextInput
+            id={capId}
             size="sm"
             align="right"
             type="number"
@@ -207,7 +210,7 @@ function DailyUsage({
             aria-label={`${label} daily cap`}
             className="w-24"
           />
-        </label>
+        </div>
         <Button type="submit" variant="secondary" size="sm" pending={busy}>
           Save
         </Button>

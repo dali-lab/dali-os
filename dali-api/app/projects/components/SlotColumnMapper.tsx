@@ -13,7 +13,7 @@
 // per-term status column) the manager uses the role-specific "+ Add" button.
 // Slot-parameterised via SLOT_ROLES, so adding a slot is a registry change,
 // not a component change.
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, useId, type ReactNode } from "react";
 import { mappingSaveStatus, sameDraftCols } from "~/projects/lib/slot-mapper-state";
 import { defaultStatusMap } from "~/projects/lib/intent-form-interpreter";
 import {
@@ -261,6 +261,7 @@ export function SlotColumnMapper({
     });
   }
 
+  const dndId = useId();
   const dragSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -414,6 +415,7 @@ export function SlotColumnMapper({
       </p>
 
       <DndContext
+        id={dndId}
         sensors={dragSensors}
         collisionDetection={closestCenter}
         onDragEnd={handleDragEnd}

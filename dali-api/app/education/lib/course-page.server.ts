@@ -10,7 +10,7 @@ import { hubAction, loadHub, withdrawOfferingAction } from "~/education/lib/offe
 import { loadManageOffering } from "~/education/lib/manage-offering.server";
 import { runManageOfferingAction } from "~/education/lib/manage-offering-actions.server";
 import { sendsAway, type OfferingSurface } from "./offering-surface";
-import { asksForManage, courseSearch, holdsAPlace } from "./studio-model";
+import { asksForManage, courseSearch, holdsAPlace, manageCoursePath } from "./studio-model";
 
 type CourseArgs = { request: Request; params: { offeringId?: string } };
 
@@ -35,6 +35,7 @@ export async function loadCoursePage({ request, params }: CourseArgs, surface: O
   const ownPlace = isManager && holdsAPlace(application?.status);
   const as = isManager && !ownPlace ? url.searchParams.get("as") : null;
   if (isManager && (ownPlace ? asksForManage(url.searchParams) : as !== "student" && as !== "applicant")) {
+    if (ownPlace && url.searchParams.get("as") !== "manage") return redirect(managePath(offeringId, url.search));
     const manage = await loadManageOffering(request, offeringId);
     if (manage instanceof Response) return manage;
     recordRouteVisit(auth.user.sub, `${surface.base}/${offeringId}`, manage.offering.title, request);
@@ -72,6 +73,12 @@ export async function runCourseAction(args: CourseArgs, surface: OfferingSurface
     return runManageOfferingAction(args.request, args.params.offeringId!);
   }
   return hubAction(args, surface);
+}
+
+function managePath(offeringId: string, search: string) {
+  const params = new URLSearchParams(search);
+  params.delete("as");
+  return manageCoursePath(offeringId, params.size > 0 ? `?${params}` : "");
 }
 
 /** The hub and manage pages are now the course page. Their links keep working, tab and all. */

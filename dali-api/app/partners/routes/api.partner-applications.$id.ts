@@ -8,6 +8,7 @@ import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { getPartnerContactEmailThreads } from "../lib/partner-email.server";
+import { runPartnerApplicationIntent } from "../lib/partner-application-intent.server";
 import { partnerContractStatus, listPartnerContractDocuments } from "../lib/partner-contract.server";
 
 // GET /api/partner-applications/:id
@@ -238,5 +239,32 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       collabToken: await getCollabToken(request),
       userName: [auth.user.firstName, auth.user.lastName].filter(Boolean).join(" ") || auth.user.email,
     }),
+  );
+}
+
+// POST /api/partner-applications/:id
+//
+// The application page's own actions for callers that read the result: `{ ok, url }`,
+// where `url` is where the action leads, or `{ error }`.
+export async function action({ request, params }: Route.ActionArgs) {
+  const preflight = handlePreflight(request);
+  if (preflight) return preflight;
+
+  const auth = await requireAuth(request);
+  if (!auth.ok) return withCors(request, auth.response);
+  if (request.method !== "POST") {
+    return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
+  }
+  if (!(await isCore(auth.user.sub))) return forbidden(request);
+
+  const result = await runPartnerApplicationIntent(await request.formData(), {
+    applicationId: params.id,
+    actorUserId: auth.user.sub,
+    request,
+  });
+  if ("error" in result) return withCors(request, Response.json({ error: result.error }, { status: 400 }));
+  return withCors(
+    request,
+    Response.json({ ok: true, url: result.redirectTo ?? `/core/partners/applications/${params.id}` }),
   );
 }

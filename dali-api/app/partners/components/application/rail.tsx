@@ -15,7 +15,7 @@ export function RailGroup({ title, action, children }: { title: string; action?:
     <section
       id={`details-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
       data-detail-section={title}
-      className="flex scroll-mt-4 flex-col gap-3 py-6 first:pt-0 last:pb-0"
+      className="flex scroll-mt-[calc(var(--spacing-os-topbar)+var(--os-shell-header-h,0px)+1rem)] flex-col gap-3 py-6 first:pt-0 last:pb-0 md:scroll-mt-[calc(var(--os-shell-header-h,0px)+1rem)]"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-foreground">{title}</h2>
@@ -57,7 +57,7 @@ export function DetailsLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="os-form grid grid-cols-1 gap-8 md:grid-cols-[10rem_minmax(0,1fr)]">
-      <nav aria-label="Details sections" className="hidden self-start md:sticky md:top-0 md:block">
+      <nav aria-label="Details sections" className="hidden self-start md:sticky md:top-[calc(var(--os-shell-header-h,0px)+1rem)] md:block">
         <ul className="flex flex-col gap-0.5">
           {sections.map((s) => (
             <li key={s.id}>

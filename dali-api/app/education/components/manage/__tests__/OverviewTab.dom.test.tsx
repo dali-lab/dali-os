@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/components/doc", () => ({ DocEditor: () => <div>description editor</div> }));
 vi.mock("~/components/collab/PresenceProvider", () => ({ PresenceProvider: ({ children }: { children: React.ReactNode }) => children }));
 
+import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
+import { typeInto } from "~/test-utils/render";
 import { ManageCourse } from "../ManageCourse";
 import { buildSetupItems } from "../OverviewTab";
 import { answer, button, courseData, find, header, mountCourse, NOW, press, text } from "./fixtures";
@@ -80,7 +82,94 @@ describe("Overview", () => {
   });
 });
 
+describe("the description", () => {
+  it("still shows the new words after a visit to another tab", async () => {
+    await show({ collabToken: "t" }, { ...draft, descriptionDocId: "d1" });
+    await press(find("button", "Edit"));
+    await press(button("Done"));
+    await press(find("a", /^Sessions/));
+    expect(text()).not.toContain("description editor");
+    await press(find("a", /^Overview/));
+    expect(text()).toContain("description editor");
+  });
+});
+
+describe("what else can be done to a course", () => {
+  const items = vi.hoisted(() => ({ current: [] as { label: string; onSelect?: () => void }[] }));
+  vi.mock("~/components/shell/page-bar-slot", async (orig) => ({
+    ...(await orig<typeof import("~/components/shell/page-bar-slot")>()),
+    PageBarMenuItems: (props: { items: unknown[] }) => {
+      items.current = props.items.filter(Boolean) as typeof items.current;
+      return null;
+    },
+  }));
+  const labels = () => items.current.map((i) => i.label);
+  const open = (over: Record<string, unknown>, offering: Record<string, unknown>, options = {}) => {
+    const data = courseData(over, offering);
+    return mountCourse(<ManageCourse course={header(data)} data={data} />, { url: "/education/off1", ...options });
+  };
+
+  it("is on the page itself where there is no page bar, so an outside instructor can unpublish", async () => {
+    const posts = await open({ isCore: false }, {});
+    expect(find("a", "Student view")?.getAttribute("href")).toBe("/education/off1?as=student");
+    await press(button("Unpublish"));
+    expect(posts).toEqual([]);
+    await answer("Unpublish");
+    expect(posts).toEqual([{ intent: "set-status", status: "Draft" }]);
+  });
+
+  it("offers no Unpublish on a draft", async () => {
+    await open({ isCore: false }, draft);
+    expect(button("Unpublish")).toBeUndefined();
+    expect(labels()).not.toContain("Unpublish");
+  });
+
+  it("is only in the page's menu where there is a page bar", async () => {
+    const data = courseData();
+    await mountCourse(<PageBarSlotProvider><ManageCourse course={header(data)} data={data} /></PageBarSlotProvider>, { url: "/education/off1" });
+    expect(labels()).toEqual(["Student view", "Settings", "Unpublish"]);
+    expect(button("Unpublish")).toBeUndefined();
+    expect(find("a", "Student view")).toBeUndefined();
+  });
+
+  it("offers Core to delete a draft only while nobody has signed up", async () => {
+    await open({ isCore: true }, draft);
+    expect(labels()).toContain("Delete draft");
+    document.body.innerHTML = "";
+    await open({ isCore: true, applications: [{ id: "a", status: "Withdrawn" }] }, draft);
+    expect(labels()).not.toContain("Delete draft");
+  });
+
+  it("says on Settings why the course couldn't be unpublished", async () => {
+    globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} } as never;
+    await open({}, {}, { url: "/education/off1?tab=settings", reply: { error: "Cannot move from Archived to Draft" } });
+    await press(button("Unpublish"));
+    await answer("Unpublish");
+    expect(text()).toContain("Cannot move from Archived to Draft");
+  });
+});
+
 describe("Instructors", () => {
+  const field = (name: string) => document.body.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+  const invite = async (reply: unknown) => {
+    const posts = await show({ isCore: true }, {}, { reply });
+    await press(button("Invite from outside"));
+    for (const [name, value] of [["firstName", "Grace"], ["lastName", "Hopper"], ["netId", "f00zzz"]] as const) typeInto(field(name)!, value);
+    await press(button("Invite"));
+    expect(posts).toEqual([{ intent: "invite-external-instructor", firstName: "Grace", lastName: "Hopper", netId: "f00zzz" }]);
+  };
+
+  it("keeps a refused invite open with what was typed and why", async () => {
+    await invite({ error: 'No Dartmouth account found for NetID "f00zzz"' });
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("No Dartmouth account found");
+    expect(field("firstName")?.value).toBe("Grace");
+  });
+
+  it("closes the invite once it is sent", async () => {
+    await invite({ ok: true });
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   const external = { externalInstructors: [{ userId: "i1", name: "Ada Lovelace" }], isCore: true };
 
   it("asks before removing an external instructor", async () => {

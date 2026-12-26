@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PageTitle } from "~/components/PageTitle";
 import { StatusTag } from "~/components/ui/Pill";
+import { firstLetter } from "~/lib/first-letter";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import { OfferingCoverArt } from "~/education/components/OfferingCover";
 import type { CourseHeaderData } from "~/education/lib/offering-page.server";
@@ -42,7 +43,7 @@ export function CourseHeader({
           <OfferingCoverArt src={course.coverSrc} className="h-14 w-14 shrink-0 rounded-os-item border border-border">
             {!course.coverSrc && (
               <span className="absolute inset-0 flex items-center justify-center text-2xl font-semibold leading-none text-foreground">
-                {course.iconEmoji ?? course.title.charAt(0)}
+                {course.iconEmoji ?? firstLetter(course.title)}
               </span>
             )}
           </OfferingCoverArt>

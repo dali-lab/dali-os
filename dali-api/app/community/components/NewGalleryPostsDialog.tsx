@@ -103,6 +103,7 @@ export function NewGalleryPostsDialog({
   const [album, setAlbum] = useState<AlbumSelection | null>(presetAlbum);
   const titleId = useId();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const chooseRef = useRef<HTMLButtonElement>(null);
   const fetcher = useFetcher<{ ok: boolean; error?: string; created?: number }>();
   const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
@@ -223,7 +224,7 @@ export function NewGalleryPostsDialog({
   );
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("wide")}>
+    <Modal open onClose={onClose} labelledBy={titleId} initialFocusRef={chooseRef} containerClassName={modalCardClass("wide")}>
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -258,6 +259,7 @@ export function NewGalleryPostsDialog({
 
         {rows.length === 0 ? (
           <button
+            ref={chooseRef}
             type="button"
             onClick={() => fileRef.current?.click()}
             className={cn(

@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { applicationBlindLabel } from "./anonymization.server";
+import { inReviewDomainApplicationFilter } from "./application-pipeline-filter";
 import { inReviewWhere } from "./application-pipeline.server";
 
 export type NextReview = { left: number; next: { applicationId: string; name: string } | null };
@@ -15,7 +16,11 @@ export async function loadNextReview(args: {
   const reviews = await prisma.applicationReview.findMany({
     where: {
       cycleReviewer: { userId, applicationCycleId: cycleId },
-      domainApplication: { application: await inReviewWhere({ applicationCycleId: cycleId }) },
+      domainApplication: {
+        selected: true,
+        ...inReviewDomainApplicationFilter,
+        application: await inReviewWhere({ applicationCycleId: cycleId }),
+      },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {

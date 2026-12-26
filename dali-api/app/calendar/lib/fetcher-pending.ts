@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useToast } from "~/components/ui/toast";
 
 type FetcherLike = { state: string; formData?: FormData; json?: unknown; data?: unknown };
@@ -25,7 +25,10 @@ export function pendingJson<T>(fetcher: FetcherLike): T | undefined {
 export function useFetcherErrorToast(fetcher: FetcherLike) {
   const toast = useToast();
   const error = errorOf(fetcher);
+  const handled = useRef<unknown>(undefined);
   useEffect(() => {
+    if (handled.current === fetcher.data) return;
+    handled.current = fetcher.data;
     if (error) toast.error(error);
   }, [fetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
 }

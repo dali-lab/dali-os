@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { Form, useSubmit } from "react-router";
+import { useSubmit } from "react-router";
 import { Check, QrCode, X } from "lucide-react";
 import { SectionHeading } from "~/components/SectionHeading";
 import { Button } from "~/components/ui/Button";
 import { Drawer } from "~/components/ui/Drawer";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Select } from "~/components/ui/floating";
+import { Notice } from "~/components/ui/Notice";
 import { Pill, StatusMark, StatusTag } from "~/components/ui/Pill";
 import { Segmented } from "~/components/ui/Segmented";
 import { ROW_CLASS, ROWS_CLASS, Table } from "~/components/ui/Table";
@@ -16,6 +17,7 @@ import { certificateRisk, sessionsForCertificate } from "~/education/lib/complet
 import { moduleCell } from "~/education/lib/journey-activity";
 import type { ManageOfferingData } from "~/education/lib/manage-offering.server";
 import { isSessionPast } from "~/education/lib/session-time";
+import { useCloseOnSave } from "./use-close-on-save";
 
 type Mark = "Present" | "Absent" | "Excused";
 const MARKS = ["Present", "Absent", "Excused"] as const satisfies readonly Mark[];
@@ -76,6 +78,7 @@ export function AttendanceView({
         {sessionCheckIn && !marking && (
           <Button
             variant="secondary"
+            disabledReason={sessionCheckIn.ended && "This session has ended."}
             onClick={() =>
               submit(
                 { intent: "set-session-check-in", sessionId: sessionCheckIn.sessionId, open: sessionCheckIn.open ? "false" : "true" },
@@ -139,7 +142,7 @@ export function AttendanceView({
           <tbody>
             {students.map((st) => {
               const work = performanceByApp[st.applicationId] ?? {};
-              const risk = data.completionByApp[st.applicationId] ? null : certificateRisk(needed, st.attended, sessions.length - held, held);
+              const risk = data.completionByApp[st.applicationId] ? null : certificateRisk(needed, st.attended, sessions.length - held + st.unmarked, held - st.unmarked);
               const regrade = Object.values(work).some((w) => w.needsRegrade);
               return (
                 <tr key={st.applicationId}>
@@ -178,7 +181,7 @@ export function AttendanceView({
                   )}
                   {showJourney && (
                     <td className="whitespace-nowrap text-right">
-                      {journeyByApp.get(st.applicationId)?.done ?? 0} of {journeyActivity!.modules.length}
+                      {journeyByApp.get(st.applicationId)?.done ?? 0} of {journeyByApp.get(st.applicationId)?.total ?? journeyActivity!.modules.length}
                     </td>
                   )}
                 </tr>
@@ -223,7 +226,7 @@ function StudentDrawer({
   const more = needed === null ? 0 : needed - student.attended;
   const certificate = completionByApp[student.applicationId]
     ? "Attended enough"
-    : more > offering.sessions.length - held
+    : more > offering.sessions.length - held + student.unmarked
       ? "Not enough sessions left"
       : `Needs ${more} more`;
   return (
@@ -265,7 +268,7 @@ function StudentDrawer({
         )}
         {progress && journeyActivity && journeyActivity.modules.length > 0 && (
           <section className="flex flex-col gap-3">
-            <SectionHeading level={3} title="Journey" hint={`${progress.done} of ${journeyActivity.modules.length} done`} />
+            <SectionHeading level={3} title="Journey" hint={`${progress.done} of ${progress.total} done`} />
             <ul className={ROWS_CLASS}>
               {journeyActivity.modules.map((m) => {
                 const cell = moduleCell(progress.modules[m.id], m);
@@ -315,8 +318,9 @@ function MarkingList({
   const [marks, setMarks] = useState<Record<string, Mark | undefined>>(() =>
     Object.fromEntries(students.map((st) => [st.applicationId, st.marks[sessionId]])),
   );
+  const { Form, pending, error } = useCloseOnSave(onDone);
   return (
-    <Form method="post" onSubmit={() => queueMicrotask(onDone)} className={ROWS_CLASS}>
+    <Form method="post" className={ROWS_CLASS}>
       <input type="hidden" name="intent" value="save-attendance" />
       <input type="hidden" name="sessionId" value={sessionId} />
       <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
@@ -344,11 +348,18 @@ function MarkingList({
           </li>
         ))}
       </ul>
-      <div className="flex items-center justify-end gap-2 border-t border-border px-5 py-4">
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-5 py-4">
+        {error && (
+          <Notice tone="danger" className="w-full">
+            {error}
+          </Notice>
+        )}
         <Button variant="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit">Save attendance</Button>
+        <Button type="submit" pending={pending}>
+          Save attendance
+        </Button>
       </div>
     </Form>
   );

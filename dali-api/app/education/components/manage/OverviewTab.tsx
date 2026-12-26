@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { Form, Link } from "react-router";
+import { useEffect, useId, useState } from "react";
+import { Form, Link, useRevalidator } from "react-router";
 import { Check, Circle, Pencil, Plus, X } from "lucide-react";
 import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
@@ -48,10 +48,32 @@ function signUpFigure({ offering }: ManageOfferingData): string {
   }
 }
 
-export function OverviewTab({ data, items, href }: { data: ManageOfferingData; items: SetupItem[]; href: (tab: CourseTab) => string }) {
+export function OverviewTab({
+  data,
+  items,
+  href,
+  described,
+  onDescribe,
+}: {
+  data: ManageOfferingData;
+  items: SetupItem[];
+  href: (tab: CourseTab) => string;
+  /** The description was opened for editing on this visit, so the loaded text may be old. */
+  described: boolean;
+  onDescribe: () => void;
+}) {
   const { offering, applications } = data;
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const { revalidate } = useRevalidator();
+  useEffect(() => {
+    if (described) void revalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const edit = (on: boolean) => {
+    if (on) onDescribe();
+    setEditing(on);
+  };
   const draft = offering.status === "Draft" && !offering.closedOutAt;
   const waitlisted = applications.filter((a) => a.status === "Waitlisted").length;
   const certificate = certificateRule(offering);
@@ -78,7 +100,7 @@ export function OverviewTab({ data, items, href }: { data: ManageOfferingData; i
     const className = buttonClasses("secondary", "sm");
     if (item.key === "description") {
       return (
-        <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+        <Button variant="secondary" size="sm" onClick={() => edit(true)}>
           {item.action}
         </Button>
       );
@@ -150,7 +172,7 @@ export function OverviewTab({ data, items, href }: { data: ManageOfferingData; i
               }
             />
           )}
-          <CourseAbout data={data} editing={editing} onEdit={setEditing} />
+          <CourseAbout data={data} opened={described} editing={editing} onEdit={edit} />
           <OfferingPhotosField photos={offering.photos} />
         </div>
         <Instructors data={data} adding={adding} onAdding={setAdding} />
@@ -159,10 +181,18 @@ export function OverviewTab({ data, items, href }: { data: ManageOfferingData; i
   );
 }
 
-function CourseAbout({ data, editing, onEdit }: { data: ManageOfferingData; editing: boolean; onEdit: (on: boolean) => void }) {
+function CourseAbout({
+  data,
+  opened,
+  editing,
+  onEdit,
+}: {
+  data: ManageOfferingData;
+  opened: boolean;
+  editing: boolean;
+  onEdit: (on: boolean) => void;
+}) {
   const { offering, collabToken, userName, descriptionHtml } = data;
-  const [opened, setOpened] = useState(editing);
-  if (editing && !opened) setOpened(true);
   const canEdit = collabToken !== null && offering.descriptionDocId !== null;
   return (
     <AboutCourse

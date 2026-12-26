@@ -259,9 +259,9 @@ export function zonedDateTimeLocalToUtc(
   timezone: string,
 ): Date | null {
   if (typeof value !== "string") return null;
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(value.trim());
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(value.trim());
   if (!m) return null;
-  if (/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value.trim())) {
+  if (/[T ].*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value.trim())) {
     const instant = new Date(value.trim());
     return Number.isNaN(instant.getTime()) ? null : instant;
   }

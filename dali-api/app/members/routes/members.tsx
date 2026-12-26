@@ -6,7 +6,6 @@ import { canEditGroup } from "~/members/lib/group-access";
 import {
   redirect,
   useLoaderData,
-  useSearchParams,
 } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
@@ -39,6 +38,7 @@ import {
   Plus,
 } from "lucide-react";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { Segmented } from "~/components/ui/Segmented";
 import {
   ColumnFilters,
@@ -403,15 +403,16 @@ export default function MembersList() {
 // Active ↔ Alumni segmented tab. Drives the loader via `?status=`: Alumni
 // scopes the list to members whose stored membershipStatus is Alumni.
 function StatusTabs({ status }: { status: MemberStatus }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useQueuedSearchParams();
   function set(next: MemberStatus) {
-    const params = new URLSearchParams(searchParams);
-    if (next === "alumni") {
-      params.set("status", "alumni");
-    } else {
-      params.delete("status");
-    }
-    setSearchParams(params);
+    setSearchParams((params) => {
+      if (next === "alumni") {
+        params.set("status", "alumni");
+      } else {
+        params.delete("status");
+      }
+      return params;
+    });
   }
   return (
     <Segmented<MemberStatus>

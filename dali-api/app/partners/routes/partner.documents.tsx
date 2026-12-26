@@ -7,7 +7,7 @@ import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadPartnerDocuments } from "~/partners/lib/partner-home.server";
 import {} from "~/partners/components/PartnerHomeSections";
 import { Pill } from "~/components/ui/Pill";
-import { formatCents, formatDay } from "~/partners/lib/partner-home";
+import { formatCents, formatDay, formatShortDay } from "~/partners/lib/partner-home";
 
 export const meta: Route.MetaFunction = () => [{ title: "Documents · DALI OS" }];
 
@@ -31,7 +31,7 @@ function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
     <ul className="flex flex-col gap-2">
       {invoices.map((inv) => {
         const title = [inv.reference ?? "Invoice", inv.projectName].filter(Boolean).join(" · ");
-        const detail = inv.issuedAt ? `Issued ${formatDay(inv.issuedAt)}` : null;
+        const detail = inv.issuedAt ? `Issued ${formatShortDay(inv.issuedAt)}` : null;
         return (
           <li key={inv.id} className="flex items-center gap-4 rounded-os-card bg-card p-4 border border-border">
             <div className="min-w-0 flex-1">
@@ -45,7 +45,7 @@ function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
               </Pill>
             ) : (
               <Pill dot="waiting">
-                {inv.dueAt ? `Due ${formatDay(inv.dueAt)}` : "Due"}
+                {inv.dueAt ? `Due ${formatShortDay(inv.dueAt)}` : "Due"}
               </Pill>
             )}
           </li>

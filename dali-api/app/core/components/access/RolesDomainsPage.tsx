@@ -277,7 +277,10 @@ export function RolesDomainsPage({ data }: { data: Data }) {
             ))}
           </tbody>
         </Table>
-      {visible.length === 0 && <NoResults title="No one matches" onClear={clearFilters} />}
+      {visible.length === 0 && <NoResults title="No one matches" onClear={() => {
+        clearFilters();
+        setQuery("");
+      }} />}
       <LoadMore {...pager} />
 
       {selected && <MemberAccessPanel

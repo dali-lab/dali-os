@@ -141,6 +141,7 @@ describe("ManageAssignments", () => {
     sessionId: "s2",
     sessionSequence: 2,
     _count: { submissions: 8 },
+    handedIn: 8,
     ...over,
   });
 

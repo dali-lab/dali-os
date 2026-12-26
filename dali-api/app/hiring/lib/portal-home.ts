@@ -11,7 +11,7 @@ export type HomeCycle = {
   closeDate: string | null;
   someCloseEarlier: boolean;
   applicationStatus: string | null;
-  domains: { id: string; name: string; status: string; open: boolean; closeDate: string | null }[];
+  domains: { id: string; name: string; status: string; open: boolean; closeDate: string | null; sent?: boolean }[];
   applyHref: string;
   trackHref: string;
 };
@@ -45,7 +45,17 @@ export function waitingOnYou(cycles: HomeCycle[], courses: HomeCourse[]): Waitin
   const unfinished = live.flatMap((c): WaitingItem[] => {
     if (!c.open) return [];
     const left = c.domains.filter((d) => d.status === "ApplicationOpen" && d.open);
-    if (left.length === 0 && c.domains.length > 0) return [];
+    if (left.length === 0 && c.domains.length > 0) {
+      if (c.applicationStatus !== "Draft") return [];
+      const returning = c.domains.some((d) => d.sent);
+      return [{
+        key: `application-${c.id}`,
+        kind: "application",
+        title: `Finish your ${c.name} application`,
+        detail: (returning ? "Submit it again to send it back into review." : "Add an open domain, then submit.") + closes(c.closeDate),
+        action: { label: "Edit application", href: c.applyHref },
+      }];
+    }
     const soonest = left.map((d) => d.closeDate).filter((d): d is string => !!d).sort()[0] ?? c.closeDate;
     return [{
       key: `application-${c.id}`,

@@ -28,22 +28,39 @@ export function resetParticipantOptionsForTests(): void {
   cached = null;
 }
 
+export type DirectoryStatus = "loading" | "ready" | "failed";
+
+/** What a people search says before it has anyone to match. */
+export const DIRECTORY_STATUS_LINE: Record<Exclude<DirectoryStatus, "ready">, string> = {
+  loading: "Loading people and groups…",
+  failed: "Couldn't load people and groups. Reload the page to try again.",
+};
+
 /**
  * The lab directory, fetched after mount and again (if stale) whenever
  * `refreshKey` changes. Empty until it arrives, or when `enabled` is false.
  */
-export function useParticipantOptions(enabled: boolean, refreshKey?: unknown): ParticipantOptions {
+export function useParticipantOptions(
+  enabled: boolean,
+  refreshKey?: unknown,
+): { options: ParticipantOptions; status: DirectoryStatus } {
   const [options, setOptions] = useState<ParticipantOptions>(EMPTY_PARTICIPANTS);
+  const [status, setStatus] = useState<DirectoryStatus>("loading");
   useEffect(() => {
     if (!enabled) return;
     let live = true;
+    setStatus((s) => (s === "ready" ? s : "loading"));
     fetchParticipantOptions().then(
-      (next) => live && setOptions(next),
-      () => {},
+      (next) => {
+        if (!live) return;
+        setOptions(next);
+        setStatus("ready");
+      },
+      () => live && setStatus((s) => (s === "ready" ? s : "failed")),
     );
     return () => {
       live = false;
     };
   }, [enabled, refreshKey]);
-  return options;
+  return { options, status: enabled ? status : "ready" };
 }

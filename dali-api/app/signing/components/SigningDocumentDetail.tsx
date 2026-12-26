@@ -1,7 +1,7 @@
 import { useTabHref } from "~/hooks/useTabHref";
 import { quoted } from "~/lib/confirm-copy";
 import type { PageMenuItem } from "~/components/shell/page-menu";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { Button } from "~/components/ui/Button";
 import { StatusTag } from "~/components/ui/Pill";
 import { NoVersions, NotInForce } from "./SigningEmptyStates";
@@ -247,6 +247,47 @@ function SigningInsertControls({
   );
 }
 
+function DraftEditor({
+  collab,
+  onEditorReady,
+  restore,
+  onRestored,
+}: {
+  collab: ComponentProps<typeof DocEditor>["collab"];
+  onEditorReady: (editor: DocEditorInstance) => void;
+  /** A version's body to put in place of the draft. */
+  restore: unknown;
+  onRestored: () => void;
+}) {
+  const [editor, setEditor] = useState<DocEditorInstance | null>(null);
+  const [synced, setSynced] = useState(false);
+
+  // Replacing the text before the shared draft has loaded would merge the two.
+  useEffect(() => {
+    if (!restore || !editor || !synced) return;
+    editor.replaceBlocks(editor.document, restore as Parameters<typeof editor.replaceBlocks>[1]);
+    onRestored();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restore, editor, synced]);
+
+  return (
+    <DocEditor
+      features="agreement"
+      signing={{ mode: "author" }}
+      collab={collab}
+      onEditorReady={(next) => {
+        setEditor(next);
+        onEditorReady(next);
+      }}
+      onSyncStateChange={(state) => {
+        if (state === "saved") setSynced(true);
+      }}
+      placeholder="Write the agreement. Use the insert controls to place signature, date and checkbox fields and {{term}} variables."
+      className="py-2"
+    />
+  );
+}
+
 export function SigningDocumentDetail() {
   const { document, variablePreview, currentTermCode, activateScopeKey, lockedVersionIds, pendingRecipients, collabToken, collabRoomName, collabUserName, currentUserId } =
     useLoaderData<typeof loader>();
@@ -275,6 +316,7 @@ export function SigningDocumentDetail() {
   const [draftName, setDraftName] = useState(document.name);
   const [previewing, setPreviewing] = useState(false);
   const [editorInstance, setEditorInstance] = useState<DocEditorInstance | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<unknown>(null);
 
   // {{term}} resolves to the term the agreement is issued for; per-term agreements usually go out for the upcoming one.
   const termOptions = useMemo(() => {
@@ -304,7 +346,7 @@ export function SigningDocumentDetail() {
   );
 
   const selectedVersion =
-    document.versions.find((v) => v.id === selectedVersionId) ?? null;
+    document.versions.find((v) => v.id === selectedVersionId) ?? document.versions[0] ?? null;
 
   const inForceVersionIds = new Set(liveBindings.map((b) => b.version.id));
 
@@ -313,6 +355,10 @@ export function SigningDocumentDetail() {
   const startCreate = () => {
     setIsCreating(true);
     setPreviewing(false);
+  };
+  const stopCreate = () => {
+    setIsCreating(false);
+    setPendingRestore(null);
   };
 
   const collabConfig =
@@ -333,14 +379,14 @@ export function SigningDocumentDetail() {
         <p className="text-sm text-muted-foreground">No versions yet.</p>
       )}
       {document.versions.map((v) => {
-        const active = v.id === selectedVersionId && !isCreating;
+        const active = v.id === selectedVersion?.id && !isCreating;
         return (
           <div key={v.id} className="group">
             <button
               type="button"
               onClick={() => {
                 setSelectedVersionId(v.id);
-                setIsCreating(false);
+                stopCreate();
               }}
               className={`w-full text-left rounded-lg border px-3 py-2 transition ${
                 active
@@ -371,14 +417,9 @@ export function SigningDocumentDetail() {
               <div className="mt-1 flex justify-end px-1">
                 <RestoreVersionButton
                   onRestore={() => {
-                    if (editorInstance && v.body) {
-                      editorInstance.replaceBlocks(
-                        editorInstance.document,
-                        v.body as Parameters<typeof editorInstance.replaceBlocks>[1],
-                      );
-                      setIsCreating(true);
-                      setPreviewing(false);
-                    }
+                    if (!v.body) return;
+                    setPendingRestore(v.body);
+                    startCreate();
                   }}
                 />
               </div>
@@ -389,11 +430,10 @@ export function SigningDocumentDetail() {
     </>
   );
 
-  const shownVersion = selectedVersion ?? document.versions[0] ?? null;
   const statusWord: StatusWord | undefined = isCreating
     ? "Draft"
-    : shownVersion
-      ? inForceVersionIds.has(shownVersion.id) ? "In force" : shownVersion.publishedAt ? "Not in force" : "Draft"
+    : selectedVersion
+      ? inForceVersionIds.has(selectedVersion.id) ? "In force" : selectedVersion.publishedAt ? "Not in force" : "Draft"
       : undefined;
 
   const replacedBinding = document.bindings.find((b) => b.scopeKey === activateScopeKey);
@@ -467,7 +507,7 @@ export function SigningDocumentDetail() {
     <>
       <EditorBar
         status={statusWord}
-        savedNote={isCreating || !shownVersion ? null : `Version ${shownVersion.versionNumber}`}
+        savedNote={isCreating || !selectedVersion ? null : `Version ${selectedVersion.versionNumber}`}
         preview={isCreating && view === "document" && { onClick: () => setPreviewing((p) => !p), on: previewing }}
         publish={
           publishable && {
@@ -499,7 +539,7 @@ export function SigningDocumentDetail() {
       >
         <div className={`${chrome.card} ${chrome.panelPad}`}>
           {isCreating ? (
-            <Form method="post" className="space-y-4" onSubmit={() => setIsCreating(false)}>
+            <Form method="post" className="space-y-4" onSubmit={() => { stopCreate(); setSelectedVersionId(null); }}>
               <input type="hidden" name="intent" value="save-version" />
               <input
                 type="hidden"
@@ -552,13 +592,11 @@ export function SigningDocumentDetail() {
                       allowMentee={!!document.requiresMenteeCountersign}
                     />
                     {collabConfig ? (
-                      <DocEditor
-                        features="agreement"
-                        signing={{ mode: "author" }}
+                      <DraftEditor
                         collab={collabConfig}
                         onEditorReady={setEditorInstance}
-                        placeholder="Write the agreement. Use the insert controls to place signature, date and checkbox fields and {{term}} variables."
-                        className="py-2"
+                        restore={pendingRestore}
+                        onRestored={() => setPendingRestore(null)}
                       />
                     ) : (
                       <p className="px-4 py-6 text-sm text-muted-foreground">
@@ -572,7 +610,7 @@ export function SigningDocumentDetail() {
                 <p className="text-xs text-destructive">{actionData.error}</p>
               )}
               <div className="flex justify-end gap-2">
-                <Button variant="ghost" onClick={() => setIsCreating(false)}>
+                <Button variant="ghost" onClick={stopCreate}>
                   Cancel
                 </Button>
                 <Button type="submit">{tailDraftEditable ? "Save draft" : "Save version"}</Button>

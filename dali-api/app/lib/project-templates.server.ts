@@ -179,6 +179,9 @@ export async function instantiateProjectTemplate(input: {
   templateId: string;
   name: string;
   createdBy: string;
+  description?: string | null;
+  status?: ProjectStatus;
+  iconEmoji?: string | null;
   initialTermId?: string | null;
   partnerOrgId?: string | null;
 }): Promise<{ id: string }> {
@@ -197,8 +200,9 @@ export async function instantiateProjectTemplate(input: {
       data: {
         name,
         githubTeamSlug: githubTeamSlug(name) || null,
-        iconEmoji: template.iconEmoji,
-        status: "Active" satisfies ProjectStatus as ProjectStatus,
+        description: input.description ?? null,
+        iconEmoji: input.iconEmoji || template.iconEmoji,
+        status: input.status ?? "Active",
         ...(input.initialTermId ? { projectTerms: { create: { termId: input.initialTermId } } } : {}),
         ...(input.partnerOrgId ? { partners: { create: { partnerOrgId: input.partnerOrgId } } } : {}),
       },

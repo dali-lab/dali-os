@@ -184,11 +184,11 @@ describe("Undo upload", () => {
   it("confirms, then removes the latest upload", async () => {
     m.confirm.mockResolvedValue(true);
     mount(data({ lastBatch: { id: "b1", count: 3, importedAt: "2026-12-01T00:00:00.000Z" } }));
-    expect(text()).toContain("Last upload on Dec 1 added 3 charges.");
+    expect(text()).toContain("Last upload on Nov 30 added 3 charges.");
     await act(async () => buttonIn(container, "Undo upload")!.click());
     expect(m.confirm).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Undo this upload?",
+        title: "Undo the last upload to Visa?",
         description: "Removes the 3 charges it added. Expenses they matched go back to Not on the statement yet.",
       }),
     );

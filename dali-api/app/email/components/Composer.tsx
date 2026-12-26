@@ -1,5 +1,5 @@
 import { quoted } from "~/lib/confirm-copy";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useFetcher } from "react-router";
 import { Check, Languages, Paperclip, PenLine, Send, Sparkles, SpellCheck, Trash2, Undo2, Wand2, X } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -7,6 +7,8 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Toggle } from "~/components/ui/Toggle";
 import { Menu, MenuItem, Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
+import { DISCARD_CHANGES } from "~/components/ui/dialog-context";
+import { useLeaveGuard } from "~/components/leave-guard";
 import { useToast } from "~/components/ui/toast";
 import { AddressInput, type KnownAddress } from "~/email/components/AddressInput";
 import type { EmailPageData } from "~/email/lib/email.server";
@@ -21,6 +23,7 @@ type Account = EmailPageData["accounts"][number];
 type ActionResult = { ok?: boolean; sent?: boolean; draftId?: string; error?: string };
 type AttachResult = { ok?: boolean; draftId?: string; attachments?: Attachment[]; error?: string };
 type AiTask = "draft" | "rephrase" | "proofread" | "translate";
+type Typed = Pick<Draft, "to" | "cc" | "bcc" | "subject" | "body">;
 export type RecipientDirectory = { people: KnownAddress[]; domains: string[] };
 
 // The quiet proofread offered while writing. It waits for a pause, skips short
@@ -29,6 +32,10 @@ export type RecipientDirectory = { people: KnownAddress[]; domains: string[] };
 const SUGGEST_IDLE_MS = 2500;
 const SUGGEST_MIN_CHARS = 40;
 const SUGGEST_MIN_GAP_MS = 15_000;
+
+const openThread = (search: string) => new URLSearchParams(search).get("t");
+const sameTyped = (a: Typed, b: Typed) =>
+  a.to === b.to && a.cc === b.cc && a.bcc === b.bcc && a.subject === b.subject && a.body === b.body;
 
 const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
 
@@ -40,6 +47,7 @@ export function Composer({
   replyTo,
   aiEnabled,
   directory,
+  confirmLeaveRef,
   onDone,
 }: {
   accounts: Account[];
@@ -49,6 +57,8 @@ export function Composer({
   replyTo?: string;
   aiEnabled: boolean;
   directory: RecipientDirectory;
+  /** Asks before the typed text is dropped. True when it's fine to go. */
+  confirmLeaveRef?: RefObject<(() => Promise<boolean>) | null>;
   onDone: () => void;
 }) {
   const fetcher = useFetcher<ActionResult>();
@@ -79,11 +89,35 @@ export function Composer({
   const account = accounts.find((a) => a.id === accountId);
   const connected = accounts.filter((a) => a.connected);
   const busy = fetcher.state !== "idle";
+  const uploadingFiles = uploading > 0;
+
+  const typed: Typed = { to, cc, bcc: showBcc ? bcc : "", subject, body };
+  const saved = useRef(typed);
+  const submitted = useRef<Typed | null>(null);
+  const dirty = () => !sameTyped(typed, submitted.current ?? saved.current);
+  const confirmLeave = async () => !dirty() || (await dialog.confirm(DISCARD_CHANGES));
+
+  useLeaveGuard({
+    dirty,
+    blocks: ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname ||
+      openThread(currentLocation.search) !== openThread(nextLocation.search),
+  });
+
+  useEffect(() => {
+    if (!confirmLeaveRef) return;
+    confirmLeaveRef.current = confirmLeave;
+    return () => {
+      confirmLeaveRef.current = null;
+    };
+  });
 
   useEffect(() => {
     const data = fetcher.data;
     if (fetcher.state !== "idle" || !data || handled.current === data) return;
     handled.current = data;
+    if (submitted.current && (data.ok || data.draftId)) saved.current = submitted.current;
+    submitted.current = null;
     if (data.draftId) setDraftId(data.draftId);
     if (data.error) toast.error(data.error);
     else if (data.sent) {
@@ -92,44 +126,43 @@ export function Composer({
     } else toast.success("Draft saved");
   }, [fetcher.state, fetcher.data, toast, onDone]);
 
+  // A teammate sent or discarded this draft: close it, unless there's newer text here.
+  const hadDraft = useRef(Boolean(draft));
+  useEffect(() => {
+    if (draft) hadDraft.current = true;
+    else if (hadDraft.current && !busy && !dirty()) {
+      hadDraft.current = false;
+      onDone();
+    }
+  });
+
+  const draftFields = () => ({
+    accountId,
+    threadId: threadId ?? "",
+    ...typed,
+    shared: shared ? "on" : "",
+  });
+
   const submit = (intent: "saveDraft" | "send") => {
-    fetcher.submit(
-      {
-        intent,
-        draftId,
-        accountId,
-        threadId: threadId ?? "",
-        to,
-        cc,
-        bcc: showBcc ? bcc : "",
-        subject,
-        body,
-        shared: shared ? "on" : "",
-      },
-      { method: "post" },
-    );
+    submitted.current = typed;
+    fetcher.submit({ intent, draftId, ...draftFields() }, { method: "post" });
   };
 
-  // Attach/detach go straight to the route action (not the shared fetcher) so
+  // Attach/detach post on their own (not through the shared fetcher) so
   // they don't fire the save/send toasts, and so uploads run one at a time —
   // the first pins the draft, later files reuse the id it returns.
   const postForm = async (fields: Record<string, string>): Promise<AttachResult> => {
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) form.append(k, v);
-    const res = await fetch("/email", { method: "POST", body: form, credentials: "include" });
-    return (await res.json()) as AttachResult;
+    const failed = fields.intent === "detach" ? "Couldn't remove that file." : "Couldn't attach that file.";
+    try {
+      const res = await fetch("/api/email/draft", { method: "POST", body: form, credentials: "include" });
+      const data = (await res.json()) as AttachResult;
+      return data.ok || data.error ? data : { error: failed };
+    } catch {
+      return { error: failed };
+    }
   };
-
-  const draftFields = () => ({
-    accountId,
-    threadId: threadId ?? "",
-    to,
-    cc,
-    bcc: showBcc ? bcc : "",
-    subject,
-    body,
-    shared: shared ? "on" : "",
-  });
 
   const addFiles = async (files: File[]) => {
     let id = draftId;
@@ -151,6 +184,7 @@ export function Composer({
           if (res.draftId) {
             id = res.draftId;
             setDraftId(res.draftId);
+            saved.current = typed;
           }
           if (res.attachments) setAttachments(res.attachments);
         }
@@ -181,8 +215,9 @@ export function Composer({
         tone: "destructive",
       });
       if (!ok) return;
+      submitted.current = typed;
       fetcher.submit({ intent: "deleteDraft", draftId, accountId }, { method: "post" });
-    }
+    } else if (!(await confirmLeave())) return;
     onDone();
   };
 
@@ -428,7 +463,7 @@ export function Composer({
           label="Attach files"
           icon={Paperclip}
           onClick={() => fileInputRef.current?.click()}
-          disabled={aiBusy}
+          disabled={aiBusy || busy || uploadingFiles}
         />
         {aiEnabled && (
           <Button
@@ -484,11 +519,11 @@ export function Composer({
           />
         )}
         <div className="ml-auto flex items-center gap-2">
-          <IconButton label="Discard draft" icon={Trash2} tone="destructive" onClick={discard} disabled={busy} />
-          <Button variant="secondary" onClick={() => submit("saveDraft")} disabled={busy}>
+          <IconButton label="Discard draft" icon={Trash2} tone="destructive" onClick={discard} disabled={busy || uploadingFiles} />
+          <Button variant="secondary" onClick={() => submit("saveDraft")} disabled={busy || uploadingFiles}>
             Save draft
           </Button>
-          <Button onClick={() => submit("send")} disabled={busy || aiBusy || uploading > 0 || !to.trim()}>
+          <Button onClick={() => submit("send")} disabled={busy || aiBusy || uploadingFiles || !to.trim()}>
             <Send className="size-icon-sm" />
             Send
           </Button>

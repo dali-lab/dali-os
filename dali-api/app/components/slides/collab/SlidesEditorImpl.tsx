@@ -23,6 +23,7 @@ import { fetchTemplate, removeTemplate, saveTemplate, type TemplateRow } from "~
 import { useTemplates } from "~/components/slides/templates/useTemplates";
 import { nameToHexColor } from "~/components/doc/collab-doc";
 import { uploadEditorImage, withUploadErrorToast, IMAGE_UPLOAD_ACCEPT } from "~/components/doc/upload";
+import { savePageMeta } from "~/components/doc/save-page-meta";
 import { slidesRoomName } from "~/collab/roomName";
 import { addFreeImage, setImageSource } from "~/components/slides/deck/freeform-ops";
 import { pasteSlides, parseSlideClipboard, sanitizeClips, serializeSlides, slidesToClips } from "~/components/slides/deck/slide-clipboard";
@@ -59,6 +60,7 @@ import { thumbnailActions } from "./actions";
 import { planDrop } from "./drop-images";
 import { actingSet, dropIndex, nextThumbSelection, slideKeyTarget, type ThumbSelection } from "./filmstrip-select";
 import { Filmstrip } from "./Filmstrip";
+import { inEditable, inModal, skipsSlideKeys } from "./gesture";
 import { zoomIn, zoomKey, zoomOut } from "./zoom";
 import { Inspector } from "./Inspector";
 import { NotesPane } from "./NotesPane";
@@ -88,8 +90,6 @@ import { useAgentTouches } from "./agent-touch";
 import { useDeckDoc, useDeckSnapshot, useDeckSync, useSlidePresence, useUndoState } from "./useDeckDoc";
 import { useIsMobile } from "~/hooks/useIsMobile";
 
-const SLIDE_KEYS_SKIP = "[contenteditable='true'], input, textarea, select, [role=menu], [role=listbox], [role=slider], [role=tablist], [role=radiogroup], [role=dialog]";
-
 function naturalSize(src: string): Promise<{ width: number; height: number } | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -97,22 +97,6 @@ function naturalSize(src: string): Promise<{ width: number; height: number } | n
     img.onerror = () => resolve(null);
     img.src = src;
   });
-}
-
-function usePageSaver(pageId: string) {
-  const revalidator = useRevalidator();
-  return useCallback(
-    async (patch: { title?: string; iconEmoji?: string | null }) => {
-      await fetch(`/api/documents/${pageId}`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      revalidator.revalidate();
-    },
-    [pageId, revalidator],
-  );
 }
 
 function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canModerateComments, canManageAccess, workspaceType, workspaceId, collab, link, actionsSlot }: SlidesEditorProps) {
@@ -126,8 +110,12 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
       tone: "destructive",
     });
   const revalidator = useRevalidator();
-  const savePage = usePageSaver(pageId);
   const [emoji, setEmoji] = useState(iconEmoji);
+  const savePage = async (patch: { title?: string; iconEmoji?: string | null }) => {
+    if (patch.iconEmoji !== undefined) setEmoji(patch.iconEmoji);
+    if (await savePageMeta(pageId, patch, toast)) revalidator.revalidate();
+    else if (patch.iconEmoji !== undefined) setEmoji((now) => (now === patch.iconEmoji ? emoji : now));
+  };
   const [shareOpen, setShareOpen] = useState(false);
   const deck = useDeckDoc(pageId, collab.token);
   const snap = useDeckSnapshot(deck);
@@ -267,8 +255,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   useEffect(() => {
     if (!editable) return;
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("[contenteditable='true'], input, textarea, select")) return;
+      if (inEditable(e.target) || inModal(e.target)) return;
       if (e.key === "Escape" && panels.focus && selectionCount === 0) return void panels.exitFocus();
       const id = shortcutFor(e);
       if (id === "undo") (e.preventDefault(), undo());
@@ -343,7 +330,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || selectionCount > 0) return;
-      if ((e.target as HTMLElement | null)?.closest?.(SLIDE_KEYS_SKIP)) return;
+      if (skipsSlideKeys(e.target)) return;
       const id = slideKeyTarget(order, currentId, e.key);
       if (!id) return;
       e.preventDefault();
@@ -543,7 +530,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
         iconEmoji={emoji ?? null}
         canEdit={editable}
         onRename={(name) => savePage({ title: name })}
-        onIconChange={(next) => (setEmoji(next), void savePage({ iconEmoji: next }))}
+        onIconChange={(next) => void savePage({ iconEmoji: next })}
       />
       <ItemMenu
         item={{ id: pageId, title, type: "doc", workspaceType, workspaceId }}
@@ -586,7 +573,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
           </button>
         )}
         {canManageAccess && <PageBarShareButton onClick={() => setShareOpen(true)} />}
-        {typeof actionsSlot === "function" ? actionsSlot({ currentSlideId: current?.id ?? null }) : actionsSlot}
+        {typeof actionsSlot === "function" ? actionsSlot({ currentSlideId: current?.id ?? null, empty: synced && known !== null && snap.slides.length === 0 }) : actionsSlot}
       </EditorBar>
       {canManageAccess && (
         <ShareDialog page={{ id: pageId, title, workspaceType }} open={shareOpen} onClose={() => setShareOpen(false)} onChanged={() => revalidator.revalidate()} />

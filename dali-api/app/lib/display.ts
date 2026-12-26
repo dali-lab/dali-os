@@ -1,3 +1,4 @@
+import { firstLetter } from "~/lib/first-letter";
 import { dateToTermCode, termName } from "~/lib/terms.shared";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, getZonedYMD } from "~/lib/timezone";
 
@@ -5,8 +6,8 @@ import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, getZonedYMD } f
 export function initialsFromName(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
+  const first = firstLetter(parts[0]!);
+  return first + firstLetter(parts.length === 1 ? parts[0]!.slice(first.length) : parts[parts.length - 1]!);
 }
 
 /** Two-letter initials derived from a user object. */
@@ -95,6 +96,18 @@ function yearPart(date: Date, timeZone: string, { now = new Date(), withYear }: 
 export function formatDateShort(date: When, timeZone: string = APPLICATION_TZ, options: DateOptions = {}): string {
   const d = new Date(date);
   return formatInTimeZone(d, timeZone, { month: "short", day: "numeric", ...yearPart(d, timeZone, options) });
+}
+
+/** Whether text from a URL is a day there is, as "2026-12-27". */
+export function isRealDay(day: string): boolean {
+  const d = new Date(`${day}T00:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(day);
+}
+
+/** "Dec 27" for a day from a URL, or the text as it came when there is no such day. */
+export function formatDayParam(text: string): string {
+  const day = text.slice(0, 10);
+  return isRealDay(day) ? formatDateShort(`${day}T00:00:00Z`, "UTC") : text;
 }
 
 /** "Sun, Dec 27", for a day someone plans around. */

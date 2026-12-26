@@ -31,6 +31,8 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `manage_education_session` can't open check-in more than 30 minutes after a session ends. It answers 400 "This session has ended." Closing check-in still works.
+- `manage_page` `duplicate` answers with the real reason and status when it is refused.
 - `manage_education_session` and `manage_education_offering` keep the offset in a date such as `2026-10-01T18:00:00Z`, which was read as Eastern time before. `manage_education_assignment` reads a `dueAt` with no offset as Eastern time.
 - `list_applications` returns `submittedAt` as null for an application that was withdrawn and reopened but not submitted again.
 - `manage_journey` `publish` works on a journey that is already live, and the journey tools can edit its draft without unpublishing. People who already started keep their version until they choose the new one, and `offered` counts them.
@@ -71,6 +73,11 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_story` (create) refuses an archived epic with "Epic is archived".
 - `get_project_overview` skips archived epics when it picks the current epic.
 - `manage_alumni_initiative` (`list`) leaves out archived initiatives and archived roles.
+- `manage_education_assignment`, `manage_education_session` and `manage_education_offering` refuse a date they can't read in full, such as `2026-04-01T11:59 PM`, and keep the time when a date uses a space instead of `T`.
+- `list_journeys` describes the version a member is on when they haven't moved to the newest one, so `modules` matches their `progress`. A published Drive deck no longer makes `hasUnpublishedChanges` true.
+- `list_applications` reports each domain's own `status` and `submittedAt`: a domain that was never sent reads Draft, and one the applicant withdrew from reads Withdrawn.
+- `manage_core_milestone` keeps an owner or project a milestone already has after they leave the term, so an update that sends them back no longer fails. New owners must still be Core that term, and new projects must run that term.
+- The `hiring.application.submitted` event lists in `domainIds` only the domains that were sent.
 
 ## November 2026
 

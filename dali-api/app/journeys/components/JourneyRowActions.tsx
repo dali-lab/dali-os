@@ -1,6 +1,7 @@
 import { useFetcher } from "react-router";
 import { ArrowRightLeft, Copy, MoreHorizontal, Trash2 } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
+import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { useDialog } from "~/components/ui/dialog";
 import { Menu } from "~/components/ui/floating";
 
@@ -25,6 +26,7 @@ export function JourneyRowActions({
   moveTargets: JourneyMoveTarget[];
 }) {
   const fetcher = useFetcher();
+  useFetcherErrorToast(fetcher);
   const dialog = useDialog();
   const submit = (fields: Record<string, string>) => fetcher.submit({ journeyId, ...fields }, { method: "post" });
   const canMove = canManage && moveTargets.length > 0;

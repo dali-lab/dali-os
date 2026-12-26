@@ -3,8 +3,10 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, hasLabMemberRecord } from "~/lib/auth";
 import { createDecision } from "~/hiring/lib/decisions.server";
-import { isCycleAdmin, isDomainLeadForCycle, isLeadOfDomain, hasCycleAccess } from "~/lib/roles";
+import { isCycleAdmin, isDomainLeadForCycle, isLeadOfDomain } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
+import { applicationContextAccess } from "~/hiring/lib/application-full-context.server";
+import { isLeadsOnlyDecision } from "~/hiring/lib/application-timeline";
 import { maskForViewer } from "~/hiring/lib/blind-review.server";
 import { maskProse } from "~/hiring/lib/blind-answers";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
@@ -23,11 +25,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const domainApp = await prisma.domainApplication.findUnique({
     where: { id: params.id },
-    select: { application: { select: { applicationCycleId: true, userId: true } } },
+    select: { domainId: true, application: { select: { applicationCycleId: true, userId: true } } },
   });
   if (!domainApp) return Response.json({ error: "Not found" }, { status: 404 });
-  if (!(await hasCycleAccess(auth.user.sub, domainApp.application.applicationCycleId)))
-    return forbidden(request);
+  const access = await applicationContextAccess(
+    auth.user.sub,
+    domainApp,
+    request,
+  );
+  if (!access.ok) return forbidden(request);
 
   const gate = await requireApiSignedOrForbidden(
     auth.user.sub,
@@ -35,7 +41,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
   if (gate) return gate;
 
-  const decisions = await prisma.decision.findMany({
+  const all = await prisma.decision.findMany({
     where: { domainApplicationId: params.id },
     orderBy: { createdAt: "desc" },
     include: {
@@ -45,6 +51,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     },
   });
+
+  const decisions = access.canSeeLeadsOnly ? all : all.filter((d) => !isLeadsOnlyDecision(d));
 
   const mask = await maskForViewer({
     viewerId: auth.user.sub,

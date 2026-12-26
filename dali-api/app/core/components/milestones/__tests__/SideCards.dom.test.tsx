@@ -77,6 +77,11 @@ describe("SideCards", () => {
     expect(links[0]!.textContent).toBe("Core syncMon, Dec 14");
   });
 
+  it("dates an evening meeting by the day it was held", () => {
+    render(6, { meetingNotes: [{ ...notes[0]!, occurredMs: Date.parse("2027-01-12T00:30:00Z") }] });
+    expect(document.querySelector("[data-meeting-notes] a")!.textContent).toBe("Core syncMon, Jan 11");
+  });
+
   it("names the week and the term it came from under last term", () => {
     render(4, {
       previousTerm: { code: "26W", label: "Winter 2026" },

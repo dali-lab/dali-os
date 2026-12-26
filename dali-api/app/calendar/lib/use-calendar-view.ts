@@ -2,6 +2,7 @@ import { useSearchParams } from "react-router";
 import { formatDateRange, formatDay } from "~/lib/display";
 import { buildGridDays, type GridDay } from "~/calendar/lib/layers";
 import { parseAnchor, parseView, viewWindow, weekWindow } from "~/calendar/lib/view-window";
+import { dropOneVisitParams } from "~/calendar/lib/one-visit-params";
 import type { CalendarView } from "~/calendar/lib/types";
 
 // The month/week/day/agenda URL state every calendar surface shares: which view
@@ -85,7 +86,7 @@ export function useCalendarView(timezone: string): CalendarViewState {
   const setParams = (mut: (p: URLSearchParams) => void, replace = false) =>
     setSearchParams(
       (prev) => {
-        const p = new URLSearchParams(prev);
+        const p = dropOneVisitParams(new URLSearchParams(prev));
         mut(p);
         return p;
       },

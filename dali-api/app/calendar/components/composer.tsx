@@ -43,6 +43,8 @@ import { fullName } from "~/lib/display";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 
+const GUESTS_FAILED = "Couldn't load the guests, so this event can't be saved yet.";
+
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
   // button, so the composer pops up next to it (Google-Calendar style) rather
@@ -118,6 +120,8 @@ export function EventComposer({
 
   // Guest list, loaded on demand for a meeting edit (mirrors EditMeetingModal).
   const [guestCtx, setGuestCtx] = useState<EditContext | null>(null);
+  const [guestError, setGuestError] = useState<string | null>(null);
+  const [guestAttempt, setGuestAttempt] = useState(0);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [guestEmails, setGuestEmails] = useState<string[]>([]);
@@ -197,9 +201,9 @@ export function EventComposer({
         const res = await fetch(`/api/scheduled-meetings/${meetingId}/edit-context`, {
           credentials: "include",
         });
-        const json = await res.json();
-        if (cancelled || !res.ok) return;
-        const ctx = json as EditContext;
+        if (!res.ok) throw new Error(`edit-context: ${res.status}`);
+        const ctx = (await res.json()) as EditContext;
+        if (cancelled) return;
         if (ctx.meeting.scopeType === "Group" && ctx.meeting.groupId) {
           const members = new Set(
             ctx.options.groups.find((g) => g.id === ctx.meeting.groupId)?.memberIds ?? [],
@@ -213,13 +217,13 @@ export function EventComposer({
         setGuestEmails(ctx.meeting.guestEmails);
         setGuestCtx(ctx);
       } catch {
-        // Leave the picker in its loading state; saving is blocked until it loads.
+        if (!cancelled) setGuestError(GUESTS_FAILED);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [canManageMeeting, meetingId]);
+  }, [canManageMeeting, meetingId, guestAttempt]);
 
   useEffect(() => {
     if (!passThrough || !meetingId) return;
@@ -227,8 +231,9 @@ export function EventComposer({
     (async () => {
       try {
         const res = await fetch(`/api/scheduled-meetings/${meetingId}/edit-access`, { credentials: "include" });
+        if (!res.ok) throw new Error(`edit-access: ${res.status}`);
         const json = (await res.json()) as { editable: boolean; message: string };
-        if (!cancelled && res.ok) setAccess(json);
+        if (!cancelled) setAccess(json);
       } catch {
         if (!cancelled) setAccess({ editable: false, message: trackedEditBlockedMessage() });
       }
@@ -451,7 +456,7 @@ export function EventComposer({
             <input type="hidden" name="endIso" value={endIso} />
             <input type="hidden" name="allDay" value={allDay ? "1" : ""} />
             <input type="hidden" name="timeZone" value={data.timezone} />
-            <input type="hidden" name="recurrenceRule" value={!isRecurring ? (repeatSpecToRRule(repeat, allDay ? dStart : startLocalDT) ?? "") : ""} />
+            <input type="hidden" name="recurrenceRule" value={!isRecurring ? (repeatSpecToRRule(repeat, allDay ? dStart : startLocalDT, data.timezone) ?? "") : ""} />
             {isRecurring && <input type="hidden" name="scope" value={scope} />}
             {isRecurring && ev?.recurringEventId && (
               <input type="hidden" name="recurringEventId" value={ev.recurringEventId} />
@@ -566,6 +571,21 @@ export function EventComposer({
                       guestEmails={guestEmails}
                       onChangeGuestEmails={guestCtx.meeting.googleSynced ? setGuestEmails : undefined}
                     />
+                  ) : guestError ? (
+                    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+                      <span className="min-w-0 flex-1">{guestError}</span>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setGuestError(null);
+                          setGuestAttempt((n) => n + 1);
+                        }}
+                      >
+                        Try again
+                      </Button>
+                    </div>
                   ) : (
                     <SkeletonRows rows={2} lines={1} label="Loading guests" />
                   )}

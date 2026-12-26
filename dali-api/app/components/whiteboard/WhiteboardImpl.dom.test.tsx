@@ -241,3 +241,27 @@ describe("WhiteboardImpl page title", () => {
     expect(container.querySelector("input[aria-label='Title']")).toBeNull();
   });
 });
+
+describe("WhiteboardImpl failed saves", () => {
+  const failures: [string, () => Promise<Response>][] = [
+    ["a refused save", async () => new Response("{}", { status: 500 })],
+    ["no connection", async () => Promise.reject(new TypeError("offline"))],
+  ];
+
+  it.each(failures)("says a rename failed after %s", async (_name, reply) => {
+    globalThis.fetch = reply as typeof fetch;
+    await mount();
+    await act(async () => container.querySelector<HTMLElement>("button[aria-label='Rename']")!.click());
+    await typeName("Renamed board");
+    expect(document.body.textContent).toContain("Couldn't rename. Try again.");
+  });
+
+  it.each(failures)("puts the old icon back after %s", async (_name, reply) => {
+    globalThis.fetch = reply as typeof fetch;
+    await mount();
+    await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Add icon")!.click());
+    await act(async () => [...document.body.querySelectorAll("button")].find((b) => b.textContent === "🚀")!.click());
+    expect(document.body.textContent).toContain("Couldn't change the icon. Try again.");
+    expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toContain("Add icon");
+  });
+});

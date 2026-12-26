@@ -2,7 +2,8 @@ import { useTabHref } from "~/hooks/useTabHref";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
-import { useParams, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useActionData, useParams, useLoaderData, useRevalidator, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useActionErrorToast } from "~/lib/useActionErrorToast";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/lead.cycle.$id";
 import { prisma } from "~/lib/db.server";
@@ -82,7 +83,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   return handler({ request, formData, intent, cycleId: params.id!, actorId, applicants: cycleRow.applicants });
 }
 
-export default function HiringLeadCycleDetails() {
+export default function HiringLeadCycleRoute() {
+  const { cycle } = useLoaderData<typeof loader>()
+  return <HiringLeadCycleDetails key={cycle.id} />
+}
+
+function HiringLeadCycleDetails() {
+  useActionErrorToast(useActionData<{ error?: string }>())
+  const revalidator = useRevalidator()
   const dialog = useDialog()
   const { id: cycleId } = useParams()
   const loaderData = useLoaderData<typeof loader>()
@@ -125,7 +133,7 @@ export default function HiringLeadCycleDetails() {
   })
   const { cycleStatus, setCycleStatus, statusUpdating, statusError, setStatusError, advanceStatus, loadInterviews } = live
 
-  const decisions = usePendingDecisions(loaderData.pendingDecisions)
+  const decisions = usePendingDecisions(loaderData.pendingDecisions, () => void revalidator.revalidate())
   const decisionCtx: DecisionListContext = {
     cycleId: cycleId ?? '',
     tab,
@@ -140,7 +148,7 @@ export default function HiringLeadCycleDetails() {
     slotFor,
   }
 
-  const interviewWindowSet = !!live.config.interviewStartDate && !!live.config.interviewEndDate
+  const interviewWindowSet = !!live.savedConfig.interviewStartDate && !!live.savedConfig.interviewEndDate
 
   const delibRows = (roundId: string) =>
     cycle.domains.map((d) => {

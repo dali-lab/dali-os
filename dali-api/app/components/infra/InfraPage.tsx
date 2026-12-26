@@ -242,12 +242,12 @@ export function InfraPage({
           database={stopped ? { id: stopped.project, name: stopped.name, limitHours: stopped.limit } : null}
         />
       )}
-      {core && data.setupFlyOrg && (
+      {core && (
         <LinkFlyOrgDialog
           open={dialog === "token"}
           onClose={close}
           projects={[{ projectId: data.project.id, name: data.project.name, flyOrgSlug: data.flyOrgSlug }]}
-          initialOrg={data.setupFlyOrg}
+          initialOrg={data.setupFlyOrg ?? data.flyOrgSlug ?? ""}
           initialProjectId={data.project.id}
         />
       )}

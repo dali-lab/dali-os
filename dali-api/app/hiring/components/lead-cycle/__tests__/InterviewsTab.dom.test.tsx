@@ -7,8 +7,8 @@ vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: toastError, success: vi.fn(), info: vi.fn() }) }));
 vi.mock("~/hiring/components/ConfidentialityGate", () => ({ ConfidentialityGate: () => <div data-testid="gate" /> }));
 
-import { act } from "react";
-import { MemoryRouter } from "react-router";
+import { act, useState } from "react";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { renderDom, getButton } from "~/test-utils/render";
 import { InterviewsTab } from "../InterviewsTab";
 
@@ -64,6 +64,32 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("fetch", fetchMock);
+});
+
+describe("InterviewsTab settings left unsaved on another visit", () => {
+  function Live({ saving = false }: { saving?: boolean }) {
+    const saved = { slotDurationMinutes: 30, bufferMinutes: 15, dayStartHour: 9, dayEndHour: 18, interviewStartDate: "2027-01-05", interviewEndDate: "2027-01-09", rescheduleNoticeHours: 12, cancelNoticeHours: 0, bookingNoticeHours: 12, timezone: "America/New_York", roomIds: [], holdRooms: false };
+    const [config, setConfig] = useState({ ...saved, interviewStartDate: "2027-01-07" });
+    const state = { config, setConfig, savedConfig: saved, configSaving: saving, availableRooms: [], interviewers: [], interviews: [], pendingInvites: [], loadInterviews } as unknown as Props["state"];
+    return (
+      <>
+        <output>{config.interviewStartDate}</output>
+        <InterviewsTab data={{ confidentialityRequired: null, hiringEmails: {} } as unknown as Props["data"]} cycleId="c1" tab="interviews" state={state} />
+      </>
+    );
+  }
+  const shown = (saving?: boolean) => {
+    const router = createMemoryRouter([{ path: "/", element: <Live saving={saving} /> }]);
+    return renderDom(<RouterProvider router={router} />).container.querySelector("output")!.textContent;
+  };
+
+  it("go back to what is saved when the tab opens", () => {
+    expect(shown()).toBe("2027-01-05");
+  });
+
+  it("stay while a save is still running", () => {
+    expect(shown(true)).toBe("2027-01-07");
+  });
 });
 
 describe("InterviewsTab", () => {

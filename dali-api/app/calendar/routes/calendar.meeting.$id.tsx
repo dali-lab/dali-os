@@ -1067,7 +1067,7 @@ export default function CalendarMeetingPage() {
             // siblings, and two siblings sharing a key make React re-create this
             // one on every render and leak the node it replaces — the check-in
             // card and its QR pile up down the page as attendance comes in.
-            key={`check-in-${d.occurrenceStart}`}
+            key={`check-in-${d.meetingId}-${d.occurrenceStart}`}
             meetingId={d.meetingId}
             meetingLabel={d.meetingLabel}
             viewerInvited={d.viewerInvited}

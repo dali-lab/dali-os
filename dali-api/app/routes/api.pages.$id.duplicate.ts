@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.pages.$id.duplicate";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { isHttpError } from "~/lib/http-error";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
 
 // POST /api/pages/:id/duplicate
@@ -9,8 +10,8 @@ import { duplicatePage } from "~/drive/lib/page-copy.server";
 // state to the new page's room. The new page inherits the source's workspace
 // and parent. Returns { id: string } — the caller redirects to /documents/:id.
 //
-// Permission: the viewer must have canEdit access to the source page's
-// workspace (checked inside duplicatePage via getPageAccess).
+// Permission: duplicatePage checks that the caller can view the source and can
+// add to the place it sits in.
 
 export async function action({ request, params }: Route.ActionArgs) {
   const preflight = handlePreflight(request);
@@ -28,11 +29,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     const result = await duplicatePage({
       sourcePageId: params.id!,
       createdById: auth.user.sub,
+      request,
     });
     return withCors(request, Response.json({ id: result.id }));
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Something went wrong";
-    const status = message === "Permission denied" ? 403 : message === "Page not found" ? 404 : 500;
-    return withCors(request, Response.json({ error: message }, { status }));
+    if (isHttpError(err)) return withCors(request, Response.json({ error: err.message }, { status: err.status }));
+    console.error("Couldn't duplicate a page", err);
+    return withCors(request, Response.json({ error: "Couldn't duplicate" }, { status: 500 }));
   }
 }

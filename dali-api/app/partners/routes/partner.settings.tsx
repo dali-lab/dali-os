@@ -547,7 +547,7 @@ function NotificationsSection({ replies }: Pick<LoaderData, "replies">) {
   }
 
   return (
-    <section id="notifications" className="scroll-mt-6">
+    <section id="notifications" className="scroll-mt-[calc(var(--spacing-os-topbar)+var(--os-shell-header-h,0px)+1.5rem)] md:scroll-mt-[calc(var(--os-shell-header-h,0px)+1.5rem)]">
       <Section title="Notifications">
         <Toggle
           tone="os"

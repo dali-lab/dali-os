@@ -1,6 +1,7 @@
 import type { BoardKind, ProgressTask } from "./types";
 import type { FlatSprint } from "./sprints";
 import { DAY_MS, firstWeekdayOnOrAfter, utcDayMs } from "~/lib/lab-weeks.shared";
+import { boardBasePath } from "~/lib/task-href";
 import { isTaskFinished } from "~/projects/lib/task-board";
 import { isBlocked, isBlocking, type DependencyIndex } from "~/projects/lib/blocked";
 import { boardPolicy, type PolicyGroup, type PolicyListColumn } from "~/projects/lib/board-policy";
@@ -163,7 +164,7 @@ export function parseFilters(params: URLSearchParams, kind: BoardKind, attention
     epic: has("epic") ? params.get(PARAMS.epic) || null : null,
     offering: has("offering") ? params.get(PARAMS.offering) || null : null,
     initiative: has("initiative") ? params.get(PARAMS.initiative) || null : null,
-    query: has("query") ? (params.get(PARAMS.query) ?? "").trim() : "",
+    query: has("query") ? (params.get(PARAMS.query) ?? "") : "",
     overdue: has("overdue") && params.get(PARAMS.overdue) === "1",
     dependencies: has("dependencies") ? (DEPENDENCY_FILTERS.find((d) => d === params.get(PARAMS.dependencies)) ?? null) : null,
     ...(attentionOn && kind === "Standard" && params.get(PARAMS.attention) === "1" ? { attention: true } : {}),
@@ -180,14 +181,14 @@ export function applyFiltersToParams(params: URLSearchParams, next: BoardFilters
   set(PARAMS.epic, next.epic);
   set(PARAMS.offering, next.offering);
   set(PARAMS.initiative, next.initiative);
-  set(PARAMS.query, next.query.trim() || null);
+  set(PARAMS.query, next.query || null);
   set(PARAMS.overdue, next.overdue ? "1" : null);
   set(PARAMS.dependencies, next.dependencies);
   set(PARAMS.attention, next.attention ? "1" : null);
 }
 
 export function hasActiveFilters(filters: BoardFilters): boolean {
-  return activeFilterCount(filters) > 0 || filters.initiative !== null || filters.query !== "";
+  return activeFilterCount(filters) > 0 || filters.initiative !== null || filters.query.trim() !== "";
 }
 
 export function activeFilterCount(filters: BoardFilters): number {
@@ -213,6 +214,7 @@ export function applyFilters(
   dependencyIndex: DependencyIndex = new Map(),
   attentionIds?: ReadonlySet<string>,
 ): ProgressTask[] {
+  const query = filters.query.trim().toLowerCase();
   return tasks.filter((t) => {
     if (filters.attention && attentionIds && !attentionIds.has(t.id)) return false;
     if (filters.owners.length && !t.assignees.some((a) => filters.owners.includes(a.id))) return false;
@@ -220,7 +222,7 @@ export function applyFilters(
     if (filters.epic && t.epicId !== filters.epic) return false;
     if (filters.offering && t.offeringId !== filters.offering) return false;
     if (filters.initiative && t.epicId !== filters.initiative) return false;
-    if (filters.query && !t.title.toLowerCase().includes(filters.query.toLowerCase())) return false;
+    if (query && !t.title.toLowerCase().includes(query)) return false;
     if (filters.overdue && !isOverdue(t, todayMs)) return false;
     if (!matchesDependencies(t.id, filters.dependencies, dependencyIndex)) return false;
     return true;
@@ -315,6 +317,12 @@ export function parseSide(params: URLSearchParams): SidePanelState {
 
 export function formatSide(panel: NonNullable<SidePanelState>): string {
   return `${panel.type}:${panel.id}`;
+}
+
+/** A board's own address with a side panel open, for a link made away from that board. */
+export function boardSideHref(projectId: string, kind: string | null | undefined, panel: NonNullable<SidePanelState>): string {
+  const tab = kind === "CoreBoard" || kind === "EducationBoard" ? "" : "tab=progress&";
+  return `${boardBasePath(projectId, kind)}?${tab}side=${formatSide(panel)}`;
 }
 
 export function applySideToParams(params: URLSearchParams, panel: SidePanelState): void {

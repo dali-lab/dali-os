@@ -1,14 +1,15 @@
 import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { SectionHeading } from "~/components/SectionHeading";
 import { formatDay, formatDateShort } from "~/lib/display";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
-import { Form } from "react-router";
+import { Form, useActionData, useNavigation } from "react-router";
 import { ChevronRight, Figma, Github, Globe, Pencil, Plus, Slack, type LucideIcon } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { Card } from "~/components/ui/Card";
 import { cn } from "~/lib/cn";
+import { Notice } from "~/components/ui/Notice";
 import { Pill } from "~/components/ui/Pill";
 import { TextArea } from "~/components/ui/TextArea";
 import { Select } from "~/components/ui/floating";
@@ -298,7 +299,7 @@ function Partner({
     facts.push({ label: "Next check-in", value: formatDay(overview.partnerCheckInAt, tz) });
   }
   if (isCore && overview.renewalDecisionDueAt) {
-    facts.push({ label: "Renewal", value: `Decision due ${formatDateShort(overview.renewalDecisionDueAt, tz)}` });
+    facts.push({ label: "Renewal", value: `Decision due ${formatDateShort(overview.renewalDecisionDueAt, "UTC")}` });
   }
   return (
     <section className={cn(SECTION, "order-4")}>
@@ -437,6 +438,23 @@ function ProjectDetails({
   );
 }
 
+function useCloseOnSave(onClose: () => void) {
+  const saving = useNavigation().state !== "idle";
+  const error = useActionData<{ error?: string }>()?.error;
+  const [sent, setSent] = useState(false);
+  const started = useRef(false);
+  useEffect(() => {
+    if (saving) {
+      started.current = sent;
+      return;
+    }
+    if (!started.current) return;
+    started.current = false;
+    if (!error) onClose();
+  }, [saving, sent, error, onClose]);
+  return { saving: saving && sent, error: sent && !saving ? error : undefined, onSubmit: () => setSent(true) };
+}
+
 function ChangePiDialog({
   termId,
   termCode,
@@ -450,6 +468,7 @@ function ChangePiDialog({
   coreMembers: LoaderData["coreMembers"];
   onClose: () => void;
 }) {
+  const { saving, error, onSubmit } = useCloseOnSave(onClose);
   const options = [
     { value: "", label: "No principal investigator" },
     ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [{ value: pi.userId, label: pi.name }] : []),
@@ -457,13 +476,14 @@ function ChangePiDialog({
   ];
   return (
     <Modal open onClose={onClose} labelledBy="overview-pi-title" containerClassName={modalCardClass("small")}>
-      <Form method="post" className="os-form" onSubmit={onClose}>
+      <Form method="post" className="os-form" onSubmit={onSubmit}>
         <ModalHeader titleId="overview-pi-title" title={`Principal investigator for ${termCode}`} onClose={onClose} />
         <input type="hidden" name="intent" value="pi" />
         <input type="hidden" name="termId" value={termId} />
         <Select name="piUserId" ariaLabel="Principal investigator" defaultValue={pi?.userId ?? ""} options={options} />
+        {error && <Notice tone="danger">{error}</Notice>}
         <ModalFooter onCancel={onClose}>
-          <Button type="submit">
+          <Button type="submit" pending={saving}>
             Save
           </Button>
         </ModalFooter>
@@ -481,14 +501,18 @@ function DetailsDialog({
   canEditIntegrations: boolean;
   onClose: () => void;
 }) {
+  const { saving, error, onSubmit } = useCloseOnSave(onClose);
   return (
     <Modal open onClose={onClose} labelledBy="overview-details-title" containerClassName={modalCardClass("large")}>
-      <Form method="post" className="os-form w-full" onSubmit={onClose}>
+      <Form method="post" className="os-form w-full" onSubmit={onSubmit}>
         <ModalHeader titleId="overview-details-title" title="Links and details" onClose={onClose} />
         <input type="hidden" name="intent" value="details" />
         <DetailsEditOs project={project} canEditFinance={canEditIntegrations} canEditIntegrations={canEditIntegrations} />
+        {error && <Notice tone="danger">{error}</Notice>}
         <ModalFooter onCancel={onClose}>
-          <Button type="submit">Save</Button>
+          <Button type="submit" pending={saving}>
+            Save
+          </Button>
         </ModalFooter>
       </Form>
     </Modal>

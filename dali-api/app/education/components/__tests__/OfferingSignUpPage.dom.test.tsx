@@ -105,6 +105,43 @@ describe("OfferingSignUpPage", () => {
     expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toBe("Join the waitlist");
   });
 
+  it("offers an application, not a waitlist, when a reviewed course is full", () => {
+    mount({ offering: { ...base, requiresReview: true }, course: { ...header, approvedCount: 20 } });
+    expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toBe("Apply");
+    expect(text()).toContain("SeatsFull");
+    expect(text()).not.toContain("with a waitlist");
+    expect(text()).not.toContain("if a seat opens");
+    expect(text()).toContain("An instructor reads each application and can add you to the waitlist.");
+  });
+
+  it("offers Read more once a late image makes the description too tall", () => {
+    const observers = new Set<() => void>();
+    const resized = () => observers.forEach((run) => run());
+    let height = 200;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private run: () => void) {}
+      observe() { observers.add(this.run); }
+      disconnect() { observers.delete(this.run); }
+    });
+    const heights = [
+      vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(() => height),
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return this.className.includes("max-h-80") ? Math.min(height, 320) : height;
+      }),
+    ];
+    const button = (label: string) => [...container.querySelectorAll("button")].find((b) => b.textContent === label);
+    mount({ descriptionHtml: "<p>Hello</p><img src='x.png' alt=''>" });
+    expect(button("Read more")).toBeUndefined();
+    height = 700;
+    act(resized);
+    act(() => button("Read more")!.click());
+    act(resized);
+    act(() => button("Show less")!.click());
+    expect(button("Read more")).toBeDefined();
+    heights.forEach((h) => h.mockRestore());
+    vi.unstubAllGlobals();
+  });
+
   it("says someone is enrolled and lets them withdraw", () => {
     mount({ myStatus: "Approved", canApply: false });
     expect(text()).toContain("You're enrolled");

@@ -18,6 +18,7 @@ export async function openBlindAnswer(args: {
   request?: Request;
 }): Promise<BlindAnswerTarget | null> {
   const { viewerId, current, priorId, questionKey, index, request } = args;
+  if (priorId === current.id) return null;
   const application = await prisma.application.findUnique({
     where: { id: priorId ?? current.id },
     select: {

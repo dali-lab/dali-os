@@ -167,14 +167,40 @@ const tab = (label: string) =>
   [...document.querySelectorAll('nav[aria-label="Show"] a')].find((r) => r.textContent?.includes(label)) as HTMLElement;
 const chip = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="Clear ${name}"]`);
 const searchBox = () => document.querySelector<HTMLInputElement>('input[role="combobox"]')!;
-const key = async (el: Element, k: string) =>
+const key = async (el: Element, k: string, isComposing = false) =>
   act(async () => {
-    el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, isComposing }));
   });
 const names = () => [...document.querySelectorAll('a[href^="/members/"]')].map((a) => a.textContent ?? "");
 const text = () => document.body.textContent ?? "";
 
+describe("search with a Japanese or Chinese keyboard", () => {
+  it("leaves the suggestions open while Enter accepts a word", async () => {
+    await mount();
+    await type(searchBox(), "bos");
+    expect(searchBox().getAttribute("aria-expanded")).toBe("true");
+    await key(searchBox(), "Enter", true);
+    expect(searchBox().getAttribute("aria-expanded")).toBe("true");
+    await key(searchBox(), "Enter");
+    expect(searchBox().getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("people list", () => {
+  it("clears the search from an empty list, and offers nothing to clear when only the map is empty", async () => {
+    await mount();
+    await type(searchBox(), "zzz");
+    expect(text()).toContain("No one matches");
+    await click(button("Clear filters"));
+    expect(searchBox().value).toBe("");
+    expect(names().length).toBe(PEOPLE.length);
+    act(() => root.unmount());
+    container.remove();
+    await mount({ people: [] });
+    expect(text()).toContain("No one matches");
+    expect(button("Clear filters")).toBeUndefined();
+  });
+
   it("lists everyone in view with counts on the tabs", async () => {
     await mount();
     expect(names()).toHaveLength(5);
@@ -512,6 +538,14 @@ describe("events tab", () => {
     expect((button("RSVP") as HTMLButtonElement).disabled).toBe(true);
     await act(async () => finish());
     await vi.waitFor(() => expect((button("Going") as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("says why an RSVP was refused", async () => {
+    await mount({ events: [event("ev1")] }, { action: () => data({ ok: false, error: "This event was cancelled." }, { status: 409 }) });
+    await click(tab("Events"));
+    await click(button("RSVP"));
+    await vi.waitFor(() => expect(document.querySelector("[data-toasts]")?.textContent).toContain("This event was cancelled."));
+    expect(button("RSVP").disabled).toBe(false);
   });
 
   it("offers Going to someone who has not RSVPed, and no manage buttons", async () => {

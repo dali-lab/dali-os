@@ -1,6 +1,7 @@
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Table } from "~/components/ui/Table";
 
+import { FetcherResult } from "~/components/FetcherResult";
 import { FilterBar } from "~/components/FilterBar";
 import { StatusCounts } from "~/components/StatusCounts";
 import { formatDateTime } from "~/lib/display";
@@ -176,23 +177,17 @@ function JobHistory({ name }: { name: string }) {
   );
 }
 
-function useJobControls(job: JobView) {
+type JobRunResult = { ok?: boolean; error?: string | null };
+
+const runKey = (name: string) => `run-job:${name}`;
+
+function useJobControls(job: JobView, onRun: (name: string) => void) {
   const toggleFetcher = useFetcher();
-  const runFetcher = useFetcher<{ ok?: boolean; error?: string | null }>();
+  const runFetcher = useFetcher<JobRunResult>({ key: runKey(job.name) });
   const saveFetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const toast = useToast();
   const revalidator = useRevalidator();
   const dialog = useDialog();
 
-  useEffect(() => {
-    if (runFetcher.state !== "idle" || !runFetcher.data) return;
-    const { ok, error } = runFetcher.data;
-    if (!ok) toast.error(error ?? `${job.name} did not run`);
-    else if (error) toast.error(`${job.name} ran with problems: ${error.slice(0, 200)}`);
-    else toast.success(`${job.name} ran`);
-    revalidator.revalidate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runFetcher.state]);
   useEffect(() => {
     if (saveFetcher.state === "idle" && saveFetcher.data?.ok) revalidator.revalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,6 +206,7 @@ function useJobControls(job: JobView) {
       confirmLabel: "Run now",
     });
     if (!ok) return;
+    onRun(job.name);
     runFetcher.submit({ action: "run" }, { method: "POST", action: `/api/jobs/${job.name}`, encType: "application/json" });
   }
 
@@ -255,15 +251,17 @@ function RunButton({ job, controls }: { job: JobView; controls: JobControls }) {
 function JobPanel({
   job,
   position,
+  onRun,
   onStep,
   onClose,
 }: {
   job: JobView;
-  position: { text: string; prev: string | null; next: string | null };
+  position: { text: string; prev: string | null; next: string | null } | null;
+  onRun: (name: string) => void;
   onStep: (name: string) => void;
   onClose: () => void;
 }) {
-  const controls = useJobControls(job);
+  const controls = useJobControls(job, onRun);
   const timeZone = useUserTimeZone();
   const { saveFetcher } = controls;
   const [interval, setInterval] = useState(String(job.intervalMinutes));
@@ -298,11 +296,11 @@ function JobPanel({
         { id: "jobs", label: "Jobs", onSelect: onClose },
         { id: job.name, label: job.name },
       ]}
-      nav={{
+      nav={position ? {
         position: position.text,
         prev: position.prev ? () => onStep(position.prev!) : undefined,
         next: position.next ? () => onStep(position.next!) : undefined,
-      }}
+      } : undefined}
       isDirty={() => dirtyRef.current}
       onClose={onClose}
       footer={
@@ -401,9 +399,9 @@ function JobPanel({
   );
 }
 
-function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
+function JobRow({ job, onRun, onOpen }: { job: JobView; onRun: (name: string) => void; onOpen: () => void }) {
   const timeZone = useUserTimeZone();
-  const controls = useJobControls(job);
+  const controls = useJobControls(job, onRun);
   const state = STATE[controls.health];
   const summary = lastRunSummary(job);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
@@ -471,11 +469,25 @@ export default function AdminJobs() {
   const visible = sortJobs(jobs).filter((j) => matchesJobFilter(j.health, filter) && matchesJobQuery(j, query));
 
   const openIndex = openJob ? visible.findIndex((j) => j.name === openJob) : -1;
-  const openJobView = openIndex >= 0 ? visible[openIndex]! : null;
+  const openJobView = jobs.find((j) => j.name === openJob) ?? null;
+
+  const toast = useToast();
+  const { revalidate } = useRevalidator();
+  const [ran, setRan] = useState<string[]>([]);
+  const onRun = (name: string) => setRan((prev) => (prev.includes(name) ? prev : [...prev, name]));
+  const onRunResult = (name: string, { ok, error }: JobRunResult) => {
+    if (!ok) toast.error(error ?? `${name} did not run`);
+    else if (error) toast.error(`${name} ran with problems: ${error.slice(0, 200)}`);
+    else toast.success(`${name} ran`);
+    void revalidate();
+  };
 
   return (
     <div className="flex flex-col gap-6">
       <AdminSectionHeader section="platform" />
+      {ran.map((name) => (
+        <FetcherResult<JobRunResult> key={name} fetcherKey={runKey(name)} onResult={(result) => onRunResult(name, result)} />
+      ))}
       <div>
         {jobs.length > 0 && (
           <FilterBar
@@ -525,7 +537,7 @@ export default function AdminJobs() {
             </thead>
             <tbody>
               {visible.map((job) => (
-                <JobRow key={job.name} job={job} onOpen={() => openPanel(job.name)} />
+                <JobRow key={job.name} job={job} onRun={onRun} onOpen={() => openPanel(job.name)} />
               ))}
             </tbody>
           </Table>
@@ -534,11 +546,16 @@ export default function AdminJobs() {
         <JobPanel
           key={openJobView.name}
           job={openJobView}
-          position={{
-            text: `${openIndex + 1} of ${visible.length}`,
-            prev: visible[openIndex - 1]?.name ?? null,
-            next: visible[openIndex + 1]?.name ?? null,
-          }}
+          position={
+            openIndex >= 0
+              ? {
+                  text: `${openIndex + 1} of ${visible.length}`,
+                  prev: visible[openIndex - 1]?.name ?? null,
+                  next: visible[openIndex + 1]?.name ?? null,
+                }
+              : null
+          }
+          onRun={onRun}
           onStep={openPanel}
           onClose={closePanel}
         />

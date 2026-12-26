@@ -76,9 +76,10 @@ function setup(
 ) {
   db.intentToWork.findMany.mockResolvedValue(opts.intents ?? []);
   db.staffingCycleFormBinding.findMany.mockResolvedValue(bindings);
-  db.term.findUnique.mockImplementation(async ({ where }: any) =>
-    [T26F, T27W, T27S].find((t) => t.id === where.id) ?? null,
-  );
+  db.term.findUnique.mockImplementation(async ({ where, select }: any) => {
+    const term = [T26F, T27W, T27S].find((t) => t.id === where.id);
+    return term ? Object.fromEntries(Object.entries(term).filter(([k]) => select[k])) : null;
+  });
   mockNext.mockResolvedValue(opts.next === undefined ? T27W : opts.next);
   db.formSubmission.findMany.mockResolvedValue(opts.subs ?? []);
   db.user.findMany.mockResolvedValue((opts.roster ?? []).map((id) => ({ id })));
@@ -464,6 +465,14 @@ describe("term picker and form page", () => {
     expect(page!.row).toMatchObject({ term: { code: "27S" }, state: "not-open", binding: null, counts: null });
     expect(db.staffingCycleFormBinding.create).not.toHaveBeenCalled();
     expect(db.staffingCycle.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("is too late for a term that's over, or once a later term has the form", async () => {
+    setup([]);
+    expect((await loadTermFormPage("project-bids", "t26f", new Date("2026-12-04")))!.row.tooLate).toBe(true);
+    expect((await loadTermFormPage("project-bids", "t27w", new Date("2026-12-04")))!.row.tooLate).toBe(false);
+    setup([binding({ id: "b1", slot: "project-bids", term: T27S })]);
+    expect((await loadTermFormPage("project-bids", "t27w", new Date("2026-12-04")))!.row.tooLate).toBe(true);
   });
 
   it("is null for an unknown term id", async () => {

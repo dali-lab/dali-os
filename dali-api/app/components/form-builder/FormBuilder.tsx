@@ -2,7 +2,7 @@ import { ToggleChip } from "~/components/ui/ToggleChip";
 import { useIsMobile } from '~/hooks/useIsMobile'
 import { termChoices } from "~/lib/terms.shared";
 import { buttonClasses } from "~/components/ui/Button";
-import { Fragment, useState, useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
+import { Fragment, useState, useEffect, useRef, type CSSProperties, type MutableRefObject, useId, type ReactNode } from 'react'
 import { Menu, MenuItem, MenuSeparator, MultiSelect, Select, InfoTip } from "~/components/ui/floating";
 import { extractPlaceholders, placeholder } from "~/lib/template-variables";
 import { lintFormText } from "~/forms/lib/form-variables";
@@ -59,6 +59,7 @@ import { useSharedArray } from '~/components/collab/useSharedCollection'
 import { formDraftName } from '~/collab/roomName'
 import { useUndoKeys } from '~/hooks/useUndoKeys'
 import { SearchInput } from '~/components/ui/SearchInput'
+import { Spinner } from '~/components/ui/Spinner'
 import { useOsChrome } from '~/components/os-chrome'
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
@@ -66,6 +67,7 @@ import { IconButton } from "~/components/ui/IconButton";
 
 const PALETTE_PREFIX = 'palette:'
 const CANVAS_ID = 'canvas'
+const LOADING_LINE_DELAY_MS = 1500
 
 export const ACCEPT_PRESETS = [
   { label: 'PDF', value: 'application/pdf' },
@@ -273,8 +275,8 @@ interface FormBuilderTabProps {
   snapshotRef?: MutableRefObject<(() => { questions: Question[]; description: unknown }) | null>
   /** Lets the page add, open or remove a question from its own controls. */
   runRef?: MutableRefObject<((action: BuilderAction) => void) | null>
-  /** Done once, as soon as the shared draft has loaded. */
-  startWith?: BuilderAction | null
+  /** Done once, in order, as soon as the shared draft has loaded. */
+  startWith?: BuilderAction[]
   // Collab substrate. When both are provided the question list is backed by a
   // Hocuspocus Y.Array room (`form:{formId}:draft`) instead of local state,
   // giving multiplayer + UndoManager support. Omitted by the hiring challenge
@@ -396,9 +398,10 @@ export function FormBuilderTab({
   if (snapshotRef) snapshotRef.current = () => ({ questions, description })
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  const ready = !collabActive || synced
   useEffect(() => {
-    onChangeRef.current?.({ questions, description })
-  }, [questions, description])
+    if (ready) onChangeRef.current?.({ questions, description })
+  }, [questions, description, ready])
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [editForm, setEditForm] = useState<Partial<Question>>({})
   const [optionsText, setOptionsText] = useState('')
@@ -413,6 +416,7 @@ export function FormBuilderTab({
   // move is a CSS transform, so long forms stay responsive while dragging.
   // `activeId` only tints sibling borders for the duration of a drag.
   const [activeId, setActiveId] = useState<string | null>(null)
+  const dndId = useId()
   const dragSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -569,7 +573,7 @@ export function FormBuilderTab({
   // Add a component from the library — appended, or inserted at `index` when
   // dropped between rows. Questions open for inline editing straight away.
   const addComponent = (type: QuestionType, index?: number) => {
-    const key = `q-${Date.now()}`
+    const key = `q-${crypto.randomUUID()}`
     const item: Question =
       type === 'pageBreak'
         ? { key, type, required: false, data: { label: '', description: '' } }
@@ -590,23 +594,34 @@ export function FormBuilderTab({
     setAcceptPresets(new Set())
     setAcceptCustom('')
   }
-  const run = (action: BuilderAction) => {
+  const perform = (action: BuilderAction) => {
     if ('add' in action) return addComponent(action.add)
     if ('remove' in action) return handleDelete(action.remove)
     const q = questions.find((x) => x.key === action.edit)
     if (q && !isLayoutOnly(q.type)) handleEdit(q)
   }
+  // Changing the room before it has loaded would leave the saved questions out of it.
+  const [queue, setQueue] = useState<BuilderAction[]>(startWith ?? [])
+  const run = (action: BuilderAction) => {
+    if (ready && queue.length === 0) perform(action)
+    else setQueue((prev) => [...prev, action])
+  }
   if (runRef) runRef.current = run
-  const phone = useIsMobile()
-  // Adding before the room has loaded would leave the saved questions out of it.
-  const ready = !collabActive || synced
-  const started = useRef(false)
+  const played = useRef<BuilderAction[] | null>(null)
   useEffect(() => {
-    if (!ready || started.current) return
-    started.current = true
-    if (startWith) run(startWith)
+    if (!ready || queue.length === 0 || played.current === queue) return
+    played.current = queue
+    perform(queue[0])
+    setQueue((prev) => prev.slice(1))
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, queue])
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (ready) return
+    const timer = setTimeout(() => setSlow(true), LOADING_LINE_DELAY_MS)
+    return () => clearTimeout(timer)
   }, [ready])
+  const phone = useIsMobile()
   const editorRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (editingKey) editorRef.current?.scrollIntoView?.({ block: 'nearest' })
@@ -1091,6 +1106,7 @@ export function FormBuilderTab({
   const insertionLine = <div className="h-0.5 rounded-full bg-os-accent" />
   return (
     <DndContext
+      id={dndId}
       sensors={dragSensors}
       collisionDetection={collisionDetection}
       onDragStart={(e) => setActiveId(String(e.active.id))}
@@ -1122,7 +1138,7 @@ export function FormBuilderTab({
               strategy={verticalListSortingStrategy}
             >
               {questions.map((q, index) => (
-                <SortableQuestionRow key={q.key} id={q.key} disabled={editingKey === q.key}>
+                <SortableQuestionRow key={q.key} id={q.key} disabled={!ready || editingKey === q.key}>
                   {(dragHandleProps, isDragging) => (
                     <QuestionIndent depth={depths.get(q.key) ?? 0}>
                     <div className={`space-y-2 ${isDragging ? 'opacity-40' : ''}`}>
@@ -1139,7 +1155,7 @@ export function FormBuilderTab({
                           >
                             <GripVertical className="size-icon-lg" />
                           </div>
-                          <div className="flex-1 space-y-2">
+                          <div inert={!ready} className="flex-1 space-y-2">
                             <div className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
                               Text block
                               <InfoTip content="Prose shown to respondents at this point in the form. Layout only. Not counted as a question or included in responses." />
@@ -1158,7 +1174,7 @@ export function FormBuilderTab({
                               label="Remove text block"
                               icon={Trash2}
                               tone="destructive"
-                              onClick={() => handleDelete(q.key)}
+                              onClick={() => run({ remove: q.key })}
                             />
                           </div>
                         </div>
@@ -1173,7 +1189,7 @@ export function FormBuilderTab({
                           >
                             <GripVertical className="size-icon-lg" />
                           </div>
-                          <div className="flex-1 space-y-2">
+                          <div inert={!ready} className="flex-1 space-y-2">
                             <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                               <span className="flex-1 border-t border-dashed border-os-container-hi" />
                               <span className="flex items-center gap-1">
@@ -1209,7 +1225,7 @@ export function FormBuilderTab({
                               label="Remove page break"
                               icon={Trash2}
                               tone="destructive"
-                              onClick={() => handleDelete(q.key)}
+                              onClick={() => run({ remove: q.key })}
                             />
                           </div>
                         </div>
@@ -1221,8 +1237,8 @@ export function FormBuilderTab({
                           number={questions.slice(0, index + 1).filter((qq) => !isLayoutOnly(qq.type)).length}
                           showIf={q.data.showIf ? showIfSentence(q.data.showIf, numbers, questions) : null}
                           problem={problemByKey.get(q.key)}
-                          onEdit={() => handleEdit(q)}
-                          onRemove={() => handleDelete(q.key)}
+                          onEdit={() => run({ edit: q.key })}
+                          onRemove={() => run({ remove: q.key })}
                           handle={
                             <span
                               {...dragHandleProps}
@@ -1254,7 +1270,8 @@ export function FormBuilderTab({
                 No questions yet. Add one to start.
               </div>
             )}
-            {(!runRef || phone) && <AddComponentMenu allowCheckbox={allowCheckbox} onAdd={addComponent} />}
+            {slow && !ready && <Spinner label="Loading the latest draft" />}
+            {(!runRef || phone) && <AddComponentMenu allowCheckbox={allowCheckbox} onAdd={(type) => run({ add: type })} />}
           </div>
 
           <div className="flex items-center justify-end gap-3">
@@ -1273,7 +1290,7 @@ export function FormBuilderTab({
             )}
           </div>
         </CanvasDropZone>
-        <ComponentLibrary allowCheckbox={allowCheckbox} onAdd={addComponent} />
+        <ComponentLibrary draggable={ready} allowCheckbox={allowCheckbox} onAdd={(type) => run({ add: type })} />
       </div>
 
       <DragOverlay dropAnimation={null}>
@@ -1334,9 +1351,11 @@ export function AddComponentMenu({
 function ComponentLibrary({
   allowCheckbox,
   onAdd,
+  draggable,
 }: {
   allowCheckbox: boolean
   onAdd: (type: QuestionType) => void
+  draggable: boolean
 }) {
   const { heading } = useOsChrome()
   const [query, setQuery] = useState('')
@@ -1356,7 +1375,7 @@ function ComponentLibrary({
           <span className={heading}>{g.title}</span>
           <div className="grid grid-cols-3 lg:grid-cols-2 gap-2">
             {g.items.map((c) => (
-              <ComponentTile key={c.type} type={c.type} onAdd={onAdd} />
+              <ComponentTile key={c.type} type={c.type} onAdd={onAdd} draggable={draggable} />
             ))}
           </div>
         </div>
@@ -1372,10 +1391,12 @@ function ComponentTile({
   type,
   onAdd,
   overlay = false,
+  draggable = !overlay,
 }: {
   type: QuestionType
   onAdd?: (type: QuestionType) => void
   overlay?: boolean
+  draggable?: boolean
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `${PALETTE_PREFIX}${type}`,
@@ -1387,7 +1408,7 @@ function ComponentTile({
     <button
       type="button"
       ref={overlay ? undefined : setNodeRef}
-      {...(overlay ? {} : { ...attributes, ...listeners })}
+      {...(draggable ? { ...attributes, ...listeners } : {})}
       onClick={() => onAdd?.(type)}
       className={`flex flex-col items-center justify-center gap-2 px-2 py-3 rounded-os-item border text-center text-xs font-medium text-foreground transition-colors touch-none ${
         overlay

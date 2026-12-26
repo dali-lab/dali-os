@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   autoUpdate,
@@ -230,8 +231,8 @@ export function Select<T extends string = string>({
   });
 
   const listRef = useRef<Array<HTMLElement | null>>([]);
-  const labelsRef = useRef<Array<string>>([]);
-  labelsRef.current = options.map((o) => o.label);
+  const labelsRef = useRef<Array<string | null>>([]);
+  labelsRef.current = options.map((o) => (o.disabled ? null : o.label));
   const disabledIndices = options.flatMap((o, i) => (o.disabled ? [i] : []));
 
   const click = useClick(context, { enabled: !disabled });
@@ -270,29 +271,6 @@ export function Select<T extends string = string>({
 
   return (
     <>
-      {name && (
-        // Visually hidden but a real form control: participates in submission and
-        // native `required` validation. Driven imperatively via hiddenRef; the
-        // button below is the accessible/interactive UI.
-        <select
-          ref={hiddenRef}
-          name={name}
-          defaultValue={selected ?? ""}
-          required={required}
-          disabled={disabled}
-          aria-hidden="true"
-          tabIndex={-1}
-          className="sr-only"
-          onChange={() => {}}
-        >
-          <option value="" />
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-      )}
       <button
         ref={refs.setReference}
         type="button"
@@ -318,9 +296,36 @@ export function Select<T extends string = string>({
           </>
         )}
       </button>
+      {name && (
+        // Visually hidden but a real form control: participates in submission and
+        // native `required` validation. Driven imperatively via hiddenRef; the
+        // button below is the accessible/interactive UI.
+        <select
+          ref={hiddenRef}
+          name={name}
+          defaultValue={selected ?? ""}
+          required={required}
+          disabled={disabled}
+          aria-hidden="true"
+          tabIndex={-1}
+          className="sr-only"
+          onChange={(e) => {
+            const next = options.find((o) => o.value === e.target.value && !o.disabled);
+            if (next) choose(next.value);
+            else e.target.value = selected ?? "";
+          }}
+        >
+          <option value="" />
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
       {open && (
         <FloatingPortal>
-          <FloatingFocusManager context={context} modal={false} disabled={insideEditor}>
+          <FloatingFocusManager context={context} modal={false} disabled={insideEditor} initialFocus={searchable ? 0 : -1}>
             {searchable ? (
               <div
                 ref={refs.setFloating}
@@ -361,6 +366,7 @@ export function Select<T extends string = string>({
                       <button
                         type="button"
                         role="option"
+                        tabIndex={isActive ? 0 : -1}
                         aria-selected={isSelected}
                         disabled={o.disabled}
                         ref={(node) => {
@@ -410,9 +416,16 @@ function SearchableList<T extends string>({
   noMatchesLabel: string;
   ariaLabel?: string;
 }) {
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [activeIndex, setActiveIndex] = useState<number | null>(() => {
+    const at = options.findIndex((o) => o.value === selected);
+    return at === -1 ? null : at;
+  });
   const listId = useId();
   const listRef = useRef<Array<HTMLElement | null>>([]);
+  useEffect(() => {
+    if (activeIndex !== null) listRef.current[activeIndex]?.scrollIntoView?.({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const searching = query.trim() !== "";
   const shown = options.filter((o) => matchesQuery(o, query));
 
@@ -447,6 +460,7 @@ function SearchableList<T extends string>({
             setActiveIndex(null);
           }}
           onKeyDown={(e) => {
+            if (isComposing(e)) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               moveActive(e.key === "ArrowDown" ? 1 : -1);

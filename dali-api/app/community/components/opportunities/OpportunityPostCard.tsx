@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Check, Coffee, MoreHorizontal } from "lucide-react";
 import type { OpportunityFeedPost } from "~/community/lib/opportunities-feed.server";
@@ -20,6 +20,7 @@ import { FormField } from "~/components/ui/FormField";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { PostComments } from "~/components/PostComments";
 import { ReactionBar, useReactionToggle } from "~/components/ReactionBar";
 
@@ -46,12 +47,25 @@ function DoneButton({ label }: { label: string }) {
   );
 }
 
+function useRespond(onSent?: () => void) {
+  const fetcher = useFetcher<{ ok: boolean }>();
+  const toast = useToast();
+  useEffect(() => {
+    if (!fetcher.data) return;
+    if (fetcher.data.ok) onSent?.();
+    else toast.error("Couldn't send that. The post may be closed.");
+  }, [fetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  return fetcher;
+}
+
 function InterestedDialog({
   open,
+  pending,
   onClose,
   onSubmit,
 }: {
   open: boolean;
+  pending: boolean;
   onClose: () => void;
   onSubmit: (note: string) => void;
 }) {
@@ -80,7 +94,7 @@ function InterestedDialog({
         />
         <div className="flex justify-end gap-2">
           <ModalCancel onCancel={onClose} />
-          <Button type="submit">Send</Button>
+          <Button type="submit" pending={pending}>Send</Button>
         </div>
       </form>
     </Modal>
@@ -89,8 +103,8 @@ function InterestedDialog({
 
 function JobAttachment({ post }: { post: Post }) {
   const job = post.job!;
-  const respond = useFetcher();
   const [asking, setAsking] = useState(false);
+  const respond = useRespond(() => setAsking(false));
   const responded = post.viewerResponded || respond.formData?.get("intent") === "interested";
   const meta = [job.companyName, job.location, job.jobType, job.willRefer ? "Will refer" : null].filter(Boolean);
   return (
@@ -118,11 +132,9 @@ function JobAttachment({ post }: { post: Post }) {
       {asking && (
         <InterestedDialog
           open
+          pending={respond.state !== "idle"}
           onClose={() => setAsking(false)}
-          onSubmit={(note) => {
-            setAsking(false);
-            respond.submit({ intent: "interested", postId: post.id, note }, { method: "post" });
-          }}
+          onSubmit={(note) => respond.submit({ intent: "interested", postId: post.id, note }, { method: "post" })}
         />
       )}
     </div>
@@ -130,7 +142,7 @@ function JobAttachment({ post }: { post: Post }) {
 }
 
 function ChatAttachment({ post }: { post: Post }) {
-  const respond = useFetcher();
+  const respond = useRespond();
   const responded = post.viewerResponded || respond.formData?.get("intent") === "offer-chat";
   const detail = [
     post.matchReason ? CHAT_MATCH_REASON_COPY[post.matchReason] : null,

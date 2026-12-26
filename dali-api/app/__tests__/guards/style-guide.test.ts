@@ -11,6 +11,10 @@ describe("STYLE_GUIDE.md", () => {
     expect(withStyleTables(guide, APP_CSS)).toBe(guide);
   });
 
+  it.each(["ems-extension/content.js", "ems-extension/popup.html", "jobx-extension/popup.html"])("%s has no retired token value", (file) => {
+    expect(readFileSync(resolve(__dirname, "../../../..", file), "utf8")).not.toMatch(/#78899a|#eaeff5/i);
+  });
+
   it("stays short", () => {
     expect(guide.split("\n").length).toBeLessThanOrEqual(500);
   });

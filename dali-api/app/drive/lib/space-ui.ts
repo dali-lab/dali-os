@@ -1,4 +1,5 @@
 import { formatTimeOnly } from "~/lib/display";
+import { firstLetter } from "~/lib/first-letter";
 import { formatInTimeZone, ymdFromDate } from "~/lib/timezone";
 import type { Audience } from "~/drive/lib/page-audience";
 
@@ -38,7 +39,7 @@ export function tileColor(id: string): string {
 }
 
 export function tileLetter(name: string): string {
-  return (name.trim().charAt(0) || "?").toUpperCase();
+  return firstLetter(name) || "?";
 }
 
 export type SpaceFacts = {

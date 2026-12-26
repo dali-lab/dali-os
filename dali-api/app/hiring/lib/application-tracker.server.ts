@@ -86,7 +86,10 @@ export async function loadApplicationTracker(
   const selectedDomainIds = new Set(
     (application?.domainApplications ?? []).map((da: any) => da.domainId),
   );
-  const deadline = applicantDeadline(readyDomainRows, cycleWindow, selectedDomainIds);
+  const changeableDomainIds = new Set(
+    (application?.domainApplications ?? []).filter((da) => !da.closureReason).map((da) => da.domainId),
+  );
+  const deadline = applicantDeadline(readyDomainRows, cycleWindow, changeableDomainIds);
 
   const submitted = application?.statusUpdates
     .filter((u) => u.newStatus === "Submitted")
@@ -128,6 +131,7 @@ export async function loadApplicationTracker(
       domainName: da.domain?.name ?? "Unknown",
       domainId: da.domainId,
       inferredStatus,
+      withdrawnByApplicant: da.closureReason === "WithdrawnByApplicant",
       closed: isClosed(da.domainId),
       open: cycleStatus === "Open" && !isClosed(da.domainId),
       missing: da.submittedAt && applicationStatus !== "Draft" ? null : missingFor(da),
@@ -184,7 +188,7 @@ export async function loadApplicationTracker(
     deadline: deadline ? deadline.toISOString() : null,
     allDomainsClosed,
     openDomainsNote: describeOpenDomainsNote(readyDomains),
-    hasOpenSelectedDomain: readyDomains.some((d) => !d.closed && selectedDomainIds.has(d.id)),
+    hasOpenSelectedDomain: readyDomains.some((d) => !d.closed && changeableDomainIds.has(d.id)),
     addableDomainNames: readyDomains.filter((d) => !d.closed && !selectedDomainIds.has(d.id)).map((d) => d.name),
   };
 }

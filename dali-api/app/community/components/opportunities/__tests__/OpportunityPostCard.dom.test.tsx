@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const submit = vi.fn();
+const answer = vi.hoisted(() => ({ data: undefined as { ok: boolean } | undefined, toastError: vi.fn() }));
 const confirm = vi.fn(async (_opts: { title: string }) => true);
 vi.mock("react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) => (
@@ -11,12 +12,13 @@ vi.mock("react-router", () => ({
       {children}
     </a>
   ),
-  useFetcher: () => ({ submit, state: "idle", data: undefined, formData: undefined }),
+  useFetcher: () => ({ submit, state: "idle", data: answer.data, formData: undefined }),
 }));
 vi.mock("~/components/ReactionBar", () => ({ ReactionBar: () => null, useReactionToggle: () => ({ reactions: [], react: vi.fn() }) }));
 vi.mock("~/components/PostComments", () => ({ PostComments: () => null }));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: (opts: { title: string }) => confirm(opts) }) }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: answer.toastError }) }));
 vi.mock("~/components/ui/floating", () => ({
   Menu: ({ trigger, children }: { trigger: React.ReactNode; children: React.ReactNode }) => (
     <div>
@@ -94,6 +96,8 @@ const click = (label: string) =>
 
 beforeEach(() => {
   submit.mockClear();
+  answer.data = undefined;
+  answer.toastError.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -126,6 +130,29 @@ describe("job post", () => {
       host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
     expect(submit).toHaveBeenCalledWith({ intent: "interested", postId: "p1", note: "Hello" }, { method: "post" });
+  });
+
+  it("keeps the note and says so when the interest is refused, and closes once it is sent", () => {
+    render();
+    click("I'm interested");
+    const note = host.querySelector("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(note, "Hello");
+      note.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const send = () =>
+      act(() => {
+        host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      });
+    send();
+    answer.data = { ok: false };
+    render();
+    expect(host.querySelector("textarea")?.value).toBe("Hello");
+    expect(answer.toastError).toHaveBeenCalledWith("Couldn't send that. The post may be closed.");
+    send();
+    answer.data = { ok: true };
+    render();
+    expect(host.querySelector("[role=dialog]")).toBeNull();
   });
 
   it("shows a done state once the viewer responded", () => {
@@ -191,6 +218,14 @@ describe("chat ask post", () => {
     expect(host.textContent).toContain("Coffee chat · Product design");
     expect(host.textContent).toContain("It's on your Ask me about list · 2 offered");
     expect(buttons()).toContain("Offer a chat");
+  });
+
+  it("says a refused offer didn't go through", () => {
+    render(ask);
+    click("Offer a chat");
+    answer.data = { ok: false };
+    render(ask);
+    expect(answer.toastError).toHaveBeenCalledWith("Couldn't send that. The post may be closed.");
   });
 
   it("offers a chat", () => {

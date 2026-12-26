@@ -1,4 +1,4 @@
-import { formatDateShort } from "~/lib/display";
+import { formatDayParam } from "~/lib/display";
 import { StatusCounts } from "~/components/StatusCounts";
 import { TermPicker } from "~/components/TermPicker";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
@@ -24,7 +24,7 @@ const FLAGS = [
 
 const DAY_LABEL = (v: string) => {
   const [kind, day] = [v.slice(0, v.indexOf(":")), v.slice(v.indexOf(":") + 1)];
-  const text = formatDateShort(`${day}T00:00:00Z`, "UTC");
+  const text = formatDayParam(day);
   return `${kind === "from" ? "From" : "To"} ${text}`;
 };
 

@@ -20,11 +20,12 @@ export function offeringStage(o: StageInput, now: Date = new Date()): OfferingSt
   return "Running";
 }
 
-/** What people read as the course's status: the stage, except that a published course can still be waiting for sign-up to open. */
+/** What people read as the course's status: the stage, except that a published course can still be waiting for sign-up to open and one can be archived without closing out. */
 export function courseStatusWord(
   o: StageInput & { registrationOpensAt?: string | Date | null },
   now: Date = new Date(),
-): OfferingStage | "Not open" {
+): OfferingStage | "Not open" | "Archived" {
+  if (o.status === "Archived" && !o.closedOutAt) return "Archived";
   const stage = offeringStage(o, now);
   if (stage === "Open for sign-up" && o.registrationOpensAt && new Date(o.registrationOpensAt) > now) return "Not open";
   return stage;

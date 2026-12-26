@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { quoted } from "~/lib/confirm-copy";
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -457,6 +458,7 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => void commit()}
       onKeyDown={(e) => {
+        if (isComposing(e)) return;
         if (e.key === "Enter") e.currentTarget.blur();
         if (e.key === "Escape") {
           const el = e.currentTarget;

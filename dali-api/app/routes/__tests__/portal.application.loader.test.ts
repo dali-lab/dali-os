@@ -59,6 +59,45 @@ describe("portal.application reopen availability", () => {
   });
 });
 
+describe("portal.application state", () => {
+  const load = async (statuses: string[], das: object[] = []) => {
+    vi.mocked(getActiveCycleById).mockResolvedValue({
+      id: "c1",
+      currentStatus: "Open",
+      applicants: "Students",
+      closeDate: null,
+      domains: [{ domainId: "dev", closeDate: null }],
+    } as never);
+    (prisma as any).application.findFirst.mockResolvedValue({
+      applicationCycleId: "c1",
+      applicationCycle: { name: "Winter 2027" },
+      answers: {},
+      statusUpdates: statuses.map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 11, i + 1)) })),
+      applicationFormVersion: { questions: [] },
+      domainApplications: das.map((over, i) => ({ id: `da${i}`, domainId: "dev", domain: { name: "Dev" }, answers: {}, closureReason: null, decisions: [], ...over })),
+    });
+    return (await loader({ request: new Request("http://localhost/portal/application") } as never)) as unknown as Record<string, unknown>;
+  };
+
+  it("reads a reopened application as unsent: nothing to withdraw or edit as submitted", async () => {
+    expect(await load(["Submitted", "Withdrawn", "Draft"], [{}])).toMatchObject({
+      reopened: true,
+      withdrawnAt: null,
+      canWithdraw: false,
+      canEdit: false,
+    });
+    expect(await load(["Submitted", "Withdrawn", "Draft", "Submitted"], [{}])).toMatchObject({
+      reopened: false,
+      canWithdraw: true,
+      canEdit: true,
+    });
+  });
+
+  it("offers no edit when the only open domain is one they withdrew from", async () => {
+    expect((await load(["Submitted"], [{ closureReason: "WithdrawnByApplicant" }])).canEdit).toBe(false);
+  });
+});
+
 describe("portal.application withdraw availability", () => {
   const da = (over: Record<string, unknown>) => ({
     id: "da",

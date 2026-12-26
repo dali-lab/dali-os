@@ -80,3 +80,17 @@ it("offers to try a failed rating again", async () => {
   expect(bar.querySelector("[data-save-state]")!.getAttribute("data-save-state")).toBe("saved");
   expect(JSON.parse(save.mock.lastCall![1].body)).toEqual({ vibe: "Bad" });
 });
+
+it("takes up a rating the server sends later, but not over one being saved", async () => {
+  const at = (vibe: "Good" | null) =>
+    ({ id: "n1", vibe, canEdit: true, pageId: "p1", mentor: { firstName: "Ada" }, mentee: { firstName: "Bo" }, weekOfIso: "2026-04-06" }) as unknown as MentorNoteData;
+  const ui = (vibe: "Good" | null) => <MemoryRouter><MentorNoteView data={at(vibe)} variant="overlay" /></MemoryRouter>;
+  const { container, rerender } = renderDom(ui(null));
+  await settle();
+  rerender(ui("Good"));
+  expect(getButton(container, "Excellent").getAttribute("aria-pressed")).toBe("true");
+  save.mockReturnValueOnce(new Promise(() => {}));
+  click(getButton(container, "Concerning"));
+  rerender(ui(null));
+  expect(getButton(container, "Concerning").getAttribute("aria-pressed")).toBe("true");
+});

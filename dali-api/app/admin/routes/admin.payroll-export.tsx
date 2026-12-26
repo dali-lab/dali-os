@@ -240,6 +240,10 @@ function toggleIn(set: Set<string>, id: string): Set<string> {
 
 export default function PayrollExport() {
   const data = useLoaderData<typeof loader>();
+  return <HireSetup key={data.selectedTermId} data={data} />;
+}
+
+function HireSetup({ data }: { data: ReturnType<typeof useLoaderData<typeof loader>> }) {
   const [searchParams] = useSearchParams();
   const submit = useSubmit();
   const fetcher = useFetcher();

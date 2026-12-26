@@ -79,6 +79,17 @@ describe("a confirmed booking", () => {
     expect(api.rescheduleBooking).toHaveBeenCalledTimes(2);
   });
 
+  it("names the day the host sees next to the host's time", async () => {
+    booking = manageView({ link: { ...link, host: { ...link.host, timezone: "Asia/Tokyo" } } });
+    const el = mount(<ManageBooking token="tok" initial={booking} />);
+    await flush();
+    const slot = slotsAround(booking.start)[2]!.start;
+    click([...el.querySelectorAll<HTMLButtonElement>("li button")].filter((b) => !b.disabled)[1]);
+    const hostDay = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", month: "short", day: "numeric" }).format(new Date(slot));
+    expect(slot.slice(8, 10)).not.toBe(hostDay.split(" ")[1]!.padStart(2, "0"));
+    expect(el.textContent).toMatch(new RegExp(`${hostDay}[^.]*for Ada\\.`));
+  });
+
   it("shows a rescheduling error inline and keeps the booking", async () => {
     api.rescheduleBooking.mockResolvedValue({ ok: false, error: "slot_taken" });
     const el = mount(<ManageBooking token="tok" initial={booking} />);

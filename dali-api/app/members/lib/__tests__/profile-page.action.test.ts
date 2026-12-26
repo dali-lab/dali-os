@@ -190,6 +190,7 @@ describe("profile field save", () => {
   it("redirects back to /profile for self-service saves and /members/:id otherwise", async () => {
     const self = (await run(profile(), { path: "/profile" })) as Response;
     expect(self.headers.get("Location")).toBe("/profile");
+    expect(self.headers.has("X-Remix-Replace")).toBe(true);
     vi.mocked(isAdmin).mockResolvedValue(true);
     const other = (await run(profile(), { targetId: OTHER })) as Response;
     expect(other.headers.get("Location")).toBe(`/members/${OTHER}`);

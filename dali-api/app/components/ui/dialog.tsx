@@ -9,6 +9,7 @@ import {
 } from "react";
 import { AlertTriangle } from "lucide-react";
 import { DialogContext } from "./dialog-context";
+import { Z } from "./z";
 import { TextArea } from "./TextArea";
 import { TextInput } from "./TextInput";
 import { MODAL_TITLE_CLASS, Modal, ModalFooter } from "~/components/Modal";
@@ -39,6 +40,8 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** `destructive` renders the confirm button in brand red and shows a warning icon. */
   tone?: "default" | "destructive";
+  /** Closes the question as cancelled, once there is nothing left to ask about. */
+  signal?: AbortSignal;
   /** Override the leading icon (defaults to a warning triangle for destructive). */
   icon?: ReactNode;
   /**
@@ -133,10 +136,18 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       new Promise<boolean>((resolve) => {
         // A dialog already open? Resolve it as cancelled before replacing it.
         resolverRef.current?.(false);
-        resolverRef.current = resolve as (v: boolean | string | null) => void;
+        const mine = resolve as (v: boolean | string | null) => void;
+        resolverRef.current = mine;
         setActive({ kind: "confirm", opts });
+        opts.signal?.addEventListener(
+          "abort",
+          () => {
+            if (resolverRef.current === mine) settle(false);
+          },
+          { once: true },
+        );
       }),
-    [],
+    [settle],
   );
 
   const prompt = useCallback(
@@ -259,6 +270,7 @@ function ConfirmDialogView({
   return (
     <Modal
       open
+      layer={Z.top}
       onClose={onCancel}
       labelledBy={titleId}
       initialFocusRef={destructive ? undefined : confirmRef}
@@ -326,7 +338,7 @@ function PromptDialogView({
   };
 
   return (
-    <Modal open onClose={onCancel} labelledBy={titleId} initialFocusRef={inputRef} isDirty={false}>
+    <Modal open layer={Z.top} onClose={onCancel} labelledBy={titleId} initialFocusRef={inputRef} isDirty={false}>
       <form onSubmit={submit} className="os-form">
         <div className="flex items-start gap-3">
           {destructive && warningIcon()}
@@ -403,7 +415,7 @@ function ChoiceDialogView({
 }) {
   const titleId = useId();
   return (
-    <Modal open onClose={onCancel} labelledBy={titleId}>
+    <Modal open layer={Z.top} onClose={onCancel} labelledBy={titleId}>
       <h2 id={titleId} className={MODAL_TITLE_CLASS}>
         {opts.title}
       </h2>
@@ -456,7 +468,7 @@ function ChooseDialogView({
   const titleId = useId();
   const mainRef = useRef<HTMLButtonElement>(null);
   return (
-    <Modal open onClose={onCancel} labelledBy={titleId} initialFocusRef={mainRef}>
+    <Modal open layer={Z.top} onClose={onCancel} labelledBy={titleId} initialFocusRef={mainRef}>
       <h2 id={titleId} className={MODAL_TITLE_CLASS}>
         {opts.title}
       </h2>

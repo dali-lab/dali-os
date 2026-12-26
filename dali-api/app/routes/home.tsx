@@ -19,6 +19,7 @@ import { termGapLine, type ProjectPeer, type TermGap, type TimelineEvent, type T
 import { loadHomeEvents, loadOpenTo, loadProjectPeers, loadTermGap, loadTermProjects } from "~/members/lib/home-timeline.server";
 import { AlumniOpenToCard } from "~/components/home/AlumniOpenToCard";
 import { buttonClasses } from "~/components/ui/Button";
+import { isComposing } from "~/components/ui/composing";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { BirthdayLine, type BirthdayPerson } from "~/components/home/BirthdayLine";
 import SearchIcon from "~/components/home/landing/SearchIcon";
@@ -334,6 +335,7 @@ function HomeSearch() {
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isComposing(e)) return;
     if (e.key === "Escape") {
       setOpen(false);
       return;

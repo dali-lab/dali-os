@@ -506,11 +506,21 @@ function QuotaSummary({ np }: { np: NeonProject }) {
 
 function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet; np: NeonProject; infra: InfraApi; onClose: () => void }) {
   const dialog = useDialog();
-    const [computeHours, setComputeHours] = useState(np.quota.computeTimeSeconds ? String(np.quota.computeTimeSeconds / 3600) : "");
-  const [transferGb, setTransferGb] = useState(np.quota.dataTransferBytes ? String(np.quota.dataTransferBytes / 1e9) : "");
-  const [sizeGb, setSizeGb] = useState(np.quota.logicalSizeBytes ? String(np.quota.logicalSizeBytes / 1e9) : "");
+  const [saved] = useState({
+    compute: np.quota.computeTimeSeconds ? String(np.quota.computeTimeSeconds / 3600) : "",
+    transfer: np.quota.dataTransferBytes ? String(np.quota.dataTransferBytes / 1e9) : "",
+    size: np.quota.logicalSizeBytes ? String(np.quota.logicalSizeBytes / 1e9) : "",
+  });
+  const [computeHours, setComputeHours] = useState(saved.compute);
+  const [transferGb, setTransferGb] = useState(saved.transfer);
+  const [sizeGb, setSizeGb] = useState(saved.size);
 
   async function save() {
+    const quota: Record<string, number> = {};
+    if (computeHours !== saved.compute) quota.compute_time_seconds = Math.round(Number(computeHours) * 3600);
+    if (transferGb !== saved.transfer) quota.data_transfer_bytes = Math.round(Number(transferGb) * 1e9);
+    if (sizeGb !== saved.size) quota.logical_size_bytes = Math.round(Number(sizeGb) * 1e9);
+    if (Object.keys(quota).length === 0) return onClose();
     const ok = await dialog.confirm({
       title: "Set project limits?",
       tone: "destructive",
@@ -519,11 +529,6 @@ function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet
         "When a usage limit is hit, Neon suspends this project's compute until the quota period resets. A normal connection will NOT wake it. Set 0 to leave unlimited.",
     });
     if (!ok) return;
-    const quota: Record<string, number> = {};
-    if (computeHours !== "") quota.compute_time_seconds = Math.round(Number(computeHours) * 3600);
-    if (transferGb !== "") quota.data_transfer_bytes = Math.round(Number(transferGb) * 1e9);
-    if (sizeGb !== "") quota.logical_size_bytes = Math.round(Number(sizeGb) * 1e9);
-    if (Object.keys(quota).length === 0) return;
     infra.post({ intent: "neon.quota", projectId: p.projectId, neonProjectId: np.id, quota }, `Saved the limits for ${np.name}`);
     onClose();
   }

@@ -85,6 +85,17 @@ describe("Projects page", () => {
     expect(page.textContent).toContain("Beacon");
   });
 
+  it("keeps the term when Clear resets the search and filters", async () => {
+    const page = await mount({}, undefined, "/projects?f.term=26S&f.status=Paused&q=zzz");
+    expect(page.textContent).not.toContain("Beacon");
+    click(button("Clear")!);
+    await tick();
+    await tick();
+    expect(page.querySelector('[aria-label="Term"]')!.textContent).toBe("26S");
+    expect(page.textContent).toContain("Beacon");
+    expect(page.textContent).not.toContain("Atlas");
+  });
+
   it("keeps New project in reach when nothing matches", async () => {
     const page = await mount({ rows: [] });
     expect(page.textContent).toContain("No projects");
@@ -107,5 +118,26 @@ describe("Projects page", () => {
     await tick();
     expect(document.body.textContent).toContain("That term no longer exists.");
     expect(document.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe("Compass");
+  });
+
+  it.each([
+    ["?f.website=Published", "Atlas", "Beacon"],
+    ["?f.website=Needs+review", "Beacon", "Atlas"],
+    ["?public=Published&f.none=", "Atlas", null],
+    ["?f.website=Live", "Atlas", "Beacon"],
+  ])("opens a saved website link %s", async (search, shown, hidden) => {
+    const page = await mount(
+      {
+        currentTermCode: null,
+        rows: [
+          { ...project("p1", "Atlas", ["26F"]), showcaseStatus: "Published" },
+          { ...project("p2", "Beacon", ["26S"]), showcaseStatus: "NeedsReview" },
+        ],
+      },
+      undefined,
+      `/projects${search}`,
+    );
+    expect(page.textContent).toContain(shown);
+    if (hidden) expect(page.textContent).not.toContain(hidden);
   });
 });

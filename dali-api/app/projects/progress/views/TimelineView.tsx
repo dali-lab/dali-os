@@ -5,7 +5,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useEpicManagement, useProgress } from "../context";
 import { useBoardFilters, useDisplayPrefs, useSidePanel } from "../hooks";
-import { applyPlanFilters } from "../state";
+import { applyPlanFilters, hasActiveFilters } from "../state";
 import { useDependencyIndex } from "../dependencies";
 import { useNewTask } from "../new-task";
 import { flattenSprints, sprintSpanLabel } from "../sprints";
@@ -17,6 +17,7 @@ import {
   createEpic,
   createStory,
   deleteItem,
+  draggedDates,
   moveStoryToEpic,
   renameItem,
   reorderEpics,
@@ -140,7 +141,7 @@ function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boo
 }
 
 function PlanTimelineView(_props: TimelineViewProps) {
-  const { timeline, data, tasks, canEdit } = useProgress();
+  const { timeline, data, tasks, options, canEdit } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
   const { zoom, termParam, write } = useTimelineParams();
   const { filters, clear: clearFilters } = useBoardFilters();
@@ -281,11 +282,11 @@ function PlanTimelineView(_props: TimelineViewProps) {
         if (c.week !== null && sprint) write((p) => applyWeekToBoardParams(p, sprint.startsOn, data.currentSprintStart));
       }}
       onToggleCheck={canEdit ? toggleCheck : undefined}
-      onReschedule={(id, span) => {
-        rescheduleEpic(id, span)
+      onReschedule={(id, span, edge) =>
+        rescheduleEpic(id, draggedDates(options.epics.find((e) => e.id === id) ?? {}, span, edge))
           .then(() => revalidator.revalidate())
-          .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "The epic could not be rescheduled."));
-      }}
+          .catch((e: unknown) => void toast.error(e instanceof Error ? e.message : "The epic could not be rescheduled."))
+      }
       onAddStory={async (epicId) => {
         const title = await dialog.prompt({ title: "Add story", label: "Story name" });
         if (!title?.trim()) return;
@@ -296,7 +297,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
           toast.error(e instanceof Error ? e.message : "The story could not be added.");
         }
       }}
-      onClearFilters={scoped.length > 0 ? clearFilters : undefined}
+      onClearFilters={scoped.length > 0 && hasActiveFilters(filters) ? clearFilters : undefined}
       emptyArt="timeline-bars"
       emptyText="Epics and their stories appear here once the team plans them."
       planning={planning.value}

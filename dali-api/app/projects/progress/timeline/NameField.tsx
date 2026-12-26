@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TextInput } from "~/components/ui/TextInput";
+import { isComposing } from "~/components/ui/composing";
 
 export function NameField({
   label,
@@ -39,6 +40,7 @@ export function NameField({
         if (!title.trim() && !busy) onClose();
       }}
       onKeyDown={(e) => {
+        if (isComposing(e)) return;
         if (e.key === "Enter") {
           e.preventDefault();
           void submit();

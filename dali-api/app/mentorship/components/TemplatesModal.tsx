@@ -264,6 +264,7 @@ function TemplateDetail({
   const [status, setStatus] = useState<SaveState>("idle");
   const timer = useRef<number | null>(null);
   const skipNextSave = useRef(true);
+  const unsavedName = useRef<string | null>(null);
 
   async function confirmDelete() {
     const ok = await dialog.confirm({
@@ -274,6 +275,8 @@ function TemplateDetail({
       tone: "destructive",
     });
     if (!ok) return;
+    if (timer.current) window.clearTimeout(timer.current);
+    unsavedName.current = null;
     onDelete();
   }
 
@@ -298,31 +301,39 @@ function TemplateDetail({
   // (persisted through Hocuspocus + synced back to contentJson), so only the
   // name is PATCHed here. The hydration render is skipped so opening a template
   // never writes it straight back.
+  const saveName = useCallback(async () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    const next = unsavedName.current?.trim();
+    unsavedName.current = null;
+    if (!next) return;
+    setStatus("saving");
+    try {
+      const res = await fetch(`/api/mentorship/templates/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: next }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      setStatus("saved");
+    } catch {
+      setStatus("error");
+    }
+  }, [id]);
+
+  useEffect(() => () => void saveName(), [saveName]);
+
   useEffect(() => {
     if (!loaded) return;
     if (skipNextSave.current) {
       skipNextSave.current = false;
       return;
     }
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(async () => {
-      setStatus("saving");
-      try {
-        const res = await fetch(`/api/mentorship/templates/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name }),
-        });
-        if (!res.ok) throw new Error("save failed");
-        setStatus("saved");
-      } catch {
-        setStatus("error");
-      }
-    }, 800);
+    unsavedName.current = name;
+    timer.current = window.setTimeout(() => void saveName(), 800);
     return () => {
       if (timer.current) window.clearTimeout(timer.current);
     };
-  }, [name, loaded, id]);
+  }, [name, loaded, saveName]);
 
   if (!loaded) {
     return (
@@ -341,6 +352,7 @@ function TemplateDetail({
             setName(e.target.value);
             onRename(e.target.value);
           }}
+          onBlur={() => void saveName()}
           aria-label="Template name"
           placeholder="Template name"
           className="min-w-0 flex-1 rounded-none border-b border-transparent text-base font-semibold text-foreground focus:border-os-accent-ink"

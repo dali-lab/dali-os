@@ -75,6 +75,8 @@ type Props = {
   /** Planning's tentative staffing per project id for the term. */
   plans?: Record<string, StaffingPlan>;
   members: MemberInput[];
+  /** On the board, but hidden by the domain filter. Add member still finds them. */
+  outsideDomain?: MemberInput[];
   initialAssignments: Assignment[];
   // Manual within-column card order rows from the server (userId, columnKey,
   // sortKey). buildBoard applies one only when columnKey matches the card's
@@ -98,6 +100,8 @@ function cardName(card: Pick<MemberCardModel, "firstName" | "lastName" | "email"
   return [card.firstName, card.lastName].join(" ").trim() || card.email || "this member";
 }
 
+const NOBODY: MemberInput[] = [];
+
 export function StaffingBoard({
   cycleId,
   termId,
@@ -107,6 +111,7 @@ export function StaffingBoard({
   projects,
   plans,
   members,
+  outsideDomain = NOBODY,
   initialAssignments,
   cardOrder,
   projectNames,
@@ -674,7 +679,7 @@ export function StaffingBoard({
   // Add a member to a project additively (per-column search). Domains are
   // resolved the same way a drag does; other projects are left intact.
   async function addMemberToProject(userId: string, projectId: string) {
-    const member = memberById.get(userId);
+    const member = memberById.get(userId) ?? outsideDomain.find((m) => m.userId === userId);
     if (!member) return;
     const domains = resolveAssignmentDomains(member, projectId);
     if (!domains) {
@@ -916,7 +921,7 @@ export function StaffingBoard({
               <AddMemberFlow
                 cycleId={cycleId}
                 projects={projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji }))}
-                members={membersForBoard}
+                members={[...membersForBoard, ...outsideDomain]}
                 assignments={assignments}
                 domains={domains}
                 onStaffToProject={(userId, projectId) => void addMemberToProject(userId, projectId)}

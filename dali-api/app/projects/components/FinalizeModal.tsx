@@ -123,7 +123,8 @@ export function FinalizeModal({
   const [githubSlug, setGithubSlug] = useState(initialGithub);
   const [savingFields, setSavingFields] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
-  const fieldsDirty = slackChannel !== initialSlack || githubSlug !== initialGithub;
+  const [saved, setSaved] = useState({ slack: initialSlack, github: initialGithub });
+  const fieldsDirty = slackChannel !== saved.slack || githubSlug !== saved.github;
 
   const [piUserId, setPiUserId] = useState<string | null>(pi?.userId ?? null);
   const [savingPi, setSavingPi] = useState(false);
@@ -160,6 +161,7 @@ export function FinalizeModal({
         setError(json.error ?? `Save failed: ${res.status}`);
         return;
       }
+      setSaved({ slack: slackChannel, github: githubSlug });
       setSavedNote("Saved.");
       // Reflect the new values on the project details page if it's open.
       revalidator.revalidate();
@@ -204,8 +206,8 @@ export function FinalizeModal({
   }
 
   function cancelFields() {
-    setSlackChannel(initialSlack);
-    setGithubSlug(initialGithub);
+    setSlackChannel(saved.slack);
+    setGithubSlug(saved.github);
     setSavedNote(null);
     setError(null);
   }
@@ -259,6 +261,10 @@ export function FinalizeModal({
         return;
       }
       setResults(json.results ?? {});
+      setSaved((was) => ({
+        slack: slackChannel.trim() && json.results?.slack?.status === "ok" ? slackChannel : was.slack,
+        github: githubSlug.trim() && json.results?.github?.status === "ok" ? githubSlug : was.github,
+      }));
       setRunCount((n) => n + 1);
       // Assignments may have changed the board's confirmed state.
       revalidator.revalidate();
@@ -276,6 +282,7 @@ export function FinalizeModal({
       labelledBy="finalize-modal-title"
       containerClassName={modalCardClass("medium")}
       disableEscape={running}
+      isDirty={fieldsDirty}
     >
       <ModalHeader
         titleId="finalize-modal-title"

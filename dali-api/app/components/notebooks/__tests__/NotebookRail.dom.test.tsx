@@ -184,6 +184,16 @@ describe("NotebookRail title", () => {
     expect(container.querySelector('button[title]')).toBeNull();
   });
 
+  it("doesn't rename on the Enter that accepts a composed word", async () => {
+    await rail();
+    await type(input(), "かん");
+    input().focus();
+    await act(async () => void input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true })));
+    await tick();
+    expect(document.activeElement).toBe(input());
+    expect(posts).toEqual([]);
+  });
+
   it("renames on Enter", async () => {
     await rail();
     await type(input(), "  Standup  ");

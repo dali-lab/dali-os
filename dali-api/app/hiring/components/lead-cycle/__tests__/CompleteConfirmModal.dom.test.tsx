@@ -41,8 +41,8 @@ describe("CompleteConfirmModal", () => {
     mount();
     await press("Complete cycle");
     expect(onCompleted).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("1interview not yet completed");
-    expect(document.body.textContent).toContain("2applicants without a released decision");
+    expect(document.body.textContent).toContain("1 interview not yet completed");
+    expect(document.body.textContent).toContain("2 applicants without a released decision");
     reply(200);
     await press("Complete anyway");
     expect(sent()[1]).toEqual({ newStatus: "Completed", force: true });

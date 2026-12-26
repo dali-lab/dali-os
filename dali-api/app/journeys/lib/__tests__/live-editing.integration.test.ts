@@ -11,10 +11,12 @@ import {
   loadLearnerJourney,
   publishJourney,
   saveDraft,
+  restoreRevision,
   startJourney,
+  unpublishJourney,
   type JourneyViewer,
 } from "../journeys.server";
-import { listReviewIds, listWaitingReviews, reviewSubmission, saveMyWork, submitMyWork } from "../studio.server";
+import { countReviews, countWaitingReviews, listReviewIds, listWaitingReviews, reviewSubmission, saveMyWork, submitMyWork } from "../studio.server";
 import { getJourneyActivity } from "~/education/lib/journey-link.server";
 import type { JourneyContent, JourneyModule } from "../types";
 import type { StudioLab } from "../studio-types";
@@ -188,5 +190,65 @@ describe("editing a live journey", () => {
     await j.publish(withoutB);
     expect(await links()).toEqual(["c"]);
     expect((await getJourneyActivity(offering.id))?.students[0]).toMatchObject({ done: 1, total: 3 });
+  });
+
+  it("shows someone who can't edit it the live title, not the draft's", async () => {
+    const j = await setup();
+    await j.save({ ...FIRST, title: "Secret draft name" });
+    expect(await loadEditorJourney(j.learner, j.domainId, j.id)).toMatchObject({ role: null, title: "Web foundations" });
+  });
+
+  it.each(["publish", "unpublish"])("leaves a student's last activity alone on %s", async (how) => {
+    const j = await setup();
+    const offering = await makeOffering(j.author.id);
+    await prisma.educationOffering.update({ where: { id: offering.id }, data: { journeyId: j.id } });
+    await prisma.educationApplication.create({
+      data: { offeringId: offering.id, applicantUserId: j.learner.id, status: "Approved" } as never,
+    });
+    await startJourney(j.learner, j.id);
+    await prisma.$executeRaw`UPDATE "OnboardingJourneyProgress" SET "updatedAt" = now() - interval '21 days' WHERE "journeyId" = ${j.id}`;
+    const before = (await getJourneyActivity(offering.id))?.students[0].lastActiveAt;
+    if (how === "publish") await j.publish(withoutB);
+    else await unpublishJourney(j.author, j.id);
+    const progress = await prisma.onboardingJourneyProgress.findFirstOrThrow({ where: { journeyId: j.id } });
+    expect(progress.versionId).not.toBeNull();
+    expect((await getJourneyActivity(offering.id))?.students[0].lastActiveAt).toEqual(before);
+  });
+
+  it("keeps discarded edits in the history, so they can be brought back", async () => {
+    const j = await setup();
+    const withX = { ...FIRST, modules: [...FIRST.modules, module_("x")] };
+    await j.save(withX);
+    await discardDraft(j.author, j.id);
+    await j.save({ ...FIRST, title: "Something else" });
+    const history = await listRevisions(j.author, j.id);
+    if (!history.ok) throw new Error(history.error);
+    expect(history.revisions.map((r) => r.kind)).toEqual(["edit", "restore", "edit", "publish"]);
+    expect(await restoreRevision(j.author, j.id, history.revisions[2].id)).toMatchObject({ ok: true });
+    const editor = await loadEditorJourney(j.author, j.domainId, j.id);
+    expect(editor?.role && editor.draft.modules.map((m) => m.id)).toEqual(["a", "b", "c", "x"]);
+  });
+
+  it("says a journey was published before once it's taken down, and discarding goes back to that version", async () => {
+    const j = await setup();
+    await unpublishJourney(j.author, j.id);
+    await j.save({ ...FIRST, title: "Rework" });
+    expect(await loadEditorJourney(j.author, j.domainId, j.id)).toMatchObject({ published: null, everPublished: true });
+    expect(await discardDraft(j.author, j.id)).toMatchObject({ ok: true, deleted: false });
+    expect(await loadEditorJourney(j.author, j.domainId, j.id)).toMatchObject({ draft: { title: "Web foundations" } });
+  });
+
+  it("stops counting a waiting review once the learner's version has no such lab", async () => {
+    const j = await setup();
+    await startJourney(j.learner, j.id);
+    await completeSteps(j.learner, j.id, ["a"]);
+    await saveMyWork(j.learner, j.id, "b", { work: { items: [] } });
+    await submitMyWork(j.learner, j.id, "b");
+    expect(await countWaitingReviews(j.author)).toBe(1);
+    await j.publish(withoutB);
+    await adoptLatestVersion(j.learner, j.id);
+    expect(await listWaitingReviews(j.author)).toEqual([]);
+    expect(await countWaitingReviews(j.author)).toBe(0);
+    expect(await countReviews(j.author)).toEqual({ waiting: 0, reviewed: 0 });
   });
 });

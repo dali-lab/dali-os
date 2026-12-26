@@ -6,6 +6,7 @@ import { Trash2, StickyNote } from "lucide-react";
 import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { useConfirmSubmit } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { formatUsd } from "~/lib/money";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
@@ -41,7 +42,7 @@ export function PayrollBudgetPanel({ term }: { term: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [term]);
 
-  if (!fetcher.data) {
+  if (!fetcher.data || (fetcher.data.ok && fetcher.data.termId !== term)) {
     return (
       <div className={`${panel} px-5`}>
         <SkeletonRows rows={5} label="Loading budget" />
@@ -55,7 +56,7 @@ export function PayrollBudgetPanel({ term }: { term: string }) {
   }
 
   const { budget, termId } = fetcher.data;
-  return <BudgetTable budget={budget} termId={termId} />;
+  return <BudgetTable key={termId} budget={budget} termId={termId} />;
 }
 
 function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string }) {
@@ -257,6 +258,18 @@ function BudgetRowView({
 
 // ─── inline editors ──────────────────────────────────────────────────────────
 
+type BudgetActionResult = { ok: true } | { ok: false; error: string };
+
+const refusal = (result: BudgetActionResult | undefined) => (result && !result.ok ? result.error : null);
+
+function useRefusalToast(fetcher: { state: string; data: BudgetActionResult | undefined }) {
+  const toast = useToast();
+  useEffect(() => {
+    const error = fetcher.state === "idle" ? refusal(fetcher.data) : null;
+    if (error) toast.error(error);
+  }, [fetcher.state, fetcher.data, toast]);
+}
+
 function RevenueEdit({
   row,
   termId: _termId,
@@ -266,22 +279,19 @@ function RevenueEdit({
   termId: string;
   keyInputs: React.ReactNode;
 }) {
-  const fetcher = useFetcher();
-  const [value, setValue] = useState(row.revenue.toFixed(2));
-  const submitting = fetcher.state !== "idle";
-  const wasSubmitting = useRef(false);
+  const fetcher = useFetcher<BudgetActionResult>();
+  const saved = row.revenue.toFixed(2);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+  const error = fetcher.state === "idle" && typed !== null && typed === sent ? refusal(fetcher.data) : null;
 
-  // Re-sync the input when the server value changes after a save.
   useEffect(() => {
-    if (submitting) wasSubmitting.current = true;
-    else if (wasSubmitting.current) {
-      wasSubmitting.current = false;
-      setValue(row.revenue.toFixed(2));
-    }
-  }, [submitting, row.revenue]);
+    if (fetcher.state === "idle" && fetcher.data?.ok) setTyped((t) => (t === sent ? null : t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher.state, fetcher.data]);
 
   return (
-    <fetcher.Form method="post" action={BUDGET_ROUTE} className="inline-flex">
+    <fetcher.Form method="post" action={BUDGET_ROUTE} className="inline-flex flex-col items-end gap-1" onSubmit={() => setSent(typed)}>
       <input type="hidden" name="intent" value="upsert-revenue" />
       {keyInputs}
       <TextInput
@@ -289,16 +299,22 @@ function RevenueEdit({
         align="right"
         inputMode="decimal"
         name="revenue"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
+        value={typed ?? saved}
+        onChange={(e) => setTyped(e.target.value)}
         onBlur={(e) => {
-          if (e.target.value !== row.revenue.toFixed(2)) {
-            fetcher.submit(e.target.form);
-          }
+          if (typed === null) return;
+          if (typed === saved) setTyped(null);
+          else e.target.form?.requestSubmit();
         }}
+        invalid={!!error}
         aria-label={`Revenue for ${row.chartString}`}
         className="w-28"
       />
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {error}
+        </span>
+      )}
     </fetcher.Form>
   );
 }
@@ -312,7 +328,8 @@ function ProjectTypeSelect({
   termId: string;
   keyInputs: React.ReactNode;
 }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<BudgetActionResult>();
+  useRefusalToast(fetcher);
   const formRef = useRef<HTMLFormElement>(null);
   return (
     <fetcher.Form method="post" action={BUDGET_ROUTE} ref={formRef}>
@@ -320,7 +337,7 @@ function ProjectTypeSelect({
       {keyInputs}
       <Select
         name="projectType"
-        defaultValue={row.projectType ?? ""}
+        value={String(fetcher.formData?.get("projectType") ?? row.projectType ?? "")}
         ariaLabel={`Project type for ${row.chartString}`}
         // Submit the picked value explicitly — override the (same-tick still
         // stale) projectType field rather than re-submitting the form's DOM.
@@ -351,17 +368,14 @@ function NoteEditor({
   keyInputs: React.ReactNode;
   onDone: () => void;
 }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<BudgetActionResult>();
   const submitting = fetcher.state !== "idle";
-  const wasSubmitting = useRef(false);
+  useRefusalToast(fetcher);
 
   useEffect(() => {
-    if (submitting) wasSubmitting.current = true;
-    else if (wasSubmitting.current) {
-      wasSubmitting.current = false;
-      onDone();
-    }
-  }, [submitting, onDone]);
+    if (fetcher.state === "idle" && fetcher.data?.ok) onDone();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher.state, fetcher.data]);
 
   return (
     <fetcher.Form
@@ -388,7 +402,8 @@ function NoteEditor({
 }
 
 function DeleteButton({ entryId }: { entryId: string }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<BudgetActionResult>();
+  useRefusalToast(fetcher);
   const confirmSubmit = useConfirmSubmit();
   return (
     <fetcher.Form

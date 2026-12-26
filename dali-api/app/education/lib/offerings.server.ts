@@ -2,6 +2,7 @@ import { isUploadedCover } from "~/education/lib/offering-cover.server";
 import { prisma } from "~/lib/db.server";
 import { termCodeOnOrAfter, termWindows, type TermWindow } from "~/lib/terms";
 import { currentTerm, isCore } from "~/lib/roles";
+import { isForeignKeyViolation } from "~/lib/prisma-errors";
 import { afterCommit, emit, emitMany, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { emitOfferingUpdated, emitSessionUpdated } from "~/lib/offering-events.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
@@ -446,8 +447,11 @@ const bad = (error: string, status = 400): ActionResult => ({ error, status });
 // is a lab-local wall time, so anchor it to APPLICATION_TZ (ET) rather than the
 // host zone (UTC on Fly). Displays already render in the viewer's zone, so this
 // makes the round trip match what the instructor typed.
+const DATE_TEXT = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2})?)?$/i;
+
 function parseDate(value: FormDataEntryValue | null): Date | null {
-  return zonedDateTimeLocalToUtc(typeof value === "string" ? value : null, APPLICATION_TZ);
+  if (typeof value !== "string" || !DATE_TEXT.test(value.trim())) return null;
+  return zonedDateTimeLocalToUtc(value, APPLICATION_TZ);
 }
 
 function validateRegistrationWindow(o: {
@@ -784,7 +788,14 @@ export async function runOfferingAction(
       if (!(await isCore(actorId))) return bad("Core only", 403);
       if (offering.status !== "Draft")
         return bad("Only a draft can be deleted");
-      await withEvents(async (db) => {
+      const inUse = bad("This course has sign-ups, announcements or attendance, so it can't be deleted.");
+      const [applied, announced, attended] = await Promise.all([
+        prisma.educationApplication.count({ where: { offeringId } }),
+        prisma.educationAnnouncement.count({ where: { offeringId } }),
+        prisma.educationAttendance.count({ where: { session: { offeringId } } }),
+      ]);
+      if (applied + announced + attended > 0) return inUse;
+      const deleted = await withEvents(async (db) => {
         await db.instructorAssignment.deleteMany({ where: { offeringId } });
         const invited = await db.educationSession.findMany({
           where: { offeringId, inviteEventId: { not: null } },
@@ -801,8 +812,12 @@ export async function runOfferingAction(
           request,
           auditMetadata: { title: offering.title },
         });
+        return true;
+      }).catch((err) => {
+        if (isForeignKeyViolation(err)) return false;
+        throw err;
       });
-      return { ok: true };
+      return deleted ? { ok: true } : inUse;
     }
 
     case "add-session": {
@@ -1121,7 +1136,7 @@ export async function runOfferingAction(
       // peopleByNetId returns null on 404 and throws on transport errors.
       const person = await peopleByNetId(netId).catch(() => undefined);
       if (person === undefined)
-        return bad("Couldn't reach the Dartmouth directory — try again", 502);
+        return bad("Couldn't reach the Dartmouth directory. Try again.", 502);
       if (person === null)
         return bad(`No Dartmouth account found for NetID "${netId}"`, 404);
 

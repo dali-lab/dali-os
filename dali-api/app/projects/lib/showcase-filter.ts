@@ -17,6 +17,9 @@ export type ShowcaseStatusValue =
 export const SHOWCASE_FILTER_ALL = "all";
 export const SHOWCASE_FILTER_NONE = "none";
 
+/** The words older links to the hub used for a public status, and what they are called now. */
+export const RENAMED_SHOWCASE_LABELS = { Published: "Live", "Needs review": "In review" };
+
 export function matchesShowcaseFilter(
   showcaseStatus: ShowcaseStatusValue | null,
   filter: string,

@@ -10,7 +10,7 @@ Journeys are self-paced onboarding courses, grouped by domain. Each journey is a
 
 ## Find journeys
 
-Open [Journeys](/journeys). If you are in your first term, it is pinned in the sidebar under Drive. Everyone else finds it in the Lab area. You land on your own domain, and the domain menu at the top switches to another. If nothing has been published yet, the page says so.
+Open [Journeys](/journeys). If you are in your first term, it is pinned in the sidebar under Drive. Everyone else finds it in the **Education** section. You land on your own domain, and the domain menu at the top switches to another. If nothing has been published yet, the page says so.
 
 On a domain page, journeys are grouped as **Continue where you left off**, a recommended one at the top, **Not started yet**, and **Completed**.
 
@@ -56,7 +56,7 @@ You can edit a journey while it is live. The top bar says **Changes not publishe
 
 Publishing changes never touches work in progress. Everyone who already started keeps the version they're on, with their progress and anything they submitted. When they open the journey they see that it was updated, and can choose **Switch to the newest version**. Switching keeps progress on the parts that are still there. New learners get the new version.
 
-**Discard changes** puts the draft back to what is live. **Unpublish** hides the journey from new learners until you publish again.
+**Discard changes** puts the draft back to what is live, or to the last published version if the journey is unpublished. What you discard stays in **Version history**, so you can bring it back. **Unpublish** hides the journey from new learners until you publish again.
 
 ## Duplicate a journey
 
@@ -68,4 +68,4 @@ Open a journey's ⋯ menu and choose **Access** to add people. An **Owner** can 
 
 ## Reviews
 
-Core, and anyone who owns or can edit at least one journey, sees a **Reviews** button on the domain page, with a count of work waiting. [Reviews](/journeys/reviews) lists submitted design lab work, with **Waiting** and **Reviewed** filters. Open one to read it, then click **Approve** or **Request changes**. Core sees reviews for all journeys, and everyone else sees reviews for the journeys they own or can edit. Your own submissions never appear in your queue.
+Core, and anyone who owns or can edit at least one journey, sees a **Reviews** button on the domain page, with a count of work waiting. [Reviews](/journeys/reviews) lists submitted design lab work, with **Waiting** and **Reviewed** filters. Open one to see the learner's board or document and their checklist, write your feedback, then click **Approve** or **Request changes**. **Try it yourself** opens your own copy of the lab, not theirs. Core sees reviews for all journeys, and everyone else sees reviews for the journeys they own or can edit. Your own submissions never appear in your queue.

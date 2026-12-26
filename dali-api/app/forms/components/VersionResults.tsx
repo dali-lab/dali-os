@@ -1,6 +1,6 @@
 import { formatDateShort, formatDateTime } from "~/lib/display";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
+import { Link, useFetcher, useRevalidator } from "react-router";
 import { PagerLinks } from "~/components/ui/Pager";
 import type {
   ResponseRow,
@@ -17,13 +17,16 @@ import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
 import { ResponsePanel, type PanelResponse } from "~/forms/components/ResponsePanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { RESPONSES_PAGE_SIZE } from "~/forms/lib/page-size";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
 import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
-function responseSubtitle(response: ResponseRow, versionNumber: number): string {
+function responseSubtitle(response: ResponseRow, versionNumber: number, tz: string): string {
   return [
     response.email,
-    `Submitted ${formatDateTime(response.createdAt)}`,
+    `Submitted ${formatDateTime(response.createdAt, tz)}`,
     `Version ${versionNumber}`,
     response.edited && "Edited",
     response.slot,
@@ -48,7 +51,7 @@ function PartnerApplicationLink({ response }: { response: ResponseRow }) {
 function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDeleted: () => void }) {
   const fetcher = useFetcher<{ ok?: true; error?: string }>();
   const confirmSubmit = useConfirmSubmit();
-  const done = fetcher.data?.ok === true;
+  const done = fetcher.state === "idle" && fetcher.data?.ok === true;
   useEffect(() => {
     if (done) onDeleted();
   }, [done, onDeleted]);
@@ -119,11 +122,12 @@ export function VersionResults({
     filterQuestions,
     responses,
   } = results;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const tz = useUserTimeZone();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const columnControls = useResultColumns(results.hiddenColumns);
-  const urlQuery = searchParams.get("q") ?? "";
+  const urlQuery = (searchParams.get("q") ?? "").trim();
   const slot = searchParams.get("slot") ?? "";
-  const [query, setQuery] = useState(urlQuery);
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
   const { id: openId, open: openResponse, close: closeResponse } = useRecordPanel("response");
   const [stepTo, setStepTo] = useState<{ page: number; end: "first" | "last" } | null>(null);
   const revalidator = useRevalidator();
@@ -132,28 +136,15 @@ export function VersionResults({
 
   function clearFilters() {
     setQuery("");
-    const next = new URLSearchParams(searchParams);
-    for (const key of ["q", "slot", "a", "page"]) next.delete(key);
-    setSearchParams(next, { replace: true, preventScrollReset: true });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const key of ["q", "slot", "a", "page"]) next.delete(key);
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   }
-
-  // Filters start over at the first page; every other param (view, version) stays.
-  function updateParams(changes: Record<string, string>) {
-    const next = new URLSearchParams(searchParams);
-    next.delete("page");
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
-    setSearchParams(next, { replace: true, preventScrollReset: true });
-  }
-
-  useEffect(() => {
-    if (query.trim() === urlQuery) return;
-    const timer = setTimeout(() => updateParams({ q: query.trim() }), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
 
   const rows = useMemo(
     () =>
@@ -173,10 +164,15 @@ export function VersionResults({
 
   function stepPage(target: number, end: "first" | "last") {
     setStepTo({ page: target, end });
-    const next = new URLSearchParams(searchParams);
-    if (target > 1) next.set("page", String(target));
-    else next.delete("page");
-    setSearchParams(next, { replace: true, preventScrollReset: true });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (target > 1) next.set("page", String(target));
+        else next.delete("page");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   }
 
   useEffect(() => {
@@ -190,7 +186,7 @@ export function VersionResults({
     id: r.id,
     submissionId: r.id,
     name: r.name,
-    subtitle: responseSubtitle(r, versionNumber),
+    subtitle: responseSubtitle(r, versionNumber, tz),
     fields: r.rows,
     lead: <PartnerApplicationLink response={r} />,
     canEdit: !r.editBlocked,
@@ -270,7 +266,7 @@ export function VersionResults({
                     className: "px-4 py-2.5 text-muted-foreground whitespace-nowrap",
                     cell: (r) => (
                       <>
-                        {formatDateShort(r.createdAt)}
+                        {formatDateShort(r.createdAt, tz)}
                         {r.edited && <span className="ml-1.5 text-xs text-muted-foreground">Edited</span>}
                       </>
                     ),

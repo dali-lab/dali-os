@@ -59,4 +59,4 @@ In-person interviews happen in rooms. A cycle can hold its interview rooms so no
 
 ## Deliberations
 
-After review, domain leads run deliberations: boards where applications are dragged into columns such as No Decision, Interview, Advance, Accept, Waitlist or Reject. You can't move cards, but the **Delibs** view on **My work** mirrors the board live. Click a card to open the applicant's context, including all reviews on that application. Decisions are drafts until a domain lead finalizes them and the hiring lead releases them. A domain lead runs deliberations and finalizes decisions for their own domain only.
+After review, domain leads run deliberations: boards where applications are dragged into columns such as No decision, Interview, Advance, Accept, Waitlist or Reject. You can't move cards, but the **Delibs** view on **My work** mirrors the board live. Click a card to open the applicant's context, including all reviews on that application. Decisions are drafts until a domain lead finalizes them and the hiring lead releases them. A domain lead runs deliberations and finalizes decisions for their own domain only.

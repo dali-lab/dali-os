@@ -61,7 +61,7 @@ function useColumnEdits() {
 function DeleteResponse({ row, onDeleted }: { row: BoardRow; onDeleted: () => void }) {
   const fetcher = useFetcher<{ ok?: true; error?: string }>();
   const confirmSubmit = useConfirmSubmit();
-  const done = fetcher.data?.ok === true;
+  const done = fetcher.state === "idle" && fetcher.data?.ok === true;
   useEffect(() => {
     if (done) onDeleted();
   }, [done, onDeleted]);

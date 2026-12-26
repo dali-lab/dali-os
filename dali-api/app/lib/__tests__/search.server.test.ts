@@ -6,7 +6,10 @@ vi.mock("~/lib/db.server");
 // the real hiring stack.
 vi.mock("~/hiring/lib/confidentiality", () => ({
   getCycleConfidentialityState: vi.fn().mockResolvedValue({ status: "none" }),
+  confidentialityCleared: (state: { status: string }) => state.status === "signed",
 }));
+vi.mock("~/hiring/lib/cycle-access.server", () => ({ seesAllCycleDomains: vi.fn() }));
+vi.mock("~/hiring/lib/anonymization.server", () => ({ domainApplicationBlindLabels: vi.fn() }));
 // Page-body search is raw SQL against tsvector/pg_trgm, which the Prisma mock
 // can't stand in for — its own behavior is covered in doc-search.test.ts.
 vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
@@ -19,6 +22,10 @@ vi.mock("~/lib/pageAccess.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
+import { domainApplicationBlindLabels } from "~/hiring/lib/anonymization.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { searchPageContent } from "~/lib/doc-search.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
@@ -151,12 +158,58 @@ describe("application search", () => {
   const adaApplication = {
     id: "da1",
     domain: { displayName: "Data Dev" },
-    application: { user: { firstName: "Ada", lastName: "Lovelace" } },
+    application: { applicationCycleId: "c1", user: { firstName: "Ada", lastName: "Lovelace" } },
   };
 
   beforeEach(() => {
     mockPrisma.applicationCycle.findMany.mockResolvedValue([{ id: "c1" }]);
     mockPrisma.domainApplication.findMany.mockResolvedValue([adaApplication]);
+    vi.mocked(seesAllCycleDomains).mockResolvedValue(true);
+    vi.mocked(domainApplicationBlindLabels).mockResolvedValue(new Map());
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "signed" } as never);
+  });
+
+  const find = (roles: UserRoles) =>
+    runCategorySearch({ userId: "u1", roles, q: "ada", category: "application", skip: 0, limit: 5 });
+  const cycleWhere = () => mockPrisma.applicationCycle.findMany.mock.calls[0][0].where;
+  const reach = () => mockPrisma.domainApplication.findMany.mock.calls[0][0].where.OR;
+
+  it("leaves Lab members cycles out for Core, except the domains they review there", async () => {
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([
+      { applicationCycleId: "c1", domainId: "design" },
+      { applicationCycleId: "lab", domainId: "design" },
+    ]);
+    await find(CORE);
+    expect(cycleWhere()).toEqual({ applicants: { not: "LabMembers" } });
+    expect(reach()).toEqual([
+      { application: { applicationCycleId: { in: ["c1"] } } },
+      { application: { applicationCycleId: "lab" }, domainId: "design" },
+    ]);
+  });
+
+  it("searches every cycle for an Admin", async () => {
+    expect((await find({ ...CORE, isAdmin: true })).map((r) => r.title)).toEqual(["Ada Lovelace"]);
+    expect(cycleWhere()).toEqual({});
+    expect(reach()).toEqual([{ application: { applicationCycleId: { in: ["c1"] } } }]);
+  });
+
+  it("does not name a blinded applicant to a Core member who reviews them", async () => {
+    vi.mocked(seesAllCycleDomains).mockResolvedValue(false);
+    vi.mocked(domainApplicationBlindLabels).mockResolvedValue(new Map([["da1", "Applicant 1"]]));
+    expect(await find(CORE)).toEqual([]);
+  });
+
+  it("finds a reviewer's applicants only in cycles whose agreement they signed", async () => {
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ applicationCycleId: "c1", domainId: "design" }]);
+    expect((await find(MEMBER)).map((r) => r.title)).toEqual(["Ada Lovelace"]);
+    expect(reach()).toEqual([{ application: { applicationCycleId: "c1" }, domainId: "design" }]);
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "unsigned" } as never);
+    expect(await find(MEMBER)).toEqual([]);
+  });
+
+  it("finds no applicants for an API key", async () => {
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ applicationCycleId: "c1", domainId: "design" }]);
+    expect(await runWithoutElevatedRoles(() => find(MEMBER))).toEqual([]);
   });
 
   const nameWhere = () =>

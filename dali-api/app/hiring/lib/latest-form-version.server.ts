@@ -29,6 +29,8 @@ export async function syncApplicationToLatestForms(args: {
           id: true,
           domainId: true,
           selected: true,
+          submittedAt: true,
+          closureReason: true,
           continuedFromId: true,
           answers: true,
           challengeFormVersionId: true,
@@ -41,7 +43,7 @@ export async function syncApplicationToLatestForms(args: {
   const { frozenDaIds, generalFrozen } = await applicationLock(
     cycle.id,
     cycle,
-    app.domainApplications.filter((da) => da.selected).map((da) => ({ id: da.id, domainId: da.domainId })),
+    app.domainApplications.filter((da) => da.selected),
   );
 
   if (cycle.applicationFormId && !generalFrozen) {

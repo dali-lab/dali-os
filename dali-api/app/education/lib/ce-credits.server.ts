@@ -13,6 +13,7 @@ import {
   ceState,
   isCeComplete,
   isCeExempt,
+  termClosesAt,
   type CeState,
 } from "~/education/lib/ce-status";
 import { currentTerm, currentTermMemberWhere } from "~/lib/roles";
@@ -440,7 +441,7 @@ export async function ceOfferingsForTerm(termId: string) {
   if (!term) return [];
   const sessions = await prisma.educationSession.findMany({
     where: {
-      datetime: { gte: term.startDate, lte: term.endDate },
+      datetime: { gte: term.startDate, lt: termClosesAt(term.endDate) },
       offering: { type: { in: CE_OFFERING_TYPES } },
     },
     orderBy: { datetime: "asc" },
@@ -485,7 +486,7 @@ export async function submitReflection(args: {
     select: { id: true, endDate: true },
   });
   if (!term) return { error: "Term not found", status: 404 };
-  if (term.endDate < (args.now ?? new Date()))
+  if (termClosesAt(term.endDate) <= (args.now ?? new Date()))
     return { error: "This term has ended, so its reflection can't change.", status: 400 };
   const offeringId = args.offeringId || null;
   const credit = await prisma.cECredit.findFirst({

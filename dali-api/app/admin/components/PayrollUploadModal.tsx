@@ -1,6 +1,6 @@
 import { Notice } from "~/components/ui/Notice";
 import { useEffect, useRef, useState } from "react";
-import { useFetcher, useRevalidator } from "react-router";
+import { useFetcher } from "react-router";
 import { FileSpreadsheet, FileText, CheckCircle2 } from "lucide-react";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { cn } from "~/lib/cn";
@@ -23,18 +23,10 @@ export function PayrollUploadModal({
   onClose: () => void;
 }) {
   const fetcher = useFetcher<Action>();
-  const revalidator = useRevalidator();
   const formRef = useRef<HTMLFormElement>(null);
   const [clientError, setClientError] = useState<string | null>(null);
   const submitting = fetcher.state !== "idle";
   const result = fetcher.data;
-
-  // On a successful import, refresh the page loader so the tabs populate.
-  useEffect(() => {
-    if (fetcher.state === "idle" && result && result.ok) {
-      revalidator.revalidate();
-    }
-  }, [fetcher.state, result, revalidator]);
 
   // Reset transient state each time the modal reopens.
   useEffect(() => {

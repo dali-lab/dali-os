@@ -2,6 +2,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { lockPageScroll } from "~/lib/page-scroll-lock";
 import { GallerySlideshow, type SlideshowPhoto } from "../GallerySlideshow";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -147,5 +148,14 @@ describe("GallerySlideshow", () => {
     expect(top().className).toContain("opacity-0");
     act(() => void document.querySelector("[role=dialog]")!.dispatchEvent(new MouseEvent("mousemove", { bubbles: true })));
     expect(top().className).toContain("opacity-100");
+  });
+
+  it("gives the page its scroll back when a dialog opened under it closes first", () => {
+    const unlockDialog = lockPageScroll();
+    show();
+    unlockDialog();
+    expect(document.body.style.overflow).toBe("hidden");
+    act(() => root.render(null));
+    expect(document.body.style.overflow).toBe("");
   });
 });

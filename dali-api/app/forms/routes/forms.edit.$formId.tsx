@@ -111,7 +111,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (currentTab) return redirect(`${url.pathname.replace(/\.data$/, "")}${currentTab}`);
 
   const form = await loadFormForEdit(params.formId);
-  if (!form) return redirect("/drive?type=form");
+  if (!form) return redirect("/drive?notice=form-gone");
   // Terms for term-scoped reference questions (e.g. projects active in a
   // chosen term). Newest first so the most likely choices are at the top.
   const [terms, projects, usages, hiringLinks, driveCrumbs] =
@@ -183,6 +183,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // its Hocuspocus connection for the form's structured collab room.
     collabToken: await getCollabToken(request),
   };
+}
+
+function isEmptyQuestionList(raw: FormDataEntryValue | null): boolean {
+  const parsed = parseFormDataJson(raw);
+  return Array.isArray(parsed) && parsed.length === 0;
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -280,6 +285,15 @@ export async function action({ request, params }: Route.ActionArgs) {
     });
     if ("error" in sent) return Response.json({ error: sent.error }, { status: sent.status });
     return sent;
+  }
+
+  if (intent === "save-draft" && isEmptyQuestionList(formData.get("questions"))) {
+    const form = await prisma.form.findUnique({
+      where: { id: params.formId },
+      select: { draftQuestions: true, _count: { select: { versions: true } } },
+    });
+    // An open builder reports no questions when someone else discards the draft.
+    if (form && form.draftQuestions === null && form._count.versions > 0) return { ok: true };
   }
 
   const result = await runFormsAction(formData, auth.user.sub, request);

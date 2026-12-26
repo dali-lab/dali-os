@@ -98,19 +98,21 @@ export function currentDecisionId(decisions: DecisionRow[]): string | null {
 // One definition, shared by every surface that offers the action: the domain
 // lead dashboard's Interviews and Reviews tables, and the Decisions card on an
 // application's own page.
-export function findFinalizableDraft<T extends DecisionRow>(
+export function findFinalizableDraft<T extends DecisionRow & { interviewRoundId: string | null }>(
   decisions: T[],
 ): T | null {
-  return (
-    decisions.find(
-      (d) =>
-        d.stage === "Draft" &&
-        !decisions.some(
-          (other) =>
-            decisionKey(other) === decisionKey(d) &&
-            (other.stage === "Final" || other.stage === "Released"),
-        ),
-    ) ?? null
+  const open = decisions.filter(
+    (d) =>
+      d.stage === "Draft" &&
+      !decisions.some(
+        (other) =>
+          decisionKey(other) === decisionKey(d) &&
+          (other.stage === "Final" || other.stage === "Released"),
+      ),
+  );
+  return open.reduce<T | null>(
+    (newest, d) => (!newest || toDate(d.createdAt) > toDate(newest.createdAt) ? d : newest),
+    null,
   );
 }
 

@@ -37,6 +37,7 @@ import { GalleryPostMenu } from "~/community/components/GalleryPostMenu";
 import { GalleryImageMenu } from "~/community/components/GalleryImageMenu";
 import { NewGalleryPostsDialog } from "~/community/components/NewGalleryPostsDialog";
 import { useOsChrome } from "~/components/os-chrome";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.post.caption ?? "Photo"} · Gallery · DALI OS` },
@@ -109,6 +110,7 @@ export default function GalleryPostPage() {
 function PostCloseup({ post }: { post: GalleryPostDetail }) {
   const { reactions, react } = useReactionToggle(post.id, post.reactions);
   const restore = useFetcher();
+  const timeZone = useUserTimeZone();
   const portrait = post.height > post.width;
 
   return (
@@ -144,7 +146,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
             </Link>
             <p className="text-xs text-muted-foreground" suppressHydrationWarning>
               {post.takenAt
-                ? `Taken ${formatDateShort(post.takenAt)} · Posted ${relativeTime(post.createdAt)}`
+                ? `Taken ${formatDateShort(post.takenAt, timeZone)} · Posted ${relativeTime(post.createdAt)}`
                 : relativeTime(post.createdAt)}
             </p>
           </div>

@@ -10,6 +10,7 @@ import type { OutreachBoardExtras } from "~/alumni/lib/outreach-model";
 import { AddAlumDialog } from "../AddAlumDialog";
 import { ComposeDialog } from "../ComposeDialog";
 import { OpenRoleCard } from "../OpenRoleCard";
+import { InitiativeDialog } from "../InitiativeDialog";
 import { OutreachProvider } from "../outreach-context";
 import { OutreachCard, OutreachStatusChip } from "../OutreachCard";
 import { AlumPanel } from "../AlumPanel";
@@ -66,13 +67,16 @@ const OTHERS = [
 
 let container: HTMLDivElement;
 let root: Root;
+let statusChanges: { from: string; to: string; at: string }[] = [];
 let calls: { url: string; body: Record<string, unknown> }[];
 
-async function mount(node: ReactNode, extras: OutreachBoardExtras = EXTRAS) {
+async function mount(node: ReactNode, extras: OutreachBoardExtras = EXTRAS, loader?: () => unknown, userTimeZone?: string) {
   const router = createMemoryRouter(
     [
       {
+        id: "routes/layout",
         path: "/",
+        loader,
         element: (
           <ToastProvider>
             <DialogProvider>
@@ -84,7 +88,7 @@ async function mount(node: ReactNode, extras: OutreachBoardExtras = EXTRAS) {
         ),
       },
     ],
-    { initialEntries: ["/"] },
+    { initialEntries: ["/"], hydrationData: { loaderData: { "routes/layout": { userTimeZone } } } },
   );
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -110,7 +114,7 @@ beforeEach(() => {
           : body.intent === "emailSend"
             ? { results: [{ taskId: "t1", ok: true }], sent: 1, failed: 0 }
             : body.intent === "history"
-            ? { statusChanges: [], others: OTHERS }
+            ? { statusChanges, others: OTHERS }
             : { created: 1, skipped: 0, failed: 0, taskIds: ["t1"] };
       return { ok: true, status: 200, json: async () => json } as Response;
     }),
@@ -290,6 +294,34 @@ describe("status menus", () => {
     expect(rows[1]!.textContent).toContain("· archived");
   });
 
+  it.each([
+    ["Status", "Asked"],
+    ["Owner", "Grace Hopper"],
+  ])("puts the old %s back when the save is refused", async (name, pick) => {
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      const history = init?.body && JSON.parse(String(init.body)).intent === "history";
+      return { ok: Boolean(history), status: history ? 200 : 400, json: async () => (history ? { statusChanges: [], others: [] } : { error: "This card is archived." }) } as Response;
+    }));
+    const withOwner = { ...shell, data: { ...shell.data, members: [{ id: "u1", name: "Grace Hopper" }] } } as unknown as ProgressShellProps;
+    await mount(<ProgressProvider value={withOwner}><AlumPanel id="t1" onClose={() => undefined} /></ProgressProvider>);
+    await flush();
+    const trigger = () => document.querySelector(`button[aria-label="${name}"]`)!;
+    const before = trigger().textContent;
+    await open(trigger());
+    await open([...document.querySelectorAll("[role=option]")].find((o) => o.textContent?.includes(pick)));
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    expect(document.querySelector("[data-toasts]")!.textContent).toContain("This card is archived.");
+    expect(trigger().textContent).toBe(before);
+  });
+
+  it("dates a status change by the reader's own day", async () => {
+    statusChanges = [{ from: "Todo", to: "Done", at: "2026-10-12T03:00:00.000Z" }];
+    await mount(<ProgressProvider value={shell}><AlumPanel id="t1" onClose={() => undefined} /></ProgressProvider>, EXTRAS, undefined, "Asia/Seoul");
+    await flush();
+    statusChanges = [];
+    expect(container.textContent).toMatch(/ on Oct 12/);
+  });
+
   it("shows status colors in the bulk bar's status menu", async () => {
     await mount(
       <ProgressProvider value={shell}>
@@ -299,4 +331,22 @@ describe("status menus", () => {
     await open(byText("button", "Status"));
     expect(menuDots()).toEqual(expected);
   });
+});
+
+it("closes the initiative dialog only once the board has the saved initiative", async () => {
+  let arrive = () => {};
+  const onClose = vi.fn();
+  const onSaved = vi.fn();
+  await mount(<InitiativeDialog initiative={EXTRAS.initiatives[0]!} owners={[]} onClose={onClose} onSaved={onSaved} />, EXTRAS, () => new Promise<null>((r) => (arrive = () => r(null))));
+  await act(async () => byText("button", "Save initiative")!.click());
+  await flush();
+  expect(calls.map((c) => c.body.intent)).toEqual(["saveInitiative"]);
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => {
+    arrive();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  expect(onSaved).toHaveBeenCalledOnce();
+  expect(onClose).toHaveBeenCalledOnce();
 });

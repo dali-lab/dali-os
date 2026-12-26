@@ -28,7 +28,7 @@ import { getUserRoles } from "~/lib/roles";
 import { runSearch } from "~/lib/search.server";
 import { findRegistryTool } from "~/mcp/registry";
 import { getMyWorkData } from "~/hiring/lib/my-work.server";
-import { loader as reviewPage, meta as reviewMeta } from "~/hiring/routes/reviewer.application.$id";
+import { action as saveReview, loader as reviewPage, meta as reviewMeta } from "~/hiring/routes/reviewer.application.$id";
 import { loader as priorPage } from "~/hiring/routes/reviewer.application.$id.prior.$priorId";
 import { loader as detailPage } from "~/hiring/routes/applications.$domainApplicationId";
 import { loader as fullContext } from "~/hiring/routes/api.domain-applications.$id.full-context";
@@ -385,7 +385,154 @@ describe("opening a file or link from blind review", () => {
   it("refuses an answer that isn't a file or link, a domain the reviewer doesn't cover, and people outside the cycle", async () => {
     expect((await open({ questionKey: "name" })).status).toBe(404);
     expect((await open({ source: `domain~${ids.otherDaId}`, questionKey: "repo" })).status).toBe(404);
+    expect((await open({ source: `domain~${ids.otherDaId}`, questionKey: "repo" }, `?prior=${ids.applicationId}`)).status).toBe(404);
     session.userId = ids.outsiderId;
     expect((await open()).status).toBe(404);
+  });
+});
+
+describe("what a reviewer of one domain is not sent", () => {
+  const PREP = "Ask Quillon about the gap year";
+
+  beforeEach(async () => {
+    await prisma.applicationCycle.update({ where: { id: ids.cycleId }, data: { anonymizeReview: false } });
+    await prisma.domainApplication.updateMany({ data: { interviewPrepNote: PREP } });
+  });
+
+  it("leaves another domain's interviews out, and answers and notes off their own", async () => {
+    await prisma.interview.updateMany({ data: { recommendation: "Hire", recommendationNotes: "Strong on systems" } });
+    await prisma.interview.create({
+      data: {
+        domainApplicationId: ids.otherDaId,
+        applicationCycleId: ids.cycleId,
+        startTime: new Date("2026-11-02T14:00:00Z"),
+        endTime: new Date("2026-11-02T14:30:00Z"),
+      },
+    });
+    const mine = await load(interviewsApi, { cycleId: ids.cycleId });
+    expect(mine.interviews.map((i: any) => i.domainApplication.id)).toEqual([ids.daId]);
+    expect(JSON.stringify(mine)).not.toMatch(/data model|gap year|late start|Strong on systems|"answers"/);
+
+    session.userId = ids.adminId;
+    expect((await load(interviewsApi, { cycleId: ids.cycleId })).interviews).toHaveLength(2);
+  });
+
+  it("lists an interview they are assigned to in a domain they don't review", async () => {
+    const seat = await prisma.cycleInterviewer.create({
+      data: { userId: ids.reviewerId, applicationCycleId: ids.cycleId, domainId: ids.engId },
+    });
+    const other = await prisma.interview.create({
+      data: {
+        domainApplicationId: ids.otherDaId,
+        applicationCycleId: ids.cycleId,
+        startTime: new Date("2026-11-02T14:00:00Z"),
+        endTime: new Date("2026-11-02T14:30:00Z"),
+        assignments: { create: { cycleInterviewerId: seat.id, role: "CrossDomain" } },
+      },
+    });
+    const mine = await load(interviewsApi, { cycleId: ids.cycleId });
+    expect(mine.interviews.map((i: any) => i.id)).toContain(other.id);
+  });
+
+  it("lists invites still to be booked only for their domain", async () => {
+    await prisma.interview.deleteMany();
+    await prisma.decision.deleteMany();
+    for (const id of [ids.daId, ids.otherDaId]) {
+      await prisma.decision.create({
+        data: { domainApplicationId: id, type: "InvitedToInterview", stage: "Released", interviewRoundId: "interviews", madeById: ids.adminId },
+      });
+    }
+    expect((await load(interviewsApi, { cycleId: ids.cycleId })).pending.map((p: any) => p.id)).toEqual([ids.daId]);
+    session.userId = ids.adminId;
+    expect((await load(interviewsApi, { cycleId: ids.cycleId })).pending).toHaveLength(2);
+  });
+
+  it("keeps the leads-only prep note off the review page, the prior application and My work", async () => {
+    const sent = [
+      await load(reviewPage, { id: ids.applicationId }),
+      await load(priorPage, { id: ids.applicationId, priorId: ids.priorId }),
+      await getMyWorkData(ids.reviewerId, new Request("http://localhost/hiring")),
+    ];
+    expect(JSON.stringify(sent)).toContain("Quillon");
+    expect(JSON.stringify(sent)).not.toContain("gap year");
+  });
+
+  it("refuses another domain's reviews and decisions, and keeps drafts on their own from them", async () => {
+    await prisma.decision.create({
+      data: { domainApplicationId: ids.daId, type: "Rejected", stage: "Draft", madeById: ids.adminId, notes: "Draft no" },
+    });
+    await prisma.applicationReview.updateMany({ data: { submittedAt: null } });
+    expect((await load(reviewsApi, { id: ids.otherDaId })).error).toBe("Forbidden");
+    expect((await load(decisionsApi, { id: ids.otherDaId })).error).toBeTruthy();
+    const reviews = await load(reviewsApi, { id: ids.daId });
+    expect(reviews.map((r: any) => r.cycleReviewer.userId)).toEqual([ids.reviewerId]);
+    const decisions = await load(decisionsApi, { id: ids.daId });
+    expect(decisions.map((d: any) => d.stage)).toEqual(["Released"]);
+
+    session.userId = ids.adminId;
+    expect(await load(reviewsApi, { id: ids.daId })).toHaveLength(2);
+    expect(await load(decisionsApi, { id: ids.daId })).toHaveLength(2);
+  });
+
+  it("hides a prior application's domain that was never sent", async () => {
+    const design = await prisma.domainApplication.findUniqueOrThrow({ where: { id: ids.otherDaId }, select: { domainId: true } });
+    await prisma.domainApplication.create({
+      data: { applicationId: ids.priorId, domainId: design.domainId, answers: { secret: "half written" } },
+    });
+    const data = await load(priorPage, { id: ids.applicationId, priorId: ids.priorId });
+    expect(data.application.domainApplications.map((d: any) => d.id)).toEqual([ids.priorDaId]);
+  });
+});
+
+describe("a domain that left review", () => {
+  it.each([
+    ["was taken out", { selected: false }],
+    ["was left out when the application was sent again", { submittedAt: null }],
+    ["was withdrawn", { closureReason: "WithdrawnByApplicant" as const, closedAt: new Date() }],
+    ["closed when they accepted another", { closureReason: "AcceptedElsewhere" as const, closedAt: new Date() }],
+  ])("leaves the review queue and page when it %s", async (_how, data) => {
+    const queue = async () => (await getMyWorkData(ids.reviewerId, new Request("http://localhost/hiring"))).reviews?.myReviews;
+    expect(await queue()).toHaveLength(1);
+    await prisma.domainApplication.update({ where: { id: ids.daId }, data });
+    expect(await queue()).toEqual([]);
+    expect(await load(reviewPage, { id: ids.applicationId })).toMatchObject({
+      domainClosed: true,
+      existingReview: null,
+      application: { domainApplications: [] },
+    });
+  });
+});
+
+describe("autosave against a review being submitted", () => {
+  const save = (scores: object) => {
+    const body = new FormData();
+    body.set("intent", "save-review");
+    body.set("scores", JSON.stringify(scores));
+    body.set("overallRecommendation", "No Hire");
+    return saveReview({
+      request: new Request("http://localhost/x", { method: "POST", body }),
+      params: { id: ids.applicationId },
+      context: {},
+    } as never);
+  };
+  const mine = () => prisma.applicationReview.findFirstOrThrow({ where: { cycleReviewer: { userId: ids.reviewerId } } });
+
+  it("saves while the review is open and refuses once it is submitted", async () => {
+    expect(await save({ craft: 3 })).toEqual({ saved: true });
+    await prisma.applicationReview.update({ where: { id: (await mine()).id }, data: { submittedAt: new Date() } });
+    expect(await save({ craft: 1 })).toEqual({ saved: false, submitted: true });
+    expect((await mine()).scores).toEqual({ craft: 3 });
+  });
+
+  it("keeps the submitted scores when Submit lands between the check and the write", async () => {
+    const { id } = await mine();
+    const find = vi.spyOn(prisma.applicationCycle, "findUnique").mockImplementationOnce((async () => {
+      await prisma.applicationReview.update({ where: { id }, data: { submittedAt: new Date(), scores: { craft: 5 } } });
+      return null;
+    }) as never);
+    expect(await save({ craft: 1 })).toEqual({ saved: false, submitted: true });
+    expect(find).toHaveBeenCalled();
+    find.mockRestore();
+    expect((await mine()).scores).toEqual({ craft: 5 });
   });
 });

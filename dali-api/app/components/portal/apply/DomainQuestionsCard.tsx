@@ -6,7 +6,7 @@ import { Radio } from "~/components/ui/Radio";
 import type { UrlCheckState } from "~/components/form-builder/QuestionField";
 import { FormField } from "~/forms/components/FormField";
 import { QuestionList } from "~/hiring/components/ApplicationAnswers";
-import { formatShortDate, getDomainColor, getPickedQuestions, type DomainShape } from "~/hiring/lib/apply-sections";
+import { domainLockNote, getDomainColor, getPickedQuestions, type DomainLock, type DomainShape } from "~/hiring/lib/apply-sections";
 import type { ApplySegment } from "~/hiring/lib/apply-pages";
 import { challengeKey } from "~/hiring/lib/apply-check";
 import { FormPageHeading } from "~/forms/components/FormPager";
@@ -25,7 +25,7 @@ export type DomainQuestionsCardProps = {
   continuedAnswers: Record<string, Record<string, string>>;
   domainAnswers: Record<string, Record<string, string>>;
   pickedChallengeByDomain: Record<string, string>;
-  closedDomainIds: Set<string>;
+  lock: DomainLock | null;
   urlChecks: Record<string, UrlCheckState>;
   urlWarnings: Record<string, string>;
   wordCountErrors: Record<string, WordCountViolation>;
@@ -49,7 +49,7 @@ export function DomainQuestionsCard({
   continuedAnswers,
   domainAnswers,
   pickedChallengeByDomain,
-  closedDomainIds,
+  lock,
   urlChecks,
   urlWarnings,
   wordCountErrors,
@@ -87,7 +87,7 @@ export function DomainQuestionsCard({
       <div id={anchor} data-apply-part={`domain-${domainId}`} className="scroll-mt-24 space-y-6 rounded-os-card border border-border bg-card px-5 py-5 max-md:scroll-mt-32">
         <div className="flex items-center justify-between gap-3">
           {heading}
-          {segment.first && <Button
+          {segment.first && !lock && <Button
             type="button"
             variant="secondary"
             size="sm"
@@ -98,7 +98,7 @@ export function DomainQuestionsCard({
           </Button>}
         </div>
         {segment.first && <p className="text-sm text-muted-foreground">
-          Your waitlisted application from {waitlistedCycle}. These answers can't be edited.
+          {lock && `${domainLockNote(domain, lock)} `}Your waitlisted application from {waitlistedCycle}. These answers can't be edited.
         </p>}
         {segment.first && pickedQuestions.length > 0 && (
           <QuestionList
@@ -122,7 +122,9 @@ export function DomainQuestionsCard({
               />
             </div>
           )}
-          {segment.questions.map(q => (
+          {lock ? (
+            <QuestionList questions={segment.questions} answers={continuedAnswers[domainId] ?? {}} presigned={false} />
+          ) : segment.questions.map(q => (
             <FormField
               key={q.key}
               id={`question-${q.key}`}
@@ -151,15 +153,12 @@ export function DomainQuestionsCard({
     );
   }
 
-  const frozen = closedDomainIds.has(domainId);
-
-  if (frozen) {
+  if (lock) {
     return (
       <div id={anchor} data-apply-part={`domain-${domainId}`} className="scroll-mt-24 space-y-6 rounded-os-card border border-border bg-card px-5 py-5 max-md:scroll-mt-32">
         {heading}
         <p className="text-sm text-muted-foreground">
-          Closed {domain.closeDate ? formatShortDate(domain.closeDate) : ""}. This part is under
-          review and can't be changed.
+          {domainLockNote(domain, lock)}
         </p>
         {pickedQuestions.length > 0 && (
           <QuestionList

@@ -1,5 +1,5 @@
 import { SaveBar } from "~/components/ui/SaveBar";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import {
@@ -186,14 +186,26 @@ export function NotificationsSettingsBlock({
   }, [prefs, areas, audience]);
 
   const [draft, setDraft] = useState<Choices>(saved);
-  useEffect(() => setDraft(saved), [saved]);
+  const savedKey = JSON.stringify(saved);
+  const draftFrom = useRef(savedKey);
+  useEffect(() => {
+    if (draftFrom.current === savedKey) return;
+    draftFrom.current = savedKey;
+    setDraft(saved);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedKey]);
   const [open, setOpen] = useState<string[]>(() => areas.slice(0, 2).map((a) => a.area));
   const defaultHour = digestSchedule.dailyHour;
   const savedHour = digestHourEt ?? defaultHour;
   const [hour, setHour] = useState(savedHour);
-  useEffect(() => setHour(savedHour), [savedHour]);
+  const hourFrom = useRef(savedHour);
+  useEffect(() => {
+    if (hourFrom.current === savedHour) return;
+    hourFrom.current = savedHour;
+    setHour(savedHour);
+  }, [savedHour]);
   const hourChanged = hour !== savedHour;
-  const dirty = hourChanged || JSON.stringify(draft) !== JSON.stringify(saved);
+  const dirty = hourChanged || JSON.stringify(draft) !== savedKey;
   const saving = saveFetcher.state !== "idle";
   const [saveError, clearError] = useSaveError(
     saveFetcher.data && !saveFetcher.data.ok ? (saveFetcher.data.error ?? "Your choices couldn't be saved. Try again.") : null,

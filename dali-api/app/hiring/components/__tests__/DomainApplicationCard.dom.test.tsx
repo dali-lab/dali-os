@@ -46,6 +46,19 @@ describe("DomainApplicationCard", () => {
     expect(render(status, {}, { open: false, interview: status === "InterviewScheduled" ? interview : null }).tag).toBe(label);
   });
 
+  it("tells an unsent closed domain from one a reopened application brings back", () => {
+    const closed = { open: false, closed: true, closeDate: "2020-12-19T17:00:00Z" };
+    expect(render("ApplicationOpen", {}, { ...closed, submittedAt: null }).text).toMatch(/Developer closed Dec 19(, 2020)? and wasn't submitted\./);
+    const back = render("ApplicationOpen", {}, { ...closed, submittedAt: "2020-12-01T17:00:00Z" }).text;
+    expect(back).not.toContain("wasn't submitted");
+    expect(back).toContain("goes back into review when you submit your application again.");
+  });
+
+  it("names no close date that is still to come", () => {
+    const closeDate = new Date(Date.now() + 86_400_000).toISOString();
+    expect(render("ApplicationOpen", {}, { open: false, submittedAt: null, closeDate }).text).toContain("Developer closed and wasn't submitted.");
+  });
+
   it("explains a domain closed because the applicant was placed in another", () => {
     expect(render("AcceptedElsewhere").text).toContain(
       "You were accepted to another domain this cycle, so your Developer application is closed.",

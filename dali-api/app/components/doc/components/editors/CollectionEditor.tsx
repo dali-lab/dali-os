@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { GripVertical, Plus, Trash2, X, ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useToast } from "~/components/ui/toast";
@@ -82,6 +83,7 @@ function CollectionForm({
       role="group"
       aria-label={submitLabel === "Add resource" ? "New resource" : "Edit resource"}
       onKeyDown={(e) => {
+        if (isComposing(e)) return;
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
@@ -231,7 +233,7 @@ export function CollectionEditor({
             placeholder="+ Category"
             onChange={(e) => setNewCat(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === "Enter" && !isComposing(e)) {
                 e.preventDefault();
                 addCategory();
               }

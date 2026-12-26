@@ -107,6 +107,7 @@ describe("reuseWaitlistedApplication", () => {
       userId: "u1",
       cycle,
       waitlistedDomainApplicationId: "wl1",
+      closedDomainIds: new Set(),
       startTermId: "term1",
       ...over,
     } as any);
@@ -140,6 +141,13 @@ describe("reuseWaitlistedApplication", () => {
 
   it("refuses a domain application the applicant was not waitlisted on", async () => {
     expect(await reuse({ waitlistedDomainApplicationId: "someone-elses" })).toBe("not-found");
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a domain that has closed, or that the applicant already left", async () => {
+    expect(await reuse({ closedDomainIds: new Set(["dom1"]) })).toEqual({ closedDomain: "Design" });
+    db.domainApplication.findFirst.mockResolvedValue({ id: "da-left" });
+    expect(await reuse()).toEqual({ closedDomain: "Design" });
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 

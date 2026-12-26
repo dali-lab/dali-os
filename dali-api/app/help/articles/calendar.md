@@ -31,7 +31,7 @@ Each linked account lists its calendars with three columns:
 
 Only some events make you busy. Timed events count. All-day events, events you marked **Free** in Google, cancelled events and events you declined do not.
 
-**Manage calendars** lets you create a new Google calendar or delete one you made. If the shared lab calendar is not on any of your accounts, the settings offer to add it so you can subscribe to it.
+To make a new Google calendar, type a name in the **New calendar** box under an account and click **Add**. Use the icons on a calendar's row to rename or delete one you made. If the shared lab calendar is not on any of your accounts, the settings offer to add it so you can subscribe to it.
 
 ## Working hours and buffers
 

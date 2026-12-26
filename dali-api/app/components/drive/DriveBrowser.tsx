@@ -10,7 +10,7 @@ import { SkeletonRows } from "~/components/ui/Skeleton";
 // Also here: type filter, search, drag-and-drop internal move, drag-to-upload,
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, useId, type ReactNode } from "react";
 import { EmptyFolderLine } from "~/components/drive/EmptyFolderLine";
 import { DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, List as ListIcon, LayoutGrid, Upload, Columns } from "lucide-react";
@@ -75,17 +75,19 @@ export type DriveBrowserProps = {
   currentFolderId: string | null;
   typeFilter: DriveTypeFilter;
   onClearType?: () => void;
+  /** Drop every filter the host holds, for a search that matches nothing. */
+  onClearFilters?: () => void;
   search: string;
   onSearchChange: (q: string) => void;
   onNavigate: (scopeId: string | null, folderId: string | null) => void;
   /** Step the host's browser history. Omitted when the host has none (the project tab keeps its folder in state), and Back / Forward then walk the browser's own trail of visited folders. */
   onHistory?: (delta: -1 | 1) => void;
-  /** A row to select and scroll to once, when the browser first shows it (Reveal in Drive). */
-  initialSelectedId?: string;
-  /** A row to select and scroll to whenever this changes, once it appears in the listing (a freshly created item). */
+  /** A row to select and scroll to whenever this changes, once it appears in the listing (a freshly created item, or Show in Drive). */
   revealId?: string;
   /** Start renaming the revealed row in place (a new folder). */
   revealRename?: boolean;
+  /** Called once the revealed row has been selected, so the host can let go of it. */
+  onRevealed?: () => void;
   onOpenItem: (item: DriveItem) => void;
   /** Open a document in the side panel. Omitted, the browser offers no way to open beside. */
   onOpenBeside?: (item: DriveItem) => void;
@@ -163,13 +165,14 @@ export function DriveBrowser({
   currentFolderId,
   typeFilter,
   onClearType,
+  onClearFilters,
   search,
   onSearchChange,
   onNavigate,
   onHistory,
-  initialSelectedId,
   revealId,
   revealRename,
+  onRevealed,
   onOpenItem,
   onOpenBeside,
   onMove,
@@ -322,6 +325,7 @@ export function DriveBrowser({
   // Item queued for the spacebar Quick Look overlay (null = closed).
   const [previewItem, setPreviewItem] = useState<DriveItem | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const dndId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const lastPointerType = useRef<string>("");
   const [selecting, setSelecting] = useState(false);
@@ -467,7 +471,6 @@ export function DriveBrowser({
     listing,
     currentScopeId,
     currentFolderId,
-    initialSelectedId,
     revealId,
     followRow: (id) => {
       const level = levelIndexOf(id);
@@ -475,13 +478,15 @@ export function DriveBrowser({
     },
   });
 
-  const renameStartedFor = useRef<string | undefined>(undefined);
+  const revealedFor = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!revealId || !revealRename || renameStartedFor.current === revealId) return;
+    if (!revealId) revealedFor.current = undefined;
+    if (!revealId || revealedFor.current === revealId) return;
     const entry = itemIndex.get(revealId);
     if (!entry) return;
-    renameStartedFor.current = revealId;
-    if (getInternalScopeActions(entry.scopeId).onRenameTo) setRenaming({ id: revealId, scopeId: entry.scopeId });
+    revealedFor.current = revealId;
+    if (revealRename && getInternalScopeActions(entry.scopeId).onRenameTo) setRenaming({ id: revealId, scopeId: entry.scopeId });
+    onRevealed?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealId, revealRename, itemIndex]);
 
@@ -760,7 +765,8 @@ export function DriveBrowser({
       suppressClickRef.current = false;
       return;
     }
-    if (atDriveTop && (e.target as Element).closest("[data-drive-pane]")) {
+    const target = e.target as Element;
+    if (atDriveTop && target.closest("[data-drive-pane]") && !target.closest("button, a[href], input, [role=button]")) {
       onNavigate(null, null);
       return;
     }
@@ -831,7 +837,7 @@ export function DriveBrowser({
     <BesideContext.Provider value={besideState}>
     <RenameContext.Provider value={renameState}>
     <FileDropContext.Provider value={fileOverFolder}>
-    <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <DndContext id={dndId} sensors={sensors} collisionDetection={pointerWithin} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div
         ref={rootRef}
         className="flex flex-col gap-3"
@@ -1048,6 +1054,13 @@ export function DriveBrowser({
                     onOpenLocation={onNavigate}
                     getScopeActions={getInternalScopeActions}
                     onToggleFavorite={onToggleFavorite}
+                    onClear={
+                      onClearFilters &&
+                      (() => {
+                        onSearchChange("");
+                        onClearFilters();
+                      })
+                    }
                   />
                 ) : !currentScope ? (
                   // In embedded mode the scope is always pre-selected, so this

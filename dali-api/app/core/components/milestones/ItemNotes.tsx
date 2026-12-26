@@ -28,14 +28,25 @@ export function ItemNotes({
   const dialog = useDialog();
   const hasSaved = useRef(initial.length > 0);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef<unknown[]>([]);
+  const save = useRef(onSave);
+  save.current = onSave;
   const cancelPending = () => {
     if (pending.current) clearTimeout(pending.current);
     pending.current = null;
   };
-  useEffect(() => cancelPending, []);
+  useEffect(
+    () => () => {
+      if (!pending.current) return;
+      cancelPending();
+      save.current(latest.current);
+    },
+    [],
+  );
 
   function change(blocks: unknown[]) {
     cancelPending();
+    latest.current = blocks;
     pending.current = setTimeout(() => {
       pending.current = null;
       hasSaved.current = true;

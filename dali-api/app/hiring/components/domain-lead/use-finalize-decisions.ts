@@ -23,10 +23,11 @@ export function useFinalizeDecisions() {
     let reason: string | undefined;
     for (const id of draftIds) {
       const res = await fetch(`/api/hiring/decisions/${id}/finalize`, { method: "POST", credentials: "include" }).catch(() => null);
-      // 409: someone else already finalized it.
-      if (res?.ok || res?.status === 409) continue;
+      if (res?.ok) continue;
+      const body = await res?.json().catch(() => null);
+      if (body?.alreadyFinalized) continue;
       failed += 1;
-      reason ??= (await res?.json().catch(() => null))?.error;
+      reason ??= body?.error;
     }
     if (failed > 0) {
       toast.error(one ? (reason ?? "Couldn't finalize this decision. Try again.") : `${failed} of ${draftIds.length} decisions couldn't be finalized. Try again.`);

@@ -8,6 +8,7 @@ import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { zonedLocalToIso } from "~/calendar/lib/composer-fields";
 import { formatSessionWhen, formatDay } from "~/lib/display";
 import type { ExternalEventDTO, TimeEntryDTO } from "~/calendar/lib/types";
 import { EventDetailBody } from "~/calendar/components/WeekGrid";
@@ -32,11 +33,13 @@ function TimesheetEntryForm({
   endLocal,
   myRoles,
   onClose,
+  timezone,
   compact = false,
   idPrefix,
 }: {
   startLocal: string;
   endLocal: string;
+  timezone: string;
   myRoles: RoleInstance[];
   onClose: () => void;
   /** The popover's tighter metrics. The dialog's own card supplies padding. */
@@ -60,9 +63,11 @@ function TimesheetEntryForm({
   const [roleKey, setRoleKey] = useState(myRoles.length === 1 ? roleOptionKey(myRoles[0]!) : "");
   const [note, setNote] = useState("");
 
-  const startEndValid = !!start && !!end && new Date(end).getTime() > new Date(start).getTime();
+  const startIso = zonedLocalToIso(start, timezone);
+  const endIso = zonedLocalToIso(end, timezone);
+  const startEndValid = !!startIso && !!endIso && endIso > startIso;
   const hours = startEndValid
-    ? Math.round(((new Date(end).getTime() - new Date(start).getTime()) / 3_600_000) * 100) / 100
+    ? Math.round(((Date.parse(endIso) - Date.parse(startIso)) / 3_600_000) * 100) / 100
     : 0;
   const canSubmit = startEndValid && hours > 0 && !!roleKey && note.trim() !== "";
 
@@ -76,8 +81,8 @@ function TimesheetEntryForm({
       "add-time-entry",
       {
         intent: "add-time-entry",
-        startTime: new Date(start).toISOString(),
-        endTime: new Date(end).toISOString(),
+        startTime: startIso,
+        endTime: endIso,
         date: start.slice(0, 10),
         hours: String(hours),
         ...(role ? { assignmentType: role.assignmentType, roleRefId: role.roleRefId } : {}),
@@ -176,11 +181,13 @@ function TimesheetEntryForm({
 export function TimesheetDragPopover({
   startLocal,
   endLocal,
+  timezone,
   myRoles,
   onClose,
 }: {
   startLocal: string;
   endLocal: string;
+  timezone: string;
   myRoles: RoleInstance[];
   onClose: () => void;
 }) {
@@ -207,6 +214,7 @@ export function TimesheetDragPopover({
       <TimesheetEntryForm
         startLocal={startLocal}
         endLocal={endLocal}
+        timezone={timezone}
         myRoles={myRoles}
         onClose={onClose}
         compact
@@ -223,11 +231,13 @@ export function TimesheetDragPopover({
 export function LogHoursDialog({
   startLocal,
   endLocal,
+  timezone,
   myRoles,
   onClose,
 }: {
   startLocal: string;
   endLocal: string;
+  timezone: string;
   myRoles: RoleInstance[];
   onClose: () => void;
 }) {
@@ -243,6 +253,7 @@ export function LogHoursDialog({
       <TimesheetEntryForm
         startLocal={startLocal}
         endLocal={endLocal}
+        timezone={timezone}
         myRoles={myRoles}
         onClose={onClose}
         idPrefix="ts-log"
@@ -299,9 +310,11 @@ export function TimesheetEditPopover({
   const [confirming, setConfirming] = useState(false);
   const dialog = useDialog();
 
-  const startEndValid = !!start && !!end && new Date(end).getTime() > new Date(start).getTime();
+  const startIso = zonedLocalToIso(start, timezone);
+  const endIso = zonedLocalToIso(end, timezone);
+  const startEndValid = !!startIso && !!endIso && endIso > startIso;
   const hours = startEndValid
-    ? Math.round(((new Date(end).getTime() - new Date(start).getTime()) / 3_600_000) * 100) / 100
+    ? Math.round(((Date.parse(endIso) - Date.parse(startIso)) / 3_600_000) * 100) / 100
     : 0;
   const canSubmit = startEndValid && hours > 0 && !!roleKey && note.trim() !== "";
 
@@ -322,8 +335,8 @@ export function TimesheetEditPopover({
       {
         intent: "update-time-entry",
         id: entry.id,
-        startTime: new Date(start).toISOString(),
-        endTime: new Date(end).toISOString(),
+        startTime: startIso,
+        endTime: endIso,
         date: start.slice(0, 10),
         hours: String(hours),
         assignmentType: role?.assignmentType ?? "",
@@ -466,7 +479,7 @@ export function TimesheetEditPopover({
             title={linkedEvent.title}
             timeRange={
               linkedEvent.allDay
-                ? formatDay(linkedEvent.startIso, timezone)
+                ? formatDay(linkedEvent.startIso, "UTC")
                 : formatSessionWhen(linkedEvent.startIso, linkedEvent.endIso, timezone)
             }
             sourceLabel={linkedEventCalendar}

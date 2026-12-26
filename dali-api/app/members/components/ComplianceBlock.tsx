@@ -1,5 +1,6 @@
 import { Notice } from "~/components/ui/Notice";
 import { formatDateShort } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { buttonClasses } from "~/components/ui/Button";
 import { FileSignature, GraduationCap, Shield, UserCheck } from "lucide-react";
 import { Link } from "react-router";
@@ -31,6 +32,7 @@ export function ComplianceBlock({
   asCard?: boolean;
 }) {
   const { panel, sectionShell, sectionTitle } = useOsChrome();
+  const timeZone = useUserTimeZone();
   if (!compliance) return null;
   const { ce, agreements } = compliance;
   // Only forms the member has actually submitted. An outstanding form is a
@@ -95,7 +97,7 @@ export function ComplianceBlock({
                     dateTime={a.signedAt}
                     className="shrink-0 text-xs tabular-nums text-muted-foreground"
                   >
-                    {formatDateShort(a.signedAt)}
+                    {formatDateShort(a.signedAt, timeZone)}
                   </time>
                 </>
               );
@@ -137,7 +139,7 @@ export function ComplianceBlock({
                   <span className="block truncate text-sm text-foreground">{f.slotLabel}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {f.submitted && f.submittedAt
-                      ? `Submitted ${formatDateShort(f.submittedAt)}`
+                      ? `Submitted ${formatDateShort(f.submittedAt, timeZone)}`
                       : "Not submitted"}
                   </span>
                 </span>

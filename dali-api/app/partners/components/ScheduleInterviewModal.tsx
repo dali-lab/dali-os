@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Modal } from "~/components/Modal";
 import { CreateEventModal } from "~/calendar/components/CreateEventModal";
 import type { SchedulingData } from "~/calendar/lib/types";
+import { useToast } from "~/components/ui/toast";
 
 // Opens the real calendar scheduler, scoped to one partner interview: Core
 // picks a time on the shared availability grid, the meeting is created as a
@@ -23,6 +24,7 @@ export function ScheduleInterviewModal({
 }) {
   const [data, setData] = useState<SchedulingData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -48,16 +50,22 @@ export function ScheduleInterviewModal({
   // hands control back to the caller — same order CreateEventModal calls it
   // in (onCreated before its own onClose).
   async function link(scheduledMeetingId: string) {
-    try {
-      await fetch(`/api/partner-applications/${applicationId}/meetings/link`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scheduledMeetingId }),
+    const linked = await fetch(`/api/partner-applications/${applicationId}/meetings/link`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scheduledMeetingId }),
+    }).then(
+      (res) => res.ok,
+      () => false,
+    );
+    onScheduled();
+    onClose();
+    if (!linked) {
+      toast.error("The meeting was created, but it isn't on this application yet.", {
+        duration: 0,
+        actions: [{ label: "Try again", onClick: () => void link(scheduledMeetingId) }],
       });
-    } finally {
-      onScheduled();
-      onClose();
     }
   }
 

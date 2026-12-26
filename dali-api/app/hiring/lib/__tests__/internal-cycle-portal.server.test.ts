@@ -97,6 +97,7 @@ beforeEach(() => {
     upsert: vi.fn().mockResolvedValue({ id: "app-1" }),
     findFirst: vi.fn().mockResolvedValue(null),
   };
+  mockPrisma.domainApplication = { updateMany: vi.fn().mockResolvedValue({}) };
   mockPrisma.applicationStatusUpdate = {
     findFirst: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockResolvedValue({}),
@@ -141,6 +142,16 @@ describe("handleInternalCyclePortalAction: per-domain windows", () => {
       entityId: "app-1",
       data: { cycleId: CYCLE_ID, domainIds: ["engs"] },
     }));
+  });
+
+  it("records when each open domain was sent, and nothing on a saved draft", async () => {
+    await handleInternalCyclePortalAction(post("save-draft", ["engs"]), "Interns", CYCLE_ID);
+    expect(mockPrisma.domainApplication.updateMany).not.toHaveBeenCalled();
+    await handleInternalCyclePortalAction(post("submit", ["web", "engs"]), "Interns", CYCLE_ID);
+    expect(mockPrisma.domainApplication.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { applicationId: "app-1", selected: true, domainId: { in: ["engs"] }, submittedAt: null },
+      data: { submittedAt: new Date("2026-10-21T14:00:00.000Z") },
+    });
   });
 
   it("emits no second submission event when the application was already submitted", async () => {

@@ -24,6 +24,7 @@ const db = vi.hoisted(() => ({
   educationSession: { findMany: vi.fn(), update: vi.fn() },
   user: { findFirst: vi.fn(), findMany: vi.fn() },
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(),
 }));
 const roles = vi.hoisted(() => ({ getUserRoles: vi.fn(), isInstructor: vi.fn(), leadDomainIds: vi.fn() }));
 const decks = vi.hoisted(() => ({ copyJourneyDecks: vi.fn(), withLiveDecks: vi.fn() }));
@@ -289,10 +290,7 @@ describe("publishing", () => {
     db.onboardingJourneyVersion.findMany.mockResolvedValue([{ id: "v2", content: live }, { id: "v1", content: next }]);
     db.onboardingJourneyProgress.groupBy.mockResolvedValue([{ versionId: "v2", _count: 7 }, { versionId: "v1", _count: 1 }]);
     expect(await publishJourney(member, "j1", next, V1)).toMatchObject({ ok: true, offered: 7 });
-    expect(db.onboardingJourneyProgress.updateMany).toHaveBeenCalledWith({
-      where: { journeyId: "j1", versionId: null },
-      data: { versionId: "v2" },
-    });
+    expect(db.$executeRaw.mock.calls[0].slice(1)).toEqual(["v2", "j1"]);
     expect(db.onboardingJourneyVersion.create.mock.calls[0][0].data).toMatchObject({ number: 3, content: next });
   });
 });
@@ -305,10 +303,7 @@ describe("unpublishJourney", () => {
     db.onboardingJourneyVersion.findFirst.mockResolvedValue({ id: "v2", number: 2, content: live });
     expect(await unpublishJourney(member, "j1")).toEqual({ ok: true, version: V2 });
     expect(db.onboardingJourneyVersion.create).not.toHaveBeenCalled();
-    expect(db.onboardingJourneyProgress.updateMany).toHaveBeenCalledWith({
-      where: { journeyId: "j1", versionId: null },
-      data: { versionId: "v2" },
-    });
+    expect(db.$executeRaw.mock.calls[0].slice(1)).toEqual(["v2", "j1"]);
     const update = db.onboardingJourney.update.mock.calls[0][0];
     expect(update.data.publishedAt).toBeNull();
   });
@@ -319,7 +314,7 @@ describe("unpublishJourney", () => {
     db.onboardingJourneyVersion.create.mockResolvedValue({ id: "v1", number: 1, content: live });
     expect(await unpublishJourney(member, "j1")).toEqual({ ok: true, version: V2 });
     expect(db.onboardingJourneyVersion.create.mock.calls[0][0].data).toMatchObject({ journeyId: "j1", number: 1, content: live });
-    expect(db.onboardingJourneyProgress.updateMany.mock.calls[0][0].data).toEqual({ versionId: "v1" });
+    expect(db.$executeRaw.mock.calls[0].slice(1)).toEqual(["v1", "j1"]);
   });
 
   it("refuses when the journey isn't published", async () => {

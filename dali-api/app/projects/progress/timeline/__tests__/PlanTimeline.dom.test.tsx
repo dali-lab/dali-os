@@ -284,7 +284,7 @@ describe("PlanTimeline", () => {
   });
 
   it("drags an epic end to a whole week and reports the snapped dates", () => {
-    const onReschedule = vi.fn();
+    const onReschedule = vi.fn(async () => {});
     const { container } = setup({ onReschedule });
     const grid = container.querySelector("[data-timeline-grid]") as HTMLElement;
     grid.getBoundingClientRect = () => ({ left: 240, width: 860, top: 0, height: 0, right: 1100, bottom: 0, x: 240, y: 0, toJSON() {} });
@@ -292,7 +292,7 @@ describe("PlanTimeline", () => {
     fireEvent.pointerDown(handle, { clientX: 500 });
     fireEvent.pointerMove(handle, { clientX: 240 + 860 * 0.45 });
     fireEvent.pointerUp(handle);
-    expect(onReschedule).toHaveBeenCalledWith("e1", { startMs: d("2026-04-06"), endMs: d("2026-05-03") });
+    expect(onReschedule).toHaveBeenCalledWith("e1", { startMs: d("2026-04-06"), endMs: d("2026-05-03") }, "end");
   });
 
   it("does not call reschedule when the edge lands where it started", () => {
@@ -351,6 +351,38 @@ describe("PlanTimeline", () => {
     expect(screen.getByText("Empty")).toBeTruthy();
     expect(screen.getByText("No epics yet")).toBeTruthy();
     expect(document.querySelector('[data-empty-state-art="timeline-bars"]')).not.toBeNull();
+  });
+});
+
+describe("PlanTimeline width", () => {
+  it("measures the grid that comes after an empty state", () => {
+    const watched = new Set<Element>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        private el: Element | null = null;
+        observe(el: Element) {
+          this.el = el;
+          watched.add(el);
+        }
+        disconnect() {
+          if (this.el) watched.delete(this.el);
+        }
+        unobserve() {}
+      },
+    );
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 1100, left: 0, right: 1100, top: 0, bottom: 0, height: 0, x: 0, y: 0, toJSON() {} } as DOMRect);
+    const over = { measuredWidth: undefined, onClearFilters: () => {} };
+    const { props } = setup({ ...over, rows: [] });
+    for (let i = 0; i < 2; i++) {
+      act(() => root!.render(<PlanTimeline {...props} rows={[row()]} />));
+      expect([...watched]).toEqual([host!.querySelector("[data-timeline]")]);
+      expect(host!.querySelector("[data-bar='e1']")!.textContent).toContain("In progress  6/11");
+      act(() => root!.render(<PlanTimeline {...props} rows={[]} />));
+      expect(watched.size).toBe(0);
+    }
+    rect.mockRestore();
+    vi.unstubAllGlobals();
   });
 });
 

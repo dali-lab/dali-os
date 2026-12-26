@@ -7,6 +7,18 @@ type Actions = Pick<Part, "save" | "discard">;
 
 const SetupSaveContext = createContext<(key: string, part: Part | null) => void>(() => {});
 
+/** What the last save answered. A redirect leaves the fetcher holding the reply before it, which is dropped here. */
+export function useSaveReply<T>(fetcher: { state: string; data: T | undefined }): T | null {
+  const busy = fetcher.state !== "idle";
+  const [wasBusy, setWasBusy] = useState(busy);
+  const [before, setBefore] = useState<T | undefined>(undefined);
+  if (busy !== wasBusy) {
+    setWasBusy(busy);
+    if (busy) setBefore(fetcher.data);
+  }
+  return busy || fetcher.data === before ? null : (fetcher.data ?? null);
+}
+
 /** Puts one card's edits behind the Setup tab's save bar. */
 export function useSetupPart(key: string, part: Part) {
   const report = useContext(SetupSaveContext);

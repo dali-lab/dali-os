@@ -39,7 +39,7 @@ For an individual partner, the **Contacts** tab has **Send sign-in link** (or **
 
 ## Invoices
 
-On the **Finance** tab, add an invoice with an amount (required), reference, issued date, due date and note. Partners never see the note. Set its status to Draft, Issued, Paid or Void. Marking an invoice Issued or Paid adds an entry to the organization's timeline and fills in the date if it is empty.
+On the **Finance** tab, add an invoice with an amount (required), reference, issued date, due date and note. Partners never see the note. Set its status to **Draft**, **Unpaid**, **Paid** or **Void**. Marking an invoice Unpaid or Paid adds an entry to the organization's timeline and fills in the date if it is empty.
 
 ## Merge or delete an organization
 

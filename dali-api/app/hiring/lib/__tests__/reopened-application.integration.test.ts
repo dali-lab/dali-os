@@ -39,6 +39,12 @@ import { countDomainAddedRecipients } from "~/hiring/lib/domain-added-notice";
 import { countAnnouncementRecipients } from "~/hiring/lib/hiring-event-notice";
 import { domainApplicationBlindLabels } from "~/hiring/lib/anonymization.server";
 import { loadNextReview } from "~/hiring/lib/next-review.server";
+import { createForm } from "~/forms/lib/form-page.server";
+import { loadPhaseStatusByDomain } from "~/hiring/lib/cycle-setup.server";
+import { getCycleProgress } from "~/hiring/lib/cycle-phases.server";
+import { loadPortalApply } from "~/hiring/lib/portal-apply.server";
+import { handleInternalCyclePortalAction } from "~/hiring/lib/internal-cycle-portal.server";
+import { updateReview } from "~/hiring/lib/reviews.server";
 import { getMyWorkData } from "~/hiring/lib/my-work.server";
 import { loadDomainLeadDashboard } from "~/hiring/lib/domain-lead-dashboard.server";
 import { loader as delibsBoard } from "~/hiring/routes/domain-lead.delibs.$id";
@@ -261,20 +267,180 @@ describe("who still sees an application", () => {
   });
 });
 
-describe("a domain left out when the others were sent", () => {
-  const complete = async () => {
-    session.userId = ids.admin;
-    return setCycleStatus({
-      request: new Request(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ newStatus: "Completed" }),
-      }),
-      params: { cycleId: ids.cycle },
-      context: {},
-    } as never);
-  };
+async function complete() {
+  session.userId = ids.admin;
+  return setCycleStatus({
+    request: new Request(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ newStatus: "Completed" }),
+    }),
+    params: { cycleId: ids.cycle },
+    context: {},
+  } as never);
+}
 
+async function bindForm() {
+  const form = await createForm({
+    name: "Application",
+    createdById: ids.admin,
+    versions: { create: { versionNumber: 1, questions: [], createdById: ids.admin } },
+  });
+  await prisma.applicationCycle.update({ where: { id: ids.cycle }, data: { applicationFormId: form.id } });
+}
+
+const closeEngineering = () =>
+  prisma.domainApplicationCycle.update({
+    where: { domainId_applicationCycleId: { domainId: ids.eng, applicationCycleId: ids.cycle } },
+    data: { closeDate: new Date(Date.now() - 1000) },
+  });
+
+describe("a domain the applicant is no longer in", () => {
+  const leave = () => withdrawDomainApplication({ domainApplicationId: ids.engDa, userId: ids.applicant });
+  const queues = async () => ({
+    left: (await loadNextReview({ userId: ids.reviewer, cycleId: ids.cycle, applicationId: "other", domainIds: [ids.eng] })).left,
+    assigned: (await loadPhaseStatusByDomain(ids.cycle))[ids.eng]?.reviews.assigned ?? 0,
+    done: (await getCycleProgress(ids.cycle)).done.reviews,
+  });
+
+  beforeEach(async () => {
+    const reviewer = await prisma.cycleReviewer.findFirstOrThrow({ where: { applicationCycleId: ids.cycle } });
+    await prisma.applicationReview.create({ data: { domainApplicationId: ids.engDa, cycleReviewerId: reviewer.id, scores: {} } });
+    const design = await prisma.cycleReviewer.create({
+      data: { userId: ids.admin, applicationCycleId: ids.cycle, domainId: ids.design },
+    });
+    await prisma.applicationReview.create({
+      data: { domainApplicationId: ids.designDa, cycleReviewerId: design.id, scores: {}, submittedAt: new Date() },
+    });
+    expect(await queues()).toEqual({ left: 1, assigned: 1, done: false });
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["withdrawn alone", leave],
+    ["left out of a second send", async () => {
+      await withdraw();
+      await reopen();
+      await submit([ids.eng, ids.design], [ids.design]);
+    }],
+    ["removed", () => submit([ids.design])],
+    ["closed by an acceptance", () =>
+      prisma.domainApplication.update({ where: { id: ids.engDa }, data: { closureReason: "AcceptedElsewhere", closedAt: new Date() } })],
+  ])("%s: no review is left to do", async (_, act) => {
+    await act();
+    expect(await queues()).toEqual({ left: 0, assigned: 0, done: true });
+  });
+
+  it("is off the board and the counts, and doesn't hold up completing the cycle", async () => {
+    await leave();
+    await prisma.decision.create({
+      data: { domainApplicationId: ids.designDa, type: "Rejected", stage: "Released", madeById: ids.admin },
+    });
+    expect(await seenBy()).toMatchObject({ autoAssigned: 0, delibs: [], leadDelibCount: 0 });
+    expect((await complete()).status).toBe(200);
+  });
+});
+
+describe("a blind applicant with one domain closed and one still open", () => {
+  it("keeps the same label through withdraw, reopen and submit", async () => {
+    await closeEngineering();
+    const labels = async () =>
+      [...(await domainApplicationBlindLabels({ cycleId: ids.cycle, domainApplicationIds: [ids.engDa, ids.designDa] })).values()];
+    const blind = ["Applicant 1", "Applicant 1"];
+    expect(await labels()).toEqual(blind);
+    await withdraw();
+    expect(await labels()).toEqual(blind);
+    await reopen();
+    expect(await labels()).toEqual(blind);
+    await submit([ids.eng, ids.design], [ids.design]);
+    expect(await labels()).toEqual(blind);
+  });
+});
+
+describe("coming back when every picked domain has closed", () => {
+  it("puts what was sent back on the board", async () => {
+    await submit([ids.eng]);
+    await closeEngineering();
+    await withdraw();
+    await reopen();
+    await submit([ids.eng], []);
+    expect(await statusOf(ids.engDa)).toBe("Pending");
+    expect(await seenBy()).toMatchObject({ delibs: [ids.engDa], leadDelibCount: 1 });
+  });
+});
+
+describe("a picked domain that closed before it was sent", () => {
+  it("doesn't freeze the form, and says so with each domain's own state", async () => {
+    const form = async (): Promise<any> => {
+      session.userId = ids.applicant;
+      invalidateActiveCycles();
+      return loadPortalApply(new Request(url), ids.cycle);
+    };
+    await bindForm();
+    await closeEngineering();
+    expect(await form()).toMatchObject({ generalFrozen: true, isReopened: false });
+    await withdrawDomainApplication({ domainApplicationId: ids.designDa, userId: ids.applicant });
+    const left = (await form()).draft.domainApplications.find((da: any) => da.id === ids.designDa);
+    expect(left.closureReason).toBe("WithdrawnByApplicant");
+    await withdraw();
+    await reopen();
+    await prisma.domainApplication.update({ where: { id: ids.engDa }, data: { submittedAt: null } });
+    expect(await form()).toMatchObject({ generalFrozen: false, isReopened: true });
+  });
+
+  it("leaves the general answers open", async () => {
+    await withdraw();
+    await reopen();
+    await closeEngineering();
+    await prisma.domainApplication.update({ where: { id: ids.engDa }, data: { submittedAt: null } });
+    expect(await portal("save-draft", { answers: JSON.stringify({ why: "x" }), domainAnswers: "[]" })).toEqual({ saved: true });
+    expect((await prisma.application.findUniqueOrThrow({ where: { id: ids.application } })).answers).toEqual({ why: "x" });
+  });
+});
+
+describe("an autosave that reaches a review after it was submitted", () => {
+  it("leaves the submitted scores alone", async () => {
+    const reviewer = await prisma.cycleReviewer.findFirstOrThrow({ where: { applicationCycleId: ids.cycle } });
+    const review = await prisma.applicationReview.create({
+      data: { domainApplicationId: ids.engDa, cycleReviewerId: reviewer.id, scores: { craft: 5 } },
+    });
+    const save = (craft: number) =>
+      updateReview({
+        review,
+        cycleId: ids.cycle,
+        reviewerUserId: ids.reviewer,
+        data: { scores: { craft } },
+        changed: { scores: { craft } },
+        actorId: ids.reviewer,
+      });
+    expect((await save(4))?.scores).toEqual({ craft: 4 });
+    await prisma.applicationReview.update({ where: { id: review.id }, data: { submittedAt: new Date() } });
+    expect(await save(1)).toBeNull();
+    expect((await prisma.applicationReview.findUniqueOrThrow({ where: { id: review.id } })).scores).toEqual({ craft: 4 });
+  });
+});
+
+describe("a member cycle", () => {
+  it("puts a sent application on the first board and holds Complete until it is decided", async () => {
+    await prisma.applicationCycle.update({ where: { id: ids.cycle }, data: { applicants: "LabMembers" } });
+    invalidateActiveCycles();
+    await prisma.domainApplication.updateMany({ where: { applicationId: ids.application }, data: { submittedAt: null } });
+    await prisma.applicationStatusUpdate.deleteMany({ where: { applicationId: ids.application, newStatus: "Submitted" } });
+    await bindForm();
+    await prisma.dALIMember.create({ data: { userId: ids.applicant } });
+    session.userId = ids.applicant;
+    const res = await handleInternalCyclePortalAction(
+      new Request(url, { method: "POST", body: new URLSearchParams({ intent: "submit", answers: "{}" }) }),
+      "LabMembers",
+      ids.cycle,
+    );
+    expect(res).toEqual({ submitted: true });
+    expect(await statusOf(ids.engDa)).toBe("Pending");
+    expect(await seenBy()).toMatchObject({ autoAssigned: 1, delibs: [ids.engDa], leadDelibCount: 1, reviewsLeft: 1 });
+    expect((await complete()).status).toBe(409);
+  });
+});
+
+describe("a domain left out when the others were sent", () => {
   beforeEach(async () => {
     await withdraw();
     await reopen();

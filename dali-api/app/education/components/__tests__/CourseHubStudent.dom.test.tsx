@@ -158,7 +158,7 @@ describe("CourseHub for a student", () => {
     await mount(
       hub({
         sessions: [session("s1", "Present"), session("s2", "Excused")],
-        myAttendance: { attended: 2, held: 2, total: 2 },
+        myAttendance: { attended: 2, held: 2, unmarked: 0, total: 2 },
       }),
       "/",
     );
@@ -290,7 +290,7 @@ describe("CourseHub for a student", () => {
     expect(text()).toContain("No posts yet. Start the discussion above.");
   });
 
-  const attended = { myAttendance: { attended: 1, held: 2, total: 5 } };
+  const attended = { myAttendance: { attended: 1, held: 2, unmarked: 0, total: 5 } };
   it("says how many more sessions earn the certificate, or that it can't be reached", async () => {
     await mount(hub(attended), "/", undefined, { sessionsForCertificate: 4 });
     expect(text()).toContain("1 of 2 so far");
@@ -299,6 +299,71 @@ describe("CourseHub for a student", () => {
     container!.remove();
     await mount(hub(attended), "/", undefined, { sessionsForCertificate: 5 });
     expect(text()).toContain("Not enough sessions left");
+  });
+
+  it("doesn't count a session nobody has marked yet as missed", async () => {
+    await mount(hub({ myAttendance: { attended: 0, held: 1, unmarked: 1, total: 4 } }), "/", undefined, { sessionsForCertificate: 4 });
+    expect(text()).toContain("Attend 4 more");
+    act(() => root!.unmount());
+    container!.remove();
+    await mount(hub({ myAttendance: { attended: 0, held: 1, unmarked: 0, total: 4 } }), "/", undefined, { sessionsForCertificate: 4 });
+    expect(text()).toContain("Not enough sessions left");
+  });
+
+  it("keeps what someone types while their post is being sent, and empties the box otherwise", async () => {
+    let finish!: () => void;
+    const action = () => new Promise((r) => (finish = () => r({ ok: true })));
+    await mount(hub(), "/?tab=discussions", action);
+    const box = () => document.body.querySelector<HTMLTextAreaElement>('textarea[name="body"]')!;
+    const type = (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box(), value);
+        box().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    await type("First");
+    await act(async () => button("Post")!.click());
+    await type("First, and more");
+    finish();
+    await settle();
+    expect(box().value).toBe("First, and more");
+    await act(async () => button("Post")!.click());
+    finish();
+    await settle();
+    expect(box().value).toBe("");
+  });
+
+  it("keeps a reply open with what was typed while it was being sent, and closes it otherwise", async () => {
+    let finish!: () => void;
+    const action = () => new Promise((r) => (finish = () => r({ ok: true })));
+    const thread = { id: "p1", body: "Hi", authorId: "u2", authorName: "Grace", createdAt: "2026-11-01T12:00:00Z", isInstructor: false, replies: [] };
+    await mount(hub({ threads: [thread] }), "/?tab=discussions", action);
+    const box = () => document.body.querySelector<HTMLTextAreaElement>('textarea[placeholder="Write a reply…"]')!;
+    const send = () => act(async () => box().closest("form")!.requestSubmit());
+    const type = (value: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box(), value);
+        box().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    await act(async () => button("Reply")!.click());
+    await type("First");
+    await send();
+    await type("First, and more");
+    finish();
+    await settle();
+    expect(box().value).toBe("First, and more");
+    await send();
+    finish();
+    await settle();
+    expect(box()).toBeNull();
+    await act(async () => button("Reply")!.click());
+    expect(box().value).toBe("");
+  });
+
+  it("shows a course's emoji whole when its title starts with one", async () => {
+    await mount(hub(), "/", undefined, { title: "🚀 Launch" });
+    expect(Array.from(document.body.querySelectorAll("header span")).some((el) => el.textContent === "🚀")).toBe(true);
   });
 
   it("shows a previewing instructor no progress and no Withdraw, and keeps the preview from tab to tab", async () => {

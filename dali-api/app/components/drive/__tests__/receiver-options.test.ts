@@ -45,6 +45,7 @@ describe("eligibleSlotsFor", () => {
   it("offers the project's Meetings to Core and to its members, named by project id", () => {
     const core = eligibleSlotsFor("projects", "p1", true, false);
     expect(core).toEqual([{ processType: "Project", processId: "p1", folderType: "Meetings" }]);
+    expect(eligibleSlotsFor("projects-all", "p1", true, false)).toEqual(core);
     expect(eligibleSlotsFor("project:p1", "p1", false, true)).toEqual(core);
     expect(eligibleSlotsFor("project:p1", "p1", false, false)).toEqual([]);
   });
@@ -74,6 +75,7 @@ describe("projectIdFor", () => {
   it("walks a Projects drive folder up to its synthetic project folder", () => {
     expect(projectIdFor("projects", items, "b")).toBe("p1");
     expect(projectIdFor("projects", items, "a")).toBe("p1");
+    expect(projectIdFor("projects-all", items, "b")).toBe("p1");
   });
 
   it("has no project for the synthetic project folder itself or for other scopes", () => {

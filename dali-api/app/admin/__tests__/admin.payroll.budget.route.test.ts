@@ -187,6 +187,33 @@ describe("budget action — intent dispatch + validation", () => {
     expect(upsertRevenue).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["12,000", 12000],
+    ["$12,000.50", 12000.5],
+    [" 1 200 ", 1200],
+    ["-$300", -300],
+    ["", 0],
+  ])("upsert-revenue: reads %j as %d", async (revenue, amount) => {
+    const res = await action({
+      request: postReq({ intent: "upsert-revenue", projectId: "p1", chartString: "cs", termId: "t", revenue }),
+      params: {},
+      context: {},
+    } as any);
+    expect(res.status).toBe(200);
+    expect(upsertRevenue).toHaveBeenCalledWith({ projectId: "p1", chartString: "cs", termId: "t" }, amount, BY);
+  });
+
+  it.each(["12k", "Infinity"])("upsert-revenue: refuses %j in plain words", async (revenue) => {
+    const res = await action({
+      request: postReq({ intent: "upsert-revenue", projectId: "p1", chartString: "cs", termId: "t", revenue }),
+      params: {},
+      context: {},
+    } as any);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ ok: false, error: "Enter an amount, such as 12000." });
+    expect(upsertRevenue).not.toHaveBeenCalled();
+  });
+
   it("upsert-revenue: rejects a blank chartString with 400", async () => {
     const res = await action({
       request: postReq({

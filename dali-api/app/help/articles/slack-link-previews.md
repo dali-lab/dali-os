@@ -32,4 +32,4 @@ A message with several links shows five previews at most.
 
 ## Choose Core's channel
 
-Core members set this in [Core settings, Slack](/core/slack). Add the DALI OS app to the channel in Slack, copy the channel's link, paste it and click **Save**. It has to be a private channel, because everyone in it can read the notes in the picture.
+Core members set this in [Core settings, Slack](/core/slack). Add the DALI OS app to the channel in Slack, copy the channel's link, paste it and click **Save changes**. It has to be a private channel, because everyone in it can read the notes in the picture.

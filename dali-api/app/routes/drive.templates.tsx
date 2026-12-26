@@ -5,6 +5,8 @@ import { SectionHeading } from "~/components/SectionHeading";
 import { useLoaderData, useNavigate } from "react-router";
 import type { Route } from "./+types/drive.templates";
 import { useState } from "react";
+import { useToast } from "~/components/ui/toast";
+import { driveErrorFrom } from "~/components/drive/move-item";
 import {
   LayoutTemplate,
 } from "lucide-react";
@@ -55,6 +57,7 @@ const KIND_META: { kind: TemplateKind; label: string; blurb: string }[] = [
 export default function DriveTemplates() {
   const { templates, userId, spaces } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const toast = useToast();
   const [creating, setCreating] = useState<string | null>(null);
 
   // Both kinds "start" something. Page templates duplicate into the Lab
@@ -77,10 +80,15 @@ export default function DriveTemplates() {
             : { templatePageId: item.id, targetWorkspaceType: "Lab" },
         ),
       });
-      if (!res.ok) throw new Error("Failed to create from template");
+      if (!res.ok) {
+        toast.error((await driveErrorFrom(res)) ?? "Couldn't create the document");
+        setCreating(null);
+        return;
+      }
       const { id } = (await res.json()) as { id: string };
       navigate(`/documents/${id}`);
     } catch {
+      toast.error("Couldn't create the document");
       setCreating(null);
     }
   }

@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { Columns2, Rows2, Plus } from "lucide-react";
 import { useState } from "react";
 import { FormField } from "~/components/ui/FormField";
@@ -134,6 +135,7 @@ export function ChipsEditor({
                   ariaLabel={`Edit ${it.label || "link"}`}
                   onClose={() => closePop(i)}
                   onKeyDown={(e) => {
+                    if (isComposing(e)) return;
                     if (e.key === "Escape") {
                       e.stopPropagation();
                       cancelPop(i);

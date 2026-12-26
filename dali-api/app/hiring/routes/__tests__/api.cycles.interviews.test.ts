@@ -10,9 +10,11 @@ vi.mock("~/hiring/lib/scheduling", () => ({ availabilityByInterview: vi.fn() }))
 vi.mock("~/hiring/lib/blind-review.server", () => ({
   applicationBlindLabelsForViewer: vi.fn(async () => new Map()),
 }));
+vi.mock("~/hiring/lib/cycle-access.server", () => ({ seesAllCycleDomains: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
 import { availabilityByInterview } from "~/hiring/lib/scheduling";
 import { loader } from "~/hiring/routes/api.cycles.$cycleId.interviews";
 
@@ -40,6 +42,7 @@ const candidate = (
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "me" } } as any);
+  vi.mocked(seesAllCycleDomains).mockResolvedValue(true);
   mockPrisma.interview = { findMany: vi.fn().mockResolvedValue([]) };
   mockPrisma.domainApplication = { findMany: vi.fn().mockResolvedValue([]) };
 });

@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Z } from "~/components/ui/z";
 import { submitLogout } from "~/lib/logout";
@@ -162,6 +163,7 @@ const SECTION_ORDER = [
   "Partner applications",
   "Resources",
   "Help",
+  "Developer docs",
 ];
 
 const NO_ROLES: CommandPaletteRoles = {
@@ -509,6 +511,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
+    if (isComposing(e)) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       // Wrap around: past the last item jumps back to the first, and vice versa.

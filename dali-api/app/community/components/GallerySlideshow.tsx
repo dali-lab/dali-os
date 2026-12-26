@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { lockPageScroll } from "~/lib/page-scroll-lock";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -115,13 +116,7 @@ export function GallerySlideshow({
     };
   }, []);
 
-  useEffect(() => {
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, []);
+  useEffect(() => lockPageScroll(), []);
 
   if (!photo) return null;
   const shown = Math.min(index + 1, photos.length);

@@ -24,7 +24,7 @@ The sidebar badge on **Term forms** counts everything under Needs Core, across e
 ## Open a form for a term
 
 1. On the overview, choose **Open for** the next season, or open the form's page and choose it in the page bar.
-2. Optionally set **Open on** to schedule it, and a close date and time. Leave the close date empty to keep the form open until Core closes it.
+2. Optionally set **Open on** to schedule it, and a close date and time. Times are Eastern. Leave the close date empty to keep the form open until Core closes it.
 3. Turn on **Remind missing members the day before** if you want an automatic reminder before it closes.
 4. Choose **Open**.
 
@@ -32,13 +32,13 @@ Opening copies the current form's questions and columns for the new term, so las
 
 If last term's form is still open, opening the next term stops it collecting. The dialog tells you.
 
-New responses always go to the newest term that has a form. Once a newer term has one, an earlier term is closed: you can still read its responses and match its columns, but you can't change its form, open it or lock the app with it.
+New responses always go to the newest term that has a form. Once a newer term has one, an earlier term is closed: you can still read its responses and match its columns, but you can't change its form, open it or lock the app with it. A term that never opened the form can't open it once the term is over or a newer term has the form, and its page says it never opened.
 
 A form that is still open once its term has started shows **Still open** with a **Close** button. It stays on that term until you close it.
 
 ## Responses and missing members
 
-On a form's page, **Responded** shows the table, with search, domain and column filters, and **Export CSV**. **Add response** is at the right end of the tab row. For intent to work and project bids, **Missing** lists the active members who aren't staff and haven't responded. Level up has no Missing tab, because nobody is expected to submit.
+On a form's page, **Responded** shows the table, with search, domain and column filters, and **Export**. **Add response** is at the right end of the tab row. For intent to work and project bids, **Missing** lists the active members who aren't staff and haven't responded. Level up has no Missing tab, because nobody is expected to submit.
 
 For a closed term, the totals come from who was expected when it closed. Terms closed before this page existed show how many responded, with no total.
 

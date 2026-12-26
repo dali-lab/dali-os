@@ -18,6 +18,8 @@ import { isCore } from "~/lib/roles";
 import { canViewFile, canEditFile, canManageFileSharing } from "~/lib/fileAccess.server";
 import { getDownloadUrl } from "~/lib/s3.server";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
+import { useToast } from "~/components/ui/toast";
+import { driveErrorFrom } from "~/components/drive/move-item";
 import { formatBytes, uploadFileToS3 } from "~/lib/upload-client";
 import { CommentsRail } from "~/components/collab/CommentsRail";
 import { FilePreview } from "~/components/FilePreview";
@@ -217,13 +219,10 @@ export default function FilePage() {
   const [error, setError] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
 
-  // Which version the preview panel shows. Defaults to the current version
-  // (versions are newest-first, and the current one is usually newest).
-  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
-    versions.find((v) => v.isCurrent)?.id ?? versions[0]?.id ?? null,
-  );
+  const toast = useToast();
+  const [pickedVersionId, setPickedVersionId] = useState<string | null>(null);
   const selected =
-    versions.find((v) => v.id === selectedVersionId) ?? versions[0] ?? null;
+    versions.find((v) => v.id === pickedVersionId) ?? versions.find((v) => v.isCurrent) ?? versions[0] ?? null;
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0];
@@ -244,6 +243,7 @@ export default function FilePage() {
         const b = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(b.error ?? "Failed to upload new version");
       }
+      setPickedVersionId(null);
       revalidator.revalidate();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
@@ -253,12 +253,16 @@ export default function FilePage() {
   }
 
   async function rename(next: string) {
-    await fetch(`/api/files/${fileId}`, {
+    const res = await fetch(`/api/files/${fileId}`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ intent: "rename", title: next }),
-    });
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast.error((res && (await driveErrorFrom(res))) ?? "Couldn't rename. Try again.");
+      return;
+    }
     revalidator.revalidate();
   }
 
@@ -268,7 +272,7 @@ export default function FilePage() {
       {selected && (
         <PageBarPortal slot="status">
           <span className="whitespace-nowrap text-sm text-os-muted max-md:hidden">
-            {`${selected.label}, ${formatBytes(selected.sizeBytes)}`}
+            {uploading ? "Uploading…" : `${selected.label}, ${formatBytes(selected.sizeBytes)}`}
           </span>
         </PageBarPortal>
       )}
@@ -348,11 +352,12 @@ export default function FilePage() {
                 role="button"
                 tabIndex={0}
                 aria-pressed={v.id === selected?.id}
-                onClick={() => setSelectedVersionId(v.id)}
+                onClick={() => setPickedVersionId(v.id)}
                 onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    setSelectedVersionId(v.id);
+                    setPickedVersionId(v.id);
                   }
                 }}
                 className={`flex items-center justify-between gap-3 px-3 py-2.5 text-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${

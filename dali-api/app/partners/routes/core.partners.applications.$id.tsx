@@ -7,6 +7,7 @@ import {
   Form,
   Link,
   redirect,
+  replace,
   useActionData,
   useLoaderData,
   useNavigate,
@@ -18,7 +19,6 @@ import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { PageTabRow } from "~/components/os-page";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { IconButton } from "~/components/ui/IconButton";
-import { deletePartnerApplication } from "../lib/partner-application-delete.server";
 import { useDeleteApplicationRow } from "../components/application/useDeleteApplicationRow";
 import { PageBarMenuItems, PageBarTitle } from "~/components/shell/page-bar-slot";
 import { useToast } from "~/components/ui/toast";
@@ -26,48 +26,24 @@ import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/core.partners.applications.$id";
 import { prisma } from "~/lib/db.server";
-import { withEvents } from "~/lib/events/emit.server";
-import { updatePartnerApplication } from "../lib/partner-application-update.server";
-import { BadRequestError, NotFoundError } from "~/lib/http-error";
-import { promotePartnerApplication } from "../lib/partner-promote.server";
-import { updateProjectSettings } from "~/projects/lib/project-settings.server";
-import { APPLICATION_TZ, APPLICATION_TZ_LABEL, formatInTimeZone, zonedDateTimeLocalToUtc } from "~/lib/timezone";
-import { debriefPartnerMeeting, logPartnerMeeting } from "../lib/partner-meetings.server";
+import { runPartnerApplicationIntent } from "../lib/partner-application-intent.server";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { isCore } from "~/lib/roles";
 import { coreHandle } from "~/core/coreNav";
-import { PARTNER_STAGE_LABELS as STAGE_LABEL, isPartnerStage, isPartnerRejectReason } from "../lib/partner-application";
-import { PROJECT_FUNDING_TYPES } from "~/lib/chart-string";
+import { PARTNER_STAGE_LABELS as STAGE_LABEL } from "../lib/partner-application";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
-import { EVAL_CRITERIA, EVAL_CRITERIA_VERSION } from "../lib/discovery-rubric";
-import {
-  sendTriageNextStepsEmail,
-  sendMeetingInviteEmail,
-  sendDecisionAcceptedEmail,
-  sendDecisionRejectedEmail,
-  sendLearnMoreRequestEmail,
-} from "../lib/partner-emails.server";
-import {
-  logPartnerActivity,
-  setApplicationStage,
-} from "../lib/partner-activity.server";
-import { getFrontendUrl } from "~/lib/app-env";
-import type { PartnerMeetingOutcome } from "~/generated/prisma/enums";
 import { getPartnerContactEmailThreads } from "../lib/partner-email.server";
 import {
   partnerContractStatus,
   listPartnerContractDocuments,
-  handleContractIntent,
-  withdrawPartnerContract,
 } from "../lib/partner-contract.server";
-import { handleSowIntent } from "../lib/partner-finance.server";
 import { PropertyRail } from "../components/application/PropertyRail";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { postPartnerApplicationIntent } from "../lib/partner-detail-fetch";
@@ -376,446 +352,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     return { error: "You don't have permission to edit this application." };
   }
 
-  const form = await request.formData();
-  const intent = (form.get("intent") as string | null) ?? "details";
-  const actor = { actorUserId: auth.user.sub, request };
-
-  if (intent === "delete") {
-    const result = await deletePartnerApplication(params.id, auth.user.sub, request);
-    if (!result.ok) return { error: result.message };
-    return redirect("/core/partners");
-  }
-
-  if (intent === "title") {
-    const title = (form.get("title") as string | null)?.trim() ?? "";
-    if (!title) return { error: "Title is required." };
-    await updatePartnerApplication(params.id, { title }, actor);
-  } else if (intent === "icon") {
-    const iconEmoji = (form.get("iconEmoji") as string | null)?.trim() || null;
-    const app = await prisma.partnerApplication.findUnique({
-      where: { id: params.id },
-      select: { resultingProjectId: true },
-    });
-    if (!app) return { error: "That application no longer exists." };
-    if (app.resultingProjectId) {
-      await updateProjectSettings({
-        projectId: app.resultingProjectId,
-        actorId: auth.user.sub,
-        isCore: true,
-        request,
-        patch: { iconEmoji: iconEmoji ?? "" },
-      });
-    } else {
-      await updatePartnerApplication(params.id, { iconEmoji }, actor);
-    }
-  } else if (intent === "pi") {
-    const piUserId = (form.get("piUserId") as string | null) || null;
-    if (piUserId && !(await isCore(piUserId))) return { error: "A PI must be a Core member." };
-    await updatePartnerApplication(params.id, { piUserId }, actor);
-  } else if (intent === "stage") {
-    const stage = form.get("stage");
-    if (!isPartnerStage(stage)) {
-      return { error: "Invalid stage." };
-    }
-    await setApplicationStage(prisma, {
-      applicationId: params.id,
-      to: stage,
-      actorUserId: auth.user.sub,
-      request,
-    });
-  } else if (intent === "details") {
-    const summaryRaw = (form.get("summary") as string | null)?.trim() ?? "";
-    // The form posts one targetTermId per selected term; blank/duplicate
-    // entries are dropped so an empty list cleanly clears all target terms.
-    const termIds = [
-      ...new Set(
-        form
-          .getAll("targetTermId")
-          .map((v) => String(v).trim())
-          .filter(Boolean),
-      ),
-    ];
-    if (termIds.length > 0) {
-      const found = await prisma.term.findMany({
-        where: { id: { in: termIds } },
-        select: { id: true },
-      });
-      if (found.length !== termIds.length) {
-        return { error: "One of those terms no longer exists." };
-      }
-    }
-    // Keep retained join rows: they now own term-specific planning metadata.
-    await withEvents(async (tx) => {
-      await updatePartnerApplication(params.id, { summary: summaryRaw === "" ? null : summaryRaw }, actor, tx);
-      await tx.partnerApplicationTargetTerm.deleteMany({
-        where: { applicationId: params.id, termId: { notIn: termIds } },
-      });
-      await tx.partnerApplicationTargetTerm.createMany({
-        data: termIds.map((termId) => ({
-          applicationId: params.id,
-          termId,
-        })),
-        skipDuplicates: true,
-      });
-    });
-  } else if (intent === "promote") {
-    const orgName = form.get("orgName");
-    try {
-      const result = await promotePartnerApplication({
-        applicationId: params.id,
-        orgName: typeof orgName === "string" ? orgName : undefined,
-        actorUserId: auth.user.sub,
-        request,
-      });
-      return redirect(`/projects/${result.projectId}`);
-    } catch (err) {
-      if (err instanceof NotFoundError) return { error: "That application no longer exists." };
-      if (err instanceof BadRequestError) {
-        return { error: "Pick at least one target term before reopening the project." };
-      }
-      throw err;
-    }
-
-  // ─── CRM intents ────────────────────────────────────────────────────────
-
-  } else if (
-    intent === "offer-meeting" ||
-    intent === "send-application" ||
-    intent === "reject" ||
-    intent === "learn-more" ||
-    intent === "accept" ||
-    intent === "eval" ||
-    intent === "acceptance" ||
-    intent === "meeting-create" ||
-    intent === "meeting-debrief" ||
-    intent === "note" ||
-    intent === "next-step" ||
-    intent === "hold" ||
-    intent === "deal-terms" ||
-    intent === "summary" ||
-    intent === "contract-send" ||
-    intent === "contract-withdraw" ||
-    intent === "sow-state"
-  ) {
-    if (intent === "offer-meeting") {
-      const when = (form.get("when") as string | null)?.trim() ?? "";
-      const details = (form.get("details") as string | null)?.trim() || undefined;
-      if (!when) return { error: "Meeting time is required." };
-      const applicant = await prisma.partnerApplication.findUnique({
-        where: { id: params.id },
-        select: { applicantContact: { select: { name: true, email: true } } },
-      });
-      await setApplicationStage(prisma, {
-        applicationId: params.id,
-        to: "Interview",
-        actorUserId: auth.user.sub,
-        request,
-      });
-      if (applicant?.applicantContact?.email) {
-        await sendMeetingInviteEmail(
-          applicant.applicantContact.email,
-          applicant.applicantContact.name,
-          when,
-          details,
-          { applicationId: params.id, actorUserId: auth.user.sub },
-        );
-      }
-
-    } else if (intent === "send-application") {
-      const nextSteps =
-        (form.get("nextSteps") as string | null)?.trim() ||
-        `We'd love to learn more about your project. Please fill out our application at ${getFrontendUrl()}/partner/apply`;
-      const applicant = await prisma.partnerApplication.findUnique({
-        where: { id: params.id },
-        select: { applicantContact: { select: { name: true, email: true } } },
-      });
-      // No stage change — this just nudges the partner toward the application
-      // form. A card can sit in New and get this email more than once.
-      if (applicant?.applicantContact?.email) {
-        await sendTriageNextStepsEmail(
-          applicant.applicantContact.email,
-          applicant.applicantContact.name,
-          nextSteps + `\n\nApply here: ${getFrontendUrl()}/partner/apply`,
-          { applicationId: params.id, actorUserId: auth.user.sub },
-        );
-      }
-
-    } else if (intent === "reject") {
-      const rejectReason = form.get("rejectReason");
-      if (!isPartnerRejectReason(rejectReason)) {
-        return { error: "Choose a rejection reason." };
-      }
-      const reason = (form.get("reason") as string | null)?.trim() || undefined;
-      const applicant = await prisma.partnerApplication.findUnique({
-        where: { id: params.id },
-        select: { applicantContact: { select: { name: true, email: true } } },
-      });
-      await setApplicationStage(prisma, {
-        applicationId: params.id,
-        to: "Rejected",
-        actorUserId: auth.user.sub,
-        request,
-        data: { decisionReason: reason ?? null, rejectReason },
-        meta: { rejectReason, ...(reason ? { reason } : {}) },
-      });
-      if (applicant?.applicantContact?.email) {
-        await sendDecisionRejectedEmail(
-          applicant.applicantContact.email,
-          applicant.applicantContact.name,
-          reason,
-          { applicationId: params.id, actorUserId: auth.user.sub },
-        );
-      }
-
-    } else if (intent === "learn-more") {
-      const whatWeNeed = (form.get("whatWeNeed") as string | null)?.trim() ?? "";
-      if (!whatWeNeed) return { error: "Please describe what you need from the partner." };
-      const applicant = await prisma.partnerApplication.findUnique({
-        where: { id: params.id },
-        select: { applicantContact: { select: { name: true, email: true } } },
-      });
-      // No stage change — "learn more" is a side-request, not a funnel move.
-      await updatePartnerApplication(params.id, { decisionReason: whatWeNeed }, actor);
-      if (applicant?.applicantContact?.email) {
-        await sendLearnMoreRequestEmail(
-          applicant.applicantContact.email,
-          applicant.applicantContact.name,
-          whatWeNeed,
-          { applicationId: params.id, actorUserId: auth.user.sub },
-        );
-      }
-
-    } else if (intent === "accept") {
-      const app = await prisma.partnerApplication.findUnique({
-        where: { id: params.id },
-        select: {
-          title: true,
-          applicantContact: { select: { name: true, email: true } },
-        },
-      });
-      await setApplicationStage(prisma, {
-        applicationId: params.id,
-        to: "Accepted",
-        actorUserId: auth.user.sub,
-        request,
-      });
-      if (app?.applicantContact?.email) {
-        await sendDecisionAcceptedEmail(
-          app.applicantContact.email,
-          app.applicantContact.name,
-          app.title,
-          { applicationId: params.id, actorUserId: auth.user.sub },
-        );
-      }
-
-    } else if (intent === "eval") {
-      const rubric: Record<string, unknown> = {};
-      for (const c of EVAL_CRITERIA) {
-        const raw = form.get(`score_${c.key}`);
-        if (raw !== null && raw !== "") {
-          const n = Number(raw);
-          if (Number.isInteger(n) && n >= 1 && n <= 5) rubric[c.key] = n;
-        }
-      }
-      const notes = (form.get("evalNotes") as string | null)?.trim() || undefined;
-      if (notes) rubric.notes = notes;
-      rubric.criteriaVersion = EVAL_CRITERIA_VERSION;
-
-      const interviewRatingRaw = form.get("interviewRating");
-      const interviewRating =
-        interviewRatingRaw !== null && interviewRatingRaw !== ""
-          ? Math.min(5, Math.max(1, Math.round(Number(interviewRatingRaw))))
-          : null;
-
-      await updatePartnerApplication(
-        params.id,
-        {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          evalRubric: rubric as any,
-          ...(interviewRating !== null ? { interviewRating } : {}),
-        },
-        actor,
-      );
-      await logPartnerActivity(prisma, {
-        applicationId: params.id,
-        actorUserId: auth.user.sub,
-        type: "Evaluated",
-        ...(interviewRating !== null
-          ? { metadata: { interviewRating } }
-          : {}),
-      });
-
-    } else if (intent === "acceptance") {
-      const ambiguityRaw = form.get("ambiguityRating");
-      const ambiguityRating =
-        ambiguityRaw !== null && ambiguityRaw !== ""
-          ? Math.min(5, Math.max(1, Math.round(Number(ambiguityRaw))))
-          : null;
-      const fundingTypeRaw = form.get("fundingType");
-      const fundingType =
-        typeof fundingTypeRaw === "string" &&
-        (PROJECT_FUNDING_TYPES as readonly string[]).includes(fundingTypeRaw)
-          ? (fundingTypeRaw as (typeof PROJECT_FUNDING_TYPES)[number])
-          : null;
-      await updatePartnerApplication(
-        params.id,
-        {
-          ...(ambiguityRating !== null ? { ambiguityRating } : {}),
-          fundingType,
-        },
-        actor,
-      );
-
-    } else if (intent === "meeting-create") {
-      const dateRaw = (form.get("meetingDate") as string | null)?.trim() ?? "";
-      if (!dateRaw) return { error: "Meeting date is required." };
-      const scheduledAt = zonedDateTimeLocalToUtc(dateRaw, APPLICATION_TZ);
-      if (!scheduledAt || isNaN(scheduledAt.getTime())) return { error: "Invalid meeting date." };
-      const attendeeUserIds = form
-        .getAll("attendeeUserIds")
-        .map((v) => String(v).trim())
-        .filter(Boolean);
-      const notes = (form.get("meetingNotes") as string | null)?.trim() || undefined;
-
-      const app = await prisma.partnerApplication.findUnique({
-        where: { id: params.id },
-        select: { applicantContact: { select: { name: true, email: true } } },
-      });
-      try {
-        await logPartnerMeeting({
-          applicationId: params.id,
-          scheduledAt,
-          attendeeUserIds,
-          notes: notes ?? null,
-          actorUserId: auth.user.sub,
-        });
-      } catch (err) {
-        if (err instanceof NotFoundError) return { error: "That application no longer exists." };
-        throw err;
-      }
-
-      const notifyPartner = form.get("notifyPartner") === "on";
-      if (notifyPartner && app?.applicantContact?.email) {
-        const when = `${formatInTimeZone(scheduledAt, APPLICATION_TZ, {
-          dateStyle: "long",
-          timeStyle: "short",
-        })} ${APPLICATION_TZ_LABEL}`;
-        await sendMeetingInviteEmail(
-          app.applicantContact.email,
-          app.applicantContact.name,
-          when,
-          notes,
-          { applicationId: params.id, actorUserId: auth.user.sub },
-        );
-      }
-
-    } else if (intent === "meeting-debrief") {
-      const meetingId = (form.get("meetingId") as string | null)?.trim() ?? "";
-      if (!meetingId) return { error: "Meeting ID is required." };
-      const debrief = (form.get("debrief") as string | null)?.trim() || null;
-      const outcomeRaw = (form.get("outcome") as string | null)?.trim() ?? "";
-      const validOutcomes: PartnerMeetingOutcome[] = ["Advance", "Hold", "Reject", "MoreInfoNeeded"];
-      const outcome = validOutcomes.includes(outcomeRaw as PartnerMeetingOutcome)
-        ? (outcomeRaw as PartnerMeetingOutcome)
-        : null;
-      try {
-        await debriefPartnerMeeting({
-          applicationId: params.id,
-          meetingId,
-          debrief,
-          outcome,
-          actorUserId: auth.user.sub,
-        });
-      } catch (err) {
-        if (err instanceof NotFoundError) return { error: "That meeting no longer exists." };
-        throw err;
-      }
-
-    } else if (intent === "note") {
-      const body = (form.get("body") as string | null)?.trim() ?? "";
-      if (!body) return { error: "Note can't be empty." };
-      await logPartnerActivity(prisma, {
-        applicationId: params.id,
-        actorUserId: auth.user.sub,
-        type: "Note",
-        body,
-      });
-
-    } else if (intent === "next-step") {
-      const nextStep = (form.get("nextStep") as string | null)?.trim() ?? "";
-      const nextStepDueAtRaw = (form.get("nextStepDueAt") as string | null)?.trim() ?? "";
-      const nextStepDueAt = nextStepDueAtRaw ? new Date(nextStepDueAtRaw) : null;
-      if (nextStepDueAt && isNaN(nextStepDueAt.getTime())) {
-        return { error: "Invalid due date." };
-      }
-      await updatePartnerApplication(
-        params.id,
-        { nextStep: nextStep === "" ? null : nextStep, nextStepDueAt },
-        actor,
-      );
-
-    } else if (intent === "hold") {
-      const holdUntilRaw = (form.get("holdUntil") as string | null)?.trim() ?? "";
-      const holdUntil = holdUntilRaw ? new Date(holdUntilRaw) : null;
-      if (holdUntil && isNaN(holdUntil.getTime())) {
-        return { error: "Invalid paused-until date." };
-      }
-      await updatePartnerApplication(params.id, { holdUntil }, actor);
-
-    } else if (intent === "deal-terms") {
-      const fundingTypeRaw = form.get("fundingType");
-      const fundingType =
-        typeof fundingTypeRaw === "string" &&
-        (PROJECT_FUNDING_TYPES as readonly string[]).includes(fundingTypeRaw)
-          ? (fundingTypeRaw as (typeof PROJECT_FUNDING_TYPES)[number])
-          : null;
-      const feeCentsRaw = (form.get("feeCents") as string | null)?.trim() ?? "";
-      const feeCents = feeCentsRaw ? Math.max(0, Math.round(Number(feeCentsRaw))) : null;
-      if (feeCentsRaw && (feeCents === null || isNaN(feeCents))) {
-        return { error: "Invalid fee." };
-      }
-      const legalEntityName = (form.get("legalEntityName") as string | null)?.trim() || null;
-      const legalEntityAddress = (form.get("legalEntityAddress") as string | null)?.trim() || null;
-      const paymentSchedule = (form.get("paymentSchedule") as string | null)?.trim() || null;
-      await updatePartnerApplication(
-        params.id,
-        { fundingType, feeCents, legalEntityName, legalEntityAddress, paymentSchedule },
-        actor,
-      );
-
-    } else if (intent === "summary") {
-      const summaryRaw = (form.get("summary") as string | null)?.trim() ?? "";
-      await updatePartnerApplication(params.id, { summary: summaryRaw === "" ? null : summaryRaw }, actor);
-
-    } else if (intent === "contract-send") {
-      const result = await handleContractIntent(form, {
-        applicationId: params.id,
-        actorUserId: auth.user.sub,
-        request,
-      });
-      if ("error" in result) return { error: result.error };
-
-    } else if (intent === "contract-withdraw") {
-      const result = await withdrawPartnerContract({
-        applicationId: params.id,
-        actorUserId: auth.user.sub,
-        request,
-      });
-      if ("error" in result) return { error: result.error };
-
-    } else if (intent === "sow-state") {
-      const result = await handleSowIntent(form, {
-        applicationId: params.id,
-        actorUserId: auth.user.sub,
-        request,
-      });
-      if ("error" in result) return { error: result.error };
-    }
-
-  } else {
-    return { error: "Unknown action." };
-  }
-  return redirect(`/core/partners/applications/${params.id}${new URL(request.url).search}`);
+  const result = await runPartnerApplicationIntent(await request.formData(), {
+    applicationId: params.id,
+    actorUserId: auth.user.sub,
+    request,
+  });
+  if ("error" in result) return result;
+  if (result.redirectTo) return redirect(result.redirectTo);
+  return replace(`/core/partners/applications/${params.id}${new URL(request.url).search}`);
 }
 
 // loader returns redirect() (a Response) on auth-fail branches; the component
@@ -823,6 +367,11 @@ export async function action({ request, params }: Route.ActionArgs) {
 type LoaderData = Exclude<Awaited<ReturnType<typeof loader>>, Response>;
 
 export default function PartnerApplicationDetail() {
+  const { application } = useLoaderData<typeof loader>();
+  return <ApplicationRecord key={application.id} />;
+}
+
+function ApplicationRecord() {
   const {
     application,
     formAnswers,
@@ -1151,7 +700,7 @@ function DomainScopeBlock({
                 <span className="text-sm font-medium text-foreground">{d.domainName}</span>
                 {!isEmptyBlocks(d.expectedChallenges) ? (
                   <DocEditor
-                    key={d.id}
+                    key={JSON.stringify(d.expectedChallenges)}
                     features="notes"
                     density="compact"
                     editable={false}

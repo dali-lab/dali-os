@@ -4,9 +4,9 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { quoted } from "~/lib/confirm-copy";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageRowControls } from "~/components/os-page";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
-import { useFetcher, useRevalidator, useSearchParams } from "react-router";
+import { useFetcher, useRevalidator, useSearchParams, type FetcherWithComponents } from "react-router";
 import { ExternalLink, ListChecks, Plus, X } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -15,6 +15,7 @@ import type { StatusMeaning } from "~/lib/status-meaning";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
+import { ModalCancel } from "~/components/Modal";
 import { Drawer } from "~/components/ui/Drawer";
 import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
@@ -89,6 +90,11 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
     total: data.matching - data.pending.length,
   });
   const items = [...data.pending, ...sent];
+  const toast = useToast();
+  const cancel: CancelFetcher = useFetcher();
+  useEffect(() => {
+    if (cancel.data?.canceled === false) toast.error("It already went out.");
+  }, [cancel.data, toast]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -157,7 +163,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
                   {a.dueAt && <span className="text-os-muted"> · due {formatDateShort(a.dueAt, tz)}</span>}
                 </div>
               )}
-              <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} title={a.title} />}</div>
+              <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} title={a.title} fetcher={cancel} />}</div>
             </li>
           ))}
         </ul>
@@ -240,9 +246,9 @@ export function AttachFormField({
   );
 }
 
-function CancelScheduled({ id, title }: { id: string; title: string }) {
-  const fetcher = useFetcher();
-  const os = useOsChrome();
+type CancelFetcher = FetcherWithComponents<{ canceled?: boolean }>;
+
+function CancelScheduled({ id, title, fetcher }: { id: string; title: string; fetcher: CancelFetcher }) {
   const confirmSubmit = useConfirmSubmit();
   return (
     <fetcher.Form
@@ -325,8 +331,7 @@ export function Composer({
   };
 
   const close = () => {
-    setBodyBlocks(null);
-    setEditorKey((k) => k + 1);
+    reset();
     onClose();
   };
 
@@ -391,12 +396,11 @@ export function Composer({
     <Drawer
       open={open}
       onClose={close}
+      isDirty={groupIds.length + userIds.length > 0 || undefined}
       title="New announcement"
       footer={
         <div className="flex justify-end gap-2">
-          <button type="button" className={buttonClasses("ghost")} onClick={close}>
-            Cancel
-          </button>
+          <ModalCancel onCancel={close} />
           <Button variant="primary" type="button" onClick={send} pending={sending}>
             {sendLater ? "Schedule" : "Send now"}
           </Button>

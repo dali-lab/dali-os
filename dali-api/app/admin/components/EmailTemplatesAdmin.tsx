@@ -83,6 +83,27 @@ function lint(text: string, allowed: readonly string[]) {
   };
 }
 
+type TemplateSaveResult = { saved?: true; rolledBack?: true; testSent?: true; error?: string };
+
+/** Sends the open template's changes. It lives above TemplatePanel, which remounts when the stored copy changes. */
+function useTemplateSave(templateKey: EmailTemplateKey, onSaved?: () => void) {
+  const toast = useToast();
+  const fetcher = useFetcher<TemplateSaveResult>({ key: `email-template:${templateKey}` });
+  const handled = useRef<unknown>(null);
+  useEffect(() => {
+    const d = fetcher.data;
+    if (fetcher.state !== "idle" || !d || handled.current === d) return;
+    handled.current = d;
+    if (d.testSent) toast.success("Test sent to your DALI email");
+    else if (d.rolledBack) toast.success("Version restored");
+    else if (d.saved) {
+      toast.success("Saved. Every send uses it from now on");
+      onSaved?.();
+    }
+  }, [fetcher.state, fetcher.data, toast, onSaved]);
+  return fetcher;
+}
+
 export function EmailTemplatesAdmin({
   rows,
   versions,
@@ -97,6 +118,7 @@ export function EmailTemplatesAdmin({
   const byKey = useMemo(() => new Map(rows.map((r) => [r.key, r])), [rows]);
   const areas = useMemo(() => groupByArea(query, byKey), [query, byKey]);
   const row = byKey.get(openKey) ?? null;
+  const fetcher = useTemplateSave(openKey);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -144,6 +166,7 @@ export function EmailTemplatesAdmin({
         templateKey={openKey}
         row={row}
         versions={versions}
+        fetcher={fetcher}
       />
     </div>
   );
@@ -173,12 +196,14 @@ function TemplatePanel({
   templateKey,
   row,
   versions,
+  fetcher,
   onClose,
   sample,
 }: {
   templateKey: EmailTemplateKey;
   row: AdminEmailRow | null;
   versions: AdminEmailVersion[];
+  fetcher: ReturnType<typeof useTemplateSave>;
   onClose?: () => void;
   sample?: Record<string, string>;
 }) {
@@ -188,13 +213,14 @@ function TemplatePanel({
   const [viewingId, setViewingId] = useState<string | null>(null);
   const viewing = versions.find((v) => v.id === viewingId) ?? null;
   const previewRef = useRef<HTMLElement>(null);
-  const fetcher = useFetcher<{ saved?: true; rolledBack?: true; testSent?: true; error?: string }>();
+  const [dataAtMount] = useState(fetcher.data);
+  const refused = fetcher.data === dataAtMount ? null : (fetcher.data?.error ?? null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [subject, setSubject] = useState(row?.subject ?? "");
   const [body, setBody] = useState(row?.body ?? "");
   const dirty = subject !== (row?.subject ?? "") || body !== (row?.body ?? "");
   const busy = fetcher.state !== "idle";
-  const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, busy);
+  const [saveError, clearError] = useSaveError(refused, busy);
 
   const warnings = useMemo(() => lint(`${subject}\n${body}`, def.variables), [subject, body, def.variables]);
   const sampleJson = sample ? JSON.stringify(sample) : "";
@@ -228,20 +254,12 @@ function TemplatePanel({
     </fetcher.Form>
   );
 
-  const handled = useRef<unknown>(null);
+  const shownRefusal = useRef<unknown>(null);
   useEffect(() => {
-    const d = fetcher.data;
-    if (fetcher.state !== "idle" || !d || handled.current === d) return;
-    handled.current = d;
-    if (d.error) {
-      if (onClose || !dirty) toast.error(d.error);
-    } else if (d.testSent) toast.success("Test sent to your DALI email");
-    else if (d.saved) {
-      toast.success("Saved. Every send uses it from now on");
-      onClose?.();
-    }
-    else if (d.rolledBack) toast.success("Version restored");
-  }, [fetcher.state, fetcher.data, toast, onClose]);
+    if (fetcher.state !== "idle" || !refused || shownRefusal.current === fetcher.data) return;
+    shownRefusal.current = fetcher.data;
+    if (onClose || !dirty) toast.error(refused);
+  }, [fetcher.state, fetcher.data, refused, toast, onClose]);
 
   const submit = (intent: "save" | "send-test") =>
     fetcher.submit(
@@ -448,6 +466,7 @@ export function EmailEditorModal({
     loader.load(`${EDITOR_ROUTE}?key=${encodeURIComponent(templateKey)}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templateKey]);
+  const fetcher = useTemplateSave(templateKey, onClose);
   if (!loader.data) return null;
   const row = loader.data.rows.find((r) => r.key === templateKey) ?? null;
   return (
@@ -457,6 +476,7 @@ export function EmailEditorModal({
         templateKey={templateKey}
         row={row}
         versions={loader.data.versions}
+        fetcher={fetcher}
         onClose={onClose}
         sample={sample}
       />

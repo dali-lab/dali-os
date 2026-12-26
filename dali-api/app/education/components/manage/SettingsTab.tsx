@@ -131,16 +131,15 @@ export function SettingsTab({ data }: { data: ManageOfferingData }) {
           })}
         </Card>
       </SectionNavLayout>
-      <div className="max-w-reading">
-        <SaveBar
-          dirty={dirty}
-          changed={changed}
-          saving={saving}
-          error={error}
-          onDiscard={discard}
-          onSave={() => formRef.current?.requestSubmit()}
-        />
-      </div>
+      <SaveBar
+        dirty={dirty}
+        changed={changed}
+        saving={saving}
+        error={error}
+        onDiscard={discard}
+        onSave={() => formRef.current?.requestSubmit()}
+        className="max-w-reading"
+      />
     </div>
   );
 }

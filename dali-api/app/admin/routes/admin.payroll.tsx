@@ -1,4 +1,6 @@
 import { formatDateShort } from "~/lib/display";
+import { FetcherResult } from "~/components/FetcherResult";
+import { useToast } from "~/components/ui/toast";
 import { ReconcileEmpty } from "~/admin/components/AdminEmptyStates";
 import { tabCrumb } from "~/lib/page-trails";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
@@ -264,6 +266,20 @@ export default function PayrollReconcile() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [chartWarningDismissed, setChartWarningDismissed] = useState(false);
 
+  const toast = useToast();
+  const [chartSaves, setChartSaves] = useState<ChartStringSave[]>([]);
+  const [chartNotes, setChartNotes] = useState<(ChartStringSave & { warnings: string[] })[]>([]);
+  const onChartStringSend = (save: ChartStringSave) =>
+    setChartSaves((prev) => [...prev.filter((s) => chartStringKey(s) !== chartStringKey(save)), save]);
+  const onChartStringResult = (save: ChartStringSave, result: SetChartStringResult) => {
+    if (!result.ok) return;
+    toast.success(`Chart string saved for ${save.projectName}.`);
+    setChartNotes((prev) => [
+      ...prev.filter((n) => chartStringKey(n) !== chartStringKey(save)),
+      ...(result.warnings.length > 0 ? [{ ...save, warnings: result.warnings }] : []),
+    ]);
+  };
+
   const rec = data.reconciliation;
   const discrepancyCount = rec
     ? rec.discrepancies.assignedNoHours.length +
@@ -326,11 +342,31 @@ export default function PayrollReconcile() {
         }
       />
 
+      {chartSaves.map((save) => (
+        <FetcherResult<SetChartStringResult>
+          key={chartStringKey(save)}
+          fetcherKey={chartStringKey(save)}
+          onResult={(result) => onChartStringResult(save, result)}
+        />
+      ))}
+      {chartNotes
+        .filter((note) => note.termId === data.selected)
+        .map((note) => (
+          <Notice
+            key={chartStringKey(note)}
+            tone="warning"
+            onClose={() => setChartNotes((prev) => prev.filter((n) => n !== note))}
+          >
+            <span className="font-semibold">{note.projectName}:</span> {note.warnings.join(" ")}
+          </Notice>
+        ))}
+
       {data.missingChartStrings.length > 0 && !chartWarningDismissed && data.selected && (
         <ChartStringWarning
           projects={data.missingChartStrings}
           termId={data.selected}
           onDismiss={() => setChartWarningDismissed(true)}
+          onSend={onChartStringSend}
         />
       )}
 
@@ -349,6 +385,7 @@ export default function PayrollReconcile() {
                   chartStrings={data.projectChartStrings}
                   missing={data.missingChartStrings}
                   termId={data.selected}
+                  onSend={onChartStringSend}
                 />
               )}
               {tab === "chart-strings" && <ChartStringsPanel rec={rec!} />}
@@ -416,14 +453,20 @@ function FiguresPanel({ rec, periods }: { rec: ReconciliationResult; periods: Pe
 
 // ─── Chart-string warning + inline entry ─────────────────────────────────────
 
+type ChartStringSave = { projectId: string; projectName: string; termId: string };
+
+const chartStringKey = (save: { projectId: string; termId: string }) => `chart-string:${save.termId}:${save.projectId}`;
+
 function ChartStringWarning({
   projects,
   termId,
   onDismiss,
+  onSend,
 }: {
   projects: MissingChartString[];
   termId: string;
   onDismiss: () => void;
+  onSend: (save: ChartStringSave) => void;
 }) {
   return (
     <Notice
@@ -447,7 +490,7 @@ function ChartStringWarning({
             <li key={p.projectId} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span className="font-semibold text-foreground">{p.name}</span>
               <span className="text-xs text-muted-foreground">Last own string in {p.lastOwnTermCode}</span>
-              <ChartStringEntry projectId={p.projectId} projectName={p.name} termId={termId} />
+              <ChartStringEntry projectId={p.projectId} projectName={p.name} termId={termId} onSend={onSend} />
             </li>
           ))}
         </ul>
@@ -459,12 +502,9 @@ function ChartStringEntry({
   projectId,
   projectName,
   termId,
-}: {
-  projectId: string;
-  projectName: string;
-  termId: string;
-}) {
-  const fetcher = useFetcher<SetChartStringResult>();
+  onSend,
+}: ChartStringSave & { onSend: (save: ChartStringSave) => void }) {
+  const fetcher = useFetcher<SetChartStringResult>({ key: chartStringKey({ projectId, termId }) });
   const [editing, setEditing] = useState(false);
   const saving = fetcher.state !== "idle";
   const result = fetcher.data;
@@ -492,7 +532,11 @@ function ChartStringEntry({
   }
 
   return (
-    <fetcher.Form method="post" className="flex flex-wrap items-center gap-2">
+    <fetcher.Form
+      method="post"
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={() => onSend({ projectId, projectName, termId })}
+    >
       <input type="hidden" name="intent" value="set-chart-string" />
       <input type="hidden" name="projectId" value={projectId} />
       <input type="hidden" name="termId" value={termId} />
@@ -796,11 +840,13 @@ function ProjectsPanel({
   chartStrings,
   missing,
   termId,
+  onSend,
 }: {
   rec: ReconciliationResult;
   chartStrings: Record<string, ProjectChartString>;
   missing: MissingChartString[];
   termId: string;
+  onSend: (save: ChartStringSave) => void;
 }) {
   const projects = [...rec.projects].sort((a, b) => b.totalHours - a.totalHours);
   const missingIds = new Set(missing.map((m) => m.projectId));
@@ -839,7 +885,7 @@ function ProjectsPanel({
                   <td className="font-semibold">{p.projectName}</td>
                   <td>
                     {missingIds.has(p.projectId) && termId ? (
-                      <ChartStringEntry projectId={p.projectId} projectName={p.projectName} termId={termId} />
+                      <ChartStringEntry projectId={p.projectId} projectName={p.projectName} termId={termId} onSend={onSend} />
                     ) : cs ? (
                       <span className="inline-flex items-center gap-2">
                         <span className="font-mono text-xs">{cs.chartString}</span>

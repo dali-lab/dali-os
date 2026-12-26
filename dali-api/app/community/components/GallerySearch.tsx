@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router";
 import { Loader2 } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Avatar } from "~/components/ui/Avatar";
+import { isComposing } from "~/components/ui/composing";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import type { GalleryPerson, GalleryTileData } from "~/community/lib/gallery.server";
@@ -62,7 +63,7 @@ export function GallerySearch({
     window.clearTimeout(timer.current);
     navigate(galleryFeedHref({ ...filters, q }), {
       replace: results !== null,
-      preventScrollReset: true,
+      preventScrollReset: results !== null,
       state: { gallerySearch: true },
     });
   }
@@ -97,6 +98,7 @@ export function GallerySearch({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (isComposing(e)) return;
     if (e.key === "Escape") {
       setOpen(false);
       setActive(-1);

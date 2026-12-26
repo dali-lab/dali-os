@@ -8,7 +8,7 @@ import { useEpicManagement, useProgress } from "../context";
 import { useSidePanel } from "../hooks";
 import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
-import { useSave } from "./autosave";
+import { sendJson, useSave, useSavedDraft } from "./autosave";
 import {
   AddFieldRow,
   ArchiveMenuItem,
@@ -66,6 +66,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
   const [detail, setDetail] = useState<StoryDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [added, setAdded] = useState<StoryField[]>([]);
+  const [checklist, saveChecklist] = useSavedDraft(detail?.checklist ?? []);
 
   useEffect(() => {
     let alive = true;
@@ -90,6 +91,23 @@ export function StoryPanel({ id }: StoryPanelProps) {
     };
   }, [id]);
 
+  const movedOrArchivedElsewhere =
+    !!story && !!detail && (detail.epicId !== story.epicId || !!detail.archivedAt !== !!story.archived);
+  useEffect(() => {
+    if (!movedOrArchivedElsewhere) return;
+    let alive = true;
+    void sendJson(`/api/stories/${id}`, "GET").then((res) => {
+      if (!alive || !res.ok) return;
+      const { epicId, epicTitle, dependsOn, blocks, archivedAt, archivedBy } = res.data as StoryDetail;
+      setDetail((d) => (d ? { ...d, epicId, epicTitle, dependsOn, blocks, archivedAt, archivedBy } : d));
+    });
+    return () => {
+      alive = false;
+    };
+    // Only the board's own reload can show a change made outside this panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, story?.epicId, story?.archived]);
+
   const own = useMemo(() => tasks.filter((t) => t.storyId === id), [tasks, id]);
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const rollup = data.rollups.stories[id];
@@ -106,7 +124,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
   };
   const progress = taskProgress(own);
   const span = sprintSpan(own, sprints);
-  const showDoneWhen = !!detail && (detail.checklist.length > 0 || added.includes("doneWhen"));
+  const showDoneWhen = !!detail && (checklist.length > 0 || added.includes("doneWhen"));
   const showMetric = managed && !!detail && (!!detail.successMetric?.trim() || added.includes("successMetric"));
   const editable = canEdit && managed;
   const epicId = detail?.epicId ?? story.epicId;
@@ -170,6 +188,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
               todayMs={data.todayMs}
               disabled={!editable}
               onChange={(dates) => void patch(dates, dates)}
+              onClear={() => void patch({ startsAt: null, endsAt: null }, { startsAt: null, endsAt: null })}
             />
           ) : (
             <Skeleton className="h-3 w-24" />
@@ -192,7 +211,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
               searchPlaceholder="Search epics"
               options={epicOptions(options.epics, epicId)}
               onChange={(next) => {
-                if (next !== epicId) void patch({ epicId: next }, { epicId: next });
+                if (next !== epicId) void patch({ epicId: next }, { epicId: next, dependsOn: [], blocks: [] });
               }}
             />
           </PanelRow>
@@ -256,14 +275,17 @@ export function StoryPanel({ id }: StoryPanelProps) {
       )}
 
       {showDoneWhen && detail && (
-        <PanelSection title="Done when" count={checklistCount(detail.checklist)}>
+        <PanelSection title="Done when" count={checklistCount(checklist)}>
           <ChecklistField
-            items={detail.checklist}
+            items={checklist}
             disabled={!canEdit}
-            onChange={async (next) => {
+            onChange={(next) => {
               setAdded((cur) => (cur.includes("doneWhen") ? cur : [...cur, "doneWhen"]));
-              setDetail({ ...detail, checklist: next });
-              await save(`/api/stories/${id}/checklist`, "PUT", { checklist: next });
+              saveChecklist(next, async () => {
+                const saved = await save(`/api/stories/${id}/checklist`, "PUT", { checklist: next });
+                if (saved) setDetail((d) => (d ? { ...d, checklist: next } : d));
+                return saved;
+              });
             }}
           />
         </PanelSection>

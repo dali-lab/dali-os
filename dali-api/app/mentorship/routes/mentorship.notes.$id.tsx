@@ -113,7 +113,7 @@ export default function MentorNoteEditor() {
   const data = useLoaderData() as MentorNoteData;
   return (
     <main className="flex w-full min-w-0 flex-col gap-4">
-      <MentorNoteView data={data} />
+      <MentorNoteView key={data.id} data={data} />
     </main>
   );
 }

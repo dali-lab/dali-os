@@ -61,7 +61,7 @@ export function CalendarSearchBar({
   const nothing = settled && local.length === 0 && google.length === 0;
 
   const fmtWhen = (hit: CalendarSearchHit) => {
-    return hit.allDay ? formatDay(hit.startIso, timezone) : formatDateTime(hit.startIso, timezone);
+    return hit.allDay ? formatDay(hit.startIso, "UTC") : formatDateTime(hit.startIso, timezone);
   };
 
   const iconFor = (source: CalendarSearchHit["source"]) =>

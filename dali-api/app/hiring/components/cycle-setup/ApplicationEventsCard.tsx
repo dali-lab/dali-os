@@ -8,7 +8,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalCancel, ModalHeader } from "~/components/Modal";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { USER_SEARCH_MIN_CHARS, useUserSearch } from "~/hooks/useUserSearch";
 import { formatDateShort, formatSessionWhen } from "~/lib/display";
@@ -516,9 +516,7 @@ function EventForm({
         <p className="text-xs text-destructive">{validationError ?? fetcher.data?.error}</p>
       )}
       <div className="flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={submitting} className={buttonClasses("ghost")}>
-          Cancel
-        </button>
+        <ModalCancel onCancel={onClose} disabled={submitting} />
         <Button type="submit" pending={submitting}>
           {mode === "create" ? "Create event" : "Save"}
         </Button>

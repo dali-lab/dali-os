@@ -31,6 +31,7 @@ describe("tiles", () => {
   it("takes the first letter, uppercased", () => {
     expect(tileLetter("bike share")).toBe("B");
     expect(tileLetter("  ")).toBe("?");
+    expect(tileLetter("🚀 Launch")).toBe("🚀");
   });
 });
 

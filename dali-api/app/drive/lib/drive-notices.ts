@@ -3,6 +3,7 @@
 export const DRIVE_NOTICES = {
   "form-view-only": "You can see this form but not edit it. Ask its owner for edit access to open the editor.",
   "form-no-access": "You don't have access to that form.",
+  "form-gone": "That form no longer exists.",
 } as const;
 
 export type DriveNoticeKey = keyof typeof DRIVE_NOTICES;

@@ -5,11 +5,20 @@ import { focusQuietly } from "~/lib/focus-quietly";
 const read = (form: HTMLFormElement) =>
   JSON.stringify([...new FormData(form)].map(([name, value]) => [name, typeof value === "string" ? value : value.name]));
 
+/** The label's own name, without the hint, error or "Optional" that sit inside it. */
+const nameOf = (label: HTMLLabelElement | undefined): string | null => {
+  if (!label) return null;
+  const texts = document.createTreeWalker(label, NodeFilter.SHOW_TEXT, (t) =>
+    t.textContent?.trim() && !t.parentElement?.closest("select, button") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP);
+  const holder = texts.nextNode()?.parentNode;
+  return holder ? [...holder.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("") : null;
+};
+
 const labelOf = (form: HTMLFormElement, name: string): string | null => {
   const field = form.elements.namedItem(name);
   const el = field instanceof RadioNodeList ? field[0] : field;
   if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return null;
-  const label = el.getAttribute("aria-label") ?? el.labels?.[0]?.textContent;
+  const label = el.getAttribute("aria-label") ?? nameOf(el.labels?.[0]);
   return label?.trim() || null;
 };
 
@@ -40,6 +49,7 @@ export function useFormDirty({ saving, error }: { saving: boolean; error: string
   const baseline = useRef("");
   const submitted = useRef<string | null>(null);
   const wasSaving = useRef(false);
+  const readFor = useRef(-1);
   const [version, setVersion] = useState(0);
   const [dirty, setDirty] = useState(false);
   const [changed, setChanged] = useState<string[]>([]);
@@ -47,10 +57,6 @@ export function useFormDirty({ saving, error }: { saving: boolean; error: string
   useEffect(() => {
     const form = ref.current;
     if (!form) return;
-    if (version > 0 && document.activeElement === document.body) focusQuietly(form);
-    baseline.current = read(form);
-    submitted.current = null;
-    setDirty(false);
     const check = () => {
       const edited = read(form) !== baseline.current;
       setDirty(edited);
@@ -58,12 +64,20 @@ export function useFormDirty({ saving, error }: { saving: boolean; error: string
       const next = changedLabels(form, baseline.current);
       setChanged((prev) => (prev.join("\n") === next.join("\n") ? prev : next));
     };
+    if (readFor.current === version) check();
+    else {
+      readFor.current = version;
+      if (version > 0 && document.activeElement === document.body) focusQuietly(form);
+      baseline.current = read(form);
+      submitted.current = null;
+      setDirty(false);
+    }
     const submit = () => {
       submitted.current = read(form);
     };
     // A picker writes to a hidden input and a list adds or drops fields, and neither fires an event.
     const observer = new MutationObserver(check);
-    observer.observe(form, { subtree: true, childList: true, attributes: true, attributeFilter: ["value"] });
+    observer.observe(form, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["value"] });
     form.addEventListener("input", check);
     form.addEventListener("change", check);
     form.addEventListener("submit", submit);

@@ -1,5 +1,6 @@
 import { Button } from "~/components/ui/Button";
 import { Fragment, useState } from "react";
+import { useRevalidator } from "react-router";
 
 import { FileText, Frown, Meh, Plus, Send, Smile, Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -102,6 +103,7 @@ export function MentorGridTable({
   );
   // The note open in the overlay; the cards stay mounted behind it.
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
+  const { revalidate } = useRevalidator();
   // One template for every row of every card: identity, exactly ten equal
   // compact week columns, then (when forms are linked) a rightmost column for
   // the Form pills that takes the remaining width.
@@ -138,7 +140,14 @@ export function MentorGridTable({
           }}
         />
       ))}
-      <MentorNoteOverlay noteId={openNoteId} onClose={() => setOpenNoteId(null)} />
+      <MentorNoteOverlay
+        noteId={openNoteId}
+        onClose={() => {
+          setOpenNoteId(null);
+          void revalidate();
+        }}
+        onRated={() => void revalidate()}
+      />
     </div>
   );
 }

@@ -308,7 +308,7 @@ type Card = Awaited<ReturnType<typeof listCertificateTemplateCards>>[number] & {
 
 function Picture({ template, className, full = false }: { template: Card; className?: string; full?: boolean }) {
   const { bgUrl, bgWidth, bgHeight, fields, sizes, name } = template;
-  if (!bgUrl) return <p className="text-sm text-muted-foreground">No picture. Open it to add a new background.</p>;
+  if (!bgUrl) return <p className="text-sm text-muted-foreground">No picture. Restore or replace its background in Drive.</p>;
   return (
     <div className={full ? "w-full" : "h-full max-w-full"} style={{ aspectRatio: `${bgWidth} / ${bgHeight}` }}>
       <CertificateTemplateView template={{ bgUrl, bgWidth, bgHeight, fields }} values={CERTIFICATE_FIELD_SAMPLE} sizes={sizes} alt={`${name} with sample text`} className={className} />

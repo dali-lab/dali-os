@@ -13,8 +13,9 @@ Projects are the lab's client work. The [Projects hub](/projects) lists every pr
 Open [Projects](/projects) from the sidebar. Every lab member can see every project.
 
 - Type in the search box to match a project name or a partner name.
-- Use the filter bar to narrow by **Status**, **Term**, **Website** or **Partner**. The list opens filtered to the current term, so past projects are hidden until you change or clear the Term filter. Clear the filters to see everything.
-- Switch between cards and a list with the view toggle. Click a project to open it.
+- The list opens on the current term. Use the term menu at the start of the row to see another term, or pick **All terms** to see every project.
+- Use **Filter** to narrow by **Status**, **Website** or **Partner**. **Clear** resets the search and filters and keeps the term.
+- Click a project to open it.
 
 The **Website** filter is about the public showcase card, with values like Live, In review, In progress, Not started, Archived and Not written up.
 
@@ -61,8 +62,8 @@ Core and staffing leads see a gear at the right end of the tab row, which opens 
 Each project has two previews. The project's page-bar menu lists the other views, so from the project page you can choose **Partner view** or **Public view**, and from either preview you can go back to **Internal view**.
 
 - **Partner view** shows what a partner organization sees on its portal: the description, the current team, the plan timeline with epics and stories, and the files and documents your team shared with the partner. Tasks and cancelled epics are never shown. Any lab member can open the preview.
-- **Public view** is the project's card and write-up as [dali.website](https://dali.website) shows it. Edit it in place: the public name, a one-line statement, year, product, sector, tech, partner, links, the write-up sections and a media gallery. Core or anyone staffed on the project can edit the content and click **Save card**.
+- **Public view** is the project's card and write-up as [dali.website](https://dali.website) shows it. Edit it in place: the public name, a one-line statement, year, product, sector, tech, partner, links, the write-up sections and a media gallery. Core or anyone staffed on the project can edit the content and click **Save changes**.
 
 ## Publish a showcase
 
-The status menu at the top of **Public view** has Not started, In progress, In review, Live and Archived. Only Core can change it. Choosing Live asks you to confirm, because it makes the project visible to anyone on the internet at dali.website. Anything other than Published keeps the project off the site.
+The status menu at the top of **Public view** has Not started, In progress, In review, Live and Archived. Only Core can change it. Choosing Live asks you to confirm, because it makes the project visible to anyone on the internet at dali.website. Anything other than Live keeps the project off the site.

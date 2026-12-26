@@ -129,14 +129,14 @@ describe("useDriveSelection", () => {
     expect(result.current.anchorId).toBeNull();
   });
 
-  it("selects the initial item once, never again", () => {
+  it("reveals the same id again after the host has let go of it", () => {
     const followRow = vi.fn();
-    const { result, rerender } = mount({ initialSelectedId: "c", followRow });
-    expect(ids(result.current.selected)).toEqual(["c"]);
+    const { result, rerender } = mount({ revealId: "c", followRow });
     expect(followRow).toHaveBeenCalledWith("c");
     act(() => result.current.clearSelection());
-    rerender(base({ initialSelectedId: "c", followRow, itemIndex: index("a", "b", "c") }));
-    expect(result.current.selected.size).toBe(0);
+    rerender(base({ followRow }));
+    rerender(base({ revealId: "c", followRow }));
+    expect(ids(result.current.selected)).toEqual(["c"]);
   });
 
   it("reveals an id once it is on screen, and each new id once", () => {

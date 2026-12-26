@@ -142,10 +142,13 @@
   --color-background: hsl(0 0% 100%);
   --color-foreground: hsl(0 0% 9%);
   --color-card: hsl(0 0% 100%);
+  --color-card-foreground: hsl(0 0% 9%);
   --color-popover: hsl(0 0% 100%);
   --color-popover-foreground: hsl(0 0% 9%);
   --color-primary: hsl(0 0% 9%);
+  --color-primary-foreground: hsl(0 0% 98%);
   --color-secondary: hsl(0 0% 96%);
+  --color-secondary-foreground: hsl(0 0% 9%);
   --color-muted: hsl(0 0% 96%);
   --color-muted-foreground: hsl(0 0% 45%);
   --color-accent: hsl(0 0% 96%);
@@ -276,10 +279,13 @@ html.dark,
     --color-background: hsl(215 35% 10%);
     --color-foreground: hsl(210 20% 95%);
     --color-card: hsl(215 32% 15%);
+    --color-card-foreground: hsl(210 20% 95%);
     --color-popover: hsl(215 32% 13%);
     --color-popover-foreground: hsl(210 20% 95%);
     --color-primary: hsl(210 20% 95%);
+    --color-primary-foreground: hsl(215 35% 10%);
     --color-secondary: hsl(215 28% 20%);
+    --color-secondary-foreground: hsl(210 20% 90%);
     --color-muted: hsl(215 25% 18%);
     --color-muted-foreground: hsl(210 15% 65%);
     --color-accent: hsl(215 28% 20%);
@@ -1268,11 +1274,13 @@ html.os-shell {
   --color-background: var(--color-os-bg);
   --color-foreground: var(--color-os-fg);
   --color-card: var(--color-os-card);
+  --color-card-foreground: var(--color-os-fg);
   --color-popover: var(--color-os-raised);
   --color-popover-foreground: var(--color-os-fg);
   --color-muted: var(--color-os-container);
   --color-muted-foreground: var(--color-os-grey);
   --color-secondary: var(--color-os-container);
+  --color-secondary-foreground: var(--color-os-fg);
   --color-accent: var(--color-os-container);
   --color-accent-foreground: var(--color-os-fg);
   --color-border: var(--color-os-container);
@@ -1281,6 +1289,7 @@ html.os-shell {
   --color-destructive: var(--color-os-red);
   --color-destructive-foreground: var(--color-os-bg);
   --color-primary: var(--color-os-fg);
+  --color-primary-foreground: var(--color-os-bg);
 
   /* One face, and one scale in fixed px: 12 small, 13 body and controls,
      15 section title, 18 dialog title, 24 page title, 32 display. */

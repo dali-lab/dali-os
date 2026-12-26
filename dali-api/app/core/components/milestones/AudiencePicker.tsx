@@ -136,6 +136,11 @@ export function AudienceTrigger({
   );
 }
 
+const withChosen = <T extends Named>(options: T[], chosen: T[]): T[] => [
+  ...options,
+  ...chosen.filter((c) => !options.some((o) => o.id === c.id)),
+];
+
 export function AudiencePicker({
   audience,
   people,
@@ -159,7 +164,12 @@ export function AudiencePicker({
   return (
     <MultiSelect
       values={values}
-      options={audienceOptions({ people, groups, projects, withProjects })}
+      options={audienceOptions({
+        people: withChosen(people, chosen.people),
+        groups: withChosen(groups, chosen.groups),
+        projects: withChosen(projects, chosen.projects),
+        withProjects,
+      })}
       ariaLabel="Assigned to"
       searchable
       searchPlaceholder="Search people, groups and projects"

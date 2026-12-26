@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { DomainRoundSummary } from "~/hiring/lib/domain-lead-types";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { useToast } from "~/components/ui/toast";
+import { sendJson } from "~/hiring/lib/lead-cycle-fetch";
 import type { DelibsSession } from "~/hiring/components/domain-lead/table-shared";
 
 // One row per delib round, in timeline order.
@@ -16,20 +18,18 @@ export function DelibsSection({ cycleId, domainId, sessions, rounds }: {
   sessions: DelibsSession[];
   rounds: DomainRoundSummary[];
 }) {
+  const toast = useToast();
   const [loading, setLoading] = useState<string | null>(null);
 
   async function openDelibs(roundId: string) {
     setLoading(roundId);
-    const res = await fetch(`/api/hiring/cycles/${cycleId}/delibs`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ domainId, roundId }),
-    });
-    if (res.ok) {
-      const session = await res.json();
-      window.location.href = `/hiring/domain-lead/delibs/${session.id}`;
-    }
+    const sent = await sendJson<{ id: string }>(
+      `/api/hiring/cycles/${cycleId}/delibs`,
+      "Couldn't open delibs. Try again.",
+      { json: { domainId, roundId } },
+    );
+    if (sent.ok) window.location.href = `/hiring/domain-lead/delibs/${sent.body.id}`;
+    else toast.error(sent.error);
     setLoading(null);
   }
 

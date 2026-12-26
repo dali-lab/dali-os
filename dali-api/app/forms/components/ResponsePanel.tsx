@@ -86,7 +86,12 @@ export function ResponsePanel({
     },
   });
 
-  useEffect(() => setEditingId(null), [id]);
+  const lastId = useRef(id);
+  useEffect(() => {
+    if (lastId.current === id) return;
+    lastId.current = id;
+    setEditingId(null);
+  }, [id]);
 
   if (!record) return null;
 

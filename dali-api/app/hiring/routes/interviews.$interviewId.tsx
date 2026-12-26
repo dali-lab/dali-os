@@ -5,8 +5,8 @@ import { Button } from "~/components/ui/Button";
 import { Notice } from "~/components/ui/Notice";
 import { useState, useCallback } from 'react'
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
-import { useLoaderData, useSearchParams } from 'react-router'
-import { redirect } from 'react-router'
+import { redirect, useLoaderData, useRevalidator, useSearchParams } from 'react-router'
+import { useToast } from '~/components/ui/toast'
 import { prisma } from '~/lib/db.server'
 import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireAuth } from "~/lib/auth";
@@ -37,7 +37,7 @@ import { loadContinuedInterestView } from '~/hiring/lib/continued-interest.serve
 import { buildCriteriaLabelMap } from '~/hiring/lib/rubric-criteria'
 import type { Route } from './+types/interviews.$interviewId'
 import type { Question } from '~/types'
-import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS, recommendationLabel } from '~/hiring/lib/labels'
+import { INTERVIEW_STATUS_LABELS, recommendationLabel } from '~/hiring/lib/labels'
 import { viewerAssignment } from '~/hiring/lib/interview-status'
 import { Pill, StatusTag } from '~/components/ui/Pill'
 import { InterviewPrepNote } from '~/hiring/components/InterviewPrepNote'
@@ -291,6 +291,13 @@ const RECORD_CONSENT = {
 }
 
 export default function InterviewDetailPage() {
+  const { interview } = useLoaderData<typeof loader>()
+  return <InterviewDetail key={interview.id} />
+}
+
+function InterviewDetail() {
+  const revalidator = useRevalidator()
+  const toast = useToast()
   const tz = useUserTimeZone();
   const {
     interview,
@@ -390,6 +397,7 @@ export default function InterviewDetailPage() {
     interview.status === 'Completed' ? 'completed' : '',
   )
   const isCompleted = completedFlag === 'completed'
+  const liveStatus = interview.status === 'Completed' ? 'Scheduled' : interview.status
   const notesRoom = interviewNotesRoomName(interview.id)
   const [searchParams] = useSearchParams()
   const hasTranscriptParam = Boolean(searchParams.get('transcript'))
@@ -411,15 +419,15 @@ export default function InterviewDetailPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ recommendation }),
       })
-      // 409 = the co-interviewer already submitted this joint recommendation.
-      // That's the success case here, not an error: flip to Completed anyway.
-      if (res.ok || res.status === 409) {
-        setIsCompleted(true)
-      }
+      if (!res.ok) throw new Error()
+      setIsCompleted(true)
+      void revalidator.revalidate()
+    } catch {
+      toast.error('Could not mark the interview complete. Try again.')
     } finally {
       setCompleting(false)
     }
-  }, [interview.id, recommendation])
+  }, [interview.id, recommendation, revalidator, toast])
 
   // Reopen interview
   const handleReopen = useCallback(async () => {
@@ -429,13 +437,15 @@ export default function InterviewDetailPage() {
         method: 'DELETE',
         credentials: 'include',
       })
-      if (res.ok) {
-        setIsCompleted(false)
-      }
+      if (!res.ok) throw new Error()
+      setIsCompleted(false)
+      void revalidator.revalidate()
+    } catch {
+      toast.error('Could not reopen the interview. Try again.')
     } finally {
       setCompleting(false)
     }
-  }, [interview.id])
+  }, [interview.id, revalidator, toast])
 
   const reviewCards: ReviewsCardReview[] = submittedReviews.map((review: any) => {
     const m = review.cycleReviewer?.user
@@ -498,7 +508,7 @@ export default function InterviewDetailPage() {
           isCompleted ? (
             <StatusTag word="Done" />
           ) : (
-            <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>{INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status}</Pill>
+            <StatusTag word={liveStatus === 'Scheduled' ? 'Scheduled' : 'Cancelled'}>{INTERVIEW_STATUS_LABELS[liveStatus] ?? liveStatus}</StatusTag>
           )
         }
         actions={<PresenceBar />}
@@ -608,7 +618,7 @@ export default function InterviewDetailPage() {
               </h3>
               {isCompleted ? (
                 <>
-                  <Pill>{recommendationLabel(interview.recommendation ?? recommendation)}</Pill>
+                  <Pill>{recommendationLabel(recommendation || interview.recommendation || "")}</Pill>
                   {interview.recommendationNotes && (
                     <p className="text-sm text-muted-foreground">{interview.recommendationNotes}</p>
                   )}

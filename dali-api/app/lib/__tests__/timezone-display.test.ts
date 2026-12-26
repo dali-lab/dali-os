@@ -192,6 +192,11 @@ describe("zonedDateTimeLocalToUtc", () => {
     },
   );
 
+  it("reads a space between the day and the time like a T", () => {
+    expect(zonedDateTimeLocalToUtc("2026-04-01 23:59", "America/New_York")!.toISOString()).toBe("2026-04-02T03:59:00.000Z");
+    expect(zonedDateTimeLocalToUtc("2026-04-01 23:59:00-04:00", "UTC")!.toISOString()).toBe("2026-04-02T03:59:00.000Z");
+  });
+
   it("returns null for empty or malformed input", () => {
     expect(zonedDateTimeLocalToUtc("", APPLICATION_TZ)).toBeNull();
     expect(zonedDateTimeLocalToUtc(null, APPLICATION_TZ)).toBeNull();

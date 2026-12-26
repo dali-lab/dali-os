@@ -50,6 +50,7 @@ export type PublicLinkView = {
   locationKind: BookingLocationKindName;
   locationText: string | null;
   audience: BookingAudienceName;
+  maxDaysAhead: number;
   artSalt: string | null;
   host: { id: string; handle: string | null; name: string; photoUrl: string | null; timezone: string };
   bookingPageUrl: string;

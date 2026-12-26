@@ -228,3 +228,11 @@ describe("filterCountText", () => {
     expect(filterCountText(shown, total, ["task", "tasks"])).toBe(text);
   });
 });
+
+it.each([
+  ["2026-12-01T10:00:00Z", "From Dec 1"],
+  ["2026-13-01", "From 2026-13-01"],
+  ["lastweek", "From lastweek"],
+])("a from date of %s in the URL doesn't break the page", (from, summary) => {
+  expect(dateRangeFilter({ key: "when", label: "When", from, to: "", onChange: () => {} }).summary).toBe(summary);
+});

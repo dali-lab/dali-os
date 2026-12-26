@@ -47,7 +47,7 @@ import { sanitizeRichEmailHtml, htmlToPlainText, NOTIFICATION_BODY_MAX } from "~
 import { createMediaImageSpec, createMediaVideoSpec, markdownImageTag, MD_URL_MARKS, MD_WIDTH_MARK } from "~/components/doc/schema/media";
 import { categorize } from "~/lib/file-type";
 import { parseVideoEmbed } from "~/lib/video-embed";
-import { parseComponentData } from "~/components/doc/components/kinds";
+import { parseComponentData, safeHref } from "~/components/doc/components/kinds";
 import { ComponentView } from "~/components/doc/components/views";
 import { linksToInlineRefs, mapInlineArrays, type InlineArrayKind } from "./inline-refs";
 
@@ -309,11 +309,32 @@ function stripComponentData(html: string): string {
   return html.replace(/ data-data="[^"]*"/g, "");
 }
 
+const ENTITIES: Record<string, string> = { "&quot;": '"', "&lt;": "<", "&gt;": ">", "&nbsp;": "\u00a0", "&amp;": "&" };
+const decodeAttr = (value: string) => value.replace(/&(?:quot|lt|gt|nbsp|amp);/g, (e) => ENTITIES[e]!);
+const encodeAttr = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+
+// Quotes are only escaped inside attributes, so attributes are matched tag by
+// tag: the same text in the document's body is left as written.
+function stripUnsafeLinks(html: string): string {
+  return html.replace(/<[a-z](?:[^>"]|"[^"]*")*>/gi, (tag) =>
+    tag
+      .replace(/ href="([^"]*)"/g, (_attr, value: string) => {
+        const href = safeHref(decodeAttr(value));
+        return href ? ` href="${encodeAttr(href)}"` : "";
+      })
+      .replace(/ (?:src|data-url)="([^"]*)"/g, (attr, value: string) =>
+        /^(?:javascript|vbscript):/i.test(decodeAttr(value).replace(/[\u0000-\u0020]/g, "")) ? "" : attr,
+      ),
+  );
+}
+
+const cleanHtml = (html: string) => stripUnsafeLinks(stripComponentData(html));
+
 /** Blocks → simplified semantic HTML (blocksToHTMLLossy — the right dialect
  * for docx export, education description panes, and the public site). */
 export function blocksToHtml(blocks: DocBlock[]): Promise<string> {
   if (blocks.length === 0) return Promise.resolve("");
-  return serialized(() => getServerEditor().blocksToHTMLLossy(blocks as any)).then(stripComponentData);
+  return serialized(() => getServerEditor().blocksToHTMLLossy(blocks as any)).then(cleanHtml);
 }
 
 /** Blocks → the FULL BlockNote editor DOM (blocksToFullHTML), carrying the
@@ -322,7 +343,7 @@ export function blocksToHtml(blocks: DocBlock[]): Promise<string> {
  * exporter feeds to headless Chromium. */
 export function blocksToFullHtml(blocks: DocBlock[]): Promise<string> {
   if (blocks.length === 0) return Promise.resolve("");
-  return serialized(() => getServerEditor().blocksToFullHTML(blocks as any)).then(stripComponentData);
+  return serialized(() => getServerEditor().blocksToFullHTML(blocks as any)).then(cleanHtml);
 }
 
 /** Announcement body → { html, text }: email-safe sanitized HTML for the email

@@ -15,6 +15,7 @@ vi.mock("~/calendar/lib/useSeriesNotebook", () => ({
 }));
 
 const { AddMeetingNoteButton } = await import("~/calendar/components/AddMeetingNoteModal");
+const { DialogProvider } = await import("~/components/ui/dialog");
 const { FeatureFlagsProvider } = await import("~/components/FeatureFlags");
 
 let container: HTMLDivElement;
@@ -92,6 +93,46 @@ describe("AddMeetingNoteModal", () => {
     await mount(() => new Promise<never>(() => {}));
     expect(heading("Choose a notebook")).toBeTruthy();
     expect(button("New notebook…")).toBeTruthy();
+  });
+});
+
+describe("AddMeetingNoteModal with something typed", () => {
+  const question = () =>
+    Array.from(document.body.querySelectorAll<HTMLElement>("[role='dialog']")).find((d) => d.textContent?.includes("Discard"));
+  const zOf = (el: Element) => Number(/z-\[?(\d+)/.exec(el.closest(".os-modal-overlay, [class*='z-']")!.className)?.[1]);
+
+  beforeEach(async () => {
+    act(() => root.unmount());
+    container.remove();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root.render(createElement(DialogProvider, null, createElement(AddMeetingNoteButton, { meetingId: "m1" }))));
+    await click(button("Add meeting note"));
+    await act(async () => {});
+    await click(button("New notebook…"));
+    const name = document.body.querySelector<HTMLInputElement>("#meeting-notebook-name")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Studio notes");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    name.focus();
+  });
+
+  it("asks above the card on Cancel, and Discard closes it", async () => {
+    const card = heading("Add meeting note")!;
+    await click(button("Cancel"));
+    expect(question()).toBeTruthy();
+    expect(zOf(question()!)).toBeGreaterThan(zOf(card));
+    await click(Array.from(question()!.querySelectorAll("button")).find((b) => b.textContent === "Discard"));
+    expect(heading("Add meeting note")).toBeUndefined();
+  });
+
+  it("asks before Escape drops it too", async () => {
+    pressEscape();
+    await act(async () => {});
+    expect(question()).toBeTruthy();
+    expect(heading("Add meeting note")).toBeTruthy();
   });
 });
 

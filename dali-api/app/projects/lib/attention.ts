@@ -1,4 +1,4 @@
-import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
+import { DAY_MS, easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
 
 export type AttentionSettings = {
   inProgressQuietDays: number;
@@ -168,7 +168,7 @@ export function suggestEpicEnd(
     const s = taskSprint(task, sprints);
     if (s && (!latest || s.startsOn > latest.startsOn)) latest = s;
   }
-  const current = sprintOf(nowMs, sprints);
+  const current = sprintOf(easternToday(new Date(nowMs)), sprints);
   if (latest && current && latest.startsOn < current.startsOn) latest = current;
   return latest ?? current;
 }
@@ -181,7 +181,7 @@ export function epicAttention(
 ): EpicAttention[] {
   if (epic.archived || epic.closed) return [];
   const out: EpicAttention[] = [];
-  const today = utcDayMs(nowMs);
+  const today = easternToday(new Date(nowMs));
   const endDay = epic.endsAt ? utcDayMs(ms(epic.endsAt)) : null;
   const open = tasks.filter((t) => OPEN.has(t.status) || t.status === "Backlog");
   if (endDay !== null && endDay < today && open.length > 0) {

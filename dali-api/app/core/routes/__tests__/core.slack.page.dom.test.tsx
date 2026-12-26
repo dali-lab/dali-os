@@ -15,14 +15,17 @@ const settle = () => act(async () => void (await new Promise((resolve) => setTim
 
 async function saveWith(result: { ok: boolean; error?: string }) {
   const saved: string[] = [];
+  let channelId = "C0123ABCD";
   const Stub = createRoutesStub([
     {
       path: "/",
       Component: CoreSlackPage as never,
       HydrateFallback: () => null,
-      loader: () => ({ channelId: "C0123ABCD" }),
+      loader: () => ({ channelId }),
       action: async ({ request }) => {
-        saved.push(String((await request.formData()).get("channel")));
+        const channel = String((await request.formData()).get("channel"));
+        saved.push(channel);
+        if (result.ok) channelId = channel.split("/").at(-1)!;
         return result;
       },
     },
@@ -48,6 +51,20 @@ describe("Core's Slack page", () => {
     const { saved, container } = await saveWith({ ok: true });
     expect(saved).toEqual(["https://dali-lab.slack.com/archives/C04CORE26S"]);
     expect(document.body.textContent).toContain("Saved");
+    expect(container.querySelector("[data-save-bar]")).toBeNull();
+  });
+
+  it("shows the stored ID after a link is saved, and still notices the next edit", async () => {
+    const { saved, container, field } = await saveWith({ ok: true });
+    expect(field().value).toBe("C04CORE26S");
+    expect(container.querySelector("[data-save-bar]")).toBeNull();
+
+    typeInto(field(), "C0999ZZZZ");
+    await settle();
+    expect(container.querySelector("[data-save-bar]")).not.toBeNull();
+    act(() => getButton(container, "Save changes").click());
+    await settle();
+    expect(saved.at(-1)).toBe("C0999ZZZZ");
     expect(container.querySelector("[data-save-bar]")).toBeNull();
   });
 

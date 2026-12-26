@@ -5,6 +5,7 @@ import { isLabMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditProject } from "~/mcp/tools/access";
 import { requireForAction } from "~/mcp/registry";
+import { isHttpError } from "~/lib/http-error";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
 import { setFavorite } from "~/lib/user-pages.server";
 import { moveItem } from "~/drive/lib/drive-items.server";
@@ -113,9 +114,9 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
       const result = await duplicatePage({ sourcePageId: input.pageId, createdById: callerId });
       return { id: result.id };
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong";
-      const status = message === "Permission denied" ? 403 : message === "Page not found" ? 404 : 500;
-      throw new ManagePageError(message, status);
+      if (isHttpError(err)) throw new ManagePageError(err.message, err.status);
+      console.error("Couldn't duplicate a page", err);
+      throw new ManagePageError("Couldn't duplicate", 500);
     }
   }
 

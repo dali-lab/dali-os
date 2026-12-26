@@ -1,5 +1,5 @@
 import { formatTimeOnly } from "~/lib/display";
-import { Bot, CalendarRange, Layers, ScrollText } from "lucide-react";
+import { Bot, CalendarRange, FileText, Layers, ScrollText, User } from "lucide-react";
 import { FilterBar, choiceFilter, dateRangeFilter, filterCountText } from "~/components/FilterBar";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
@@ -22,7 +22,7 @@ import {
   activeFilterParams,
   hasAnyFilter,
 } from "~/lib/audit-query";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, type LucideIcon } from "lucide-react";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
 import { InfoTip } from "~/components/ui/floating";
@@ -229,7 +229,24 @@ export default function AdminConsoleActivity() {
     });
   const areaLabelOf = useMemo(() => new Map(areas.map((a) => [a.value, a.label])), [areas]);
 
-  const clearAll = () => patch({ area: "", action: "", from: "", to: "", mcpReads: "" });
+  const clearAll = () => patch({ area: "", action: "", from: "", to: "", mcpReads: "", userId: "", targetId: "" });
+
+  const recordEntry = entries.find((e) => e.targetId === filters.targetId);
+  const actorEntry = entries.find((e) => e.actorId === filters.userId);
+  const linkedFilter = (key: "targetId" | "userId", label: string, icon: LucideIcon, name: string | undefined) => {
+    const id = filters[key];
+    if (!id) return [];
+    return [
+      choiceFilter({
+        key,
+        label,
+        icon,
+        value: id,
+        options: [{ value: id, label: name ?? `${id.slice(0, 8)}…` }],
+        onChange: (next) => patch({ [key]: next ?? "" }),
+      }),
+    ];
+  };
 
   function pageHref(nextPage: number): string {
     const params = activeFilterParams(filters);
@@ -279,6 +296,13 @@ export default function AdminConsoleActivity() {
             options: [{ value: "1", label: "Included" }],
             onChange: (next) => patch({ mcpReads: next ?? "" }),
           }),
+          ...linkedFilter(
+            "targetId",
+            "Record",
+            FileText,
+            recordEntry?.target ? auditPersonName(recordEntry.target) : recordEntry?.resolvedTarget?.label,
+          ),
+          ...linkedFilter("userId", "Done by", User, actorEntry?.actor ? auditPersonName(actorEntry.actor) : undefined),
         ]}
         onClearAll={clearAll}
         count={filterCountText(entries.length, entries.length, ["entry on this page", "entries on this page"])}

@@ -84,7 +84,7 @@ export function InitiativeDialog({
         initiative: initiativePayload({ id: initiative?.id, title, startsAt, endsAt, ownerId, link, linkId, roles }),
       });
       toast.success(initiative ? "Saved the initiative." : "Created the initiative.");
-      revalidate();
+      await revalidate();
       onSaved?.(saved.id);
       onClose();
     } catch (e) {

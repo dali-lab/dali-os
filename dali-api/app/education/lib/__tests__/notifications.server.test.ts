@@ -452,7 +452,7 @@ describe("notifyExternalInstructorInvite", () => {
         recipientUserId: "U-Grace",
         dedupKey: "education.instructor-invite:off-1:u-grace",
         subject: "You're an instructor for Design Basics",
-        cta: { path: "/education/off-1", label: "Open your course" },
+        cta: { path: "/education/off-1?as=manage", label: "Open your course" },
       }),
     );
   });

@@ -1059,6 +1059,7 @@ export default [
   route("api/email/unread", "routes/api.email.unread.ts"),
   route("api/email/threads", "routes/api.email.threads.ts"),
   route("api/email/attachment", "routes/api.email.attachment.ts"),
+  route("api/email/draft", "email/routes/api.email.draft.ts"),
   // Core/Admin member search — manual applicant-email link in the Email tab.
   route("api/users/search", "routes/api.users.search.ts"),
   route("api/places/search", "routes/api.places.search.ts"),

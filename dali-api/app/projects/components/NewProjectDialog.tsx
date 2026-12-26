@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -31,17 +31,28 @@ export function NewProjectDialog({
 }) {
   const fetcher = useFetcher<{ error?: string }>();
   const [iconEmoji, setIconEmoji] = useState<string | null>(null);
+  const nameId = useId();
+  const saving = fetcher.state !== "idle";
   return (
-    <Modal open onClose={onClose} labelledBy="new-project-title" containerClassName={modalCardClass("large")}>
-      <ModalHeader titleId="new-project-title" title="New project" onClose={onClose} />
+    <Modal
+      open
+      onClose={onClose}
+      labelledBy="new-project-title"
+      containerClassName={modalCardClass("large")}
+      disableEscape={saving}
+    >
+      <ModalHeader titleId="new-project-title" title="New project" onClose={onClose} hideClose={saving} />
       <fetcher.Form method="post" action="/projects" className="flex flex-col gap-4">
         <input type="hidden" name="iconEmoji" value={iconEmoji ?? ""} />
-        <Field label="Name">
+        <div className="os-field-group">
+          <label htmlFor={nameId} className="os-field-label">
+            Name
+          </label>
           <span className="flex items-center gap-2">
             <ProjectIconPicker iconEmoji={iconEmoji} editing onChange={setIconEmoji} />
-            <TextInput name="name" autoFocus required className="flex-1" />
+            <TextInput id={nameId} name="name" autoFocus required className="flex-1" />
           </span>
-        </Field>
+        </div>
         <FormField label="Description" optional name="description" multiline rows={2} hint="Shown at the top of the project's page." />
         {templates.length > 0 && (
           <Field label="Template" hint="Copies the template's epics, sprints and tasks into the new project.">
@@ -83,9 +94,9 @@ export function NewProjectDialog({
           />
         </Field>
         {provisionTargets && <NewProjectInfraFields targets={provisionTargets} />}
-        {fetcher.state === "idle" && fetcher.data?.error && <Notice tone="danger">{fetcher.data.error}</Notice>}
-        <ModalFooter onCancel={onClose}>
-          <Button variant="primary" type="submit" pending={fetcher.state !== "idle"}>
+        {!saving && fetcher.data?.error && <Notice tone="danger">{fetcher.data.error}</Notice>}
+        <ModalFooter onCancel={onClose} cancelDisabled={saving}>
+          <Button variant="primary" type="submit" pending={saving}>
             Create
           </Button>
         </ModalFooter>

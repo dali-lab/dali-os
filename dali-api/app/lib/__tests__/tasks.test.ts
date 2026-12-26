@@ -283,6 +283,11 @@ describe("resolveNotificationState", () => {
     expect(resolveNotificationState(liveness(), now)).toBe("Open");
   });
 
+  it("keeps an unread task reminder Open, even one sent at the deadline", () => {
+    const n = liveness({ eventType: "task.due_reminder", dueAt: new Date("2026-05-31T03:59:59Z") });
+    expect(resolveNotificationState(n, new Date("2026-05-31T04:05:00Z"))).toBe("Open");
+  });
+
   it("read plain → Cleared", () => {
     expect(resolveNotificationState(liveness({ readAt: now }), now)).toBe(
       "Cleared",

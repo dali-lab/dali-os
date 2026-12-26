@@ -25,6 +25,7 @@ import type { BlockNoteEditor } from "@blocknote/core";
 import { findReplaceKey, type FindPluginState, type FindPluginUpdate } from "./FindReplacePlugin";
 import { Tooltip } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
+import { isComposing } from "~/components/ui/composing";
 
 interface FindReplaceBarProps {
   editor: BlockNoteEditor<any, any, any>;
@@ -109,7 +110,7 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
 
   // Focus the input on mount.
   useEffect(() => {
-    queryRef.current?.focus();
+    queryRef.current?.focus({ preventScroll: true });
     queryRef.current?.select();
   }, []);
 
@@ -184,6 +185,7 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
 
   // Keyboard: Esc closes, Enter = next, Shift+Enter = prev.
   function onQueryKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (isComposing(e)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       close();
@@ -194,6 +196,7 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
   }
 
   function onReplaceKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (isComposing(e)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       close();

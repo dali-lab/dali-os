@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { redirect, useLoaderData, useLocation, useMatches, useNavigationType, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router'
+import { redirect, useLoaderData, useLocation, useMatches, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router'
 import { cn } from '~/lib/cn'
-import { isPageScroll, pageScrollY, scrollPageTo } from '~/drive/lib/page-scroll'
+import { usePageScrollMemory } from '~/hooks/usePageScrollMemory'
 import { areaForPath, areaToneVars } from '~/lib/nav-areas'
 import { LayoutOS } from '~/components/LayoutOS'
 import { useOsShellRoot } from '~/lib/os-shell'
@@ -52,9 +52,9 @@ import type { Route } from './+types/layout'
 const isInstructorPath = (pathname: string) =>
   pathname.startsWith('/education/manage') || pathname === '/education/offerings'
 
-/** The page of one course that this instructor runs. Any other course sends them to its portal page. */
+/** The pages of one course that this instructor runs. Any other course sends them to its portal page. */
 async function isOwnCoursePage(userId: string, pathname: string) {
-  const offeringId = /^\/education\/([^/]+)\/?$/.exec(pathname)?.[1]
+  const offeringId = /^\/education\/([^/]+)(?:\/(?:page|assignments)\/[^/]+)?\/?$/.exec(pathname)?.[1]
   return offeringId !== undefined && (await isOfferingManager(userId, offeringId))
 }
 
@@ -309,7 +309,6 @@ function MemberLayoutRoute() {
 
   const [searchParams] = useSearchParams()
   const location = useLocation()
-  const navigationType = useNavigationType()
   const matches = useMatches()
   // Mirror the os-shell class to <html> so portals that escape the shell div
   // keep the palette. The embedded document has no LayoutOS, so this is the
@@ -339,51 +338,7 @@ function MemberLayoutRoute() {
 
   const embedded = isEmbedded || isClientEmbedded || searchParams.get('embed') === '1'
 
-  // React Router's <ScrollRestoration> doesn't reliably restore the window's
-  // scroll on back/forward here, so we persist scrollY per history entry
-  // ourselves, keyed by location.key (stable per history entry) in sessionStorage.
-  const SCROLL_KEY_PREFIX = "dali:scroll:";
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const key = SCROLL_KEY_PREFIX + location.key;
-
-    // Restore on entering this location. rAF waits for the new route's content
-    // to paint so the target offset exists; fall back to top when unseen.
-    // A REPLACE navigation is an in-place URL update on the same page — opening
-    // a task drawer (`?task=`) or toggling a board filter, both via
-    // `setSearchParams({ replace: true })`. React Router mints a fresh
-    // location.key for it, so restoring/resetting here would yank the current
-    // view to the top (the reported taskboard jump); leave scroll untouched and
-    // only (re)attach the recorder below. POP restores; PUSH lands at top.
-    let raf = 0;
-    if (navigationType !== "REPLACE") {
-      try {
-        const saved = window.sessionStorage.getItem(key);
-        raf = window.requestAnimationFrame(() => {
-          scrollPageTo(saved ? parseInt(saved, 10) || 0 : 0);
-        });
-      } catch {
-        // sessionStorage disabled — nothing to restore.
-      }
-    }
-
-    // Continuously record this entry's scroll while it's the active location,
-    // so a later back-navigation lands where the user left off.
-    const onScroll = (event?: Event) => {
-      if (event && !isPageScroll(event)) return;
-      try {
-        window.sessionStorage.setItem(key, String(pageScrollY()));
-      } catch {
-        // ignore quota / disabled storage
-      }
-    };
-    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
-    return () => {
-      window.cancelAnimationFrame(raf);
-      onScroll(); // capture final position for this entry before it changes
-      window.removeEventListener("scroll", onScroll, { capture: true });
-    };
-  }, [location.key, navigationType]);
+  usePageScrollMemory()
 
   const pageContent = (
     <TabKeepAlive>

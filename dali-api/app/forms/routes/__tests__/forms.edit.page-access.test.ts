@@ -259,6 +259,11 @@ describe("forms.edit loader", () => {
     });
   });
 
+  it("sends a link to a deleted form to Drive", async () => {
+    vi.mocked(loadFormForEdit).mockResolvedValue(null);
+    expect((await run()).headers.get("Location")).toBe("/drive?notice=form-gone");
+  });
+
   it("returns the page workspace for the UI", async () => {
     const data = await run();
     expect(data.page).toEqual({ workspaceType: "Project" });
@@ -311,6 +316,28 @@ describe("forms.edit action", () => {
     vi.mocked(runFormsAction).mockResolvedValue({ ok: true });
     expect((await post({ intent: "delete-form", id: "someone-elses" })).status).toBe(403);
     expect(runFormsAction).not.toHaveBeenCalled();
+  });
+
+  describe("saving a draft without questions", () => {
+    const empty = { intent: "save-draft", id: "f1", questions: "[]" };
+    const stored = (draftQuestions: unknown, versions: number) =>
+      (prisma as any).form.findUnique.mockResolvedValue({ draftQuestions, _count: { versions } });
+
+    it("writes nothing for a form that has a version and no draft", async () => {
+      stored(null, 1);
+      expect(await post(empty)).toEqual({ ok: true });
+      expect(runFormsAction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a draft whose last question was removed", [{ key: "q1" }], 1],
+      ["a form with no version yet", null, 0],
+    ])("saves %s", async (_, draft, versions) => {
+      vi.mocked(runFormsAction).mockResolvedValue({ ok: true });
+      stored(draft, versions);
+      await post(empty);
+      expect(runFormsAction).toHaveBeenCalled();
+    });
   });
 
   it("runs the action for a builder", async () => {

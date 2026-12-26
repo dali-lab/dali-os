@@ -12,13 +12,15 @@ import {
 import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
 import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
-import { useSetupPart } from "./SetupSaveBar";
+import { useSaveReply, useSetupPart } from "./SetupSaveBar";
 
 function toYmd(iso: Date | string | null): string {
   if (!iso) return "";
   const { year, month, day } = getZonedYMD(new Date(iso), APPLICATION_TZ);
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
+
+const idSet = (ids: string[]) => [...ids].sort().join();
 
 // The term dates every phase (Week N starts N-1 weeks after term start); the
 // application window (open and close dates) sits beside it. Extending the
@@ -56,13 +58,33 @@ export function TermDatesCard({
   const { panel, panelPad, sectionTitle, fieldLabel } = useOsChrome();
   const fetcher = useFetcher<{ error?: string }>();
   const saving = fetcher.state !== "idle";
-  const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, saving);
+  const reply = useSaveReply(fetcher);
+  const [saveError, clearError] = useSaveError(reply?.error ?? null, saving);
   const [term, setTerm] = useState(termId ?? "");
   const [open, setOpen] = useState(toYmd(openDate));
   const [close, setClose] = useState(toYmd(closeDate));
   const [startTerms, setStartTerms] = useState<string[]>(startTermIds);
   const [offerBy, setOfferBy] = useState(toYmd(offerRespondBy));
   const [waitlistBy, setWaitlistBy] = useState(toYmd(waitlistRespondBy));
+  const saved = {
+    term: termId ?? "",
+    open: toYmd(openDate),
+    close: toYmd(closeDate),
+    offerBy: toYmd(offerRespondBy),
+    waitlistBy: toYmd(waitlistRespondBy),
+    startTerms: startTermIds,
+  };
+  const [seen, setSeen] = useState(saved);
+  if (JSON.stringify(seen) !== JSON.stringify(saved)) {
+    const take = (was: string, now: string) => (value: string) => (value === was ? now : value);
+    setSeen(saved);
+    setTerm(take(seen.term, saved.term));
+    setOpen(take(seen.open, saved.open));
+    setClose(take(seen.close, saved.close));
+    setOfferBy(take(seen.offerBy, saved.offerBy));
+    setWaitlistBy(take(seen.waitlistBy, saved.waitlistBy));
+    setStartTerms((value) => (idSet(value) === idSet(seen.startTerms) ? saved.startTerms : value));
+  }
   // The open date is fixed once applications have opened.
   const openLocked = cycleStatus !== "Draft";
 
@@ -80,16 +102,13 @@ export function TermDatesCard({
     floorSortKey,
   );
 
-  const saved = {
-    term: termId ?? "",
-    open: toYmd(openDate),
-    close: toYmd(closeDate),
-    offerBy: toYmd(offerRespondBy),
-    waitlistBy: toYmd(waitlistRespondBy),
-  };
   const dirty =
-    JSON.stringify({ term, open, close, offerBy, waitlistBy }) !== JSON.stringify(saved) ||
-    [...chosenStartTerms].sort().join() !== [...startTermIds].sort().join();
+    term !== saved.term ||
+    open !== saved.open ||
+    close !== saved.close ||
+    offerBy !== saved.offerBy ||
+    waitlistBy !== saved.waitlistBy ||
+    idSet(chosenStartTerms) !== idSet(pruneStartTermIds(startTermIds, startTermCandidates, floorSortKey));
   const discard = () => {
     clearError();
     setTerm(saved.term);

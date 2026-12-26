@@ -1,15 +1,14 @@
 import { useState } from "react";
 import type { SettingsSectionId } from "~/calendar/lib/settings-section";
-import { CalendarDays, Clock3, GraduationCap, X, type LucideIcon } from "lucide-react";
+import { CalendarDays, Clock3, GraduationCap, type LucideIcon } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalClose } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Tabs } from "~/components/ui/Tabs";
 import { CalendarsPanel } from "~/calendar/components/CalendarsPanel";
 import { ClassesManagerBody } from "~/calendar/components/ClassesManager";
 import { WorkingHoursCard } from "~/calendar/components/settings-cards";
 import type { LoaderData } from "~/calendar/lib/types";
-import { IconButton } from "~/components/ui/IconButton";
 
 // Everything that configures the Calendar page, behind the toolbar's one
 // Settings pill. Calendars and Availability used to be two pills opening two
@@ -74,7 +73,7 @@ export function CalendarSettingsModal({
         <h2 id={TITLE_ID} className="text-lg font-medium text-foreground">
           Calendar settings
         </h2>
-        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
+        <ModalClose onClose={onClose} />
       </div>
 
       <div className="flex min-h-0 flex-1">

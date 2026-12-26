@@ -1,5 +1,5 @@
 import { PageTitle } from "~/components/PageTitle";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.slack";
 import { requireAuth } from "~/lib/auth";
@@ -37,9 +37,11 @@ export async function action({ request }: Route.ActionArgs) {
   return Response.json(result, { status: result.ok ? 200 : 400 });
 }
 
+type SaveResult = { ok: boolean; error?: string };
+
 export default function CoreSlackPage() {
   const { channelId } = useLoaderData<typeof loader>();
-  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  const fetcher = useFetcher<SaveResult>();
   const toast = useToast();
   const os = useOsChrome();
   const saving = fetcher.state !== "idle";
@@ -50,9 +52,17 @@ export default function CoreSlackPage() {
     if (result?.ok) toast.success("Saved");
   }, [result, toast]);
 
+  const { dirty, discard } = form;
+  const shown = useRef<SaveResult | null>(null);
+  useEffect(() => {
+    if (dirty || !result?.ok || shown.current === result) return;
+    shown.current = result;
+    discard();
+  }, [dirty, result, discard]);
+
   return (
     <fetcher.Form
-      key={`${form.formKey}:${channelId ?? ""}`}
+      key={form.formKey}
       ref={form.formRef}
       method="post"
       className="os-form flex max-w-reading flex-col gap-4"

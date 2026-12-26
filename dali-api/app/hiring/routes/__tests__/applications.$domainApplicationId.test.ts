@@ -239,6 +239,56 @@ describe("applications.$domainApplicationId loader: where the application stands
     expect(result.status.label).toBe("Accepted");
   });
 
+  const asReviewer = () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: false, isCore: false, isDomainLead: false } as any);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr-1" });
+  };
+
+  it("keeps an acceptance to another domain from a plain reviewer, and shows it to Core", async () => {
+    const da = { ...baseDa(), submittedAt: new Date("2026-01-01"), closureReason: "AcceptedElsewhere" };
+    mockPrisma.domainApplication.findUnique.mockResolvedValue(da);
+    expect(((await callLoader()) as any).status.label).toBe("Accepted elsewhere");
+    asReviewer();
+    expect(((await callLoader()) as any).status.label).toBe("In review");
+  });
+
+  it("tells a plain reviewer when the applicant withdrew from the domain", async () => {
+    asReviewer();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({ ...baseDa(), submittedAt: new Date("2026-01-01"), closureReason: "WithdrawnByApplicant" });
+    expect(((await callLoader()) as any).status.label).toBe("Withdrawn");
+  });
+
+  it("works out lateness from this domain's own send", async () => {
+    const da: any = baseDa();
+    da.submittedAt = new Date("2026-01-01");
+    da.application.statusUpdates = [{ newStatus: "Submitted", createdAt: new Date("2026-01-09") }];
+    da.application.applicationCycle.domains = [{ domainId: "domain-1", closeDate: new Date("2026-01-03") }];
+    mockPrisma.domainApplication.findUnique.mockResolvedValue(da);
+    expect(((await callLoader()) as any).lateBy).toBeNull();
+    da.submittedAt = new Date("2026-01-05");
+    expect(((await callLoader()) as any).lateBy).toBe("Late by 2d");
+  });
+
+  it("offers the newest open draft to finalize", async () => {
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({ ...baseDa(), submittedAt: new Date("2026-01-01"), closureReason: null });
+    mockPrisma.decision.findMany.mockResolvedValue([
+      { ...released("Rejected", "2026-01-05"), stage: "Draft" },
+      { ...released("Accepted", "2026-01-20"), stage: "Draft" },
+    ]);
+    const result: any = await callLoader();
+    expect(result.finalizableDraft).toMatchObject({ type: "Accepted" });
+  });
+
+  it("offers a second round's invite draft beside the first round's released invite", async () => {
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({ ...baseDa(), submittedAt: new Date("2026-01-01"), closureReason: null });
+    mockPrisma.decision.findMany.mockResolvedValue([
+      { ...released("InvitedToInterview", "2026-01-05"), interviewRoundId: "interviews" },
+      { ...released("InvitedToInterview", "2026-01-20"), id: "second", stage: "Draft", interviewRoundId: "iv2" },
+    ]);
+    const result: any = await callLoader();
+    expect(result.finalizableDraft).toMatchObject({ id: "second" });
+  });
+
   it("does not give away a decision that hasn't been sent", async () => {
     vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: false, isCore: false, isDomainLead: false } as any);
     mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr-1" });

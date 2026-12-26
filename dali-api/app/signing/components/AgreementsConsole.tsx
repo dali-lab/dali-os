@@ -102,7 +102,7 @@ export function AgreementsConsole() {
         }
         end={
           <>
-            <Link to="/drive?type=agreement" className={buttonClasses("secondary")}>
+            <Link to="/drive?scope=core&type=agreement" className={buttonClasses("secondary")}>
               <HardDrive className="size-icon" aria-hidden /> Open in Drive
             </Link>
             {termId && (

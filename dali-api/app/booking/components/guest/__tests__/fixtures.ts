@@ -12,6 +12,7 @@ export const link: PublicLinkView = {
   locationKind: "Meet",
   locationText: null,
   audience: "AnyoneWithLink",
+  maxDaysAhead: 60,
   artSalt: null,
   host: { id: "u1", handle: "ada", name: "Ada Lovelace", photoUrl: null, timezone: "UTC" },
   bookingPageUrl: "https://example.test/book/ada/general",

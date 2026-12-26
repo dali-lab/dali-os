@@ -1,5 +1,5 @@
 import { SkeletonText } from "~/components/ui/Skeleton";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useId, useState } from "react";
 import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical } from "lucide-react";
@@ -151,16 +151,20 @@ export function useResponseEditor({
     setStale(false);
   }, [submissionId]);
 
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!active) {
+      loadedFor.current = null;
       setData(null);
       setLoadError(null);
       setError(null);
       setStale(false);
       return;
     }
+    if (loadedFor.current === submissionId) return;
+    loadedFor.current = submissionId;
     void load();
-  }, [active, load]);
+  }, [active, load, submissionId]);
 
   const blocks = data?.blocks ?? null;
   const changes = data ? responseChanges(data.answers, answers, blocks, blocks ? order : null) : {};
@@ -207,6 +211,7 @@ export function useResponseEditor({
 export type ResponseEditorState = ReturnType<typeof useResponseEditor>;
 
 export function ResponseEditFields({ editor }: { editor: ResponseEditorState }) {
+  const dndId = useId();
   const { heading } = useOsChrome();
   const { data, answers, order, open, sensors, setAnswer, move, toggle } = editor;
   const byKey = useMemo(() => new Map((data?.form.questions ?? []).map((q) => [q.key, q])), [data]);
@@ -231,7 +236,7 @@ export function ResponseEditFields({ editor }: { editor: ResponseEditorState }) 
         <section className="flex flex-col gap-2" aria-label="Ranking">
           <span className={heading}>Ranking</span>
           <span className="text-xs text-muted-foreground">Drag or use the arrows to reorder. Each choice keeps its answers.</span>
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={order.map(String)} strategy={verticalListSortingStrategy}>
               <ol className="flex flex-col gap-2">
                 {order.map((source, rank) => (

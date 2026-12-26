@@ -62,6 +62,20 @@ describe("notifyTaskAssigned", () => {
     expect(call.recipients).toEqual([{ userId: "u2" }]);
   });
 
+  it("sends the end of the due day in Eastern time as the deadline", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue({
+      id: "t1",
+      title: "Ship it",
+      projectId: "p1",
+      dueAt: new Date("2026-12-26T00:00:00Z"),
+      project: { name: "DALI OS" },
+    });
+
+    await notifyTaskAssigned({ taskId: "t1", addedUserIds: ["u2"] });
+
+    expect(mockNotify.mock.calls[0][0].message.dueAt).toEqual(new Date("2026-12-27T04:59:59Z"));
+  });
+
   it("no-ops when the only added assignee is the actor", async () => {
     await notifyTaskAssigned({
       taskId: "t1",

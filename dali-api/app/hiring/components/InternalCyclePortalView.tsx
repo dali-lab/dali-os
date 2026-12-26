@@ -191,7 +191,7 @@ function FormView({
     const closed = new Set(cycle.targetDomains.filter((d) => d.closed).map((d) => d.id));
     return initial.selectedDomainIds.filter((id) => !closed.has(id));
   });
-  const [error, setError] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
   const pages = useMemo(() => visiblePages(cycle.questions, answers), [cycle.questions, answers]);
   const pager = useFormPager(pages);
 
@@ -199,8 +199,11 @@ function FormView({
   const justSaved = fetcher.data && "saved" in fetcher.data && fetcher.state === "idle";
   const submitted = fetcher.data && "submitted" in fetcher.data;
 
+  const serverError: string | null = !busy && fetcher.data && "error" in fetcher.data ? fetcher.data.error : null;
+  const error = localError ?? serverError;
+
   function submitForm(intent: "save-draft" | "submit") {
-    setError(null);
+    setLocalError(null);
     fetcher.submit(
       {
         intent,
@@ -211,10 +214,6 @@ function FormView({
     );
   }
 
-  // Surface server-side validation errors.
-  if (fetcher.data && "error" in fetcher.data && fetcher.data.error && error !== fetcher.data.error) {
-    setError(fetcher.data.error as string);
-  }
   if (submitted) {
     return <SubmittedView submittedBody={submittedBody} portalPath={portalPath} />;
   }
@@ -321,8 +320,8 @@ function FormView({
             variant="primary"
             onClick={() => {
               const missing = pager.goNext((q) => answers[q.key]);
-              if (missing) setError(`"${missing.data.label}" is required.`);
-              else setError(null);
+              if (missing) setLocalError(`"${missing.data.label}" is required.`);
+              else setLocalError(null);
             }}
           >
             Next

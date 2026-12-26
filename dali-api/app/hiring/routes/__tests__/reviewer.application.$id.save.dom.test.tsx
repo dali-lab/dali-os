@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactNode } from "react";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, Link } from "react-router";
 import { renderDom } from "~/test-utils/render";
 
 const toastError = vi.hoisted(() => vi.fn());
@@ -39,6 +39,7 @@ const page = {
   presencePhotoUrl: null,
   presenceSubtitle: null,
   referenceLabels: {},
+  domainClosed: false,
   upNext: { left: 0, next: null },
 };
 
@@ -50,7 +51,8 @@ const rubric = (...labels: string[]) => ({
   },
 });
 
-let answerSave: (outcome: { saved: boolean } | Error) => void;
+type Outcome = { saved: boolean; submitted?: boolean } | Error;
+let answerSave: (outcome: Outcome) => void;
 let saves = 0;
 const fetchMock = vi.fn();
 
@@ -86,7 +88,7 @@ const choice = (el: HTMLElement, label: string, group = "Recommendation") =>
   )!;
 const press = (el: HTMLElement, label: string) =>
   act(async () => [...el.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
-const answer = async (outcome: { saved: boolean } | Error) => {
+const answer = async (outcome: Outcome) => {
   answerSave(outcome);
   await tick(10);
 };
@@ -149,6 +151,16 @@ describe("what a reviewer is told about saving", () => {
     expect(fetchMock).toHaveBeenCalledWith("/api/hiring/reviews/r1/submit", expect.anything());
   });
 
+  it("holds the scores and recommendation still while the review is being sent", async () => {
+    const el = await open({ application: rubric("Craft") });
+    await press(el, "Submit review");
+    expect(choice(el, "3", "Craft").disabled).toBe(true);
+    expect(choice(el, "Hire").disabled).toBe(true);
+    await answer({ saved: false });
+    expect(choice(el, "3", "Craft").disabled).toBe(false);
+    expect(choice(el, "Hire").disabled).toBe(false);
+  });
+
   it("never claims to save for someone who has no review to save to", async () => {
     const el = await open({ existingReview: null });
     await pick(el, "Hire");
@@ -202,5 +214,90 @@ describe("after submitting", () => {
     const el = await open({ existingReview: submitted });
     expect(el.textContent).toContain("That was your last review.");
     expect(el.textContent).toContain("Back to My work");
+  });
+});
+
+describe("a review someone submitted in another tab", () => {
+  async function openStale() {
+    let review: Record<string, unknown> = { ...page.existingReview, scores: { Craft: 2 } };
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: ReviewerApplicationReview as never,
+        loader: () => ({ ...page, application: rubric("Craft"), existingReview: review }),
+        action: () => clientAction({ serverAction: async () => ({ saved: false, submitted: true }) } as never) as never,
+      },
+    ]);
+    const { container } = renderDom(createElement(Stub, { initialEntries: ["/"] }));
+    await tick();
+    review = { ...review, submittedAt: "2026-10-01T20:10:00Z", scores: { Craft: 5 }, overallRecommendation: "Hire" };
+    return container;
+  }
+  const expectSubmittedView = (el: HTMLElement) => {
+    expect(el.textContent).toContain("Craft5");
+    expect(el.textContent).toContain("Unsubmit");
+    expect(toastError.mock.calls).toEqual([[expect.stringContaining("already submitted")]]);
+  };
+
+  it("shows what was submitted instead of the older copy, and says why", async () => {
+    const el = await openStale();
+    await act(async () => choice(el, "1", "Craft").click());
+    await tick(1100);
+    await tick(10);
+    expectSubmittedView(el);
+  });
+
+  it("does the same when Submit is pressed on the older copy, and sends nothing", async () => {
+    const el = await openStale();
+    await press(el, "Submit review");
+    await tick(10);
+    expectSubmittedView(el);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect([...el.querySelectorAll("button")].find((b) => b.textContent === "Unsubmit")?.getAttribute("aria-busy")).not.toBe("true");
+  });
+});
+
+describe("leaving right after a change", () => {
+  const saved: { id: string; recommendation: FormDataEntryValue | null }[] = [];
+  async function openTwo(review: Record<string, unknown> = page.existingReview) {
+    saved.length = 0;
+    const Stub = createRoutesStub([
+      {
+        path: "/hiring/reviewer/application/:id",
+        Component: () => createElement("div", null, createElement(Link, { to: "/hiring/reviewer/application/app-2" }, "Go on"), createElement(ReviewerApplicationReview)),
+        loader: ({ params }: { params: { id?: string } }) => ({
+          ...page,
+          application: { ...page.application, id: params.id },
+          existingReview: { ...review, id: `r-${params.id}` },
+        }),
+        action: async ({ params, request }: { params: { id?: string }; request: Request }) => {
+          saved.push({ id: params.id!, recommendation: (await request.formData()).get("overallRecommendation") });
+          return { saved: true };
+        },
+      },
+    ] as never);
+    const { container } = renderDom(createElement(Stub, { initialEntries: ["/hiring/reviewer/application/app-1"] }));
+    await tick();
+    return container;
+  }
+  const goOn = async (el: HTMLElement) => {
+    await act(async () => [...el.querySelectorAll("a")].find((a) => a.textContent === "Go on")!.click());
+    await tick(50);
+    await tick(5000);
+  };
+
+  it("saves the change to the review it was made on, once", async () => {
+    const el = await openTwo();
+    await pick(el, "Hire");
+    await goOn(el);
+    expect(saved).toEqual([{ id: "app-1", recommendation: "Hire" }]);
+    expect(choice(el, "Hire").getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("saves nothing when nothing is waiting", async () => {
+    await goOn(await openTwo());
+    const submitted = await openTwo({ ...page.existingReview, submittedAt: "2026-10-01T20:10:00Z" });
+    await goOn(submitted);
+    expect(saved).toEqual([]);
   });
 });

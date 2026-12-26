@@ -301,9 +301,7 @@ export function SettingsTab({
       <EditableSection
         title="Details"
         canEdit={canEdit}
-        onSave={() => {
-          if (detailsFormRef.current) submit(detailsFormRef.current);
-        }}
+        onSave={() => (detailsFormRef.current ? submit(detailsFormRef.current) : undefined)}
       >
         {({ editing }) => (
           <DetailsFields org={org} editing={editing} allContacts={allContacts} />

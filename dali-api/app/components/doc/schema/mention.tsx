@@ -181,7 +181,7 @@ function usePageMentionTitle(pageId: string, fallbackLabel: string): string {
 
 export const MentionSpec = createReactInlineContentSpec(mentionConfig, {
   render: ({ inlineContent }) => (
-    <MentionHoverCard userId={inlineContent.props.id}>
+    <MentionHoverCard userId={inlineContent.props.id} label={inlineContent.props.label}>
       <span className={MENTION_CLASS} data-mention-id={inlineContent.props.id}>
         @{inlineContent.props.label}
       </span>

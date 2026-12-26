@@ -124,3 +124,35 @@ describe("BirthdayField", () => {
     expect(input().value).toBe("12/31/1999");
   });
 });
+
+describe("editing one part of a full date", () => {
+  function typeAt(value: string, caret: number) {
+    const el = input();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+      el.setSelectionRange(caret, caret);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  it.each([
+    ["month", ["1/04/2001", 1], ["12/04/2001", 2], "2001-12-04"],
+    ["day", ["07/1/2001", 4], ["07/15/2001", 5], "2001-07-15"],
+  ] as const)("keeps both digits of a new %s", (_part, first, second, iso) => {
+    const onChange = vi.fn();
+    mount(createElement(BirthdayField, { value: "2001-07-04", onChange }));
+    typeAt(first[0], first[1]);
+    expect(input().value).toBe(first[0]);
+    typeAt(second[0], second[1]);
+    expect(input().value).toBe(second[0]);
+    expect(onChange).toHaveBeenLastCalledWith(iso);
+  });
+
+  it("pads the date once the field is left", () => {
+    mount(createElement(BirthdayField, { defaultValue: "2001-07-04", name: "birthday" }));
+    act(() => input().focus());
+    typeAt("1/04/2001", 1);
+    act(() => input().blur());
+    expect(input().value).toBe("01/04/2001");
+  });
+});

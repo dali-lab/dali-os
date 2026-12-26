@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -49,6 +50,7 @@ function Cell({ value, label, align = "left", disabled, onCommit }: { value: str
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
+        if (isComposing(e)) return;
         if (e.key === "Enter") (e.currentTarget.blur(), e.preventDefault());
         else if (e.key === "Escape") setDraft(value);
       }}
@@ -266,6 +268,7 @@ function PollText({ value, label, max, disabled, onCommit }: { value: string; la
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
+        if (isComposing(e)) return;
         if (e.key === "Enter") (e.currentTarget.blur(), e.preventDefault());
         else if (e.key === "Escape") setDraft(value);
       }}

@@ -250,6 +250,8 @@ export type BoardStory = {
   epicId: string;
   archived?: boolean;
   owner?: BoardStoryOwner | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
 };
 
 // Choices the TaskModal needs to populate its assignee + domain dropdowns.

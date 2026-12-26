@@ -9,7 +9,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { resolveTermFilter } from "~/lib/terms";
 import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
-import { CE_EARNED_ADMIN } from "~/education/lib/ce-status";
+import { CE_EARNED_ADMIN, termClosesAt } from "~/education/lib/ce-status";
 import {
   myCeStatus,
   submitReflection,
@@ -45,7 +45,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     terms,
     selected,
     term,
-    ended: term ? term.endDate < new Date() : false,
+    ended: term ? termClosesAt(term.endDate) <= new Date() : false,
     staff: term !== null && status === null,
     status,
   };

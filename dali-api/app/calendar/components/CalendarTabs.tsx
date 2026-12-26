@@ -3,11 +3,10 @@ import { useLocation } from "react-router";
 import { PageTabRow } from "~/components/os-page";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import type { CalendarAccess } from "~/calendar/lib/calendar-access";
+import { dropOneVisitParams } from "~/calendar/lib/one-visit-params";
 import { ROOMS_PATH } from "~/rooms/lib/paths";
 
 export type CalendarTab = "calendar" | "rooms" | "timesheet";
-
-const ONE_VISIT_PARAMS = ["tab", "settings"];
 
 /** The Calendar page's tabs. `home` is where the grid lives: /calendar, or the portal's copy of it. */
 export function CalendarTabs({
@@ -23,8 +22,9 @@ export function CalendarTabs({
 }) {
   const { pathname, search } = useLocation();
   const gridHref = (extra: Record<string, string>) => {
-    const params = new URLSearchParams(pathname === home ? search : "");
-    for (const name of ONE_VISIT_PARAMS) params.delete(name);
+    const params = dropOneVisitParams(new URLSearchParams(pathname === home ? search : ""));
+    params.delete("tab");
+    params.delete("settings");
     for (const [name, value] of Object.entries(extra)) params.set(name, value);
     const query = params.toString();
     return query ? `${home}?${query}` : home;

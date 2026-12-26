@@ -153,6 +153,8 @@ describe("ListView", () => {
   it("shows the search art when filters leave no tasks", async () => {
     await render("/?view=list&owner=nobody");
     expect(container.querySelector("[data-no-results]")).not.toBeNull();
+    await click([...container.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!);
+    expect(titles()).toHaveLength(3);
   });
 
   it("still calls an empty sprint empty when a filter is on", async () => {
@@ -161,12 +163,50 @@ describe("ListView", () => {
     expect(container.textContent).not.toContain("No tasks match");
   });
 
-  it("says filters matched nothing when Show done off hides every task in the sprint", async () => {
-    window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ showDone: false }));
-    await render("/?view=list", true, tasks.filter((t) => t.id === "c"));
-    expect(container.querySelector("[data-no-results]")).not.toBeNull();
-    expect(container.textContent).toContain("No tasks match");
-    expect(container.textContent).not.toContain("No tasks here");
+  describe("when something other than a filter hides every task", () => {
+    const button = (text: string) => [...container.querySelectorAll('[data-testid="list-empty"] button')].find((b) => b.textContent === text) ?? null;
+    const hideDone = () => window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ showDone: false }));
+    const education: ProgressBoardData = {
+      ...data,
+      boardKind: "EducationBoard",
+      terms: [],
+      currentSprintStart: null,
+      taskFields: { later: fields(null), finished: fields(null) },
+    };
+    const later = { ...tasks[1]!, id: "later", title: "Later work", dueAt: iso(data.todayMs + 40 * DAY) };
+    const finished = { ...later, id: "finished", title: "Finished work", status: "Done" as const };
+
+    it("offers the finished tasks, not Clear filters, when Show done is off", async () => {
+      hideDone();
+      await render("/?view=list", true, tasks.filter((t) => t.id === "c"));
+      expect(container.textContent).toContain("No tasks to show");
+      expect(container.textContent).not.toContain("No tasks here");
+      expect(button("Clear filters")).toBeNull();
+      await click(button("Show done")!);
+      expect(titles()).toEqual(["Finished task"]);
+    });
+
+    it("offers both when what a filter matches is finished", async () => {
+      hideDone();
+      const mine = { ...tasks[2]!, assignees: tasks[0]!.assignees };
+      const router = await render("/?view=list&owner=u1", true, [mine]);
+      expect(button("Show done")).not.toBeNull();
+      await click(button("Clear filters")!);
+      expect(router.state.location.search).not.toContain("owner");
+    });
+
+    it("offers all open tasks on the education list when they are due later", async () => {
+      await render("/?view=list", true, [later], options, education);
+      expect(button("Clear filters")).toBeNull();
+      await click(button("Show all open")!);
+      expect(titles()).toEqual(["Later work"]);
+    });
+
+    it("offers nothing when the education list has only finished tasks due later", async () => {
+      await render("/?view=list", true, [finished], options, education);
+      expect(container.textContent).toContain("Nothing is open here.");
+      expect(container.querySelectorAll('[data-testid="list-empty"] button')).toHaveLength(0);
+    });
   });
 
   it("puts the empty state outside the sideways-scrolling table so it stays on screen", async () => {

@@ -175,10 +175,10 @@ export function useShellHeaderHeight() {
     const root = document.documentElement
     const publish = () => root.style.setProperty(SHELL_HEADER_VAR, `${el.offsetHeight}px`)
     publish()
-    const observer = new ResizeObserver(publish)
-    observer.observe(el)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish)
+    observer?.observe(el)
     return () => {
-      observer.disconnect()
+      observer?.disconnect()
       root.style.removeProperty(SHELL_HEADER_VAR)
     }
   }, [])

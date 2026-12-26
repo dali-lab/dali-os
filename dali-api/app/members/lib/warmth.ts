@@ -1,3 +1,5 @@
+import { easternToday } from "~/lib/lab-weeks.shared";
+
 const MS_PER_DAY = 86_400_000;
 
 /** True when the member joined within the last 30 days. Caller ensures
@@ -13,9 +15,10 @@ export function isNewMember(
 /** True when the member's birthday (month + day) matches today, regardless of year. */
 export function isBirthdayToday(birthday: Date | null, now: Date): boolean {
   if (!birthday) return false;
+  const today = new Date(easternToday(now));
   return (
-    birthday.getUTCMonth() === now.getUTCMonth() &&
-    birthday.getUTCDate() === now.getUTCDate()
+    birthday.getUTCMonth() === today.getUTCMonth() &&
+    birthday.getUTCDate() === today.getUTCDate()
   );
 }
 
@@ -28,7 +31,7 @@ export function formatBirthdayMonthDay(birthday: Date): string {
   });
 }
 
-/** Members whose (UTC) birthday falls within the current Sunday–Saturday week.
+/** Members whose birthday falls within the current Eastern-time Sunday–Saturday week.
  *  Year-agnostic: compares month+day pairs against the 7 dates in the window.
  *  Correctly handles a week that straddles a month boundary. */
 export function birthdaysThisWeek<T extends { birthday: Date | null }>(
@@ -36,9 +39,7 @@ export function birthdaysThisWeek<T extends { birthday: Date | null }>(
   now: Date,
 ): T[] {
   // Build the 7 {month, day} pairs for the current week (Sun → Sat).
-  const todayUtc = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
+  const todayUtc = new Date(easternToday(now));
   // Sunday of this week
   const dow = todayUtc.getUTCDay();
   const sundayUtc = new Date(todayUtc.getTime() - dow * MS_PER_DAY);

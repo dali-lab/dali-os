@@ -1,6 +1,7 @@
 import { Pill } from "~/components/ui/Pill";
+import { Spinner } from "~/components/ui/Spinner";
 import { quoted } from "~/lib/confirm-copy";
-import { type CSSProperties, type ReactNode, useState } from 'react'
+import { type CSSProperties, type ReactNode, useId, useState } from 'react'
 import { Button } from "~/components/ui/Button";
 import { Form, useLoaderData } from 'react-router'
 import {
@@ -66,6 +67,8 @@ function SortableCriterionRow({
   )
 }
 
+const LOADING_DRAFT = "Loading the draft"
+
 const criteriaCount = (n: number) => `${n} ${n === 1 ? "criterion" : "criteria"}`;
 
 export function RubricDetail() {
@@ -88,12 +91,13 @@ export function RubricDetail() {
   const [editMaxScore, setEditMaxScore] = useState(5)
 
   const [activeId, setActiveId] = useState<string | null>(null)
+  const dndId = useId()
   const dragSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
   )
 
-  const selectedVersion = rubric.versions.find((v) => v.id === selectedVersionId)
+  const selectedVersion = rubric.versions.find((v) => v.id === selectedVersionId) ?? rubric.versions.at(-1)
 
   // Bootstrap the collab room from the selected version's criteria so a new
   // room opens with the current saved snapshot (mirrors FormBuilder's pattern).
@@ -113,6 +117,8 @@ export function RubricDetail() {
     remove: collabRemove,
     move: collabMove,
     setItems: collabSetItems,
+    replace: collabReplace,
+    synced,
     undo,
     redo,
     canUndo,
@@ -122,13 +128,15 @@ export function RubricDetail() {
     collabActive ? collabToken : null,
     'items',
     initialCriteria,
+    'key',
   )
+  const ready = !collabActive || synced
   useUndoKeys({ undo, redo, canUndo, canRedo })
 
   const handleStartCreate = () => setIsCreatingVersion(true)
 
   const handleAddCriterion = () => {
-    if (!newLabel.trim()) return
+    if (!ready || !newLabel.trim()) return
     const item: RubricCriterion = {
       key: `crit-${Date.now()}`,
       label: newLabel.trim(),
@@ -176,14 +184,14 @@ export function RubricDetail() {
     setEditMaxScore(c.maxScore)
   }
 
+  const withEdit = (c: RubricCriterion): RubricCriterion =>
+    c.key === editingKey
+      ? { ...c, label: editLabel.trim() || c.label, description: editDescription.trim() || undefined, maxScore: editMaxScore }
+      : c
+
   const commitEdit = () => {
-    if (!editingKey) return
-    const next = criteria.map((c) =>
-      c.key === editingKey
-        ? { ...c, label: editLabel.trim() || c.label, description: editDescription.trim() || undefined, maxScore: editMaxScore }
-        : c,
-    )
-    collabSetItems(next)
+    const idx = criteria.findIndex((c) => c.key === editingKey)
+    if (idx !== -1) collabReplace(idx, withEdit(criteria[idx]))
     setEditingKey(null)
   }
 
@@ -200,15 +208,17 @@ export function RubricDetail() {
   const versionSidebar = (
     <VersionList
       versions={rubric.versions}
-      selectedId={selectedVersionId}
+      selectedId={selectedVersion?.id ?? null}
       drafting={isCreatingVersion}
       onSelect={(id) => {
         setSelectedVersionId(id)
         stopDrafting()
       }}
-      draftAction={(version) => (
-        <RestoreVersionButton onRestore={() => handleRestoreVersion(version.criteria as unknown as RubricCriterion[])} />
-      )}
+      draftAction={(version) =>
+        ready && (
+          <RestoreVersionButton onRestore={() => handleRestoreVersion(version.criteria as unknown as RubricCriterion[])} />
+        )
+      }
     />
   )
 
@@ -243,10 +253,19 @@ export function RubricDetail() {
               <Button variant="ghost" onClick={stopDrafting}>
                 Cancel
               </Button>
-              <Form method="post">
+              <Form
+                method="post"
+                onSubmit={() => {
+                  commitEdit()
+                  stopDrafting()
+                  setSelectedVersionId(null)
+                }}
+              >
                 <input type="hidden" name="intent" value="create-version" />
-                <input type="hidden" name="criteria" value={JSON.stringify(criteria)} />
-                <Button type="submit">Save version</Button>
+                <input type="hidden" name="criteria" value={JSON.stringify(criteria.map(withEdit))} />
+                <Button type="submit" disabledReason={!ready && LOADING_DRAFT}>
+                  Save version
+                </Button>
               </Form>
             </div>
           </div>
@@ -254,6 +273,7 @@ export function RubricDetail() {
           <div className="p-6 flex-1 bg-muted/50">
             <div className="max-w-2xl mx-auto space-y-3">
               <DndContext
+                id={dndId}
                 sensors={dragSensors}
                 collisionDetection={closestCenter}
                 onDragStart={(e) => setActiveId(String(e.active.id))}
@@ -268,7 +288,7 @@ export function RubricDetail() {
                     <SortableCriterionRow
                       key={c.key}
                       id={c.key}
-                      disabled={editingKey === c.key}
+                      disabled={!ready || editingKey === c.key}
                     >
                       {(dragHandleProps, isDragging) =>
                         editingKey === c.key ? (
@@ -319,13 +339,15 @@ export function RubricDetail() {
                           <div
                             className={`bg-card border border-border rounded-lg p-4 flex gap-3 group transition-opacity ${isDragging ? 'opacity-40' : ''} ${activeId ? 'border-border' : ''}`}
                           >
-                                            <div
-                              {...dragHandleProps}
-                              aria-label={`Reorder ${c.label}`}
-                              className="mt-1 cursor-grab active:cursor-grabbing text-os-muted hover:text-muted-foreground select-none touch-none dnd-touch-handle"
-                            >
-                              <GripVertical className="size-icon-lg" />
-                            </div>
+                            {ready && (
+                              <div
+                                {...dragHandleProps}
+                                aria-label={`Reorder ${c.label}`}
+                                className="mt-1 cursor-grab active:cursor-grabbing text-os-muted hover:text-muted-foreground select-none touch-none dnd-touch-handle"
+                              >
+                                <GripVertical className="size-icon-lg" />
+                              </div>
+                            )}
                             <div className="flex-1">
                               <div className="flex justify-between items-start">
                                 <h3 className="text-sm font-semibold text-foreground">{c.label}</h3>
@@ -335,15 +357,17 @@ export function RubricDetail() {
                                 <p className="text-sm text-muted-foreground mt-1">{c.description}</p>
                               )}
                             </div>
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
-                              <IconButton label="Edit criterion" icon={Pencil} onClick={() => startEditing(c)} />
-                              <IconButton
-                                label="Remove criterion"
-                                icon={Trash2}
-                                tone="destructive"
-                                onClick={() => void handleRemoveCriterion(c.key)}
-                              />
-                            </div>
+                            {ready && (
+                              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
+                                <IconButton label="Edit criterion" icon={Pencil} onClick={() => startEditing(c)} />
+                                <IconButton
+                                  label="Remove criterion"
+                                  icon={Trash2}
+                                  tone="destructive"
+                                  onClick={() => void handleRemoveCriterion(c.key)}
+                                />
+                              </div>
+                            )}
                           </div>
                         )
                       }
@@ -353,7 +377,9 @@ export function RubricDetail() {
               </DndContext>
 
               {criteria.length === 0 && (
-                <p className="py-8 text-center text-sm text-muted-foreground">No criteria yet. Add the first one below.</p>
+                <div className="py-8 text-center text-sm text-muted-foreground">
+                  {ready ? 'No criteria yet. Add the first one below.' : <Spinner label={LOADING_DRAFT} />}
+                </div>
               )}
 
               <div className="bg-card border border-border rounded-lg p-4">
@@ -392,7 +418,7 @@ export function RubricDetail() {
                   <Button
                     variant="secondary"
                     onClick={handleAddCriterion}
-                    disabledReason={!newLabel.trim() && "Give the criterion a label first."}
+                    disabledReason={ready ? !newLabel.trim() && "Give the criterion a label first." : LOADING_DRAFT}
                     className="w-full"
                   >
                     Add criterion

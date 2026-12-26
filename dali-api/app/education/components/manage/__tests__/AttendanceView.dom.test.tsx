@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionsTab } from "../SessionsTab";
 import { button, courseData, find, mountCourse, NOW, press, text } from "./fixtures";
 
-const student = (id: string, name: string, marks: Record<string, string>, attended: number) => ({ applicationId: id, name, marks, attended });
+const student = (id: string, name: string, marks: Record<string, string>, attended: number, unmarked = 0) => ({ applicationId: id, name, marks, attended, unmarked });
 const students = [student("a1", "Ada Lovelace", { s1: "Present" }, 1), student("a2", "Alan Turing", { s1: "Absent" }, 0)];
 const base = courseData();
 const matrix = { sessions: base.offering.sessions, students };
@@ -23,8 +23,8 @@ const modules = [
 const journeyActivity = {
   modules,
   students: [
-    { applicationId: "a1", name: "Ada", startedAt: NOW, lastActiveAt: new Date("2027-01-04T15:00:00Z"), done: 1, modules: { m1: { ...blank, done: true, quiz: true }, m2: { ...blank, labStatus: "Submitted" } } },
-    { applicationId: "a2", name: "Alan", startedAt: null, lastActiveAt: null, done: 0, modules: { m1: blank, m2: blank } },
+    { applicationId: "a1", name: "Ada", startedAt: NOW, lastActiveAt: new Date("2027-01-04T15:00:00Z"), done: 1, total: 2, modules: { m1: { ...blank, done: true, quiz: true }, m2: { ...blank, labStatus: "Submitted" } } },
+    { applicationId: "a2", name: "Alan", startedAt: null, lastActiveAt: null, done: 0, total: 2, modules: { m1: blank, m2: blank } },
   ],
 };
 
@@ -53,6 +53,18 @@ describe("Attendance", () => {
     expect(row("Alan Turing")).toContain("Not enough sessions left");
     expect(row("Ada Lovelace")).toContain("1 of 1");
     expect(row("Ada Lovelace")).not.toContain("another");
+  });
+
+  it.each([
+    ["nobody has marked", student("a2", "Alan Turing", {}, 0, 1), false],
+    ["they missed", student("a2", "Alan Turing", { s1: "Absent" }, 0), true],
+  ])("counts a past session %s against the certificate: %#", async (_n, st, out) => {
+    const course = { type: "Miniseries", completionMinSessions: 3, completionThreshold: 0.8 };
+    await mountCourse(<SessionsTab data={data({ attendanceMatrix: { ...matrix, students: [st] } }, course)} />, { url: URL_ });
+    expect(row("Alan Turing").includes("Not enough sessions left")).toBe(out);
+    expect(row("Alan Turing")).not.toContain("Can't miss another");
+    await press(button("Alan Turing"));
+    expect(drawer().includes("Not enough sessions left")).toBe(out);
   });
 
   it("explains itself before there are students or sessions", async () => {
@@ -88,6 +100,31 @@ describe("Attendance", () => {
     await press(button("Reload lands"));
     await press(button("Save attendance"));
     expect(posts).toEqual([{ intent: "save-attendance", sessionId: "s2", "mark-a1": "Absent" }]);
+  });
+
+  it("keeps the marks and says why when attendance is refused", async () => {
+    await mountCourse(<SessionsTab data={data()} />, { url: URL_, reply: { error: "Attendance is locked" } });
+    await press(button("Take attendance"));
+    await press(button("Mark all present"));
+    await press(button("Save attendance"));
+    expect(text()).toContain("Attendance is locked");
+    expect(document.body.querySelector<HTMLInputElement>('input[name="mark-a2"]:checked, input[type="hidden"][name="mark-a2"]')?.value).toBe("Present");
+  });
+
+  it("can't open self check-in once the session has ended", async () => {
+    const posts = await mountCourse(<SessionsTab data={data({ sessionCheckIn: { sessionId: "s1", open: false, ended: true } })} />, { url: URL_ });
+    expect(button("Open self check-in")!.getAttribute("aria-disabled")).toBe("true");
+    await press(button("Open self check-in"));
+    expect(posts).toEqual([]);
+  });
+
+  it("counts a student's journey against the version they are on", async () => {
+    const students = [{ ...journeyActivity.students[0], done: 3, total: 3 }];
+    await mountCourse(<SessionsTab data={data({ journeyActivity: { modules, students } })} />, { url: URL_ });
+    expect(row("Ada Lovelace")).toMatch(/3 of 3$/);
+    expect(row("Alan Turing")).toMatch(/0 of 2$/);
+    await press(button("Ada Lovelace"));
+    expect(drawer()).toContain("3 of 3 done");
   });
 
   it("opens and closes self check-in", async () => {

@@ -9,7 +9,7 @@ import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
 import { NameField } from "../timeline/NameField";
 import type { ProgressTask } from "../types";
-import { useSave } from "./autosave";
+import { sendJson, useSave, useSavedDraft } from "./autosave";
 import {
   AddFieldRow,
   ArchiveMenuItem,
@@ -41,8 +41,6 @@ type EpicDetail = {
   statusOverride: TaskStatus | null;
   dependsOn?: string[];
   blocks?: string[];
-  startsAt?: string | null;
-  endsAt?: string | null;
   owner?: BoardStoryOwner | null;
   successMetric?: string | null;
   archivedAt?: string | null;
@@ -60,6 +58,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
   const [detail, setDetail] = useState<EpicDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [added, setAdded] = useState<EpicField[]>([]);
+  const [dates, saveDates] = useSavedDraft({ startsAt: epic?.startsAt ?? null, endsAt: epic?.endsAt ?? null });
 
   useEffect(() => {
     let alive = true;
@@ -83,6 +82,22 @@ export function EpicPanel({ id }: EpicPanelProps) {
     };
   }, [id]);
 
+  const archivedElsewhere = !!epic && !!detail && !!detail.archivedAt !== !!epic.archived;
+  useEffect(() => {
+    if (!archivedElsewhere) return;
+    let alive = true;
+    void sendJson(`/api/epics/${id}`, "GET").then((res) => {
+      if (!alive || !res.ok) return;
+      const { archivedAt, archivedBy } = res.data as EpicDetail;
+      setDetail((d) => (d ? { ...d, archivedAt, archivedBy } : d));
+    });
+    return () => {
+      alive = false;
+    };
+    // Only the board's own reload can show a change made outside this panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, epic?.archived]);
+
   const stories = useMemo(
     () => options.stories.filter((s) => s.epicId === id && (epic?.archived || !s.archived)),
     [options.stories, id, epic?.archived],
@@ -101,6 +116,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
     if (!saved) setDetail((d) => (d ? { ...d, ...previous } : d));
     return saved;
   };
+  const setDates = (next: typeof dates) => saveDates(next, () => save(`/api/epics/${id}`, "POST", next));
   const span = sprintSpan(own, sprints);
   const editable = canEdit && managed;
   const setArchived = (archived: boolean) =>
@@ -184,18 +200,16 @@ export function EpicPanel({ id }: EpicPanelProps) {
         <PanelRow label="Sprints">
           {!managed ? (
             <PanelFact>{span}</PanelFact>
-          ) : detail ? (
+          ) : (
             <SprintsField
-              startsAt={detail.startsAt ?? null}
-              endsAt={detail.endsAt ?? null}
+              {...dates}
               sprints={sprints}
               milestones={data.labMilestones}
               todayMs={data.todayMs}
               disabled={!editable}
-              onChange={(dates) => void patch(dates, dates)}
+              onChange={setDates}
+              onClear={() => setDates({ startsAt: null, endsAt: null })}
             />
-          ) : (
-            <Skeleton className="h-3 w-24" />
           )}
         </PanelRow>
         {dependencies}

@@ -17,9 +17,11 @@ const TITLE_ID = "mentor-note-overlay-title";
 export function MentorNoteOverlay({
   noteId,
   onClose,
+  onRated,
 }: {
   noteId: string | null;
   onClose: () => void;
+  onRated?: () => void;
 }) {
   const fetcher = useFetcher<MentorNoteData>();
   const { load } = fetcher;
@@ -40,7 +42,7 @@ export function MentorNoteOverlay({
     >
       <div>
         {data ? (
-          <MentorNoteView data={data} variant="overlay" titleId={TITLE_ID} onClose={onClose} />
+          <MentorNoteView key={data.id} data={data} variant="overlay" titleId={TITLE_ID} onClose={onClose} onRated={onRated} />
         ) : (
           <>
             <ModalHeader titleId={TITLE_ID} title="Mentor notes" onClose={onClose} closeLabel="Close notes" />

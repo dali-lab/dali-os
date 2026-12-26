@@ -29,6 +29,7 @@ import {
   offeringFor,
   type TaskBlockConfig,
 } from "./task-composer-state";
+import { isComposing } from "~/components/ui/composing";
 import { TextInput } from "~/components/ui/TextInput";
 
 const OFFERING_ICON = <GraduationCap className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />;
@@ -210,6 +211,7 @@ export function TaskComposer({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
+            if (isComposing(e)) return;
             if (e.key === "Enter") {
               e.preventDefault();
               void submit();

@@ -4,6 +4,7 @@ import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Lock, Unlink } from "lucide-react";
+import { useLeaveGuard } from "~/components/leave-guard";
 import { useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -11,7 +12,10 @@ import { DateField } from "~/components/ui/DateField";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { DocEditor } from "~/components/doc";
 import { cn } from "~/lib/cn";
+import { formViewOf } from "~/forms/components/ResultsControls";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { isEmptyBlocks } from "~/lib/blocks";
+import { getZonedParts, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import type { HiringFormLink } from "~/forms/lib/form-links.server";
 import type { RankedBlock } from "~/forms/lib/ranked-blocks";
 import type { Question } from "~/types";
@@ -95,12 +99,12 @@ export function FormSettingsView({
   );
 }
 
-// ISO timestamp → the local wall-time string a datetime-local input expects.
-function toLocalInputValue(iso: string | null): string {
+// ISO timestamp → the wall-time string a datetime-local input expects.
+function toLocalInputValue(iso: string | null, timeZone: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const { year, month, day, hour, minute } = getZonedParts(new Date(iso), timeZone);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
 }
 
 // Per-form response settings. Toggles submit both boolean values (single
@@ -135,6 +139,7 @@ function FormSettingsFields({
   closesAt: string | null;
 }) {
   const fetcher = useFetcher();
+  const tz = useUserTimeZone();
   const { heading } = useOsChrome();
   const err =
     fetcher.data && typeof fetcher.data === "object" && "error" in fetcher.data
@@ -166,19 +171,19 @@ function FormSettingsFields({
 
   // Window edits stage locally and save on the button — datetime inputs fire
   // change per keystroke in some browsers, so instant-save would spam.
-  const [draftOpensAt, setDraftOpensAt] = useState(() => toLocalInputValue(opensAt));
-  const [draftClosesAt, setDraftClosesAt] = useState(() => toLocalInputValue(closesAt));
+  const [draftOpensAt, setDraftOpensAt] = useState(() => toLocalInputValue(opensAt, tz));
+  const [draftClosesAt, setDraftClosesAt] = useState(() => toLocalInputValue(closesAt, tz));
   const windowDirty =
-    draftOpensAt !== toLocalInputValue(opensAt) ||
-    draftClosesAt !== toLocalInputValue(closesAt);
+    draftOpensAt !== toLocalInputValue(opensAt, tz) ||
+    draftClosesAt !== toLocalInputValue(closesAt, tz);
 
   function saveWindow() {
     fetcher.submit(
       {
         intent: "update-form-window",
         id: formId,
-        opensAt: draftOpensAt ? new Date(draftOpensAt).toISOString() : "",
-        closesAt: draftClosesAt ? new Date(draftClosesAt).toISOString() : "",
+        opensAt: zonedDateTimeLocalToUtc(draftOpensAt, tz)?.toISOString() ?? "",
+        closesAt: zonedDateTimeLocalToUtc(draftClosesAt, tz)?.toISOString() ?? "",
       },
       { method: "post" },
     );
@@ -211,6 +216,13 @@ function FormSettingsFields({
   // Saved on the button, not per keystroke. Cleared content sends "" to clear.
   const [draftMessage, setDraftMessage] = useState<unknown>(confirmationMessage);
   const [messageDirty, setMessageDirty] = useState(false);
+
+  useLeaveGuard({
+    dirty: () => (windowDirty || messageDirty) && fetcher.state === "idle",
+    blocks: ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname ||
+      formViewOf(new URLSearchParams(nextLocation.search)) !== "settings",
+  });
 
   function saveMessage() {
     const cleared = isEmptyBlocks(draftMessage);

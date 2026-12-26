@@ -2,7 +2,8 @@ import { formatDeadline } from "~/lib/display";
 import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect, useRef } from "react";
 import { cn } from "~/lib/cn";
-import { Form, useLocation } from "react-router";
+import { Form } from "react-router";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { Select } from "~/components/ui/floating";
 import { Modal, ModalCancel } from "~/components/Modal";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -13,21 +14,25 @@ import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { TextInput } from "~/components/ui/TextInput";
 
 export function CloseDateNotice() {
-  const location = useLocation();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
-  // Re-read on every navigation: an action's redirect lands on this same page
-  // without remounting it.
+  const arrived = searchParams.get("notice");
   useEffect(() => {
-    const url = new URL(window.location.href);
-    const n = url.searchParams.get("notice");
-    if (!n) return;
-    setNotice(n);
-    setAdded(url.searchParams.get("added"));
-    url.searchParams.delete("notice");
-    url.searchParams.delete("added");
-    window.history.replaceState(window.history.state, "", url.toString());
-  }, [location.search]);
+    if (!arrived) return;
+    setNotice(arrived);
+    setAdded(searchParams.get("added"));
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("notice");
+        next.delete("added");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrived]);
   if (!notice) return null;
   const messages: Record<string, { text: string; tone: "ok" | "warn" }> = {
     "deadline-set": { text: "Close date saved.", tone: "ok" },

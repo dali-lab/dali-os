@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 
-vi.mock("~/components/doc", () => ({ DocEditor: () => null, appendBlocks: () => {}, stripBlockIds: () => {}, IMAGE_UPLOAD_ACCEPT: "image/*" }));
+function MockDocEditor({ onEditorReady }: { onEditorReady?: (editor: unknown) => void }) {
+  useEffect(() => onEditorReady?.({ document: [] }), []);
+  return null;
+}
+vi.mock("~/components/doc", () => ({ DocEditor: MockDocEditor, appendBlocks: () => {}, stripBlockIds: () => {}, IMAGE_UPLOAD_ACCEPT: "image/*" }));
 vi.mock("~/components/doc/comments", () => ({ DocCommentsPanel: () => null, useDocThreadCount: () => 0 }));
-vi.mock("~/components/doc/find", () => ({ FindReplaceBar: () => null }));
+vi.mock("~/components/doc/find", () => ({ FindReplaceBar: () => createElement("div", { "data-testid": "find-bar" }) }));
 vi.mock("~/components/drive/use-drive-destinations", () => ({
   useDriveDestinations: () => ({ rows: [] }),
 }));
@@ -206,6 +210,18 @@ describe("DocumentEditor menu settings", () => {
   });
 
   it.each([
+    ["the server's reason", async () => Response.json({ error: "Permission denied" }, { status: 403 }), "Permission denied"],
+    ["a plain message offline", () => Promise.reject(new TypeError("offline")), "Couldn't change the page style. Try again."],
+  ])("puts the page style back and gives %s when it can't be saved", async (_name, reply, message) => {
+    vi.stubGlobal("fetch", (url: string) => (url.endsWith("/typography") ? reply() : Promise.resolve(new Response("{}", { status: 404 }))));
+    await mount("pageBar");
+    await submenu("Page style");
+    await act(async () => subRow("Serif font").click());
+    expect(document.body.textContent).toContain(message);
+    expect(subRow("Default font").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it.each([
     ["Member", "Private template"],
     ["Lab", "Template"],
   ])("turns a %s document into a template", async (workspaceType, label) => {
@@ -391,5 +407,136 @@ describe("the text column", () => {
   it("has no limit on a full width page", async () => {
     await mount("inline", { typography: { font: "sans", smallText: false, fullWidth: true, nestingGuides: false } });
     expect(column().className).not.toContain("max-w-");
+  });
+});
+
+describe("DocumentEditor title saving", () => {
+  type Reply = () => Response | Promise<Response>;
+  let sent: { title: string; keepalive?: boolean }[];
+  const stub = (reply: Reply = () => new Response("{}")) => {
+    sent = [];
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      if (url !== "/api/documents/p1") return Promise.resolve(Response.json({ projects: [] }));
+      sent.push({ title: JSON.parse(init!.body as string).title, keepalive: init!.keepalive });
+      return Promise.resolve().then(reply);
+    });
+  };
+  const title = () => container.querySelector<HTMLElement>("[aria-label='Document title']")!;
+  const type = (text: string) =>
+    act(async () => {
+      title().focus();
+      title().textContent = text;
+      title().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const leaveField = () => act(async () => title().blur());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.stubGlobal("fetch", originalFetch);
+  });
+
+  it("saves at once when the field loses focus", async () => {
+    stub();
+    await mount("pageBar");
+    await type("Plan");
+    expect(sent).toEqual([]);
+    await leaveField();
+    expect(sent.map((s) => s.title)).toEqual(["Plan"]);
+  });
+
+  it("sends nothing when the field loses focus unchanged or empty", async () => {
+    stub();
+    await mount("pageBar");
+    await type("Notes");
+    await leaveField();
+    await type(" ");
+    await leaveField();
+    expect(sent).toEqual([]);
+  });
+
+  it("saves once while typing goes on, without repeating it on blur", async () => {
+    stub();
+    await mount("pageBar");
+    vi.useFakeTimers();
+    await type("Plan");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(800)));
+    await leaveField();
+    expect(sent.map((s) => s.title)).toEqual(["Plan"]);
+  });
+
+  it("saves a title typed just before leaving the page", async () => {
+    stub();
+    await mount("pageBar");
+    await type("Plan");
+    await act(async () => root.unmount());
+    expect(sent).toEqual([{ title: "Plan", keepalive: true }]);
+    root = createRoot(container);
+  });
+
+  it("saves a title typed just before the tab closes", async () => {
+    stub();
+    await mount("pageBar");
+    await type("Plan");
+    await act(async () => void window.dispatchEvent(new Event("pagehide")));
+    expect(sent).toEqual([{ title: "Plan", keepalive: true }]);
+  });
+
+  it.each([
+    ["the server's reason", () => Response.json({ error: "Only the owner can rename this." }, { status: 403 }), "Only the owner can rename this."],
+    ["a plain message offline", () => Promise.reject(new TypeError("offline")), "Couldn't rename. Try again."],
+  ])("puts the old title back and gives %s when a rename fails", async (_name, reply, message) => {
+    const post = vi.spyOn(window.parent, "postMessage");
+    stub(reply as Reply);
+    await mount("pageBar");
+    await type("Plan");
+    await leaveField();
+    expect(title().textContent).toBe("Notes");
+    expect(document.body.textContent).toContain(message);
+    expect(post).not.toHaveBeenCalled();
+    post.mockRestore();
+  });
+
+  it("leaves text typed after the failed rename alone", async () => {
+    let refuse!: () => void;
+    stub(() => new Promise((resolve) => (refuse = () => resolve(new Response("{}", { status: 500 })))));
+    await mount("pageBar");
+    await type("Plan");
+    await leaveField();
+    await type("Plan B");
+    await act(async () => refuse());
+    expect(title().textContent).toBe("Plan B");
+  });
+
+  it("does not leave the title on the Enter that accepts a composed word", async () => {
+    await mount("pageBar");
+    const press = (init: KeyboardEventInit) => {
+      const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
+      act(() => void title().dispatchEvent(e));
+      return e.defaultPrevented;
+    };
+    expect(press({ isComposing: true })).toBe(false);
+    expect(press({})).toBe(true);
+  });
+
+  it("puts a template mark back when it can't be saved", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    await mount("pageBar", { isTemplate: true });
+    await openMenu();
+    await act(async () => [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent === "Unmark as template")!.click());
+    expect(document.body.textContent).toContain("Couldn't change the template setting. Try again.");
+    await openMenu();
+    expect(items()).toContain("Unmark as template");
+  });
+});
+
+describe("DocumentEditor find bar", () => {
+  it.each([
+    ["pageBar", "var(--os-shell-header-h, 0px)"],
+    ["panel", "0px"],
+  ] as const)("docks under the header in the %s", async (chrome, barHeight) => {
+    await mount(chrome, { collabToken: "t" });
+    await openMenu();
+    await act(async () => [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")].find((el) => el.textContent?.startsWith("Find and replace"))!.click());
+    expect(container.querySelector("[data-testid=find-bar]")!.parentElement!.className).toBe("dali-find-dock");
+    expect(container.querySelector<HTMLElement>(".doc-surface")!.style.getPropertyValue("--doc-bar-h")).toBe(barHeight);
   });
 });

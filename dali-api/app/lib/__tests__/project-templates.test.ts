@@ -107,9 +107,9 @@ describe("instantiateProjectTemplate", () => {
   function setup(blueprint: ProjectBlueprint) {
     prismaMock.projectTemplate.findUnique.mockResolvedValue({ id: "tpl", blueprint, iconEmoji: "🚀", overviewSourcePageId: null });
     prismaMock.term.findUnique.mockResolvedValue({ startDate: new Date("2026-09-14T00:00:00Z") });
-    const created: { epic: any[]; story: any[]; task: any[] } = { epic: [], story: [], task: [] };
+    const created: { project: any[]; epic: any[]; story: any[]; task: any[] } = { project: [], epic: [], story: [], task: [] };
     const tx = {
-      project: { create: vi.fn(async () => ({ id: "newProj", name: "New", kind: "Standard", status: "Active" })) },
+      project: { create: vi.fn(async ({ data }: any) => (created.project.push(data), { id: "newProj", name: "New", kind: "Standard", status: "Active" })) },
       epic: {
         create: vi.fn(async ({ data }: any) => { created.epic.push(data); return { id: `epic_${created.epic.length}` }; }),
         findUnique: vi.fn(async () => ({ archivedAt: null })),
@@ -135,6 +135,16 @@ describe("instantiateProjectTemplate", () => {
     expect(created.story[0]).toMatchObject({ epicId: "epic_1" });
     expect(created.task[0]).toMatchObject({ epicId: "epic_1", storyId: "story_1", createdById: "u1" });
     expect(created.task[0].checklist).toEqual([{ text: "c", done: true }]);
+  });
+
+  it("uses the description, status and icon typed in the form, and the template's icon and Active without them", async () => {
+    const empty: ProjectBlueprint = { version: 2, epics: [], tasks: [] };
+    const typed = setup(empty);
+    await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1", description: "A map app", status: "Paused", iconEmoji: "🗺" });
+    expect(typed.project[0]).toMatchObject({ description: "A map app", status: "Paused", iconEmoji: "🗺" });
+    const bare = setup(empty);
+    await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
+    expect(bare.project[0]).toMatchObject({ description: null, status: "Active", iconEmoji: "🚀" });
   });
 
   it("does not write a story priority from an older blueprint", async () => {

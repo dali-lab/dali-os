@@ -1,5 +1,9 @@
+import { redirect } from "react-router";
 import type { Route } from "./+types/education.manage.$offeringId";
-import { redirectToCourse } from "~/education/lib/course-page.server";
-import { MEMBER_SURFACE } from "~/education/lib/offering-surface";
+import { courseSearch, manageCoursePath } from "~/education/lib/studio-model";
 
-export const loader = (args: Route.LoaderArgs) => redirectToCourse(args, MEMBER_SURFACE);
+export function loader({ request, params }: Route.LoaderArgs) {
+  const { searchParams } = new URL(request.url);
+  searchParams.delete("as");
+  return redirect(manageCoursePath(params.offeringId, courseSearch(`?${searchParams}`)), 301);
+}

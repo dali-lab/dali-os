@@ -64,7 +64,7 @@ export function Drawer({ open, onClose, isDirty, title, headerActions, labelledB
           <DrawerClose onClose={onClose} />
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
       {footer && <div className="shrink-0 px-5 py-3.5">{footer}</div>}
     </Modal>
   );

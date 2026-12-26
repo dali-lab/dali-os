@@ -115,4 +115,29 @@ describe("submitPlan", () => {
   it("is blocked with no open domain", () => {
     expect(submitPlan(checkApplication({ ...base(), openDomainIds: [] }), []).blocked).toBe("Pick a domain that is still open");
   });
+
+  describe("bringing back a closed domain that was sent", () => {
+    it("can be submitted with nothing open", () => {
+      expect(submitPlan(checkApplication({ ...base(), openDomainIds: [] }), [], ["Development"])).toEqual({
+        sendIds: [],
+        leftOut: [],
+        label: "Submit application",
+        summary: "Development goes back into review as you sent it.",
+        blocked: null,
+      });
+    });
+
+    it("doesn't wait for an unfinished open domain", () => {
+      const plan = submitPlan(checkApplication({ ...base(), openDomainIds: ["des"] }), [open[1]], ["Development", "Product"]);
+      expect(plan).toMatchObject({ sendIds: [], leftOut: ["Design"], label: "Submit application", blocked: null });
+      expect(plan.summary).toBe(
+        "1 answer is missing. Development and Product go back into review as you sent them. You can finish Design later, before it closes.",
+      );
+    });
+
+    it("still waits for the start term", () => {
+      const plan = submitPlan(checkApplication({ ...base(), openDomainIds: [], startTermMissing: true }), [], ["Development"]);
+      expect(plan.blocked).toBe("Finish the answers listed here first");
+    });
+  });
 });

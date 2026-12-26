@@ -344,6 +344,11 @@ const CONTACT_TAB_LABELS: Record<ContactTab, string> = {
 };
 
 export default function PartnerContactDetail() {
+  const { contact } = useLoaderData<typeof loader>();
+  return <ContactRecord key={contact.id} />;
+}
+
+function ContactRecord() {
   const tz = useUserTimeZone();
   const chrome = useOsChrome();
   const {
@@ -543,9 +548,7 @@ export default function PartnerContactDetail() {
             <EditableSection
               title="Details"
               canEdit={canEdit}
-              onSave={() => {
-                if (detailsFormRef.current) submit(detailsFormRef.current);
-              }}
+              onSave={() => (detailsFormRef.current ? submit(detailsFormRef.current) : undefined)}
             >
               {({ editing }) => <ContactDetailsFields contact={contact} editing={editing} />}
             </EditableSection>

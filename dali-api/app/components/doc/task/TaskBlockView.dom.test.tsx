@@ -166,6 +166,13 @@ describe("TaskBlockView", () => {
     expect(dotOf(host)).toBe("active");
   });
 
+  it("reads the due day as stored on the hover card", async () => {
+    stubFetch(200, { id: "x", ...card });
+    await view({ editable: false });
+    await act(async () => root!.render(taskMentionHoverContent({ id: "x", ...card } as never, "Saved title")));
+    expect(host.textContent).toContain("Due Nov 7");
+  });
+
   it("never offers edits in a read-only doc", async () => {
     stubFetch(200, { id: "x", ...card });
     await view({ editable: false });
@@ -190,6 +197,12 @@ describe("isTaskOverdue", () => {
 
   it("is false on the day itself", () => {
     expect(isTaskOverdue({ status: "Todo", dueAt: "2026-11-08T00:00:00.000Z" }, now)).toBe(false);
+  });
+
+  it("waits for the day to end in Eastern time", () => {
+    const task = { status: "Todo" as const, dueAt: "2026-12-26T00:00:00.000Z" };
+    expect(isTaskOverdue(task, new Date("2026-12-27T01:00:00Z"))).toBe(false);
+    expect(isTaskOverdue(task, new Date("2026-12-27T06:00:00Z"))).toBe(true);
   });
 
   it("is false for settled or undated tasks", () => {

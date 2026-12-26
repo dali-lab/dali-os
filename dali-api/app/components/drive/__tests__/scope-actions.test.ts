@@ -106,6 +106,16 @@ describe("formPlacement", () => {
     });
   });
 
+  it("resolves the course inside Education the same way", () => {
+    const items = [node("o1", null), node("sub", "o1")];
+    expect(formPlacement(scope("education", null, items), "o1")).toEqual({
+      folderPageId: null,
+      workspaceType: "EducationOffering",
+      workspaceId: "o1",
+    });
+    expect(formPlacement(scope("education", null, items), "sub")).toMatchObject({ folderPageId: "sub", workspaceId: "o1" });
+  });
+
   it("names no drive at the top of a group", () => {
     expect(formPlacement(scope("projects"), null)).toEqual({ folderPageId: null });
   });

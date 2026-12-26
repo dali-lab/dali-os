@@ -218,7 +218,7 @@ export function StudioLabView({
           </div>
         </aside>
 
-        <main className="relative min-h-[420px] min-w-0 flex-1">
+        <main className="relative min-h-0 min-w-0 flex-1">
           {studio.kind === "canvas" ? (
             <CanvasBoard
               mode="learner"

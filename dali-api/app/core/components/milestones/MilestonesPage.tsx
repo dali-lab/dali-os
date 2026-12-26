@@ -3,6 +3,7 @@ import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useFetcher, useNavigate, useSearchParams, useSubmit } from "react-router";
+import { FetcherResult } from "~/components/FetcherResult";
 import { FilterBar } from "~/components/FilterBar";
 import { SectionHeading } from "~/components/SectionHeading";
 import { TermPicker } from "~/components/TermPicker";
@@ -23,6 +24,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { isComposing } from "~/components/ui/composing";
 import { NoMilestones, NothingForWeek, TermNotSetUp } from "./MilestonesEmptyStates";
 import { AudiencePicker, type Named, type Owner } from "./AudiencePicker";
 import { ChecklistProgress } from "./ChecklistProgress";
@@ -106,18 +108,23 @@ function useAddToTaskboard(id: string): () => void {
   return () => fetcher.submit({ intent: "to-taskboard", id }, { method: "post" });
 }
 
-function useSend(): Send {
+function useSend(): { send: Send; sent: string[]; settle: (key: string) => void } {
   const submit = useSubmit();
   const counter = useRef(0);
-  return (fields) => {
+  const [sent, setSent] = useState<string[]>([]);
+  const send: Send = (fields) => {
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) {
       if (Array.isArray(v)) v.forEach((x) => form.append(k, x));
       else form.set(k, v);
     }
     counter.current += 1;
-    submit(form, { method: "post", navigate: false, fetcherKey: `ms-${counter.current}` });
+    const key = `ms-${counter.current}`;
+    setSent((keys) => [...keys, key]);
+    // Notes save as the page is left, when a submit with no action would post to the next page.
+    submit(form, { method: "post", action: "/core/milestones", navigate: false, fetcherKey: key });
   };
+  return { send, sent, settle: (key) => setSent((keys) => keys.filter((k) => k !== key)) };
 }
 
 export function MilestonesPage({ page }: { page: MilestonesPageData }) {
@@ -166,7 +173,8 @@ const collision: CollisionDetection = (args) => {
 
 function TermBody({ page }: { page: MilestonesPageData }) {
   const term = page.term!;
-  const send = useSend();
+  const toast = useToast();
+  const { send, sent, settle } = useSend();
   const [params, setParams] = useSearchParams();
   const [items, setItems] = useState<MilestoneItem[]>(page.items ?? []);
   useEffect(() => setItems(page.items ?? []), [page.items]);
@@ -215,8 +223,18 @@ function TermBody({ page }: { page: MilestonesPageData }) {
     [items],
   );
 
+  function answered(key: string, result: { error?: string }) {
+    settle(key);
+    if (!result.error) return;
+    toast.error(result.error);
+    setItems(structuredClone(page.items ?? []));
+  }
+
   return (
     <DndContext id="milestones" sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
+      {sent.map((key) => (
+        <FetcherResult<{ error?: string }> key={key} fetcherKey={key} onResult={(result) => answered(key, result)} />
+      ))}
       <Toolbar
         page={page}
         end={
@@ -563,6 +581,7 @@ function DraftRow({
       placeholder={isPlan ? "What needs to happen" : "What is the goal"}
       aria-label={isPlan ? "New plan item" : "New milestone"}
       onKeyDown={(e) => {
+        if (isComposing(e)) return;
         if (e.key === "Escape") onCancel();
         if (e.key === "Enter" && value.trim()) {
           onSubmit(value.trim(), isPlan);
@@ -583,6 +602,10 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
   const [showNotes, setShowNotes] = useState(Boolean(item.notes || item.notesDoc?.length));
   const [showChecklist, setShowChecklist] = useState(item.checklist.length > 0);
+  const dropNotes = useRef(false);
+  useEffect(() => {
+    dropNotes.current = false;
+  }, [item]);
   const addToTaskboard = useAddToTaskboard(item.id);
   const progress = goesToProjects(item) ? projectProgress(item, choices.projects) : [];
   const clearChecklist = async () => {
@@ -614,6 +637,7 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
       if (!(await dialog.confirm(REMOVE_NOTES_CONFIRM))) return;
       saveNotes(null);
     }
+    dropNotes.current = true;
     setShowNotes(false);
   };
   const remove = async () => {
@@ -623,10 +647,14 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
       confirmLabel: "Delete",
       tone: "destructive",
     });
-    if (ok) send({ intent: "delete", id: item.id });
+    if (!ok) return;
+    dropNotes.current = true;
+    send({ intent: "delete", id: item.id });
   };
-  const saveNotes = (blocks: unknown[] | null) =>
+  const saveNotes = (blocks: unknown[] | null) => {
+    if (blocks !== null && dropNotes.current) return;
     send({ intent: "update", id: item.id, notesDoc: JSON.stringify(blocks) });
+  };
 
   async function moveToWeek() {
     const picked = await dialog.choice({
@@ -704,7 +732,14 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
             {showNotes ? (
               <MenuItem onSelect={() => void removeNotes()}>Remove notes</MenuItem>
             ) : (
-              <MenuItem onSelect={() => setShowNotes(true)}>Add notes</MenuItem>
+              <MenuItem
+                onSelect={() => {
+                  dropNotes.current = false;
+                  setShowNotes(true);
+                }}
+              >
+                Add notes
+              </MenuItem>
             )}
             {!isPlan &&
               (showChecklist ? (

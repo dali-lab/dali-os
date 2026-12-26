@@ -70,7 +70,16 @@ describe("applicationSteps", () => {
   it("starts an unsent domain at Submit, and closes it when its window has passed", () => {
     expect(read({ status: "ApplicationOpen", open: true, missing: "2 answers missing" })[0]).toBe("Submit|current|2 answers missing");
     expect(read({ status: "ApplicationOpen", open: true })[0]).toBe("Submit|current|Ready to submit");
-    expect(read({ status: "ApplicationOpen" })[0]).toBe("Submit|upcoming|Closed Jan 24");
+    expect(read({ status: "ApplicationOpen", submittedAt: null })[0]).toBe("Submit|upcoming|Closed Jan 24");
+  });
+
+  it("gives no date for a domain that closed ahead of its own", () => {
+    const closeDate = new Date(Date.now() + 86_400_000).toISOString();
+    expect(read({ status: "ApplicationOpen", submittedAt: null, closeDate })[0]).toBe("Submit|upcoming|Closed");
+  });
+
+  it("asks a reopened application to send a closed domain back", () => {
+    expect(read({ status: "ApplicationOpen" })[0]).toBe("Submit|current|Submit again to send it back");
   });
 
   it.each(["Withdrawn", "AcceptedElsewhere"] as const)("has no steps for %s", (status) => {

@@ -1,11 +1,16 @@
 import type { StatusWord } from "~/lib/status-meaning";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Check, FlaskConical, X } from "lucide-react";
+import { DocEditor } from "~/components/doc";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { StatusTag } from "~/components/ui/Pill";
 import { relativeTime } from "~/lib/relative-time";
+import { CanvasBoard } from "~/journeys/components/studio/canvas/CanvasBoard";
+import { StudioChecklist } from "~/journeys/components/studio/StudioChecklist";
+import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
+import { evaluateCriteria } from "~/journeys/lib/studio";
 import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { SubmissionStatus } from "~/journeys/lib/studio-types";
 import { TextArea } from "~/components/ui/TextArea";
@@ -16,13 +21,17 @@ const STATUS_WORD: Partial<Record<SubmissionStatus, StatusWord>> = {
   "changes-requested": "Needs changes",
 };
 
-/** One submission: open the lab to see the work, leave feedback, decide. */
+/** One submission: see the work, leave feedback, decide. */
 export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
   const { submission, studio, learner } = entry;
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const [note, setNote] = useState(submission.mentorNote ?? "");
   const pending = submission.status === "submitted";
   const mentorIds = studio.criteria.filter((c) => c.mode === "mentor").map((c) => c.id);
+  const results = useMemo(
+    () => evaluateCriteria(studio, submission.work, submission.selfChecks, submission.mentorChecks, submission.status),
+    [studio, submission],
+  );
   const busy = fetcher.state !== "idle";
   const word = STATUS_WORD[submission.status];
   const firstName = learner.name.split(" ")[0] || "the learner";
@@ -51,12 +60,27 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {word && <StatusTag word={word} />}
-          <Link to={entry.labHref} className={buttonClasses("secondary")}>
+          <Link to={entry.labHref} title="Opens the lab with your own work, not theirs" className={buttonClasses("secondary")}>
             <FlaskConical className="size-icon-sm" aria-hidden />
-            Try the lab
+            Try it yourself
           </Link>
         </div>
       </header>
+
+      <section aria-label={`Work by ${firstName}`} className="border-b border-border">
+        {studio.kind === "canvas" ? (
+          <div className="relative h-[50vh]">
+            <CanvasBoard mode="learner" readOnly items={submission.work.items ?? []} />
+          </div>
+        ) : (
+          <div className="px-5 py-5">
+            <DocEditor key={submission.id} editable={false} features={LESSON_FEATURES} initialContent={submission.work.doc ?? []} />
+          </div>
+        )}
+      </section>
+      <div className="border-b border-border px-5 py-5">
+        <StudioChecklist results={results} canTick={false} onToggleSelf={() => undefined} />
+      </div>
 
       <div className="os-form px-5 py-5">
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">

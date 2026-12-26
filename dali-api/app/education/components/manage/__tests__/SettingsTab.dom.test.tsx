@@ -26,6 +26,13 @@ describe("Course settings", () => {
     expect(posts[0]).toMatchObject({ intent: "save-course-settings", title: "Designing with numbers", capacity: "20" });
   });
 
+  it("puts the bar in the same column as the form, so it can stick over it", async () => {
+    await show();
+    typeInto(titleInput(), "Designing with numbers");
+    await press(document.body);
+    expect(document.body.querySelector("[data-save-bar]")!.parentElement!.contains(titleInput())).toBe(true);
+  });
+
   it("puts the old values back on Discard", async () => {
     await show();
     typeInto(titleInput(), "Oops");

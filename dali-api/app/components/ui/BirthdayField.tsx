@@ -45,9 +45,9 @@ export function BirthdayField({
     inputRef.current?.setCustomValidity(text && !iso ? "A full date is needed, as MM/DD/YYYY." : "");
   }, [text, iso]);
 
-  function update(raw: string) {
+  function update(raw: string, atEnd: boolean) {
     const parsed = birthdayTextToIso(raw);
-    const next = parsed ? isoToBirthdayText(parsed) : formatBirthdayDigits(raw);
+    const next = !atEnd ? raw : parsed ? isoToBirthdayText(parsed) : formatBirthdayDigits(raw);
     setText(next);
     onChange?.(birthdayTextToIso(next) ?? "");
     onInvalidChange?.(next !== "" && !birthdayTextToIso(next));
@@ -59,7 +59,8 @@ export function BirthdayField({
         ref={inputRef}
         id={id}
         value={text}
-        onChange={(e) => update(e.target.value)}
+        onChange={(e) => update(e.target.value, e.target.selectionStart === e.target.value.length)}
+        onBlur={() => iso && setText(isoToBirthdayText(iso))}
         inputMode="numeric"
         autoComplete="bday"
         placeholder="MM/DD/YYYY"

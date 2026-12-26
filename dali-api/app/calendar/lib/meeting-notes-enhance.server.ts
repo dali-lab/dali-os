@@ -15,6 +15,7 @@ import { formatRecordingTranscript, storedLines } from "~/calendar/lib/meeting-r
 import { verifyEnhancePlan, type VerifyRosterUser } from "~/calendar/lib/meeting-notes-verify";
 import { knownTermsForPrompt, projectForRecording, resolveKnownTerms } from "~/calendar/lib/meeting-known-terms.server";
 import { fullName } from "~/lib/display";
+import { APPLICATION_TZ, ymdFromDate } from "~/lib/timezone";
 import { termPhaseAt } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { claimAiQuota } from "~/lib/ai-quota.server";
@@ -223,7 +224,7 @@ async function interviewPromptSetup(
     name: fullName(user) || user.daliEmail || user.id,
   }));
   const prompt = [
-    `Interview date: ${(interview?.startTime ?? rec.createdAt).toISOString().slice(0, 10)}`,
+    `Interview date: ${ymdFromDate(interview?.startTime ?? rec.createdAt, APPLICATION_TZ)}`,
     roster.length ? `Interviewers:\n${roster.map((r) => r.name).join("\n")}` : "Interviewers: (none on record)",
     blocks.length
       ? `Current note blocks:\n${blocksForPrompt(blocks)}`
@@ -358,7 +359,7 @@ export async function resolveMeetingEnhanceContext(
     piUserIds,
     projectId,
     meetingTypeLabel,
-    occurrenceDate: heldAt.toISOString().slice(0, 10),
+    occurrenceDate: ymdFromDate(heldAt, APPLICATION_TZ),
     recorderName,
   };
 }

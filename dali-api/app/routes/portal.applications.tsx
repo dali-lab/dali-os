@@ -3,7 +3,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Link } from "react-router";
 import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
 import { Pill } from "~/components/ui/Pill";
-import { applicantStatus } from "~/hiring/lib/applicant-status";
+import { applicantStatus, isPast } from "~/hiring/lib/applicant-status";
 import { SectionHeading } from "~/components/SectionHeading";
 import { ChevronRight } from "lucide-react";
 import type { Route } from "./+types/portal.applications";
@@ -107,6 +107,7 @@ async function loadHiringSummaries(userId: string) {
             .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]?.createdAt.toISOString() ?? null,
         domains,
         closeDate: cycle.closeDate?.toISOString() ?? null,
+        cycleOpen: cycleStatus === "Open",
       }),
       domains,
     };
@@ -131,17 +132,25 @@ type NoteInput = {
   submittedAt: string | null;
   domains: { status: string; open: boolean; closeDate: string | null }[];
   closeDate: string | null;
+  cycleOpen?: boolean;
 };
 
 /** The line under a cycle: when it was sent, or when what is left closes. */
-export function applicationNote({ applicationStatus, submittedAt, domains, closeDate }: NoteInput): string {
+export function applicationNote({ applicationStatus, submittedAt, domains, closeDate, cycleOpen = true }: NoteInput): string {
   if (applicationStatus === "Withdrawn") return "Withdrawn";
   const left = domains.filter((d) => d.status === "ApplicationOpen");
   const open = left.filter((d) => d.open);
   const dates = (open.length > 0 ? open : left).map((d) => d.closeDate).filter((d): d is string => !!d).sort();
   const date = dates[0] ?? (domains.length === 0 ? closeDate : null);
-  const past = !!date && new Date(date) < new Date();
-  const window = date ? `${past ? "Closed" : "Closes"} ${formatDateShort(date)}` : null;
+  const past = !!date && isPast(date);
+  const takesChanges = open.length > 0 || (domains.length === 0 && cycleOpen);
+  const window = !date
+    ? null
+    : past
+      ? `Closed ${formatDateShort(date)}`
+      : takesChanges
+        ? `Closes ${formatDateShort(date)}`
+        : "Closed";
   if (applicationStatus === "Submitted" && submittedAt) {
     const sent = `Submitted ${formatDateShort(submittedAt)}`;
     return open.length > 0 && window ? `${sent}. ${window}` : sent;

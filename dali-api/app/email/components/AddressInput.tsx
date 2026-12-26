@@ -14,6 +14,7 @@ import {
 } from "@floating-ui/react";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { cn } from "~/lib/cn";
+import { isComposing } from "~/components/ui/composing";
 import { TextInput } from "~/components/ui/TextInput";
 
 export type KnownAddress = { name: string; address: string };
@@ -212,7 +213,7 @@ export function AddressInput({
             setActiveIndex(0);
           },
           onKeyDown: (e) => {
-            if (!open) return;
+            if (!open || isComposing(e)) return;
             const pick = activeIndex !== null ? suggestions[activeIndex] : undefined;
             if ((e.key === "Enter" || e.key === "Tab") && pick) {
               e.preventDefault();

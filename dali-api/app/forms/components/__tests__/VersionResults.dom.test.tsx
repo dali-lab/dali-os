@@ -36,7 +36,13 @@ vi.mock("~/components/Modal", async (importOriginal) => ({
   Modal: () => null,
 }));
 
+const zone = vi.hoisted(() => ({ name: "America/New_York" }));
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => zone.name }));
+
 import { VersionResults } from "~/forms/components/VersionResults";
+import { DialogProvider } from "~/components/ui/dialog";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
+import { ToastProvider } from "~/components/ui/toast";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -50,6 +56,7 @@ const response = (i: number) => ({
   submitterIp: null,
   partnerApplication: null,
   rows: [],
+  deleteEffects: [],
 });
 
 const results = (over: Record<string, unknown> = {}) =>
@@ -78,7 +85,7 @@ function Where() {
   return createElement("output", null, loc.search);
 }
 
-async function mount(entry: string, data: unknown) {
+async function mount(entry: string, data: unknown, loader?: () => Promise<null>) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -86,7 +93,17 @@ async function mount(entry: string, data: unknown) {
     [
       {
         path: "/forms/edit/f1",
-        element: createElement("div", null, createElement(VersionResults, { formId: "f1", versionNumber: 2, results: data as never }), createElement(Where)),
+        loader,
+        element: (
+          <ToastProvider>
+            <DialogProvider>
+              <SidePanelSlotProvider>
+                <VersionResults formId="f1" versionNumber={2} results={data as never} />
+                <Where />
+              </SidePanelSlotProvider>
+            </DialogProvider>
+          </ToastProvider>
+        ),
       },
     ],
     { initialEntries: [entry] },
@@ -182,6 +199,56 @@ describe("VersionResults", () => {
     await act(async () => void clear.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(container.querySelector("output")!.textContent).toBe("?tab=responses&version=2");
     expect(container.querySelector("input")!.value).toBe("");
+  });
+
+  const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const search = () => new URLSearchParams(container.querySelector("output")!.textContent!);
+  const type = (text: string) =>
+    act(async () => {
+      const input = container.querySelector("input")!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const press = (label: string) =>
+    act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
+
+  it.each([
+    ["the filter row", "Clear", results({ filterQuestions: FILTER_QUESTIONS })],
+    ["the empty state", "Clear filters", results({ filterQuestions: FILTER_QUESTIONS, matchCount: 0, responses: [] })],
+  ])("stays clear after Clear in %s, even with a search half typed", async (_, label, data) => {
+    await mount("/forms/edit/f1?tab=responses&version=2&q=ada&slot=Mon%209am&a=k:is:A", data);
+    await type("ada l");
+    await press(label);
+    await pass(1000);
+    expect(container.querySelector("output")!.textContent).toBe("?tab=responses&version=2");
+  });
+
+  it("keeps a response open when it's opened before the search has loaded", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    await mount("/forms/edit/f1?tab=responses&version=2", results(), () => new Promise((r) => setTimeout(() => r(null), 250)));
+    await pass(300);
+    for (const pause of [50, 400]) {
+      await type(`person ${pause}`);
+      await pass(pause);
+      await press("Person 2");
+      await pass(1500);
+      expect(search().get("side")).toBe("response:s2");
+      expect(search().get("q")).toBe(`person ${pause}`);
+      await act(async () => document.querySelector<HTMLElement>("aside [aria-label^='Close']")!.click());
+      await pass(500);
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it("shows when a response came in on the viewer's clock", async () => {
+    zone.name = "America/Los_Angeles";
+    await mount(
+      "/forms/edit/f1?tab=responses&version=2&side=response:s1",
+      results({ responses: [{ ...response(1), createdAt: "2026-12-25T06:30:00Z" }] }),
+    );
+    zone.name = "America/New_York";
+    expect(container.querySelector("tbody")!.textContent).toContain("Dec 24");
+    expect(document.querySelector("aside[data-side-panel=response]")!.textContent).toContain("10:30 PM");
   });
 
   it("offers no Clear filters when nothing is narrowing the list", async () => {

@@ -6,13 +6,14 @@ import { createRoot, type Root } from "react-dom/client";
 const submit = vi.fn();
 const navigate = vi.fn();
 const prompt = vi.fn();
-const fetcher = { state: "idle", data: undefined as { ok: boolean } | undefined };
+const fetcher = { state: "idle", data: undefined as { ok: boolean; error?: string } | undefined };
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("react-router", () => ({
   useFetcher: () => ({ submit, ...fetcher }),
   useNavigate: () => navigate,
 }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ prompt, confirm: vi.fn() }) }));
-vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/components/Modal", () => ({
   ModalCancel: ({ onCancel, children = "Cancel" }: { onCancel: () => void; children?: React.ReactNode }) => (
     <button type="button" onClick={onCancel}>{children}</button>
@@ -55,6 +56,8 @@ let root: Root;
 beforeEach(() => {
   submit.mockReset();
   navigate.mockReset();
+  toast.success.mockReset();
+  toast.error.mockReset();
   prompt.mockReset();
   fetcher.state = "idle";
   fetcher.data = undefined;
@@ -175,6 +178,27 @@ describe("GalleryPostMenu report", () => {
     expect(prompt.mock.calls[0][0].description).not.toContain("for you");
     fetcher.data = { ok: true };
     act(() => root.render(<GalleryPostMenu post={{ ...core }} leaveOnDelete />));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("thanks the reporter only once the report lands", async () => {
+    prompt.mockResolvedValue("");
+    act(() => root.render(<GalleryPostMenu post={base} />));
+    await act(async () => button("Report")!.click());
+    expect(toast.success).not.toHaveBeenCalled();
+    fetcher.data = { ok: true };
+    act(() => root.render(<GalleryPostMenu post={{ ...base }} />));
+    expect(toast.success).toHaveBeenCalledWith("Reported. Thanks for letting us know.");
+  });
+
+  it("says a refused report didn't go through, and stays on the page", async () => {
+    prompt.mockResolvedValue("");
+    act(() => root.render(<GalleryPostMenu post={base} leaveOnDelete />));
+    await act(async () => button("Report")!.click());
+    fetcher.data = { ok: false };
+    act(() => root.render(<GalleryPostMenu post={{ ...base }} leaveOnDelete />));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Couldn't do that. Try again.");
     expect(navigate).not.toHaveBeenCalled();
   });
 

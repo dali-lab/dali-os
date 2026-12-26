@@ -77,3 +77,26 @@ describe("Tab in an open menu", () => {
     expect(focused()).toBe("More");
   });
 });
+
+it("a search box in a submenu keeps letters, Home and End", async () => {
+  renderDom(
+    <Menu trigger={<button type="button">More</button>} ariaLabel="Actions">
+      <Menu.Sub label="Epic">
+        <input aria-label="Search epics" />
+        <Menu.Item>Billing</Menu.Item>
+      </Menu.Sub>
+    </Menu>,
+  );
+  act(() => getButton(document, "More").focus());
+  click(getButton(document, "More"));
+  await settle();
+  await press("e");
+  await press("ArrowRight");
+  const box = document.querySelector<HTMLInputElement>("input")!;
+  act(() => box.focus());
+  for (const key of ["b", "Home", "End"]) {
+    const e = await press(key);
+    expect(document.activeElement).toBe(box);
+    expect(e.defaultPrevented).toBe(false);
+  }
+});

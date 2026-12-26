@@ -178,4 +178,18 @@ describe("a referral", () => {
     await settle();
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("Forbidden");
   });
+
+  it("says why when linking an application is refused", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    await mount(Referral as never, () => ({ ...data(null)(), applications: [{ id: "a1", title: "Kiosk", orgName: null }] }), {
+      path,
+      respond: () => Response.json({ error: "Another referral already has it." }, { status: 400 }),
+    });
+    click(document.querySelector('[aria-label="Partner application"]')!);
+    await settle();
+    click([...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("Kiosk"))!);
+    await settle();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Another referral already has it.");
+    vi.unstubAllGlobals();
+  });
 });

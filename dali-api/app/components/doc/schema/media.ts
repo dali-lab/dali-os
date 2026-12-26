@@ -189,7 +189,8 @@ export const createMediaVideoSpec = (options: MediaOptions = {}) =>
       if (embed) return withCaption(watchLink(block.props.url, embed), block.props.caption);
       if (!block.props.showPreview) {
         const link = document.createElement("a");
-        link.href = block.props.url;
+        const href = safeHref(block.props.url);
+        if (href) link.href = href;
         link.textContent = block.props.name || block.props.url;
         return withCaption(link, block.props.caption);
       }

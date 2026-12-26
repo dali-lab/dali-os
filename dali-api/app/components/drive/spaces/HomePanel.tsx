@@ -187,7 +187,9 @@ function SearchSection({ spaces, onOpen, actions }: { spaces: SpaceLink[]; onOpe
           end={actions}
         />
       </div>
-      {url && (results.status === "ready" ? <SearchResults rows={results.data.rows} onOpen={onOpen} onClear={clear} /> : <SkeletonRows rows={4} label="Searching" />)}
+      {url && results.status === "ready" && <SearchResults rows={results.data.rows} onOpen={onOpen} onClear={clear} />}
+      {url && results.status === "loading" && <SkeletonRows rows={4} label="Searching" />}
+      {url && results.status === "error" && <p className="text-sm text-muted-foreground">Couldn't search Drive. Try again.</p>}
     </div>
   );
 }

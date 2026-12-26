@@ -50,7 +50,7 @@ export function ProjectWorkList({
   onReopened,
 }: {
   rows: ProjectWorkRow[];
-  onDone: (item: ProjectWorkItem) => void;
+  onDone: (item: ProjectWorkItem, pings: string[]) => void;
   onReopened: (item: ProjectWorkItem) => void;
 }) {
   const chrome = useOsChrome();
@@ -76,7 +76,7 @@ function WorkRow({
   onReopened,
 }: {
   row: ProjectWorkRow;
-  onDone: (item: ProjectWorkItem) => void;
+  onDone: (item: ProjectWorkItem, pings: string[]) => void;
   onReopened: (item: ProjectWorkItem) => void;
 }) {
   const toast = useToast();
@@ -106,7 +106,7 @@ function WorkRow({
     save(async () => {
       const canReopen = (await moveTask(item.id, "Done")).canReopen !== false;
       await clearPings(pings);
-      onDone({ ...item, canReopen });
+      onDone({ ...item, canReopen }, pings);
       toast.success(`${item.title} is done`, canReopen ? { actions: [{ label: "Undo", onClick: () => void reopen() }] } : undefined);
     }, `Couldn't mark ${item.title} done.`);
 
@@ -150,7 +150,7 @@ function WorkRow({
             overdue ? "font-semibold text-destructive" : "text-muted-foreground",
           )}
         >
-          {item.dueAt ? formatDay(item.dueAt) : null}
+          {item.dueAt ? formatDay(item.dueAt, "UTC") : null}
         </span>
         <span className="shrink-0 max-md:ml-auto md:w-28">
           <StatusTag word={done ? "Done" : STATUS_WORD[item.status]} />

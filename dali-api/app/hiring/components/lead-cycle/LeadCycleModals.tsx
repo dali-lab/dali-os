@@ -246,13 +246,13 @@ export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }:
         <div className="space-y-2">
           {unfinished.interviews > 0 && (
             <Notice tone="warning">
-              <span className="font-semibold text-os-amber">{unfinished.interviews}</span>
+              <span className="font-semibold text-os-amber">{unfinished.interviews}</span>{" "}
               <span className="text-os-amber">interview{unfinished.interviews !== 1 ? 's' : ''} not yet completed</span>
             </Notice>
           )}
           {unfinished.undecided > 0 && (
             <Notice tone="warning">
-              <span className="font-semibold text-os-amber">{unfinished.undecided}</span>
+              <span className="font-semibold text-os-amber">{unfinished.undecided}</span>{" "}
               <span className="text-os-amber">applicant{unfinished.undecided !== 1 ? 's' : ''} without a released decision</span>
             </Notice>
           )}

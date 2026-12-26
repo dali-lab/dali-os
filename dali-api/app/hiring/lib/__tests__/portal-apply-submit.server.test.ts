@@ -8,7 +8,8 @@ vi.mock("~/hiring/lib/continued-interest.server", () => ({
   stopUsingWaitlistedApplication: vi.fn(),
   listWaitlistedApplications: vi.fn(),
 }));
-vi.mock("~/hiring/lib/application-lock.server", () => ({
+vi.mock("~/hiring/lib/application-lock.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/hiring/lib/application-lock.server")>()),
   closedDomainIdsForCycle: vi.fn(),
   closedDomainIdSet: vi.fn(),
   applicationLock: vi.fn(),

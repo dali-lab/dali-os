@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useRef } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -26,6 +27,7 @@ export function FindBar({ find }: { find: DeckFind }) {
           aria-label="Find"
           containerClassName="min-w-0 flex-1"
           onKeyDown={(e) => {
+            if (isComposing(e)) return;
             if (e.key === "Enter") (e.preventDefault(), e.shiftKey ? find.prev() : find.next());
             else if (e.key === "Escape") (e.preventDefault(), find.close());
           }}
@@ -44,6 +46,7 @@ export function FindBar({ find }: { find: DeckFind }) {
         placeholder="Replace with"
         aria-label="Replace with"
         onKeyDown={(e) => {
+          if (isComposing(e)) return;
           if (e.key === "Enter") (e.preventDefault(), find.replaceCurrent());
           else if (e.key === "Escape") (e.preventDefault(), find.close());
         }}

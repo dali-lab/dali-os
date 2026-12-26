@@ -447,8 +447,15 @@ describe("PresentMenu", () => {
     expect(m.navigate).toHaveBeenCalledWith("/slides/p2/presenter?slide=c");
   });
 
-  it("is off, and says why, on a deck with no slides", () => {
+  it("starts at the beginning when the open slide is gone", () => {
+    m.navigate.mockClear();
     mount(withToast(createElement(PresentMenu, { pageId: "p1", currentSlideId: null })));
+    act(() => [...container.querySelectorAll("button")].find((b) => b.textContent === "Present")!.click());
+    expect(m.navigate).toHaveBeenCalledWith("/slides/p1/present");
+  });
+
+  it("is off, and says why, on a deck with no slides", () => {
+    mount(withToast(createElement(PresentMenu, { pageId: "p1", currentSlideId: null, empty: true })));
     const buttons = [...container.querySelectorAll("button")];
     expect(buttons.map((b) => [b.textContent, b.getAttribute("aria-disabled")])).toEqual([["Present", "true"]]);
   });

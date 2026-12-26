@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { InlineEdit } from "./InlineEdit";
 import { blur, focus, mount, press, rerender, typeInto, unmount } from "./__tests__/dom";
 
@@ -164,4 +164,14 @@ describe("InlineEdit multiline", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(el.value).toBe("Title");
   });
+});
+
+it("Enter that accepts a word from an input method doesn't save", () => {
+  const { el, onSave } = setup();
+  focus(el);
+  typeInto(el, "Name");
+  act(() => void el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })));
+  expect(onSave).not.toHaveBeenCalled();
+  press(el, "Enter");
+  expect(onSave).toHaveBeenCalledWith("Name");
 });

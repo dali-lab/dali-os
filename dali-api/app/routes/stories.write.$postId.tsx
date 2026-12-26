@@ -28,6 +28,7 @@ import { StoryMenu, useStorySubmit } from "~/components/blog/StoryMenu";
 import { EditorBar } from "~/components/shell/EditorBar";
 import { PageBarTitle } from "~/components/shell/page-bar-slot";
 import { TextArea } from "~/components/ui/TextArea";
+import { isComposing } from "~/components/ui/composing";
 import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 export const handle = {
@@ -133,16 +134,25 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
     return () => window.removeEventListener("resize", fit);
   }, []);
 
+  const shown = title === "Untitled" ? "" : title;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || el === document.activeElement || el.value === shown) return;
+    el.value = shown;
+    fit();
+  }, [shown]);
+
   return (
     <TextArea
       ref={ref}
       variant="bare"
       rows={1}
       aria-label="Title"
-      defaultValue={title === "Untitled" ? "" : title}
+      defaultValue={shown}
       placeholder="Title"
       onInput={fit}
       onKeyDown={(e) => {
+        if (isComposing(e)) return;
         if (e.key === "Enter") {
           e.preventDefault();
           e.currentTarget.blur();
@@ -160,12 +170,21 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
 }
 
 export default function BlogWritePage() {
+  const { post } = useLoaderData<typeof loader>();
+  return <StoryEditor key={post.id} />;
+}
+
+function StoryEditor() {
   const { post, author, canApprove, aiEnabled, collabToken, currentUserId, userName } = useLoaderData<typeof loader>();
   const chrome = useOsChrome();
   const { submit, pending } = useStorySubmit(post.id);
+  const { submit: submitTitle } = useStorySubmit(post.id);
+  const saveTitle = (title: string) => submitTitle({ intent: "title", title });
   const [sync, setSync] = useState<DocSyncState>("saved");
   const [editor, setEditor] = useState<DocEditorInstance | null>(null);
   const [preview, setPreview] = useState<DocBlock[] | null>(null);
+  const published = post.status === "published";
+  if (published && preview) setPreview(null);
 
   if (!collabToken) {
     return <p className="text-sm text-muted-foreground">Sign in again to write.</p>;
@@ -173,16 +192,16 @@ export default function BlogWritePage() {
 
   const waiting = post.status === "review";
   const publishLabel =
-    post.status === "published" ? null : canApprove ? (waiting ? "Approve" : "Publish") : waiting ? null : "Submit for review";
+    published ? null : canApprove ? (waiting ? "Approve" : "Publish") : waiting ? null : "Submit for review";
 
   return (
     <>
-      <PageBarTitle title={post.title} onRename={(title) => submit({ intent: "title", title })} />
+      <PageBarTitle title={post.title} onRename={saveTitle} />
       <EditorBar
-        status={post.status === "published" ? "Live" : waiting ? "In review" : "Draft"}
+        status={published ? "Live" : waiting ? "In review" : "Draft"}
         save={sync}
         preview={
-          post.status !== "published" &&
+          !published &&
           editor && { on: preview !== null, onClick: () => setPreview(preview ? null : editor.document) }
         }
         publish={publishLabel && { label: publishLabel, pending, onClick: () => submit({ intent: "publish", published: "1" }) }}
@@ -200,7 +219,7 @@ export default function BlogWritePage() {
       <div hidden={preview !== null} className={`${chrome.panel} px-2 py-6 sm:py-12`}>
         <PageTitle hidden>{post.title}</PageTitle>
         <div className="mx-auto max-w-[828px]">
-          <TitleField key={post.title} title={post.title} onSave={(title) => submit({ intent: "title", title })} />
+          <TitleField title={post.title} onSave={saveTitle} />
           <DocEditor
             features="resource"
             aiEnabled

@@ -41,4 +41,4 @@ Instructors get a credit for the term when an offering they teach is closed out.
 
 ## Remind members
 
-When anyone still needs a session or a reflection, a **Remind** button appears. Click it to see how many need each, then click **Send reminders**. Each member gets an in-app notification telling them their next step, plus an email depending on their notification settings. Members you marked not complete are not reminded. The page tells you how many members were reminded.
+When anyone still needs a session or a reflection, a **Remind** button appears. Click it to see how many need each, then click **Send**. Each member gets an in-app notification telling them their next step, plus an email depending on their notification settings. Members you marked not complete are not reminded. The page tells you how many members were reminded.

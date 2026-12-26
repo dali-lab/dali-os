@@ -71,6 +71,25 @@ describe("computeProjectStatus — progress totals", () => {
   });
 });
 
+describe("overdue by day", () => {
+  const due = [detailTask({ id: "x", dueAt: "2026-12-26T00:00:00.000Z" })];
+  const facts = (now: string) => computeProjectStatus({ projectStatus: "Active", tasks: due, terms: [] }, new Date(now));
+  const named = (now: string) => computeStatusBreakdown(due, new Date(now)).overdue.map((o) => o.daysOver);
+
+  it("isn't overdue on the due day, evening included", () => {
+    for (const now of ["2026-12-26T02:00:00Z", "2026-12-26T19:00:00Z", "2026-12-27T01:00:00Z"]) {
+      expect(facts(now).overdue).toBe(0);
+      expect(named(now)).toEqual([]);
+    }
+  });
+
+  it("is one day over the day after, in Eastern time", () => {
+    expect(facts("2026-12-27T15:00:00Z").overdue).toBe(1);
+    expect(named("2026-12-27T15:00:00Z")).toEqual([1]);
+    expect(named("2026-12-28T02:00:00Z")).toEqual([1]);
+  });
+});
+
 describe("computeProjectStatus — overdue", () => {
   it("counts non-closed tasks past due, and ignores closed or future ones", () => {
     const facts = compute([

@@ -45,9 +45,7 @@ export async function loader({
   if (!t) throw new Response("Not found", { status: 404 });
 
   const background = await getCertificateTemplateBackground(t.backgroundFileId);
-  if (!background) throw new Response("Not found", { status: 404 });
-
-  return { template: t, ...background };
+  return { template: t, ...(background ?? { bgUrl: null, bgIssue: "missing" as const }) };
 }
 
 export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {

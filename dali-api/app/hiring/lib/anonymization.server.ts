@@ -61,7 +61,9 @@ async function domainBlindScopes(
     // A draft named while its window is open could still submit, and its
     // answers would then read as "Applicant N" to someone who saw the name.
     if (open) return "everyone";
-    return domainId && pastReview.has(domainId) ? "none" : "inReview";
+    if (domainId && pastReview.has(domainId)) return "none";
+    // While another domain is open, someone in both can still come back.
+    return status === "Open" ? "everyone" : "inReview";
   };
 }
 

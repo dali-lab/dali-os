@@ -47,21 +47,23 @@ let container: HTMLDivElement;
 let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-async function render(url = "/core/alumni?tab=roster") {
+async function render(url = "/core/alumni?tab=roster", { rows = ROWS, userTimeZone = "America/New_York" } = {}) {
   const router = createMemoryRouter(
     [
       {
+        id: "routes/layout",
         path: "/core/alumni",
+        loader: () => ({ userTimeZone }),
         element: (
           <ToastProvider>
             <DialogProvider>
-              <AlumniPage rows={ROWS} outreach={OUTREACH} />
+              <AlumniPage rows={rows} outreach={OUTREACH} />
             </DialogProvider>
           </ToastProvider>
         ),
       },
     ],
-    { initialEntries: [url] },
+    { initialEntries: [url], hydrationData: { loaderData: { "routes/layout": { userTimeZone } } } },
   );
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -90,6 +92,11 @@ afterEach(() => {
 });
 
 describe("Alumni page", () => {
+  it("dates an invite by the reader's own day", async () => {
+    await render(undefined, { rows: [row("Ada", { stage: "invited", inviteSentAt: "2026-11-10T03:00:00.000Z" })], userTimeZone: "Asia/Seoul" });
+    expect(text()).toContain("Sent Nov 10");
+  });
+
   it("opens on the Outreach tab by default", async () => {
     await render("/core/alumni");
     expect(text()).toContain("Outreach is not available");

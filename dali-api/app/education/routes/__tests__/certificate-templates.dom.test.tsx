@@ -107,6 +107,11 @@ describe("Certificate templates", () => {
     expect(document.body.textContent).toContain("No templates match");
   });
 
+  it("says where to fix a template with no picture", async () => {
+    await show([card("t1", "Standard", { bgUrl: null })]);
+    expect(cards()[0]!.textContent).toContain("No picture. Restore or replace its background in Drive.");
+  });
+
   it("starts with one button when there are none", async () => {
     await show([]);
     expect(document.body.textContent).toContain("No certificate templates yet");

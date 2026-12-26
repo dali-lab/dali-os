@@ -1,4 +1,5 @@
 import { formatDateShort } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
 import { FormBindingRow } from "~/forms/components/FormBindingRow";
@@ -28,6 +29,7 @@ export function TermFormStatus({
   personName: string;
 }) {
   const [open, setOpen] = useState(false);
+  const timeZone = useUserTimeZone();
   if (!response) {
     return (
       <StatusTag word="Not submitted" />
@@ -44,7 +46,7 @@ export function TermFormStatus({
       </button>
       <Drawer open={open} onClose={() => setOpen(false)} title={formName}>
         <p className="shrink-0 px-6 pb-4 text-xs text-muted-foreground">
-          {personName} · {formatDateShort(response.submittedAt)}
+          {personName} · {formatDateShort(response.submittedAt, timeZone)}
         </p>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
           <ResponseAnswers fields={response.rows} />
@@ -65,10 +67,6 @@ export type WeekFormSide = {
 };
 
 const ROLE_FORM_LABEL = { mentor: "Mentor Form", mentee: "Mentee Form" } as const;
-
-function formDate(iso: string) {
-  return formatDateShort(iso);
-}
 
 // A small submitted / not-submitted marker: the pastel green of the "Good" week
 // dots with a check, or a white disc with an x. The words stay for screen readers.
@@ -108,6 +106,7 @@ export function WeekFormsDialog({
   sides: WeekFormSide[];
 }) {
   const titleId = useId();
+  const timeZone = useUserTimeZone();
   return (
     <Modal
       open={open}
@@ -129,7 +128,7 @@ export function WeekFormsDialog({
             <header className="flex flex-col gap-0.5 border-b border-border pb-3">
               <span className="text-sm font-semibold text-foreground">{s.formName ?? ROLE_FORM_LABEL[s.role]}</span>
               <span className="text-xs text-muted-foreground">
-                {[s.personName, s.role === "mentor" ? "Mentor" : "Mentee", s.response && formDate(s.response.submittedAt)]
+                {[s.personName, s.role === "mentor" ? "Mentor" : "Mentee", s.response && formatDateShort(s.response.submittedAt, timeZone)]
                   .filter(Boolean)
                   .join(" · ")}
               </span>

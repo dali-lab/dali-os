@@ -36,7 +36,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mount(initialFields: PlacedField[], background: { bgUrl: string | null; bgIssue?: "pdf" | "unsupported" | null } = { bgUrl: "/bg.png" }) {
+function mount(initialFields: PlacedField[], background: { bgUrl: string | null; bgIssue?: "pdf" | "unsupported" | "missing" | null } = { bgUrl: "/bg.png" }) {
   const Stub = createRoutesStub([
     {
       path: "/t",
@@ -221,6 +221,11 @@ describe("CertificateTemplateEditor", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("[data-background-issue]")?.textContent).toBe("This background is a PDF. Export it as a PNG or JPG and replace it in Drive.");
     expect(hit("offeringTitle")).not.toBeNull();
+  });
+
+  it("says when the background is missing", () => {
+    mount([box], { bgUrl: null, bgIssue: "missing" });
+    expect(container.querySelector("[data-background-issue]")?.textContent).toBe("This background is missing. Restore or replace it in Drive.");
   });
 
   it("names any other unsupported background generically", () => {

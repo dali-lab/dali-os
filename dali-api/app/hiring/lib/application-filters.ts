@@ -150,6 +150,12 @@ type SortableApplication = {
   interviewers: string | null;
 };
 
+const STATUS_ORDER: readonly string[] = [
+  "Draft",
+  "Submitted",
+  ...PIPELINE_STAGE_ORDER,
+];
+
 // The sort is stable, so ties keep the order the rows arrived in (name, then
 // domain). Rows with no value sort last in both directions.
 export function sortApplications<T extends SortableApplication>(
@@ -161,6 +167,7 @@ export function sortApplications<T extends SortableApplication>(
     const x = a[key];
     const y = b[key];
     if (x === y) return 0;
+    if (key === "status") return sign * (STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
     if (x === null) return 1;
     if (y === null) return -1;
     return sign * x.localeCompare(y, undefined, { numeric: true });

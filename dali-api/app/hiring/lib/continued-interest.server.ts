@@ -88,10 +88,11 @@ export async function reuseWaitlistedApplication(args: {
   userId: string;
   cycle: { id: string; continuedInterestFormId: string | null; applicationFormId: string | null };
   waitlistedDomainApplicationId: string;
+  closedDomainIds: Set<string>;
   /** Recorded only when this call creates the draft. */
   startTermId: string | null;
   request?: Request;
-}): Promise<"not-offered" | "not-found" | null> {
+}): Promise<"not-offered" | "not-found" | { closedDomain: string } | null> {
   const { userId, cycle, waitlistedDomainApplicationId, startTermId } = args;
   const by = { cycleId: cycle.id, actorId: userId, request: args.request };
   if (!cycle.continuedInterestFormId) return "not-offered";
@@ -99,9 +100,17 @@ export async function reuseWaitlistedApplication(args: {
   if (!continuedInterestFormVersionId) return "not-offered";
 
   const offered = await listWaitlistedApplications(userId, cycle.id);
-  if (!offered.some((o) => o.domainApplicationId === waitlistedDomainApplicationId)) {
-    return "not-found";
-  }
+  const option = offered.find((o) => o.domainApplicationId === waitlistedDomainApplicationId);
+  if (!option) return "not-found";
+  const leftDomain = await prisma.domainApplication.findFirst({
+    where: {
+      domainId: option.domainId,
+      closureReason: { not: null },
+      application: { userId, applicationCycleId: cycle.id },
+    },
+    select: { id: true },
+  });
+  if (leftDomain || args.closedDomainIds.has(option.domainId)) return { closedDomain: option.domainName };
   const source = await prisma.domainApplication.findUniqueOrThrow({
     where: { id: waitlistedDomainApplicationId },
     select: {

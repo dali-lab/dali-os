@@ -6,18 +6,26 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 //
 // Cancel reverts the form's inputs by remounting the body (a bumped key
 // resets <input defaultValue> back to the initial value). Save submits the
-// surrounding <Form> via useSubmit and then leaves edit mode once the
-// action redirects and the loader returns fresh defaults.
+// surrounding <Form> via useSubmit.
 //
 // Pages compose this around their existing per-intent forms: the body
 // renders the same fields it did before, the only change is that the
 // fields are inputs when `editing` and read-only spans otherwise. No
 // changes are required to the route's action handlers.
 
-import { useState, type ReactNode } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
+import { UNSAFE_DataRouterContext } from "react-router";
 import { Pencil } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
+
+type PageRouter = NonNullable<React.ContextType<typeof UNSAFE_DataRouterContext>>["router"];
+
+function saveWasRefused(router: PageRouter | undefined): boolean {
+  if (!router) return false;
+  if (router.state.navigation.state !== "idle") return true;
+  return Object.values(router.state.actionData ?? {}).some((data) => Boolean(data?.error));
+}
 
 export function EditableSection({
   title,
@@ -44,9 +52,9 @@ export function EditableSection({
      *  is pressed. */
     resetKey: number;
   }) => ReactNode;
-  /** Called when Save is clicked. The page should submit the section's
-   *  existing form; this just closes the section. If `onSave` returns a
-   *  promise the button shows a pending state until it resolves.
+  /** Called when Save is clicked. Submit the section's form and return
+   *  submit()'s promise: the section stays open until it settles, and keeps
+   *  the typed values when the action answers with `{ error }`.
    *  Optional: a `canEdit={false}` section shows no Edit button, so it never
    *  has a Save to handle — it is using this component purely as a titled
    *  container. */
@@ -62,6 +70,8 @@ export function EditableSection({
   // pick up the original values again instead of keeping the user's typing.
   const [resetKey, setResetKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const router = useContext(UNSAFE_DataRouterContext)?.router;
 
   function cancel() {
     setResetKey((k) => k + 1);
@@ -69,17 +79,20 @@ export function EditableSection({
   }
 
   async function save() {
+    const form = sectionRef.current?.closest("form") ?? sectionRef.current?.querySelector("form");
+    if (form && !form.reportValidity()) return;
     setBusy(true);
     try {
-      await Promise.resolve(onSave?.());
-      setEditing(false);
+      const saving = onSave?.();
+      await saving;
+      if (!saving || !saveWasRefused(router)) setEditing(false);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className={className ?? sectionShell}>
+    <section ref={sectionRef} className={className ?? sectionShell}>
       <div className="flex items-start justify-between gap-2">
         <div>
           {/* The os design titles a section in plain text — the glyph belongs

@@ -125,7 +125,7 @@ export function resolveNotificationState(
     return "Cleared";
   }
 
-  if (n.dueAt && n.dueAt.getTime() < now.getTime()) return "Expired";
+  if (n.eventType !== "task.due_reminder" && n.dueAt && n.dueAt.getTime() < now.getTime()) return "Expired";
   if (hiddenFromLiveSurfaces(n, now)) return "Expired";
   return "Open";
 }

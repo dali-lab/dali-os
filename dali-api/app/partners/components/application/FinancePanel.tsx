@@ -39,6 +39,8 @@ export function FinancePanel({
   const [entityAddress, setEntityAddress] = useState(legalEntityAddress ?? "");
   const [schedule, setSchedule] = useState(paymentSchedule ?? "");
   const [saving, setSaving] = useState(false);
+  // Remounts the saved fields, so the dialog stops counting their text as unsaved.
+  const [saves, setSaves] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
@@ -63,6 +65,7 @@ export function FinancePanel({
       setError(res.error ?? "Couldn't save deal terms.");
       return;
     }
+    setSaves((n) => n + 1);
     onChanged();
   }
 
@@ -82,6 +85,7 @@ export function FinancePanel({
           </RailField>
           <RailField label="Fee (USD)">
             <TextInput
+              key={saves}
               size="sm"
               variant="quiet"
               type="number"
@@ -94,6 +98,7 @@ export function FinancePanel({
           </RailField>
           <RailField label="Legal entity">
             <TextInput
+              key={saves}
               size="sm"
               variant="quiet"
               type="text"
@@ -104,6 +109,7 @@ export function FinancePanel({
           </RailField>
           <RailField label="Entity address">
             <TextInput
+              key={saves}
               size="sm"
               variant="quiet"
               type="text"
@@ -114,6 +120,7 @@ export function FinancePanel({
           </RailField>
           <RailField label="Payment schedule">
             <TextInput
+              key={saves}
               size="sm"
               variant="quiet"
               type="text"

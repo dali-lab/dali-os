@@ -227,6 +227,18 @@ describe("openForTerm", () => {
     expect(db.formVersion.create).not.toHaveBeenCalled();
   });
 
+  it("refuses a term that is over, or one older than the form's current term, before anything changes", async () => {
+    db.term.findUnique.mockResolvedValue({ ...T26F, id: "t26x" });
+    expect(await openForTerm({ ...args, termId: "t26x" })).toMatchObject({ ok: false, status: 409 });
+    db.term.findUnique.mockResolvedValue(T27W);
+    const later = { ...T27W, id: "t27s", code: "27S", sortKey: 20272 };
+    db.staffingCycleFormBinding.findMany.mockResolvedValue([bindingRow({ id: "s", term: later, published: true })]);
+    expect(await openForTerm(args)).toMatchObject({ ok: false, status: 409 });
+    expect(m.ensureCycle).not.toHaveBeenCalled();
+    expect(db.staffingCycleFormBinding.create).not.toHaveBeenCalled();
+    expect(db.staffingCycleFormBinding.update).not.toHaveBeenCalled();
+  });
+
   it("needs a form to start from", async () => {
     db.staffingCycleFormBinding.findMany.mockResolvedValue([]);
     expect(await openForTerm(args)).toMatchObject({ ok: false, error: "Connect a form before opening it." });

@@ -6,6 +6,7 @@ import { sendEducationEmail } from "./portal-email.server";
 import { renderFramedEmail } from "~/email/lib/layout.server";
 import { getEducationEmail } from "~/education/lib/education-emails.server";
 import { decisionSlot } from "~/education/lib/education-emails";
+import { manageCoursePath } from "~/education/lib/studio-model";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import { APPLICATION_TZ } from "~/lib/timezone";
@@ -368,7 +369,7 @@ export async function notifyExternalInstructorInvite(args: {
         "Sign in with Dartmouth to get started.",
       ],
       cta: {
-        path: `/education/${args.offeringId}`,
+        path: manageCoursePath(args.offeringId),
         label: "Open your course",
       },
     });

@@ -5,7 +5,7 @@ import { Field } from "~/components/ui/modal-fields";
 import { Toggle } from "~/components/ui/Toggle";
 import { Select } from "~/components/ui/floating";
 import { countPendingRows, readStatementHeaders } from "../lib/statement-csv";
-import { formatDay } from "./format";
+import { formatDateShort } from "~/lib/display";
 import type { ImportSummaryView } from "./types";
 
 export type Mapping = { date: string; merchant: string; amount: string; status?: string; invertSign: boolean };
@@ -144,7 +144,7 @@ export function StatementUpload({
                 {importSummaryLine(summary)} {matchSummaryLine(summary)}
               </>
             ) : (
-              lastBatch && `Last upload on ${formatDay(lastBatch.importedAt)} added ${plural(lastBatch.count, "charge", "charges")}.`
+              lastBatch && `Last upload on ${formatDateShort(lastBatch.importedAt)} added ${plural(lastBatch.count, "charge", "charges")}.`
             )}
           </span>
           {lastBatch && (

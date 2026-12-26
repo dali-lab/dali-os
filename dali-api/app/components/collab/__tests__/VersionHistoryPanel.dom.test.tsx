@@ -72,3 +72,15 @@ describe("VersionHistoryPanel edit controls", () => {
     expect(document.body.querySelector('[aria-label="Name this version"]')).not.toBeNull();
   });
 });
+
+it("waits for a composed word before Enter saves a version's name", async () => {
+  await render(true);
+  await act(async () => document.body.querySelector<HTMLElement>('[aria-label="Name this version"]')!.click());
+  const input = () => document.body.querySelector<HTMLInputElement>('input[placeholder="Name this version…"]');
+  const enter = (init: KeyboardEventInit = {}) =>
+    act(async () => void input()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })));
+  await enter({ isComposing: true });
+  expect(input()).not.toBeNull();
+  await enter();
+  expect(input()).toBeNull();
+});

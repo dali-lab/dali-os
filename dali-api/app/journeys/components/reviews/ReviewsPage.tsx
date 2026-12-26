@@ -93,7 +93,7 @@ export function ReviewsPage() {
           </ul>
         </div>
 
-        <div className="min-h-0">
+        <div className="min-h-0 overflow-y-auto">
           {selected ? (
             <ReviewDetail key={`${selected.submission.id}:${selected.submission.status}`} entry={selected} />
           ) : filter === "waiting" ? (

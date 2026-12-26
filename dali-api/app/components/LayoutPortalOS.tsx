@@ -12,7 +12,7 @@ import { useCopyPageLink } from '~/components/shell/useCopyPageLink'
 import { useOsShellRoot } from '~/lib/os-shell'
 import { AccountAvatar } from '~/components/shell/AccountMenu'
 import { PageBar } from '~/components/shell/PageBar'
-import { PageBarSlotProvider } from '~/components/shell/page-bar-slot'
+import { PageBarSlotProvider, useShellHeaderHeight } from '~/components/shell/page-bar-slot'
 import { Rail } from '~/components/shell/Rail'
 import { RailEdgeHandle } from '~/components/shell/RailEdgeHandle'
 import { areaInk, areaTint, areaToneVars, type NavArea } from '~/lib/nav-areas'
@@ -94,6 +94,7 @@ export function LayoutPortalOS({
   }
   useToggleSidebarShortcut(true, toggleRail)
   const copyPageLink = useCopyPageLink()
+  const headerRef = useShellHeaderHeight()
 
   const initials = userInitials(user)
   const paletteNav = useMemo(
@@ -254,10 +255,10 @@ export function LayoutPortalOS({
             userName={`${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || user.email}
           />
         )}
-        <div className={`sticky top-os-topbar ${Z.shell} shrink-0 bg-background md:top-0`}>
+        <div ref={headerRef} className={`sticky top-os-topbar ${Z.shell} shrink-0 bg-background md:top-0`}>
           <PageBar
             tabs={false}
-            leading={railHidden ? railToggle : undefined}
+            leading={railHidden ? <div className="hidden md:block">{railToggle}</div> : undefined}
             areaKey={PORTAL_AREA}
             icon={activeItem?.icon ?? (location.pathname === settingsHref ? Settings : Home)}
             crumbs={crumbTrail}
@@ -284,8 +285,8 @@ export function LayoutPortalOS({
             written for the member shell, which supplies this gutter for it. */}
         <div
           className={cn(
-            'flex flex-1 flex-col overflow-x-hidden',
-            fitViewport && 'min-h-0 px-4 pb-3 pt-3 sm:px-5 lg:pt-4',
+            'flex flex-1 flex-col',
+            fitViewport ? 'min-h-0 overflow-x-hidden px-4 pb-3 pt-3 sm:px-5 lg:pt-4' : 'overflow-x-clip',
           )}
         >
           {children}

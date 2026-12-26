@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
+import { lockPageScroll } from "~/lib/page-scroll-lock";
 import { buttonClasses } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
 
@@ -45,12 +46,11 @@ export function FullscreenEditor({
       closeRef.current();
     };
     window.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
     return () => {
       openStack.splice(openStack.indexOf(id), 1);
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
+      unlockScroll();
     };
   }, [open, id]);
 

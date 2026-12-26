@@ -8,7 +8,7 @@ import type { ColumnFilter } from "../../lib/submission-filters";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const COLUMNS = [{ key: "domain" }, { key: "term" }];
+const COLUMNS = [{ key: "domain" }, { key: "term" }, { key: "website", renamed: { Published: "Live" } }];
 const CURRENT_TERM: ColumnFilter[] = [{ columnKey: "term", values: ["26F"] }];
 
 let container: HTMLDivElement;

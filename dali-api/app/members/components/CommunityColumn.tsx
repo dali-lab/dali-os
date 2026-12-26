@@ -4,14 +4,16 @@ import { Link, useFetcher } from "react-router";
 import { CalendarDays, Clock, Coffee, FolderKanban, GraduationCap, MapPin, Plus, Shapes, UserRound, Users } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { LoadMore } from "~/components/ui/Pager";
 import { Tabs } from "~/components/ui/Tabs";
 import { FilterBar, choiceFilter, listFilter } from "~/components/FilterBar";
 import { Select } from "~/components/ui/floating";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { cn } from "~/lib/cn";
+import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { CommunitySearch } from "~/members/components/CommunitySearch";
-import { DEFAULT_EVENT_WINDOW_DAYS, NO_PEOPLE_FILTERS, whyLine, type CommunityPerson, type CommunityPlace, type CommunityViewer, type EventFilters, type PeopleFilters } from "~/members/lib/community";
+import { DEFAULT_EVENT_WINDOW_DAYS, NO_PEOPLE_FILTERS, hasPeopleFilters, whyLine, type CommunityPerson, type CommunityPlace, type CommunityViewer, type EventFilters, type PeopleFilters } from "~/members/lib/community";
 import type { CommunityEvent, CommunityFilterOptions } from "~/members/lib/community.server";
 import {
   eventDateBlock,
@@ -221,6 +223,7 @@ export { DateBlock };
 
 function RsvpButton({ event }: { event: CommunityEvent }) {
   const fetcher = useFetcher();
+  useFetcherErrorToast(fetcher);
   const pending = fetcher.formData?.get("going");
   const going = pending != null ? pending === "true" : event.viewerGoing;
   return (
@@ -401,7 +404,18 @@ export function CommunityColumn(p: CommunityColumnProps) {
           )}
           <div>
             {p.people.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">No one matches.</p>
+              <NoResults
+                compact
+                title="No one matches"
+                onClear={
+                  p.query.trim() || hasPeopleFilters(p.peopleFilters)
+                    ? () => {
+                        p.onQuery("");
+                        p.onPeopleFilters(NO_PEOPLE_FILTERS);
+                      }
+                    : undefined
+                }
+              />
             ) : (
               visible.map((person) => <PersonRow key={person.id} person={person} viewer={p.viewer} />)
             )}

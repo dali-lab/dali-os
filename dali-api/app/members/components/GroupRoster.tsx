@@ -5,6 +5,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
 import { LoadMore } from "~/components/ui/Pager";
 import { useClientSlice } from "~/hooks/useClientSlice";
+import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { cn } from "~/lib/cn";
 
 export type MemberCardData = {
@@ -48,7 +49,7 @@ export function GroupRoster({
               </div>
             );
           }
-          return <ExpandedMemberCard key={uid} member={m} removable={removable} groupId={groupId} />;
+          return <ExpandedMemberCard key={uid} member={m} removable={removable && memberIds.length > 1} groupId={groupId} />;
         })}
       </div>
       <LoadMore {...pager} />
@@ -66,6 +67,7 @@ function ExpandedMemberCard({
   groupId: string;
 }) {
   const fetcher = useFetcher();
+  useFetcherErrorToast(fetcher);
   const confirmSubmit = useConfirmSubmit();
   const fullName = `${member.firstName} ${member.lastName}`.trim();
   return (

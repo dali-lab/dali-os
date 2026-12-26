@@ -8,6 +8,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { MultiSelect } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
+import { isComposing } from "~/components/ui/composing";
 import { cn } from "~/lib/cn";
 import { EMAIL_RE, MAX_CATEGORY_DESCRIPTION, MAX_CATEGORY_NAME } from "~/email/lib/categories";
 import type { loadInboxCategories } from "~/email/lib/categories.server";
@@ -134,7 +135,7 @@ function CategoryModal({
                 setAddressError(null);
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
+                if (e.key === "Enter" && !isComposing(e)) {
                   e.preventDefault();
                   addAddress();
                 }

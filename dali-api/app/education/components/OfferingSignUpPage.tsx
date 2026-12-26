@@ -27,17 +27,24 @@ function About({ html }: { html: string }) {
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const prose = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = body.current;
-    if (el) setOverflows(el.scrollHeight > el.clientHeight + 1);
-  }, [html]);
+    if (!el || !prose.current || expanded) return;
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(prose.current);
+    return () => observer.disconnect();
+  }, [html, expanded]);
   if (!html) return null;
   return (
     <section className="flex flex-col gap-3">
       <SectionHeading title="About this course" />
       <div className="rounded-os-card border border-border bg-card px-5 py-4">
         <div ref={body} className={cn("relative", !expanded && "max-h-80 overflow-hidden")}>
-          <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
+          <div ref={prose} className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
           {!expanded && overflows && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-card to-transparent" />
           )}
@@ -149,11 +156,11 @@ export function OfferingSignUpPage({
   const signedUp = myStatus === "Submitted" || myStatus === "Approved" || myStatus === "Waitlisted";
   const verb = reviewed ? "apply" : "sign up";
   const applyLabel =
-    myStatus === "Submitted" ? (reviewed ? "Edit application" : "Edit sign-up") : full ? "Join the waitlist" : reviewed ? "Apply" : "Sign up";
+    myStatus === "Submitted" ? (reviewed ? "Edit application" : "Edit sign-up") : reviewed ? "Apply" : full ? "Join the waitlist" : "Sign up";
   const canSignUp = canApply && myStatus !== "Approved" && myStatus !== "Waitlisted";
   const range = scheduleSummary(sessions, APPLICATION_TZ).range;
   const facts: [string, ReactNode][] = [
-    ["Seats", full ? "Full, with a waitlist" : `${course.capacity - course.approvedCount} of ${course.capacity} left`],
+    ["Seats", full ? (reviewed ? "Full" : "Full, with a waitlist") : `${course.capacity - course.approvedCount} of ${course.capacity} left`],
     ["Sessions", n === 0 ? "To be announced" : `${n}, ${range}`],
     ...(course.certificate ? [["Certificate", course.certificate] as [string, string]] : []),
   ];
@@ -187,7 +194,9 @@ export function OfferingSignUpPage({
           {myStatus !== "Submitted" && (
             <p className="text-sm text-muted-foreground">
               {reviewed
-                ? `An instructor reads each application. ${full ? "You hear from us if a seat opens." : "You hear back either way."}`
+                ? full
+                  ? "An instructor reads each application and can add you to the waitlist."
+                  : "An instructor reads each application. You hear back either way."
                 : full
                   ? "You move in if a seat opens before sign-up closes, and you get a notification."
                   : n > 1
@@ -239,7 +248,7 @@ export function OfferingSignUpPage({
             </div>
           )}
         </div>
-        <aside className="flex min-w-0 flex-col gap-6 max-lg:contents lg:sticky lg:top-6">
+        <aside className="flex min-w-0 flex-col gap-6 max-lg:contents lg:sticky lg:top-[calc(var(--os-shell-header-h,0px)+1.5rem)]">
           <div className="max-lg:order-1">{signUp}</div>
           {offering.instructors.length > 0 && (
             <div className="max-lg:order-4">

@@ -1,4 +1,4 @@
-import { useDialogDirty } from "~/components/Modal";
+import { ModalCancel, useDialogDirty } from "~/components/Modal";
 import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { AlertTriangle, Check as CheckIcon } from "lucide-react";
@@ -325,7 +325,7 @@ export function ExpenseCard({
             )}
             {perms.canEdit && (
               <>
-                <Button variant="ghost" onClick={onClose}>Cancel</Button>
+                <ModalCancel onCancel={onClose} />
                 <Button variant="secondary" disabled={busy || !dirty} onClick={() => send("save")}>Save</Button>
                 <Button disabled={busy} onClick={submit}>{expense.status === "RETURNED" ? "Resubmit" : "Submit"}</Button>
               </>

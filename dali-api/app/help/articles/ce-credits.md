@@ -3,7 +3,7 @@ title: Continuing education credits
 summary: How CE credits work, how you earn one each term by attending a session, and how to see where you stand.
 audience: [member]
 keywords: [CE, CEC, continuing education, credit, term requirement, compliance, attendance]
-paths: [/education]
+paths: [/education, /education/ce-credit]
 questions: ["How do I earn a CE credit this term?","How do I check where I stand on CE credits?","What can I do if I am short on credits?"]
 ---
 
@@ -22,7 +22,7 @@ If your attendance mark changes to **Absent**, **Excused** or is cleared, the cr
 
 Open [Education](/education). The **CE credit** line under the title says whether you are done for the current term or what's left. Click it to open [CE credit](/education/ce-credit).
 
-The page opens on the current term. Use the term picker at the top right to look at a past or future term. The card at the top shows each step as **Done** or **To do**, and the date the term ends.
+The page opens on the current term. Use the term menu at the top left to look at a past or future term. The card at the top shows each step as **Done** or **To do**, and the date the term ends.
 
 The CE credit line and page don't apply to full-time staff, who are exempt.
 

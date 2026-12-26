@@ -28,17 +28,30 @@ export function GalleryPostMenu({
   /** On tiles, a way to the post page's similar photos. */
   similar?: boolean;
 }) {
-  const fetcher = useFetcher<{ ok: boolean }>();
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const dialog = useDialog();
   const toast = useToast();
   const navigate = useNavigate();
   const [moving, setMoving] = useState(false);
   const href = `/community/gallery/${post.id}`;
-  const submit = (fields: Record<string, string>) =>
+  const intent = useRef<string>("");
+  const submit = (fields: Record<string, string>) => {
+    intent.current = fields.intent;
     fetcher.submit({ postId: post.id, ...fields }, { method: "post", action: href });
+  };
 
   // Leave only once the delete has landed, so the feed's reload doesn't still show it.
   const leaving = useRef(false);
+  useEffect(() => {
+    if (!fetcher.data) return;
+    if (!fetcher.data.ok) {
+      leaving.current = false;
+      toast.error(fetcher.data.error ?? "Couldn't do that. Try again.");
+    } else if (intent.current === "report") {
+      toast.success("Reported. Thanks for letting us know.");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher.data]);
   useEffect(() => {
     if (leaving.current && fetcher.state === "idle" && fetcher.data?.ok) {
       navigate("/community/gallery", { replace: true });
@@ -67,7 +80,6 @@ export function GalleryPostMenu({
     if (reason === null) return;
     leaving.current = leaveOnDelete && !post.canModerate;
     submit({ intent: "report", reason });
-    toast.success("Reported. Thanks for letting us know.");
   }
 
   async function remove() {

@@ -28,6 +28,7 @@ import { PageBarPortal } from "~/components/shell/page-bar-slot";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Composer as MessageComposer } from "~/components/ui/Composer";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
 import type { SidePanel } from "~/lib/side-panel";
 import { NEAR_LIMIT, sharedAskThread, type AskThread, type AskTurn } from "../thread";
@@ -51,10 +52,10 @@ const KIND: Record<AskSourceKind, { icon: LucideIcon; label: string }> = {
   page: { icon: AppWindow, label: "Page" },
 };
 
-export function sourceMeta(source: Pick<CitedSource, "kind" | "date">): string {
+export function sourceMeta(source: Pick<CitedSource, "kind" | "date">, timeZone: string): string {
   const label = KIND[source.kind]?.label ?? "Source";
   if (!source.date) return label;
-  return `${label} · ${source.kind === "task" ? "due " : ""}${formatDateShort(source.date)}`;
+  return `${label} · ${source.kind === "task" ? "due " : ""}${formatDateShort(source.date, source.kind === "task" ? "UTC" : timeZone)}`;
 }
 
 export function resetTime(retryAt: number): string {
@@ -262,6 +263,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
 }
 
 function Sources({ sources }: { sources: CitedSource[] }) {
+  const timeZone = useUserTimeZone();
   return (
     <div className="flex flex-col gap-0.5 pt-1">
       <p className="pb-1.5 text-xs font-semibold text-os-muted">Sources</p>
@@ -279,7 +281,7 @@ function Sources({ sources }: { sources: CitedSource[] }) {
                 </span>
                 <Icon className="size-icon shrink-0 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{source.title}</span>
-                <span className="shrink-0 text-sm text-os-muted">{sourceMeta(source)}</span>
+                <span className="shrink-0 text-sm text-os-muted">{sourceMeta(source, timeZone)}</span>
               </Link>
             </li>
           );

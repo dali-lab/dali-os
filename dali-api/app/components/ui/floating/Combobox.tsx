@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   autoUpdate,
@@ -206,6 +207,7 @@ export function Combobox<T extends string = string>({
               onQueryChange?.(next);
             },
             onKeyDown: (e) => {
+              if (isComposing(e)) return;
               if (e.key === "Enter") {
                 const pick = activeIndex !== null ? filtered[activeIndex] : undefined;
                 if (open && pick && !pick.disabled) {

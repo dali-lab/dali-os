@@ -1,8 +1,8 @@
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateTime } from "~/lib/display";
+import { browserZone } from "~/lib/timezone";
 import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useActionData, useNavigation, useSubmit } from "react-router";
 import { Image as ImageIcon, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
 import { Segmented, type SegmentedOption } from "~/components/ui/Segmented";
@@ -113,7 +113,8 @@ const TONES: SegmentedOption<BannerTone>[] = [
 ];
 
 export function BannerEditor({ data }: { data: EditorData }) {
-  const tz = useUserTimeZone();
+  const [zone, setZone] = useState<string | null>(null);
+  useEffect(() => setZone(browserZone()), []);
   const os = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
@@ -177,8 +178,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
   };
 
   const status = existing ? bannerStatus(existing) : null;
-  const when = (v: string) =>
-    v ? formatDateTime(v, tz) : "not set";
+  const when = (v: string) => (v ? formatDateTime(v, zone!) : "not set");
 
   return (
     <div className="flex flex-col gap-6">
@@ -189,6 +189,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
           label: existing?.published ? "Save changes" : startsLater ? "Schedule" : "Publish now",
           onClick: () => persist(true),
           pending: busy && savingAs === true,
+          disabledReason: busy && savingAs !== true && "Saving",
         }}
       >
         <Button variant="secondary" disabled={busy} pending={busy && savingAs === false} onClick={() => persist(false)}>
@@ -196,7 +197,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
         </Button>
       </EditorBar>
       <PageBarMenuItems
-        items={[existing && { group: "end", key: "delete", label: "Delete banner", icon: Trash2, destructive: true, safety: "asks", onSelect: () => void remove() }]}
+        items={[existing && { group: "end", key: "delete", label: "Delete banner", icon: Trash2, destructive: true, safety: "asks", disabled: busy, onSelect: () => void remove() }]}
       />
       <PageTitle className="truncate">{draft.name || (existing ? "Untitled banner" : "New banner")}</PageTitle>
 
@@ -470,7 +471,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
             <BannerPreview banner={view} />
             <p className="text-sm text-muted-foreground">
               {draft.trigger === "AppOpen" ? "Opens over DALI OS" : `Opens over ${pageLabel(draft.triggerPath)}`} for the chosen
-              audience, {when(draft.startsAt)} to {when(draft.endsAt)}.
+              audience{zone && `, ${when(draft.startsAt)} to ${when(draft.endsAt)}`}.
             </p>
           </div>
         </aside>

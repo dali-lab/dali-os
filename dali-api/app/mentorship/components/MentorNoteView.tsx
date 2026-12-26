@@ -2,7 +2,7 @@ import { formatDateShort } from "~/lib/display";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { PageBarPortal } from "~/components/shell/page-bar-slot";
 import { PageTitle } from "~/components/PageTitle";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Smile, Meh, Frown } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -61,12 +61,14 @@ export function MentorNoteView({
   variant = "page",
   titleId = "mentor-note-title",
   onClose = () => {},
+  onRated,
 }: {
   data: MentorNoteData;
   variant?: "page" | "overlay";
   titleId?: string;
   /** Closes the dialog the overlay shows in. */
   onClose?: () => void;
+  onRated?: () => void;
 }) {
   const { pageTitle, bodyText, panel } = useOsChrome();
   const overlay = variant === "overlay";
@@ -74,6 +76,11 @@ export function MentorNoteView({
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(
     "idle",
   );
+  const saving = useRef(false);
+
+  useEffect(() => {
+    if (!saving.current) setVibe(data.vibe);
+  }, [data.vibe]);
 
   // The vibe is a discrete choice, so persist it immediately (no debounce). It's
   // required (a note without one reads as "not filled in" on the grid), so
@@ -86,6 +93,7 @@ export function MentorNoteView({
 
   async function saveVibe(next: Vibe) {
     setStatus("saving");
+    saving.current = true;
     try {
       const res = await fetch(`/api/mentorship/notes/${data.id}`, {
         method: "PATCH",
@@ -94,8 +102,11 @@ export function MentorNoteView({
       });
       if (!res.ok) throw new Error(`save failed: ${res.status}`);
       setStatus("saved");
+      onRated?.();
     } catch {
       setStatus("error");
+    } finally {
+      saving.current = false;
     }
   }
 

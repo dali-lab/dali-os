@@ -55,7 +55,7 @@ function Bar() {
 async function open(editor: Record<string, unknown> = {}) {
   const loaderData = {
     domain: { slug: "eng", name: "Engineering" },
-    editor: { role: "owner", draft: DRAFT, published: null, version: "1", learners: 0, staleDecks: [], ...editor },
+    editor: { role: "owner", draft: DRAFT, published: null, version: "1", everPublished: false, learners: 0, staleDecks: [], ...editor },
   };
   const page = (
     <ToastProvider>
@@ -145,6 +145,27 @@ describe("journey editor", () => {
     expect(dialog.textContent).toContain("Module a needs at least one page.");
     await click(button("Publish", dialog));
     expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("has nothing to publish or discard once a journey with a Drive deck is live", async () => {
+    const withDeck = (deck: object) => ({ ...DRAFT, modules: [mod("a", [], { deck: deck as never })] });
+    await open({
+      draft: withDeck({ pageId: "p", title: "Deck" }),
+      published: withDeck({ pageId: "p", title: "Deck", copy: { themeId: "x", slides: [] } }),
+    });
+    expect(host.querySelector("#status")!.textContent).toBe("LiveSaved");
+    expect(button("Publish changes").getAttribute("aria-disabled")).toBe("true");
+    expect(menu.map((i) => i.key)).not.toContain("discard");
+  });
+
+  it.each([
+    [true, "Discard changes?", "The draft goes back to the last published version."],
+    [false, "Discard this journey?", "It has never been published, so it's deleted."],
+  ])("says what discarding does to a journey that isn't live (published before: %s)", async (everPublished, heading, body) => {
+    await open({ everPublished });
+    await select("discard");
+    expect(document.body.textContent).toContain(heading);
+    expect(document.body.textContent).toContain(body);
   });
 
   it("asks before discarding, and says what is lost", async () => {

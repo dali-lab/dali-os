@@ -18,7 +18,7 @@ Some courses are reviewed: you click **Apply** and an instructor decides. On the
 
 ## Your Education page
 
-[Education](/education) is your home for all of this. It shows your courses, what is coming up next, work that is due, and your applications with a status next to each (In review, Approved, Waitlisted, Rejected or Withdrawn). Once a course has issued your certificate, a **Certificate** link appears next to it.
+[Education](/education) is your home for all of this. It shows your courses, what is coming up next, work that is due, and your applications with a status next to each (**In review**, **Enrolled**, **Waitlisted**, **Not accepted** or **Withdrawn**). Once a course has issued your certificate, a **Certificate** link appears next to it.
 
 Near the top, a **CE credit** line shows whether you have earned your credit for the term. See [Continuing education credits](/help/articles/ce-credits).
 
@@ -36,7 +36,7 @@ A course has one page. Before you sign up it shows the cover, dates, description
 
 ## Sign up or apply
 
-1. Open the course and click **Sign up** or **Apply**. One sign-up covers every session. If the course is full, the button reads **Join the waitlist**.
+1. Open the course and click **Sign up** or **Apply**. One sign-up covers every session. If a course you sign up for directly is full, the button reads **Join the waitlist**. A reviewed course always reads **Apply**, and an instructor can add you to its waitlist.
 2. Answer the questions and submit.
 3. You come back to the course page, where your status shows.
 

@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { emitSessionUpdated } from "~/lib/offering-events.server";
-import { isManualCheckInOpen } from "~/lib/check-in-window";
+import { CHECK_IN_GRACE_MS, isManualCheckInOpen } from "~/lib/check-in-window";
 import { isOfferingManager } from "./access.server";
 import { saveAttendance } from "./attendance.server";
 
@@ -24,10 +24,13 @@ export async function setSessionCheckInOpen(args: {
   }
   const session = await prisma.educationSession.findUnique({
     where: { id: args.sessionId },
-    select: { offeringId: true },
+    select: { offeringId: true, endsAt: true },
   });
   if (!session || session.offeringId !== args.offeringId) {
     return { error: "Session not found", status: 404 };
+  }
+  if (args.open && Date.now() > session.endsAt.getTime() + CHECK_IN_GRACE_MS) {
+    return { error: "This session has ended.", status: 400 };
   }
   await withEventsTx(tx, async (db) => {
     await db.educationSession.update({

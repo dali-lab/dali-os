@@ -82,6 +82,10 @@ export function PartnerBoard({
     [cards, filters, query, staleDays, currentTermStartIso],
   );
 
+  const narrowed =
+    query.trim() !== "" ||
+    [filters.terms, filters.domains, filters.sources, filters.activity].some((values) => values.length > 0);
+
   const manualSort = sort === "manual";
   const board = useMemo(
     () => sortPartnerBoard(buildPartnerBoard(filteredCards), sort),
@@ -219,7 +223,7 @@ export function PartnerBoard({
         error={error}
         emptyLabel="No applications here"
         noResults={
-          cards.length > 0 && filteredCards.length === 0 && <NoResults title="No applications match" onClear={onClearFilters} />
+          cards.length > 0 && narrowed && filteredCards.length === 0 && <NoResults title="No applications match" onClear={onClearFilters} />
         }
         renderOverlay={(activeId) => {
           const c = activeId ? cards.find((x) => x.id === activeId) : null;

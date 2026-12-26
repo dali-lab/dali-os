@@ -38,6 +38,32 @@ export type DomainShape = {
   challenges: { challengeVersionId: string; challengeName: string; description: any; questions: Question[] }[];
 };
 
+/** Why a domain takes no more changes on this application. */
+export type DomainLock = "closed" | "inReview" | "returning" | "unsent" | "withdrawn" | "acceptedElsewhere";
+
+export function domainLock(
+  domain: DomainShape,
+  row: { submittedAt: string | null; closureReason: string | null } | undefined,
+  application: { selected: boolean; reopened: boolean },
+): DomainLock | null {
+  if (row?.closureReason === "WithdrawnByApplicant") return "withdrawn";
+  if (row?.closureReason) return "acceptedElsewhere";
+  if (!domain.closed) return null;
+  if (!application.selected) return "closed";
+  if (!row?.submittedAt) return "unsent";
+  return application.reopened ? "returning" : "inReview";
+}
+
+export function domainLockNote(domain: DomainShape, lock: DomainLock): string {
+  if (lock === "withdrawn") return `You withdrew from ${domain.name}.`;
+  if (lock === "acceptedElsewhere") return `You were accepted to another domain, so ${domain.name} is closed.`;
+  const closed = domain.closeDate ? `Closed ${formatShortDate(domain.closeDate)}.` : "Closed.";
+  if (lock === "unsent") return `${closed} You didn't submit this part, so it won't be reviewed.`;
+  if (lock === "returning") return `${closed} What you sent goes back into review when you submit your application again.`;
+  if (lock === "inReview") return `${closed} This part is under review and can't be changed.`;
+  return closed;
+}
+
 export function getPickedQuestions(
   domain: DomainShape,
   pickedCvId: string | null | undefined,

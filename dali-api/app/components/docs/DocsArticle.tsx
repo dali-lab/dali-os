@@ -1,7 +1,8 @@
+import { SCROLL_BELOW_BARS } from "~/components/SectionNav";
 import { PAGE_TITLE_CLASS } from "~/components/PageTitle";
 import { Children, isValidElement, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { headingId, isChangeLabel, plainHeadingText, rewriteDocLink } from "~/docs/model";
@@ -20,10 +21,11 @@ function textOf(node: ReactNode): string {
 const headingProps = (children: ReactNode) => ({ id: headingId(plainHeadingText(textOf(children))) });
 
 function Anchored({ id, children }: { id: string; children: ReactNode }) {
+  const { search } = useLocation();
   return (
-    <a href={`#${id}`} className="text-inherit no-underline hover:underline">
+    <Link to={{ search, hash: id }} className="text-inherit no-underline hover:underline">
       {children}
-    </a>
+    </Link>
   );
 }
 
@@ -63,7 +65,7 @@ export function DocsArticle({
             h2: ({ children }) => {
               const { id } = headingProps(children);
               return (
-                <h2 id={id} className="mt-9 mb-3 scroll-mt-6 text-lg font-semibold text-foreground">
+                <h2 id={id} className={`mt-9 mb-3 ${SCROLL_BELOW_BARS} text-lg font-semibold text-foreground`}>
                   <Anchored id={id}>{children}</Anchored>
                 </h2>
               );
@@ -81,7 +83,7 @@ export function DocsArticle({
               }
               const { id } = headingProps(children);
               return (
-                <h3 id={id} className="mt-6 mb-2 scroll-mt-6 text-base font-semibold text-foreground">
+                <h3 id={id} className={`mt-6 mb-2 ${SCROLL_BELOW_BARS} text-base font-semibold text-foreground`}>
                   <Anchored id={id}>{children}</Anchored>
                 </h3>
               );

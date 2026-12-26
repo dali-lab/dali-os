@@ -7,6 +7,7 @@ import { alumNameOf, classYearLabel, daysSince } from "~/alumni/lib/outreach-mod
 import { useMemo, useState, type ReactNode } from "react";
 import { useRevalidator } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
+import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useRowSelection } from "~/hooks/useRowSelection";
 import { Tooltip } from "~/components/ui/floating";
@@ -18,9 +19,10 @@ import { type TaskStatus } from "~/projects/lib/task-board";
 import type { DependencyNode } from "~/projects/lib/blocked";
 import { useProgress } from "../context";
 import { flattenSprints, formatDay, type FlatSprint } from "../sprints";
-import { useBoardFilters, useDueFilter } from "../hooks";
+import { useBoardFilters, useDisplayPrefs, useDueFilter } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
-import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
+import { applyDue, hasActiveFilters, LIST_COLUMN_LABELS, type ListColumn } from "../state";
+import { toggleLabel } from "../toolbar-options";
 import type { ProgressTask } from "../types";
 import { BulkBar } from "../list/BulkBar";
 import { postBulk, type BulkRequest } from "../list/bulk-client";
@@ -151,7 +153,7 @@ function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos,
   }
 }
 
-export function ListView({ tasks, allTasks, sprint, display, openTask }: ListViewProps) {
+export function ListView({ tasks, allTasks, sprint, filters, display, openTask }: ListViewProps) {
   const { data, options, boardKind, projectId, canEdit } = useProgress();
   const toast = useToast();
   const revalidator = useRevalidator();
@@ -170,7 +172,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   );
   const lookups = useMemo(() => buildListLookups(options, sprints, alumNames), [options, sprints, alumNames]);
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
-  const { scope: scopeByDue } = useDueFilter();
+  const { scope: scopeByDue, due, active: dueActive, setDue } = useDueFilter();
   const sprintStart = sprint.all ? null : (sprint.selected?.startsOn ?? null);
   const rows = useMemo(
     () =>
@@ -193,9 +195,15 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   const columns = visibleListColumns(boardKind, display).filter((c) => c !== "moved" || anyMoved);
 
   const { clear: clearFilters } = useBoardFilters();
+  const { setPrefs } = useDisplayPrefs();
   const boardHasTasks = allTasks.length > 0;
   const filtered = allTasks.some((t) => sprintStart === null || t.sprintStartsOn === sprintStart);
   const emptySprint = boardHasTasks && !filtered;
+  const filterOn = hasActiveFilters(filters);
+  const hiddenWhenOff = boardPolicy(boardKind).display.hiddenWhenOff;
+  const doneHidden = !display.showDone && scopeByDue(scopeListTasks(tasks, sprintStart, true, hiddenWhenOff)).length > 0;
+  const laterHidden =
+    dueActive && applyDue(scopeListTasks(tasks, sprintStart, display.showDone, hiddenWhenOff), "all", data.todayMs).length > 0;
   const rowIds = useMemo(() => rows.map((r) => r.id), [rows]);
   useRegisterTaskOrder(rowIds);
   const { selected, selectedIds, allSelected, clear, replace, toggleAll, onRowChange } = useRowSelection(rowIds, { enabled: canEdit });
@@ -308,7 +316,33 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
         </Table>
         {rows.length === 0 && (
           <div data-testid="list-empty">
-            {filtered ? (
+            {filtered && (doneHidden || laterHidden || !filterOn) ? (
+              <EmptyState
+                art="checkboxes"
+                title={isOutreach ? "No alumni to show" : "No tasks to show"}
+                actions={
+                  <>
+                    {doneHidden && (
+                      <Button variant="secondary" onClick={() => setPrefs({ showDone: true })}>
+                        {toggleLabel(boardKind, "showDone")}
+                      </Button>
+                    )}
+                    {laterHidden && (
+                      <Button variant="secondary" onClick={() => setDue("all")}>
+                        Show all open
+                      </Button>
+                    )}
+                    {filterOn && (
+                      <Button variant="secondary" onClick={clearFilters}>
+                        Clear filters
+                      </Button>
+                    )}
+                  </>
+                }
+              >
+                {doneHidden || laterHidden ? "There are more that this list isn't showing." : "Nothing is open here."}
+              </EmptyState>
+            ) : filtered ? (
               <NoResults title={isOutreach ? "No alumni match" : "No tasks match"} onClear={clearFilters}>
                 Nothing fits the filters.
               </NoResults>

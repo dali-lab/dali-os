@@ -14,8 +14,10 @@ import { useTabHref } from '~/hooks/useTabHref'
 import { skipClientOnlySearchChange } from '~/lib/should-revalidate'
 import { cn } from '~/lib/cn'
 import { Z } from '~/components/ui/z'
-import { data, Link, useFetcher, useLoaderData, useRevalidator, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router';
+import { data, Link, useFetcher, useLoaderData, useRevalidator, useSearchParams, useSubmit, type ShouldRevalidateFunctionArgs } from 'react-router';
 import { useToast } from '~/components/ui/toast'
+import { Notice } from '~/components/ui/Notice'
+import { inReviewDomainApplicationFilter } from '~/hiring/lib/application-pipeline-filter'
 import { changeReviewSubmission, type SubmissionAction } from '~/hiring/lib/review-submission'
 import { ChevronRight, ClipboardList, FileText } from 'lucide-react'
 import { prisma } from '~/lib/db.server'
@@ -50,6 +52,8 @@ import { ApplicationEventsPanel } from '~/hiring/components/ApplicationEventsPan
 import { PriorApplicationsPanel } from '~/hiring/components/PriorApplicationsPanel'
 import type { Question, RubricCriterion } from '~/types'
 
+const IN_REVIEW_DOMAIN = { selected: true, ...inReviewDomainApplicationFilter }
+
 export const handle = {
   breadcrumbTrail: (data: unknown) => [
     LISTS.hiringWork,
@@ -66,6 +70,8 @@ export const meta: Route.MetaFunction = ({ data }) => {
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
   return skipClientOnlySearchChange(args, [])
 }
+
+const LEADS_ONLY = { interviewPrepNote: null, closureReason: null, closedAt: null }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request)
@@ -120,7 +126,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     prisma.domainApplication.findMany({
       where: {
         applicationId: params.id,
-        selected: true,
+        ...IN_REVIEW_DOMAIN,
         domainId: { in: crs.map((cr) => cr.domainId) },
       },
       include: {
@@ -129,6 +135,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     }),
   )
+  const domainClosedP = Promise.all([cycleReviewersP, domainApplicationsP]).then(async ([crs, das]) => {
+    if (crs.length === 0 || das.length > 0) return false
+    const closed = await prisma.domainApplication.findFirst({
+      where: { applicationId: params.id, domainId: { in: crs.map((cr) => cr.domainId) } },
+      select: { id: true },
+    })
+    return closed !== null
+  })
   const blindLabelP = cycleReviewersP.then((crs) =>
     applicationBlindLabel({
       cycleId,
@@ -140,6 +154,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const [
     cycleReviewers,
     domainApplications,
+    domainClosed,
     existingReview,
     blindLabel,
     presignedGeneralAnswers,
@@ -151,9 +166,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   ] = await Promise.all([
     cycleReviewersP,
     domainApplicationsP,
+    domainClosedP,
     prisma.applicationReview.findFirst({
       where: {
-        domainApplication: { applicationId: params.id },
+        domainApplication: { applicationId: params.id, ...IN_REVIEW_DOMAIN },
         cycleReviewer: { userId: auth.user.sub },
       },
     }),
@@ -228,14 +244,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           answers: shown.answers,
           continuedInterest: await loadContinuedInterestView(da, blind),
           continuedInterestAnswers: null,
-          interviewPrepNote: null,
+          ...LEADS_ONLY,
         }
       }
       const [answers, continuedInterest] = await Promise.all([
         presignAnswers(questions, da.answers as Record<string, string>),
         loadContinuedInterestView(da),
       ])
-      return { ...da, challengeVersion, answers, continuedInterest }
+      return { ...da, challengeVersion, answers, continuedInterest, ...LEADS_ONLY }
     }),
   )
 
@@ -300,6 +316,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     referenceLabels: blind ? maskProse(referenceLabels, blind.mask) : referenceLabels,
     reviewer,
     existingReview: review,
+    domainClosed,
     upNext,
     educationEngagement: blind ? maskProse(educationEngagement, blind.mask) : educationEngagement,
     hiringEventEngagement,
@@ -328,7 +345,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     const existing = await prisma.applicationReview.findFirst({
       where: {
-        domainApplication: { applicationId: params.id },
+        domainApplication: { applicationId: params.id, ...IN_REVIEW_DOMAIN },
         cycleReviewer: { userId: auth.user.sub },
       },
       include: {
@@ -342,6 +359,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     })
 
     if (!existing) return { saved: false }
+    if (existing.submittedAt) return { saved: false, submitted: true }
     // Pin the rubric version these score keys belong to, so a later rubric
     // edit (which mints new crit-<ts> keys) doesn't orphan them at render
     // time. Prefer the per-domain rubric; fall back to the cycle-level
@@ -369,7 +387,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (ac?.generalRubricVersionId) rubricVersionId = ac.generalRubricVersionId
     }
 
-    await updateReview({
+    const updated = await updateReview({
       review: existing,
       cycleId: da.application.applicationCycleId,
       reviewerUserId: auth.user.sub,
@@ -378,7 +396,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       actorId: auth.user.sub,
       request,
     })
-    return { saved: true }
+    return updated ? { saved: true } : { saved: false, submitted: true }
   }
 
   return { saved: false }
@@ -390,7 +408,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 export async function clientAction({ serverAction }: Route.ClientActionArgs) {
   try {
     const result = await serverAction()
-    if (result instanceof Response || result.saved) return result
+    if (result instanceof Response || result.saved || result.submitted) return result
   } catch (error) {
     if (error instanceof Response) throw error
   }
@@ -408,6 +426,7 @@ function ReviewerApplication() {
     application,
     reviewer,
     existingReview,
+    domainClosed,
     upNext,
     educationEngagement,
     hiringEventEngagement,
@@ -421,12 +440,13 @@ function ReviewerApplication() {
     presenceSubtitle,
     referenceLabels,
   } = useLoaderData<typeof loader>()
-  const saver = useFetcher<{ saved: boolean }>()
+  const saver = useFetcher<{ saved: boolean; submitted?: boolean }>()
+  const submit = useSubmit()
   const revalidator = useRevalidator()
   const toast = useToast()
   const { tabHref } = useTabHref('view')
   const [searchParams] = useSearchParams()
-  const onReview = searchParams.get('view') === 'review'
+  const onReview = !domainClosed && searchParams.get('view') === 'review'
 
   const cycle = application.applicationCycle
   const formQuestions = (application.applicationFormVersion?.questions as unknown as Question[]) ?? []
@@ -470,29 +490,66 @@ function ReviewerApplication() {
   const [submitting, setSubmitting] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const isFirstRender = useRef(true)
+  const alreadySubmitted = useRef(false)
 
-  const save = () => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = null
-    setSaveState('saving')
+  const reviewForm = () => {
     const formData = new FormData()
     formData.set('intent', 'save-review')
     formData.set('reviewerId', reviewer.id)
     formData.set('scores', JSON.stringify(scores))
     formData.set('overallRecommendation', overallRecommendation ?? '')
     formData.set('annotations', JSON.stringify(annotations))
-    void saver.submit(formData, { method: 'post' })
+    return formData
   }
+
+  const save = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = null
+    setSaveState('saving')
+    void saver.submit(reviewForm(), { method: 'post' })
+  }
+
+  // Leaving inside the autosave delay sends the last change now. The action is
+  // spelled out because by then the current page is the one being opened.
+  const sendWaiting = () => {
+    if (!debounceRef.current) return
+    clearTimeout(debounceRef.current)
+    debounceRef.current = null
+    void submit(reviewForm(), {
+      method: 'post',
+      action: `/hiring/reviewer/application/${application.id}`,
+      navigate: false,
+    })
+  }
+  const latestSendWaiting = useRef(sendWaiting)
+  useEffect(() => { latestSendWaiting.current = sendWaiting })
+  useEffect(() => () => latestSendWaiting.current(), [])
 
   const saveResult = saver.data
   useEffect(() => {
     if (!saveResult) return
+    alreadySubmitted.current = !!saveResult.submitted
     for (const done of saveWaiters.current.splice(0)) done(saveResult.saved)
     if (saveResult.saved) setLastSaved(new Date())
     if (!debounceRef.current) setSaveState(saveResult.saved ? 'saved' : 'error')
   }, [saveResult])
 
   const isSubmitted = !!existingReview?.submittedAt
+
+  useEffect(() => {
+    if (!isSubmitted) return
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = null
+    if (saveResult?.submitted) {
+      alreadySubmitted.current = true
+      for (const done of saveWaiters.current.splice(0)) done(false)
+      toast.error("This review was already submitted, so your last change wasn't saved. Unsubmit it to make changes.")
+    }
+    setScores((existingReview?.scores as Record<string, number>) ?? {})
+    setOverallRecommendation(existingReview?.overallRecommendation ?? null)
+    setAnnotations((existingReview?.annotations as object[]) ?? [])
+    setSaveState('saved')
+  }, [isSubmitted])
 
   const changeSubmission = async (action: SubmissionAction) => {
     if (!existingReview || submitting) return
@@ -502,7 +559,7 @@ function ReviewerApplication() {
       action,
       flushSave,
       revalidate: () => revalidator.revalidate(),
-      onError: toast.error,
+      onError: (message) => { if (!alreadySubmitted.current) toast.error(message) },
     }).finally(() => setSubmitting(false))
   }
 
@@ -558,14 +615,18 @@ function ReviewerApplication() {
         actions={<PresenceBar />}
       />
 
-      <PageTabRow
-        label="Application"
-        className="lg:hidden"
-        tabs={[
-          { label: 'Answers', icon: FileText, href: tabHref(null), active: !onReview },
-          { label: 'Your review', icon: ClipboardList, href: tabHref('review'), active: onReview },
-        ]}
-      />
+      {domainClosed ? (
+        <Notice>The applicant is no longer applying to your domain, so there is nothing to review.</Notice>
+      ) : (
+        <PageTabRow
+          label="Application"
+          className="lg:hidden"
+          tabs={[
+            { label: 'Answers', icon: FileText, href: tabHref(null), active: !onReview },
+            { label: 'Your review', icon: ClipboardList, href: tabHref('review'), active: onReview },
+          ]}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className={cn('space-y-6 lg:col-span-2', onReview && 'max-lg:hidden')}>
@@ -575,6 +636,7 @@ function ReviewerApplication() {
             referenceLabels={referenceLabels}
             initialAnnotations={annotations}
             onAnnotationsChange={setAnnotations}
+            readOnly={isSubmitted || !existingReview || submitting}
           />
           <EducationEngagementPanel entries={educationEngagement} defaultOpen={false} />
           <ApplicationEventsPanel entries={hiringEventEngagement} currentCycleId={cycle.id} defaultOpen={false} />
@@ -610,28 +672,30 @@ function ReviewerApplication() {
           )}
         </div>
 
-        <ReviewForm
-          className={cn(!onReview && 'max-lg:hidden')}
-          reviewId={existingReview?.id ?? null}
-          submittedAt={existingReview?.submittedAt ?? null}
-          sections={sections}
-          scores={scores}
-          onScore={(key, score) => setScores((prev) => ({ ...prev, [key]: score }))}
-          recommendation={overallRecommendation}
-          onRecommend={setOverallRecommendation}
-          save={{
-            state: saveState,
-            title: lastSaved ? `Saved at ${formatTimeOnly(lastSaved, tz)}` : undefined,
-            onRetry: save,
-          }}
-          submission={{
-            pending: submitting,
-            submit: () => void changeSubmission('submit'),
-            unsubmit: () => void changeSubmission('unsubmit'),
-          }}
-          upNext={upNext}
-          collab={{ token: collabToken, userName, userId: currentUserId }}
-        />
+        {!domainClosed && (
+          <ReviewForm
+            className={cn(!onReview && 'max-lg:hidden')}
+            reviewId={existingReview?.id ?? null}
+            submittedAt={existingReview?.submittedAt ?? null}
+            sections={sections}
+            scores={scores}
+            onScore={(key, score) => setScores((prev) => ({ ...prev, [key]: score }))}
+            recommendation={overallRecommendation}
+            onRecommend={setOverallRecommendation}
+            save={{
+              state: saveState,
+              title: lastSaved ? `Saved at ${formatTimeOnly(lastSaved, tz)}` : undefined,
+              onRetry: save,
+            }}
+            submission={{
+              pending: submitting,
+              submit: () => void changeSubmission('submit'),
+              unsubmit: () => void changeSubmission('unsubmit'),
+            }}
+            upNext={upNext}
+            collab={{ token: collabToken, userName, userId: currentUserId }}
+          />
+        )}
       </div>
     </div>
     </PresenceProvider>

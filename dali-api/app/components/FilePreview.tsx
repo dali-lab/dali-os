@@ -4,6 +4,7 @@ import { Download, FileText, ExternalLink, Maximize2, Minimize2 } from "lucide-r
 import { categorize, type FileCategory } from "~/lib/file-type";
 import { cn } from "~/lib/cn";
 import { IconButton } from "~/components/ui/IconButton";
+import { lockPageScroll } from "~/lib/page-scroll-lock";
 
 // Shared in-app file rendering. Two shapes:
 //   - <FilePreview>    a large single-file preview (images/video/audio/pdf/text
@@ -104,11 +105,10 @@ export function FilePreview({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setFullscreen(false);
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
     document.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       document.removeEventListener("keydown", onKey);
     };
   }, [fullscreen]);

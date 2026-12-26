@@ -27,7 +27,7 @@ vi.mock("qrcode", () => ({ default: { toString: vi.fn() } }));
 
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, useNavigate } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import CalendarMeetingPage from "../calendar.meeting.$id";
@@ -194,6 +194,43 @@ describe("meeting page attendance section", () => {
 
     expect(checkInCards()).toBe(1);
     expect(rosterNames()).toBe(1);
+  });
+
+  it("starts the check-in card fresh on another meeting at the same time", async () => {
+    let go!: (to: string) => void;
+    const Page = () => {
+      const navigate = useNavigate();
+      go = (to) => void navigate(to);
+      return createElement(CalendarMeetingPage);
+    };
+    const Stub = createRoutesStub([
+      {
+        path: "/calendar/meeting/:id",
+        loader: ({ params }) => ({
+          ...LOADER_DATA,
+          meetingId: params.id,
+          viewerPresent: params.id === "meeting-1",
+          panel: { ...panel("Here"), startIso: new Date().toISOString(), endIso: new Date(Date.now() + 3_600_000).toISOString() },
+        }),
+        Component: Page,
+      },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        createElement(
+          ToastProvider,
+          null,
+          createElement(DialogProvider, null, createElement(Stub, { initialEntries: ["/calendar/meeting/meeting-1"] })),
+        ),
+      ),
+    );
+    const checkInButton = () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Check in");
+    expect(checkInButton()).toBeUndefined();
+    await act(async () => go("/calendar/meeting/meeting-2"));
+    expect(checkInButton()).toBeTruthy();
   });
 
   it("shows the panel's here count for the occurrence", async () => {

@@ -110,10 +110,17 @@ function countLine(issues: ApplyIssue[]): string {
   return `${parts.join(" and ")}.`;
 }
 
+/** What a reopened application brings back without being asked again. */
+export function returnsLine(names: string[]): string {
+  return `${joinNames(names)} ${names.length === 1 ? "goes back into review as you sent it" : "go back into review as you sent them"}.`;
+}
+
 /** What Submit would send right now, and what its button says. A finished domain can go without the others. */
 export function submitPlan(
   check: ApplyCheck,
   openDomains: { id: string; name: string; submitted: boolean }[],
+  /** Closed domains a reopened application brings back as they were sent. */
+  returningNames: string[] = [],
 ): SubmitPlan {
   const finished = openDomains.filter((d) => (check.byDomain[d.id] ?? []).length === 0);
   const unfinished = openDomains.filter((d) => !finished.includes(d));
@@ -121,21 +128,22 @@ export function submitPlan(
   const ready = check.shared.length === 0 && nowIncomplete.length === 0 ? finished : [];
   const issues = [...check.shared, ...Object.values(check.byDomain).flat()];
   const anySubmitted = openDomains.some((d) => d.submitted);
+  const returning = returningNames.length > 0 && check.shared.length === 0 && nowIncomplete.length === 0;
   const fresh = ready.filter((d) => !d.submitted);
   const names = (list: { name: string }[]) => joinNames(list.map((d) => d.name));
 
   const partial = ready.length > 0 && unfinished.length > 0;
   const label =
-    partial && fresh.length > 0 ? `Submit ${names(fresh)}` : anySubmitted ? "Submit changes" : "Submit application";
+    partial && fresh.length > 0 && !returning ? `Submit ${names(fresh)}` : anySubmitted ? "Submit changes" : "Submit application";
   const blocked =
-    openDomains.length === 0
+    openDomains.length === 0 && returningNames.length === 0
       ? "Pick a domain that is still open"
       : nowIncomplete.length > 0
         ? `Finish the submitted answers for ${names(nowIncomplete)} first`
-        : ready.length === 0
+        : ready.length === 0 && !returning
           ? "Finish the answers listed here first"
           : null;
-  const summary =
+  const openSummary =
     openDomains.length === 0
       ? "Every domain you picked has closed. Add an open one to submit."
       : issues.length === 0
@@ -143,5 +151,12 @@ export function submitPlan(
         : partial && fresh.length > 0
           ? `${countLine(issues)} You can submit ${names(fresh)} now and finish ${names(unfinished)} later, before it closes.`
           : countLine(issues);
+  const summary = !returning
+    ? openSummary
+    : [
+        openDomains.length > 0 && openSummary,
+        returnsLine(returningNames),
+        ready.length === 0 && unfinished.length > 0 && `You can finish ${names(unfinished)} later, before it closes.`,
+      ].filter(Boolean).join(" ");
   return { sendIds: ready.map((d) => d.id), leftOut: unfinished.map((d) => d.name), label, summary, blocked };
 }

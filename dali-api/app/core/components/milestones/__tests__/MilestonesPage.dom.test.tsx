@@ -1,13 +1,30 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoutesStub, useLocation } from "react-router";
+import { createMemoryRouter, createRoutesStub, RouterProvider, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MilestoneItem } from "~/core/lib/milestones";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
-import { getButton, renderDom } from "~/test-utils/render";
+import { getButton, renderDom, typeInto } from "~/test-utils/render";
 
-vi.mock("~/components/doc", () => ({ DocEditor: () => null }));
+const editor = vi.hoisted(() => ({ onChange: null as null | ((blocks: unknown[]) => void) }));
+vi.mock("~/components/doc", () => ({
+  DocEditor: ({ onChange }: { onChange: (blocks: unknown[]) => void }) => {
+    editor.onChange = onChange;
+    return null;
+  },
+}));
+const dnd = vi.hoisted(() => ({ end: null as null | ((e: unknown) => void) }));
+vi.mock("@dnd-kit/core", async (original) => {
+  const real = await original<typeof import("@dnd-kit/core")>();
+  return {
+    ...real,
+    DndContext: (props: Parameters<typeof real.DndContext>[0]) => {
+      dnd.end = props.onDragEnd as never;
+      return <real.DndContext {...props} />;
+    },
+  };
+});
 
 import { MilestonesPage, type MilestonesPageData } from "../MilestonesPage";
 
@@ -25,27 +42,36 @@ const item: MilestoneItem = {
 
 const action = vi.fn();
 let where = "";
+let refuse: string | null = null;
+const PATH = "/core/milestones";
 
-async function open(data: MilestonesPageData, url = "/") {
+async function open(data: MilestonesPageData, search = "") {
   const Page = () => {
     where = useLocation().search;
     return <ToastProvider><DialogProvider><MilestonesPage page={data} /></DialogProvider></ToastProvider>;
   };
-  const Stub = createRoutesStub([{ path: "/", Component: Page, action: async ({ request }) => { action(Object.fromEntries(await request.formData())); return { ok: true }; } }]);
-  const { container } = renderDom(<Stub initialEntries={[url]} />);
+  const Stub = createRoutesStub([{
+    path: PATH, Component: Page,
+    action: async ({ request }) => {
+      action(Object.fromEntries(await request.formData()));
+      return refuse ? Response.json({ error: refuse }, { status: 400 }) : { ok: true };
+    },
+  }]);
+  const { container } = renderDom(<Stub initialEntries={[PATH + search]} />);
   await act(async () => {});
   return container;
 }
 
 beforeEach(() => {
   action.mockReset();
+  refuse = null;
   Element.prototype.scrollTo = vi.fn() as never;
   window.matchMedia = (() => ({ matches: true })) as never;
 });
 
 describe("Milestones toolbar", () => {
   it("picks the term from a list and goes back to that term's own week", async () => {
-    const el = await open(page, "/?week=7");
+    const el = await open(page, "?week=7");
     expect(el.querySelector('[aria-label="Previous term"], [aria-label="Next term"]')).toBeNull();
     const picker = el.querySelector<HTMLElement>('[aria-label^="Term"]')!;
     expect(picker.textContent).toContain("26S (current)");
@@ -99,4 +125,86 @@ it("asks before removing a checklist item, since its ticks go with it", async ()
   await remove();
   await answer("Remove");
   expect(action).toHaveBeenCalledWith({ intent: "checklist-remove", itemId: "c1" });
+});
+
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+const toasts = () => document.querySelector("[data-toasts]")!.textContent;
+
+describe("Milestones refused changes", () => {
+  it("says why, and puts a dragged item back in its week", async () => {
+    refuse = "Milestone not found";
+    const el = await open({ ...page, items: [item] });
+    const card = (w: number) => el.querySelector<HTMLElement>(`[aria-label="Week ${w}"]`)!.textContent;
+    await act(async () => dnd.end!({ active: { id: "m1" }, over: { id: "week:6" } }));
+    await settle();
+    expect(action).toHaveBeenCalledWith({ intent: "move", id: "m1", toWeek: "6" });
+    expect(toasts()).toContain("Milestone not found");
+    expect(card(5)).toContain("Midterm demos");
+    expect(card(6)).not.toContain("Midterm demos");
+  });
+
+  it("says nothing and keeps the move when it went through", async () => {
+    const el = await open({ ...page, items: [item] });
+    await act(async () => dnd.end!({ active: { id: "m1" }, over: { id: "week:6" } }));
+    await settle();
+    expect(toasts()).toBe("");
+    expect(el.querySelector('[aria-label="Week 6"]')!.textContent).toContain("Midterm demos");
+  });
+});
+
+it("lists an owner and a project that have left, so they can be taken off", async () => {
+  const left = { ...item, owners: [{ id: "gone", name: "Grace Hopper" }], projects: [{ id: "old", name: "Old wiki" }] };
+  const el = await open({ ...page, selectedWeek: 5, items: [left], members: [{ id: "ada", name: "Ada" }], projects: [] });
+  await act(async () => el.querySelector<HTMLElement>('[aria-label^="Assigned to"]')!.click());
+  const options = [...document.querySelectorAll<HTMLElement>("[role=option]")];
+  expect(options.map((o) => o.textContent).join("|")).toMatch(/Old wiki.*Ada.*Grace Hopper/);
+  await act(async () => options.find((o) => o.textContent!.includes("Grace Hopper"))!.click());
+  await settle();
+  const sent = action.mock.lastCall![0];
+  expect(sent.projectIds).toBe("old");
+  expect(sent.ownerIds).not.toBe("gone");
+});
+
+it("doesn't add a milestone while Enter is picking a word", async () => {
+  const el = await open(page);
+  await act(async () => getButton(el, "New milestone").click());
+  const field = el.querySelector<HTMLInputElement>('[aria-label="New milestone"]')!;
+  typeInto(field, "Kick");
+  await act(async () => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true })));
+  expect(action).not.toHaveBeenCalled();
+  expect(field.value).toBe("Kick");
+});
+
+it("saves notes typed just before leaving the page", async () => {
+  const elsewhere = vi.fn();
+  const router = createMemoryRouter(
+    [
+      {
+        path: PATH,
+        action: async ({ request }) => {
+          action(Object.fromEntries(await request.formData()));
+          return { ok: true };
+        },
+        Component: () => (
+          <ToastProvider>
+            <DialogProvider>
+              <MilestonesPage page={{ ...page, selectedWeek: 5, items: [{ ...item, notes: "Old" }] }} />
+            </DialogProvider>
+          </ToastProvider>
+        ),
+      },
+      { path: "/tasks", action: elsewhere, Component: () => null },
+    ],
+    { initialEntries: [PATH] },
+  );
+  renderDom(<RouterProvider router={router} />);
+  await act(async () => editor.onChange!([{ type: "paragraph", content: "New" }]));
+  await act(async () => router.navigate("/tasks"));
+  await settle();
+  expect(elsewhere).not.toHaveBeenCalled();
+  expect(action).toHaveBeenCalledExactlyOnceWith({
+    intent: "update",
+    id: "m1",
+    notesDoc: JSON.stringify([{ type: "paragraph", content: "New" }]),
+  });
 });

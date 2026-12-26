@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef } from "react";
 import { useBlocker, useNavigate, type Location } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
+import { getTabsSnapshot, tabActions } from "~/lib/desktop-tabs-store";
+import { addTabForm, tabHasEdits } from "~/lib/tab-edits";
 import { DISCARD_CHANGES, leaveDialog } from "~/components/ui/dialog-context";
 
 type Blocks = (move: { currentLocation: Location; nextLocation: Location }) => boolean;
@@ -25,6 +27,35 @@ const SAVE_SETTLE_MS = 300;
 const guards = new Set<Guard>();
 const watchers = new Set<() => void>();
 let bypassed = false;
+let askToDrop: (() => Promise<boolean>) | null = null;
+
+/** Another window tab: the page stays mounted with its edits. */
+const keepsPage = ({ state }: Location) => state?.tabSwitch === true && state.keepPanel !== true;
+
+const PAGE_TAB = ["tab"];
+
+/** The `blocks` of a page form: another page, or a change to one of these search params. */
+export const leavesPage =
+  (params: readonly string[] = PAGE_TAB): Blocks =>
+  ({ currentLocation, nextLocation }) => {
+    if (currentLocation.pathname !== nextLocation.pathname) return true;
+    const from = new URLSearchParams(currentLocation.search);
+    const to = new URLSearchParams(nextLocation.search);
+    return params.some((param) => from.get(param) !== to.get(param));
+  };
+
+/** The desktop tab a page is in, so its edits are still known about while the tab is in the background. */
+export const PageTabContext = createContext<string | null>(null);
+
+/** Runs `move`, asking first if closing these desktop tabs would drop edits. */
+export function askBeforeDropping(tabIds: readonly string[], move: () => void) {
+  const { activeId } = getTabsSnapshot();
+  const drops = tabIds.some((id) => tabHasEdits(id) || (id === activeId && [...guards].some((g) => g.dirty())));
+  if (!askToDrop || !drops) return move();
+  void askToDrop().then((drop) => {
+    if (drop) leaveWithoutAsking(move);
+  });
+}
 
 /** Runs a move that already asked, or that drops the edits on purpose. */
 export function leaveWithoutAsking(move: () => void) {
@@ -41,6 +72,9 @@ export function useLeaveGuard(guard: Guard) {
   const latest = useRef(guard);
   latest.current = guard;
   const canSave = guard.save !== undefined;
+  const tab = useRef<string | null>(null);
+  tab.current = useContext(PageTabContext);
+  const leaveTab = useRef<(() => void) | null>(null);
   useEffect(() => {
     const live: Guard = {
       dirty: () => latest.current.dirty(),
@@ -51,8 +85,13 @@ export function useLeaveGuard(guard: Guard) {
         : undefined,
     };
     guards.add(live);
+    leaveTab.current?.();
+    leaveTab.current = addTabForm({ tab: () => tab.current, dirty: live.dirty });
     return () => {
       guards.delete(live);
+      // A page that leaves while its tab is open in the background is only hidden, and keeps its edits.
+      const { tabs, activeId } = getTabsSnapshot();
+      if (tab.current === activeId || !tabs.some((t) => t.id === tab.current)) leaveTab.current?.();
       watchers.forEach((check) => check());
     };
   }, [canSave]);
@@ -63,10 +102,19 @@ export function useLeaveGuard(guard: Guard) {
 export function LeaveGuard() {
   const dialog = useDialog();
   const navigate = useNavigate();
-  const blocker = useBlocker((move) => !bypassed && [...guards].some((g) => g.dirty() && g.blocks(move)));
+  const blocker = useBlocker(
+    (move) => !bypassed && !keepsPage(move.nextLocation) && [...guards].some((g) => g.dirty() && g.blocks(move)),
+  );
   const latest = useRef(blocker);
   latest.current = blocker;
   const asking = useRef(false);
+
+  useEffect(() => {
+    askToDrop = () => dialog.confirm(DISCARD_CHANGES);
+    return () => {
+      askToDrop = null;
+    };
+  }, [dialog]);
 
   const saveAndLeave = useCallback(
     (dirty: Guard[], target: Location) => {
@@ -75,8 +123,10 @@ export function LeaveGuard() {
         if (timer) clearTimeout(timer);
         asking.current = false;
         const now = latest.current;
-        if (!saved) now.reset?.();
-        else if (now.state === "blocked") now.proceed();
+        if (!saved) {
+          tabActions.undoStep();
+          now.reset?.();
+        } else if (now.state === "blocked") now.proceed();
         else leaveWithoutAsking(() => void navigate(target));
       };
       const check = () => {
@@ -96,7 +146,7 @@ export function LeaveGuard() {
   );
 
   useEffect(() => {
-        if (blocker.state !== "blocked" || asking.current) return;
+    if (blocker.state !== "blocked" || asking.current) return;
     asking.current = true;
     const target = blocker.location;
     const dirty = [...guards].filter((g) => g.dirty());
@@ -110,7 +160,10 @@ export function LeaveGuard() {
       }
       asking.current = false;
       if (answer === "leave") blocker.proceed();
-      else blocker.reset();
+      else {
+        tabActions.undoStep();
+        blocker.reset();
+      }
     });
   }, [blocker, dialog, saveAndLeave]);
 

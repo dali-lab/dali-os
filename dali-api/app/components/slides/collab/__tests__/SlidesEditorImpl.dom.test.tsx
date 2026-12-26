@@ -4,14 +4,14 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { DeckSnapshot } from "~/components/slides/deck/snapshot";
 
-const h = vi.hoisted(() => ({ snap: null as unknown, presenceProps: null as unknown, titleHeader: null as null | { canEdit: boolean; onRename: (n: string) => Promise<void>; onIconChange: (e: string | null) => void } }));
+const h = vi.hoisted(() => ({ snap: null as unknown, synced: true, toastError: vi.fn(), presenceProps: null as unknown, titleHeader: null as null | { iconEmoji: string | null; canEdit: boolean; onRename: (n: string) => Promise<void>; onIconChange: (e: string | null) => void } }));
 
 vi.mock("~/components/drive/ItemMenu", () => ({ ItemMenu: () => null }));
 vi.mock("@blocknote/shadcn/style.css", () => ({}));
 vi.mock("~/components/doc/theme.css", () => ({}));
 vi.mock("../slide-editor.css", () => ({}));
 vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate: vi.fn() }) }));
-vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ info: vi.fn(), error: vi.fn() }) }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ info: vi.fn(), error: h.toastError }) }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(async () => true) }) }));
 vi.mock("~/components/slides/pptx/DeckDownloadItems", () => ({
   pptxDownloadHref: () => "",
@@ -57,7 +57,7 @@ vi.mock("../SlideCommentsPanel", () => ({
 vi.mock("../useDeckDoc", () => ({
   useDeckDoc: () => ({ doc: {}, entry: { provider: {} }, store: {}, undo: { manager: {}, setCurrentSlide: vi.fn(), setNavigator: vi.fn() } }),
   useDeckSnapshot: () => h.snap,
-  useDeckSync: () => ({ state: "saved", synced: true }),
+  useDeckSync: () => ({ state: "saved", synced: h.synced }),
   useUndoState: () => ({ canUndo: false, canRedo: false }),
   useSlidePresence: () => new Map(),
   useSlideDrags: () => ({ peers: new Map(), publish: vi.fn() }),
@@ -183,6 +183,48 @@ describe("SlidesEditorImpl", () => {
     const el = render(true);
     expect(el.querySelector("[data-slot-name=presence] [data-testid=presence-bar]")).not.toBeNull();
     expect((h.presenceProps as { pageId: string }).pageId).toBe("doc:p1");
+  });
+});
+
+describe("SlidesEditorImpl failed saves", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["a refused save", async () => new Response("{}", { status: 500 })],
+    ["no connection", async () => Promise.reject(new TypeError("offline"))],
+  ])("reports %s and shows the old icon again", async (_name, reply) => {
+    vi.stubGlobal("fetch", reply);
+    h.toastError.mockClear();
+    h.snap = snap(1);
+    render(true, { iconEmoji: "📊" });
+    await act(async () => h.titleHeader!.onRename("Q3 review"));
+    await act(async () => h.titleHeader!.onIconChange("🚀"));
+    expect(h.toastError.mock.calls).toEqual([["Couldn't rename. Try again."], ["Couldn't change the icon. Try again."]]);
+    expect(h.titleHeader!.iconEmoji).toBe("📊");
+  });
+});
+
+describe("SlidesEditorImpl actions slot", () => {
+  const slot = vi.fn((_ctx: { currentSlideId: string | null; empty: boolean }) => null);
+  const last = () => slot.mock.lastCall![0];
+
+  it("does not call a deck empty when someone deletes the open slide", () => {
+    h.snap = snap(1);
+    render(true, { actionsSlot: slot });
+    expect(last()).toEqual({ currentSlideId: "a", empty: false });
+    h.snap = { ...snap(1), slides: snap(1).slides.slice(1), deletedIds: ["a"], deletedBy: { a: "Mira" } };
+    render(true, { actionsSlot: slot });
+    expect(last()).toEqual({ currentSlideId: null, empty: false });
+  });
+
+  it("calls a deck empty only once it has loaded", () => {
+    h.snap = { ...snap(1), slides: [] };
+    h.synced = false;
+    render(true, { actionsSlot: slot });
+    expect(last().empty).toBe(false);
+    h.synced = true;
+    render(true, { actionsSlot: slot });
+    expect(last().empty).toBe(true);
   });
 });
 

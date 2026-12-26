@@ -140,26 +140,13 @@ export function useStageActions({ application, canEdit, onOpenSchedule, onChange
     if (!ok) return;
     setPromoting(true);
     setPromoteError(null);
-    try {
-      const fd = new FormData();
-      fd.set("intent", "promote");
-      const res = await fetch(`/core/partners/applications/${application.id}`, {
-        method: "POST",
-        credentials: "include",
-        body: fd,
-      });
-      if (!res.ok) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(j.error ?? `Request failed: ${res.status}`);
-      }
-      // Promotion redirects to the new project — follow it there.
-      const url = new URL(res.url);
-      navigate(url.pathname + url.search);
-    } catch (e) {
-      setPromoteError(e instanceof Error ? e.message : "Couldn't create the project.");
-    } finally {
-      setPromoting(false);
+    const res = await postPartnerApplicationIntent(application.id, "promote");
+    setPromoting(false);
+    if (!res.ok || !res.url) {
+      setPromoteError(res.error ?? "Couldn't create the project.");
+      return;
     }
+    navigate(res.url);
   }
 
   const stage = application.stage;

@@ -22,7 +22,7 @@ import { PageBarPortal } from "~/components/shell/page-bar-slot";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { Notice } from "~/components/ui/Notice";
 import { SectionNavMobile, SectionNavDesktop, BackToTopButton } from "~/components/portal/apply/SectionNav";
-import { getDomainColor, getPickedQuestions, formatShortDate, buildSections, type DomainShape, type ContinuedProgress } from "~/hiring/lib/apply-sections";
+import { getDomainColor, getPickedQuestions, formatShortDate, buildSections, domainLock, domainLockNote, type DomainLock, type DomainShape, type ContinuedProgress } from "~/hiring/lib/apply-sections";
 import type { WaitlistedApplicationOption } from "~/hiring/lib/continued-interest.server";
 import { formatDeadline } from "~/lib/display";
 import { Tooltip } from "~/components/ui/floating";
@@ -80,8 +80,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   const waitlistedApplications: WaitlistedApplicationOption[] = loaderData.waitlistedApplications;
   const continuedFrom: Record<string, string> = loaderData.continuedFrom;
   const generalFrozen: boolean = !!loaderData.generalFrozen;
-  const closedSelectedDomainIds: string[] = loaderData.closedSelectedDomainIds ?? [];
-  const closedDomainIds = new Set((domains as DomainShape[]).filter(d => d.closed).map(d => d.id));
   const deadline: string | null = loaderData.deadline ?? null;
   const cycleCloseDate: string | null = loaderData.closeDate ?? null;
   const [continuedAnswers, setContinuedAnswers] = useState<Record<string, Record<string, string>>>(
@@ -94,6 +92,13 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   const [selectedDomainIds, setSelectedDomainIds] = useState<string[]>(
     loaderData.draft?.selectedDomainIds ?? [],
   );
+  const lockedDomains: Record<string, DomainLock> = {};
+  for (const d of domains as DomainShape[]) {
+    const row = (draft?.domainApplications ?? []).find((da: any) => da.domainId === d.id);
+    const lock = domainLock(d, row, { selected: selectedDomainIds.includes(d.id), reopened: !!loaderData.isReopened });
+    if (lock) lockedDomains[d.id] = lock;
+  }
+  const lockedDomainIds = new Set(Object.keys(lockedDomains));
   const [answers, setAnswers] = useState<Record<string, string>>(
     (loaderData.draft?.answers as Record<string, string>) ?? {},
   );
@@ -240,7 +245,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   }
 
   async function toggleDomain(domainId: string) {
-    if (closedDomainIds.has(domainId)) return;
+    if (lockedDomainIds.has(domainId)) return;
     const isAdding = !selectedDomainIds.includes(domainId);
     const newIds = isAdding
       ? [...selectedDomainIds, domainId]
@@ -389,7 +394,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     }),
   );
 
-  const openDomainIds = selectedDomainIds.filter(id => !closedDomainIds.has(id));
+  const openDomainIds = selectedDomainIds.filter(id => !lockedDomainIds.has(id));
   const check = checkApplication({
     formQuestions: formQuestions as Question[],
     answers,
@@ -412,6 +417,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       name: (domains as DomainShape[]).find(d => d.id === id)?.name ?? "",
       submitted: isAlreadySubmitted && isSubmittedDomain(id),
     })),
+    selectedDomainIds
+      .filter(id => lockedDomains[id] === "returning")
+      .map(id => (domains as DomainShape[]).find(d => d.id === id)?.name ?? ""),
   );
   const issues = [...check.shared, ...openDomainIds.flatMap(id => check.byDomain[id] ?? [])];
 
@@ -508,7 +516,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     answers,
     domainAnswers,
     continuedProgress,
-    closedDomainIds,
+    lockedDomainIds,
     generalFrozen,
   );
   const generalParts = generalPartsWithBreaks(formQuestions as Question[], answers);
@@ -523,7 +531,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       const questions = continuedFrom[domainId]
         ? visibleQuestions(continuedInterest?.questions ?? [], continuedAnswers[domainId] ?? {})
         : visibleQuestions(getPickedQuestions(domain, pickedChallengeByDomain[domainId]), domainAnswers[domainId] ?? {});
-      return [{ id: `domain-${domainId}`, questions: closedDomainIds.has(domainId) ? withoutBreaks(questions) : questions }];
+      return [{ id: `domain-${domainId}`, questions: lockedDomainIds.has(domainId) ? withoutBreaks(questions) : questions }];
     }),
     ...generalPart("general-after", generalParts.after),
   ];
@@ -582,7 +590,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   }, [draft, sectionIdsKey, pager.index]);
 
   const notSubmittedDomainNames: string[] = (draft?.domainApplications ?? [])
-    .filter((da: any) => selectedDomainIds.includes(da.domainId) && !closedDomainIds.has(da.domainId) && !da.submittedAt)
+    .filter((da: any) => selectedDomainIds.includes(da.domainId) && !lockedDomainIds.has(da.domainId) && !da.submittedAt)
     .map((da: any) => (domains as DomainShape[]).find(d => d.id === da.domainId)?.name)
     .filter((name: string | undefined): name is string => !!name);
 
@@ -653,11 +661,10 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           {(domains as DomainShape[]).map((d, i) => {
             const isSelected = selectedDomainIds.includes(d.id);
             const color = getDomainColor(i);
-            const isClosed = !!d.closed;
             const closeLabel = d.closeDate ? formatShortDate(d.closeDate) : null;
             const showSecondaryDate = !!closeLabel && d.closeDate !== cycleCloseDate;
-            const why = isClosed
-              ? `Closed ${closeLabel}.${isSelected ? " In review." : ""}`
+            const why = lockedDomains[d.id]
+              ? domainLockNote(d, lockedDomains[d.id])
               : isSelected && lastSelectedLocked && "Add another domain before removing this one.";
             return (
               <ToggleChip key={d.id} on={isSelected} disabledReason={why} onToggle={() => toggleDomain(d.id)}>
@@ -787,7 +794,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           onRetry={autosave.status === "error" ? () => void autosave.saveNow() : undefined}
         />
       </PageBarPortal>
-      <div className={cn("sticky top-0 -mx-4 mb-2 bg-background/95 px-4 pt-1 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6 lg:hidden", Z.chrome)}>
+      <div className={cn("sticky top-[calc(var(--spacing-os-topbar)+var(--os-shell-header-h,0px))] -mx-4 mb-2 bg-background/95 px-4 pt-1 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6 md:top-[var(--os-shell-header-h,0px)] lg:hidden", Z.sticky)}>
         <SectionNavMobile sections={sections} activeSection={activeSection} onJump={jumpToSection} />
       </div>
 
@@ -841,7 +848,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
                   continuedAnswers={continuedAnswers}
                   domainAnswers={domainAnswers}
                   pickedChallengeByDomain={pickedChallengeByDomain}
-                  closedDomainIds={closedDomainIds}
+                  lock={lockedDomains[domainId] ?? null}
                   urlChecks={urlChecks}
                   urlWarnings={urlWarnings}
                   wordCountErrors={wordCountErrors}
@@ -894,9 +901,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         startTermOptions={startTermOptions}
         startTermId={startTermId}
         leftOut={plan.leftOut}
-        selectedDomainIds={selectedDomainIds.filter(id => plan.sendIds.includes(id) || closedDomainIds.has(id))}
+        selectedDomainIds={selectedDomainIds.filter(id => plan.sendIds.includes(id) || lockedDomainIds.has(id))}
         domains={domains as DomainShape[]}
-        closedDomainIds={closedDomainIds}
+        lockedDomains={lockedDomains}
         formQuestions={formQuestions as Question[]}
         answers={answers}
         domainAnswers={domainAnswers}

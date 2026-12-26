@@ -77,7 +77,7 @@ export async function action({ request }: Route.ActionArgs) {
   if ((tier === "Warm" || tier === "FullPitch") && !partnerEmail) {
     return {
       error:
-        "For this tier Core needs a way to reach the partner — add an email.",
+        "For this tier Core needs a way to reach the partner. Add an email.",
     };
   }
   if (tier === "FullPitch" && !pitchBody) {

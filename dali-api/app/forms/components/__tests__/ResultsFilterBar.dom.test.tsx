@@ -43,7 +43,7 @@ const answers = () => params().getAll("a");
 
 async function mount(
   entry: string,
-  props: { questions?: FilterableQuestion[]; slotOptions?: string[]; count?: string } = {},
+  props: { questions?: FilterableQuestion[]; slotOptions?: string[]; count?: string; loader?: () => Promise<null> } = {},
 ) {
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -52,6 +52,7 @@ async function mount(
     [
       {
         path: "/forms/edit/f1",
+        loader: props.loader,
         element: createElement(
           "div",
           null,
@@ -133,6 +134,44 @@ describe("ResultsFilterBar", () => {
     expect(params().get("version")).toBe("2");
     expect(container!.querySelector("button[aria-label='Role: Developer, Designer. Edit']")).not.toBeNull();
     expect(container!.querySelector("button[aria-haspopup='dialog']")!.textContent).toContain("2");
+  });
+
+  describe("while an earlier change is still loading", () => {
+    let release: () => void;
+    const slowly = async (label: string) => {
+      let first = true;
+      await mount(BASE, { loader: () => (first ? ((first = false), Promise.resolve(null)) : new Promise((r) => (release = () => r(null)))) });
+      await openQuestion(label);
+    };
+    const finish = () => act(async () => release());
+
+    it("keeps both values ticked one after the other", async () => {
+      await slowly("Role");
+      await click(byText("[role='option']", "Developer"));
+      await click(byText("[role='option']", "Designer"));
+      await finish();
+      expect(answers()).toEqual(["role:is:dev", "role:is:des"]);
+    });
+
+    it("keeps Min when Max follows", async () => {
+      await slowly("Age");
+      await type(field("Min"), "3");
+      await act(async () => void vi.advanceTimersByTime(400));
+      await type(field("Max"), "9");
+      await act(async () => void vi.advanceTimersByTime(400));
+      await finish();
+      expect(answers()).toEqual(["age:min:3", "age:max:9"]);
+    });
+  });
+
+  it("keeps Min when Max is typed before Min has landed", async () => {
+    await mount(BASE);
+    await openQuestion("Age");
+    await type(field("Min"), "3");
+    await act(async () => void vi.advanceTimersByTime(200));
+    await type(field("Max"), "9");
+    await act(async () => void vi.advanceTimersByTime(400));
+    expect(answers()).toEqual(["age:min:3", "age:max:9"]);
   });
 
   it("goes back from a question to the list", async () => {

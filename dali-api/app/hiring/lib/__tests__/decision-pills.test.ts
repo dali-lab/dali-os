@@ -19,6 +19,7 @@ function row(
     stage,
     createdAt: new Date(createdAtIso),
     waitlistRank: extras.waitlistRank ?? null,
+    interviewRoundId: null as string | null,
   };
 }
 
@@ -306,6 +307,19 @@ describe("currentDecisionId", () => {
         { id: "fin", ...row("Rejected", "Final", "2025-02-01T10:00:00Z") },
       ]),
     ).toBe("rel");
+  });
+});
+
+describe("findFinalizableDraft with more than one open draft", () => {
+  const open = (type: DecisionType, id: string, createdAt: string) => ({ ...row(type, "Draft", createdAt), id });
+  const rejected = open("Rejected", "old", "2026-01-01T00:00:00Z");
+  const accepted = open("Accepted", "new", "2026-01-05T00:00:00Z");
+
+  it.each([
+    ["oldest first", [rejected, accepted]],
+    ["newest first", [accepted, rejected]],
+  ])("returns the newest when the rows come %s", (_order, rows) => {
+    expect(findFinalizableDraft(rows)?.id).toBe("new");
   });
 });
 

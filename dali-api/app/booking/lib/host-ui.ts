@@ -270,28 +270,12 @@ export function draftToInput(draft: LinkDraft): HostLinkInput {
   };
 }
 
-const COMPARED: (keyof LinkDraft)[] = [
-  "kind",
-  "title",
-  "description",
-  "seats",
-  "locationKind",
-  "locationText",
-  "useWorkingHours",
-  "minNoticeMin",
-  "maxDaysAhead",
-  "bufferMin",
-  "dailyCap",
-  "audience",
-  "listed",
-];
-
 export function changedCount(draft: LinkDraft, base: LinkDraft): number {
-  let n = COMPARED.filter((k) => draft[k] !== base[k]).length;
-  if (effectiveSlug(draft) !== effectiveSlug(base)) n += 1;
-  if (draft.durations.join() !== base.durations.join()) n += 1;
-  if (JSON.stringify(draft.windows) !== JSON.stringify(base.windows)) n += 1;
-  return n;
+  const next = { ...draftToInput(draft), slug: effectiveSlug(draft) };
+  const saved = { ...draftToInput(base), slug: effectiveSlug(base) };
+  return (Object.keys(next) as (keyof typeof next)[]).filter(
+    (k) => JSON.stringify(next[k]) !== JSON.stringify(saved[k]),
+  ).length;
 }
 
 export type FieldFailure = { field: string; error: string };

@@ -82,6 +82,13 @@ describe("this term", () => {
     ]);
   });
 
+  it("dates a form sent in the evening by the day it was in Eastern", () => {
+    const [row] = buildPaperwork(
+      base({ staffingForms: [{ slot: "s", formName: "Bids", fillLink: "/f", submitted: true, submittedAt: "2027-01-06T02:00:00Z" }] }),
+    ).term;
+    expect(row!.detail).toBe("Sent Jan 5");
+  });
+
   it("asks for classes when none are added and links to the classes settings", () => {
     const [row] = buildPaperwork(base({ classCount: 0 })).term;
     expect(row).toMatchObject({ title: "Classes", detail: "None added yet", status: "todo" });
@@ -109,6 +116,13 @@ describe("this term", () => {
       status: "open",
       action: { label: "Apply", href: "/core/apply/c1" },
     });
+  });
+
+  it("shows an application due at the end of a day, Eastern, on that day", () => {
+    const [row] = buildPaperwork(
+      base({ applications: [{ id: "c1", title: "Apply to Core", body: null, link: "/core/apply/c1", dueAt: "2027-01-16T04:59:59.999Z" }] }),
+    ).term;
+    expect(row!.detail).toBe("Due Jan 15");
   });
 
   it("shows the cycle name for an application with no deadline and drops one with no link", () => {
@@ -194,8 +208,8 @@ describe("set up once", () => {
 });
 
 describe("helpers", () => {
-  it("formats dates in UTC", () => {
-    expect(shortDate("2026-12-01T03:00:00Z")).toBe("Dec 1");
+  it("formats dates in Eastern", () => {
+    expect(shortDate("2026-12-01T03:00:00Z")).toBe("Nov 30");
   });
 
   it("names the term", () => {

@@ -5,7 +5,7 @@ import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar
 import { Layers, ListChecks } from "lucide-react";
 import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS } from "~/hiring/lib/labels";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link } from "react-router";
 import { cn } from "~/lib/cn";
 import { Select, type SelectOption } from "~/components/ui/floating";
@@ -443,6 +443,10 @@ export function InterviewsTab({
 }) {
   const os = useOsChrome();
   const { config, setConfig, savedConfig, configSaving, configError, clearConfigError, availableRooms, holdConflicts, saveConfig, keepTheirBookings } = state;
+  useLayoutEffect(() => {
+    if (!configSaving) setConfig(savedConfig);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const configChanged = JSON.stringify(config) !== JSON.stringify(savedConfig);
   return (
     <>

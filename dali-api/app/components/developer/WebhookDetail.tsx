@@ -49,7 +49,8 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
   const result = fetcher.data;
 
   useEffect(() => setUrl(webhook.url), [webhook.url]);
-  useEffect(() => setEvents(webhook.eventTypes), [webhook.eventTypes]);
+  const savedEvents = webhook.eventTypes.join(",");
+  useEffect(() => setEvents(webhook.eventTypes), [savedEvents]);
 
   useEffect(() => {
     if (!result) return;

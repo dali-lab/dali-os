@@ -9,6 +9,7 @@ vi.mock("~/email/components/Composer", () => ({ Composer: () => null }));
 vi.mock("~/email/components/MailBody", () => ({ MailBody: () => null }));
 vi.mock("~/email/components/ApplicantLinkSection", () => ({ ApplicantLinkSection: () => null }));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: () => {}, error: () => {} }) }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: async () => true }) }));
 
 import { ThreadView } from "~/email/components/ThreadView";
@@ -43,7 +44,7 @@ async function mount(messages: object[] = []) {
           aiEnabled: false,
           directory: {} as never,
           expandButton: null,
-          onClose: () => {},
+          acting: false,
           onThreadAction: () => {},
         }),
     },

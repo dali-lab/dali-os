@@ -85,6 +85,17 @@ describe("runFormsAction create-form", () => {
     expect(lastCall().drive).toEqual({ workspaceType: "Project", workspaceId: "p1" });
   });
 
+  it("creates at the top of a course in that course", async () => {
+    await runFormsAction(fd({ intent: "create-form", name: "Intake", workspaceType: "EducationOffering", workspaceId: "o1" }), "user-1");
+    expect(lastCall()).toMatchObject({ folderId: null, drive: { workspaceType: "EducationOffering", workspaceId: "o1" } });
+  });
+
+  it.each(["Project", "EducationOffering"])("refuses a %s form without saying which one", async (workspaceType) => {
+    const res = await runFormsAction(fd({ intent: "create-form", name: "Intake", workspaceType }), "user-1");
+    expect(res).toMatchObject({ status: 400 });
+    expect(createItem).not.toHaveBeenCalled();
+  });
+
   it("passes on the service's refusal with its status", async () => {
     vi.mocked(createItem).mockResolvedValue({ ok: false, status: 403, error: "You can't put things in that folder" });
     const res = await runFormsAction(fd({ intent: "create-form", name: "Intake", folderPageId: "f" }), "user-1");

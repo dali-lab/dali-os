@@ -7,6 +7,7 @@ import { driveErrorFrom } from "~/components/drive/move-item";
 import { restoreFromTrashRequest } from "~/components/drive/trash-batch";
 import { useDriveDestinations } from "~/components/drive/use-drive-destinations";
 import { useMovePage } from "~/components/drive/use-move-page";
+import { useSidePanel } from "~/components/side-panel/use-side-panel";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
 import type { PageMenuItems } from "~/components/shell/page-menu";
 import { useDialog } from "~/components/ui/dialog";
@@ -51,6 +52,8 @@ export function useItemMenu({ item, noun, canManage, copyKind, askFirst }: ItemM
   const dialog = useDialog();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
+  const { panel, close } = useSidePanel();
+  const inPanel = panel?.type === "doc" && panel.id === item.id;
   const [moveOpen, setMoveOpen] = useState(false);
   const movable = item.type !== "file";
 
@@ -83,14 +86,15 @@ export function useItemMenu({ item, noun, canManage, copyKind, askFirst }: ItemM
     navigate(pageOpenHref(copyKind, id));
   }
 
-  async function restore(from: string) {
+  async function restore(from: string | null) {
     const res = await restoreFromTrashRequest(item).catch(() => null);
     if (!res?.ok) {
       toast.error("Couldn't undo that");
       return;
     }
     toast.info(restoredToast([item.title]));
-    navigate(from);
+    if (from) navigate(from);
+    else revalidator.revalidate();
   }
 
   async function remove() {
@@ -100,7 +104,7 @@ export function useItemMenu({ item, noun, canManage, copyKind, askFirst }: ItemM
     ) {
       return;
     }
-    const from = window.location.pathname;
+    const from = inPanel ? null : window.location.pathname + window.location.search;
     const res = await fetch("/api/drive/items", {
       method: "POST",
       credentials: "include",
@@ -115,7 +119,12 @@ export function useItemMenu({ item, noun, canManage, copyKind, askFirst }: ItemM
       duration: ACTION_TOAST_MS,
       actions: [{ label: "Undo", onClick: () => void restore(from) }],
     });
-    navigate(driveHomeOf(item));
+    if (inPanel) {
+      close();
+      revalidator.revalidate();
+    } else {
+      navigate(driveHomeOf(item));
+    }
   }
 
   return {

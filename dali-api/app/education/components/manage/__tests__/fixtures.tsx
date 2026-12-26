@@ -104,7 +104,7 @@ export async function mountCourse(ui: React.ReactNode, { url = "/", reply = { ok
       loader: () => null,
       action: async ({ request }) => {
         posts.push(Object.fromEntries(await request.formData()));
-        return reply;
+        return typeof reply === "function" ? reply(posts.at(-1)) : reply;
       },
     },
   ]);

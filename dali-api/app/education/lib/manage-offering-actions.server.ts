@@ -370,8 +370,8 @@ const saveStudentNoteHandler: ManageContentHandler = async ({ formData, offering
   const result = await upsertStudentNote({
     applicationId,
     actorId: userId,
-    feedback: String(formData.get("feedback") ?? ""),
-    internalNote: String(formData.get("internalNote") ?? ""),
+    feedback: formData.has("feedback") ? String(formData.get("feedback")) : undefined,
+    internalNote: formData.has("internalNote") ? String(formData.get("internalNote")) : undefined,
   });
   return "error" in result ? fail(result) : { ok: true };
 };

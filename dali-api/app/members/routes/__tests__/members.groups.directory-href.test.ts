@@ -20,8 +20,8 @@ describe("directoryHrefForSystemKey", () => {
     expect(directoryHrefForSystemKey("domain:dom-1")).toBe("/members?domain=dom-1");
   });
 
-  it("links a term system group to the directory term filter", () => {
-    expect(directoryHrefForSystemKey("term:term-1")).toBe("/members?term=term-1");
+  it("has no directory link for a term group, which the directory can't filter by", () => {
+    expect(directoryHrefForSystemKey("term:term-1")).toBeNull();
   });
 
   it("has no directory link for lab-wide and offering groups", () => {

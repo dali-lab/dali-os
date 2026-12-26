@@ -5,6 +5,7 @@ import { locales as multiColumnLocales } from "@blocknote/xl-multi-column";
 import { describe, expect, it } from "vitest";
 import { EDITOR_PRESETS } from "../features";
 import { buildSchema } from "./build";
+import { createMediaVideoSpec } from "./media";
 
 const WATCH_URL = "https://www.youtube.com/watch?v=OY8fr2E96lg";
 const PLAYER_URL = "https://www.youtube-nocookie.com/embed/OY8fr2E96lg";
@@ -92,5 +93,22 @@ describe("the stock behavior these blocks keep", () => {
   it.each(["video", "image"] as const)("offers upload on an empty %s block", (type) => {
     const root = mount(type, {});
     expect(root.querySelector(".bn-add-file-button")).not.toBeNull();
+  });
+});
+
+describe("copying a video with its preview off", () => {
+  const link = (url: string) =>
+    (createMediaVideoSpec().implementation.toExternalHTML as unknown as (b: unknown, e: unknown) => { dom: HTMLElement })(
+      { type: "video", props: { url, name: "Demo", caption: "", showPreview: false } },
+      {},
+    ).dom.querySelector("a")!;
+
+  it.each(["javascript:alert(1)", "data:text/html,x"])("leaves %s out of the link", (url) => {
+    expect(link(url).hasAttribute("href")).toBe(false);
+    expect(link(url).textContent).toBe("Demo");
+  });
+
+  it("links to an ordinary address", () => {
+    expect(link("https://example.com/a.mp4").getAttribute("href")).toBe("https://example.com/a.mp4");
   });
 });

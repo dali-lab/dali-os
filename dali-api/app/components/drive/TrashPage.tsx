@@ -36,6 +36,8 @@ export type TrashItem = {
   /** Items that were trashed with this one and come back with it. */
   inside?: number;
   drive?: string;
+  /** The project or course it was in. */
+  driveName?: string;
 };
 
 const ALL_DRIVES = "all";
@@ -64,7 +66,7 @@ export function insideLabel(item: Pick<TrashItem, "title" | "inside">): string {
   return item.inside ? `${name} and ${itemCount(item.inside)} inside` : name;
 }
 
-const DRIVE_NAMES: Record<string, string> = { mine: "My Drive", lab: "Lab", core: "Core", projects: "Projects", education: "Education" };
+const DRIVE_NAMES: Record<string, string> = { mine: "My Drive", lab: "Lab", core: "Core", project: "Projects", education: "Education" };
 
 /** The day an item leaves Trash for good. */
 export function goneForGood(archivedAt: string, retentionDays: number): string {
@@ -120,7 +122,7 @@ export function TrashPage({
   function whereWas(item: TrashItem): ReactNode {
     const location = locateFolder(scopes, item.parentFolderId);
     if (location) return <LocationLink location={location} onNavigate={onNavigate} />;
-    return DRIVE_NAMES[(item.drive ?? "").split(":")[0]] ?? "";
+    return item.driveName ?? DRIVE_NAMES[(item.drive ?? "").split(":")[0]] ?? "";
   }
 
   function dropLocally(item: TrashItem) {
@@ -128,8 +130,8 @@ export function TrashPage({
   }
 
   async function restore(item: TrashItem) {
-    const res = await restoreFromTrashRequest(item);
-    if (res.ok) {
+    const res = await restoreFromTrashRequest(item).catch(() => null);
+    if (res?.ok) {
       const outcome = (await res.json().catch(() => ({}))) as { restoredFolders?: number; rehomedTo?: unknown };
       const withInside = item.inside ? ` with ${itemCount(item.inside)} from inside it` : "";
       toast.success(
@@ -140,7 +142,7 @@ export function TrashPage({
       dropLocally(item);
       onRevalidate();
     } else {
-      toast.error((await driveErrorFrom(res)) ?? "Couldn't restore");
+      toast.error((res && (await driveErrorFrom(res))) ?? "Couldn't restore");
     }
   }
 
@@ -156,13 +158,13 @@ export function TrashPage({
     fd.set("intent", "purge");
     fd.set("type", item.type);
     fd.set("id", item.id);
-    const res = await fetch("/api/drive/trash", { method: "POST", body: fd, credentials: "include" });
-    if (res.ok) {
+    const res = await fetch("/api/drive/trash", { method: "POST", body: fd, credentials: "include" }).catch(() => null);
+    if (res?.ok) {
       toast.success("Deleted for good");
       dropLocally(item);
       onRevalidate();
     } else {
-      toast.error((await driveErrorFrom(res)) ?? "Couldn't delete");
+      toast.error((res && (await driveErrorFrom(res))) ?? "Couldn't delete");
     }
   }
 
@@ -177,9 +179,9 @@ export function TrashPage({
     const fd = new FormData();
     fd.set("intent", "empty");
     if (drive !== ALL_DRIVES) fd.set("drive", drive);
-    const res = await fetch("/api/drive/trash", { method: "POST", body: fd, credentials: "include" });
-    if (!res.ok) {
-      toast.error((await driveErrorFrom(res)) ?? "Couldn't empty Trash");
+    const res = await fetch("/api/drive/trash", { method: "POST", body: fd, credentials: "include" }).catch(() => null);
+    if (!res?.ok) {
+      toast.error((res && (await driveErrorFrom(res))) ?? "Couldn't empty Trash");
       return;
     }
     const out = (await res.json().catch(() => ({}))) as { items?: number; skipped?: number; reason?: string | null; more?: boolean };

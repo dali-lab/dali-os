@@ -56,7 +56,7 @@ export function DescriptionSegment({
       title="Description"
       icon={<FileText className="size-icon" />}
       canEdit={canEdit}
-      onSave={() => { if (formRef.current) submit(formRef.current); }}
+      onSave={() => (formRef.current ? submit(formRef.current) : undefined)}
     >
       {({ editing }) =>
         editing ? (
@@ -109,9 +109,7 @@ export function StatusSegment({
       title="Status"
       canEdit={canEdit}
       description="Active, paused or archived. It shows beside the project name."
-      onSave={() => {
-        if (formRef.current) submit(formRef.current);
-      }}
+      onSave={() => (formRef.current ? submit(formRef.current) : undefined)}
     >
       {({ editing, resetKey }) =>
         editing ? (
@@ -164,9 +162,7 @@ export function VisibilitySegment({
       title="Visibility"
       canEdit={canEdit}
       description="Private projects can't be selected as an answer on forms that pull from the project database."
-      onSave={() => {
-        if (formRef.current) submit(formRef.current);
-      }}
+      onSave={() => (formRef.current ? submit(formRef.current) : undefined)}
     >
       {({ editing, resetKey }) =>
         editing ? (
@@ -213,9 +209,7 @@ export function RecordingPolicySegment({
       title="Meeting recording"
       canEdit={canEdit}
       description="Lets anyone editing a meeting note on this project record it. Audio is transcribed, then deleted after."
-      onSave={() => {
-        if (formRef.current) submit(formRef.current);
-      }}
+      onSave={() => (formRef.current ? submit(formRef.current) : undefined)}
     >
       {({ editing, resetKey }) =>
         editing ? (
@@ -287,7 +281,7 @@ export function DomainsSegment({
     <EditableSection
       title="Domains"
       canEdit={canEdit}
-      onSave={() => { if (formRef.current) submit(formRef.current); }}
+      onSave={() => (formRef.current ? submit(formRef.current) : undefined)}
     >
       {({ editing, resetKey }) =>
         editing ? (
@@ -403,7 +397,7 @@ export function TermsSegment({
     <EditableSection
       title="Terms"
       canEdit={canEdit}
-      onSave={() => { if (formRef.current) submit(formRef.current); }}
+      onSave={() => (formRef.current ? submit(formRef.current) : undefined)}
     >
       {({ editing, resetKey }) =>
         editing ? (
@@ -797,7 +791,7 @@ export function DetailsSegment({
       title="Project details"
       icon={<Info className="size-icon" />}
       canEdit={canEdit}
-      onSave={() => { if (formRef.current) submit(formRef.current); }}
+      onSave={() => (formRef.current ? submit(formRef.current) : undefined)}
     >
       {({ editing }) =>
         editing ? (
@@ -855,7 +849,7 @@ export function DomainScopesSegment({
       title="Domain challenges"
       description="Free-text challenge brief for each declared domain in each planned term."
       canEdit={canEdit}
-      onSave={() => { if (formRef.current) submit(formRef.current); }}
+      onSave={() => (formRef.current ? submit(formRef.current) : undefined)}
     >
       {({ editing }) => (
         <Form method="post" ref={formRef} className="flex flex-col gap-4">

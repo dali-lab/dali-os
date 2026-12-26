@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { useEffect, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
 import { X, Plus, Check } from "lucide-react";
@@ -176,7 +177,7 @@ export function TagPicker({
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !isComposing(e)) {
                       e.preventDefault();
                       void createTag();
                     }

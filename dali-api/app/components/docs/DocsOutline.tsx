@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { cn } from "~/lib/cn";
 import type { OutlineItem } from "~/docs/model";
 
 export function DocsOutline({ items }: { items: OutlineItem[] }) {
+  const { search } = useLocation();
   const [active, setActive] = useState(items[0]?.id ?? null);
   useEffect(() => {
     setActive(items[0]?.id ?? null);
@@ -31,9 +33,9 @@ export function DocsOutline({ items }: { items: OutlineItem[] }) {
     <nav aria-label="On this page" className="hidden w-44 shrink-0 flex-col gap-2 self-start pt-2 xl:flex">
       <div className="pb-0.5 text-xs font-semibold text-os-muted">On this page</div>
       {items.map((item) => (
-        <a
+        <Link
           key={item.id}
-          href={`#${item.id}`}
+          to={{ search, hash: item.id }}
           aria-current={item.id === active ? "location" : undefined}
           className={cn(
             "text-sm leading-4",
@@ -41,7 +43,7 @@ export function DocsOutline({ items }: { items: OutlineItem[] }) {
           )}
         >
           {item.text}
-        </a>
+        </Link>
       ))}
     </nav>
   );

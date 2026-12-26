@@ -12,7 +12,10 @@ vi.mock("~/education/lib/ce-credits.server", () => ({ myCeStatus: vi.fn(), submi
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
 vi.mock("~/components/TermPicker", () => ({ TermPicker: () => null }));
 
-import CeCreditPage from "../education.ce-credit";
+import { requireAuth } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
+import { resolveTermFilter } from "~/lib/terms";
+import CeCreditPage, { loader } from "../education.ce-credit";
 
 vi.setSystemTime(new Date("2026-12-25T17:00:00Z"));
 
@@ -149,5 +152,27 @@ describe("member CE credit page", () => {
     const line = container.querySelector("[aria-label='CE credit progress'] li:nth-child(2) > span[aria-hidden]")!;
     expect(line.className).toContain("right-[calc(50%+20px)]");
     expect(line.className).toContain("w-[calc(100%-40px)]");
+  });
+});
+
+describe("when a term's reflection closes", () => {
+  afterEach(() => void vi.setSystemTime(new Date("2026-12-25T17:00:00Z")));
+  beforeEach(() => {
+    container = document.createElement("div");
+    root = createRoot(container);
+  });
+
+  it.each([
+    ["2026-11-25T02:00:00Z", false],
+    ["2026-11-26T04:00:00Z", false],
+    ["2026-11-26T06:00:00Z", true],
+  ])("at %s, ended is %s for a term whose last day is Nov 25", async (now, ended) => {
+    vi.setSystemTime(new Date(now));
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
+    vi.mocked(resolveTermFilter).mockResolvedValue({ terms: [], selected: "t", termId: "t" } as never);
+    (prisma as unknown as { term: { findUnique: unknown } }).term = {
+      findUnique: async () => ({ id: "t", code: "26F", season: "F", endDate: new Date("2026-11-25") }),
+    };
+    expect(await loader({ request: new Request("http://x/education/ce-credit") } as never)).toMatchObject({ ended });
   });
 });

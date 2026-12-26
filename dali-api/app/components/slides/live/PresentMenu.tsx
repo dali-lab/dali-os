@@ -12,9 +12,10 @@ const SEGMENT = buttonClasses("primary", "md");
 export interface PresentMenuProps {
   pageId: string;
   currentSlideId: string | null;
+  empty?: boolean;
 }
 
-export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
+export function PresentMenu({ pageId, currentSlideId, empty = false }: PresentMenuProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const desktop = useDesktopVersion() != null;
@@ -35,7 +36,7 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
     }
   };
 
-  if (!currentSlideId) {
+  if (empty) {
     return (
       <Button variant="secondary" disabledReason="Add a slide to present this deck">
         <Presentation className="size-icon" aria-hidden />

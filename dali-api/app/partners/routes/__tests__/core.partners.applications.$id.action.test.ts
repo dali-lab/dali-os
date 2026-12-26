@@ -458,3 +458,11 @@ it("switches tabs without loading the application again, and still reloads after
   expect(shouldRevalidate(change as never)).toBe(false);
   expect(shouldRevalidate({ ...change, formMethod: "POST" } as never)).toBe(true);
 });
+
+describe("where a saved action leaves the Back button", () => {
+  it("replaces the page's own history entry", async () => {
+    const res = (await callAction({ intent: "summary", summary: "New" }, "?tab=details")) as Response;
+    expect(res.headers.get("Location")).toBe(`/core/partners/applications/${APP_ID}?tab=details`);
+    expect(res.headers.get("X-Remix-Replace")).toBe("true");
+  });
+});

@@ -122,7 +122,9 @@ function Schedule({
       confirmLabel: "Delete",
       tone: "destructive",
     });
-    if (ok) void submit({ intent: "delete-session", sessionId: s.id }, { method: "post" });
+    if (!ok) return;
+    setDialog(null);
+    void submit({ intent: "delete-session", sessionId: s.id }, { method: "post" });
   };
 
   const editing = dialog?.kind === "edit" ? sessions.find((s) => s.id === dialog.sessionId) : undefined;
@@ -219,6 +221,7 @@ function Schedule({
       <SessionDialog
         state={dialog}
         onClose={() => setDialog(null)}
+        onDelete={editing && (() => void remove(editing))}
         terms={repeatTerms}
         journeyModules={dialog?.kind === "new" ? (journey?.modules ?? null) : null}
         connected={

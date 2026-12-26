@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, useId, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 import { GripVertical, Plus, X } from "lucide-react";
 import {
@@ -33,7 +33,7 @@ import {
 import { useSaveError } from "~/hooks/useSaveError";
 import { cn } from "~/lib/cn";
 import { AlertIcon, SetupCard } from "./SetupCard";
-import { useSetupPart } from "./SetupSaveBar";
+import { useSaveReply, useSetupPart } from "./SetupSaveBar";
 import { TextInput } from "~/components/ui/TextInput";
 import { IconButton } from "~/components/ui/IconButton";
 
@@ -92,7 +92,8 @@ export function TimelineCard({
   const savedKeys = new Set(timeline.map(blockKey));
   const lockedBlock = (b: TimelineBlock) => structureLocked && savedKeys.has(blockKey(b));
   const busy = fetcher.state !== "idle";
-  const [saveError, clearError] = useSaveError(fetcher.data?.error ?? null, busy);
+  const reply = useSaveReply(fetcher);
+  const [saveError, clearError] = useSaveError(reply?.error ?? null, busy);
   const dirty = JSON.stringify(draft) !== saved;
   const invalid =
     validateTimeline(draft) ?? (structureLocked ? openTimelineChange(timeline, draft, withBoards) : null);
@@ -166,6 +167,7 @@ export function TimelineCard({
   const head = draft.slice(0, FIXED_HEAD);
   const middle = draft.slice(FIXED_HEAD, -1);
   const tail = draft.slice(-1);
+  const dndId = useId();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -247,7 +249,7 @@ export function TimelineCard({
     <SetupCard title="Timeline">
       <div className={cn(formClass, "flex flex-col gap-2")}>
         {head.map((b, i) => row(b, i, null))}
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={middle.map(blockKey)} strategy={verticalListSortingStrategy}>
             {middle.map((b, j) => (
               <SortableRow key={blockKey(b)} id={blockKey(b)} disabled={structureLocked}>
@@ -291,7 +293,7 @@ export function TimelineCard({
           Reset to default
         </Button>
       )}
-      {!dirty && fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
+      {!dirty && saveError && <p className="text-sm text-destructive">{saveError}</p>}
     </SetupCard>
   );
 }

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { PANE_BLEED_TOP_CLASS, PANE_GUTTER_CLASS } from "~/components/shell/pane-gutter";
 
@@ -16,7 +17,7 @@ vi.mock("~/components/shell/page-bar-slot", () => ({
 }));
 vi.mock("~/components/ProjectIcon", () => ({ ProjectIcon: () => null }));
 
-import { renderDom } from "~/test-utils/render";
+import { click, renderDom, typeInto } from "~/test-utils/render";
 import { ProjectHeader } from "../ProjectHeader";
 
 const project = {
@@ -67,5 +68,18 @@ describe("ProjectHeader band", () => {
     expect(menuRows).toEqual(["Add icon", "Change cover"]);
     expect(container.textContent).not.toContain("Add icon");
     expect(container.textContent).not.toContain("Change cover");
+  });
+
+  it("keeps the name open when Enter accepts a word from an input method", () => {
+    const { container } = mount(true);
+    click(container.querySelector('[title="Rename project"]')!);
+    const input = container.querySelector<HTMLInputElement>('[aria-label="Project name"]')!;
+    typeInto(input, "\u5730\u56f3");
+    const enter = (init: KeyboardEventInit) =>
+      act(() => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })));
+    enter({ isComposing: true });
+    expect(container.querySelector('[aria-label="Project name"]')).not.toBeNull();
+    enter({});
+    expect(container.querySelector('[aria-label="Project name"]')).toBeNull();
   });
 });

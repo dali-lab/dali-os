@@ -41,7 +41,7 @@ const options = {
     { id: "m1", name: "Mo Mentor", image: null },
   ],
   epics: [
-    { id: "e1", title: "Accounts", termIds: [] },
+    { id: "e1", title: "Accounts", termIds: [], startsAt: "2026-09-28T00:00:00.000Z", endsAt: "2026-10-11T00:00:00.000Z" },
     { id: "e2", title: "Billing", termIds: [] },
     { id: "e3", title: "Legacy", termIds: [], archived: true },
   ],
@@ -51,6 +51,8 @@ const options = {
     { id: "s3", title: "Shelved idea", epicId: "e1", archived: true },
   ],
 } as unknown as typeof defaultOptions;
+
+const undated = { ...options, epics: options.epics.map((e) => ({ ...e, startsAt: null, endsAt: null })) };
 
 const timeline = {
   epics: [],
@@ -198,7 +200,7 @@ describe("EpicPanel with epic management", () => {
 
   it("says why the sprint picker is empty when the project has no terms", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, startsAt: null, endsAt: null } });
-    await render({ url: "/?side=epic:e1", options, timeline, data: { ...thursdayTermData(), terms: [] } });
+    await render({ url: "/?side=epic:e1", options: undated, timeline, data: { ...thursdayTermData(), terms: [] } });
     await click(q("[aria-label='Sprints: Not scheduled']")!);
     expect(document.body.textContent).toContain("No sprints yet. They come from the project's terms.");
   });
@@ -211,10 +213,10 @@ describe("EpicPanel with epic management", () => {
 
   it("offers Set sprints for an epic without dates, and shows viewers a dash", async () => {
     calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, startsAt: null, endsAt: null } });
-    await render({ url: "/?side=epic:e1", options, timeline, data: thursdayTermData() });
+    await render({ url: "/?side=epic:e1", options: undated, timeline, data: thursdayTermData() });
     expect(q("[aria-label='Sprints: Not scheduled']")!.textContent).toBe("Set sprints");
     cleanup();
-    await render({ url: "/?side=epic:e1", options, timeline, canEdit: false });
+    await render({ url: "/?side=epic:e1", options: undated, timeline, canEdit: false });
     expect(q("[data-panel-body=epic]")!.textContent).toContain("Sprints—");
   });
 

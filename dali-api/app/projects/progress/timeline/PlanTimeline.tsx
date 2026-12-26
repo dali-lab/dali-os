@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -102,7 +103,8 @@ export type PlanTimelineProps = {
   columnHover: (column: TimelineColumn) => HoverModel;
   onOpen?: (kind: TimelineRow["kind"], id: string) => void;
   onColumnClick?: (column: TimelineColumn) => void;
-  onReschedule?: (id: string, span: Span) => void;
+  /** Resolves once the new dates are saved and loaded, or refused. */
+  onReschedule?: (id: string, span: Span, edge: "start" | "end") => Promise<void>;
   onToggleCheck?: (itemId: string, done: boolean) => void;
   onAddStory?: (epicId: string) => void;
   emptyText: string;
@@ -128,20 +130,19 @@ const MILESTONE_LANE_H = 68;
 const GROUP_H = 28;
 
 function useElementWidth(override: number | undefined) {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
-    const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     setWidth(el.getBoundingClientRect().width);
     const ro = new ResizeObserver((entries) => setWidth(entries[0]?.contentRect.width ?? 0));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-  return { ref, width: override ?? width };
+  }, [el]);
+  return { ref: setEl, width: override ?? width };
 }
 
-type Drag = { id: string; edge: "start" | "end"; span: Span };
+type Drag = { id: string; edge: "start" | "end"; from: Span; span: Span };
 
 export function PlanTimeline(props: PlanTimelineProps) {
   const { columns, rows, milestones, audience, selected, editable } = props;
@@ -160,6 +161,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
   }, [expandAll]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
+  const [dropped, setDropped] = useState<ReadonlyMap<string, Span>>(() => new Map());
+  const liveSpan = (id: string): Span | null => (drag?.id === id ? drag.span : (dropped.get(id) ?? null));
 
   const total = totalWeight(columns);
   const starts = useMemo(() => columnStarts(columns), [columns]);
@@ -228,7 +231,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
     if (line.type === "group") return { h: GROUP_H, row: null };
     if (line.type !== "row") return { h: STORY_ROW_H, row: null };
     const row = line.row;
-    const live = drag?.id === row.id ? drag.span : null;
+    const live = liveSpan(row.id);
     return {
       h: row.kind === "story" ? STORY_ROW_H : ROW_H,
       row: { ...row, startMs: live?.startMs ?? row.startMs, endMs: live?.endMs ?? row.endMs },
@@ -319,7 +322,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
     e.stopPropagation();
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    const next = { id: row.id, edge, span: { startMs: row.startMs, endMs: row.endMs } };
+    const from = dropped.get(row.id) ?? { startMs: row.startMs, endMs: row.endMs };
+    const next = { id: row.id, edge, from, span: from };
     dragRef.current = next;
     setDrag(next);
   }
@@ -339,12 +343,23 @@ export function PlanTimeline(props: PlanTimelineProps) {
     setDrag(null);
   }
 
-  function endDrag(origin: TimelineRow) {
+  function endDrag() {
     const cur = dragRef.current;
     dragRef.current = null;
     setDrag(null);
-    if (!cur) return;
-    if (cur.span.startMs !== origin.startMs || cur.span.endMs !== origin.endMs) props.onReschedule?.(origin.id, cur.span);
+    if (!cur || !props.onReschedule) return;
+    if (cur.span.startMs === cur.from.startMs && cur.span.endMs === cur.from.endMs) return;
+    setDropped((prev) => new Map(prev).set(cur.id, cur.span));
+    void props.onReschedule(cur.id, cur.span, cur.edge).finally(() =>
+      startTransition(() =>
+        setDropped((prev) => {
+          if (prev.get(cur.id) !== cur.span) return prev;
+          const next = new Map(prev);
+          next.delete(cur.id);
+          return next;
+        }),
+      ),
+    );
   }
 
   if (rows.length === 0 && props.onClearFilters && !newEpicField) {
@@ -536,7 +551,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border" />;
             }
             const row = line.row;
-            const live = drag?.id === row.id ? drag.span : null;
+            const live = liveSpan(row.id);
             const startMs = live?.startMs ?? row.startMs;
             const endMs = live?.endMs ?? row.endMs;
             const placement = startMs !== null && endMs !== null ? placeBar(columns, startMs, endMs) : null;
@@ -595,7 +610,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                             data-handle="start"
                             onPointerDown={(e) => startDrag(e, row, "start")}
                             onPointerMove={moveDrag}
-                            onPointerUp={() => endDrag(row)}
+                            onPointerUp={endDrag}
                             onPointerCancel={cancelDrag}
                             className="absolute inset-y-0 left-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
                           />
@@ -603,7 +618,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                             data-handle="end"
                             onPointerDown={(e) => startDrag(e, row, "end")}
                             onPointerMove={moveDrag}
-                            onPointerUp={() => endDrag(row)}
+                            onPointerUp={endDrag}
                             onPointerCancel={cancelDrag}
                             className="absolute inset-y-0 right-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
                           />

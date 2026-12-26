@@ -9,7 +9,6 @@ import { safeHref, type ComponentData } from "../kinds";
 import { startItemDrag, reorderDirection, focusGrip } from "./reorder";
 import { EditPopover, PopoverActions, PopoverError, ToneSwatches, useTriggerAnchor } from "./EditPopover";
 import { IMAGE_UPLOAD_ACCEPT, uploadEditorImage } from "../../upload";
-import { buttonClasses } from "~/components/ui/Button";
 
 export function GalleryEditor({
   draft,
@@ -27,6 +26,10 @@ export function GalleryEditor({
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragReady, setDragReady] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
+  const uploadTo = useRef<number | null>(null);
+  const uploads = useRef(0);
+  const itemsRef = useRef(draft.items);
+  itemsRef.current = draft.items;
   const [linkError, setLinkError] = useState<string | null>(null);
   const [tab, setTab] = useState<"upload" | "link">("upload");
   const [focusNew, setFocusNew] = useState(false);
@@ -51,9 +54,34 @@ export function GalleryEditor({
       items.splice(to, 0, it!);
       return { ...d, items };
     });
+    const at = uploadTo.current;
+    if (at === from) uploadTo.current = to;
+    else if (at !== null && from < at && at <= to) uploadTo.current = at - 1;
+    else if (at !== null && to <= at && at < from) uploadTo.current = at + 1;
     setSel((c) => (c === from ? to : c));
   };
+  const remove = (i: number, piece: Record<string, string>) => {
+    select(null);
+    const at = uploadTo.current;
+    const wasTarget = at === i;
+    if (wasTarget) uploadTo.current = null;
+    else if (at !== null && i < at) uploadTo.current = at - 1;
+    setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }));
+    const upload = uploads.current;
+    const undo = () => {
+      const now = uploadTo.current;
+      const to = Math.min(i, itemsRef.current.length);
+      if (wasTarget && upload === uploads.current) uploadTo.current = to;
+      else if (now !== null && to <= now) uploadTo.current = now + 1;
+      setDraft((d) => ({ ...d, items: [...d.items.slice(0, to), piece, ...d.items.slice(to)] }));
+    };
+    toast.error(<span className="font-medium text-destructive">Piece deleted</span>, {
+      duration: 8000,
+      actions: [{ label: "Undo", onClick: undo }],
+    });
+  };
   const tryDone = () => {
+    if (uploading) return;
     const bad = draft.items.findIndex((it) => (it.href ?? "").trim() && !safeHref(it.href));
     if (bad >= 0) {
       setSel(bad);
@@ -87,9 +115,9 @@ export function GalleryEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={tryDone}>
+        <Button className="dali-cmp-done" pending={uploading} onClick={tryDone}>
           Done
-        </button>
+        </Button>
       </div>
 
       <div ref={gridRef} className="dali-cmp-grid dali-cmp-grid--edit">
@@ -230,14 +258,7 @@ export function GalleryEditor({
                   deleteLabel="Delete"
                   saveLabel="Done"
                   onSave={() => select(null)}
-                  onDelete={() => {
-                    select(null);
-                    setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== i) }));
-                    toast.error(<span className="font-medium text-destructive">Piece deleted</span>, {
-                      duration: 8000,
-                      actions: [{ label: "Undo", onClick: () => setDraft((d) => { const items = [...d.items]; items.splice(Math.min(i, items.length), 0, it); return { ...d, items }; }) }],
-                    });
-                  }}
+                  onDelete={() => remove(i, it)}
                 />
               </EditPopover>
             )}
@@ -268,13 +289,16 @@ export function GalleryEditor({
           const file = e.target.files?.[0];
           e.target.value = "";
           if (!file || sel === null) return;
-          const target = sel;
+          uploadTo.current = sel;
           setUploading(true);
           try {
-            setItem(target, { image: await uploadEditorImage(file) });
+            const image = await uploadEditorImage(file);
+            if (uploadTo.current !== null) setItem(uploadTo.current, { image });
           } catch {
             toast.error("Upload failed.");
           } finally {
+            uploadTo.current = null;
+            uploads.current += 1;
             setUploading(false);
           }
         }}

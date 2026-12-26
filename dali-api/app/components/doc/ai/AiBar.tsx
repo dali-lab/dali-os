@@ -32,6 +32,7 @@ import {
   Minimize2,
   AlignLeft,
 } from "lucide-react";
+import { isComposing } from "~/components/ui/composing";
 import type { DocEditorInstance, DocPartialBlock } from "../schema/build";
 import type { DialogApi } from "~/components/ui/dialog";
 import {
@@ -636,6 +637,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   const isResult = phase === "result";
 
   function handleInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (isComposing(e)) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       const text = inputValue.trim();

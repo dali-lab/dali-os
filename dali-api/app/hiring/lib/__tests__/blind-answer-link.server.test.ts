@@ -28,11 +28,11 @@ const answers = {
   site: "https://example.com/made",
   in: "https://linkedin.com/in/ada",
 };
-const open = (questionKey: string, source = "general") =>
+const open = (questionKey: string, source = "general", priorId: string | null = null) =>
   openBlindAnswer({
     viewerId: "reviewer",
     current: { id: "app-1", userId: "u1", applicationCycleId: "cycle-1" },
-    priorId: null,
+    priorId,
     source,
     questionKey,
     index: 0,
@@ -73,4 +73,19 @@ it("refuses a domain the reviewer doesn't read", async () => {
   vi.mocked(seesAllCycleDomains).mockResolvedValue(false);
   db.cycleReviewer.findFirst.mockResolvedValue(null);
   expect(await open("work", "domain~da-1")).toBeNull();
+});
+
+it("refuses the application under review as its own prior, and still opens an earlier one", async () => {
+  vi.mocked(seesAllCycleDomains).mockResolvedValue(false);
+  db.cycleReviewer.findFirst.mockResolvedValue(null);
+  const sent = (id: string) => ({
+    id,
+    userId: "u1",
+    answers,
+    applicationFormVersion: { questions },
+    statusUpdates: [{ newStatus: "Submitted", createdAt: new Date("2026-01-01") }],
+  });
+  db.application.findUnique.mockImplementation(async ({ where }: any) => sent(where.id));
+  expect(await open("work", "domain~da-1", "app-1")).toBeNull();
+  expect(await open("work", "domain~da-0", "app-0")).toMatchObject({ kind: "file" });
 });

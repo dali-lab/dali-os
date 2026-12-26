@@ -48,7 +48,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
 
   return (
     <div className="flex h-full flex-col lg:flex-row">
-      <section aria-label={studio.kind === "canvas" ? "Starter board" : "Document template"} className="relative min-h-[420px] min-w-0 flex-1">
+      <section aria-label={studio.kind === "canvas" ? "Starter board" : "Document template"} className="relative min-h-0 min-w-0 flex-1">
         {studio.kind === "canvas" ? (
           <>
             <CanvasBoard

@@ -1,4 +1,5 @@
 import { termCodeLabel, termCodeOf } from "~/lib/display";
+import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
 export type PaperworkStatus = "todo" | "open" | "done";
 
@@ -64,11 +65,8 @@ export type PaperworkInput = {
   desktop: { done: boolean };
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export function shortDate(iso: string): string {
-  const d = new Date(iso);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
 }
 
 function dollars(cents: number): string {

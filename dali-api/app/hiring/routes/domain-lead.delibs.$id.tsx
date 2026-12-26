@@ -16,6 +16,7 @@ import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { GripVertical } from "lucide-react";
 import { useEventStream } from "~/hooks/useEventStream";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
+import { sendJson } from "~/hiring/lib/lead-cycle-fetch";
 import { buildColumnOrder, dropCard, missingReviewsLabel } from "~/hiring/lib/delibs";
 import { closeSummary, findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
@@ -29,6 +30,7 @@ import { DELIBS_COLUMN_MEANING } from "~/hiring/lib/labels";
 import { delibColumnLabel } from "~/hiring/lib/cycle-timeline";
 import { useOsChrome } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEngagementChip } from "~/hiring/components/ApplicantEmailPanel";
@@ -167,12 +169,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 type DomainApp = any;
 
-export default function DelibsKanban() {
+export default function DelibsRoute() {
+  const { session } = useLoaderData<typeof loader>();
+  return <DelibsKanban key={session.id} />;
+}
+
+function DelibsKanban() {
   const { session, domainApplications, collabToken, userName, round, columns } =
     useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const os = useOsChrome();
   const dialog = useDialog();
+  const toast = useToast();
 
   const defaultColumn = columns[0];
 
@@ -212,6 +220,8 @@ export default function DelibsKanban() {
   dragItemRef.current = dragItem;
   savingRef.current = saving;
   appMapRef.current = appMap;
+  const initialOrderRef = useRef(initialOrder);
+  initialOrderRef.current = initialOrder;
   useEffect(() => {
     if (dragItemRef.current || savingRef.current) return;
     setColumnOrder(initialOrder);
@@ -242,25 +252,26 @@ export default function DelibsKanban() {
   const sendMove = useCallback(
     async (cardId: string, toColumn: string, order: string[]) => {
       setSaving(true);
-      const res = await fetch(`/api/hiring/delibs/${session.id}/moves`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cardId, toColumn, order }),
-      });
-      if (res.ok) {
-        const updated = await res.json();
-        const serverOrder = (updated.columnOrder ?? {}) as Record<string, string[]>;
+      const sent = await sendJson<{ columnOrder?: Record<string, string[]> | null }>(
+        `/api/hiring/delibs/${session.id}/moves`,
+        "Couldn't save that move. Try again.",
+        { json: { cardId, toColumn, order } },
+      );
+      if (sent.ok) {
         // Reconcile from the server's authoritative order, but re-add never-moved
         // cards (which the server omits from columnOrder) to the default column so
         // they don't disappear after a drag.
         setColumnOrder(
-          buildColumnOrder(serverOrder, appMapRef.current.keys(), columns, defaultColumn),
+          buildColumnOrder(sent.body.columnOrder ?? {}, appMapRef.current.keys(), columns, defaultColumn),
         );
+      } else {
+        toast.error(sent.error);
+        setColumnOrder(initialOrderRef.current);
+        pendingPush.current = true;
       }
       setSaving(false);
     },
-    [session.id, columns, defaultColumn]
+    [session.id, columns, defaultColumn, toast]
   );
 
   const isClosed = session.status === "Closed";
@@ -277,14 +288,16 @@ export default function DelibsKanban() {
 
   async function handleClose() {
     setClosing(true);
-    const res = await fetch(`/api/hiring/delibs/${session.id}`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ intent: "close" }),
-    });
-    if (res.ok) {
+    const sent = await sendJson(
+      `/api/hiring/delibs/${session.id}`,
+      "Couldn't close delibs. Try again.",
+      { json: { intent: "close" } },
+    );
+    if (sent.ok) {
       navigate("/hiring/domain-lead");
+    } else {
+      toast.error(sent.error);
+      revalidator.revalidate();
     }
     setClosing(false);
   }

@@ -3,6 +3,7 @@
 // affordances on the right. CommentsRail and DocCommentsPanel both use it for
 // their top-level composer and their per-thread replies.
 
+import { isComposing } from "~/components/ui/composing";
 import { IconButton } from "~/components/ui/IconButton";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, AtSign } from "lucide-react";
@@ -140,6 +141,7 @@ export function CommentComposer({
         className="max-h-48 overflow-y-auto py-1.5 text-base leading-relaxed text-foreground"
         inputRef={inputRef}
         onKeyDown={(e) => {
+          if (isComposing(e)) return;
           if (e.key === "Escape" && onCancel) {
             e.preventDefault();
             onCancel();

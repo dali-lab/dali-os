@@ -70,6 +70,7 @@ export function BookingFlow({
   const availability = useAvailability({
     load: (from, to) => (blocked ? Promise.resolve({ ok: false, error: "members_only" }) : fetchSlots(base, from, to, duration)),
     timezone,
+    maxDaysAhead: link.maxDaysAhead,
     resetKey: duration,
   });
 

@@ -39,7 +39,7 @@ function Where() {
   return createElement("output", null, pathname + search);
 }
 
-async function mount(props: Partial<Parameters<typeof ItemMenu>[0]> = {}) {
+async function mount(props: Partial<Parameters<typeof ItemMenu>[0]> = {}, at = "/documents/p1") {
   const page = createElement(ItemMenu, { item: doc, noun: "document", canManage: true, copyKind: "FreeForm", ...props });
   const element = createElement(
     ToastProvider,
@@ -52,7 +52,7 @@ async function mount(props: Partial<Parameters<typeof ItemMenu>[0]> = {}) {
   );
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
-  await act(async () => root.render(createElement(RouterProvider, { router: createMemoryRouter([{ path: "*", element }], { initialEntries: ["/documents/p1"] }) })));
+  await act(async () => root.render(createElement(RouterProvider, { router: createMemoryRouter([{ path: "*", element }], { initialEntries: [at] }) })));
 }
 const where = () => container.querySelector("output")!.textContent;
 const click = async (el: Element | null | undefined) => {
@@ -93,7 +93,7 @@ describe("ItemMenu", () => {
   });
 
   it("deletes to Trash, goes to where it was filed, and Undo brings it back", async () => {
-    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, pathname: "/documents/p1" } as Location);
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, pathname: "/documents/p1", search: "?tab=notes" } as Location);
     await mount();
     await pick("Delete document");
     expect(calls).toEqual([{ url: "/api/drive/items", body: { action: "trash", item: { type: "page", id: "p1" } } }]);
@@ -101,8 +101,24 @@ describe("ItemMenu", () => {
     expect(document.body.textContent).toContain("Moved “Kickoff” to Trash");
     await click(button("Undo"));
     expect(calls[1]).toEqual({ url: "/api/drive/trash", body: { intent: "restore", type: "doc", id: "p1" } });
-    expect(where()).toBe("/documents/p1");
+    expect(where()).toBe("/documents/p1?tab=notes");
     vi.restoreAllMocks();
+  });
+
+  it("deletes a document open in the side panel by closing the panel, and Undo leaves both page and panel alone", async () => {
+    await mount({}, "/projects/atlas?tab=board&side=doc:p1");
+    await pick("Delete document");
+    expect(where()).toBe("/projects/atlas?tab=board");
+    await click(button("Undo"));
+    expect(calls[1]).toEqual({ url: "/api/drive/trash", body: { intent: "restore", type: "doc", id: "p1" } });
+    expect(document.body.textContent).toContain("Kickoff");
+    expect(where()).toBe("/projects/atlas?tab=board");
+  });
+
+  it("still leaves the page when a different document is in the side panel", async () => {
+    await mount({}, "/documents/p1?side=doc:p2");
+    await pick("Delete document");
+    expect(where()).toBe("/drive?scope=projects&folder=atlas");
   });
 
   it("stays and says why when the server refuses the delete", async () => {

@@ -88,6 +88,13 @@ describe("StatementUpload", () => {
     expect(onImport).toHaveBeenCalledWith(expect.objectContaining({ cardId: "k1", status: "Status" }));
   });
 
+  it("dates the last upload by the day it was in Hanover", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-27T12:00:00Z"), toFake: ["Date"] });
+    mount({ lastBatch: { id: "b1", count: 2, importedAt: "2026-12-26T01:00:00.000Z" } });
+    vi.useRealTimers();
+    expect(text()).toContain("Last upload on Dec 25 added 2 charges.");
+  });
+
   it("shows the file name, the summary and Undo upload after an import", async () => {
     const onUndo = vi.fn();
     const lastBatch = { id: "b1", count: 2, importedAt: "2026-12-01T00:00:00.000Z" };

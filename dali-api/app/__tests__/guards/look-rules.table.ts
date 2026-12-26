@@ -667,8 +667,8 @@ export const RULES = {
   },
   "em dash in copy": {
     use: "A period, a comma or a colon.",
-    find: each((e) => e.name !== "code" && [...e.text, ...["title", "description", "hint", "label", "placeholder", "content", "body", "message"].flatMap(e.strings)].some((t) => /[\w.,)'’”] ?— ?[\w(“"']/.test(t))),
-    breaks: ["<p>Not saved yet — save this form.</p>", '<EmptyState description="Nothing here — add one." />'],
+    find: each((e) => e.name !== "code" && [...e.text, ...["title", "description", "hint", "label", "placeholder", "content", "body", "message"].flatMap(e.strings)].some((t) => /[\w.,)'’”] ?— ?[\w(“"']|^— ?\w/.test(t))),
+    breaks: ["<p>Not saved yet — save this form.</p>", "<p>Pairing code <b>1</b> — after signing in</p>", '<EmptyState description="Nothing here — add one." />'],
     allows: ["<td>—</td>", "<p>Dec 21 – 27</p>"],
   },
 } satisfies Record<string, Rule>;

@@ -111,7 +111,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 function formatDate(iso: string): string {
-  return formatDateShort(iso);
+  return formatDateShort(iso, "UTC");
 }
 
 export default function MentorshipHub() {

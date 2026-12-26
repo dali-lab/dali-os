@@ -61,3 +61,19 @@ it("treats a PI no project has as nothing matching", () => {
   );
   expect(root.querySelector("[data-no-results]")!.textContent).toContain("No projects match");
 });
+
+describe("when only the Display options hide the cards", () => {
+  const rejected = { ...card, stage: "Rejected", status: "Rejected", lastActivityAt: "2026-01-01T00:00:00Z" } as PartnerCardModel;
+  const board = (filters = DEFAULT_FILTERS) =>
+    mount(<PartnerBoard cards={[rejected]} canEdit={false} staleDays={14} currentTermStartIso="2026-09-01T00:00:00Z" query="" filters={filters} onClearFilters={() => {}} sort="manual" onOpen={() => {}} />);
+
+  it("keeps the columns, since there is no filter to clear", () => {
+    const root = board();
+    expect(root.querySelector("[data-no-results]")).toBeNull();
+    expect(root.textContent).toContain("Rejected");
+  });
+
+  it("offers to clear a column filter", () => {
+    expect(board({ ...DEFAULT_FILTERS, sources: ["Form"] }).querySelector("[data-no-results]")).not.toBeNull();
+  });
+});

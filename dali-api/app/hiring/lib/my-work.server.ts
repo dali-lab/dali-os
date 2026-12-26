@@ -8,6 +8,7 @@ import { confidentialityBlock, getCycleConfidentialityState } from "./confidenti
 import { buildColumnOrder } from "./delibs";
 import { findRound, parseTimeline } from "./cycle-timeline";
 import { delibsQualifier } from "./cycle-stages.server";
+import { inReviewDomainApplicationFilter } from "./application-pipeline-filter";
 import { inReviewWhere } from "./application-pipeline.server";
 
 // Data for /hiring (My work): the viewer's own hiring work on live cycles.
@@ -150,7 +151,7 @@ async function loadReviews(
   const myReviews: any[] = await prisma.applicationReview.findMany({
     where: {
       cycleReviewerId: { in: reviewerRows.map((r) => r.id) },
-      domainApplication: { application: inReview },
+      domainApplication: { selected: true, ...inReviewDomainApplicationFilter, application: inReview },
     },
     include: {
       domainApplication: {
@@ -229,7 +230,8 @@ async function loadReviews(
   });
   const shown = (da: any) => {
     const label = da && blindLabels.get(da.id);
-    return label ? blindDomainApplicationRow(da, label) : da;
+    const row = label ? blindDomainApplicationRow(da, label) : da;
+    return row && { ...row, interviewPrepNote: null };
   };
 
   return {

@@ -79,7 +79,7 @@ export function createStreamApplyEngine(opts: StreamApplyOptions): StreamApplyEn
       onAiBlocksChange?.(aiBlockIds);
     } catch {
       // Collab race: blocks were deleted by a collaborator.
-      toastError("AI result could not be applied — document was modified by a collaborator.");
+      toastError("The AI result couldn't be applied because someone else changed the document.");
       aiBlockIds = [];
     }
   }

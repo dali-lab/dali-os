@@ -382,7 +382,7 @@ function ProjectWorkTab({
   cards: FeedCard[];
   finished: ProjectWorkItem[];
   pager: LoadMoreProps;
-  onDone: (item: ProjectWorkItem) => void;
+  onDone: (item: ProjectWorkItem, pings: string[]) => void;
   onReopened: (item: ProjectWorkItem) => void;
   onCleared: OnCleared;
 }) {
@@ -449,9 +449,10 @@ export default function NotificationsRoute() {
   const tasks: Task[] = openMore.items.filter((t) => !cleared.has(t.id));
   const projectTasks = projectMore.items.filter((t) => !cleared.has(t.id));
   const [finished, setFinished] = useState<ProjectWorkItem[]>([]);
-  const onTaskDone = (item: ProjectWorkItem) => {
+  const onTaskDone = (item: ProjectWorkItem, pings: string[]) => {
     setFinished((prev) => [...prev, item]);
     onCleared(item.id, "project");
+    for (const id of pings) onCleared(id, openMore.items.some((t) => t.id === id) ? "task" : "notification");
   };
   const onTaskReopened = (item: ProjectWorkItem) => {
     setFinished((prev) => prev.filter((t) => t.id !== item.id));

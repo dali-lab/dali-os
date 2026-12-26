@@ -1,3 +1,4 @@
+import { isComposing } from "~/components/ui/composing";
 import { forwardRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { TextArea } from "./TextArea";
@@ -35,7 +36,7 @@ export const Composer = forwardRef<
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key !== "Enter" || isComposing(e)) return;
     const send = submitKey === "mod-enter" ? e.metaKey || e.ctrlKey : !e.shiftKey;
     if (!send) return;
     e.preventDefault();

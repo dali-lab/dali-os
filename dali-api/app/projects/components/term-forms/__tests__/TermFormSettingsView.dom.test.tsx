@@ -139,7 +139,7 @@ describe("TermFormSettingsView", () => {
       slot: "intent-to-work",
       termId: "t27w",
       intent: "set-close-date",
-      closesAt: new Date("2027-01-20T23:59:00").toISOString(),
+      closesAt: "2027-01-21T04:59:00.000Z",
     });
     expect(toast.success).toHaveBeenCalledWith("Close date saved.");
     expect(onChanged).toHaveBeenCalled();

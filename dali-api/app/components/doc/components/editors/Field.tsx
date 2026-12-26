@@ -1,5 +1,6 @@
 import { ImagePlus } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { useToast } from "~/components/ui/toast";
 import { IconButton } from "~/components/ui/IconButton";
 import { TONES, type FieldDef } from "../kinds";
 import { IMAGE_UPLOAD_ACCEPT, uploadEditorImage } from "../../upload";
@@ -8,11 +9,15 @@ export function Field({
   def,
   value,
   onChange,
+  onUploading,
 }: {
   def: FieldDef;
   value: string;
   onChange: (value: string) => void;
+  onUploading?: (uploading: boolean) => void;
 }) {
+  const toast = useToast();
+  const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (def.type === "tone") {
@@ -62,6 +67,7 @@ export function Field({
               <IconButton
                 label="Upload image"
                 icon={ImagePlus}
+                disabled={uploading}
                 onClick={() => fileRef.current?.click()}
               />
               <input
@@ -72,7 +78,17 @@ export function Field({
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (file) onChange(await uploadEditorImage(file));
+                  if (!file) return;
+                  setUploading(true);
+                  onUploading?.(true);
+                  try {
+                    onChange(await uploadEditorImage(file));
+                  } catch {
+                    toast.error("Upload failed.");
+                  } finally {
+                    setUploading(false);
+                    onUploading?.(false);
+                  }
                 }}
               />
             </>

@@ -34,6 +34,18 @@ import { tabIcon } from '~/lib/tab-icon'
 import { useVisibleSidePanel } from '~/components/side-panel/use-side-panel'
 import { sidePanelForUrl, tabUrlWithSidePanel } from '~/lib/side-panel'
 import { useLiveSession } from '~/components/meeting-recorder/live-session'
+import { askBeforeDropping } from '~/components/leave-guard'
+
+const closeTab = (id: string) => askBeforeDropping([id], () => tabActions.close(id))
+const closeActiveTab = () => {
+  const id = getTabsSnapshot().activeId
+  if (id) closeTab(id)
+}
+const closeOtherTabs = (id: string) =>
+  askBeforeDropping(
+    getTabsSnapshot().tabs.flatMap((t) => (t.id === id || t.pinned ? [] : [t.id])),
+    () => tabActions.closeOthers(id),
+  )
 
 /** Fired by the desktop app's File menu (desktop/src-tauri/src/menu.rs), which
  *  owns ⌘T / ⌘W / ⌘⇧T so the native Close Window shortcut can't win. */
@@ -112,7 +124,7 @@ export function useDesktopTabs(enabled: boolean, hint: boolean, impersonating = 
     const onCommand = (e: Event) => {
       const command = (e as CustomEvent<{ command?: TabCommand }>).detail?.command
       if (command === 'new') tabActions.newTab()
-      else if (command === 'close') tabActions.closeActive()
+      else if (command === 'close') closeActiveTab()
       else if (command === 'reopen') tabActions.reopenClosed()
       else return
       e.preventDefault()
@@ -127,7 +139,7 @@ export function useDesktopTabs(enabled: boolean, hint: boolean, impersonating = 
       if (!modKey(e)) return
       if (e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault()
-        tabActions.closeActive()
+        closeActiveTab()
         return
       }
       if (!e.altKey && !e.shiftKey && e.key >= '1' && e.key <= '9') {
@@ -185,7 +197,7 @@ function SortableTab({
       onAuxClick={(e) => {
         if (e.button !== 1) return
         e.preventDefault()
-        tabActions.close(tab.id)
+        closeTab(tab.id)
       }}
       aria-current={active ? 'page' : undefined}
       aria-label={tab.pinned ? tab.label : undefined}
@@ -234,7 +246,7 @@ function SortableTab({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation()
-              tabActions.close(tab.id)
+              closeTab(tab.id)
             }}
             className={cn(
               'rounded-md p-0.5 text-muted-foreground hover:bg-os-hover-strong hover:text-foreground',
@@ -340,13 +352,13 @@ export function DesktopTabStrip({
                       Copy link
                     </Menu.Item>
                     <Menu.Separator />
-                    <Menu.Item icon={<X className="size-icon-sm" />} onSelect={() => tabActions.close(tab.id)}>
+                    <Menu.Item icon={<X className="size-icon-sm" />} onSelect={() => closeTab(tab.id)}>
                       Close tab
                     </Menu.Item>
                     <Menu.Item
                       icon={<XSquare className="size-icon-sm" />}
                       disabled={tabs.length < 2}
-                      onSelect={() => tabActions.closeOthers(tab.id)}
+                      onSelect={() => closeOtherTabs(tab.id)}
                     >
                       Close other tabs
                     </Menu.Item>

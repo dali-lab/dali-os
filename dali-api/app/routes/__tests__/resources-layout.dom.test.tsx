@@ -10,7 +10,16 @@ vi.mock("~/lib/collabAuth.server", () => ({}));
 vi.mock("~/lib/link-preview-limit.server", () => ({}));
 vi.mock("~/lib/collab-token.server", () => ({}));
 vi.mock("~/lib/ai.server", () => ({ isAiEnabled: () => false }));
-vi.mock("~/components/doc", () => ({ DocEditor: () => <div data-testid="editor" />, uploadEditorImage: vi.fn() }));
+const editor = vi.hoisted(() => ({ insertBlocks: vi.fn(() => []), setTextCursorPosition: vi.fn(), focus: vi.fn() }));
+vi.mock("~/components/doc", async () => {
+  const { useEffect } = await import("react");
+  const DocEditor = ({ collab, initialContent, onEditorReady }: { collab?: { documentName: string }; initialContent?: unknown; onEditorReady?: (e: unknown) => void }) => {
+    const text = collab?.documentName ?? JSON.stringify(initialContent);
+    useEffect(() => onEditorReady?.({ ...editor, document: [{ type: "heading", content: `written in ${text}` }] }), [text]);
+    return <div data-testid="editor">{text}</div>;
+  };
+  return { DocEditor, uploadEditorImage: vi.fn() };
+});
 const confirm = vi.hoisted(() => vi.fn());
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm, alert: vi.fn(), prompt: vi.fn() }) }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -60,7 +69,7 @@ function mount(
         action: over.layoutAction,
         children: [
           { path: "docs/:docId", Component: () => null },
-          { index: true, Component: Resources, action: over.pageAction, loader: () => ({ ...resources, page: { ...resources.page, ...over.pageData }, canEdit: over.canEdit ?? true, collabToken: over.collabToken === undefined ? "t" : over.collabToken }) },
+          { index: true, Component: Resources, action: over.pageAction, loader: ({ params }) => ({ ...resources, page: { ...resources.page, id: params.pageId!, contentJson: [{ type: "paragraph", content: `saved ${params.pageId}` }], ...over.pageData }, canEdit: over.canEdit ?? true, collabToken: over.collabToken === undefined ? "t" : over.collabToken }) },
         ],
       },
     ],
@@ -79,6 +88,31 @@ beforeEach(() => {
   toast.success.mockReset();
   toast.error.mockReset();
   confirm.mockReset();
+});
+
+describe("writing in a hub", () => {
+  beforeEach(() => editor.insertBlocks.mockClear());
+
+  it("adds a line from the empty space under the words, not from the page bar", async () => {
+    const { container } = mount("/resources/p1");
+    await settle();
+    for (const span of container.querySelectorAll('[data-bar="status"] span')) click(span);
+    expect(editor.insertBlocks).not.toHaveBeenCalled();
+    click(container.querySelector("[data-testid=editor]")!.closest(".hub-rise")!);
+    expect(editor.insertBlocks).toHaveBeenCalledOnce();
+  });
+
+  it("starts the next hub fresh when the last one was being previewed", async () => {
+    const { container, router } = mount("/resources/p1");
+    await settle();
+    click([...bar(container).querySelectorAll("button")].find((b) => b.textContent?.trim() === "Preview")!);
+    expect(container.querySelector("[data-testid=editor]")!.textContent).toContain("written in");
+    await act(async () => void (await router.navigate("/resources/p2")));
+    await settle();
+    expect(barButtons(container)).toEqual(["Preview"]);
+    expect(container.querySelector("[data-testid=editor]")!.textContent).toContain("p2");
+    expect(container.querySelector("[data-testid=editor]")!.textContent).not.toContain("p1");
+  });
 });
 
 describe("Resources layout", () => {

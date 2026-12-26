@@ -10,7 +10,7 @@ import { InterviewSlotPicker } from "~/hiring/components/InterviewSlotPicker";
 import { formatInterviewDate, formatInterviewTimeRangeDual } from "~/hiring/lib/interview-time";
 import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { applicantStatus, applicationSteps } from "~/hiring/lib/applicant-status";
+import { applicantStatus, applicationSteps, isPast } from "~/hiring/lib/applicant-status";
 import { ApplicationSteps } from "~/hiring/components/ApplicationSteps";
 import { useDialog } from "~/components/ui/dialog";
 import { useInterviewSlots } from "~/hiring/components/useInterviewSlots";
@@ -24,6 +24,8 @@ export interface DomainAppData {
   domainName: string;
   domainId: string;
   inferredStatus: DomainApplicationStatus;
+  /** They withdrew from this domain alone. */
+  withdrawnByApplicant?: boolean;
   /** The cycle and this domain still take changes. */
   open?: boolean;
   closed?: boolean;
@@ -634,10 +636,13 @@ function stageMessage({
   cycleName: string;
   forMembers: boolean;
 }): string | null {
+  const closedLine = `${da.domainName} closed${da.closeDate && isPast(da.closeDate) ? ` ${formatDateShort(da.closeDate)}` : ""}`;
   const messages: Partial<Record<DomainApplicationStatus, string | null>> = {
     ApplicationOpen: open
       ? null
-      : `${da.domainName} closed${da.closeDate ? ` ${formatDateShort(da.closeDate)}` : ""} and wasn't submitted.`,
+      : da.submittedAt
+        ? `${closedLine}. What you submitted goes back into review when you submit your application again.`
+        : `${closedLine} and wasn't submitted.`,
     PostInterviewPending: "Thanks for interviewing with us. The team is reviewing everyone and will share a decision.",
     Accepted: `You're accepted to ${da.domainName} for ${cycleName}.${forMembers ? "" : " We'll email you about onboarding next."}`,
     Waitlisted: `Your ${da.domainName} application is on the waitlist for ${cycleName}. If a spot opens, we'll contact you by email. You don't need to do anything.`,

@@ -142,3 +142,11 @@ describe("Drawer", () => {
     left.unmount();
   });
 });
+
+it("scrolls a body taller than the window", () => {
+  const { container, unmount } = mount(
+    createElement(Drawer, { open: true, onClose: () => {}, title: "Edit history", children: createElement("ol", { id: "versions" }) }),
+  );
+  expect(container.querySelector("#versions")!.parentElement!.className.split(" ")).toContain("overflow-y-auto");
+  unmount();
+});

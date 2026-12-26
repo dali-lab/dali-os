@@ -146,7 +146,7 @@ export function PageBar({
         <DisplayedPage>
           {crumbs ? <PageBarTrail crumbs={crumbs} /> : <PageBarCrumbs nav={nav} />}
         </DisplayedPage>
-        <div ref={statusRef} className="flex min-w-0 items-center empty:hidden" />
+        <div ref={statusRef} className="flex shrink-0 items-center empty:hidden" />
       </div>
       <div className="flex shrink-0 items-center gap-0.5 max-md:min-w-0 max-md:shrink">
         <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto no-scrollbar md:contents">

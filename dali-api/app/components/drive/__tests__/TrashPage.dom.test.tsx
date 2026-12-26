@@ -220,3 +220,47 @@ describe("TrashPage", () => {
     expect(button("Load more")).toBeTruthy();
   });
 });
+
+describe("TrashPage: where an item was", () => {
+  it("names the project or course it was in", async () => {
+    listed = [item("plan", { drive: "project:p1", driveName: "Bike Share" }), item("sheet", { drive: "education:o1", driveName: "Intro to Design" })];
+    await mount();
+    expect(byTestId("trash-item-plan").textContent).toContain("Bike Share");
+    expect(byTestId("trash-item-sheet").textContent).toContain("Intro to Design");
+  });
+
+  it("falls back to Projects when the project has no name to show", async () => {
+    listed = [item("plan", { drive: "project:p1" })];
+    await mount();
+    expect(byTestId("trash-item-plan").textContent).toContain("Projects");
+  });
+});
+
+describe("TrashPage: when the connection drops", () => {
+  beforeEach(() => {
+    fetchMock.mockImplementation(async (_u: string, init?: { method?: string }) => {
+      if (init?.method === "POST") throw new TypeError("Failed to fetch");
+      return respond({ items: listed, nextCursor: null, retentionDays });
+    });
+  });
+
+  it("says a restore failed and keeps the row", async () => {
+    await mount();
+    await click(button("Restore"));
+    expect(toast.error).toHaveBeenCalledWith("Couldn't restore");
+    expect(byTestId("trash-item-research")).toBeTruthy();
+  });
+
+  it("says a delete failed", async () => {
+    await mount();
+    await click(document.body.querySelector("[aria-label='Actions for Research']")!);
+    await click(document.body.querySelector("[role='menuitem']")!);
+    expect(toast.error).toHaveBeenCalledWith("Couldn't delete");
+  });
+
+  it("says emptying failed", async () => {
+    await mount();
+    await click(button("Empty"));
+    expect(toast.error).toHaveBeenCalledWith("Couldn't empty Trash");
+  });
+});

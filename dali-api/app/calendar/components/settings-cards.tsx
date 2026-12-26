@@ -440,6 +440,7 @@ function TimeField({
   return (
     <div className="relative w-[88px]">
       <TextInput
+        key={valueMin}
         {...rest}
         size="sm"
         value={text}

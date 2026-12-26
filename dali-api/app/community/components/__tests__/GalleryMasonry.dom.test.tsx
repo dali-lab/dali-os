@@ -3,15 +3,20 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
+const answer = vi.hoisted(() => ({ data: undefined as { ok: boolean } | undefined, toastError: vi.fn() }));
 vi.mock("react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode }) => (
     <a href={to} {...rest}>
       {children}
     </a>
   ),
-  useFetcher: () => ({ submit: vi.fn(), state: "idle" }),
+  useFetcher: () => ({ submit: vi.fn(), state: "idle", data: answer.data }),
 }));
-vi.mock("~/components/ReactionBar", () => ({ ReactionPicker: () => null }));
+vi.mock("~/components/ReactionBar", () => ({
+  ReactionPicker: ({ onReact }: { onReact: (emoji: string) => void }) => <button onClick={() => onReact("❤️")}>react</button>,
+  ReactionEmoji: ({ emoji }: { emoji: string }) => <span>{emoji}</span>,
+}));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: answer.toastError }) }));
 vi.mock("~/community/components/GalleryPostMenu", () => ({
   GalleryPostMenu: ({ similar }: { similar?: boolean }) => <i data-menu-similar={String(Boolean(similar))} />,
 }));
@@ -122,5 +127,19 @@ describe("GalleryMasonry tile menu", () => {
     const menus = [...container.querySelectorAll("[data-menu-similar]")];
     expect(menus).toHaveLength(2);
     expect(menus.every((m) => m.getAttribute("data-menu-similar") === "true")).toBe(true);
+  });
+});
+
+describe("GalleryMasonry reactions", () => {
+  it("takes a refused reaction back and says so", () => {
+    const tile = post("a");
+    act(() => root.render(<GalleryMasonry posts={[tile]} />));
+    act(() => [...container.querySelectorAll("button")].find((b) => b.textContent === "react")!.click());
+    expect(container.textContent).toContain("❤️ 1");
+    answer.data = { ok: false };
+    act(() => root.render(<GalleryMasonry posts={[tile]} />));
+    expect(container.textContent).not.toContain("❤️ 1");
+    expect(answer.toastError).toHaveBeenCalledWith("Couldn't do that. Try again.");
+    answer.data = undefined;
   });
 });

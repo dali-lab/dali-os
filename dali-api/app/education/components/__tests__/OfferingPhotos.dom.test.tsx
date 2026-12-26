@@ -92,6 +92,29 @@ describe("OfferingPhotosField", () => {
     expect(imgSrcs()).toEqual([B.src]);
   });
 
+  it("keeps a photo that finished uploading while the remove prompt was open", async () => {
+    let answer!: (ok: boolean) => void;
+    let uploaded!: (key: string) => void;
+    confirm.mockReturnValueOnce(new Promise((r) => (answer = r)));
+    upload.mockReturnValueOnce(new Promise((r) => (uploaded = r)));
+    render([A]);
+    await pick(new File(["x"], "b.png", { type: "image/png" }));
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Remove photo"]')!.click());
+    await act(async () => uploaded(B.key));
+    await act(async () => answer(true));
+    expect(submittedKeys()).toEqual([B.key]);
+  });
+
+  it("doesn't bring back a photo removed during an upload", async () => {
+    let uploaded!: (key: string) => void;
+    upload.mockReturnValueOnce(new Promise((r) => (uploaded = r)));
+    render([A]);
+    await pick(new File(["x"], "b.png", { type: "image/png" }));
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Remove photo"]')!.click());
+    await act(async () => uploaded(B.key));
+    expect(submittedKeys()).toEqual([B.key]);
+  });
+
   it("uploads only up to the 20 photo limit and says so", async () => {
     const full = Array.from({ length: 19 }, (_, i) => ({ key: `uploads/offering-photos/${i}.png`, src: `https://cdn.test/${i}.png` }));
     upload.mockImplementation(async (_prefix: string, f: File) => `uploads/offering-photos/${f.name}`);

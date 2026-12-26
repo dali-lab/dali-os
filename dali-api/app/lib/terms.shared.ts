@@ -61,10 +61,10 @@ export function cycleLabel(name: string): string {
   return `${m[2]}${Object.keys(SEASON_NAMES).find((k) => SEASON_NAMES[k] === m[1])}`;
 }
 
-/** The rows of a hiring cycle list, "26F Fall 2026", newest first. Cycles with names of their own follow. */
+/** The rows of a hiring cycle list, "26F Fall 2026", newest first. An "All cycles" row leads and cycles with names of their own follow. */
 export function cycleChoices(cycles: CycleOption[]): TermChoice[] {
-  const rank = (c: CycleOption) => termRank(cycleLabel(c.name));
-  return [...cycles].sort((a, b) => rank(b) - rank(a)).map((c) => {
+  const rank = (c: CycleOption) => (c.id === ALL_TERMS ? Infinity : termRank(cycleLabel(c.name)));
+  return [...cycles].sort((a, b) => (rank(a) < rank(b) ? 1 : rank(a) > rank(b) ? -1 : 0)).map((c) => {
     const label = cycleLabel(c.name);
     return { value: c.id, label, ...(label !== c.name && { code: label, detail: c.name }), ...(c.hint && { hint: c.hint }) };
   });

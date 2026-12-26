@@ -18,11 +18,13 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
   const fetcher = useFetcher<{ error?: string }>();
   const fileRef = useRef<HTMLInputElement>(null);
   const [keys, setKeys] = useState<string[]>(() => photos.map((p) => p.key));
+  const latest = useRef(keys);
   const srcByKey = new Map(photos.map((p) => [p.key, p.src]));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const save = (next: string[]) => {
+    latest.current = next;
     setKeys(next);
     const form = new FormData();
     form.set("intent", "set-photos");
@@ -33,14 +35,16 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
   const add = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setError(null);
-    const room = MAX_PHOTOS - keys.length;
+    const room = MAX_PHOTOS - latest.current.length;
     const picked = Array.from(files).slice(0, Math.max(0, room));
     if (picked.length < files.length) setError(`Up to ${MAX_PHOTOS} photos.`);
     setUploading(true);
     try {
       const added: string[] = [];
       for (const file of picked) added.push(await uploadOfferingImage("offering-photos", file));
-      if (added.length > 0) save([...keys, ...added]);
+      const next = [...latest.current, ...added];
+      if (next.length > MAX_PHOTOS) setError(`Up to ${MAX_PHOTOS} photos.`);
+      if (added.length > 0) save(next.slice(0, MAX_PHOTOS));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
@@ -59,7 +63,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
       confirmLabel: "Remove",
       tone: "destructive",
     });
-    if (ok) save(keys.filter((k) => k !== key));
+    if (ok) save(latest.current.filter((k) => k !== key));
   };
 
   return (

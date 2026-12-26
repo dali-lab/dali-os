@@ -105,3 +105,8 @@ describe("partner team rows", () => {
     expect(buttons("sam@example.com")).toEqual([]);
   });
 });
+
+it("scrolls to Notifications with its title below the page header", async () => {
+  await mount("me");
+  expect(document.getElementById("notifications")!.className).toMatch(/(^| )scroll-mt-\[[^\]]*--spacing-os-topbar[^\]]*--os-shell-header-h/);
+});

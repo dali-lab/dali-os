@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { RouterProvider, createMemoryRouter } from "react-router";
+import { RouterProvider, createMemoryRouter, redirect } from "react-router";
 
 vi.mock("~/components/infra/InfraSummaryCard", () => ({
   InfraSummaryCard: () => <div data-testid="infra" />,
@@ -12,7 +13,8 @@ vi.mock("./DetailsSegments", () => ({
   DetailsEditOs: () => <div data-testid="details-edit" />,
 }));
 vi.mock("./PartnersSection", () => ({ PartnersSection: () => <div data-testid="partners-section" /> }));
-vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
+const zone = vi.hoisted(() => ({ current: "UTC" }));
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => zone.current }));
 
 import { renderDom, click } from "~/test-utils/render";
 import { ProjectOverview } from "./ProjectOverview";
@@ -75,9 +77,9 @@ const partner = {
   },
 };
 
-function mount(over: Record<string, unknown> = {}) {
+function mount(over: Record<string, unknown> = {}, action?: () => unknown) {
   const props = { ...base, ...over } as unknown as Parameters<typeof ProjectOverview>[0];
-  const router = createMemoryRouter([{ path: "/", element: <ProjectOverview {...props} /> }]);
+  const router = createMemoryRouter([{ path: "/", element: <ProjectOverview {...props} />, action }]);
   return renderDom(<RouterProvider router={router} />);
 }
 
@@ -241,6 +243,15 @@ describe("ProjectOverview", () => {
     expect(text(mount({ project, overview, canEditFinance: true }).container)).toContain("Decision due Jan 15");
   });
 
+  it.each(["America/New_York", "America/Los_Angeles"])("shows the renewal day that was picked to someone in %s", (tz) => {
+    zone.current = tz;
+    const overview = { partnerCheckInAt: null, renewalDecisionDueAt: "2027-01-20T00:00:00.000Z" };
+    const project = { ...base.project, partners: [partner] };
+    const { container } = mount({ project, overview, canEditFinance: true });
+    zone.current = "UTC";
+    expect(text(container)).toContain("Decision due Jan 20");
+  });
+
   it("shows every contact with a way to email them", () => {
     const org = { ...partner.org, contacts: [...partner.org.contacts, { id: "c2", name: "Kay Mills", email: "kay@example.org", displayRole: "Lead" }] };
     const { container } = mount({ project: { ...base.project, partners: [{ ...partner, org }] } });
@@ -264,5 +275,31 @@ describe("ProjectOverview", () => {
     expect(text(container)).toContain("No partner yet.");
     click(container.querySelector('[aria-label="Manage partners"]')!);
     expect(document.querySelector('[data-testid="partners-section"]')).not.toBeNull();
+  });
+});
+
+describe("the details dialog", () => {
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 10))));
+  const dialogForm = () => document.querySelector<HTMLFormElement>("[role=dialog] form");
+  const openAndSave = async (answer: () => unknown) => {
+    const { container } = mount({ canEdit: true }, answer);
+    click(container.querySelector('[aria-label="Edit project details"]')!);
+    act(() => dialogForm()!.requestSubmit());
+    await settle();
+  };
+
+  it("stays open and says why when the save is refused", async () => {
+    await openAndSave(() => ({ error: "That link doesn't work." }));
+    expect(dialogForm()).not.toBeNull();
+    expect(dialogForm()!.textContent).toContain("That link doesn't work.");
+  });
+
+  it("closes once the save goes through", async () => {
+    let answer!: (v: unknown) => void;
+    await openAndSave(() => new Promise((resolve) => (answer = resolve)));
+    expect(dialogForm()).not.toBeNull();
+    answer(redirect("/"));
+    await settle();
+    expect(dialogForm()).toBeNull();
   });
 });

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { cancelBooking, fetchSlots, rescheduleBooking } from "~/booking/lib/guest-api";
 import {
-  dayHeading,
   detectTimezone,
+  formatDayAt,
   formatLong,
   formatShort,
   formatTime,
@@ -44,6 +44,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
   const availability = useAvailability({
     load: (from, to) => (canMove ? fetchSlots(base, from, to) : Promise.resolve({ ok: false, error: "invalid" })),
     timezone,
+    maxDaysAhead: booking.link.maxDaysAhead,
     resetKey: booking.start,
   });
 
@@ -215,7 +216,7 @@ export function ManageBooking({ token, initial }: { token: string; initial: Mana
                 Move to {formatTime(picked, timezone)}
               </Button>
               <span className="text-sm text-muted-foreground">
-                {dayHeading(availability.activeDay)}, {formatTime(picked, booking.link.host.timezone)} for {host}.
+                {formatDayAt(picked, booking.link.host.timezone)} for {host}.
               </span>
             </div>
           ) : null}

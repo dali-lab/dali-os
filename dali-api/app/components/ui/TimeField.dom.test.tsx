@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
-import { createElement, act } from "react";
+import { createElement, act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { TimeField } from "./TimeField";
 import { isInFloatingLayer } from "./floating/outside";
@@ -99,5 +99,36 @@ describe("TimeField dropdown", () => {
     openList();
     act(() => input().blur());
     expect(seen).toEqual([]);
+  });
+});
+
+describe("TimeField with a time already chosen", () => {
+  function Nine() {
+    const [value, setValue] = useState("21:00");
+    return createElement(TimeField, { value, onChange: setValue });
+  }
+  const rows = () => [...list()!.querySelectorAll("button")];
+  const press = (key: string) => act(() => void input().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+
+  it("lists every time, and only the matches once someone types", () => {
+    mount(createElement(Nine));
+    openList();
+    expect(rows()).toHaveLength(96);
+    act(() => type(input(), "3"));
+    expect(new Set(rows().map((r) => r.textContent!.split(":")[0]))).toEqual(new Set(["3"]));
+    act(() => rows()[0]!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })));
+    act(() => rows()[0]?.click());
+    act(() => input().blur());
+    openList();
+    expect(rows()).toHaveLength(96);
+  });
+
+  it.each([["ArrowDown", "9:15 PM"], ["ArrowUp", "8:45 PM"]])("%s goes on from the chosen time", (key, label) => {
+    mount(createElement(Nine));
+    openList();
+    press(key);
+    expect(scrolledTo.at(-1)).toBe(label);
+    press("Enter");
+    expect(input().value).toBe(label);
   });
 });

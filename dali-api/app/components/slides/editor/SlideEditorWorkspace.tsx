@@ -30,7 +30,7 @@ export function SlideEditorWorkspace({
   const index = slides.findIndex((s) => s.id === selectedId);
   const slide = index >= 0 ? slides[index] : null;
 
-  const updateSlide = (next: Slide) => onChangeSlides((ss) => ss.map((s) => (s.id === next.id ? next : s)));
+  const updateSlide = (id: string, fn: (slide: Slide) => Slide) => onChangeSlides((ss) => ss.map((s) => (s.id === id ? fn(s) : s)));
 
   const insertAfter = (newSlide: Slide, afterIndex: number) => {
     onChangeSlides((ss) => [...ss.slice(0, afterIndex + 1), newSlide, ...ss.slice(afterIndex + 1)]);
@@ -91,7 +91,7 @@ export function SlideEditorWorkspace({
                 ariaLabel="Slide layout"
                 value={slide.layout}
                 options={LAYOUTS}
-                onChange={(layout) => updateSlide(changeSlideLayout(slide, layout))}
+                onChange={(layout) => updateSlide(slide.id, (s) => changeSlideLayout(s, layout))}
               />
             </div>
             <div className="mt-5 overflow-hidden rounded-os-item ring-1 ring-border">

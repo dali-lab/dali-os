@@ -94,6 +94,8 @@ export function DocCommentsPanel({
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState("");
+  const replyDraftRef = useRef(replyDraft);
+  replyDraftRef.current = replyDraft;
   const [busy, setBusy] = useState(false);
   const dialog = useDialog();
   const [fetchErr, setFetchErr] = useState<string | null>(null);
@@ -233,7 +235,7 @@ export function DocCommentsPanel({
             busy={busy}
             onSubmit={async (segments) => {
               const ok = await postDocComment(segments, null);
-              if (ok) setDraft("");
+              if (ok) setDraft((now) => (now === draft ? "" : now));
             }}
           />
         </div>
@@ -306,9 +308,9 @@ export function DocCommentsPanel({
                           }}
                           onSubmit={async (segments) => {
                             const ok = await postDocComment(segments, root.id);
-                            if (ok) {
+                            if (ok && replyDraftRef.current === replyDraft) {
                               setReplyDraft("");
-                              setReplyTo(null);
+                              setReplyTo((now) => (now === root.id ? null : now));
                             }
                           }}
                         />

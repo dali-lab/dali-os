@@ -175,6 +175,17 @@ describe("drive hub loader", () => {
     expect(loadDriveScopeContents).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["projects", "projects-all", "education"])("stays in %s when the picked term has nothing in it", async (scope) => {
+    vi.mocked(loadDriveScopeList).mockResolvedValue(DRIVES.filter((d) => d.id !== scope) as never);
+    const data = await run(`http://localhost/drive?scope=${scope}&term=t9`);
+    expect(data.driveScopes.map((s: any) => s.id)).not.toContain(scope);
+  });
+
+  it("still sends any other missing drive Home when a term is picked", async () => {
+    const res = await thrown(run("http://localhost/drive?scope=core&term=t9"));
+    expect(res.headers.get("Location")).toBe("/drive");
+  });
+
   it("tells the client when the viewer is an alum", async () => {
     vi.mocked(getUserRoles).mockResolvedValue({ ...ROLES, hasAlumniView: true } as never);
     expect(await run()).toMatchObject({ hasAlumniView: true });

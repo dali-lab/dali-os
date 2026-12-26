@@ -64,35 +64,26 @@ export const OFFHOURS_STYLE: React.CSSProperties = {
   backgroundColor: "rgba(100,116,139,0.06)",
 };
 
-// datetime-local strings: "YYYY-MM-DDTHH:mm" in the user's local timezone.
-export function durationMinutesBetween(startLocal: string, endLocal: string): number {
-  if (!startLocal || !endLocal) return 30;
-  const s = new Date(startLocal).getTime();
-  const e = new Date(endLocal).getTime();
+export function durationMinutesBetween(startIso: string, endIso: string): number {
+  if (!startIso || !endIso) return 30;
+  const s = new Date(startIso).getTime();
+  const e = new Date(endIso).getTime();
   if (isNaN(s) || isNaN(e) || e <= s) return 30;
   return Math.round((e - s) / 60_000);
-}
-
-// Format a Date as the "YYYY-MM-DDTHH:mm" string a datetime-local input expects,
-// in the browser's local timezone (no UTC offset suffix).
-export function toDatetimeLocal(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}`
-  );
 }
 
 // Map a grid day column (UTC-midnight anchored, as the WeekGrid stores its days)
 // + a fractional hour into the "YYYY-MM-DDTHH:mm" datetime-local string. Shared
 // by the schedule grid and the availability drag-to-create handler.
 export function dayHourToLocal(dayDateUtc: Date, hour: number): string {
-  const y = dayDateUtc.getUTCFullYear();
-  const m = dayDateUtc.getUTCMonth();
-  const d = dayDateUtc.getUTCDate();
-  const h = Math.floor(hour);
-  const mins = Math.round((hour - h) * 60);
-  return toDatetimeLocal(new Date(y, m, d, h, mins));
+  const wall = Date.UTC(
+    dayDateUtc.getUTCFullYear(),
+    dayDateUtc.getUTCMonth(),
+    dayDateUtc.getUTCDate(),
+    0,
+    Math.round(hour * 60),
+  );
+  return new Date(wall).toISOString().slice(0, 16);
 }
 
 // Small fixed palette for coloring Timesheet blocks by role — accent-coral is

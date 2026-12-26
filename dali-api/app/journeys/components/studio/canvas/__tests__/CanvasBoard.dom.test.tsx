@@ -157,4 +157,14 @@ describe("CanvasBoard", () => {
     expect(isTyping(document.createElement("textarea"))).toBe(true);
     expect(isTyping(document.createElement("div"))).toBe(false);
   });
+
+  it("keeps the zoom buttons above the tools on a phone, and above the panel a tool opens", () => {
+    render({ mode: "learner", initial: [] });
+    const zoom = () => container.querySelector('[aria-label="Zoom out"]')!.closest("[data-board-controls]")!.className;
+    expect(zoom()).toContain("max-sm:bottom-20");
+    press("s");
+    expect(zoom()).toContain("max-sm:bottom-36");
+    render({ mode: "learner", initial: [], readOnly: true });
+    expect(zoom()).not.toContain("max-sm:");
+  });
 });

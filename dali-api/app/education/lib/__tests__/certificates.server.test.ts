@@ -197,6 +197,7 @@ describe("closeOutOffering", () => {
     mockPrisma.$queryRaw.mockResolvedValue([]);
     mockPrisma.educationCertificate.create.mockResolvedValue({ id: "cert-1" });
     mockPrisma.educationOffering.update.mockResolvedValue({});
+    mockPrisma.auditLog = { findFirst: vi.fn().mockResolvedValue(null) };
     mockPrisma.cECredit.create.mockResolvedValue({ id: "credit-1" });
     mockPrisma.notification.create.mockResolvedValue({});
     vi.mocked(notify).mockResolvedValue(undefined as never);

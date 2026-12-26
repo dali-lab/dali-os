@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useRevalidator } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useRevalidator } from "react-router";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { Select } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
@@ -12,6 +12,7 @@ import { epicOptions } from "../panels/parent";
 import { SprintsField } from "../panels/SprintsField";
 import { PROPERTY_CHIP } from "../PropertyChip";
 import { flattenSprints } from "../sprints";
+import { boardSideHref } from "../state";
 import { createEpic, createStory, epicDatesBody, type PlanKind } from "../timeline/actions";
 import { storyTargetEpic } from "../timeline/planning";
 import { CreateDialog } from "./CreateDialog";
@@ -22,15 +23,28 @@ const NO_DATES: Dates = { startsAt: null, endsAt: null };
 
 export function NewPlanDialog() {
   const { state } = useNewTask();
-  const { canEdit } = useProgress();
+  const { canEdit, boardKind, projectId } = useProgress();
+  const navigate = useNavigate();
+  const { open } = useSidePanel();
+  const openHere = useRef<typeof open | null>(null);
+  useEffect(() => {
+    openHere.current = open;
+    return () => {
+      openHere.current = null;
+    };
+  }, [open]);
+  const openCreated = (type: PlanKind, id: string) => {
+    if (openHere.current) openHere.current(type, id);
+    else navigate(boardSideHref(projectId, boardKind, { type, id }));
+  };
   if (!state.open || state.kind === "task" || !canEdit) return null;
-  return <NewPlanForm key={state.nonce} kind={state.kind} />;
+  return <NewPlanForm key={state.nonce} kind={state.kind} onOpenCreated={openCreated} />;
 }
 
-function NewPlanForm({ kind }: { kind: PlanKind }) {
+function NewPlanForm({ kind, onOpenCreated }: { kind: PlanKind; onOpenCreated: (kind: PlanKind, id: string) => void }) {
   const { close } = useNewTask();
   const { data, options, tasks, boardKind, projectId } = useProgress();
-  const { panel, openEpic, openStory } = useSidePanel();
+  const { panel } = useSidePanel();
   const { setEpicCollapsed } = usePlanDisplay();
   const { revalidate } = useRevalidator();
   const toast = useToast();
@@ -67,7 +81,7 @@ function NewPlanForm({ kind }: { kind: PlanKind }) {
       if (isStory) setEpicCollapsed(epicId, false);
       void revalidate();
       toast.success(isStory ? "Story created" : "Epic created", {
-        actions: [{ label: "Open", onClick: () => (isStory ? openStory(id) : openEpic(id)) }],
+        actions: [{ label: "Open", onClick: () => onOpenCreated(kind, id) }],
       });
       return true;
     } catch (e) {

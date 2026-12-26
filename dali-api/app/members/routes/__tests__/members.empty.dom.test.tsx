@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { createRoutesStub } from "react-router";
-import { renderDom } from "~/test-utils/render";
+import { RouterProvider, createMemoryRouter, createRoutesStub } from "react-router";
+import { renderDom, typeInto } from "~/test-utils/render";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
@@ -89,4 +89,33 @@ describe("groups empty states", () => {
     await act(async () => archived.click());
     expect(el.textContent).toContain("No archived groups");
   });
+});
+
+it("keeps the Alumni tab when a search is typed while it loads", async () => {
+  const wait = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+  const loader = async ({ request }: { request: Request }) => {
+    const alumni = new URL(request.url).searchParams.get("status") === "alumni";
+    if (alumni) await new Promise((r) => setTimeout(r, 800));
+    return { rows: [], status: alumni ? "alumni" : "active", initialFilters: [], canEdit: false };
+  };
+  const router = createMemoryRouter([{ path: "/members", Component: MembersList as never, loader }], { initialEntries: ["/members"] });
+  const { container } = renderDom(createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(RouterProvider, { router }))));
+  await wait(20);
+  act(() => [...container.querySelectorAll<HTMLElement>("[role=radio]")].find((r) => r.textContent === "Alumni")!.click());
+  typeInto(container.querySelector<HTMLInputElement>("input[type=search], input[type=text], input:not([type])")!, "ann");
+  await wait(1400);
+  expect(Object.fromEntries(new URLSearchParams(router.state.location.search))).toEqual({ status: "alumni", q: "ann" });
+});
+
+it("says why a change to a group was refused", async () => {
+  const group = { id: "a", name: "Kayak club", archived: false, type: "Static", systemKey: null, memberIds: ["m1"], staticMemberIds: ["m1"], boundTermCodes: [], createdById: "me", slackChannelId: null };
+  const Stub = createRoutesStub([
+    { path: "/g", Component: AdminConsoleGroups as never, loader: () => ({ groups: [group], members: [], terms: [], canManage: true, viewerId: "me" }), action: () => ({ error: "Group not found" }) },
+  ]);
+  const { container } = renderDom(createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(Stub, { initialEntries: ["/g"] }))));
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+  await settle();
+  act(() => container.querySelector<HTMLElement>('[aria-label="Archive group"]')!.click());
+  await settle();
+  expect(document.querySelector("[data-toasts]")!.textContent).toContain("Group not found");
 });

@@ -335,10 +335,10 @@ export async function loadReviewEntry(viewer: JourneyViewer, submissionId: strin
 
 export async function countReviews(viewer: JourneyViewer): Promise<{ waiting: number; reviewed: number }> {
   const [waiting, reviewed] = await Promise.all([
-    prisma.onboardingLabSubmission.count({ where: reviewWhere(viewer, "waiting") }),
-    prisma.onboardingLabSubmission.count({ where: reviewWhere(viewer, "reviewed") }),
+    listReviewIds(viewer, "waiting"),
+    listReviewIds(viewer, "reviewed"),
   ]);
-  return { waiting, reviewed };
+  return { waiting: waiting.length, reviewed: reviewed.length };
 }
 
 /** Whether the viewer mentors anything: Core, or an owner or editor of some journey. */
@@ -348,13 +348,7 @@ export async function isJourneyMentor(viewer: JourneyViewer): Promise<boolean> {
 }
 
 export async function countWaitingReviews(viewer: JourneyViewer): Promise<number> {
-  return prisma.onboardingLabSubmission.count({
-    where: {
-      status: "Submitted",
-      userId: { not: viewer.id },
-      journey: viewer.isCore ? {} : { collaborators: { some: { userId: viewer.id } } },
-    },
-  });
+  return (await listReviewIds(viewer, "waiting")).length;
 }
 
 export async function reviewSubmission(

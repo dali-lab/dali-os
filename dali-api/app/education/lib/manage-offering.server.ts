@@ -26,6 +26,7 @@ import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import type { Question } from "~/types";
 import { formAnswerRows } from "~/forms/lib/answer-rows.server";
+import { CHECK_IN_GRACE_MS } from "~/lib/check-in-window";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { collabDocToHtml } from "~/collab/export";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -66,6 +67,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     ? {
         sessionId: rosterSession.id,
         open: isSessionCheckInOpen(rosterSession),
+        ended: now.getTime() > rosterSession.endsAt.getTime() + CHECK_IN_GRACE_MS,
         checkInUrl,
         checkInQrSvg,
       }
@@ -227,6 +229,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
           where: {
             assignmentId: { in: assignments.map((a) => a.id) },
             studentId: { in: studentUserIds },
+            OR: [{ submittedAt: { not: null } }, { gradedAt: { not: null } }],
           },
           select: { assignmentId: true, studentId: true, grade: true, score: true, submittedAt: true, gradedAt: true },
         })
@@ -238,7 +241,9 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     approvedApplications.map((a) => [a.applicantUserId, a.id]),
   );
   const performanceByApp: Record<string, Record<string, { grade: string | null; score: number | null; needsRegrade: boolean }>> = {};
+  const handedIn = new Map<string, number>();
   for (const sub of submissionsForRoster) {
+    if (sub.submittedAt) handedIn.set(sub.assignmentId, (handedIn.get(sub.assignmentId) ?? 0) + 1);
     const appId = userIdToAppId.get(sub.studentId);
     if (!appId) continue;
     if (!performanceByApp[appId]) performanceByApp[appId] = {};
@@ -320,7 +325,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     })),
     workspaceDocs,
     favoriteIds: [...favoriteIds],
-    assignments,
+    assignments: assignments.map((a) => ({ ...a, handedIn: handedIn.get(a.id) ?? 0 })),
     announcements,
     threads,
     // One email per slot, shared by every course. Keyed by slot so the editor

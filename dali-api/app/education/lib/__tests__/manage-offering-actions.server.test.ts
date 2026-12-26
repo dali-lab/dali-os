@@ -64,6 +64,7 @@ import { isCore } from "~/lib/roles";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { runOfferingAction } from "~/education/lib/offerings.server";
 import { decideApplication } from "~/education/lib/decisions.server";
+import { upsertStudentNote } from "~/education/lib/student-notes.server";
 import { saveAttendance } from "~/education/lib/attendance.server";
 import { createPost, deletePost } from "~/education/lib/discussions.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
@@ -219,6 +220,17 @@ describe("content intents", () => {
     db.educationApplication.findUnique.mockResolvedValue({ offeringId: "other" });
     const res = (await run({ intent: "save-student-note", applicationId: "a1" })) as Response;
     expect(res.status).toBe(404);
+  });
+
+  it.each([
+    [{ feedback: "Good" }, { feedback: "Good", internalNote: undefined }],
+    [{ internalNote: "Strong hire" }, { feedback: undefined, internalNote: "Strong hire" }],
+    [{ feedback: "", internalNote: "" }, { feedback: "", internalNote: "" }],
+  ])("save-student-note leaves alone a note that wasn't sent: %j", async (sent, saved) => {
+    db.educationApplication.findUnique.mockResolvedValue({ offeringId: "off1" });
+    vi.mocked(upsertStudentNote).mockResolvedValue({ ok: true });
+    await run({ intent: "save-student-note", applicationId: "a1", ...sent } as Record<string, string>);
+    expect(upsertStudentNote).toHaveBeenCalledWith({ applicationId: "a1", actorId: "u1", ...saved });
   });
 
   it("bind-certificate-template is Core only", async () => {

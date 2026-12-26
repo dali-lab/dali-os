@@ -406,7 +406,7 @@ export const ActionSchema = z.discriminatedUnion("intent", [
     intent: z.literal("create-form"),
     name: z.string().trim().min(1).max(120),
     folderPageId: z.string().optional(),
-    workspaceType: z.enum(["Lab", "Core", "Project", "Member"]).optional(),
+    workspaceType: z.enum(["Lab", "Core", "Project", "Member", "EducationOffering"]).optional(),
     workspaceId: z.string().min(1).optional(),
   }),
   z.object({
@@ -430,6 +430,11 @@ export const ActionSchema = z.discriminatedUnion("intent", [
     description: z.string().optional(), // JSON-encoded ProseMirror doc
   }),
   z.object({ intent: z.literal("discard-draft"), id: z.string().min(1) }),
+  z.object({
+    intent: z.literal("open-version"),
+    id: z.string().min(1),
+    versionId: z.string().min(1),
+  }),
   z.object({
     // "Publish" — freeze the working copy into a new version and publish the
     // form in one step (publishing is skipped for managed forms, whose
@@ -507,7 +512,7 @@ function parseWindowBoundary(raw: string | undefined): Date | null | "invalid" {
 
 export type FormsActionResult =
   // `formId` is set by duplicate-form so the UI can jump to the new copy.
-  | { ok: true; formId?: string }
+  | { ok: true; formId?: string; resumed?: boolean }
   | { error: string; status: number };
 
 export async function runFormsAction(
@@ -540,6 +545,8 @@ export async function runFormsAction(
 
   switch (input.intent) {
     case "create-form": {
+      const ownedByOne = input.workspaceType === "Project" || input.workspaceType === "EducationOffering";
+      if (ownedByOne && !input.workspaceId && !input.folderPageId) return { error: "Choose where the form goes", status: 400 };
       const created = await createItem({
         kind: "Form",
         title: input.name,
@@ -678,6 +685,22 @@ export async function runFormsAction(
       await clearFormDraftRoom(input.id);
       return { ok: true };
     }
+    case "open-version": {
+      const version = await prisma.formVersion.findUnique({
+        where: { id: input.versionId },
+        select: { formId: true, questions: true, form: { select: { draftQuestions: true } } },
+      });
+      if (!version || version.formId !== input.id)
+        return { error: "Version not found", status: 404 };
+      if (version.form.draftQuestions !== null) return { ok: true, resumed: true };
+      const { showInFormDraftRoom } = await import("~/forms/lib/form-draft-room.server");
+      await showInFormDraftRoom(
+        input.id,
+        normalizeQuestionBodies((version.questions as unknown as Question[]) ?? []),
+        userId,
+      );
+      return { ok: true };
+    }
     case "save-version": {
       const exists = await prisma.form.findUnique({
         where: { id: input.id },
@@ -784,7 +807,7 @@ export async function runFormsAction(
         if (e instanceof VersionLockedError) {
           return {
             error:
-              "This version already has responses and can't be edited — save it as a new version instead.",
+              "This version already has responses and can't be edited. Save it as a new version instead.",
             status: 409,
           };
         }

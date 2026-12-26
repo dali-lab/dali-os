@@ -476,3 +476,28 @@ describe("New menu: New deck from PowerPoint", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 });
+
+describe("New in a course", () => {
+  const course = scope({ id: "education", items: [{ ...node("o1", null), type: "folder" }] });
+  const row = (testId: string) => document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.closest<HTMLElement>('[role="menuitem"]')!;
+
+  it("offers documents, but not whiteboards or slide decks, and says why", async () => {
+    const createWhiteboard = vi.fn();
+    const createSlides = vi.fn();
+    await mountMenu(course, "o1", { createWhiteboard, createSlides });
+    expect(row("drive-new-doc-education").getAttribute("aria-disabled")).not.toBe("true");
+    for (const [id, reason] of [["drive-new-whiteboard-education", "Courses can't hold whiteboards"], ["drive-new-slides-education", "Courses can't hold slide decks"]]) {
+      expect(row(id).textContent).toContain(reason);
+      await act(async () => row(id).click());
+    }
+    expect(createWhiteboard).not.toHaveBeenCalled();
+    expect(createSlides).not.toHaveBeenCalled();
+  });
+
+  it("still offers both in Lab", async () => {
+    const createWhiteboard = vi.fn();
+    await mountMenu(scope({ id: "lab" }), null, { createWhiteboard });
+    await act(async () => row("drive-new-whiteboard-lab").click());
+    expect(createWhiteboard).toHaveBeenCalledTimes(1);
+  });
+});

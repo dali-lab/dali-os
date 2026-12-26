@@ -4,7 +4,7 @@ import { termChoices } from "~/lib/terms.shared";
 // ActivityTeamsEditor.
 
 import { RecordHeader } from "~/components/os-section";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Form, redirect, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
 import { Archive, Copy, Lock, Trash2 } from "lucide-react";
 import type { Route } from "./+types/admin.activities.$id";
@@ -21,6 +21,7 @@ import { prisma } from "~/lib/db.server";
 import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { useDialog, type ConfirmOptions } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { EditorBar } from "~/components/shell/EditorBar";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
@@ -328,6 +329,7 @@ function ActivityEditor({ activity, terms, groups, eventCount, roster, teams: sa
 
   // Local times are filled in after mount: the server doesn't know the viewer's zone.
   useEffect(() => {
+    if (saved) return;
     const loaded = {
       ...current,
       startsAt: toLocalInputValue(activity.startsAt as unknown as string),
@@ -338,11 +340,23 @@ function ActivityEditor({ activity, terms, groups, eventCount, roster, teams: sa
   }, []);
 
   // The page's data reloads once a save has gone through.
+  const shownActivity = useRef(activity);
   useEffect(() => {
+    if (shownActivity.current === activity) return;
+    shownActivity.current = activity;
     if (!sent || error) return;
     setSaved(sent);
     setSent(null);
   }, [activity]);
+
+  const toast = useToast();
+  const heard = useRef<typeof actionData>(undefined);
+  useEffect(() => {
+    if (!error || heard.current === actionData) return;
+    heard.current = actionData;
+    setSent(null);
+    if (!dirty) toast.error(error);
+  }, [actionData]);
 
   async function run(intent: "publish" | "unpublish" | "archive" | "clone" | "delete") {
     const ask = ASKS_FIRST[intent];

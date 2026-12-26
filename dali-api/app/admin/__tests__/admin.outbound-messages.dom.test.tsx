@@ -15,7 +15,16 @@ import { getButton, renderDom } from "~/test-utils/render";
 import AdminOutboundMessages from "~/admin/routes/admin.outbound-messages";
 
 let where = "";
-async function mount(search: string, over: Record<string, unknown>) {
+const message = (over: Record<string, unknown>) => ({
+  id: "om-1", channel: "email", target: "ada@example.edu", recipientName: "Ada", subject: "Welcome", eventType: null, purpose: null,
+  status: "Pending", attempts: 0, lastError: null, createdAt: "2026-01-01T00:00:00.000Z", sentAt: null, ...over,
+});
+
+async function mount(
+  search: string,
+  over: Record<string, unknown> | (() => Record<string, unknown>),
+  action?: () => unknown,
+) {
   const Page = () => {
     where = useLocation().search;
     return <ToastProvider><DialogProvider><AdminOutboundMessages /></DialogProvider></ToastProvider>;
@@ -24,7 +33,8 @@ async function mount(search: string, over: Record<string, unknown>) {
     {
       path: "/",
       Component: Page,
-      loader: () => ({ messages: [], statusFilter: "", q: "", isAdmin: true, counts: {}, total: 0, matching: 0, page: 1, hasNext: false, ...over }),
+      loader: () => ({ messages: [], statusFilter: "", q: "", isAdmin: true, counts: {}, total: 0, matching: 0, page: 1, hasNext: false, ...(typeof over === "function" ? over() : over) }),
+      action: action as never,
     },
   ]);
   const { container } = renderDom(<Stub initialEntries={[`/${search}`]} />);
@@ -54,4 +64,43 @@ it("shows how many failed without opening a filter, and one press lists them", a
   await pickCount("Status", "Failed");
   await vi.waitFor(() => expect(where).toBe("?status=Dead"));
   expect(el.querySelector('[role="group"] [data-meaning="stopped"]')).not.toBeNull();
+});
+
+const press = (scope: HTMLElement, label: string) =>
+  act(async () => {
+    getButton(scope, label).click();
+    await new Promise((r) => setTimeout(r, 30));
+  });
+
+it("says so and refreshes the row when a canceled message had already gone out", async () => {
+  let status = "Pending";
+  const el = await mount(
+    "",
+    () => ({ messages: [message({ status })], counts: { [status]: 1 }, total: 1, matching: 1 }),
+    () => {
+      status = "Sent";
+      return Response.json({ error: "This message already went out or was canceled." }, { status: 409 });
+    },
+  );
+  await press(el, "Cancel send");
+  await press(document.querySelector<HTMLElement>("[role=dialog]")!, "Cancel message");
+  expect(document.querySelector("[data-toasts]")!.textContent).toContain("This message already went out or was canceled.");
+  expect(el.querySelector("li")!.textContent).toContain("StatusSent");
+  expect(el.textContent).not.toContain("Cancel send");
+});
+
+it("says how many failed messages were re-queued, even when none is left to retry", async () => {
+  let dead = 2;
+  const el = await mount(
+    "",
+    () => ({ messages: [message({ status: dead ? "Dead" : "Pending" })], counts: { Dead: dead }, total: 2, matching: 2 }),
+    () => {
+      dead = 0;
+      return { ok: true, count: 2 };
+    },
+  );
+  await press(el, "Retry all failed");
+  await press(document.querySelector<HTMLElement>("[role=dialog]")!, "Retry all");
+  expect(el.textContent).not.toContain("Retry all failed");
+  expect(document.querySelector("[data-toasts]")!.textContent).toContain("2 messages re-queued.");
 });

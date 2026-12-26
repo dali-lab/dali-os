@@ -66,6 +66,8 @@ const fakeApp = {
   domainId: "dom1",
   domain: { displayName: "Design", name: "design" },
   challengeVersion: null,
+  submittedAt: new Date("2026-09-15"),
+  closureReason: null,
   application: {
     id: "app1",
     user: { firstName: "Alice", lastName: "Smith" },
@@ -81,6 +83,8 @@ function makeApp(opts: { daId: string; appId: string; first: string; last: strin
     id: opts.daId,
     domainId: opts.domainId ?? "dom1",
     domain: { displayName: opts.domain ?? "Design", name: "design" },
+    submittedAt: new Date("2026-09-15") as Date | null,
+    closureReason: null as string | null,
     application: {
       id: opts.appId,
       user: { firstName: opts.first, lastName: opts.last },
@@ -410,6 +414,23 @@ describe("list_applications paging", () => {
     expect(first.applications.map((r) => r.applicantName)).toEqual(["Applicant 1"]);
     const second = await run({ limit: 1, cursor: first.page.nextCursor! });
     expect(second.applications.map((r) => r.applicantName)).toEqual(["Applicant 2"]);
+  });
+
+  it("reads each domain's own state, so an unsent one is a draft and a withdrawn one is withdrawn", async () => {
+    const row = (daId: string, over: object) => ({ ...makeApp({ daId, appId: "app1", first: "Ada", last: "Test" }), ...over });
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      row("da1", { submittedAt: new Date("2026-09-20") }),
+      row("da2", { submittedAt: null }),
+      row("da3", { closureReason: "WithdrawnByApplicant" }),
+    ]);
+    const all = (await run({})).applications as unknown as { domainApplicationId: string; status: string; submittedAt: string | null }[];
+    expect(all.map((r) => [r.domainApplicationId, r.status, r.submittedAt])).toEqual([
+      ["da1", "Submitted", "2026-09-20T00:00:00.000Z"],
+      ["da2", "Draft", null],
+      ["da3", "Withdrawn", "2026-09-15T00:00:00.000Z"],
+    ]);
+    const only = (await run({ status: "Submitted" })).applications as unknown as { domainApplicationId: string }[];
+    expect(only.map((r) => r.domainApplicationId)).toEqual(["da1"]);
   });
 
   it("gives no submitted date for a reopened application until it is sent again", async () => {

@@ -6,6 +6,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { StatusTag } from "~/components/ui/Pill";
 import { SaveStatus, type SaveState } from "~/components/ui/SaveStatus";
 import { useIsMobile } from "~/hooks/useIsMobile";
+import { cn } from "~/lib/cn";
 import type { StatusWord } from "~/lib/status-meaning";
 
 type EditorPreview = { to: string } | { onClick: () => void; on?: boolean; pending?: boolean };
@@ -51,7 +52,11 @@ export function EditorBar({
   const tags = (
     <>
       {status && <StatusTag word={status} />}
-      {hasChanges && <StatusTag word="Changes not published" />}
+      {hasChanges && (
+        <span className={cn("inline-flex", save === "error" && "md:max-xl:hidden")}>
+          <StatusTag word="Changes not published" />
+        </span>
+      )}
     </>
   );
   const saved = save ? (

@@ -3,7 +3,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar } from "~/components/FilterBar";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import {
   ClipboardCheck,
@@ -32,6 +32,7 @@ import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Menu, Select } from "~/components/ui/floating";
 import { EditMeetingModal } from "~/calendar/components/EditMeetingModal";
+import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { useCancelAttendanceEvent } from "~/calendar/lib/attendance-cancel";
 import { STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
 import { ABSENCE_NOTE_MAX } from "~/components/AbsenceNoteButton";
@@ -166,13 +167,15 @@ export default function AttendancePage() {
   const data = useLoaderData<typeof loader>();
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [sort, setSort] = useState<AttendeeSort>("name-asc");
+  const [cancels, setCancels] = useState(0);
+  const onCancelled = useCallback(() => setCancels((n) => n + 1), []);
 
   const { items: events, pager } = useLoadMore<AttendanceEvent>({
     items: data.events,
     nextCursor: data.nextCursor,
     fetchPage: fetchOlder(data.q),
     idOf: (e) => e.id,
-    resetKey: data.q,
+    resetKey: `${cancels}\n${data.q}`,
   });
 
   const { now, upcoming, past } = useMemo(() => {
@@ -208,9 +211,9 @@ export default function AttendancePage() {
             <NoAttendanceMatchState onClear={() => setQuery("")} />
           ) : (
             <>
-              <EventSection title="Happening now" events={now} sort={sort} />
-              <EventSection title="Upcoming" events={upcoming} sort={sort} />
-              <EventSection title="Past" events={past} sort={sort} />
+              <EventSection title="Happening now" events={now} sort={sort} onCancelled={onCancelled} />
+              <EventSection title="Upcoming" events={upcoming} sort={sort} onCancelled={onCancelled} />
+              <EventSection title="Past" events={past} sort={sort} onCancelled={onCancelled} />
               <LoadMore {...pager} />
             </>
           )}
@@ -224,10 +227,12 @@ function EventSection({
   title,
   events,
   sort,
+  onCancelled,
 }: {
   title: string;
   events: AttendanceEvent[];
   sort: AttendeeSort;
+  onCancelled: () => void;
 }) {
   if (events.length === 0) return null;
   return (
@@ -238,7 +243,7 @@ function EventSection({
       </h2>
       <ul className="flex flex-col gap-3">
         {events.map((event) => (
-          <EventCard key={event.id} event={event} sort={sort} />
+          <EventCard key={event.id} event={event} sort={sort} onCancelled={onCancelled} />
         ))}
       </ul>
     </section>
@@ -313,9 +318,22 @@ function useSaveChange(event: AttendanceEvent, onCard: (card: AttendanceEvent) =
   };
 }
 
-function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: AttendeeSort }) {
+function EventCard({
+  event: loaded,
+  sort,
+  onCancelled,
+}: {
+  event: AttendanceEvent;
+  sort: AttendeeSort;
+  onCancelled: () => void;
+}) {
   const tz = useUserTimeZone();
-  const cancelFetcher = useFetcher();
+  const cancelFetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  useFetcherErrorToast(cancelFetcher);
+  const cancelled = cancelFetcher.data?.ok === true;
+  useEffect(() => {
+    if (cancelled) onCancelled();
+  }, [cancelled, onCancelled]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [refreshed, setRefreshed] = useState<AttendanceEvent | null>(null);

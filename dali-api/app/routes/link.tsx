@@ -226,7 +226,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           your account. Sign in to continue, then you'll confirm the device.
         </div>
         <p className="mt-4 text-sm text-muted-foreground">
-          Pairing code <CodeChip code={data.userCode} /> — after signing in,
+          Pairing code <CodeChip code={data.userCode} />. After signing in,
           return to this page to approve.
         </p>
         <div className="mt-5">
@@ -270,9 +270,9 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
         revoke it.
       </Notice>
       <p className="mt-3 text-xs text-muted-foreground">
-        Approving as <strong>{data.email}</strong> —{" "}
+        Approving as <strong>{data.email}</strong>.{" "}
         <Link to="/logout" className="underline hover:text-foreground">
-          not you? Switch account
+          Not you? Switch account
         </Link>
       </p>
       <Form method="post" action="/auth/pair/approve" className="mt-5 flex gap-3">

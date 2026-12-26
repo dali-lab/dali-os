@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, useId, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -171,6 +171,7 @@ function ModuleCard({
   change,
   onChange,
   dropTarget,
+  show,
 }: {
   index: number;
   journey: Journey;
@@ -179,10 +180,21 @@ function ModuleCard({
   change?: "Added" | "Edited";
   onChange: (fn: (j: Journey) => Journey) => void;
   dropTarget: boolean;
+  /** A new object each time this card should open and come into view. */
+  show: { id: string } | null;
 }) {
   const dialog = useDialog();
   const sortable = useSortable({ id: dndId.module(mod.id) });
   const [open, setOpen] = useState(true);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const shown = useRef<{ id: string } | null>(null);
+  useEffect(() => {
+    if (!show || shown.current === show) return;
+    shown.current = show;
+    setOpen(true);
+    titleRef.current?.scrollIntoView({ block: "center" });
+    titleRef.current?.focus({ preventScroll: true });
+  }, [show]);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [pagesOpenAt, setPagesOpenAt] = useState<string | null | undefined>(undefined);
   const update = (fn: (m: JourneyModule) => JourneyModule) => onChange((d) => updateModule(d, mod.id, fn));
@@ -250,6 +262,7 @@ function ModuleCard({
         <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
         <span className="h-6 w-px shrink-0 bg-muted" aria-hidden />
         <TextInput
+          ref={titleRef}
           variant="bare"
           aria-label="Module title"
           value={mod.title}
@@ -468,14 +481,17 @@ export function EditorModuleList({
   journey,
   issues,
   changes = {},
+  moduleToShow = null,
   onChange,
 }: {
   journey: Journey;
   issues: JourneyIssue[];
   /** What a live journey's draft changed, by module. */
   changes?: Record<string, "Added" | "Edited">;
+  moduleToShow?: { id: string } | null;
   onChange: (fn: (j: Journey) => Journey) => void;
 }) {
+  const contextId = useId();
   const sensors = useSlideSortSensors(4);
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [dropModuleId, setDropModuleId] = useState<string | null>(null);
@@ -509,6 +525,7 @@ export function EditorModuleList({
 
   return (
     <DndContext
+      id={contextId}
       sensors={sensors}
       collisionDetection={moduleListCollision}
       accessibility={{ announcements }}
@@ -529,6 +546,7 @@ export function EditorModuleList({
               change={changes[mod.id]}
               onChange={onChange}
               dropTarget={dropModuleId === mod.id}
+              show={moduleToShow?.id === mod.id ? moduleToShow : null}
             />
           ))}
         </ol>

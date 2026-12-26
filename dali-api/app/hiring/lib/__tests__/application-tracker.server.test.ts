@@ -151,6 +151,31 @@ describe("loadApplicationTracker", () => {
     expect(result.addableDomainNames).toEqual(["Engineering"]);
   });
 
+  it("doesn't offer an edit for an open domain they withdrew from", async () => {
+    pinNow("2026-10-21T14:00:00Z");
+    mockPrisma.domainApplicationCycle.findMany.mockResolvedValue([
+      { domainId: "engs", closeDate: new Date("2026-10-26T03:59:59Z"), domain: { name: "Engineering" } },
+      { domainId: "pm", closeDate: new Date("2026-10-24T03:59:59Z"), domain: { name: "Product" } },
+    ]);
+    const submittedAt = new Date("2026-10-15");
+    const withdrawn = da({ domainId: "engs", submittedAt, closureReason: "WithdrawnByApplicant" });
+    const load = async (...domainApplications: unknown[]) => {
+      mockPrisma.application.findFirst.mockResolvedValue({
+        id: "app-1",
+        statusUpdates: [{ newStatus: "Submitted", createdAt: submittedAt }],
+        domainApplications,
+      });
+      return loadApplicationTracker(USER_ID, CYCLE_ID, "Open");
+    };
+    const alone = await load(withdrawn);
+    expect(alone.hasOpenSelectedDomain).toBe(false);
+    expect(alone.domainApplications[0].withdrawnByApplicant).toBe(true);
+    const both = await load(withdrawn, da({ id: "da-2", domainId: "pm", submittedAt }));
+    expect(both.hasOpenSelectedDomain).toBe(true);
+    expect(both.deadline).toBe("2026-10-24T03:59:59.000Z");
+    expect(both.domainApplications[1].withdrawnByApplicant).toBe(false);
+  });
+
   it("deadline stays on the applicant's own open domain when one is open", async () => {
     pinNow("2026-10-21T14:00:00Z");
     mockPrisma.applicationCycle.findUnique.mockResolvedValue({ closeDate: new Date("2026-10-21T03:59:59Z") });

@@ -1,4 +1,5 @@
 import { formatDateShort } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Table } from "~/components/ui/Table";
 import { GraduationCap } from "lucide-react";
@@ -50,15 +51,16 @@ const STAGE_DOTS: Record<RosterStage, StatusMeaning> = {
 };
 
 
-const fmt = (iso: string) => formatDateShort(iso);
 
-function inviteCell(r: RosterRow): string {
+function inviteCell(r: RosterRow, fmt: (iso: string) => string): string {
   if (!r.inviteSentAt) return "Not sent";
   const when = r.inviteUsedAt ? `Used ${fmt(r.inviteUsedAt)}` : r.stage === "linkExpired" && r.inviteExpiresAt ? `Expired ${fmt(r.inviteExpiresAt)}` : `Sent ${fmt(r.inviteSentAt)}`;
   return r.batch ? `${r.batch} · ${when}` : when;
 }
 
 export function RosterTab({ rows }: { rows: RosterRow[] }) {
+  const timeZone = useUserTimeZone();
+  const fmt = (iso: string) => formatDateShort(iso, timeZone);
   const os = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
@@ -239,7 +241,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                   </td>
                 )}
                 {columns.contact && <td className="text-muted-foreground">{r.contactEmail ?? "No address"}</td>}
-                {columns.invite && <td className="whitespace-nowrap text-muted-foreground">{inviteCell(r)}</td>}
+                {columns.invite && <td className="whitespace-nowrap text-muted-foreground">{inviteCell(r, fmt)}</td>}
                 {columns.lastSignIn && (
                   <td className="whitespace-nowrap text-muted-foreground">{r.lastActiveAt ? fmt(r.lastActiveAt) : "Never"}</td>
                 )}

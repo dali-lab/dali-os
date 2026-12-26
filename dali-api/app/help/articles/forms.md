@@ -90,7 +90,7 @@ Open a version and use the tabs at the top to move between **Questions**, **Summ
 
 Forms tied to staffing slots add **Slot** to the filter bar in both views.
 
-In Responses, **Member columns** adds columns about each respondent's time in the lab: **Project history** (every project and the terms they worked on it), **Terms in lab** (the count and each term) and **Current role** (each domain and level, plus any Core title, from their latest term). They fill in only for members who were signed in when they responded, and they aren't part of **Export**.
+In Responses, click **Add a column** (the +) to add columns about each respondent's time in the lab: **Project history** (every project and the terms they worked on it), **Terms in lab** (the count and each term) and **Current role** (each domain and level, plus any Core title, from their latest term). They fill in only for members who were signed in when they responded, and they aren't part of **Export**.
 
 ### Filter by answer
 

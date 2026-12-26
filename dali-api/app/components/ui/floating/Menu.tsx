@@ -46,6 +46,8 @@ import { usePanelClass } from "./os-styles";
 /** A plain letter, not a shortcut: it looks for a row, and must not reach the page's own shortcuts. */
 const isTyping = (e: KeyboardEvent) => e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey;
 
+const isTextField = (target: EventTarget) => target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea"));
+
 /** Keys an open menu keeps to itself. Tab closes it, back to its button. */
 export function menuKeyDown(close: () => void) {
   return (e: KeyboardEvent) => {
@@ -441,6 +443,8 @@ export function MenuSub({
                 e.preventDefault();
                 e.stopPropagation();
                 focusRow(e.key === "ArrowDown" ? 1 : -1);
+              } else if (isTextField(e.target) && (e.key === "Home" || e.key === "End" || isTyping(e))) {
+                e.stopPropagation();
               } else if (e.key === "Home" || e.key === "End") {
                 e.preventDefault();
                 e.stopPropagation();

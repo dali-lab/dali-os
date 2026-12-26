@@ -114,7 +114,7 @@ describe("TaskPanel autosave", () => {
     ]);
     calls.length = 0;
     await click(q("[data-panel-body=task] input[type=checkbox]"));
-    expect(writes()[0]!.body).toEqual({ checklist: [{ text: "First", done: true }] });
+    expect(writes()[0]!.body).toEqual({ checklist: [{ text: "First", done: true }, { text: "Second", done: false }] });
   });
 
   it("moves the task through the move endpoint when the status changes", async () => {

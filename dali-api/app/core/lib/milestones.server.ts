@@ -1,4 +1,5 @@
 import { Prisma, prisma } from "~/lib/db.server";
+import { easternToday } from "~/lib/lab-weeks.shared";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
 import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
@@ -181,7 +182,7 @@ export async function listShowOnProjectsMilestones(termId: string, projectId?: s
 /** Notes from Core meetings held during the term's lab weeks, oldest first. */
 export async function listCoreMeetingNotes(span: { startMs: number; endMs: number }): Promise<MeetingNoteLink[]> {
   const from = weekRange(span, MILESTONE_WEEKS[0]).startMs;
-  const to = weekRange(span, MILESTONE_WEEKS[MILESTONE_WEEKS.length - 1]).endMs + 86_400_000;
+  const to = weekRange(span, MILESTONE_WEEKS[MILESTONE_WEEKS.length - 1]).endMs + 2 * 86_400_000;
   const pages = await prisma.page.findMany({
     where: {
       archivedAt: null,
@@ -194,7 +195,7 @@ export async function listCoreMeetingNotes(span: { startMs: number; endMs: numbe
   });
   return pages.flatMap((p) => {
     const occurredMs = p.meetingOccurrenceStart!.getTime();
-    const week = weekOf(span, occurredMs);
+    const week = weekOf(span, easternToday(p.meetingOccurrenceStart!));
     if (week === null) return [];
     return [{ id: p.id, title: p.title, meetingTitle: p.meetingNote?.title ?? p.title, occurredMs, week }];
   });
@@ -239,26 +240,28 @@ async function assertGroups(groupIds: string[]): Promise<string[]> {
   return unique;
 }
 
-async function assertProjects(termId: string, projectIds: string[]): Promise<string[]> {
+async function assertProjects(termId: string, projectIds: string[], held: string[] = []): Promise<string[]> {
   const unique = [...new Set(projectIds)];
-  if (unique.length === 0) return [];
+  const added = unique.filter((id) => !held.includes(id));
+  if (added.length === 0) return unique;
   const rows = await prisma.project.findMany({
-    where: { id: { in: unique }, projectTerms: { some: { termId } } },
+    where: { id: { in: added }, projectTerms: { some: { termId } } },
     select: { id: true },
   });
-  if (rows.length !== unique.length) throw new MilestoneError("Projects must run this term");
+  if (rows.length !== added.length) throw new MilestoneError("Projects must run this term");
   return unique;
 }
 
-async function assertOwners(termId: string, ownerIds: string[]): Promise<string[]> {
+async function assertOwners(termId: string, ownerIds: string[], held: string[] = []): Promise<string[]> {
   const unique = [...new Set(ownerIds)];
-  if (unique.length === 0) return [];
+  const added = unique.filter((id) => !held.includes(id));
+  if (added.length === 0) return unique;
   const rows = await prisma.coreAssignment.findMany({
-    where: { userId: { in: unique }, termId },
+    where: { userId: { in: added }, termId },
     select: { userId: true },
     distinct: ["userId"],
   });
-  if (rows.length !== unique.length) throw new MilestoneError("Owners must be current Core members");
+  if (rows.length !== added.length) throw new MilestoneError("Owners must be current Core members");
   return unique;
 }
 
@@ -407,7 +410,14 @@ export async function updateMilestone(
 ): Promise<{ deleted: true } | { deleted: false; item: MilestoneItem }> {
   const existing = await prisma.coreMilestone.findUnique({
     where: { id: input.id },
-    select: { id: true, termId: true, week: true, kind: true },
+    select: {
+      id: true,
+      termId: true,
+      week: true,
+      kind: true,
+      owners: { select: { userId: true } },
+      projects: { select: { projectId: true } },
+    },
   });
   if (!existing) throw new MilestoneError("Milestone not found", 404);
 
@@ -416,10 +426,16 @@ export async function updateMilestone(
     return { deleted: true };
   }
 
-  const ownerIds = input.ownerIds ? await assertOwners(existing.termId, input.ownerIds) : null;
+  const ownerIds = input.ownerIds
+    ? await assertOwners(existing.termId, input.ownerIds, existing.owners.map((o) => o.userId))
+    : null;
   const groupIds = input.groupIds ? await assertGroups(input.groupIds) : null;
   const projectIds =
-    input.showOnProjects === true ? [] : input.projectIds ? await assertProjects(existing.termId, input.projectIds) : null;
+    input.showOnProjects === true
+      ? []
+      : input.projectIds
+        ? await assertProjects(existing.termId, input.projectIds, existing.projects.map((p) => p.projectId))
+        : null;
   const notes = notesData(input);
   const due = dueOnData(input.dueOn);
   const kindChanged = input.kind !== undefined && input.kind !== existing.kind;

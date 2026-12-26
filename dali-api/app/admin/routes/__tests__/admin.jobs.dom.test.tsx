@@ -43,6 +43,8 @@ const job = (name: string, over: Record<string, unknown> = {}) => ({
 });
 
 const JOBS = [job("alpha"), job("bravo"), job("charlie")];
+let jobs = JOBS;
+let run: (name: string) => unknown = () => ({ ok: true, error: null });
 
 let container: HTMLDivElement;
 let root: Root;
@@ -62,9 +64,9 @@ async function mount(url = "/") {
             </DialogProvider>
           </ToastProvider>
         ),
-        loader: () => ({ jobs: JOBS, isAdmin: true }),
+        loader: () => ({ jobs, isAdmin: true }),
       },
-      { path: "/api/jobs/:name", loader: () => ({ runs: [] }) },
+      { path: "/api/jobs/:name", loader: () => ({ runs: [] }), action: ({ params }) => run(params.name!) },
     ],
     { initialEntries: [url] },
   );
@@ -100,6 +102,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   document.body.innerHTML = "";
+  jobs = JOBS;
 });
 
 describe("admin jobs side panel", () => {
@@ -183,5 +186,58 @@ describe("counts above the list", () => {
     await mount("/?q=bravo&status=paused");
     expect(statusCounts()).toEqual(["All1", "Needs attention0", "Paused0"]);
     expect(container.querySelector("[aria-pressed=true]")!.textContent).toBe("Paused0");
+  });
+});
+
+describe("running a job", () => {
+  const failing = (name: string) => job(name, { health: "failing", lastStatus: "Error", lastError: "boom" });
+  const toasts = () => document.querySelector("[data-toasts]")!.textContent;
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+
+  async function runFrom(scope: ParentNode | null) {
+    const buttons = [...scope!.querySelectorAll<HTMLButtonElement>("button")];
+    await click(buttons.find((b) => (b.getAttribute("aria-label") ?? b.textContent) === "Retry now") ?? null);
+    const confirm = [...document.querySelectorAll<HTMLElement>("[role=dialog]")].at(-1)!;
+    await click([...confirm.querySelectorAll("button")].find((b) => b.textContent === "Run now")!);
+  }
+
+  it("says each job ran after it leaves the filtered list", async () => {
+    jobs = [failing("alpha"), failing("bravo")];
+    const finish: Record<string, () => void> = {};
+    run = (name) =>
+      new Promise((resolve) => {
+        finish[name] = () => {
+          jobs = jobs.map((j) => (j.name === name ? job(name, { lastStatus: "Success" }) : j));
+          resolve({ ok: true, error: null });
+        };
+      });
+    await mount("/?status=attention");
+    await runFrom(rowButton("alpha")!.closest("tr"));
+    await runFrom(rowButton("bravo")!.closest("tr"));
+    finish.alpha();
+    await settle();
+    expect(rowButton("alpha")).toBeNull();
+    expect(toasts()).toContain("alpha ran");
+    finish.bravo();
+    await settle();
+    expect(toasts()).toContain("bravo ran");
+    expect(toasts()!.split("alpha ran")).toHaveLength(2);
+  });
+
+  it("keeps an open panel and its unsaved interval after its job leaves the filter", async () => {
+    jobs = [failing("alpha")];
+    run = () => {
+      jobs = [job("alpha", { lastStatus: "Success" })];
+      return { ok: true, error: null };
+    };
+    await mount("/?status=attention&side=job:alpha");
+    expect(panel()?.textContent).toContain("1 of 1");
+    await type(interval(), "9");
+    await runFrom(panel());
+    await settle();
+    expect(rowButton("alpha")).toBeNull();
+    expect(interval().value).toBe("9");
+    expect(panel()?.textContent).not.toMatch(/\d of \d/);
+    expect(document.querySelector("[aria-label='Next']")).toBeNull();
   });
 });

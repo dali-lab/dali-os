@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Form, useLoaderData } from "react-router";
 import { Plus } from "lucide-react";
 import type { loader } from "~/hiring/routes/confidentiality-agreements.$id";
 import { DocEditor } from "~/components/doc";
+import { useLeaveGuard } from "~/components/leave-guard";
+import { useDialog } from "~/components/ui/dialog";
+import { DISCARD_CHANGES } from "~/components/ui/dialog-context";
 import { ManagedEditorShell } from "~/components/editor/ManagedEditorShell";
 import { SectionHeading } from "~/components/SectionHeading";
 import { VersionList, nextVersionNumber } from "~/hiring/components/VersionList";
@@ -20,9 +23,28 @@ export function ConfidentialityAgreementDetail() {
   const selected = agreement.versions.find((v) => v.id === selectedVersionId) ?? agreement.versions[0] ?? null;
   const [draftBody, setDraftBody] = useState<unknown>(selected?.body ?? []);
 
+  const [dirty, setDirty] = useState(false);
+  const untouched = useRef("");
+  const dialog = useDialog();
+  useLeaveGuard({
+    dirty: () => dirty,
+    blocks: ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname,
+  });
+
   const startDraft = () => {
-    setDraftBody(selected?.body ?? []);
+    const body = selected?.body ?? [];
+    untouched.current = JSON.stringify(body);
+    setDraftBody(body);
     setDrafting(true);
+  };
+  const stopDrafting = () => {
+    setDrafting(false);
+    setDirty(false);
+  };
+  const dropDraft = async () => {
+    if (dirty && !(await dialog.confirm(DISCARD_CHANGES))) return false;
+    stopDrafting();
+    return true;
   };
   const newVersion = canEdit && (
     <Button onClick={startDraft}>
@@ -42,9 +64,8 @@ export function ConfidentialityAgreementDetail() {
           versions={agreement.versions}
           selectedId={selected?.id ?? null}
           drafting={drafting}
-          onSelect={(id) => {
-            setSelectedVersionId(id);
-            setDrafting(false);
+          onSelect={async (id) => {
+            if (await dropDraft()) setSelectedVersionId(id);
           }}
         />
       }
@@ -55,7 +76,7 @@ export function ConfidentialityAgreementDetail() {
           className="overflow-hidden rounded-os-card border border-border bg-card"
           onSubmit={() => {
             setSelectedVersionId(null);
-            setDrafting(false);
+            stopDrafting();
           }}
         >
           <input type="hidden" name="intent" value="create-version" />
@@ -63,7 +84,7 @@ export function ConfidentialityAgreementDetail() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
             <h2 className="text-base font-semibold text-foreground">Version {nextVersionNumber(agreement.versions)}</h2>
             <div className="flex gap-2">
-              <Button variant="ghost" onClick={() => setDrafting(false)}>
+              <Button variant="ghost" onClick={() => void dropDraft()}>
                 Cancel
               </Button>
               <Button type="submit" disabledReason={isEmptyBody(draftBody) && "Write the agreement first."}>
@@ -75,7 +96,13 @@ export function ConfidentialityAgreementDetail() {
             features="agreement"
             signing={{ mode: "author" }}
             initialContent={draftBody}
-            onChange={setDraftBody}
+            onEditorReady={(editor) => {
+              untouched.current = JSON.stringify(editor.document);
+            }}
+            onChange={(body: unknown) => {
+              setDraftBody(body);
+              setDirty(JSON.stringify(body) !== untouched.current);
+            }}
             placeholder="Write the confidentiality agreement"
             className="py-2"
           />

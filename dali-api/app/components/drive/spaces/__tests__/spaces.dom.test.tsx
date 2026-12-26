@@ -202,6 +202,18 @@ describe("HomePanel", () => {
     expect(await filterColumns()).toEqual(["Type", "Space", "Owner", "Modified"]);
   });
 
+  it("says so when the search itself fails", async () => {
+    await mountHome(home());
+    const input = container.querySelector<HTMLInputElement>("input[aria-label='Search everything in Drive']")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "budget");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => void (await new Promise((r) => setTimeout(r, 350))));
+    expect(container.textContent).toContain("Couldn't search Drive. Try again.");
+    expect(container.querySelector("[aria-label='Searching']")).toBeNull();
+  });
+
   it("hides the meetings section when there are none", async () => {
     await mountHome(home());
     expect(q("home-meetings")).toBeNull();

@@ -74,5 +74,6 @@ describe("AgreementsConsole rows", () => {
     const bar = el.querySelector('[data-slot="filter-bar"]')!;
     expect(bar.firstElementChild!.textContent).toBe("term picker");
     expect(bar.textContent).toBe("term picker Open in DriveIssue all for 26W:primary");
+    expect(bar.querySelector("a")!.getAttribute("href")).toBe("/drive?scope=core&type=agreement");
   });
 });

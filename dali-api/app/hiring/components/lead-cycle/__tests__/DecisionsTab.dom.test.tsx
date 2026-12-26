@@ -269,6 +269,88 @@ describe("DecisionList", () => {
   });
 });
 
+describe("pending decisions while something is running", () => {
+  const onChanged = vi.fn();
+  function Live({ initial, kind = "outcomes" }: { initial: PendingDecision[]; kind?: "outcomes" | "finalize" }) {
+    return <DecisionList kind={kind} decisions={usePendingDecisions(initial, onChanged)} ctx={ctx()} />;
+  }
+  const person = (id: string, firstName: string, over: Record<string, unknown> = {}) =>
+    decision(id, { domainApplication: { domain: { name: "Design" }, application: { user: { firstName, lastName: "X" }, startTerm: null } }, ...over });
+  const refuse = (body: object) => ({ ok: false, status: 409, json: () => Promise.resolve(body) });
+  const buttons = (c: HTMLElement, label: string) => [...c.querySelectorAll("button")].filter((b) => b.textContent === label);
+  const posted = () => fetchMock.mock.calls.map((call) => call[0]);
+
+  it("leaves a decision that is being released out of Release all", async () => {
+    confirm.mockResolvedValue(true);
+    let finish!: (res: unknown) => void;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    const { container } = renderDom(<Live initial={[person("a", "Ada"), person("b", "Bea")]} />);
+    await act(async () => buttons(container, "Release")[0].click());
+    const all = getButton(container, "Release all (1)");
+    expect(all.disabled || all.getAttribute("aria-disabled") === "true").toBe(true);
+    await act(async () => all.click());
+    expect(posted()).toEqual(["/api/hiring/decisions/a/release"]);
+    await act(async () => finish({ ok: true }));
+    expect(container.textContent).not.toContain("Ada X");
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases a decision once when it goes out while Release all waits on its confirm", async () => {
+    let agree!: (ok: boolean) => void;
+    confirm.mockImplementationOnce(() => new Promise((resolve) => (agree = resolve))).mockResolvedValue(true);
+    fetchMock.mockResolvedValue({ ok: true });
+    const { container } = renderDom(<Live initial={[person("a", "Ada"), person("b", "Bea")]} />);
+    await act(async () => getButton(container, "Release all (2)").click());
+    await act(async () => buttons(container, "Release")[0].click());
+    await act(async () => agree(true));
+    expect(posted()).toEqual(["/api/hiring/decisions/a/release", "/api/hiring/decisions/b/release"]);
+  });
+
+  it("drops a decision someone else already released, without an error", async () => {
+    confirm.mockResolvedValue(true);
+    fetchMock.mockResolvedValue(refuse({ error: "Already released.", alreadyReleased: true }));
+    const { container } = renderDom(<Live initial={[person("a", "Ada")]} />);
+    await act(async () => getButton(container, "Release").click());
+    expect(container.textContent).not.toContain("Ada X");
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("carries on past a draft that is already final, and keeps the ones refused", async () => {
+    const draft = { stage: "Draft" };
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes("/a/")
+          ? refuse({ error: "Already finalized", alreadyFinalized: true })
+          : url.includes("/b/")
+            ? refuse({ error: "This applicant withdrew." })
+            : { ok: true, json: () => Promise.resolve({ id: "c2" }) },
+      ),
+    );
+    const { container } = renderDom(<Live kind="finalize" initial={[person("a", "Ada", draft), person("b", "Bea", draft), person("c", "Cy", draft)]} />);
+    await act(async () => getButton(container, "Finalize all (3)").click());
+    expect(posted()).toHaveLength(3);
+    expect(container.textContent).toContain("Bea X");
+    expect(container.textContent).not.toContain("Ada X");
+    expect(container.textContent).not.toContain("Cy X");
+    expect(toastError).toHaveBeenCalledExactlyOnceWith("This applicant withdrew.");
+  });
+
+  it("stops waiting when finalizing can't reach the server", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { container } = renderDom(<Live kind="finalize" initial={[person("a", "Ada", { stage: "Draft" })]} />);
+    await act(async () => getButton(container, "Finalize").click());
+    expect(toastError).toHaveBeenCalledWith("Couldn't reach the server.");
+    expect(getButton(container, "Finalize all (1)").disabled).toBe(false);
+  });
+
+  it("shows decisions that arrive when the page reloads its data", () => {
+    const view = renderDom(<Live initial={[person("a", "Ada")]} />);
+    view.rerender(<MemoryRouter><Live initial={[person("b", "Bea")]} /></MemoryRouter>);
+    expect(view.container.textContent).toContain("Bea X");
+    expect(view.container.textContent).not.toContain("Ada X");
+  });
+});
+
 describe("DecisionsTab", () => {
   function Tab({
     cycleStatus,

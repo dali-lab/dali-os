@@ -222,7 +222,15 @@ describe("layout loader gate order", () => {
       },
     );
 
-    it("reach the page of a course they run, and no page under it or beside it", async () => {
+    it("reach the material and assignments of a course they run, and of no other", async () => {
+      vi.mocked(isOfferingManager).mockImplementation(async (_user, offering) => offering === "o1");
+      for (const path of ["/education/o1/page/p1", "/education/o1/assignments/a1"]) {
+        expect((await run(path).result) as unknown).toMatchObject({ instructorChrome: true });
+      }
+      expect(location(await run("/education/o2/page/p1").result)).toBe("/portal/education/o2/page/p1");
+    });
+
+    it("reach the page of a course they run, but not its sign-up or another course", async () => {
       vi.mocked(isOfferingManager).mockImplementation(async (_user, offering) => offering === "o1");
       const data = (await run("/education/o1?tab=applications").result) as unknown as { instructorChrome: boolean };
       expect(data.instructorChrome).toBe(true);

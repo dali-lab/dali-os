@@ -7,6 +7,7 @@ import { currentTerm } from "~/lib/roles";
 import type { TermOption } from "~/lib/terms.shared";
 import { APPLICATION_TZ, zonedDayEndUtc, zonedDayStartUtc } from "~/lib/timezone";
 import { getCoreDomain, defaultCoreReviewerIds } from "./core-hiring.server";
+import { inReviewDomainApplicationFilter } from "./application-pipeline-filter";
 import { inReviewWhere } from "./application-pipeline.server";
 
 // Setup-page data and intents specific to Interns and Lab members cycles. Those
@@ -224,7 +225,7 @@ export async function loadPhaseStatusByDomain(cycleId: string): Promise<Record<s
   const [reviews, sessions] = await Promise.all([
     prisma.applicationReview.findMany({
       where: {
-        domainApplication: { application: inReview },
+        domainApplication: { selected: true, ...inReviewDomainApplicationFilter, application: inReview },
       },
       select: { submittedAt: true, domainApplication: { select: { domainId: true } } },
     }),

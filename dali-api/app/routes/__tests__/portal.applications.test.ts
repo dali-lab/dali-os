@@ -23,6 +23,12 @@ describe("applicationNote", () => {
     expect(note({ domains: [left("2026-12-22T12:00:00Z", false)] })).toBe("Submitted Dec 20");
   });
 
+  it("never gives a coming close date once nothing can be sent", () => {
+    const draft = { applicationStatus: "Draft", submittedAt: null };
+    expect(note({ ...draft, domains: [left("2027-01-06T12:00:00Z", false)] })).toBe("Not submitted. Closed");
+    expect(note({ ...draft, closeDate: "2027-01-06T12:00:00Z", cycleOpen: false })).toBe("Not submitted. Closed");
+  });
+
   it("says when a draft closes or closed", () => {
     const draft = { applicationStatus: "Draft", submittedAt: null };
     expect(note({ ...draft, domains: [left("2027-01-09T12:00:00Z"), left("2027-01-06T12:00:00Z")] })).toBe("Not submitted. Closes Jan 6");

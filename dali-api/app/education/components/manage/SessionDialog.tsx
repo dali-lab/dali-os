@@ -1,6 +1,4 @@
-import { quoted } from "~/lib/confirm-copy";
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { Form } from "react-router";
+import { useId, useState, type ReactNode } from "react";
 import { Repeat } from "lucide-react";
 import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -10,10 +8,12 @@ import { TimeField } from "~/components/ui/TimeField";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { MultiSelect } from "~/components/ui/floating";
-import { useConfirmSubmit } from "~/components/ui/dialog";
+import { Notice } from "~/components/ui/Notice";
 import { NO_REPEAT, RepeatField, repeatSpecToRRule, type RepeatSpec } from "~/calendar/components/RepeatField";
 import type { TermLite } from "~/calendar/lib/series-end";
+import { APPLICATION_TZ } from "~/lib/timezone";
 import { formatDayLabel, minutesOf, timeFromMinutes } from "./session-times";
+import { useCloseOnSave } from "./use-close-on-save";
 
 const FIELD_COL = "flex flex-col gap-2";
 
@@ -32,36 +32,26 @@ export type SessionDialogState =
   | { kind: "new"; draft: SessionDraft }
   | { kind: "edit"; sessionId: string; label: string; draft: SessionDraft; deletable: boolean };
 
-export function SessionDialog({
-  state,
-  onClose,
-  terms,
-  connected,
-  journeyModules,
-}: {
-  state: SessionDialogState | null;
+type SessionDialogProps = {
+  state: SessionDialogState;
   onClose: () => void;
+  onDelete?: () => void;
   terms: TermLite[];
   connected?: ReactNode;
   journeyModules?: { id: string; title: string }[] | null;
-}) {
+};
+
+export function SessionDialog({ state, ...props }: Omit<SessionDialogProps, "state"> & { state: SessionDialogState | null }) {
+  return state && <OpenSessionDialog key={state.kind === "edit" ? state.sessionId : "new"} state={state} {...props} />;
+}
+
+function OpenSessionDialog({ state, onClose, onDelete, terms, connected, journeyModules }: SessionDialogProps) {
   const titleId = useId();
   const formId = useId();
-  const confirmDelete = useConfirmSubmit()({
-    title: `Delete ${quoted(state?.kind === "edit" ? state.label : "", "this session")}?`,
-    description: "Its assignments are deleted and its calendar invite is cancelled. Materials stay with the course.",
-    confirmLabel: "Delete",
-    tone: "destructive",
-  });
-  const [draft, setDraft] = useState<SessionDraft | null>(state?.draft ?? null);
+  const { Form, pending, error } = useCloseOnSave(onClose);
+  const [draft, setDraft] = useState<SessionDraft>(state.draft);
   const [repeat, setRepeat] = useState<RepeatSpec>(NO_REPEAT);
 
-  useEffect(() => {
-    setDraft(state?.draft ?? null);
-    setRepeat(NO_REPEAT);
-  }, [state]);
-
-  if (!state || !draft) return null;
   const isNew = state.kind === "new";
   const set = (patch: Partial<SessionDraft>) => setDraft({ ...draft, ...patch });
 
@@ -72,8 +62,7 @@ export function SessionDialog({
   };
 
   const anchor = draft.date && draft.start ? `${draft.date}T${draft.start}` : draft.date;
-  const rule = isNew ? repeatSpecToRRule(repeat, anchor) : null;
-  const close = () => queueMicrotask(onClose);
+  const rule = isNew ? repeatSpecToRRule(repeat, anchor, APPLICATION_TZ) : null;
 
   return (
     <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("large")}>
@@ -83,7 +72,7 @@ export function SessionDialog({
         subtitle={isNew ? "New session" : state.label}
         onClose={onClose}
       />
-      <Form id={formId} method="post" onSubmit={close} className="os-form flex flex-col gap-4">
+      <Form id={formId} method="post" className="os-form flex flex-col gap-4">
         <input type="hidden" name="intent" value={isNew ? "add-session" : "update-session"} />
         {!isNew && <input type="hidden" name="sessionId" value={state.sessionId} />}
         <input type="hidden" name="datetime" value={draft.date && draft.start ? `${draft.date}T${draft.start}` : ""} />
@@ -183,33 +172,29 @@ export function SessionDialog({
             placeholder="Prep work, what to bring, links. Students see this on the course page."
           />
         </label>
+        {error && <Notice tone="danger">{error}</Notice>}
       </Form>
 
       {connected && <div className="mt-5">{connected}</div>}
 
       <div className="mt-6 flex items-center justify-between gap-2">
         <div>
-          {!isNew && state.deletable && (
-            <Form
-              method="post"
-              onSubmit={async (e) => {
-                await confirmDelete(e);
-                if (!e.defaultPrevented) close();
-              }}
-            >
-              <input type="hidden" name="intent" value="delete-session" />
-              <input type="hidden" name="sessionId" value={state.sessionId} />
-              <Button type="submit" variant="ghost" tone="danger">
-                Delete
-              </Button>
-            </Form>
+          {!isNew && state.deletable && onDelete && (
+            <Button variant="ghost" tone="danger" onClick={onDelete}>
+              Delete
+            </Button>
           )}
         </div>
         <div className="flex items-center gap-2">
           <ModalCancel onCancel={onClose} />
-          <Button type="submit" form={formId} disabledReason={
+          <Button
+            type="submit"
+            form={formId}
+            pending={pending}
+            disabledReason={
               !draft.date || !draft.start || !draft.end ? "Pick a day and both times." : draft.end <= draft.start && "The end has to be after the start."
-            }>
+            }
+          >
             {isNew ? (rule ? "Add sessions" : "Add session") : "Save"}
           </Button>
         </div>

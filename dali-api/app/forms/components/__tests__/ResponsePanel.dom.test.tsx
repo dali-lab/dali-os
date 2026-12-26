@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, useState } from "react";
+import { Activity, act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 
@@ -48,6 +48,13 @@ let root: Root;
 let router: ReturnType<typeof createMemoryRouter>;
 
 let setLiveRows: (rows: PanelResponse[]) => void;
+let setHidden: (hidden: boolean) => void;
+
+function Tab({ children }: { children: React.ReactNode }) {
+  const [hidden, set] = useState(false);
+  setHidden = set;
+  return <Activity mode={hidden ? "hidden" : "visible"}>{children}</Activity>;
+}
 
 function Page({ rows: initial, withPages }: { rows: PanelResponse[]; withPages: boolean }) {
   const { id, open, close } = useRecordPanel("response");
@@ -78,7 +85,9 @@ async function mount(url: string, rows: PanelResponse[], withPages = false) {
           <ToastProvider>
             <DialogProvider>
               <SidePanelSlotProvider>
-                <Page rows={rows} withPages={withPages} />
+                <Tab>
+                  <Page rows={rows} withPages={withPages} />
+                </Tab>
               </SidePanelSlotProvider>
             </DialogProvider>
           </ToastProvider>
@@ -241,5 +250,20 @@ describe("ResponsePanel", () => {
     await click(button("Next"));
     expect(document.body.textContent).not.toContain("Discard changes?");
     expect(side()).toBe("response:r3");
+  });
+
+  it("keeps an answer being edited when its window tab is left and shown again", async () => {
+    fetchMock.mockImplementation(() => reply(200, EDIT_DATA));
+    await mount("/?side=response:r2", rows3);
+    await click(button("Edit"));
+    const box = () => [...document.querySelectorAll<HTMLInputElement>("input, textarea")].find((i) => i.value.startsWith("Because"))!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box(), "Because of robots");
+      box().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => setHidden(true));
+    await act(async () => setHidden(false));
+    expect(box().value).toBe("Because of robots");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

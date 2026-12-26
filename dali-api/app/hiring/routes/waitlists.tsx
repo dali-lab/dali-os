@@ -1,7 +1,7 @@
 import { formatDateShort } from "~/lib/display";
 import { PageTitle } from "~/components/PageTitle";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useId, useState } from "react";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import { Check, GripVertical } from "lucide-react";
@@ -314,6 +314,7 @@ function DomainSection({
     );
   };
 
+  const dndId = useId();
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
@@ -350,7 +351,7 @@ function DomainSection({
       )}
 
       <div className={cn(panel, "overflow-hidden")}>
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext
             items={shown.map((r) => r.domainApplicationId)}
             strategy={verticalListSortingStrategy}

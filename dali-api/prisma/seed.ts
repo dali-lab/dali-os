@@ -810,6 +810,7 @@ async function main() {
         create: [
           {
             id: "da-alice-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -859,6 +860,7 @@ async function main() {
         create: [
           {
             id: "da-bob-design",
+            submittedAt: ts(-1000),
             challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
             answers: {
@@ -869,6 +871,7 @@ async function main() {
           },
           {
             id: "da-bob-pm",
+            submittedAt: ts(-1000),
             challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
             answers: {
@@ -1043,6 +1046,7 @@ async function main() {
         create: [
           {
             id: "da-diego-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1094,6 +1098,7 @@ async function main() {
         create: [
           {
             id: "da-eve-design",
+            submittedAt: ts(-1000),
             challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
             answers: {
@@ -1143,6 +1148,7 @@ async function main() {
         create: [
           {
             id: "da-felix-pm",
+            submittedAt: ts(-1000),
             challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
             answers: {
@@ -1189,6 +1195,7 @@ async function main() {
         create: [
           {
             id: "da-grace-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1236,6 +1243,7 @@ async function main() {
         create: [
           {
             id: "da-harper-design",
+            submittedAt: ts(-1000),
             challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
             answers: {
@@ -1285,6 +1293,7 @@ async function main() {
         create: [
           {
             id: "da-ivan-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1337,6 +1346,7 @@ async function main() {
         create: [
           {
             id: "da-jade-design",
+            submittedAt: ts(-1000),
             challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
             answers: {
@@ -1386,6 +1396,7 @@ async function main() {
         create: [
           {
             id: "da-kenji-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1438,6 +1449,7 @@ async function main() {
         create: [
           {
             id: "da-leo-eng",
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
             answers: {
@@ -1529,6 +1541,7 @@ async function main() {
       domainApplications: {
         create: [
           {
+            submittedAt: ts(-1000),
             challengeFormVersionId: engCv2.id,
             domainId: engDomain.id,
             answers: {
@@ -1676,6 +1689,7 @@ async function main() {
       ] },
       domainApplications: { create: [{
         id: "da-emma-eng",
+        submittedAt: ts(-3000),
         challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
         answers: {
@@ -1721,6 +1735,7 @@ async function main() {
       domainApplications: { create: [
         {
           id: "da-liam-eng",
+          submittedAt: ts(-2800),
           challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
           answers: {
@@ -1732,6 +1747,7 @@ async function main() {
         },
         {
           id: "da-liam-design",
+          submittedAt: ts(-2800),
           challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
           answers: {
@@ -1776,6 +1792,7 @@ async function main() {
       ] },
       domainApplications: { create: [{
         id: "da-sofia-design",
+        submittedAt: ts(-2700),
         challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
         answers: {
@@ -1819,6 +1836,7 @@ async function main() {
       ] },
       domainApplications: { create: [{
         id: "da-noah-pm",
+        submittedAt: ts(-2600),
         challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
         answers: {
@@ -1861,6 +1879,7 @@ async function main() {
       ] },
       domainApplications: { create: [{
         id: "da-olivia-eng",
+        submittedAt: ts(-2500),
         challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
         answers: {
@@ -1906,6 +1925,7 @@ async function main() {
       domainApplications: { create: [
         {
           id: "da-ethan-pm",
+          submittedAt: ts(-2400),
           challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
           answers: {
@@ -1914,6 +1934,7 @@ async function main() {
         },
         {
           id: "da-ethan-eng",
+          submittedAt: ts(-2400),
           challengeFormVersionId: engCv.id,
             domainId: engDomain.id,
           answers: {
@@ -1961,6 +1982,7 @@ async function main() {
       domainApplications: { create: [
         {
           id: "da-ava-design",
+          submittedAt: ts(-2300),
           challengeFormVersionId: designCv.id,
             domainId: designDomain.id,
           answers: {
@@ -1971,6 +1993,7 @@ async function main() {
         },
         {
           id: "da-ava-pm",
+          submittedAt: ts(-2300),
           challengeFormVersionId: pmCv.id,
             domainId: pmDomain.id,
           answers: {

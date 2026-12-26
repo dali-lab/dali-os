@@ -9,7 +9,7 @@ import { StatusCounts } from "~/components/StatusCounts";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useEffect, useState } from "react";
-import { redirect, useFetcher, useLoaderData } from "react-router";
+import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
 import { ChevronDown, Hash, Mail, RotateCw, X } from "lucide-react";
 import type { Route } from "./+types/admin.outbound-messages";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -146,11 +146,14 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (intent === "retry") {
-    const message = await prisma.outboundMessage.update({
+    const [message] = await prisma.outboundMessage.updateManyAndReturn({
       where: { id, status: "Dead" },
       data: retryData(),
       select: { channel: true, purpose: true },
     });
+    if (!message) {
+      return Response.json({ error: "This message was already retried or canceled." }, { status: 409 });
+    }
     await logAuditEvent({
       action: "outbound.retry",
       userId: auth.user.sub,
@@ -162,11 +165,14 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (intent === "cancel") {
-    const message = await prisma.outboundMessage.update({
+    const [message] = await prisma.outboundMessage.updateManyAndReturn({
       where: { id, status: { in: ["Pending", "Dead"] } },
       data: { status: "Canceled" },
       select: { channel: true, purpose: true },
     });
+    if (!message) {
+      return Response.json({ error: "This message already went out or was canceled." }, { status: 409 });
+    }
     await logAuditEvent({
       action: "outbound.cancel",
       userId: auth.user.sub,
@@ -213,12 +219,21 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const dialog = useDialog();
+  const toast = useToast();
+  const { revalidate } = useRevalidator();
   const busy = fetcher.state !== "idle";
   const pendingIntent = fetcher.formData?.get("intent");
   const view = statusView(msg.status);
   const ChannelIcon = msg.channel === "email" ? Mail : Hash;
   const title = msg.subject ?? msg.eventType ?? "No subject";
   const recipient = msg.recipientName ?? msg.target;
+
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data?.error) return;
+    toast.error(fetcher.data.error);
+    void revalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher.state, fetcher.data]);
 
   async function cancel() {
     const failed = msg.status === "Dead";
@@ -300,7 +315,6 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
                 {msg.lastError}
               </Notice>
             )}
-            {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
             {(msg.status === "Dead" || msg.status === "Pending") && (
               <div className="flex flex-wrap gap-2">
                 {msg.status === "Dead" && (
@@ -330,9 +344,8 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   );
 }
 
-function RetryAllButton({ count, q }: { count: number; q: string }) {
+function useRetryAll() {
   const fetcher = useFetcher<{ ok?: boolean; count?: number; error?: string }>();
-  const dialog = useDialog();
   const toast = useToast();
 
   useEffect(() => {
@@ -344,6 +357,12 @@ function RetryAllButton({ count, q }: { count: number; q: string }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetcher.state, fetcher.data]);
+
+  return fetcher;
+}
+
+function RetryAllButton({ count, q, fetcher }: { count: number; q: string; fetcher: ReturnType<typeof useRetryAll> }) {
+  const dialog = useDialog();
 
   async function retryAll() {
     const ok = await dialog.confirm({
@@ -376,6 +395,7 @@ export default function AdminOutboundMessages() {
   const [status, setStatus] = useSearchParamChoice<StatusFilter>("status", STATUSES, "", { resets: "page" });
   const [open, setOpen] = useState<string | null>(null);
   const failed = counts.Dead ?? 0;
+  const retryAll = useRetryAll();
 
   function pageHref(nextPage: number): string {
     const params = new URLSearchParams();
@@ -394,7 +414,7 @@ export default function AdminOutboundMessages() {
         section="messaging"
         controls={
           failed > 0 && (statusFilter === "" || statusFilter === "Dead")
-            ? [{ kind: "custom", key: "retry", label: "Retry all failed", icon: RotateCw, render: () => <RetryAllButton count={failed} q={q} /> }]
+            ? [{ kind: "custom", key: "retry", label: "Retry all failed", icon: RotateCw, render: () => <RetryAllButton count={failed} q={q} fetcher={retryAll} /> }]
             : []
         }
       />

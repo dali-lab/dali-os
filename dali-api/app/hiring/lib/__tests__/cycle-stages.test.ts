@@ -10,10 +10,12 @@ const mockPrisma = prisma as unknown as Record<string, any>;
 const cycle = (timeline: Timeline) => ({ id: "cycle-1", timeline });
 const UNDECIDED = {
   submittedAt: { not: null },
+  closureReason: null,
   decisions: { none: { stage: { in: ["Final", "Released"] } } },
 };
 const NO_OUTCOME = {
   submittedAt: { not: null },
+  closureReason: null,
   decisions: {
     none: { type: { in: ["Accepted", "Waitlisted", "Rejected"] }, stage: { in: ["Final", "Released"] } },
   },

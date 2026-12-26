@@ -121,7 +121,7 @@ export function CertificateTemplateEditor({
 }: {
   templateId: string;
   bgUrl: string | null;
-  bgIssue?: BackgroundIssue | null;
+  bgIssue?: BackgroundIssue | "missing" | null;
   bgWidth: number;
   bgHeight: number;
   initialFields: PlacedField[];
@@ -236,7 +236,9 @@ export function CertificateTemplateEditor({
               <p data-background-issue className="absolute inset-x-0 top-0 p-4 text-sm text-muted-foreground">
                 {bgIssue === "pdf"
                   ? "This background is a PDF. Export it as a PNG or JPG and replace it in Drive."
-                  : "This background isn't a PNG or JPG. Replace it in Drive with a PNG or JPG."}
+                  : bgIssue === "missing"
+                    ? "This background is missing. Restore or replace it in Drive."
+                    : "This background isn't a PNG or JPG. Replace it in Drive with a PNG or JPG."}
               </p>
             )}
             {fields.map((f) => {

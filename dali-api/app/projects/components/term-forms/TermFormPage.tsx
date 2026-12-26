@@ -72,7 +72,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const missingCount = row.counts?.missing ?? null;
   const canClose = canManage && !!binding && row.state === "open" && row.collecting;
   const canReopen = canManage && !!binding && row.state === "closed" && row.collecting;
-  const canOpen = canManage && !!term && !binding;
+  const canOpen = canManage && !!term && !binding && !row.tooLate;
 
   async function closeForm() {
     if (!term) return;
@@ -163,7 +163,16 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
         </p>
       )}
 
-      {term && !binding && (
+      {term && !binding && row.tooLate && (
+        <section className="rounded-os-card bg-card px-6 py-5 border border-border">
+          <h2 className="text-base font-semibold text-foreground">
+            {config.label} never opened for {termCodeLabel(term.code)}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">The term is over, or a newer term already has this form.</p>
+        </section>
+      )}
+
+      {term && !binding && !row.tooLate && (
         <section className="rounded-os-card bg-card px-6 py-5 border border-border">
           <h2 className="text-base font-semibold text-foreground">
             {config.label} isn't open for {termCodeLabel(term.code)}
@@ -237,7 +246,10 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
               responded={responded}
               missing={missingCount}
               gateAudience={gateAudience}
-              onUndone={() => openTab(null)}
+              onUndone={async () => {
+                await revalidator.revalidate();
+                openTab(null);
+              }}
               onChanged={() => revalidator.revalidate()}
             />
           ) : view === "missing" ? (

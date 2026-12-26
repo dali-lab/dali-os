@@ -18,6 +18,7 @@ vi.mock("~/components/FilePreview", () => ({ FilePreview: () => null }));
 vi.mock("~/components/TagPicker", () => ({ TagPicker: () => null }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn() }) }));
 
+const { uploadFileToS3 } = await import("~/lib/upload-client");
 const { default: FilePage } = await import("../documents.file.$fileId");
 const { PageBarSlotProvider, usePageBarTargetSetters } = await import("~/components/shell/page-bar-slot");
 const { OverflowMenu } = await import("~/components/shell/OverflowMenu");
@@ -78,11 +79,11 @@ const data = (canEdit: boolean, canShare = false) => ({
   ],
 });
 
-async function mount(canEdit: boolean, canShare = false) {
+async function mount(canEdit: boolean, canShare = false, load: () => ReturnType<typeof data> = () => data(canEdit, canShare)) {
   const Stub = createRoutesStub([
     {
       path: "/documents/file/:fileId",
-      loader: () => data(canEdit, canShare),
+      loader: load,
       Component: () =>
         createElement(PageBarSlotProvider, { children: createElement("div", null, createElement(Bar), createElement(FilePage)) }),
     },
@@ -156,6 +157,45 @@ describe("uploaded file page", () => {
 });
 
 describe("uploaded file versions", () => {
+  const status = () => container.querySelector("[data-testid=status]")!.textContent;
+  const rows = () => [...container.querySelectorAll<HTMLElement>('li[role="button"]')];
+  const upload = async () => {
+    const input = container.querySelector<HTMLInputElement>("input[type=file]")!;
+    Object.defineProperty(input, "files", { configurable: true, value: [new File(["x"], "Budget.pdf")] });
+    await act(async () => void input.dispatchEvent(new Event("change", { bubbles: true })));
+  };
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
+
+  it("shows the new version after an upload, even with an older one picked, and says Uploading… meanwhile", async () => {
+    let finish!: (v: unknown) => void;
+    vi.mocked(uploadFileToS3).mockReturnValue(new Promise((r) => (finish = r)) as never);
+    mockFetch();
+    let versions = data(true).versions;
+    await mount(true, false, () => ({ ...data(true), versions }));
+    await act(async () => rows()[1].click());
+    expect(status()).toBe("V1, 1 KB");
+    await upload();
+    expect(status()).toBe("Uploading…");
+    versions = [{ ...versions[0], id: "v3", label: "V3", sizeBytes: 2048 }, { ...versions[0], isCurrent: false }, versions[1]];
+    await act(async () => finish({ key: "k" }));
+    await settle();
+    expect(status()).toBe("V3, 2 KB");
+  });
+
+  it("opens a version with Enter on its row, and leaves the keys of a control inside the row alone", async () => {
+    await mount(true);
+    const press = async (el: Element) => {
+      const ev = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+      await act(async () => void el.dispatchEvent(ev));
+      return ev.defaultPrevented;
+    };
+    const inner = rows()[1].querySelector("button, a")!;
+    expect(await press(inner)).toBe(false);
+    expect(status()).toBe("V2, 48 KB");
+    expect(await press(rows()[1])).toBe(true);
+    expect(status()).toBe("V1, 1 KB");
+  });
+
   it("tags the current version with a plain label", async () => {
     await mount(false);
     const tag = [...container.querySelectorAll("li span")].find((s) => s.textContent === "Current")!;
@@ -171,6 +211,17 @@ describe("uploaded file title crumb", () => {
     await act(async () => container.querySelector<HTMLElement>("button[aria-label='Rename']")!.click());
     await typeName("Budget v2.pdf");
     expect(bodies(fetchMock, "/api/files/f1")).toEqual([{ intent: "rename", title: "Budget v2.pdf" }]);
+  });
+
+  it.each([
+    ["the server refuses", async () => new Response("{}", { status: 500 })],
+    ["the connection drops", async () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("says a rename failed when %s", async (_why, respond) => {
+    globalThis.fetch = vi.fn(respond) as unknown as typeof fetch;
+    await mount(true);
+    await act(async () => container.querySelector<HTMLElement>("button[aria-label='Rename']")!.click());
+    await typeName("Budget v2.pdf");
+    expect(document.body.textContent).toContain("Couldn't rename. Try again.");
   });
 
   it("has no icon picker, since files carry no emoji", async () => {

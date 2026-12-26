@@ -15,7 +15,7 @@ import { presignAnswers } from "~/hiring/lib/presign";
 import { applicationBlindLabel, blindApplication } from "~/hiring/lib/anonymization.server";
 import { loadBlindView } from "~/hiring/lib/blind-review.server";
 import { maskProse } from "~/hiring/lib/blind-answers";
-import { applicationState } from "~/hiring/lib/application-pipeline-filter";
+import { applicationState, submittedDomainApplicationFilter } from "~/hiring/lib/application-pipeline-filter";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import { ApplicationViewer } from "~/hiring/components/ApplicationViewer";
@@ -30,6 +30,8 @@ import type { Question } from "~/types";
 // that prior cycle are never loaded here, let alone rendered: this is the
 // applicant's submission only. Blind review still applies, keyed to the
 // *current* application the reviewer is assigned to review.
+
+const LEADS_ONLY = { interviewPrepNote: null, closureReason: null, closedAt: null };
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
@@ -81,7 +83,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       applicationCycle: { select: { name: true } },
       statusUpdates: true,
       domainApplications: {
-        where: { selected: true },
+        where: { selected: true, ...submittedDomainApplicationFilter },
         include: {
           challengeFormVersion: {
             select: { questions: true, intro: true, form: { select: { name: true } } },
@@ -143,13 +145,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           challengeVersion: challengeVersion && { ...challengeVersion, questions: shown.questions },
           answers: shown.answers,
           continuedInterestAnswers: null,
-          interviewPrepNote: null,
+          ...LEADS_ONLY,
         };
       }
       return {
         ...da,
         challengeVersion,
         answers: await presignAnswers(questions, da.answers as Record<string, string>),
+        ...LEADS_ONLY,
       };
     }),
   );

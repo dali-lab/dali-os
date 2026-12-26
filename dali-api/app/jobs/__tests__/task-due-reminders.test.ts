@@ -122,6 +122,12 @@ describe("runTaskDueReminders", () => {
     mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 1 });
   });
 
+  it.each(["DayBefore", "AtDeadline"])("says a %s task is due at the end of its day, Eastern", async (kind) => {
+    mockPrisma.taskReminder.findMany.mockResolvedValue([pendingRow({ kind })]);
+    await runTaskDueReminders({ now: kind === "DayBefore" ? new Date(DEADLINE.getTime() - 23 * HOUR) : NOW } as never);
+    expect(mockNotify.mock.calls[0][0].message.dueAt).toEqual(DEADLINE);
+  });
+
   it("never scans cards on the alumni outreach board", async () => {
     await runTaskDueReminders({ now: NOW, lastSuccessAt: null, settings: {} });
     expect(mockPrisma.task.findMany.mock.calls[0]![0].where.project).toEqual({ kind: { not: "AlumniOutreach" } });

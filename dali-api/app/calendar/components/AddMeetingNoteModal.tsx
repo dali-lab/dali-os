@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Modal, ModalFooter, ModalClose } from "~/components/Modal";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { Modal, ModalFooter, ModalClose, useCloseGuard } from "~/components/Modal";
 import { ModalSidePanelContext } from "~/components/ModalSidePanel";
 import { cn } from "~/lib/cn";
 import { useFetcher } from "react-router";
@@ -231,22 +231,6 @@ function AddMeetingNoteModal({
     panelWasOpen.current = false;
   }, [panelOpen, note.state.place, onClose]);
 
-  // Capture phase keeps Escape from reaching the popover's own handler and
-  // closing that too. With the pane open, Escape closes just the pane.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const overlay = (e.target as Element | null)?.closest?.(".os-modal-overlay");
-      if (e.key === "Escape" && (!overlay || overlay === contentRef.current?.closest(".os-modal-overlay"))) {
-        e.stopPropagation();
-        e.preventDefault();
-        if (panelDismiss) panelDismiss();
-        else onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose, panelDismiss]);
-
   const submitting = fetcher.state !== "idle";
   // Guards against stale fetcher.data from an earlier submit closing a
   // freshly reopened modal before this one has submitted anything.
@@ -286,6 +270,7 @@ function AddMeetingNoteModal({
       layer={Z.popover}
       containerClassName="relative flex max-h-[90vh] w-auto max-w-[95vw] flex-row overflow-hidden os-surface"
     >
+      <NoteModalEscape contentRef={contentRef} panelDismiss={panelDismiss} onClose={onClose} />
       <ModalSidePanelContext.Provider value={sidePanel}>
       <div ref={contentRef} className="flex w-[28rem] max-w-[90vw] shrink-0 flex-col">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
@@ -345,4 +330,32 @@ function AddMeetingNoteModal({
       </ModalSidePanelContext.Provider>
     </Modal>
   );
+}
+
+function NoteModalEscape({
+  contentRef,
+  panelDismiss,
+  onClose,
+}: {
+  contentRef: RefObject<HTMLDivElement | null>;
+  panelDismiss: (() => void) | null;
+  onClose: () => void;
+}) {
+  const guard = useCloseGuard();
+  // Capture phase keeps Escape from reaching the popover's own handler and
+  // closing that too. With the pane open, Escape closes just the pane.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const overlay = (e.target as Element | null)?.closest?.(".os-modal-overlay");
+      if (e.key === "Escape" && (!overlay || overlay === contentRef.current?.closest(".os-modal-overlay"))) {
+        e.stopPropagation();
+        e.preventDefault();
+        if (panelDismiss) panelDismiss();
+        else guard(onClose);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [contentRef, guard, onClose, panelDismiss]);
+  return null;
 }

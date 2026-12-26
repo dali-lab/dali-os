@@ -25,7 +25,7 @@ import { CalendarTabs } from "~/calendar/components/CalendarTabs";
 import { CALENDAR_SHEET_CLASS, CalendarHeader } from "~/calendar/components/CalendarHeader";
 import { NowLine } from "~/calendar/components/NowLine";
 import { formatHour, HOUR_PX } from "~/calendar/lib/event-block";
-import { formatDay, formatTimeRange } from "~/lib/display";
+import { formatDay, formatTimeRange, isRealDay } from "~/lib/display";
 import {
   atTime,
   bookingAccess,
@@ -95,7 +95,8 @@ export default function RoomsPage() {
   const [params, setParams] = useSearchParams();
 
   const todayKey = dayKey(new Date());
-  const dateKey = params.get("date") ?? todayKey;
+  const asked = params.get("date");
+  const dateKey = asked && isRealDay(asked) ? asked : todayKey;
 
   const [itemsByRoom, setItemsByRoom] = useState<Record<string, ScheduleItem[]> | null>(null);
   const [draft, setDraft] = useState<BookingDraft | null>(null);

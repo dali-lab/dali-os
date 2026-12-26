@@ -78,6 +78,11 @@ describe("a color card", () => {
     expect(html).toMatch(/z-10"><button type="button">Sign up/);
   });
 
+  it("keeps its link above the picture, and under its action", () => {
+    expect(card({ to: "/r" })).toMatch(/<a class="[^"]*after:z-\[1\]/);
+    expect(card({ to: "/r", action: <button type="button">Sign up</button> })).toMatch(/z-10"><button/);
+  });
+
   it("is a still preview with nowhere to go", () => {
     expect(card({})).not.toMatch(/<a |<button/);
   });

@@ -46,6 +46,14 @@ describe("waitingOnYou", () => {
     expect(waitingOnYou([cycle({ applicationStatus: "Draft" })], [])[0].detail).toMatch(/^Pick a domain, then submit\./);
   });
 
+  it("sends a draft whose picks have all closed back to the form", () => {
+    const closed = (over = {}) =>
+      waitingOnYou([cycle({ applicationStatus: "Draft", domains: [d("Design", "ApplicationOpen", { open: false, ...over })] })], [])[0];
+    expect(closed().action.href).toBe("/portal/apply/c1");
+    expect(closed().detail).toMatch(/^Add an open domain, then submit\./);
+    expect(closed({ sent: true }).detail).toMatch(/^Submit it again to send it back into review\./);
+  });
+
   it.each([
     ["sent", cycle({ domains: [d("Design", "Pending")] })],
     ["withdrawn", cycle({ applicationStatus: "Withdrawn", domains: [d("Design", "InvitedToInterview")] })],

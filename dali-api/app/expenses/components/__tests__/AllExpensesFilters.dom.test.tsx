@@ -43,6 +43,10 @@ describe("AllExpensesFilters", () => {
     expect([...document.querySelectorAll("[data-column]")].map((c) => c.textContent)).toEqual(["Card", "Category", "Purchased", "Needs attention"]);
   });
 
+  it("shows a day that isn't one as it came instead of failing", () => {
+    expect(mount("from=nope").container.textContent).toContain("From nope");
+  });
+
   it("puts the term first, and All terms takes it out of the address", () => {
     const { container, onChange } = mount("termId=t1");
     const picker = container.querySelector<HTMLElement>('[data-slot="filter-bar"]')!.querySelector<HTMLElement>("button")!;

@@ -19,9 +19,10 @@ export const loader = (args: Route.LoaderArgs) => loadCoursePage(args, PORTAL_SU
 export const action = (args: Route.ActionArgs) => runCourseAction(args, PORTAL_SURFACE);
 
 export default function PortalCourse() {
+  const data = useLoaderData<typeof loader>();
   return (
     <div className="w-full px-4 py-8 sm:px-6">
-      <CoursePage surface={PORTAL_SURFACE} data={useLoaderData<typeof loader>()} />
+      <CoursePage key={data.course.id} surface={PORTAL_SURFACE} data={data} />
     </div>
   );
 }

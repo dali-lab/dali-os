@@ -276,7 +276,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     })),
   });
 
-  const draft = canMoveStage ? findFinalizableDraft([...(da.decisions ?? [])].reverse()) : null;
+  const draft = canMoveStage ? findFinalizableDraft(da.decisions ?? []) : null;
   const roles = await getUserRoles(auth.user.sub, request);
 
   const cycleStatus = (da.application.applicationCycle.statusUpdates[0]?.newStatus ?? "Draft") as ApplicationCycleStatus;
@@ -364,7 +364,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     };
 }
 
-export default function DomainLeadApplicationView() {
+export default function DomainLeadApplicationRoute() {
+  const { domainApplication } = useLoaderData<typeof loader>();
+  return <DomainLeadApplicationView key={domainApplication.id} />;
+}
+
+function DomainLeadApplicationView() {
   const {
     domainApplication: da,
     application,

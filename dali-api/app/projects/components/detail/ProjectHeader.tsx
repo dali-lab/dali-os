@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSubmit } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
+import { isComposing } from "~/components/ui/composing";
 import { TextInput } from "~/components/ui/TextInput";
 import { cn } from "~/lib/cn";
 import { PANE_BLEED_TOP_CLASS } from "~/components/shell/pane-gutter";
@@ -94,6 +95,7 @@ export function ProjectHeader({
           onChange={(e) => setNameDraft(e.target.value)}
           onBlur={commitName}
           onKeyDown={(e) => {
+            if (isComposing(e)) return;
             if (e.key === "Enter") {
               e.preventDefault();
               commitName();

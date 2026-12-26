@@ -6,9 +6,11 @@ vi.mock("~/lib/db.server");
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import routes from "~/routes";
 import { FEATURE_FLAGS } from "~/lib/feature-flags";
+import { areasFor } from "~/lib/nav-areas";
 import { STARTER_QUESTIONS_MAX, STARTER_QUESTIONS_MIN } from "~/lib/starter-questions";
 import { helpArticles } from "../library.server";
 import { ABOUT_ANOTHER_APP, BOLD_NOT_A_LABEL } from "./bold-not-a-label";
+import { LABEL_FILES } from "./label-files";
 
 function routePaths(entries: RouteConfigEntry[], prefix = ""): string[] {
   return entries.flatMap((r) => {
@@ -23,6 +25,10 @@ const isPage = (href: string) => PATTERNS.some((re) => re.test(href.split(/[?#]/
 
 const articles = helpArticles();
 const SLUGS = articles.map((a) => a.slug);
+const boldLabels = (body: string) =>
+  [...body.matchAll(/\*\*([^*]+)\*\*/g)]
+    .flatMap(([, text]) => text.replace(/\n/g, " ").split(/\s*>\s*/))
+    .map((text) => text.replace(/[.,:]$/, "").trim());
 const internalLinks = (body: string) => [...body.matchAll(/\]\((\/[^)\s]*)\)/g)].map((m) => m[1]);
 
 describe("help articles", () => {
@@ -71,15 +77,31 @@ describe("help articles", () => {
       .replace(/[^\x00-\xff]/g, (c) => (c === "’" ? "'" : "?"));
     const bold = articles
       .filter((a) => !ABOUT_ANOTHER_APP.has(a.slug))
-      .flatMap((a) =>
-        [...a.body.matchAll(/\*\*([^*]+)\*\*/g)]
-          .flatMap(([, text]) => text.replace(/\n/g, " ").split(/\s*>\s*/))
-          .map((text) => ({ slug: a.slug, label: text.replace(/[.,:]$/, "").trim() })),
-      );
+      .flatMap((a) => boldLabels(a.body).map((label) => ({ slug: a.slug, label })));
     const onScreen = new Map<string, boolean>();
     for (const { label } of bold)
       if (!onScreen.has(label)) onScreen.set(label, source.includes(label.replace(/[^\x00-\xff]/g, (c) => (c === "’" ? "'" : "?"))));
     const gone = bold.filter(({ slug, label }) => !onScreen.get(label) && !BOLD_NOT_A_LABEL[slug]?.includes(label));
     expect(gone).toEqual([]);
   }, 60_000);
+
+  it("excuse only bold text that is still there", () => {
+    const labels = new Map(articles.map((a) => [a.slug, new Set(boldLabels(a.body))]));
+    const unused = Object.entries(BOLD_NOT_A_LABEL).flatMap(([slug, list]) => list.filter((l) => !labels.get(slug)?.has(l)).map((l) => `${slug}: ${l}`));
+    expect(unused, "Remove these from bold-not-a-label.ts.").toEqual([]);
+  });
+
+  it.each(LABEL_FILES)("%s names %s as %s draws it", (slug, label, file) => {
+    expect(boldLabels(articles.find((a) => a.slug === slug)!.body)).toContain(label);
+    expect(readFileSync(file, "utf8")).toMatch(new RegExp(`["'\`>\\s]${label.replace(/[^\w\s,]/g, "\\$&")}(?=["'\`<\\s])`));
+  });
+
+  it("Getting started lists the pages each sidebar section has", () => {
+    const body = articles.find((a) => a.slug === "getting-started")!.body;
+    for (const key of ["projects", "community", "education"]) {
+      const area = areasFor({}).find((a) => a.key === key)!;
+      const line = body.split("\n").find((l) => l.startsWith(`- **${area.label}**:`)) ?? "";
+      expect(boldLabels(line).slice(1).sort(), area.label).toEqual(area.subtabs.map((t) => t.label).sort());
+    }
+  });
 });

@@ -7,11 +7,14 @@ import type { GoogleSyncState } from "~/calendar/lib/google-sync-state.server";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const submit = vi.fn();
+const toastError = vi.fn();
+let fetcherData: unknown;
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: toastError }) }));
 const confirm = vi.fn();
 vi.mock("react-router", () => ({
   Link: ({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) =>
     createElement("a", { href: to, className }, children),
-  useFetcher: () => ({ state: "idle", submit }),
+  useFetcher: () => ({ state: "idle", submit, data: fetcherData }),
 }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 
@@ -33,7 +36,10 @@ const rows = (state: Partial<GoogleSyncState>) =>
   mount(createElement(GoogleSyncRows, { meetingId: "m1", state: { ...quiet, ...state } }));
 const button = (label: string) => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === label) as HTMLButtonElement;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  fetcherData = undefined;
+});
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
@@ -53,6 +59,12 @@ describe("GoogleUpdatedLine", () => {
 });
 
 describe("GoogleSyncRows", () => {
+  it("says why when Keep or Cancel is refused", async () => {
+    fetcherData = { error: "Google Calendar is not answering" };
+    await rows({ maybeDeleted: { atIso: new Date().toISOString() } as never });
+    expect(toastError).toHaveBeenCalledWith("Google Calendar is not answering");
+  });
+
   it("renders nothing when there is nothing to say", async () => {
     await rows({});
     expect(container.textContent).toBe("");

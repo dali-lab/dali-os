@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { Link, useNavigate, useActionData, useSearchParams, useSubmit } from "react-router";
 import { BookOpen, ClipboardList, Eye, GraduationCap, LockKeyhole, Settings, Trash2 } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
-import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Notice } from "~/components/ui/Notice";
@@ -87,6 +88,8 @@ export function ManageCourse({
   const navigate = useNavigate();
   const submit = useSubmit();
   const { confirm } = useDialog();
+  const inPageBar = usePageBarSlot();
+  const [describedId, setDescribedId] = useState<string | null>(null);
   const result = useActionData<CourseActionData>();
   const tab = resolveCourseTab(searchParams.get("tab"));
   const href = (t: CourseTab) => {
@@ -133,22 +136,37 @@ export function ManageCourse({
       </Button>
     ) : null;
 
+  const pageLink = ownPlace ? (
+    <Link to={base} className={buttonClasses("secondary")}>
+      Your course page
+    </Link>
+  ) : (
+    courseStatusWord(offering) === "Open for sign-up" && (
+      <Link to={`${base}?as=applicant`} className={buttonClasses("secondary")}>
+        Sign-up page
+      </Link>
+    )
+  );
+  const canUnpublish = stage === "Open for sign-up" || stage === "Running";
+  const unpublish = () => void ask(unpublishConfirm(offering.type), { intent: "set-status", status: "Draft" });
+
   return (
     <div className="flex flex-col gap-6">
       <PageBarMenuItems
         items={[
           { group: "place", key: "student-view", label: ownPlace ? "Your course page" : "Student view", icon: Eye, to: ownPlace ? base : `${base}?as=student` },
           { group: "place", key: "settings", label: "Settings", icon: Settings, to: href("settings") },
-          (stage === "Open for sign-up" || stage === "Running") && {
+          canUnpublish && {
             group: "end",
             key: "unpublish",
             label: "Unpublish",
             icon: LockKeyhole,
             safety: "asks",
-            onSelect: () => void ask(unpublishConfirm(offering.type), { intent: "set-status", status: "Draft" }),
+            onSelect: unpublish,
           },
           isCore &&
-            offering.status === "Draft" && {
+            offering.status === "Draft" &&
+            applications.length === 0 && {
               group: "end",
               key: "delete-draft",
               label: "Delete draft",
@@ -172,16 +190,20 @@ export function ManageCourse({
         course={course}
         manager
         action={
-          ownPlace ? (
-            <Link to={base} className={buttonClasses("secondary")}>
-              Your course page
-            </Link>
-          ) : (
-            courseStatusWord(offering) === "Open for sign-up" && (
-              <Link to={`${base}?as=applicant`} className={buttonClasses("secondary")}>
-                Sign-up page
-              </Link>
-            )
+          (pageLink || !inPageBar) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {pageLink}
+              {!inPageBar && !ownPlace && (
+                <Link to={`${base}?as=student`} className={buttonClasses("secondary")}>
+                  Student view
+                </Link>
+              )}
+              {!inPageBar && canUnpublish && (
+                <Button variant="secondary" onClick={unpublish}>
+                  Unpublish
+                </Button>
+              )}
+            </div>
           )
         }
       />
@@ -198,10 +220,10 @@ export function ManageCourse({
         settings={{ active: tab === "settings", href: href("settings") }}
       />
 
-      {result?.error && tab !== "settings" && <Notice tone="danger">{result.error}</Notice>}
+      {result?.error && <Notice tone="danger">{result.error}</Notice>}
       {message && <Notice tone="success">{message}</Notice>}
 
-      {tab === "overview" && <OverviewTab data={data} items={items} href={href} />}
+      {tab === "overview" && <OverviewTab data={data} items={items} href={href} described={describedId === offering.id} onDescribe={() => setDescribedId(offering.id)} />}
       {tab === "sessions" && <SessionsTab data={data} />}
       {tab === "discussions" && (
         <CourseDiscussions

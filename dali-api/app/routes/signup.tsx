@@ -199,7 +199,7 @@ function DoorPicker({ next }: { next: string | null }) {
       </div>
       <p className="mt-6 text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link to="/login" className={LINK}>
+        <Link to={loginLandingUrl(next)} className={LINK}>
           Sign in
         </Link>
       </p>
@@ -290,13 +290,13 @@ function DoorSignup({ door, next, actionData }: {
 
       <div className="mt-6 space-y-1.5 text-sm text-muted-foreground">
         <p>
-          <Link to="/signup" className={LINK}>
+          <Link to={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"} className={LINK}>
             Choose a different account type
           </Link>
         </p>
         <p>
           Already have an account?{" "}
-          <Link to="/login" className={LINK}>
+          <Link to={loginLandingUrl(next)} className={LINK}>
             Sign in
           </Link>
         </p>

@@ -1,4 +1,4 @@
-import { formatDateShort } from "~/lib/display";
+import { formatDayParam } from "~/lib/display";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ListFilter, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -107,8 +107,6 @@ export function listFilter<T extends string>({
   };
 }
 
-const dayText = (day: string) => formatDateShort(`${day}T00:00:00Z`, "UTC");
-
 /** Between two days (YYYY-MM-DD), either of them open. */
 export function dateRangeFilter({
   from,
@@ -125,7 +123,7 @@ export function dateRangeFilter({
     ...column,
     count: from || to ? 1 : 0,
     status: "1 applied",
-    summary: from && to ? `${dayText(from)} to ${dayText(to)}` : from ? `From ${dayText(from)}` : to ? `Until ${dayText(to)}` : "",
+    summary: from && to ? `${formatDayParam(from)} to ${formatDayParam(to)}` : from ? `From ${formatDayParam(from)}` : to ? `Until ${formatDayParam(to)}` : "",
     onClear: () => onChange({ from: "", to: "" }),
     renderPicker: () => (
       <div className="flex flex-col gap-2 p-1.5">

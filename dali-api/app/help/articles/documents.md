@@ -67,7 +67,7 @@ Choosing **Backlog** hides the sprint and the due date. Once added, the task sho
 The three-dot menu on a document has:
 
 - **Copy link**, and **Rename** (if you can edit).
-- **Duplicate**, **Move to…** (if you manage the document's sharing) and **Show in Drive**. Decks and whiteboards have the same rows.
+- **Duplicate**, **Move to…** (if you manage the document's sharing) and **Show in Drive**. Decks and whiteboards have the same rows. You can duplicate anything you can open, as long as you can add to the place it is in. The copy goes beside the original and keeps its general access, but not a public link or the people it was shared with by name.
 - **Find and replace** and **Version history**.
 - **Page style** (if you can edit): choose the default, serif or mono font, and turn on small text, full width or nesting guides.
 - **Download** and **Import** (if you can edit).

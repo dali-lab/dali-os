@@ -1,7 +1,7 @@
 import { ListChecks, Plus } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import type { StatusMeaning } from "~/lib/status-meaning";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
@@ -70,14 +70,15 @@ export function CardsTab({
   const [cardModal, setCardModal] = useState<{ card: CardOption | null } | null>(null);
   const [categoryModal, setCategoryModal] = useState<{ category: CategoryOption | null } | null>(null);
   const [filing, setFiling] = useState<ChargeRow | null>(null);
-  const [summary, setSummary] = useState<ImportSummaryView | null>(null);
+  const [summary, setSummary] = useState<{ cardId: string; summary: ImportSummaryView } | null>(null);
+  const importingTo = useRef("");
   const [lastArchive, setLastArchive] = useState<string | null>(null);
 
   const actions = useExpenseActions(async (intent, result) => {
     if (result.ok) {
       if (intent === "card-save") setCardModal(null);
       if (intent === "category-save") setCategoryModal(null);
-      if (intent === "import-statement" && result.summary) setSummary(result.summary);
+      if (intent === "import-statement" && result.summary) setSummary({ cardId: importingTo.current, summary: result.summary });
       if (intent === "undo-statement") setSummary(null);
       if (intent === "create-no-receipt" && result.expenseId) {
         setFiling(null);
@@ -105,7 +106,7 @@ export function CardsTab({
 
   const undoUpload = async (batch: LastBatch) => {
     const yes = await dialog.confirm({
-      title: "Undo this upload?",
+      title: `Undo the last upload to ${selected?.nickname ?? "this card"}?`,
       description: `Removes the ${batch.count} ${batch.count === 1 ? "charge" : "charges"} it added. Expenses they matched go back to Not on the statement yet.`,
       confirmLabel: "Undo",
       tone: "destructive",
@@ -159,14 +160,16 @@ export function CardsTab({
 
       {selected && (
         <StatementUpload
+          key={selected.id}
           cardId={selected.id}
           busy={actions.pendingIntent === "import-statement"}
           error={actions.error && !cardModal && !categoryModal ? actions.error : null}
-          summary={summary}
+          summary={summary?.cardId === selected.id ? summary.summary : null}
           lastBatch={tab.lastBatch}
           onUndo={undoUpload}
           onImport={(fields) => {
             setSummary(null);
+            importingTo.current = selected.id;
             actions.submit("import-statement", fields);
           }}
         />

@@ -19,7 +19,7 @@ import { useToast } from "~/components/ui/toast";
 import { withdrawDomainApplication } from "~/hiring/lib/domain-withdraw.server";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { loadApplicationTracker } from "~/hiring/lib/application-tracker.server";
-import { submittedEditAction, trackerTopLevelStage } from "~/hiring/lib/tracker-stage";
+import { joinNames, submittedEditAction, trackerTopLevelStage } from "~/hiring/lib/tracker-stage";
 import {
   DeadlineLine,
   DomainApplicationCard,
@@ -119,8 +119,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   const closeDate = selected.closeDate ? selected.closeDate.toISOString() : null;
   const originalCloseDate = selected.originalCloseDate ? selected.originalCloseDate.toISOString() : null;
   const tracker = await loadApplicationTracker(auth.user.sub, cycleId, cycleStatus);
+  const sentDomains = tracker.domainApplications.filter((da) => da.submittedAt);
   const showAfterSubmit =
-    new URL(request.url).searchParams.get("submitted") === "1" && tracker.applicationStatus === "Submitted";
+    new URL(request.url).searchParams.get("submitted") === "1" &&
+    tracker.applicationStatus === "Submitted" &&
+    sentDomains.every((da) => da.inferredStatus === "Pending");
+  const lastSent = [tracker.submittedAt, ...sentDomains.map((da) => da.submittedAt)]
+    .filter((iso): iso is string => !!iso)
+    .sort()
+    .at(-1);
 
   return {
       cycleName,
@@ -131,27 +138,29 @@ export async function loader({ request }: Route.LoaderArgs) {
       originalCloseDate,
       ...tracker,
       viewerTimeZone,
-      afterSubmit: showAfterSubmit ? await loadAfterSubmit(auth.user.sub, cycleId) : null,
+      afterSubmit: showAfterSubmit ? await loadAfterSubmit(auth.user.sub, cycleId, lastSent) : null,
     };
 }
 
 type AfterSubmitData = { firstName: string | null; confirmationTo: string | null; interviewMinutes: number | null };
 
-async function loadAfterSubmit(userId: string, cycleId: string): Promise<AfterSubmitData> {
+async function loadAfterSubmit(userId: string, cycleId: string, lastSent: string | undefined): Promise<AfterSubmitData> {
   const [user, confirmation, firstRound] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { firstName: true } }),
     prisma.outboundMessage.findUnique({
       where: { channel_dedupKey: { channel: "email", dedupKey: applyConfirmationKey(cycleId, userId) } },
-      select: { target: true, status: true },
+      select: { target: true, status: true, createdAt: true },
     }),
     prisma.interviewConfig.findFirst({
       where: { applicationCycleId: cycleId, interviewRoundId: FIRST_INTERVIEW_ROUND_ID },
       select: { slotDurationMinutes: true },
     }),
   ]);
+  const confirmsThisSend =
+    confirmation?.status === "Sent" && (!lastSent || confirmation.createdAt >= new Date(lastSent));
   return {
     firstName: user?.firstName ?? null,
-    confirmationTo: confirmation?.status === "Sent" ? confirmation.target : null,
+    confirmationTo: confirmsThisSend ? confirmation.target : null,
     interviewMinutes: firstRound?.slotDurationMinutes ?? null,
   };
 }
@@ -250,12 +259,13 @@ export default function Portal() {
   const das = domainApplications as DomainAppData[];
 
   async function withdrawDomain(da: DomainAppData) {
-    const last = das.every((other) => other.id === da.id || other.inferredStatus === "Withdrawn");
+    const others = das.filter((other) => other.id !== da.id);
+    const last = others.every((other) => other.withdrawnByApplicant);
     const ok = await dialog.confirm({
       title: last ? "Withdraw your application?" : `Withdraw from ${da.domainName}?`,
       description: last
         ? `${da.domainName} is the only domain left on your application, so this withdraws your whole application. ${cycleStatus === "Open" ? "Until applications close, you can reopen it and submit it again." : "To undo this, contact the DALI team."}`
-        : `Your ${da.domainName} application comes out of review. Your other domains stay in review. To undo this, contact the DALI team.`,
+        : `Your ${da.domainName} application comes out of review. ${whatStays(others)} To undo this, contact the DALI team.`,
       confirmLabel: "Withdraw",
       cancelLabel: "Keep it in review",
       tone: "destructive",
@@ -267,11 +277,14 @@ export default function Portal() {
     );
   }
 
+  const nothingToFinish = !das.some((da) => da.inferredStatus === "ApplicationOpen" && da.open);
+  const addable = addableDomainNames ?? [];
+
   const edit = submittedEditAction({
     cycleStatus,
     applicationStatus,
     hasOpenSelectedDomain: !!hasOpenSelectedDomain,
-    addableDomainNames: addableDomainNames ?? [],
+    addableDomainNames: addable,
   });
 
   const topLevelStage = trackerTopLevelStage({
@@ -404,6 +417,22 @@ export default function Portal() {
           </Notice>
         )}
 
+        {topLevelStage === "Draft" && das.length > 0 && nothingToFinish && (
+          <Notice
+            action={
+              <Link to={applyHref} className={buttonClasses("secondary", "sm")}>
+                Continue application
+              </Link>
+            }
+          >
+            {das.some((da) => da.submittedAt && !da.withdrawnByApplicant)
+              ? "This application isn't in review until you submit it again."
+              : "Your application isn't submitted, and the domains you picked have closed."}
+            {addable.length > 0 &&
+              ` ${joinNames(addable)} ${addable.length === 1 ? "is still open, so you can add it" : "are still open, so you can add them"}.`}
+          </Notice>
+        )}
+
         {das.length > 0 && (topLevelStage === null || topLevelStage === "Draft") && (
           <>
             {das.map(da => (
@@ -422,6 +451,19 @@ export default function Portal() {
       </div>
     </div>
   );
+}
+
+const IN_REVIEW = ["Pending", "InvitedToInterview", "InterviewScheduled", "PostInterviewPending"];
+
+function whatStays(others: DomainAppData[]): string {
+  const names = (das: DomainAppData[]) => joinNames(das.map((da) => da.domainName));
+  const inReview = others.filter((da) => IN_REVIEW.includes(da.inferredStatus));
+  const unfinished = others.filter((da) => da.inferredStatus === "ApplicationOpen" && da.open);
+  const lines = [
+    inReview.length > 0 && `${names(inReview)} ${inReview.length === 1 ? "stays" : "stay"} in review.`,
+    unfinished.length > 0 && `You can still finish ${names(unfinished)}.`,
+  ].filter(Boolean);
+  return lines.join(" ") || "Nothing else on your application is in review.";
 }
 
 function ElsewhereActions() {

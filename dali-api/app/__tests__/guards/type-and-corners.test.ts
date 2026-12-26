@@ -8,8 +8,8 @@ const OWN_DRESS =
   /^(components\/(auth|alumni-|home\/|dino|pixel|LaunchWelcome|banners\/BannerContent|drive\/spaces\/RecentPreview|slides\/(SlideLayout|SlideBody|live|deck|pptx|collab\/(FreeformLayer|LayoutPicker))|ui\/(CodeInput|empty-state))|booking\/(components\/guest|routes\/book\.)|education\/routes\/certificates\.|routes\/(login|signup|welcome|logout|link|oauth|onboarding|terms|privacy|download|alumni\.|blog)|partners\/routes\/partner\.(login|set|invite|onboarding)|activities\/|email\/lib|slack\/|lib\/|mcp\/|jobs\/|generated\/)/;
 
 /** Calendar cells, week grids and score grids, where 12px cuts labels off. */
-const DENSE =
-  /(WeekGrid|scheduling|MonthGrid|MiniMonth|MonthCalendarPanel|SessionCalendar|PlanTimeline|OfferingTimeline|MilestoneChip|MentorGrid|InterviewCoverage|RosterMatrix|ModuleNode|CanvasNodes)\.tsx$/;
+const DENSE_FILES = ["WeekGrid", "scheduling", "MonthGrid", "MiniMonth", "MonthCalendarPanel", "PlanTimeline", "OfferingTimeline", "MilestoneChip", "MentorGrid", "InterviewCoverage", "ModuleNode", "CanvasNodes"];
+const DENSE = new RegExp(`(${DENSE_FILES.join("|")})\\.tsx$`);
 
 const STRINGS = /"[^"\n]*"|'[^'\n]*'|`[^`]*`/g;
 const FILES = appFilesWithText(/\.tsx$|(chrome|styles|text)\.ts$/, OWN_DRESS);
@@ -30,6 +30,10 @@ describe("type scale", () => {
   it("has no literal sizes, except 10px in a count badge and 10 to 11px in a dense grid", () => {
     const badge = (s: string) => /text-\[10px\]/.test(s) && /rounded-full|tabular-nums/.test(s);
     expect(uses(/(?<![\w-])text-\[[\d.]+(px|rem)\]/, ({ file, s }) => badge(s) || (DENSE.test(file) && /text-\[1[01]px\]/.test(s)))).toEqual([]);
+  });
+
+  it.each(DENSE_FILES)("still has the dense grid %s", (name) => {
+    expect(FILES.filter(({ f }) => f.endsWith(`${name}.tsx`)).length).toBeGreaterThan(0);
   });
 
   it("has no sizes or weights between the steps", () => {

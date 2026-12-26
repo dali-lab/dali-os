@@ -12,7 +12,6 @@ import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Combobox, MultiSelect, Select } from "~/components/ui/floating";
-import { boardBasePath } from "~/lib/task-href";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { boardPolicy } from "~/projects/lib/board-policy";
@@ -22,13 +21,14 @@ import { useMoveTaskStatus } from "../task-client";
 import { useProgress } from "../context";
 import { DeadlinePicker, useDeadlineContext } from "../DeadlinePicker";
 import { useSidePanel } from "../hooks";
+import { boardSideHref } from "../state";
 import { NO_OFFERING, offeringPickerOptions } from "../offerings";
 import { flattenSprints, formatRange, sprintPickerOptions, sprintTitle } from "../sprints";
 import { blockedByOptions } from "../dependencies";
 import { carryLabel } from "../board/model";
 import { ArchivedTag } from "../ArchivedTag";
 import { TaskStatusPill, TASK_STATUS_OPTIONS } from "../PropertyChip";
-import { sendJson, useDraft, useSave } from "./autosave";
+import { sendJson, useSave, useSavedDraft } from "./autosave";
 import { AddFieldRow, ChecklistField, checklistCount, CommentThread, PanelEyebrow, PanelRow, PanelSection, PanelTrigger, TextAreaField, TitleField } from "./fields";
 import { DependencyRows, type DependencyItem } from "./DependencyRows";
 import { parentArchived, parentIds, parentOptions, parentValue } from "./parent";
@@ -63,9 +63,7 @@ function MissingTask({ id }: { id: string }) {
           return;
         }
         if (res.ok && j.projectId) {
-          const base = boardBasePath(j.projectId, j.projectKind);
-          const standard = j.projectKind !== "CoreBoard" && j.projectKind !== "EducationBoard";
-          navigate(`${base}?${standard ? "tab=progress&" : ""}side=task:${id}`, { replace: true });
+          navigate(boardSideHref(j.projectId, j.projectKind, { type: "task", id }), { replace: true });
           return;
         }
         setState("missing");
@@ -101,13 +99,14 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const deadlineContext = useDeadlineContext(task.sprintStartsOn, linkedOffering);
   const { parent: hasParent, domain: hasDomain, offering: hasOffering, sprints: hasSprints, githubMirror } = boardPolicy(boardKind);
 
-  const [status, setStatus] = useDraft<TaskStatus>(task.status);
-  const [sprint, setSprint] = useDraft(task.sprintStartsOn === null ? NO_SPRINT : String(task.sprintStartsOn));
-  const [assignees, setAssignees] = useDraft(task.assignees.map((a) => a.id));
-  const [offering, setOffering] = useDraft(task.offeringId ?? NO_OFFERING);
-  const [parent, setParent] = useDraft(parentValue({ storyId: task.storyId ?? "", epicId: task.epicId ?? "" }));
-  const [blockedBy, setBlockedBy] = useDraft(task.dependsOn);
-  const [domain, setDomain] = useDraft(task.domain?.id ?? "");
+  const [status, saveStatus] = useSavedDraft<TaskStatus>(task.status);
+  const [sprint, saveSprint] = useSavedDraft(task.sprintStartsOn === null ? NO_SPRINT : String(task.sprintStartsOn));
+  const [assignees, saveAssignees] = useSavedDraft(task.assignees.map((a) => a.id));
+  const [offering, saveOffering] = useSavedDraft(task.offeringId ?? NO_OFFERING);
+  const [parent, saveParent] = useSavedDraft(parentValue({ storyId: task.storyId ?? "", epicId: task.epicId ?? "" }));
+  const [blockedBy, saveBlockedBy] = useSavedDraft(task.dependsOn);
+  const [domain, saveDomain] = useSavedDraft(task.domain?.id ?? "");
+  const [checklist, saveChecklist] = useSavedDraft(task.checklist ?? []);
 
   const memberOptions = useMemo(
     () => options.members.map(personOption),
@@ -185,12 +184,18 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
                 <TaskStatusPill status={status} />
               )
             }
-            onChange={(next) => {
-              setStatus(next);
-              moveStatus(task, { status: next }, { onUndone: revalidate })
-                .then(revalidate)
-                .catch((e) => toast.error(e instanceof Error ? e.message : "Could not change the status."));
-            }}
+            onChange={(next) =>
+              saveStatus(next, async () => {
+                try {
+                  await moveStatus(task, { status: next }, { onUndone: revalidate });
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Could not change the status.");
+                  return false;
+                }
+                await revalidate();
+                return true;
+              })
+            }
           />
         </PanelRow>
         <PanelRow label="Assignees">
@@ -219,10 +224,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
                   )}
                 </PanelTrigger>
               )}
-              onChange={(next) => {
-                setAssignees(next);
-                void patch({ assigneeIds: next });
-              }}
+              onChange={(next) => saveAssignees(next, () => patch({ assigneeIds: next }))}
             />
           </div>
         </PanelRow>
@@ -246,10 +248,9 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
                   )}
                 </PanelTrigger>
               }
-              onChange={(next) => {
-                setSprint(next);
-                void patch({ sprintStartsOn: next === NO_SPRINT ? null : new Date(Number(next)).toISOString() });
-              }}
+              onChange={(next) =>
+                saveSprint(next, () => patch({ sprintStartsOn: next === NO_SPRINT ? null : new Date(Number(next)).toISOString() }))
+              }
             />
             {carry && (
               <span className="shrink-0 text-xs font-bold">
@@ -269,10 +270,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               disabled={!canEdit}
               buttonClassName={PANEL_FIELD} bare
               trigger={<PanelTrigger editable={canEdit} add="Set offering">{offering !== NO_OFFERING && offerings.find((o) => o.value === offering)?.label}</PanelTrigger>}
-              onChange={(next) => {
-                setOffering(next);
-                void patch({ offeringId: next === NO_OFFERING ? null : next });
-              }}
+              onChange={(next) => saveOffering(next, () => patch({ offeringId: next === NO_OFFERING ? null : next }))}
             />
           </PanelRow>
         )}
@@ -317,9 +315,8 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
                 </PanelTrigger>
               }
               onChange={(next) => {
-                setParent(next);
                 const ids = parentIds(next, options.stories);
-                void patch({ storyId: ids.storyId || null, epicId: ids.epicId || null });
+                saveParent(next, () => patch({ storyId: ids.storyId || null, epicId: ids.epicId || null }));
               }}
             />
           </PanelRow>
@@ -330,10 +327,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           blockedBy={blockers.map(toItem)}
           blocks={tasks.filter((t) => t.dependsOn.includes(id)).map(toItem)}
           disabled={!canEdit}
-          onChange={(next) => {
-            setBlockedBy(next);
-            void patch({ dependsOn: next });
-          }}
+          onChange={(next) => saveBlockedBy(next, () => patch({ dependsOn: next }))}
           onOpen={openTask}
         />
         {visible("domain") && (
@@ -345,10 +339,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               disabled={!canEdit}
               buttonClassName={PANEL_FIELD} bare
               trigger={<PanelTrigger editable={canEdit} add="Set domain">{options.domains.find((d) => d.id === domain)?.name ?? (domain ? task.domain?.name : null)}</PanelTrigger>}
-              onChange={(next) => {
-                setDomain(next);
-                void patch({ domainId: next || null });
-              }}
+              onChange={(next) => saveDomain(next, () => patch({ domainId: next || null }))}
             />
           </PanelRow>
         )}
@@ -379,11 +370,11 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         />
       </PanelSection>
 
-      <PanelSection title="Checklist" count={checklistCount(task.checklist ?? [])}>
+      <PanelSection title="Checklist" count={checklistCount(checklist)}>
         <ChecklistField
-          items={task.checklist ?? []}
+          items={checklist}
           disabled={!canEdit}
-          onChange={(next) => void patch({ checklist: next.length > 0 ? next : null })}
+          onChange={(next) => saveChecklist(next, () => patch({ checklist: next.length > 0 ? next : null }))}
         />
       </PanelSection>
 

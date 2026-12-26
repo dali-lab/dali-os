@@ -4,6 +4,7 @@ import { EyeOff, Layers, MessageCircle } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Avatar } from "~/components/ui/Avatar";
 import { IconLink } from "~/components/ui/IconButton";
+import { useToast } from "~/components/ui/toast";
 import { ReactionEmoji, ReactionPicker } from "~/components/ReactionBar";
 import { hasRoomForReaction, toggleReaction } from "~/lib/reactions";
 import type { FeedTile, GalleryTileData } from "~/community/lib/gallery.server";
@@ -79,10 +80,17 @@ function GalleryTile({
   hideAlbum: boolean;
   firstRow: boolean;
 }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ ok: boolean; error?: string }>();
+  const toast = useToast();
   const href = galleryPostHref(post.id);
   const [reactions, setReactions] = useState(post.reactions);
   useEffect(() => setReactions(post.reactions), [post.reactions]);
+  useEffect(() => {
+    if (fetcher.data?.ok !== false) return;
+    setReactions(post.reactions);
+    toast.error(fetcher.data.error ?? "Couldn't do that. Try again.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher.data]);
   const top = reactions.reduce<GalleryTileData["reactions"][number] | null>(
     (best, r) => (!best || r.count > best.count ? r : best),
     null,

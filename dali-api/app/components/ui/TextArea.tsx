@@ -1,4 +1,4 @@
-import { forwardRef, useLayoutEffect, useRef, type CSSProperties, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, type CSSProperties, type TextareaHTMLAttributes } from "react";
 import { cn } from "~/lib/cn";
 import { fieldClass, mergeRefs, type FieldSize, type FieldVariant } from "./field-styles";
 
@@ -33,6 +33,18 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
   };
 
   useLayoutEffect(fit, [autosize, value]);
+  useEffect(() => {
+    const el = inner.current;
+    if (!autosize || !el || supportsFieldSizing() || typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const seen = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [autosize]);
 
   const sizing: CSSProperties = autosize
     ? {

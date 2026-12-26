@@ -13,6 +13,7 @@ import {
   listSubmissions,
   gradeSubmission,
 } from "~/education/lib/assignments.server";
+import { manageCoursePath } from "~/education/lib/studio-model";
 import { readDocAsBlocks } from "~/collab/read";
 import { Button } from "~/components/ui/Button";
 import { DocEditor, countWords } from "~/components/doc";
@@ -32,11 +33,10 @@ export const handle = {
       | undefined,
   ) => {
     if (!data) return null;
-    const course = `/education/${data.offeringId}`;
     return [
       LISTS.teaching,
-      { label: data.offeringTitle, to: course },
-      { label: "Curriculum", to: `${course}?tab=curriculum` },
+      { label: data.offeringTitle, to: manageCoursePath(data.offeringId) },
+      { label: "Curriculum", to: manageCoursePath(data.offeringId, "?tab=curriculum") },
       { label: data.assignment.title },
     ];
   },
@@ -126,7 +126,7 @@ export default function GradeAssignment() {
           {assignment.dueAt
             ? `Due ${formatDeadline(assignment.dueAt)}. `
             : "No due date. "}
-          {submissions.length} handed in
+          {submissions.filter((s) => s.submittedAt).length} handed in
         </p>
       </header>
 

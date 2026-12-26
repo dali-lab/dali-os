@@ -12,6 +12,7 @@ import { LinkArtIcon } from "~/components/LinkArt";
 import { copyText } from "~/lib/clipboard";
 import { MiniMonth } from "~/calendar/components/MiniMonth";
 import { zoneName } from "~/lib/timezone";
+import { DIRECTORY_STATUS_LINE, type DirectoryStatus } from "~/calendar/lib/participant-options";
 import { roleColor } from "~/calendar/lib/event-block";
 import { CustomHiresManager, archiveCustomHire } from "~/calendar/components/CustomHiresManager";
 import { userLabel } from "~/calendar/components/scheduling";
@@ -129,11 +130,13 @@ function AccountGroup({
 export function MeetWith({
   users,
   groups,
+  directoryStatus = "ready",
   onPick,
   onPickGroup,
 }: {
   users: UserOption[];
   groups: GroupOption[];
+  directoryStatus?: DirectoryStatus;
   onPick: (userId: string) => void;
   onPickGroup: (groupId: string) => void;
 }) {
@@ -167,7 +170,9 @@ export function MeetWith({
         {q && (
           <div className={`absolute left-0 right-0 top-[calc(100%+4px)] ${Z.popover} max-h-56 overflow-y-auto os-surface p-1`}>
             {groupMatches.length + matches.length === 0 && (
-              <p className="px-2 py-1.5 text-sm text-muted-foreground">No people or groups match</p>
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                {directoryStatus === "ready" ? "No people or groups match" : DIRECTORY_STATUS_LINE[directoryStatus]}
+              </p>
             )}
             {groupMatches.map((g) => (
               <button
@@ -327,6 +332,10 @@ function RoleRow({
               e.stopPropagation();
               onDelete();
             }}
+            onClick={(e) => {
+              // detail 0 is the keyboard or assistive tech; a pointer already went through onPointerDown.
+              if (e.detail === 0) onDelete();
+            }}
             title="Remove this job"
           />
         )}
@@ -402,6 +411,7 @@ type CalendarSidebarProps = {
   /** Open the create modal with this person (or this whole group) already
    *  invited, on the current week, so their availability is on screen
    *  immediately. */
+  directoryStatus?: DirectoryStatus;
   onMeetWith: (userId: string) => void;
   onMeetWithGroup: (groupId: string) => void;
 };
@@ -425,6 +435,7 @@ function CalendarSidebarContent({
   onHoverRole,
   users,
   groups,
+  directoryStatus,
   onMeetWith,
   onMeetWithGroup,
 }: Omit<CalendarSidebarProps, "drawerOpen" | "onCloseDrawer" | "onChangeView">) {
@@ -467,7 +478,13 @@ function CalendarSidebarContent({
           A viewer with nobody to search (the portal calendar withholds the lab
           directory) gets no box at all rather than one that can never answer. */}
       {!layers.logged && data.hasDirectory && (
-        <MeetWith users={users} groups={groups} onPick={onMeetWith} onPickGroup={onMeetWithGroup} />
+        <MeetWith
+          users={users}
+          groups={groups}
+          directoryStatus={directoryStatus}
+          onPick={onMeetWith}
+          onPickGroup={onMeetWithGroup}
+        />
       )}
 
       {!layers.logged && <BookingLinksSection links={data.bookingLinks} />}

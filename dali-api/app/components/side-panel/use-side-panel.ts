@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLocation, useSearchParams } from "react-router";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import {
   ASK_PANEL,
   SIDE_PARAM,
@@ -38,7 +39,7 @@ export function useNamedRecordPanel() {
 }
 
 export function useRecordPanel(type: string) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useQueuedSearchParams();
   const parsed = parseSidePanel(params.get(SIDE_PARAM));
   const id = parsed?.type === type ? parsed.id : null;
   const open = useCallback(

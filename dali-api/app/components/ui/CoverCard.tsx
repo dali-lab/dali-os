@@ -55,7 +55,7 @@ export function CoverCard({
 }) {
   const colored = variant === "color";
   const hit = cn(
-    "min-w-0 [overflow-wrap:anywhere] rounded-md text-left after:absolute after:inset-0 after:rounded-os-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset",
+    "min-w-0 [overflow-wrap:anywhere] rounded-md text-left after:absolute after:inset-0 after:z-[1] after:rounded-os-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset",
     colored ? "line-clamp-3 focus-visible:after:ring-[var(--os-on-art-ink)]" : "line-clamp-2 focus-visible:after:ring-ring",
   );
   const name = to ? (

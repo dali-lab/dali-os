@@ -3,7 +3,7 @@ import { act, useState } from "react";
 import { RouterProvider, createMemoryRouter, useNavigate, useSearchParams } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { click, getButton, renderDom, typeInto } from "~/test-utils/render";
-import { LeaveGuard, leaveWithoutAsking } from "../leave-guard";
+import { LeaveGuard, leaveWithoutAsking, leavesPage } from "../leave-guard";
 import { DialogProvider } from "../ui/dialog";
 import { SaveBar } from "../ui/SaveBar";
 import { useFormDirty } from "~/hooks/useFormDirty";
@@ -274,5 +274,26 @@ describe("two bars on a page", () => {
       "Discard organization changes",
       "Save organization",
     ]);
+  });
+});
+
+describe("leavesPage", () => {
+  const at = (path: string) => {
+    const url = new URL(path, "https://os.test");
+    return { pathname: url.pathname, search: url.search, hash: url.hash, state: null, key: path };
+  };
+  const leaves = (to: string, params?: string[]) =>
+    leavesPage(params)({ currentLocation: at("/forms/f1?tab=settings&side=task:1"), nextLocation: at(to) });
+
+  it("counts another page or page tab, not a panel or a section link", () => {
+    expect(leaves("/forms/f2?tab=settings")).toBe(true);
+    expect(leaves("/forms/f1?tab=responses&side=task:1")).toBe(true);
+    expect(leaves("/forms/f1?tab=settings")).toBe(false);
+    expect(leaves("/forms/f1?tab=settings&side=task:2#who")).toBe(false);
+  });
+
+  it("counts only the search params it is given", () => {
+    expect(leaves("/forms/f1?tab=responses&side=task:1", ["side"])).toBe(false);
+    expect(leaves("/forms/f1?tab=settings", ["side"])).toBe(true);
   });
 });

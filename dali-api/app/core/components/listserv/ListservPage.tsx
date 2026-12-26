@@ -164,6 +164,10 @@ export function ListservPage({ data }: { data: ListservData }) {
       `${n} ${n === 1 ? "email" : "emails"} recorded as sent ${d.sentOn === today ? "today" : formatDay(d.sentOn!)}`,
     );
   });
+  const withdrawn = useListservAction(() => {
+    toast("Submission withdrawn");
+    panel.close();
+  });
 
   const menu = (
     <PageBarMenuItems
@@ -288,6 +292,8 @@ export function ListservPage({ data }: { data: ListservData }) {
           setComposer({ open: true, editing: s });
         }}
         onMarkSent={(id) => marked.run({ intent: "mark-sent", ids: [id], sentOn: today })}
+        onWithdraw={(id) => withdrawn.run({ intent: "withdraw", id })}
+        withdrawing={withdrawn.busy}
       />}
 
       <SubmissionComposer
@@ -329,6 +335,8 @@ function SubmissionDetail({
   onClose,
   onEdit,
   onMarkSent,
+  onWithdraw,
+  withdrawing,
 }: {
   submission: ListservRow;
   ids: string[];
@@ -337,6 +345,8 @@ function SubmissionDetail({
   onClose: () => void;
   onEdit: (s: ListservRow) => void;
   onMarkSent: (id: string) => void;
+  onWithdraw: (id: string) => void;
+  withdrawing: boolean;
 }) {
   const os = useOsChrome();
   const toast = useToast();
@@ -350,12 +360,10 @@ function SubmissionDetail({
       unapprove: "Approval undone",
       "request-changes": `Feedback sent to ${s.submitter.name}`,
       "unmark-sent": "Moved back to Ready to send",
-      withdraw: "Submission withdrawn",
     };
     toast(messages[d.done] ?? "Done");
     setAsking(false);
     setFeedback("");
-    if (d.done === "withdraw") onClose();
   });
 
   const isOwn = s.submitter.id === data.viewerId;
@@ -377,7 +385,7 @@ function SubmissionDetail({
       confirmLabel: "Withdraw",
       tone: "destructive",
     });
-    if (ok) act.run({ intent: "withdraw", id: s.id });
+    if (ok) onWithdraw(s.id);
   };
 
   let footer: ReactNode = undefined;
@@ -425,7 +433,7 @@ function SubmissionDetail({
               <button type="button" className={buttonClasses("secondary")} onClick={() => onEdit(s)}>
                 <Pencil className={os.actionIcon} /> Edit
               </button>
-              <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={withdraw}>
+              <button type="button" className={buttonClasses("secondary")} disabled={act.busy || withdrawing} onClick={withdraw}>
                 <Trash2 className={os.actionIcon} /> Withdraw
               </button>
             </>

@@ -14,7 +14,7 @@ Every current member can open the Groups page and see each group's roster. Anyon
 
 Go to [Groups](/members/groups) under **Lab** in the sidebar. Groups are listed in sections: **Custom groups**, **Lab-wide**, **Projects**, **Domains**, **Terms** and **Offerings**.
 
-- The list opens on active groups. Use **Filter** and **Status** to show archived ones instead, or remove the filter to see every group.
+- The list opens on **Active** groups. Switch to **Archived** at the start of the row to see archived ones.
 - Search by group name.
 - Automatic groups with nobody in them are left out.
 

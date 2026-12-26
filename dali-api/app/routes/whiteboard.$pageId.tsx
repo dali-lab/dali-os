@@ -146,6 +146,7 @@ export default function WhiteboardPage() {
   const data = useLoaderData<typeof loader>();
   return (
     <WhiteboardEditor
+      key={data.pageId}
       pageId={data.pageId}
       title={data.title}
       iconEmoji={data.iconEmoji}

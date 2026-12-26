@@ -17,7 +17,7 @@ import {
   reminderBlockMessage,
 } from "~/forms/lib/form-tracker";
 import { postTermFormAction } from "~/projects/lib/term-forms-client";
-import { combineLocal, dayBefore, nameList, splitLocal, toast as copy, type TermFormSlot } from "~/projects/lib/term-forms-copy";
+import { combineEastern, dayBefore, nameList, splitEastern, toast as copy, type TermFormSlot } from "~/projects/lib/term-forms-copy";
 
 const OPEN_TITLE = "term-form-open-title";
 const REMIND_TITLE = "term-form-remind-title";
@@ -40,7 +40,7 @@ export type OpenDialogProps = {
 export function OpenDialog(props: OpenDialogProps) {
   const { mode, slot, termId, slotLabel, title, subtitle, formId, canRemind, note, onClose, onDone } = props;
   const toast = useToast();
-  const initialClose = splitLocal(props.initialClosesAt, "23:59");
+  const initialClose = splitEastern(props.initialClosesAt, "23:59");
   const [openDate, setOpenDate] = useState("");
   const [openTime, setOpenTime] = useState("09:00");
   const [closeDate, setCloseDate] = useState(initialClose.date);
@@ -49,8 +49,8 @@ export function OpenDialog(props: OpenDialogProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const opensAt = mode === "open" ? combineLocal(openDate, openTime) : null;
-  const closesAt = combineLocal(closeDate, closeTime);
+  const opensAt = mode === "open" ? combineEastern(openDate, openTime) : null;
+  const closesAt = combineEastern(closeDate, closeTime);
   const label = mode === "open" ? "Open" : "Reopen";
 
   async function submit() {
@@ -79,14 +79,14 @@ export function OpenDialog(props: OpenDialogProps) {
       <ModalHeader titleId={OPEN_TITLE} title={title} subtitle={subtitle} onClose={onClose} />
       <div className="os-form flex flex-col gap-4">
         {mode === "open" && (
-          <Field label="Open on" hint="Leave empty to open it now.">
+          <Field label="Open on" hint="Eastern time. Leave empty to open it now.">
             <div className="grid grid-cols-[1fr_auto] gap-2">
               <DateField mode="date" value={openDate} onChange={setOpenDate} ariaLabel="Open date" placeholder="Pick a date" />
               <TimeField value={openTime} onChange={setOpenTime} ariaLabel="Open time" />
             </div>
           </Field>
         )}
-        <Field label="Close date" hint="Leave empty to keep it open until Core closes it.">
+        <Field label="Close date" hint="Eastern time. Leave empty to keep it open until Core closes it.">
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <DateField mode="date" value={closeDate} onChange={setCloseDate} ariaLabel="Close date" placeholder="Pick a date" />
             <TimeField value={closeTime} onChange={setCloseTime} ariaLabel="Close time" />

@@ -21,6 +21,7 @@ export function OfferingPageView({
 }: OfferingPageViewProps) {
   const body = (
     <MaterialPageBody
+      key={page.id}
       pageId={page.id}
       studentEditable={page.studentEditable}
       content={page.content}

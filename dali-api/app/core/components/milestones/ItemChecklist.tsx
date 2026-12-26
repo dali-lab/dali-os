@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Circle, X } from "lucide-react";
+import { isComposing } from "~/components/ui/composing";
 import { IconButton } from "~/components/ui/IconButton";
 import { InlineEdit } from "~/components/ui/InlineEdit";
 import { TextInput } from "~/components/ui/TextInput";
@@ -66,6 +67,7 @@ export function ItemChecklist({
                 variant="quiet"
                 size="sm"
                 value={item.title}
+                maxLength={MAX_CHECKLIST_TITLE}
                 ariaLabel="Checklist item"
                 onSave={(next) => {
                   const title = next.trim();
@@ -94,6 +96,7 @@ export function ItemChecklist({
             aria-label="New checklist item"
             onChange={(e) => setDraft(e.currentTarget.value)}
             onKeyDown={(e) => {
+              if (isComposing(e)) return;
               if (e.key === "Enter") {
                 e.preventDefault();
                 add();

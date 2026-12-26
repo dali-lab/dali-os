@@ -92,3 +92,12 @@ describe("CodeInput", () => {
     for (const box of boxes(mount(createElement(CodeInput, {})))) expect(box.className).toContain("os-input--field");
   });
 });
+
+it("replaces only the box a second digit is typed in", () => {
+  const onChange = vi.fn();
+  const c = mount(createElement(CodeInput, { value: "123457", onChange }));
+  typeInto(boxes(c)[5], "76");
+  expect(onChange).toHaveBeenLastCalledWith("123456");
+  typeInto(boxes(c)[3], "48");
+  expect(onChange).toHaveBeenLastCalledWith("123857");
+});

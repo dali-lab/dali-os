@@ -168,3 +168,41 @@ describe("CalendarSidebar", () => {
     expect(document.body.querySelector("button[aria-label='Color 1']")!.parentElement!.classList).toContain("os-surface");
   });
 });
+
+describe("removing a role from Hours by role", () => {
+  it("works from the keyboard", async () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (calls.push(String(url)), new Response("{}", { status: 200 }))));
+    await mountPage(
+      <CalendarSidebar
+        {...({
+          data: { timezone: "America/New_York", calendarLinks: [], generalCalendar: "ok", hasDirectory: true } as unknown as LoaderData,
+          focusDate: new Date("2026-12-01T12:00:00Z"),
+          onPickDate: () => {},
+          hiddenCals: new Set(),
+          toggleHiddenCal: () => {},
+          layers: { ...DEFAULT_LAYER_VISIBILITY, logged: true },
+          view: "week",
+          onChangeView: () => {},
+          drawerOpen: false,
+          onCloseDrawer: () => {},
+          myRoles: [{ assignmentType: "Custom", roleRefId: "h1", label: "Library desk", title: "Library desk", hourly: 0 }],
+          roleColors: {},
+          roleHours: {},
+          hoursScope: "week",
+          onChangeHoursScope: () => {},
+          hoursRangeLabel: "",
+          setRoleColor: () => {},
+          onHoverRole: () => {},
+          users: [],
+          groups: [],
+          onMeetWith: () => {},
+          onMeetWithGroup: () => {},
+        } as unknown as ComponentProps<typeof CalendarSidebar>)}
+      />,
+    );
+    const remove = document.body.querySelector<HTMLButtonElement>("button[aria-label='Remove Library desk']")!;
+    await act(async () => remove.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Library desk");
+  });
+});

@@ -8,7 +8,8 @@ import { createRoot, type Root } from "react-dom/client";
 const submit = vi.fn();
 vi.mock("react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
-  useFetcher: () => ({ submit, data: undefined, formData: undefined, Form: "form" }),
+  useRouteLoaderData: () => undefined,
+  useFetcher: () => ({ state: "idle", submit, data: undefined, formData: undefined, Form: "form" }),
 }));
 vi.mock("~/components/os-chrome", () => ({
   useOsChrome: () => ({ heading: "" }),

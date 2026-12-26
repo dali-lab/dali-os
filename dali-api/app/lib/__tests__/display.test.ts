@@ -32,6 +32,13 @@ describe("initialsFromName", () => {
     expect(initialsFromName("Mary Anne Jones")).toBe("MJ");
   });
 
+  it("keeps an emoji, a flag or an accent whole", () => {
+    expect(initialsFromName("🚀 Launch")).toBe("🚀L");
+    expect(initialsFromName("🇺🇸 👩‍💻")).toBe("🇺🇸👩‍💻");
+    expect(initialsFromName("🚀🎉🎈")).toBe("🚀🎉");
+    expect(initialsFromName("e\u0301lan")).toBe("E\u0301L");
+  });
+
   it("returns ? for an empty string", () => {
     expect(initialsFromName("")).toBe("?");
   });

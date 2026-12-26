@@ -55,6 +55,8 @@ function ThreadCard({
   const ref = useRef<HTMLLIElement>(null);
   const [replying, setReplying] = useState(false);
   const [draft, setDraft] = useState("");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView?.({ block: "nearest" });
@@ -65,7 +67,7 @@ function ThreadCard({
     setBusy(true);
     const ok = await onPost({ body: segmentsToPlainText(segments), bodyJson: segments, parentId: thread.root.id, anchor: null });
     setBusy(false);
-    if (ok) (setDraft(""), setReplying(false));
+    if (ok && draftRef.current === draft) (setDraft(""), setReplying(false));
   };
   return (
     <li
@@ -161,6 +163,8 @@ export function SlideCommentsPanel({
 }) {
   const dialog = useDialog();
   const [draft, setDraft] = useState("");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [busy, setBusy] = useState(false);
   const groups = groupSlideThreads(comments, slideIds);
   const total = groups.reduce((n, g) => n + g.threads.length, 0);
@@ -173,7 +177,7 @@ export function SlideCommentsPanel({
     const anchor = composeSlideId && composeIndex >= 0 ? { kind: "slide", ...(target ?? { slideId: composeSlideId }), slideId: composeSlideId } : null;
     const ok = await onPost({ body: segmentsToPlainText(segments), bodyJson: segments, parentId: null, anchor });
     setBusy(false);
-    if (ok) (setDraft(""), onClearTarget());
+    if (ok && draftRef.current === draft) (setDraft(""), onClearTarget());
   };
 
   const confirmDelete = async (id: string) => {

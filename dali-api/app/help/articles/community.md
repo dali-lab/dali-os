@@ -29,7 +29,7 @@ An album is a named group of photos, such as an event. Anyone can start an album
 - Open **Albums** to see every album, newest first. Open one to see its photos in the order they were taken.
 - Albums with more than 6 photos show as a single tile in the main feed, with the cover, the photo count and who contributed. Smaller albums show their photos as usual, with the album name under each.
 - **Add photos** on an album page opens the composer with that album already set.
-- To move a photo you posted, open it, choose **More**, then **Move to album**. You can also take it out of an album there.
+- To move a photo you posted, open it, click its ⋯ menu, then choose **Move to album**. You can also take it out of an album there.
 - Searching the gallery also matches album names.
 - **Slideshow** plays the album full screen, 5 seconds per photo. Press Space to pause, the arrow keys to step, and Esc to close.
 - **Download all** saves the album as one zip. It has the photos you can see, at full size. Very large albums download as smaller copies, and the file name says so. You can download 3 albums an hour. Use **Download** on a photo to get one original.
@@ -50,7 +50,7 @@ An album is a named group of photos, such as an event. Anyone can start an album
 
 ### Open a post
 
-Click a photo to open it with its caption, author, the date it was taken, reactions and comments. The **More** menu has:
+Click a photo to open it with its caption, author, the date it was taken, reactions and comments. The photo's ⋯ menu has:
 
 - **Copy link**
 - **Download**. In the desktop app you can also right-click a photo and choose **Save image** to get the original.
@@ -60,7 +60,7 @@ Click a photo to open it with its caption, author, the date it was taken, reacti
 
 Below the photo, a row shows more photos from the same album, or from the same upload when it has no album. **More like this** shows photos that look like it. It skips what the row already shows and doesn't let one person or one album fill the page. A new photo shows the newest posts under **More to explore** until it has been processed.
 
-On a photo in the feed, an album or search results, the **More** menu starts with **More like this**. It opens that photo's page at the similar photos.
+On a photo in the feed, an album or search results, the ⋯ menu starts with **More like this**. It opens that photo's page at the similar photos.
 
 ## Stories
 
@@ -83,7 +83,7 @@ Only an Admin publishes. When you submit, Admins are notified and the post shows
 
 When an Admin writes a post, the button reads **Publish**. Admins also see **Waiting for approval** on the front page and an **Approve** button on a submitted post.
 
-You can edit or delete your own posts with the pencil and trash icons on the post page. Core can do the same on any post. Deleting a public post also removes it from the website.
+To change your own post, open it and click **Edit** at the top, or choose **Delete story** in the ⋯ menu. Core can do the same on any post. Deleting a public post also removes it from the website.
 
 ### Pin posts to the top (Core)
 

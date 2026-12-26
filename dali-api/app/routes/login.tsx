@@ -261,7 +261,7 @@ function LoginBetterAuth({ next, actionData }: {
           </AuthButton>
         </Form>
         <div className="flex items-center justify-between text-sm">
-          <a href="/login" className={cn("group inline-flex items-center gap-1.5", link)}>
+          <a href={loginLandingUrl(next)} className={cn("group inline-flex items-center gap-1.5", link)}>
             <ArrowLeft className="size-icon transition-transform motion-safe:group-hover:-translate-x-0.5" aria-hidden />
             Use a different email
           </a>

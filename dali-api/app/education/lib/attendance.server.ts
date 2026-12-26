@@ -85,7 +85,7 @@ export async function getAttendanceMatrix(offeringId: string, now: Date = new Da
     sessions,
     students: students.map((st) => {
       const row = byApplication.get(st.id) ?? new Map<string, AttendanceStatus>();
-      const { attended } = summarizeAttended(
+      const { attended, unmarked } = summarizeAttended(
         sessions,
         [...row].map(([sessionId, status]) => ({ sessionId, status })),
         offering?.type,
@@ -96,6 +96,7 @@ export async function getAttendanceMatrix(offeringId: string, now: Date = new Da
         name: `${st.applicant.firstName} ${st.applicant.lastName}`.trim(),
         marks: Object.fromEntries(row) as Record<string, AttendanceStatus>,
         attended,
+        unmarked,
       };
     }),
   };

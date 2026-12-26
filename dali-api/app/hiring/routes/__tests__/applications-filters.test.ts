@@ -170,6 +170,15 @@ describe("sortApplications", () => {
     expect(names(sortApplications(rows, { key: "submittedAt", dir: "desc" }))).toEqual(["Bo", "Cy", "Ada"]);
   });
 
+  it("sorts the status column by where people stand, not by the word", () => {
+    const rows = ["Rejected", "Accepted", "Pending", "InvitedToInterview"].map((status) => row(status, { status }));
+    const order = ["Pending", "InvitedToInterview", "Accepted", "Rejected"];
+    expect(names(sortApplications(rows, { key: "status", dir: "asc" }))).toEqual(order);
+    expect(names(sortApplications(rows, { key: "status", dir: "desc" }))).toEqual([...order].reverse());
+    const plain = ["Withdrawn", "Submitted", "Draft"].map((status) => row(status, { status }));
+    expect(names(sortApplications(plain, { key: "status", dir: "asc" }))).toEqual(["Draft", "Submitted", "Withdrawn"]);
+  });
+
   it("keeps the incoming order for ties", () => {
     const rows = [row("Ada", { domain: "Design" }), row("Bo"), row("Cy", { domain: "Design" })];
     expect(names(sortApplications(rows, { key: "domain", dir: "desc" }))).toEqual(["Bo", "Ada", "Cy"]);

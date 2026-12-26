@@ -389,6 +389,7 @@ export function ProjectDriveTab({
       typeValue={typeFilter}
       onTypeChange={setTypeFilter}
       search={searchField}
+      showCount={!search.trim()}
       end={end}
     />
   );
@@ -419,6 +420,8 @@ export function ProjectDriveTab({
         currentScopeId={scopeId}
         currentFolderId={currentFolderId}
         typeFilter={typeFilter}
+        onClearType={() => setTypeFilter("all")}
+        onClearFilters={() => setTypeFilter("all")}
         search={search}
         onSearchChange={setSearch}
         onNavigate={onNavigate}

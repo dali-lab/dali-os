@@ -25,3 +25,11 @@ it("sits before the content, or after it with side right", () => {
   expect(nav().className).not.toContain("order-2");
   expect(nav("right").className).toContain("lg:order-2");
 });
+
+it("stays under the page header, and stops each section there too", () => {
+  const el = nav();
+  expect(el.className).toMatch(/lg:top-\[calc\(var\(--os-shell-header-h/);
+  const section = document.querySelector("#a")!;
+  expect(section.className).toMatch(/(^| )scroll-mt-\[calc\(var\(--spacing-os-topbar\)\+var\(--os-shell-header-h/);
+  expect(section.className).toMatch(/md:scroll-mt-\[calc\(var\(--os-shell-header-h/);
+});

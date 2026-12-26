@@ -4,6 +4,7 @@ import { autoUpdate, flip, offset, size, useDismiss, useFloating, useInteraction
 import { MapPin, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { isComposing } from "~/components/ui/composing";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
@@ -135,6 +136,7 @@ export function CommunitySearch(p: CommunitySearchProps) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
+          if (isComposing(e)) return;
           if (e.key === "Escape" && shown) {
             e.preventDefault();
             setOpen(false);

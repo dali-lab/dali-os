@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MilestoneItem } from "~/core/lib/milestones";
@@ -7,7 +7,13 @@ import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import { getButton, renderDom } from "~/test-utils/render";
 
-vi.mock("~/components/doc", () => ({ DocEditor: () => null }));
+const editor = vi.hoisted(() => ({ onChange: null as null | ((blocks: unknown[]) => void) }));
+vi.mock("~/components/doc", () => ({
+  DocEditor: ({ onChange }: { onChange: (blocks: unknown[]) => void }) => {
+    editor.onChange = onChange;
+    return null;
+  },
+}));
 
 import { ItemRow } from "../MilestonesPage";
 
@@ -47,5 +53,67 @@ describe("milestone row menu", () => {
     await pick(row);
     await act(async () => getButton(dialog(), "Cancel").click());
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe("notes still being typed", () => {
+  const typed = [{ type: "paragraph", content: "Typed" }];
+  const update = { intent: "update", id: "m1", notesDoc: JSON.stringify(typed) };
+
+  async function row(over: Partial<MilestoneItem> = {}) {
+    let hide = () => {};
+    const Page = () => {
+      const [shown, setShown] = useState(true);
+      hide = () => setShown(false);
+      return (
+        <ToastProvider>
+          <DialogProvider>
+            <ul>{shown && <ItemRow item={{ ...item, ...over }} choices={{ members: [], groups: [], projects: [] }} send={send} />}</ul>
+          </DialogProvider>
+        </ToastProvider>
+      );
+    };
+    const Stub = createRoutesStub([{ path: "/", Component: Page }]);
+    const { container } = renderDom(<Stub />);
+    const choose = async (label: string) => {
+      await act(async () => container.querySelector<HTMLElement>('[aria-label="Actions for this item"]')!.click());
+      await act(async () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((r) => r.textContent === label)!.click());
+    };
+    return { choose, hide: () => act(async () => hide()) };
+  }
+  const type = () => act(async () => editor.onChange!(typed));
+
+  it("are saved when the row goes away", async () => {
+    const { hide } = await row();
+    await type();
+    await hide();
+    expect(send).toHaveBeenCalledExactlyOnceWith(update);
+  });
+
+  it("don't come back after Remove notes", async () => {
+    const { choose } = await row();
+    await choose("Remove notes");
+    await type();
+    await act(async () => getButton(dialog(), "Remove").click());
+    expect(send).toHaveBeenCalledExactlyOnceWith({ intent: "update", id: "m1", notesDoc: "null" });
+  });
+
+  it("aren't sent for an item that was just deleted", async () => {
+    const { choose, hide } = await row();
+    await choose("Delete");
+    await type();
+    await act(async () => getButton(dialog(), "Delete").click());
+    await hide();
+    expect(send).toHaveBeenCalledExactlyOnceWith({ intent: "delete", id: "m1" });
+  });
+
+  it("save again once notes are added back", async () => {
+    const { choose, hide } = await row({ notes: null });
+    await choose("Add notes");
+    await choose("Remove notes");
+    await choose("Add notes");
+    await type();
+    await hide();
+    expect(send).toHaveBeenCalledExactlyOnceWith(update);
   });
 });

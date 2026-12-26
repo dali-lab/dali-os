@@ -46,10 +46,10 @@ Everything you create opens right away with an "Untitled" name. Rename it by cli
 - **New slide deck** starts from **Blank deck**, **From template** or **From PowerPoint**. The last two take the name of the template or file.
 - **New folder** creates "New folder" and lets you type its name in the row.
 - **New agreement** and **New rubric** appear in Core, for Core members. A new rubric goes in the Hiring folder unless you are viewing a folder inside it.
-- **From template…** starts a document from a template (not offered in My Drive).
+- **From template…** starts a document from a template, in any space where you can create documents (not offered in My Drive).
 - **Upload files** picks files from your computer. You can also drag files into the folder.
 
-**New** is greyed out on the list of drives, in **Favorites** and in **Shared with me**. Open a drive or folder first. A notebook can live in General, in a project or in Core. Education has no notebooks.
+**New** is greyed out on the list of drives, in **Favorites** and in **Shared with me**. Open a drive or folder first. A notebook can live in General, in a project or in Core. Courses hold documents, folders, files and forms, so **New whiteboard** and **New slide deck** are greyed out there and there are no notebooks.
 
 At the top of **Projects** and **Education**, **New** and **Upload files** are greyed out and say to open a project or course first. Open one, then create or upload there.
 

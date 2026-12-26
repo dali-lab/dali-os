@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, useLoaderData } from "react-router";
 import { ApiKeysSection } from "~/components/developer/ApiKeysSection";
 import { WebhookDetail } from "~/components/developer/WebhookDetail";
 import { DialogProvider } from "~/components/ui/dialog";
@@ -148,6 +148,24 @@ describe("WebhookDetail", () => {
     await click(button("Save events"));
     expect(submitted[0]!.get("intent")).toBe("update-events");
     expect(submitted[0]!.getAll("eventTypes")).toEqual(["task.created", "task.status.changed"]);
+  });
+
+  it("keeps unsaved picks when another action reloads the page", async () => {
+    const Page = () => createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(WebhookDetail, { detail: useLoaderData() as Detail })));
+    const Stub = createRoutesStub([
+      { path: "/", HydrateFallback: () => null, loader: () => detail(), action: () => ({ tested: true }), Component: Page },
+    ]);
+    container = document.body.appendChild(document.createElement("div"));
+    root = createRoot(container);
+    const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+    await settle();
+    await click(container.querySelectorAll('input[type="checkbox"]')[1]);
+    await click(button("Send test event"));
+    await settle();
+    expect(document.body.textContent).toContain("Test event sent");
+    expect(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1]!.checked).toBe(true);
+    expect(button("Save events")).toBeDefined();
   });
 
   it("sends a test event, and turns a webhook off or back on", async () => {

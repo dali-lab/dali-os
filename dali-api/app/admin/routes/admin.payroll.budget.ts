@@ -57,10 +57,15 @@ const keyFields = {
   termId: z.string().min(1),
 };
 
+const REVENUE_ERROR = "Enter an amount, such as 12000.";
+
 const upsertRevenueSchema = z.object({
   intent: z.literal("upsert-revenue"),
   ...keyFields,
-  revenue: z.coerce.number().finite(),
+  revenue: z
+    .string({ error: REVENUE_ERROR })
+    .transform((v) => Number(v.replace(/[\s,]/g, "").replace(/^(-?)\$/, "$1")))
+    .refine(Number.isFinite, { message: REVENUE_ERROR }),
 });
 
 const deleteEntrySchema = z.object({

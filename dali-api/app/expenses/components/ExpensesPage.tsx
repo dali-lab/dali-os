@@ -5,7 +5,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { PagerLinks } from "~/components/ui/Pager";
@@ -34,7 +34,7 @@ const TAB_ICONS = { yours: Receipt, approvals: ClipboardCheck, all: Rows3, cards
 export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
   const { panel } = useOsChrome();
   const toast = useToast();
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useQueuedSearchParams();
   const [noReceiptOpen, setNoReceiptOpen] = useState(false);
   const [paidFilter, setPaidFilter] = useSearchParamChoice<PaidFilter>("paid", ["all", "STAFF_CARD", "OWN_CARD"], "all");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -218,7 +218,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
             showFiler
             empty={
               FILTER_KEYS.some((key) => params.has(key)) ? (
-                <NoResults title="No expenses match" onClear={() => setParams({ tab: "all" }, { preventScrollReset: true })} />
+                <NoResults title="No expenses match" onClear={() => setParams(new URLSearchParams({ tab: "all" }), { preventScrollReset: true })} />
               ) : (
                 <EmptyState art="receipt" title="No expenses yet">
                   Expenses show up here once someone files one.

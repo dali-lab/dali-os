@@ -2,9 +2,9 @@ import type { Route } from "./+types/api.domain-applications.$id.reviews";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { hasCycleAccess } from "~/lib/roles";
 import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { parseJson, idSchema } from "~/lib/validate";
+import { applicationContextAccess } from "~/hiring/lib/application-full-context.server";
 import { maskForViewer } from "~/hiring/lib/blind-review.server";
 import { maskProse } from "~/hiring/lib/blind-answers";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
@@ -20,11 +20,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const domainApp = await prisma.domainApplication.findUnique({
     where: { id: params.id },
-    select: { application: { select: { applicationCycleId: true, userId: true } } },
+    select: { domainId: true, application: { select: { applicationCycleId: true, userId: true } } },
   });
   if (!domainApp) return Response.json({ error: "Not found" }, { status: 404 });
-  if (!(await hasCycleAccess(auth.user.sub, domainApp.application.applicationCycleId)))
-    return Response.json({ error: "Forbidden" }, { status: 403 });
+  const access = await applicationContextAccess(
+    auth.user.sub,
+    domainApp,
+    request,
+  );
+  if (!access.ok) return Response.json({ error: "Forbidden" }, { status: 403 });
 
   const gate = await requireApiSignedOrForbidden(
     auth.user.sub,
@@ -33,7 +37,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (gate) return gate;
 
   const reviews = await prisma.applicationReview.findMany({
-    where: { domainApplicationId: params.id },
+    where: {
+      domainApplicationId: params.id,
+      ...(access.canSeeLeadsOnly
+        ? {}
+        : { OR: [{ submittedAt: { not: null } }, { cycleReviewer: { userId: auth.user.sub } }] }),
+    },
     include: {
       cycleReviewer: {
         include: {

@@ -36,7 +36,9 @@ export function AfterSubmit({
         emailsUpdates: true,
       })
     : null;
-  const editable = domainApplications.filter((da) => da.open);
+  const editable = domainApplications.filter(
+    (da) => da.open && (da.inferredStatus === "Pending" || da.inferredStatus === "ApplicationOpen"),
+  );
 
   return (
     <div className="flex max-w-reading flex-col gap-8">

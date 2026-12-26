@@ -29,6 +29,11 @@ export function missingAnswersNote(questions: Question[], answers: Record<string
   return `${missing.length} answer${missing.length === 1 ? "" : "s"} missing`;
 }
 
+/** A cycle can close before its date, so a close date is only worth naming once it has passed. */
+export function isPast(iso: string, now: Date = new Date()): boolean {
+  return new Date(iso) <= now;
+}
+
 export type ApplicationStep = {
   label: string;
   state: "done" | "current" | "upcoming";
@@ -65,7 +70,9 @@ export function applicationSteps(input: ApplicationStepsInput): ApplicationStep[
     return [
       open
         ? { label: "Submit", state: "current", note: missing ?? "Ready to submit" }
-        : { label: "Submit", state: "upcoming", note: closeDate ? `Closed ${day(closeDate)}` : "Closed" },
+        : submittedAt
+          ? { label: "Submit", state: "current", note: "Submit again to send it back" }
+          : { label: "Submit", state: "upcoming", note: closeDate && isPast(closeDate) ? `Closed ${day(closeDate)}` : "Closed" },
       { label: "In review", state: "upcoming" },
       ...(showInterview ? [{ label: "Interview", state: "upcoming" as const }] : []),
       { label: "Decision", state: "upcoming" },

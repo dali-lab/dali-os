@@ -2,6 +2,7 @@ import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { ArrowRight, Maximize2, Minimize2, Pencil, PartyPopper, RotateCcw, ShieldCheck } from "lucide-react";
+import { lockPageScroll } from "~/lib/page-scroll-lock";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
@@ -12,6 +13,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Z } from "~/components/ui/z";
 import { useDialog } from "~/components/ui/dialog";
 import { Segmented } from "~/components/ui/Segmented";
+import { useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { cn } from "~/lib/cn";
 import { JourneyGraph } from "~/journeys/components/graph/JourneyGraph";
 import { JourneyProgressBar } from "~/journeys/components/JourneyCards";
@@ -48,6 +50,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
   const { bodyText } = useOsChrome();
   const dialog = useDialog();
   const reset = useFetcher();
+  useFetcherErrorToast(reset);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => setSelectedId(null), [journey.id]);
 
@@ -76,11 +79,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
   }, [fullscreen]);
   useEffect(() => {
     if (!fullscreen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
+    return lockPageScroll();
   }, [fullscreen]);
 
   const completed = useMemo(() => new Set(completedKeys), [completedKeys]);
@@ -100,6 +99,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
   };
 
   const adopt = useFetcher();
+  useFetcherErrorToast(adopt);
   const handleAdopt = async () => {
     const ok = await dialog.confirm({
       title: "Switch to the newest version?",

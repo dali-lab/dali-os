@@ -17,9 +17,11 @@ import {
 } from "lucide-react";
 import { Select, type SelectOption, Menu } from "~/components/ui/floating";
 import { AddFormModal } from "./AddFormModal";
+import { useCloseOnSave } from "./manage/use-close-on-save";
+import { useFormDirty } from "~/hooks/useFormDirty";
 import { Button } from "~/components/ui/Button";
 import { Drawer } from "~/components/ui/Drawer";
-import { ModalFooter } from "~/components/Modal";
+import { ModalFooter, useDialogDirty } from "~/components/Modal";
 import { SectionHeading } from "~/components/SectionHeading";
 import { ROWS_CLASS, ROW_CLASS } from "~/components/ui/Table";
 import { cn } from "~/lib/cn";
@@ -691,6 +693,7 @@ export type ManageAssignment = {
   /** Null = complete/incomplete; non-null = numeric grading out of this many points. */
   points: number | null;
   _count: { submissions: number };
+  handedIn: number;
 };
 
 const SUBMISSION_TYPES: SelectOption[] = [
@@ -762,7 +765,7 @@ export function ManageAssignments({
                 </p>
               </div>
               <span className="text-muted-foreground">
-                {a._count.submissions} of {studentCount} handed in
+                {a.handedIn} of {studentCount} handed in
               </span>
               <Link to={`/education/manage/assignments/${a.id}`} className="font-semibold text-os-accent-ink hover:underline">
                 Open submissions
@@ -861,33 +864,22 @@ function AssignmentDrawer({
   onClose: () => void;
 }) {
   const formId = useId();
-  const [edited, setEdited] = useState(false);
+  const { Form, pending, error } = useCloseOnSave(onClose);
   return (
     <Drawer
       open
       onClose={onClose}
-      isDirty={edited}
       title={assignment.title}
       footer={
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" form={formId}>
+          <Button type="submit" form={formId} pending={pending}>
             Save
           </Button>
         </ModalFooter>
       }
     >
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6">
-        <Form
-          id={formId}
-          method="post"
-          className="os-form flex flex-col gap-4"
-          onInput={() => setEdited(true)}
-          onSubmit={() => queueMicrotask(onClose)}
-        >
-          <input type="hidden" name="intent" value="update-assignment" />
-          <input type="hidden" name="assignmentId" value={assignment.id} />
-          <AssignmentFields values={assignment} />
-        </Form>
+        <AssignmentForm id={formId} Form={Form} assignment={assignment} saving={pending} error={error} />
         <section className="flex flex-col gap-2">
           <SectionHeading level={3} title="Instructions" hint="Saves as you type" />
           {collabToken && assignment.instructionsDocId ? (
@@ -906,5 +898,30 @@ function AssignmentDrawer({
         </section>
       </div>
     </Drawer>
+  );
+}
+
+function AssignmentForm({
+  id,
+  Form,
+  assignment,
+  saving,
+  error,
+}: {
+  id: string;
+  Form: ReturnType<typeof useCloseOnSave>["Form"];
+  assignment: ManageAssignment;
+  saving: boolean;
+  error: string | null;
+}) {
+  const { dirty, formRef } = useFormDirty({ saving, error });
+  useDialogDirty(dirty);
+  return (
+    <Form id={id} ref={formRef} method="post" className="os-form flex flex-col gap-4">
+      <input type="hidden" name="intent" value="update-assignment" />
+      <input type="hidden" name="assignmentId" value={assignment.id} />
+      <AssignmentFields values={assignment} />
+      {error && <Notice tone="danger">{error}</Notice>}
+    </Form>
   );
 }

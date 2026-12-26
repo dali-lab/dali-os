@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
+import { lockPageScroll } from "~/lib/page-scroll-lock";
 import { Download, Maximize2, Minimize2, X } from "lucide-react";
 import { buttonClasses, Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
@@ -210,8 +211,7 @@ function QrFullscreenOverlay({
   }, []);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -226,7 +226,7 @@ function QrFullscreenOverlay({
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("fullscreenchange", onFullscreenChange);
     };

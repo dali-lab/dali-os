@@ -205,7 +205,7 @@ export function ReviewForm({
                   <Segmented<string>
                     look="tiles"
                     ariaLabel={c.label}
-                    disabled={!reviewId}
+                    disabled={!reviewId || submission.pending}
                     value={scores[c.key] == null ? "" : String(scores[c.key])}
                     onChange={(v) => onScore(c.key, Number(v))}
                     options={Array.from({ length: c.maxScore + 1 }, (_, n) => ({ value: String(n), label: String(n) }))}
@@ -226,7 +226,7 @@ export function ReviewForm({
         </Labelled>
         {!submitted && (
           <Labelled label="Recommendation">
-            <RecommendationPicker value={recommendation} onChange={onRecommend} disabled={!reviewId} />
+            <RecommendationPicker value={recommendation} onChange={onRecommend} disabled={!reviewId || submission.pending} />
           </Labelled>
         )}
       </div>

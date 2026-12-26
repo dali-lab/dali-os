@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { createRoutesStub, Outlet, useLocation } from "react-router";
+import { createRoutesStub, Outlet, useLocation, useNavigate } from "react-router";
 
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true), redirectPartnerToPortal: vi.fn() }));
@@ -18,6 +18,18 @@ vi.mock("~/drive/lib/drive-hub.server", () => ({
   loadAllDocTags: vi.fn(),
   loadItemTagIds: vi.fn(),
 }));
+
+const upload = vi.hoisted(() => ({ target: null as unknown }));
+vi.mock("~/components/drive/useDriveFileUpload", async (orig) => {
+  const real = await orig<typeof import("~/components/drive/useDriveFileUpload")>();
+  return {
+    ...real,
+    useDriveFileUpload: (...args: Parameters<typeof real.useDriveFileUpload>) => {
+      upload.target = args[0];
+      return real.useDriveFileUpload(...args);
+    },
+  };
+});
 
 import DriveHub from "~/routes/drive.hub";
 import { DialogProvider } from "~/components/ui/dialog";
@@ -94,6 +106,7 @@ afterEach(() => {
 
 function Shell() {
   search = useLocation().search;
+  go = useNavigate();
   return createElement("div", null, createElement(Outlet));
 }
 
@@ -102,6 +115,8 @@ async function settle() {
     await new Promise((r) => setTimeout(r, 0));
   });
 }
+
+let go: (to: string) => void = () => {};
 
 async function mountHub(url: string, data: object) {
   const Stub = createRoutesStub([{ Component: Shell, children: [{ path: "/drive", Component: DriveHub, loader: () => data }] }]);
@@ -222,5 +237,93 @@ describe("DriveHub spaces", () => {
     await click("drive-space-project-p1");
     expect(new URLSearchParams(search).get("scope")).toBe("projects");
     expect(new URLSearchParams(search).get("folder")).toBe("p1");
+  });
+});
+
+describe("DriveHub: the address follows what the viewer does", () => {
+  const tag = { id: "tagA", label: "Budget", color: null };
+  const params = () => Object.fromEntries(new URLSearchParams(search));
+  const selected = () => [...container!.querySelectorAll('[data-selected="true"]')].map((el) => el.getAttribute("data-item-id"));
+  const buttonNamed = (label: string) => [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === label)!;
+  const labDocs = [scopes[0], { ...scopes[1], items: [item("doc", "d1", null), item("doc", "d2", null)] }];
+
+  beforeEach(() => {
+    vi.stubGlobal("CSS", { escape: (v: string) => v });
+    Element.prototype.scrollIntoView = () => {};
+  });
+
+  it("clears the type and the tag together and stays in the drive", async () => {
+    await mountHub("/drive?scope=lab&type=file&tag=tagA", { ...base, spaces: SPACES, driveScopes: labDocs, allTags: [tag] });
+    await act(async () => buttonNamed("Clear filters").click());
+    await settle();
+    expect(params().scope).toBe("lab");
+    expect(params().type).toBeUndefined();
+  });
+
+  it("keeps the drive opened since the page loaded when a tag is picked", async () => {
+    const driveScopes = [scopes[0], { ...scopes[1], items: [item("doc", "d1", null, { tags: [tag] })] }];
+    await mountHub("/drive", { ...base, spaces: SPACES, driveScopes, allTags: [tag], itemTagIds: { d1: ["tagA"] } });
+    await click("drive-space-lab");
+    const chip = q("tag-dots")!.querySelector("button");
+    await act(async () => chip!.click());
+    await settle();
+    expect(params()).toEqual({ scope: "lab", tag: "tagA" });
+  });
+
+  it("selects an item each time a link asks for it while Drive is already open", async () => {
+    await mountHub("/drive?scope=lab&select=d1&term=all", { ...base, spaces: SPACES, driveScopes: labDocs });
+    expect(selected()).toEqual(["d1"]);
+    expect(params()).toEqual({ scope: "lab", term: "all" });
+    await act(async () => go("/drive?scope=lab&select=d2"));
+    await settle();
+    expect(selected()).toEqual(["d2"]);
+    expect(params()).toEqual({ scope: "lab" });
+    await act(async () => go("/drive?scope=lab&select=d1"));
+    await settle();
+    expect(selected()).toEqual(["d1"]);
+  });
+
+  it("says a term has no projects instead of showing nothing", async () => {
+    await mountHub("/drive?scope=projects&term=t9", { ...base, spaces: SPACES, driveScopes: scopes.slice(0, 2) });
+    expect(container!.textContent).toContain("You have no projects in this term.");
+  });
+});
+
+describe("DriveHub: what lands in the open project or course", () => {
+  const group = (id: string, folderId: string) => ({ id, label: id, iconEmoji: null, items: [item("folder", folderId, null, { system: true }), item("folder", "sub", folderId)] });
+
+  it.each(["projects", "projects-all"])("uploads into the open project from %s", async (scope) => {
+    await mountHub(`/drive?scope=${scope}&folder=sub`, { ...base, spaces: SPACES, driveScopes: [group(scope, "p9")] });
+    expect(upload.target).toEqual({ scope: { kind: "Project", projectId: "p9" }, folderPageId: "sub" });
+  });
+
+  it.each([
+    ["the course itself", "o1", {}],
+    ["a folder in the course", "sub", { targetParentPageId: "sub" }],
+  ])("makes a document from a template in %s", async (_where, folder, parent) => {
+    FETCHED["/api/page-templates"] = { templates: [{ id: "t1", title: "Kickoff", iconEmoji: null }] };
+    await mountHub(`/drive?scope=education&folder=${folder}`, { ...base, spaces: SPACES, driveScopes: [group("education", "o1")] });
+    await click("drive-new-menu-education");
+    await act(async () => document.querySelector<HTMLElement>('[data-testid="drive-new-template"]')!.closest<HTMLElement>('[role="menuitem"]')!.click());
+    await settle();
+    await act(async () => [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.includes("Kickoff"))!.click());
+    await settle();
+    delete FETCHED["/api/page-templates"];
+    const post = (vi.mocked(fetch).mock.calls as unknown as [string, RequestInit?][]).find(([, init]) => init?.method === "POST")!;
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ templatePageId: "t1", targetWorkspaceType: "EducationOffering", targetWorkspaceId: "o1", ...parent });
+  });
+});
+
+describe("DriveHub: the item count", () => {
+  it("counts the open folder, and goes away while a search shows something else", async () => {
+    await mountHub("/drive?scope=lab", { ...base, spaces: SPACES });
+    expect(container!.textContent).toContain("1 item");
+    const input = container!.querySelector<HTMLInputElement>("input[type='search'], input[aria-label*='earch']")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "doc");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+    expect(container!.textContent).not.toContain("1 item");
   });
 });

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { useToast } from "~/components/ui/toast";
 
-export type SaveMethod = "PATCH" | "POST" | "PUT" | "DELETE";
+export type SaveMethod = "GET" | "PATCH" | "POST" | "PUT" | "DELETE";
 
 export async function sendJson(
   url: string,
@@ -34,7 +34,7 @@ export function useSave() {
         toast.error(result.error);
         return false;
       }
-      revalidate();
+      await revalidate();
       return true;
     },
     [toast, revalidate],
@@ -51,6 +51,43 @@ export function useDraft<T>(source: T, key: string = JSON.stringify(source)) {
     }
   }, [key, source]);
   return [draft, setDraft] as const;
+}
+
+/** A pick that saves at once, one save at a time so they reach the server in order; the latest value goes next. Reloads wait for its last save, and a refused save puts the stored value back. */
+export function useSavedDraft<T>(source: T) {
+  const key = JSON.stringify(source);
+  const [draft, setDraft] = useState<T>(source);
+  const [settled, setSettled] = useState(0);
+  const seen = useRef(key);
+  const saves = useRef<{ running: boolean; next: (() => Promise<boolean>) | null; refused: boolean }>({ running: false, next: null, refused: false });
+  useEffect(() => {
+    const s = saves.current;
+    if (s.running || (seen.current === key && !s.refused)) return;
+    seen.current = key;
+    s.refused = false;
+    setDraft(source);
+  }, [key, source, settled]);
+  const commit = useCallback((next: T, save: () => Promise<boolean>) => {
+    const s = saves.current;
+    s.next = save;
+    s.refused = false;
+    setDraft(next);
+    if (s.running) return;
+    s.running = true;
+    void (async () => {
+      let saved = true;
+      while (s.next) {
+        const send = s.next;
+        s.next = null;
+        saved = await send().catch(() => false);
+      }
+      s.running = false;
+      s.refused = !saved;
+      // The router renders reloaded data in a transition, so this lands with it and not before.
+      startTransition(() => setSettled((n) => n + 1));
+    })();
+  }, []);
+  return [draft, commit] as const;
 }
 
 export function toDayIso(day: string): string | null {

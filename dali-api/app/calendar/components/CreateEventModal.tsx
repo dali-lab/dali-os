@@ -29,6 +29,7 @@ import {
   inviteDestinations,
   inviteOrganizerFields,
   addDaysToDate,
+  zonedLocalToIso,
 } from "~/calendar/lib/composer-fields";
 import { durationMinutesBetween } from "~/calendar/lib/event-block";
 import { eventTitleOrDefault } from "~/calendar/lib/event-title";
@@ -44,6 +45,7 @@ import {
   MeetingNoteFields,
 } from "~/calendar/components/MeetingNoteFields";
 import { TimesheetFields } from "~/calendar/components/TimesheetFields";
+import type { DirectoryStatus } from "~/calendar/lib/participant-options";
 import type { LoaderData, SchedulingData } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
@@ -54,6 +56,8 @@ import { IconButton } from "~/components/ui/IconButton";
 
 export type CreateEventModalProps = {
   data: SchedulingData;
+  /** Whether data's people and groups have arrived. Omit when they came with the page. */
+  directoryStatus?: DirectoryStatus;
   startLocal?: string;
   endLocal?: string;
   /** Guests to open with already invited — the "Meet with" flow passes one
@@ -105,16 +109,6 @@ function endDate(startDate: string, startTime: string, endTime: string): string 
   return startDate;
 }
 
-// Convert "YYYY-MM-DDTHH:mm" to a real ISO instant via the browser local clock.
-// For event-create we send the ISO directly (Google API), and the server uses it
-// with the timeZone field to anchor the wall-clock time.
-function localToIso(localStr: string): string {
-  if (!localStr) return "";
-  const d = new Date(localStr);
-  if (isNaN(d.getTime())) return "";
-  return d.toISOString();
-}
-
 // Extract "HH:mm" from "YYYY-MM-DDTHH:mm".
 function extractTime(local: string): string {
   if (!local || !local.includes("T")) return "";
@@ -149,6 +143,7 @@ function FieldRow({
 
 export function CreateEventModal({
   data,
+  directoryStatus,
   startLocal: initStart,
   endLocal: initEnd,
   initialUserIds,
@@ -323,25 +318,23 @@ export function CreateEventModal({
 
   // Derive the ISO instants sent to the server.
   // All-day: start = YYYY-MM-DDT00:00:00.000Z; end = exclusive next day (Google convention).
-  // Timed: convert via browser locale (same as the existing behavior).
+  // Timed: the wall clock in data.timezone, the zone the grid draws in.
   const startIso = allDay
     ? dStart ? `${dStart}T00:00:00.000Z` : ""
-    : localToIso(selectedStartLocal);
+    : zonedLocalToIso(selectedStartLocal, data.timezone);
   const endIso = allDay
     ? dEnd ? `${addDaysToDate(dEnd, 1)}T00:00:00.000Z` : ""
-    : localToIso(selectedEndLocal);
+    : zonedLocalToIso(selectedEndLocal, data.timezone);
 
   // The anchor for RepeatField (the series start in local wall-clock form).
   const repeatAnchorLocal = allDay ? dStart : selectedStartLocal;
 
   // ── Derived duration ─────────────────────────────────────────────────────
-  const durationMinutes = allDay ? 0 : durationMinutesBetween(selectedStartLocal, selectedEndLocal);
+  const durationMinutes = allDay ? 0 : durationMinutesBetween(startIso, endIso);
   const startEndValid =
     allDay
       ? !dStart || !dEnd || dStart <= dEnd
-      : !selectedStartLocal ||
-        !selectedEndLocal ||
-        new Date(selectedEndLocal).getTime() > new Date(selectedStartLocal).getTime();
+      : !startIso || !endIso || endIso > startIso;
 
   // ── Submission state ─────────────────────────────────────────────────────
   const instanceId = useId();
@@ -391,7 +384,7 @@ export function CreateEventModal({
   // rejected too: the create returns the series master, whose id matches none
   // of the occurrence ids the grid draws, so a log keyed on it would be
   // invisible.
-  const eventCanLogWork = !allDay && repeatSpecToRRule(repeat, repeatAnchorLocal) === null;
+  const eventCanLogWork = !allDay && repeatSpecToRRule(repeat, repeatAnchorLocal, data.timezone) === null;
   const eventLoggingWork = isWork && eventCanLogWork;
   // A plain event's room hold now repeats with it. Only an all-day event has
   // no timed slot to hold.
@@ -399,7 +392,7 @@ export function CreateEventModal({
   // A meeting keeps the toggle when it repeats. The log links to the
   // ScheduledMeeting (one row per meeting per user) and is dated to the series
   // anchor — the first occurrence, the one time being scheduled here.
-  const meetingRepeats = repeatSpecToRRule(repeat, selectedStartLocal) !== null;
+  const meetingRepeats = repeatSpecToRRule(repeat, selectedStartLocal, data.timezone) !== null;
 
   // ── canSubmit ────────────────────────────────────────────────────────────
   const canSubmitEvent =
@@ -437,12 +430,9 @@ export function CreateEventModal({
       if (location.trim()) payload.location = location.trim();
       if (roomIds.length) payload.roomIds = roomIds;
       if (description.trim()) payload.description = description.trim();
-      if (selectedStartLocal) {
-        const d = new Date(selectedStartLocal);
-        if (!isNaN(d.getTime())) payload.startTime = d.toISOString();
-      }
+      if (startIso) payload.startTime = startIso;
       Object.assign(payload, inviteOrganizerFields(inviteFrom));
-      const rrule = repeatSpecToRRule(repeat, selectedStartLocal);
+      const rrule = repeatSpecToRRule(repeat, selectedStartLocal, data.timezone);
       if (rrule) payload.recurrenceRule = rrule;
       if (canAddMeet && addMeet) payload.addMeet = true;
       Object.assign(payload, meetingNotePayload(note.state, inviteOf(invitedGroups)));
@@ -490,7 +480,7 @@ export function CreateEventModal({
             timeFetcher.submit(
               {
                 intent: "add-time-entry",
-                date: startIso.slice(0, 10),
+                date,
                 hours: String(durationMinutes / 60),
                 assignmentType,
                 roleRefId,
@@ -615,6 +605,7 @@ export function CreateEventModal({
 
           <OptimalTimePills
             suggestions={optimalSuggestions}
+            timezone={data.timezone}
             selectedStartLocal={selectedStartLocal || undefined}
             onPick={handleSelectRange}
           />
@@ -657,7 +648,7 @@ export function CreateEventModal({
               <input type="hidden" name="roomIds" value={eventCanBookRoom ? roomIds.join(",") : ""} />
               <input type="hidden" name="allDay" value={allDay ? "1" : ""} />
               <input type="hidden" name="timeZone" value={data.timezone} />
-              <input type="hidden" name="recurrenceRule" value={repeatSpecToRRule(repeat, repeatAnchorLocal) ?? ""} />
+              <input type="hidden" name="recurrenceRule" value={repeatSpecToRRule(repeat, repeatAnchorLocal, data.timezone) ?? ""} />
               <input type="hidden" name="description" value={description} />
               {eventLoggingWork && roleKey && (
                 <>
@@ -685,6 +676,7 @@ export function CreateEventModal({
                 <ParticipantPicker
                   users={data.users}
                   groups={effectiveGroups}
+                  directoryStatus={directoryStatus}
                   selectedUserIds={selectedUserIds}
                   selectedGroupIds={selectedGroupIds}
                   onChangeUsers={setSelectedUserIds}
@@ -786,7 +778,7 @@ export function CreateEventModal({
                   onRoomsChange={setRoomIds}
                   startIso={startIso}
                   endIso={endIso}
-                  recurrenceRule={repeatSpecToRRule(repeat, repeatAnchorLocal)}
+                  recurrenceRule={repeatSpecToRRule(repeat, repeatAnchorLocal, data.timezone)}
                   variant="field"
                 />
               </FieldRow>
@@ -855,6 +847,7 @@ export function CreateEventModal({
                 <ParticipantPicker
                   users={data.users}
                   groups={effectiveGroups}
+                  directoryStatus={directoryStatus}
                   selectedUserIds={selectedUserIds}
                   selectedGroupIds={selectedGroupIds}
                   onChangeUsers={setSelectedUserIds}
@@ -953,7 +946,7 @@ export function CreateEventModal({
                   onRoomsChange={setRoomIds}
                   startIso={startIso}
                   endIso={endIso}
-                  recurrenceRule={repeatSpecToRRule(repeat, selectedStartLocal)}
+                  recurrenceRule={repeatSpecToRRule(repeat, selectedStartLocal, data.timezone)}
                 />
               </div>
 

@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { domainApplicationState } from "~/hiring/lib/application-pipeline-filter";
 import { domainApplicationBlindLabels } from "~/hiring/lib/anonymization.server";
 import { hasCycleAccess } from "~/lib/roles";
 import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
@@ -84,6 +85,8 @@ export async function runListApplications(userId: string, input: Input): Promise
     select: {
       id: true,
       domainId: true,
+      submittedAt: true,
+      closureReason: true,
       domain: { select: { displayName: true, name: true } },
       application: {
         select: {
@@ -100,9 +103,9 @@ export async function runListApplications(userId: string, input: Input): Promise
   });
 
   // Status is event-sourced, so the filter can't be pushed into Prisma.
-  const filtered = input.status
-    ? domainApps.filter((da) => (da.application.statusUpdates[0]?.newStatus ?? "Draft") === input.status)
-    : domainApps;
+  const statusOf = (da: (typeof domainApps)[number]) =>
+    domainApplicationState({ ...da, statusUpdates: da.application.statusUpdates });
+  const filtered = input.status ? domainApps.filter((da) => statusOf(da) === input.status) : domainApps;
 
   const blindLabels = await domainApplicationBlindLabels({
     cycleId: input.cycleId,
@@ -114,10 +117,8 @@ export async function runListApplications(userId: string, input: Input): Promise
   const sorted = filtered
       .map((da) => {
         const u = da.application.user;
-        const updates = da.application.statusUpdates;
-        const status = updates[0]?.newStatus ?? "Draft";
-        const submittedAt =
-          status === "Draft" ? null : (updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null);
+        const status = statusOf(da);
+        const submittedAt = status === "Draft" ? null : da.submittedAt;
         return {
           domainApplicationId: da.id,
           applicationId: da.application.id,

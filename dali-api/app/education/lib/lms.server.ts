@@ -32,6 +32,7 @@ export async function listMaterialPages(offeringId: string) {
       archivedAt: null,
       // Collaborative "workspace" docs live in their own hub tab, not Materials.
       studentEditable: false,
+      kind: { in: ["FreeForm", "Folder"] },
     },
     orderBy: [{ position: "asc" }],
     select: { id: true, title: true, kind: true, parentPageId: true, updatedAt: true, sessionId: true },

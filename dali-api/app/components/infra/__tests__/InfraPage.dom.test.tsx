@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { InfraPage } from "../InfraPage";
 import { branch, endpoint, fleet, neonProject } from "~/lib/infra/__tests__/fleet-fixture";
 import { NOW, button, click, mountInRouter, pageData, text, trailsFleet, unmount } from "./page-fixture";
@@ -306,6 +306,38 @@ describe("InfraPage states", () => {
     await mount(pageData(f, { core: false }));
     expect(text()).toContain("trails-api-staging is down");
     expect(text()).toContain("No machine is running");
+  });
+
+  it("says a pasted Fly token worked, closes, and stays closed the next time one is needed", async () => {
+    const broken = pageData(trailsFleet({ flyError: { status: 401, at: "2026-12-02T10:00:00Z" } }), { core: true });
+    const working = pageData(trailsFleet(), { core: true });
+    let show!: (data: ReturnType<typeof pageData>) => void;
+    function Page() {
+      const [data, setData] = useState(broken);
+      show = setData;
+      return createElement(InfraPage, { data, now: NOW, today: "2026-12-02" });
+    }
+    await mountInRouter(createElement(Page), [
+      {
+        path: "/api/infra/fly-org",
+        action: async () => {
+          show(working);
+          return { ok: true, apps: 2 };
+        },
+      },
+    ]);
+    await click(button("Paste a new token"));
+    const token = document.body.querySelector<HTMLInputElement>("input[type='password']")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(token, "FlyV1 x");
+      token.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => token.closest("form")!.requestSubmit());
+    await act(async () => {});
+    expect(text()).toContain("Linked trails to Trail conditions map, 2 apps");
+    expect(document.body.querySelector("input[type='password']")).toBeNull();
+    await act(async () => show(broken));
+    expect(document.body.querySelector("input[type='password']")).toBeNull();
   });
 
   it("saves settings from the gear through the config route and says so", async () => {

@@ -2,7 +2,16 @@ import { PageTitle } from "~/components/PageTitle";
 import { InboxEmpty } from "~/email/components/EmailEmptyStates";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
+import {
+  Link,
+  useFetcher,
+  useLoaderData,
+  useNavigate,
+  useNavigation,
+  useRevalidator,
+  useSearchParams,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
 import {
   ArrowLeft,
   FileText,
@@ -29,6 +38,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { flagCodec, usePersistedState } from "~/hooks/usePersistedState";
 import { AccountsModal, connectHref } from "~/email/components/AccountsModal";
 import { PersonalInboxConsent } from "~/email/components/PersonalInboxConsent";
@@ -51,6 +61,14 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   return submitEmailAction(request);
 }
+
+// Reloading with the thread still open would mark it read again.
+export function shouldRevalidate({ formData, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  const intent = formData?.get("intent");
+  return intent === "archive" || intent === "markUnread" ? false : defaultShouldRevalidate;
+}
+
+type ThreadAction = "archive" | "markUnread";
 
 const RAIL_COLLAPSED_KEY = "email.railCollapsed";
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
@@ -81,7 +99,10 @@ export default function EmailPage() {
     const [params] = useSearchParams();
   const navigate = useNavigate();
   const navigation = useNavigation();
+  const revalidator = useRevalidator();
+  const threadActions = useFetcher<{ ok?: boolean; error?: string }>();
   const toast = useToast();
+  const timeZone = useUserTimeZone();
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
   // ?compose=<address> opens a new message to that address; ?from=<address>
@@ -90,6 +111,7 @@ export default function EmailPage() {
   const [composing, setComposing] = useState<string | null>(
     params.get("compose") != null ? "new" : null,
   );
+  const confirmLeave = useRef<(() => Promise<boolean>) | null>(null);
   const composeTo = params.get("compose");
   const [search, setSearch] = useState(data.ask || data.query);
   const [searching, setSearching] = useState(false);
@@ -160,14 +182,43 @@ export default function EmailPage() {
     if (selectedRef) setOlderUnread(selectedRef, false);
   }, [selectedRef]);
 
-  const onThreadAction = (intent: "archive" | "markUnread") => {
-    if (!selectedRef) return;
-    if (intent === "markUnread") setOlderUnread(selectedRef, true);
+  const lastSelected = useRef(selectedRef);
+  useEffect(() => {
+    if (lastSelected.current === selectedRef) return;
+    lastSelected.current = selectedRef;
+    if (selectedRef) setComposing(null);
+  }, [selectedRef]);
+
+  const compose = async (id: string | null) => {
+    if (id === composing) return;
+    if (confirmLeave.current && !(await confirmLeave.current())) return;
+    setComposing(id);
+  };
+
+  const actedOn = useRef<{ intent: ThreadAction; ref: string } | null>(null);
+  const onThreadAction = (intent: ThreadAction) => {
+    if (!selectedRef || !data.selected) return;
+    const { accountId, threadId } = data.selected;
+    actedOn.current = { intent, ref: selectedRef };
+    threadActions.submit({ intent, accountId, threadId }, { method: "post" });
+  };
+
+  useEffect(() => {
+    const acted = actedOn.current;
+    if (threadActions.state !== "idle" || !threadActions.data || !acted) return;
+    actedOn.current = null;
+    if (threadActions.data.error) {
+      toast.error(threadActions.data.error);
+      return;
+    }
+    if (acted.intent === "markUnread") setOlderUnread(acted.ref, true);
     // Archiving only takes a thread out of the plain Inbox view.
     else if (data.folder === "inbox" && !data.query) {
-      setOlder((o) => o && { ...o, threads: o.threads.filter((t) => threadRef(t) !== selectedRef) });
+      setOlder((o) => o && { ...o, threads: o.threads.filter((t) => threadRef(t) !== acted.ref) });
     }
-  };
+    if (selectedRef === acted.ref && navigation.state === "idle") navigate(withParams({ t: null }));
+    else void revalidator.revalidate();
+  }, [threadActions.state, threadActions.data]);
 
   const loadMore = async () => {
     setLoadingMore(true);
@@ -282,7 +333,7 @@ export default function EmailPage() {
         <HuntSpot spot="email-inbox" />
         <div className="ml-auto flex items-center gap-2">
           <IconButton label="Inboxes" icon={Settings2} onClick={() => setAccountsOpen(true)} />
-          <Button onClick={() => setComposing("new")} disabled={connected.length === 0}>
+          <Button onClick={() => void compose("new")} disabled={connected.length === 0}>
             <PenSquare className="size-icon-sm" />
             Compose
           </Button>
@@ -457,7 +508,7 @@ export default function EmailPage() {
                       key={d.id}
                       type="button"
                       onClick={() =>
-                        d.threadId ? navigate(withParams({ t: `${d.accountId}~${d.threadId}` })) : setComposing(d.id)
+                        d.threadId ? navigate(withParams({ t: `${d.accountId}~${d.threadId}` })) : void compose(d.id)
                       }
                       className="flex w-full flex-col gap-0.5 border-b border-border px-3 py-3 first:rounded-t-os-item last:rounded-b-os-item last:border-b-0 text-left hover:bg-os-hover"
                     >
@@ -466,7 +517,7 @@ export default function EmailPage() {
                           <span className={cn("h-2 w-2 shrink-0 rounded-full", dotFor(d.accountId))} />
                         </Tooltip>
                         <span className="truncate">{d.subject || (d.threadId ? "Reply" : "(no subject)")}</span>
-                        <span className="ml-auto shrink-0 text-xs font-normal text-os-muted">{shortDate(d.updatedAt)}</span>
+                        <span className="ml-auto shrink-0 text-xs font-normal text-os-muted">{shortDate(d.updatedAt, timeZone)}</span>
                       </span>
                       <span className="truncate text-xs text-os-muted">
                         {d.shared ? `Shared · ${d.mine ? "you" : d.author}` : "Only you"} · {d.body.slice(0, 80)}
@@ -518,7 +569,7 @@ export default function EmailPage() {
                             {data.folder === "sent" ? recipientLabel(t.to) : senderName(t.from)}
                             {t.messageCount > 1 && <span className="ml-1 text-xs font-normal text-os-muted">{t.messageCount}</span>}
                           </span>
-                          <span className="ml-auto shrink-0 text-xs text-os-muted">{shortDate(t.date)}</span>
+                          <span className="ml-auto shrink-0 text-xs text-os-muted">{shortDate(t.date, timeZone)}</span>
 
                         </span>
                         <span className={cn("truncate text-sm", t.unread ? "font-semibold text-foreground" : "text-foreground")}>
@@ -539,7 +590,7 @@ export default function EmailPage() {
               <Button
                 variant="ghost"
                 className="mb-2 md:hidden"
-                onClick={() => (composing ? setComposing(null) : navigate(withParams({ t: null })))}
+                onClick={() => (composing ? void compose(null) : navigate(withParams({ t: null })))}
               >
                 <ArrowLeft className="size-icon-sm" />
                 Back
@@ -568,6 +619,7 @@ export default function EmailPage() {
                   replyTo={openDraft ? undefined : composeTo ?? undefined}
                   aiEnabled={data.aiEnabled}
                   directory={directory}
+                  confirmLeaveRef={confirmLeave}
                   onDone={() => setComposing(null)}
                 />
               </div>
@@ -583,7 +635,8 @@ export default function EmailPage() {
                   aiEnabled={data.aiEnabled}
                   directory={directory}
                   expandButton={expandButton}
-                  onClose={() => navigate(withParams({ t: null }))}
+                  confirmLeaveRef={confirmLeave}
+                  acting={threadActions.state !== "idle"}
                   onThreadAction={onThreadAction}
                 />
               )

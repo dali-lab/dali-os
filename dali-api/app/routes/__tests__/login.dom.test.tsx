@@ -16,13 +16,18 @@ vi.mock("~/components/auth/AnimatedTileCluster", () => ({ AnimatedTileCluster: (
 
 import Login from "../login";
 
-async function mount(actionData: unknown) {
+async function render(actionData: unknown, search = "?error=session_expired") {
   const router = createMemoryRouter([{ id: "login", path: "/login", Component: Login }], {
-    initialEntries: ["/login?error=session_expired"],
+    initialEntries: [`/login${search}`],
     hydrationData: { loaderData: { login: null }, actionData: actionData ? { login: actionData } : null },
   });
   const { container } = renderDom(<RouterProvider router={router} />);
   await act(async () => {});
+  return container;
+}
+
+async function mount(actionData: unknown) {
+  const container = await render(actionData);
   return [...container.querySelectorAll("[data-notice]")].map((n) => n.textContent);
 }
 
@@ -41,4 +46,13 @@ describe("sign-in messages", () => {
     expect(notices.join(" ")).not.toContain("Session expired");
     expect(notices.join(" ")).toContain("That code didn't match.");
   });
+});
+
+it.each([
+  ["?next=%2Fforms%2F1%3Fa%3Db", "/login?next=%2Fforms%2F1%3Fa%3Db"],
+  ["", "/login"],
+])("keeps where you were going on Use a different email (%s)", async (search, href) => {
+  const page = await render({ codeSent: true, email: "pat@example.com", identifier: "pat@example.com" }, search);
+  const link = [...page.querySelectorAll("a")].find((a) => a.textContent?.includes("Use a different email"))!;
+  expect(link.getAttribute("href")).toBe(href);
 });

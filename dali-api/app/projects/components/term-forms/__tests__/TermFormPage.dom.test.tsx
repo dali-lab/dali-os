@@ -185,6 +185,19 @@ describe("a term with no form yet", () => {
     expect([...card.querySelectorAll("button")].map((b) => b.textContent)).toContain("Open for winter");
   });
 
+  it("offers no way to open a form for a term it's too late for, even from an overview link", async () => {
+    const d = unopened({
+      forms: [{ id: "f2", name: "Other form", published: true }],
+      reuse: { termCode: "26F", formName: "Fall form", questionCount: 3, editedAt: "2026-09-01T12:00:00.000Z" },
+    });
+    d.row.tooLate = true;
+    const el = await mount(d, "/core/term-forms/intent-to-work?term=t27w&action=open");
+    await flush();
+    expect(el.textContent).toContain("Intent to work never opened for Winter 2027");
+    expect(el.textContent).not.toContain("Paperwork");
+    for (const label of [/^Open/, "Change form", "Pick a form"]) expect(button(label)).toBeUndefined();
+  });
+
   it("has no Open button for a member who can only view", async () => {
     await mount(unopened({ canManage: false }));
     expect(button("Open for winter")).toBeUndefined();

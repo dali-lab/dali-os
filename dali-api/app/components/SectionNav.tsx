@@ -62,7 +62,7 @@ export function SectionNavLayout({ label, side = "left", children }: { label: st
         )}
       >
         {showNav && (
-        <nav aria-label={label} className={cn("hidden lg:block lg:sticky lg:top-6 self-start", side === "right" && "lg:order-2")}>
+        <nav aria-label={label} className={cn("hidden lg:block lg:sticky lg:top-[calc(var(--os-shell-header-h,0px)+1.5rem)] self-start", side === "right" && "lg:order-2")}>
             <ul className="flex flex-col gap-0.5 border-l border-border">
               {sections.map((s) => (
                 <li key={s.id}>
@@ -94,12 +94,16 @@ export function SectionNavLayout({ label, side = "left", children }: { label: st
   );
 }
 
+/** Where a link to a section stops: under the sticky bars. */
+export const SCROLL_BELOW_BARS =
+  "scroll-mt-[calc(var(--spacing-os-topbar)+var(--os-shell-header-h,0px)+1.5rem)] md:scroll-mt-[calc(var(--os-shell-header-h,0px)+1.5rem)]";
+
 /** One section of a tab: an anchor the nav can list and scroll to. */
 export function NavSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   const register = useContext(NavContext);
   useEffect(() => register?.({ id, title }), [register, id, title]);
   return (
-    <section id={id} aria-label={title} className="scroll-mt-6">
+    <section id={id} aria-label={title} className={SCROLL_BELOW_BARS}>
       {children}
     </section>
   );

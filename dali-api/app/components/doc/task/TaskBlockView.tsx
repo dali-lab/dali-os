@@ -6,8 +6,10 @@ import { useToast } from "~/components/ui/toast";
 import { TaskDueChip, TaskOwnerChip, TaskStatusChip } from "~/components/tasks/TaskFieldChips";
 import { Avatar } from "~/components/ui/Avatar";
 import { cn } from "~/lib/cn";
+import { easternToday } from "~/lib/lab-weeks.shared";
 import { taskHref } from "~/lib/task-href";
-import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { isTaskFinished, TASK_STATUS_LABELS } from "~/projects/lib/task-board";
+import { isOverdue } from "~/projects/progress/state";
 import { dueDateToIso, dueIsoToDate, moveTask, patchTask, useProjectTeam } from "./task-api";
 import { taskPlaceLabel } from "./task-composer-state";
 
@@ -15,16 +17,13 @@ import { taskPlaceLabel } from "./task-composer-state";
 const QUIET_CHIP =
   "h-7 rounded-lg border !border-transparent !bg-transparent px-2.5 text-sm font-semibold text-muted-foreground group-hover/task:!border-border group-hover/task:!bg-card group-hover/task:text-foreground focus-within:!border-os-accent-ink [&_svg]:hidden";
 
-const SETTLED: TaskStatus[] = ["Done", "Cancelled"];
-
 /** "Nov 7", read in UTC because task dates are stored as UTC midnight. */
 export function formatTaskDate(iso: string): string {
   return formatDateShort(iso, "UTC");
 }
 
 export function isTaskOverdue(task: Pick<CardTask, "dueAt" | "status">, now: Date): boolean {
-  if (!task.dueAt || SETTLED.includes(task.status)) return false;
-  return task.dueAt.slice(0, 10) < now.toISOString().slice(0, 10);
+  return isOverdue(task, easternToday(now));
 }
 
 function ownerLabel(task: CardTask): string {
@@ -182,7 +181,7 @@ export function TaskBlockView({
     );
   }
 
-  const settled = SETTLED.includes(task.status);
+  const settled = isTaskFinished(task);
   const href = cardHref({ ...task, id: taskId }, projectId);
   const place = taskPlaceLabel(task, docProjectId === projectId);
 

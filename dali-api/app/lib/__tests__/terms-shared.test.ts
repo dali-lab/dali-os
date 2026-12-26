@@ -50,6 +50,11 @@ describe("cycleLabel", () => {
 });
 
 describe("cycleChoices", () => {
+  it("puts All cycles first", () => {
+    const rows = cycleChoices([{ id: ALL_TERMS, name: "All cycles" }, { id: "c2", name: "Core 2026" }, { id: "c1", name: "Fall 2026" }]);
+    expect(rows.map((r) => r.value)).toEqual([ALL_TERMS, "c1", "c2"]);
+  });
+
   it("lists newest first with the code, the name and a hint, then cycles with their own names", () => {
     expect(
       cycleChoices([{ id: "c2", name: "Core 2026" }, { id: "c1", name: "Fall 2026", hint: "Open" }, { id: "c3", name: "Winter 2027" }]),

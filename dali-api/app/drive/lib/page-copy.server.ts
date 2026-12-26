@@ -13,12 +13,14 @@
 // What is NOT copied: DocComment rows (Notion behaviour — copies start clean).
 
 import { createPage } from "~/drive/lib/page-create.server";
+import { canAddBeside, resolveCopyDestination } from "~/drive/lib/copy-destination.server";
 import { memberActor } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
+import { ForbiddenError, HttpError, NotFoundError } from "~/lib/http-error";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { pageDocName, slidesRoomName, whiteboardRoomName } from "~/collab/roomName";
-import type { WorkspaceType, PageKind } from "~/generated/prisma/client";
+import type { LinkAccess, PageKind, SharePermission, WorkspaceType } from "~/generated/prisma/client";
 
 /**
  * Byte-copy `sourcePageId`'s collab body into `destPageId`'s room. Shared by
@@ -66,10 +68,45 @@ export interface DuplicatePageInput {
   workspaceTypeOverride?: WorkspaceType;
   workspaceIdOverride?: string | null;
   parentPageIdOverride?: string | null;
+  request?: Request;
 }
 
 export interface DuplicatePageResult {
   id: string;
+}
+
+type CopyPlace = {
+  workspaceType: WorkspaceType;
+  workspaceId: string | null;
+  parentPageId: string | null;
+  linkAccess: LinkAccess;
+  linkPermission: SharePermission;
+};
+
+async function copyPlace(
+  input: DuplicatePageInput,
+  source: Omit<CopyPlace, "parentPageId"> & { parentPageId: string | null },
+): Promise<CopyPlace> {
+  const { workspaceTypeOverride, workspaceIdOverride, parentPageIdOverride, createdById, request } = input;
+  if (workspaceTypeOverride === undefined && workspaceIdOverride === undefined && parentPageIdOverride === undefined) {
+    const { workspaceType, workspaceId, parentPageId } = source;
+    if (!(await canAddBeside(createdById, { workspaceType, workspaceId, parentPageId }, request))) {
+      throw new ForbiddenError("Permission denied");
+    }
+    const access: Pick<CopyPlace, "linkAccess" | "linkPermission"> =
+      source.linkAccess === "Public"
+        ? { linkAccess: "Inherit", linkPermission: "View" }
+        : { linkAccess: source.linkAccess, linkPermission: source.linkPermission };
+    return { workspaceType, workspaceId, parentPageId, ...access };
+  }
+  const drive = {
+    workspaceType: workspaceTypeOverride ?? source.workspaceType,
+    workspaceId: workspaceIdOverride !== undefined ? workspaceIdOverride : source.workspaceId,
+  };
+  const folderId = parentPageIdOverride !== undefined ? parentPageIdOverride : source.parentPageId;
+  const resolved = await resolveCopyDestination(createdById, { folderId, drive }, request);
+  if (!resolved.ok) throw new HttpError(resolved.status, resolved.error);
+  return { ...resolved.dest, parentPageId: resolved.folderId, linkAccess: "Inherit", linkPermission: "View" };
 }
 
 /**
@@ -77,12 +114,12 @@ export interface DuplicatePageResult {
  * titleOverride) and byte-copy the CollabDocument state under the new page's
  * room name. Non-FreeForm pages are rejected — they have no collab body.
  *
- * Permission check: the caller must be able to view the source page and edit
- * the target workspace (the caller is creating a new page there).
+ * The caller must be able to view the source and to add to the place the copy lands in.
  */
 export async function duplicatePage(
   input: DuplicatePageInput,
 ): Promise<DuplicatePageResult> {
+  const { request } = input;
   const source = await prisma.page.findUnique({
     where: { id: input.sourcePageId },
     select: {
@@ -94,40 +131,20 @@ export async function duplicatePage(
     },
   });
   if (!source || source.archivedAt !== null) {
-    throw new Error("Page not found");
+    throw new NotFoundError("Page not found");
   }
-  if (!(await getPageAccess(input.createdById, source)).canView) {
-    throw new Error("Page not found");
+  if (!(await getPageAccess(input.createdById, source, request)).canView) {
+    throw new NotFoundError("Page not found");
   }
 
-  const targetWorkspaceType = input.workspaceTypeOverride ?? source.workspaceType;
-  const targetWorkspaceId =
-    input.workspaceIdOverride !== undefined
-      ? input.workspaceIdOverride
-      : source.workspaceId;
-  const targetParentPageId =
-    input.parentPageIdOverride !== undefined
-      ? input.parentPageIdOverride
-      : source.parentPageId;
-
-  // Verify the user can create pages in the target workspace.
-  const access = await getPageAccess(input.createdById, {
-    id: source.id,
-    workspaceType: targetWorkspaceType,
-    workspaceId: targetWorkspaceId,
-    parentPageId: targetParentPageId,
-    archivedAt: null,
-  });
-  if (!access.canEdit) {
-    throw new Error("Permission denied");
-  }
+  const place = await copyPlace(input, source);
 
   // Determine position: append after current siblings.
   const last = await prisma.page.findFirst({
     where: {
-      workspaceType: targetWorkspaceType,
-      workspaceId: targetWorkspaceId,
-      parentPageId: targetParentPageId,
+      workspaceType: place.workspaceType,
+      workspaceId: place.workspaceId,
+      parentPageId: place.parentPageId,
     },
     orderBy: { position: "desc" },
     select: { position: true },
@@ -142,9 +159,7 @@ export async function duplicatePage(
   // Create the new Page row.
   const newPage = await createPage({
     data: {
-      workspaceType: targetWorkspaceType,
-      workspaceId: targetWorkspaceId,
-      parentPageId: targetParentPageId,
+      ...place,
       title: newTitle,
       kind: source.kind as PageKind,
       iconEmoji: source.iconEmoji,
@@ -155,6 +170,7 @@ export async function duplicatePage(
       isTemplate: false,
     },
     actor: memberActor(input.createdById),
+    request,
   });
 
   await copyPageContent(source, newPage.id, input.createdById);

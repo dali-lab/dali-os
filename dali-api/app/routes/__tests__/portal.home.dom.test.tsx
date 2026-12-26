@@ -88,7 +88,7 @@ describe("portal home", () => {
 
   it("links an instructor to each course they teach", () => {
     mount({ teaching: { offerings: [{ id: "t1", title: "Figma" }, { id: "t2", title: "Git" }] } });
-    expect(link("Git")?.getAttribute("href")).toBe("/education/t2");
+    expect(link("Git")?.getAttribute("href")).toBe("/education/t2?as=manage");
     expect(link("Manage offerings")?.getAttribute("href")).toBe("/education/manage");
   });
 

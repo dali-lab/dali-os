@@ -52,7 +52,8 @@ export function CodeInput({
   };
 
   const onInput = (i: number, raw: string) => {
-    const digits = raw.replace(/\D/g, "");
+    let digits = raw.replace(/\D/g, "");
+    if (digits.length === 2 && value[i]) digits = digits.replace(value[i]!, "");
     if (digits) fill(digits.length > 1 ? digits.slice(0, length) : digits, digits.length > 1 ? 0 : i);
   };
 

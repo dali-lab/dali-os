@@ -1,5 +1,6 @@
 import { formatDateShort, formatDay, termCodeLabel, termSeason } from "~/lib/display";
 import type { StatusMeaning } from "~/lib/status-meaning";
+import { APPLICATION_TZ, getZonedParts, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import type { Slot } from "./form-slots";
 
 export type TermFormSlot = Slot;
@@ -171,21 +172,17 @@ export function dayBefore(iso: string): string {
   return new Date(new Date(iso).getTime() - 24 * 60 * 60_000).toISOString();
 }
 
-/** Local date ("2026-11-21") and time ("23:59") parts to an ISO instant; empty date means no date. */
-export function combineLocal(date: string, time: string): string | null {
+/** Eastern date ("2026-11-21") and time ("23:59") parts to an ISO instant; empty date means no date. */
+export function combineEastern(date: string, time: string): string | null {
   if (!date) return null;
-  const d = new Date(`${date}T${time || "00:00"}:00`);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  return zonedDateTimeLocalToUtc(`${date}T${time || "00:00"}`, APPLICATION_TZ)?.toISOString() ?? null;
 }
 
-export function splitLocal(iso: string | null, fallbackTime: string): { date: string; time: string } {
+export function splitEastern(iso: string | null, fallbackTime: string): { date: string; time: string } {
   if (!iso) return { date: "", time: fallbackTime };
-  const d = new Date(iso);
+  const d = getZonedParts(new Date(iso), APPLICATION_TZ);
   const p = (n: number) => String(n).padStart(2, "0");
-  return {
-    date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
-    time: `${p(d.getHours())}:${p(d.getMinutes())}`,
-  };
+  return { date: `${d.year}-${p(d.month)}-${p(d.day)}`, time: `${p(d.hour)}:${p(d.minute)}` };
 }
 
 export function changeFormWarning(responded: number, formName: string): string {

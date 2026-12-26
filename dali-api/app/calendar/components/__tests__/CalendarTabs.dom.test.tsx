@@ -36,6 +36,12 @@ describe("CalendarTabs", () => {
     ]);
   });
 
+  it("leaves behind what opened a form or named a result once", () => {
+    const { links } = tabs("/calendar?view=week&compose=meeting&invite=u1&project=p1&calendar_linked=1", "calendar");
+    expect(links[0]).toEqual(["Calendar", "/calendar?view=week"]);
+    expect(links.at(-1)).toEqual(["Calendar settings", "/calendar?view=week&settings=calendars"]);
+  });
+
   it("does not carry the day being booked into the calendar", () => {
     expect(tabs("/calendar/rooms?date=2026-12-30", "rooms").links[0]).toEqual(["Calendar", "/calendar"]);
   });

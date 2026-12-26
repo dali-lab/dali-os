@@ -179,6 +179,17 @@ describe("reviewer.application.$id.prior.$priorId loader", () => {
     expect(result.blinded).toBe(false);
   });
 
+  it("asks only for domains that were sent, and drops the leads-only note", async () => {
+    setupCurrentAndPrior(
+      makeCurrent(),
+      makePrior({ domainApplications: [{ id: "da-1", answers: {}, interviewPrepNote: "Ask about the gap", closureReason: "AcceptedElsewhere", closedAt: new Date() }] }),
+    );
+    const result: any = await callLoader();
+    const priorQuery = mockPrisma.application.findUnique.mock.calls.find(([q]: any) => q.where.id === PRIOR_ID)[0];
+    expect(priorQuery.include.domainApplications.where).toEqual({ selected: true, submittedAt: { not: null } });
+    expect(result.application.domainApplications[0]).toMatchObject({ interviewPrepNote: null, closureReason: null, closedAt: null });
+  });
+
   it("never includes reviews, decisions, or existingReview in the payload", async () => {
     setupCurrentAndPrior(makeCurrent(), makePrior());
 

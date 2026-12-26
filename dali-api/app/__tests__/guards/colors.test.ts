@@ -46,7 +46,7 @@ describe("raw colors", () => {
   const HEX_CLASS = /-\[#[0-9a-f]{3,8}\b/i;
 
   it("are not used: every color is a token", () => {
-    expect(offenders(PALETTE, /^education\/components\/manage\/manage-ui\.tsx$/)).toEqual([]);
+    expect(offenders(PALETTE)).toEqual([]);
     expect(offenders(HEX_CLASS), "Use a token from app.css.").toEqual([
       "booking/components/guest/ConfirmedStep.tsx",
       "booking/components/guest/GuestShell.tsx",

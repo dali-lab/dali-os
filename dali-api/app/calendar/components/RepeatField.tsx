@@ -1,6 +1,7 @@
 import { DateField } from "~/components/ui/DateField";
 import { Select, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { browserZone, zonedDayEndUtc } from "~/lib/timezone";
 import { TextInput } from "~/components/ui/TextInput";
 import { formatDay, termEndHint, termForStart, termYmd, type TermLite } from "~/calendar/lib/series-end";
 import { useEffect, useMemo } from "react";
@@ -135,10 +136,11 @@ export function weekdayOrdinalOf(localValue: string | undefined): number | null 
   return ord >= 5 ? -1 : ord;
 }
 
-// UNTIL is an instant, so an end DATE means "through the end of that local day".
-function untilStamp(date: string): string | null {
-  const end = new Date(`${date}T23:59:59`);
-  if (isNaN(end.getTime())) return null;
+// UNTIL is an instant, so an end DATE means "through the end of that day" in `timezone`.
+function untilStamp(date: string, timezone: string): string | null {
+  const [y, m, d] = date.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const end = zonedDayEndUtc(y, m, d, timezone);
   return `${end.toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`;
 }
 
@@ -146,8 +148,13 @@ function untilStamp(date: string): string | null {
  * Build the RRULE for a spec, or null when it doesn't repeat. `anchorLocal`
  * (the series start, "YYYY-MM-DD…") is only needed for monthly-by-weekday,
  * where the weekday and its ordinal come from the start date.
+ * `timezone` is the zone the form's times are read in.
  */
-export function repeatSpecToRRule(spec: RepeatSpec, anchorLocal?: string): string | null {
+export function repeatSpecToRRule(
+  spec: RepeatSpec,
+  anchorLocal?: string,
+  timezone: string = browserZone(),
+): string | null {
   if (spec.freq === "none") return null;
   const parts = [`FREQ=${spec.freq.toUpperCase()}`];
   const interval = clampInt(spec.interval, 1, 52);
@@ -165,7 +172,7 @@ export function repeatSpecToRRule(spec: RepeatSpec, anchorLocal?: string): strin
   if (spec.end.type === "after") {
     parts.push(`COUNT=${clampInt(spec.end.count, 1, MAX_REPEAT_COUNT)}`);
   } else if (spec.end.type === "on" || spec.end.type === "term") {
-    const until = untilStamp(spec.end.date);
+    const until = untilStamp(spec.end.date, timezone);
     if (until) parts.push(`UNTIL=${until}`);
   }
   return parts.join(";");

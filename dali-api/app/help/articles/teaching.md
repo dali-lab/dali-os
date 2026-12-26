@@ -2,7 +2,7 @@
 title: Teaching a course
 summary: Run a course as an instructor or Core member, from setup and sessions to applications, attendance, grading and closing out.
 audience: [instructor, core]
-paths: [/education/certificate-templates, /education/manage/new, /education/teaching, /education/manage/assignments/:assignmentId, /education/offerings]
+paths: [/education/teaching, /education/:offeringId, /education/manage/new, /education/manage/assignments/:assignmentId, /education/offerings, /education/certificate-templates]
 keywords: [instructor, teach, manage, roster, attendance, grade, announcement, close out, certificate, waitlist, materials, assignments, journey, modules, progress]
 questions: ["How do I create a course?","How do I take attendance?","How do I close out a course?"]
 ---
@@ -23,7 +23,7 @@ Only Core can create one. On Offerings, click **New offering**, fill in the deta
 
 A new course is a draft that only its instructors and Core can see. Its Overview lists what is left to do **Before you open sign-up**. When the required steps are done, click **Open sign-up**, or **Publish** if sign-up opens later.
 
-To take a course back to a draft, choose **Unpublish** in More actions. It leaves the catalog, calendar invites for upcoming sessions are cancelled, and people already enrolled keep their place. Core can delete a draft there too, with **Delete draft**.
+To take a course back to a draft, choose **Unpublish** in More actions. It leaves the catalog, calendar invites for upcoming sessions are cancelled, and people already enrolled keep their place. Core can delete a draft nobody has signed up for there too, with **Delete draft**.
 
 ## Overview
 
@@ -65,7 +65,7 @@ When someone accepted withdraws while sign-up is open, the next person on the wa
 
 On **Sessions**, open the **Attendance** view and pick a session. Click **Take attendance**, mark each student **Present**, **Absent** or **Excused**, or click **Mark all present** and change the exceptions, then **Save attendance**. A Present mark also earns the student a CE credit.
 
-To let students mark themselves, click **Open self check-in**. A QR code and link appear to project in class. Click **Close check-in** when you are done. It also closes on its own about 30 minutes after the session ends.
+To let students mark themselves, click **Open self check-in**. A QR code and link appear to project in class. Click **Close self check-in** when you are done. It also closes on its own about 30 minutes after the session ends.
 
 Click a student's name to see their sessions, assignments and journey in one place, and how far they are from the certificate.
 

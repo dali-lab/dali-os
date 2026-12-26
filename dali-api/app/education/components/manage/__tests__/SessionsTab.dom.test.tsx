@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
+import { typeInto } from "~/test-utils/render";
 import { SessionsTab } from "../SessionsTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,6 +47,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 const actionCalls: Record<string, FormDataEntryValue>[] = [];
+let reply: unknown;
 
 async function mount(data: never, url = "/") {
   const Stub = createRoutesStub([
@@ -55,7 +57,7 @@ async function mount(data: never, url = "/") {
       loader: () => null,
       action: async ({ request }) => {
         actionCalls.push(Object.fromEntries(await request.formData()));
-        return { ok: true };
+        return reply;
       },
     },
   ]);
@@ -77,6 +79,7 @@ const click = (el: Element | undefined | null) => act(async () => (el as HTMLEle
 
 beforeEach(() => {
   actionCalls.length = 0;
+  reply = { ok: true };
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2027-01-05T15:00:00Z"));
 });
@@ -130,6 +133,37 @@ describe("SessionsTab schedule", () => {
     expect(buttonByText(/^Delete$/)).toBeTruthy();
     expect(buttonByText(/^Save$/)).toBeTruthy();
     expect(document.body.textContent).toContain("Take attendance");
+  });
+
+  it("closes the session once its delete is confirmed", async () => {
+    await mount(makeData(twoSessions));
+    await click(buttonByText(/^Kickoff$/));
+    await click(buttonByText(/^Delete$/));
+    expect(actionCalls).toEqual([]);
+    await click(buttons().filter((b) => b.textContent === "Delete").at(-1));
+    await act(async () => {});
+    expect(actionCalls).toEqual([{ intent: "delete-session", sessionId: "s1" }]);
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("keeps the session open with what was typed when the save is refused", async () => {
+    reply = { error: "Session end must be after its start" };
+    await mount(makeData(twoSessions));
+    await click(buttonByText(/^Kickoff$/));
+    typeInto(document.body.querySelector<HTMLInputElement>('input[name="title"]')!, "Welcome");
+    await click(buttonByText(/^Save$/));
+    await act(async () => {});
+    expect(actionCalls).toHaveLength(1);
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Session end must be after its start");
+    expect(document.body.querySelector<HTMLInputElement>('input[name="title"]')?.value).toBe("Welcome");
+  });
+
+  it("closes the session once it is saved", async () => {
+    await mount(makeData(twoSessions));
+    await click(buttonByText(/^Kickoff$/));
+    await click(buttonByText(/^Save$/));
+    await act(async () => {});
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("opens the session a link points at", async () => {

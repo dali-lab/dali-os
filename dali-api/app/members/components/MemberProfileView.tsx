@@ -1,17 +1,16 @@
 import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
 import { formatDateShort } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useTabHref } from "~/hooks/useTabHref";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Form,
   Link,
   useFetcher,
   useLocation,
   useRevalidator,
   useSearchParams,
-  useSubmit,
 } from "react-router";
 import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import {
@@ -470,6 +469,39 @@ function CardHeader({
   );
 }
 
+/** A profile card's own save, which keeps the card open with what was typed until the server takes it. */
+function useCardSave() {
+  const fetcher = useFetcher<{ error?: string } | null>();
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submitted = useRef(false);
+  useEffect(() => {
+    if (fetcher.state !== "idle") {
+      submitted.current = true;
+    } else if (submitted.current) {
+      submitted.current = false;
+      if (fetcher.data?.error) setError(fetcher.data.error);
+      else setEditing(false);
+    }
+  }, [fetcher.state, fetcher.data]);
+  return {
+    Form: fetcher.Form,
+    formRef,
+    editing,
+    setEditing(next: boolean) {
+      setError(null);
+      setEditing(next);
+    },
+    error,
+    busy: fetcher.state !== "idle",
+    save() {
+      setError(null);
+      if (formRef.current) void fetcher.submit(formRef.current, { preventScrollReset: true });
+    },
+  };
+}
+
 /** Inline edit / cancel+save controls for a profile card header. */
 function CardEditControls({
   editing,
@@ -575,10 +607,8 @@ function AboutCard({
   member: ProfileMember;
   canEdit: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
+  const { Form, formRef, editing, setEditing, error, busy, save } = useCardSave();
   const [resetKey, setResetKey] = useState(0);
-  const submit = useSubmit();
-  const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
   const ic = OS_DETAIL_ICON;
 
@@ -587,13 +617,8 @@ function AboutCard({
     setEditing(false);
   }
 
-  function save() {
-    if (formRef.current) submit(formRef.current);
-    setEditing(false);
-  }
-
   return (
-    <Form method="post" ref={formRef} className="h-full">
+    <Form method="post" preventScrollReset ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={ABOUT_FIELDS} />
       <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
@@ -608,10 +633,16 @@ function AboutCard({
                 onEdit={() => setEditing(true)}
                 onCancel={cancel}
                 onSave={save}
+                busy={busy}
               />
             )
           }
         />
+        {editing && error && (
+          <div className="px-5 pb-4">
+            <Notice tone="danger">{error}</Notice>
+          </div>
+        )}
         <div key={resetKey} className={cn("px-5 pb-5", editing && cn(formClass, "grid grid-cols-[max-content_1fr]"))}>
           {editing ? (
             <>
@@ -746,11 +777,9 @@ function AlumniDetailsCard({
   openTo: ProfilePageData["openTo"];
   canEdit: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
+  const { Form, formRef, editing, setEditing, error, busy, save } = useCardSave();
   const [resetKey, setResetKey] = useState(0);
   const [topicsText, setTopicsText] = useState(member.askMeAbout.join(", "));
-  const submit = useSubmit();
-  const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
   const isOn = (key: (typeof OPEN_TO_CHOICES)[number]["key"]) =>
     key === "resumeReviews" ? openTo.resumeReviews || openTo.portfolioReviews : openTo[key];
@@ -762,13 +791,8 @@ function AlumniDetailsCard({
     setEditing(false);
   }
 
-  function save() {
-    if (formRef.current) submit(formRef.current);
-    setEditing(false);
-  }
-
   return (
-    <Form method="post" ref={formRef} className="h-full">
+    <Form method="post" preventScrollReset ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="update-alumni-details" />
       <input type="hidden" name="askMeAbout" value={JSON.stringify(splitTopics(topicsText))} />
       <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
@@ -778,10 +802,15 @@ function AlumniDetailsCard({
           title="Alumni details"
           trailing={
             canEdit && (
-              <CardEditControls editing={editing} onEdit={() => setEditing(true)} onCancel={cancel} onSave={save} />
+              <CardEditControls editing={editing} onEdit={() => setEditing(true)} onCancel={cancel} onSave={save} busy={busy} />
             )
           }
         />
+        {editing && error && (
+          <div className="px-5 pb-4">
+            <Notice tone="danger">{error}</Notice>
+          </div>
+        )}
         <div key={resetKey} className={cn("px-5 pb-5", editing && cn(formClass, "flex flex-col gap-4"))}>
           {editing ? (
             <>
@@ -863,10 +892,8 @@ function ContactCard({
   member: ProfileMember;
   canEdit: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
+  const { Form, formRef, editing, setEditing, error, busy, save } = useCardSave();
   const [resetKey, setResetKey] = useState(0);
-  const submit = useSubmit();
-  const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
   const ic = OS_DETAIL_ICON;
   const emails = memberEmails(member);
@@ -876,13 +903,8 @@ function ContactCard({
     setEditing(false);
   }
 
-  function save() {
-    if (formRef.current) submit(formRef.current);
-    setEditing(false);
-  }
-
   return (
-    <Form method="post" ref={formRef} className="h-full">
+    <Form method="post" preventScrollReset ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={CONTACT_FIELDS} />
       <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
@@ -897,10 +919,16 @@ function ContactCard({
                 onEdit={() => setEditing(true)}
                 onCancel={cancel}
                 onSave={save}
+                busy={busy}
               />
             )
           }
         />
+        {editing && error && (
+          <div className="px-5 pb-4">
+            <Notice tone="danger">{error}</Notice>
+          </div>
+        )}
         <div key={resetKey} className={cn("px-5 pb-5", editing && cn(formClass, "grid grid-cols-[max-content_1fr]"))}>
           {editing ? (
             <>
@@ -1230,6 +1258,7 @@ function ResumeLine({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const endpoint = `/api/members/${memberId}/resume`;
+  const timeZone = useUserTimeZone();
 
   async function send(init: RequestInit): Promise<void> {
     setBusy(true);
@@ -1267,7 +1296,7 @@ function ResumeLine({
     <div className="flex items-center gap-2 px-5 pb-3 text-sm text-muted-foreground">
       <FileText className="size-icon shrink-0" aria-hidden />
       <span className="min-w-0 truncate text-foreground">{resume.fileName}</span>
-      <span className="shrink-0">Uploaded {formatUploadedAt(resume.uploadedAt)}</span>
+      <span className="shrink-0">Uploaded {formatDateShort(resume.uploadedAt, timeZone)}</span>
       <a href={endpoint} target="_blank" rel="noreferrer" className={RESUME_ACTION_CLASS}>
         View
       </a>
@@ -1294,10 +1323,6 @@ function ResumeLine({
       )}
     </div>
   );
-}
-
-function formatUploadedAt(iso: string): string {
-  return formatDateShort(iso, "UTC");
 }
 
 function WorkExperienceModal({
@@ -2016,14 +2041,16 @@ function EmailListEdit({
           <IconButton label="Remove email" icon={X} tone="destructive" onClick={() => remove(i)} />
         </div>
       ))}
-      <button
-        type="button"
-        onClick={add}
-        className="self-start inline-flex items-center gap-1 text-xs font-medium text-os-muted hover:text-foreground transition-colors"
-      >
-        <Plus className="size-icon-sm" />
-        Add email
-      </button>
+      {entries.length === 0 && (
+        <button
+          type="button"
+          onClick={add}
+          className="self-start inline-flex items-center gap-1 text-xs font-medium text-os-muted hover:text-foreground transition-colors"
+        >
+          <Plus className="size-icon-sm" />
+          Add email
+        </button>
+      )}
       <p className="text-xs text-os-muted">The marked address is the one DALI uses to reach you.</p>
     </div>
   );

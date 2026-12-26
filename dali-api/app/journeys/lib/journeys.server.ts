@@ -379,7 +379,7 @@ export async function loadEditorJourney(viewer: JourneyViewer, domainId: string,
       published: true,
       updatedAt: true,
       collaborators: { select: { userId: true, role: true, user: { select: PERSON_SELECT } } },
-      _count: { select: { progress: true } },
+      _count: { select: { progress: true, versions: true } },
     },
   });
   if (!row) return null;
@@ -388,13 +388,14 @@ export async function loadEditorJourney(viewer: JourneyViewer, domainId: string,
   if (!role) {
     if (!row.published) return null;
     const owners = await collaboratorsOf(row.collaborators.filter((c) => c.role === "Owner"));
-    return { role: null, id: row.id, title: draft.title, owners, isPublished: true } as const;
+    return { role: null, id: row.id, title: content(row.published).title, owners, isPublished: true } as const;
   }
   const published = row.published ? ({ id: row.id, ...content(row.published) } as Journey) : null;
   return {
     role,
     draft,
     published,
+    everPublished: published !== null || row._count.versions > 0,
     learners: row._count.progress,
     staleDecks: published ? await staleDeckModules(viewer.id, published) : [],
     version: version(row.updatedAt),
@@ -675,7 +676,8 @@ async function snapshotOf(db: EventTx, journeyId: string, live: Prisma.JsonValue
 
 /** Keeps everyone who started on what is live now, so a change can't move or drop their work. */
 async function pinLearners(db: EventTx, journeyId: string, versionId: string) {
-  await db.onboardingJourneyProgress.updateMany({ where: { journeyId, versionId: null }, data: { versionId } });
+  // Raw so updatedAt stays put: it is each student's last activity.
+  await db.$executeRaw`UPDATE "OnboardingJourneyProgress" SET "versionId" = ${versionId} WHERE "journeyId" = ${journeyId} AND "versionId" IS NULL`;
 }
 
 /** People who started and aren't on `live`, so they get offered it. */
@@ -852,6 +854,7 @@ export async function discardDraft(
     data: { draft: latest as Prisma.InputJsonValue },
     select: { updatedAt: true },
   });
+  await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "restore", content: content(latest) });
   await pruneJourneyModuleLinks(journeyId, content(latest).modules, viewer.id, request);
   return { ok: true, deleted: false, version: version(saved.updatedAt) };
 }

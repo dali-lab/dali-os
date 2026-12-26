@@ -382,17 +382,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   );
   const domainFilterActive =
     selectedDomainId !== null && domains.some((d) => d.id === selectedDomainId);
+  const outsideDomain: MemberInput[] = [];
   if (domainFilterActive) {
     const assignedUserIds = new Set(
       assignmentRows
         .filter((a) => a.domainId === selectedDomainId)
         .map((a) => a.userId),
     );
-    const filtered = members.filter((m) =>
-      matchesDomainFilter(m, selectedDomainId, assignedUserIds),
-    );
-    members.length = 0;
-    members.push(...filtered);
+    for (const m of members.splice(0)) {
+      (matchesDomainFilter(m, selectedDomainId, assignedUserIds) ? members : outsideDomain).push(m);
+    }
   }
 
   const initialAssignments: Assignment[] = assignmentRows.map((a) => ({
@@ -458,6 +457,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     ) as Record<string, PiPerson>,
     coreMembers,
     members,
+    outsideDomain,
     initialAssignments,
     // Manual card order rows (userId, columnKey, sortKey). buildBoard applies a
     // row only when its columnKey matches the card's current column, so a stale
@@ -512,6 +512,7 @@ export default function StaffingPage() {
         projects={data.projects}
         plans={data.plans}
         members={data.members}
+        outsideDomain={data.outsideDomain}
         initialAssignments={data.initialAssignments}
         cardOrder={data.cardOrder}
         projectNames={data.projectNames}

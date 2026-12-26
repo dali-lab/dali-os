@@ -85,6 +85,7 @@ describe("listMaterialPages", () => {
       workspaceId: "off-1",
       archivedAt: null,
       studentEditable: false,
+      kind: { in: ["FreeForm", "Folder"] },
     });
     expect(arg.orderBy).toEqual([{ position: "asc" }]);
   });
@@ -625,7 +626,7 @@ describe("getHubData", () => {
       { sessionId: "s3", status: "Present" },
     ]);
     const out = (await getHubData(args))!;
-    expect(out.myAttendance).toEqual({ attended: 2, held: 2, total: 3 });
+    expect(out.myAttendance).toEqual({ attended: 2, held: 2, unmarked: 0, total: 3 });
   });
 
   it("skips per-application lookups and falls back to a default name when unknown", async () => {

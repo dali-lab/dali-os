@@ -366,4 +366,18 @@ describe("TaskComposer board picker", () => {
     expect(chip("Part of")).toBeTruthy();
     expect(q("[data-chip=sprint]")!.textContent).toBe("Sprint 6");
   });
+
+  it("doesn't create the task when Enter accepts a word from an input method", async () => {
+    await open(taskBlockConfig(PROJECTS, "std1"));
+    const title = byLabel<HTMLInputElement>("Task title")!;
+    await type(title, "\u5730\u56f3");
+    const enter = async (init: KeyboardEventInit) => {
+      await act(async () => void title.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init })));
+      await flush();
+    };
+    await enter({ isComposing: true });
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    await enter({});
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
 });

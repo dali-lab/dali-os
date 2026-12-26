@@ -53,12 +53,18 @@ describe("useFinalizeDecisions", () => {
     m.fetch
       .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
       .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValueOnce({ ok: false, status: 409 });
+      .mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ alreadyFinalized: true }) });
     await finalize(["d1", "d2", "d3"]);
     expect(urls()).toHaveLength(3);
     expect(m.error).toHaveBeenCalledExactlyOnceWith("2 of 3 decisions couldn't be finalized. Try again.");
     expect(m.revalidate).toHaveBeenCalledOnce();
     expect(hook.finalizing).toEqual([]);
+  });
+
+  it("says why when the applicant has withdrawn", async () => {
+    m.fetch.mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: "The applicant withdrew." }) });
+    await finalize(["d1"]);
+    expect(m.error).toHaveBeenCalledWith("The applicant withdrew.");
   });
 
   it("gives the server's reason for a single failure", async () => {

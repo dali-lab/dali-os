@@ -20,7 +20,8 @@ import { TimeField } from "~/components/ui/TimeField";
 import { useToast } from "~/components/ui/toast";
 import { notifyTasksChanged } from "~/components/RsvpButtons";
 import { cn } from "~/lib/cn";
-import { getZonedHourFraction, getZonedYMD } from "~/lib/timezone";
+import { browserZone, getZonedHourFraction, getZonedYMD } from "~/lib/timezone";
+import { isoToZonedFields, zonedLocalToIso } from "~/calendar/lib/composer-fields";
 import { isPayPeriodEnd, isPayPeriodStart } from "~/lib/pay-period";
 import { AddMeetingNoteButton, OpenMeetingNoteButton } from "~/calendar/components/AddMeetingNoteModal";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
@@ -40,7 +41,7 @@ import type {
 import {
   HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, PHONE_DAY_START_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
   DAY_LABELS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
-  formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
+  dayHourToLocal, formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
 } from "~/calendar/lib/event-block";
 import type { EventLane } from "~/calendar/lib/event-block";
 import { clampMoveStart, hourFromOffsetY, resizeEndEdge, resizeStartEdge, snapHour } from "~/calendar/lib/week-grid-math";
@@ -212,12 +213,15 @@ export function EventRsvpControl({
   rsvp,
   meetingId,
   eventStartIso,
+  timezone = browserZone(),
 }: {
   rsvp: EventRsvpTarget;
   /** When set (DALI meeting, viewer is invitee), shows "Propose new time". */
   meetingId?: string;
   /** ISO string of the event's current start, used to prefill the picker. */
   eventStartIso?: string;
+  /** The zone the picker's date and time are in. */
+  timezone?: string;
 }) {
   const fetcher = useFetcher<{ error?: string }>();
   const revalidator = useRevalidator();
@@ -227,19 +231,12 @@ export function EventRsvpControl({
   const [sending, setSending] = useState<RsvpResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [proposeOpen, setProposeOpen] = useState(false);
-  const [proposeDate, setProposeDate] = useState(() => {
-    if (!eventStartIso) return "";
-    const d = new Date(eventStartIso);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  });
-  const [proposeTime, setProposeTime] = useState(() => {
-    if (!eventStartIso) return "";
-    const d = new Date(eventStartIso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  });
+  const [proposeDate, setProposeDate] = useState(() =>
+    eventStartIso ? isoToZonedFields(eventStartIso, timezone).date : "",
+  );
+  const [proposeTime, setProposeTime] = useState(() =>
+    eventStartIso ? isoToZonedFields(eventStartIso, timezone).time : "",
+  );
   const [proposing, setProposing] = useState(false);
 
   // Revalidation lands a beat after the write, so show the answer being sent —
@@ -294,7 +291,7 @@ export function EventRsvpControl({
 
   async function submitProposal() {
     if (!meetingId || !proposeDate || !proposeTime) return;
-    const proposedStart = new Date(`${proposeDate}T${proposeTime}`).toISOString();
+    const proposedStart = zonedLocalToIso(`${proposeDate}T${proposeTime}`, timezone);
     setProposing(true);
     try {
       const res = await fetch(`/api/scheduled-meetings/${meetingId}/propose-time`, {
@@ -403,6 +400,7 @@ type EventDetailBodyProps = {
   meetingId?: string;
   /** ISO start of the event, prefills the propose-time picker. */
   eventStartIso?: string;
+  timezone?: string;
   /** Renders the close button in the header. */
   onClose?: () => void;
   /** Icon buttons in the header, before Close — edit and the overflow menu. */
@@ -427,6 +425,7 @@ export function EventDetailBody({
   rsvp,
   meetingId,
   eventStartIso,
+  timezone,
   onClose,
   headerActions,
   footerEnd,
@@ -484,7 +483,7 @@ export function EventDetailBody({
       </DetailSection>
     )}
 
-    {rsvp && <EventRsvpControl rsvp={rsvp} meetingId={meetingId} eventStartIso={eventStartIso} />}
+    {rsvp && <EventRsvpControl rsvp={rsvp} meetingId={meetingId} eventStartIso={eventStartIso} timezone={timezone} />}
 
     {attendees && attendees.length > 0 && <EventGuestList attendees={attendees} />}
 
@@ -753,6 +752,7 @@ export function WeekGridEvent({
   lane,
   dayIdx,
   dayDateUtc,
+  timezone = browserZone(),
   hitTestDay,
   rightGutterPx = 0,
 }: {
@@ -764,6 +764,7 @@ export function WeekGridEvent({
   // so a body-move drag can cross columns to another date.
   dayIdx?: number;
   dayDateUtc?: Date;
+  timezone?: string;
   hitTestDay?: (clientX: number) => number | null;
 }) {
   const [detailOpen, setDetailOpen] = useState(false);
@@ -803,15 +804,8 @@ export function WeekGridEvent({
   const bufferBg = e.bufferClassName ?? "";
   const bodyHeight = e.duration * HOUR_PX;
   const timeRange = `${formatHourMinute(e.startHour)} – ${formatHourMinute(e.startHour + e.duration)}`;
-  // ISO start for the propose-time flow — built from the day date + fractional startHour.
   const eventStartIso = dayDateUtc
-    ? (() => {
-        const d = new Date(dayDateUtc);
-        const wholeHour = Math.floor(e.startHour);
-        const minutes = Math.round((e.startHour - wholeHour) * 60);
-        d.setUTCHours(wholeHour, minutes, 0, 0);
-        return d.toISOString();
-      })()
+    ? zonedLocalToIso(dayHourToLocal(dayDateUtc, e.startHour), timezone)
     : undefined;
   const isMeeting = Boolean(e.meeting);
   // An answered invite says so on the block itself, in place of the location —
@@ -1210,6 +1204,7 @@ export function WeekGridEvent({
           rsvp={e.rsvp}
           meetingId={e.meeting?.meetingId}
           eventStartIso={eventStartIso}
+          timezone={timezone}
           onClose={() => setDetailOpen(false)}
           headerActions={
             (e.onEdit || e.onDuplicate || e.onDelete) && (
@@ -2082,6 +2077,7 @@ export function WeekGrid({
                   lane={eventLanes[i]}
                   dayIdx={idx}
                   dayDateUtc={d.dateUtc}
+                  timezone={timezone}
                   hitTestDay={hitTestDay}
                   rightGutterPx={onDayPointerSelect ? CREATE_GUTTER_PX : 0}
                 />

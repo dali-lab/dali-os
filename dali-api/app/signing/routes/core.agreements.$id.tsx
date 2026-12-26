@@ -327,7 +327,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (intent === "archive") {
     await setSigningDocumentArchived({ documentId: params.id!, archived: true, actorId: auth.user.sub, request });
-    return redirect("/drive?type=agreement");
+    return redirect("/drive?scope=core&type=agreement");
   }
 
   return null;

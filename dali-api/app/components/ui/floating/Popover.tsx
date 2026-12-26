@@ -73,7 +73,12 @@ export function Popover({
 
   const click = useClick(context);
   const dismiss = useDismiss(context, {
-    outsidePress: (e) => !(e.target as Element | null)?.closest?.(FIELD_PICKER_SELECTOR),
+    outsidePress: (e) => {
+      if ((e.target as Element | null)?.closest?.(FIELD_PICKER_SELECTOR)) return false;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && refs.floating.current?.contains(active)) active.blur();
+      return true;
+    },
   });
   const role = useRole(context, { role: "dialog" });
   const { getReferenceProps, getFloatingProps } = useInteractions([click, dismiss, role]);

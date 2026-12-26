@@ -9,7 +9,7 @@ import { SkeletonText } from "~/components/ui/Skeleton";
 // (see partner-detail-fetch.ts) rather than a <Form>/useFetcher — a
 // cross-route redirect from a fetcher would navigate the whole app there.
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
   FolderKanban,
@@ -19,7 +19,7 @@ import {
   PenLine,
   X,
 } from "lucide-react";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalClose } from "~/components/Modal";
 import { Menu, MultiSelect, Select } from "~/components/ui/floating";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { PageTabRow } from "~/components/os-page";
@@ -97,15 +97,18 @@ export function PartnerApplicationModal({
   const [titleDraft, setTitleDraft] = useState("");
   const [showScheduler, setShowScheduler] = useState(false);
 
+  const loads = useRef(0);
   const load = useCallback(async () => {
     if (!card) return;
+    const mine = ++loads.current;
     setLoadError(null);
     try {
       const res = await fetch(`/api/partner-applications/${card.id}`, { credentials: "include" });
       if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-      setDetail((await res.json()) as ApplicationDetailResponse);
+      const next = (await res.json()) as ApplicationDetailResponse;
+      if (mine === loads.current) setDetail(next);
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : "Couldn't load this application.");
+      if (mine === loads.current) setLoadError(e instanceof Error ? e.message : "Couldn't load this application.");
     }
   }, [card]);
 
@@ -202,7 +205,8 @@ export function PartnerApplicationModal({
 
   async function saveIcon(emoji: string | null) {
     if (!detail) return;
-    await postPartnerApplicationIntent(detail.application.id, "icon", { iconEmoji: emoji });
+    const result = await postPartnerApplicationIntent(detail.application.id, "icon", { iconEmoji: emoji });
+    if (!result.ok) toast.error(result.error ?? "Couldn't change the icon.");
     refresh();
   }
 
@@ -349,7 +353,11 @@ export function PartnerApplicationModal({
                 <PageMenuRows items={menuItems} />
               </Menu>
             )}
-            <IconButton label="Close" icon={X} size="md" onClick={() => void guardedClose()} />
+            {isCreate ? (
+              <IconButton label="Close" icon={X} size="md" onClick={() => void guardedClose()} />
+            ) : (
+              <ModalClose onClose={onClose} />
+            )}
           </div>
         </div>
 

@@ -101,6 +101,7 @@ export default function SlideDeckPage({ loaderData }: Route.ComponentProps) {
   const { collab, deck, title, iconEmoji, pageId, canManageAccess, workspaceType, workspaceId, unknownVersion, viewerId, canEdit, canComment, canModerateComments, link } = loaderData;
   const page = collab ? (
     <SlidesEditor
+      key={pageId}
       pageId={pageId}
       title={title}
       iconEmoji={iconEmoji ?? null}
@@ -113,7 +114,7 @@ export default function SlideDeckPage({ loaderData }: Route.ComponentProps) {
       collab={collab}
       link={link}
       actionsSlot={
-        canEdit ? ({ currentSlideId }) => <PresentMenu pageId={pageId} currentSlideId={currentSlideId} /> : undefined
+        canEdit ? (ctx) => <PresentMenu pageId={pageId} {...ctx} /> : undefined
       }
     />
   ) : (

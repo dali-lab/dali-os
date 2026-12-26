@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, Maximize2, Minimize2, RefreshCw, X, XCircle } from "lucide-react";
 import { ResultMoment } from "~/components/ui/ResultMoment";
 import { cn } from "~/lib/cn";
+import { lockPageScroll } from "~/lib/page-scroll-lock";
 import { Z } from "~/components/ui/z";
 
 // Organizer/kiosk scan station for wallet-pass check-in. The member shows their
@@ -312,12 +313,11 @@ export function AttendeeScanner({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") exitFullscreen();
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
     document.addEventListener("fullscreenchange", onChange);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       document.removeEventListener("fullscreenchange", onChange);
       document.removeEventListener("keydown", onKey);
     };

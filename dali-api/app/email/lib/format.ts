@@ -1,3 +1,5 @@
+import { formatInTimeZone, getZonedYMD, ymdFromDate } from "~/lib/timezone";
+
 // `"Ada Lovelace" <ada@x.com>` → "Ada Lovelace"; a bare address stays as is.
 export function senderName(from: string): string {
   const match = from.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/);
@@ -10,15 +12,15 @@ export function senderAddress(from: string): string {
 }
 
 // Today → time, this year → "Sep 3", older → "9/3/24".
-export function shortDate(iso: string, now = new Date()): string {
+export function shortDate(iso: string, timeZone: string, now = new Date()): string {
   const d = new Date(iso);
-  if (d.toDateString() === now.toDateString()) {
-    return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (ymdFromDate(d, timeZone) === ymdFromDate(now, timeZone)) {
+    return formatInTimeZone(d, timeZone, { hour: "numeric", minute: "2-digit" });
   }
-  if (d.getFullYear() === now.getFullYear()) {
-    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  if (getZonedYMD(d, timeZone).year === getZonedYMD(now, timeZone).year) {
+    return formatInTimeZone(d, timeZone, { month: "short", day: "numeric" });
   }
-  return d.toLocaleDateString([], { year: "2-digit", month: "numeric", day: "numeric" });
+  return formatInTimeZone(d, timeZone, { year: "2-digit", month: "numeric", day: "numeric" });
 }
 
 // Small fixed palette so each inbox keeps a recognizable dot across the feed.

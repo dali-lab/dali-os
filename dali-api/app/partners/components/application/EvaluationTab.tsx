@@ -34,6 +34,8 @@ export function EvaluationTab({
   const [rating, setRating] = useState<number | null>(interviewRating);
   const [notes, setNotes] = useState(rubric.notes ?? "");
   const [saving, setSaving] = useState(false);
+  // Remounts the saved notes, so the dialog stops counting their text as unsaved.
+  const [saves, setSaves] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
@@ -53,6 +55,7 @@ export function EvaluationTab({
       setError(res.error ?? "Couldn't save the evaluation.");
       return;
     }
+    setSaves((n) => n + 1);
     onChanged();
   }
 
@@ -100,6 +103,7 @@ export function EvaluationTab({
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted-foreground">Eval notes</span>
           <TextArea
+            key={saves}
             size="sm"
             resize="none"
             value={notes}

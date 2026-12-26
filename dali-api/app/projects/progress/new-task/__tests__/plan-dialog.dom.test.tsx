@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { Outlet, RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
-import { boardData, byLabel, cleanup, click, defaultOptions, flush, mockFetch, pick, q, render, sprints, type, type FetchCall } from "../../__tests__/harness";
+import { boardData, byLabel, cleanup, click, defaultOptions, defaultTasks, flush, mockFetch, q, render, sprints, type, type FetchCall } from "../../__tests__/harness";
+import { DialogProvider } from "~/components/ui/dialog";
+import { ToastProvider } from "~/components/ui/toast";
+import { ProgressTab } from "../../ProgressTab";
 import { createMoreKey } from "../CreateDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,30 +46,34 @@ async function keydown(el: EventTarget, init: KeyboardEventInit) {
 }
 
 async function openDialog(kind: "story" | "epic", opts: Parameters<typeof render>[0] = {}) {
-  const view = await render({ options: OPTIONS, ...opts });
+  const view = await render({ options: OPTIONS, tasks: [], ...opts });
   await keydown(document.body, { key: kind === "story" ? "S" : "E", shiftKey: true });
   return view;
 }
 
 describe("New story dialog", () => {
-  it("waits for an epic when none is known, then creates in the picked one", async () => {
+  it("waits for an epic when none is known", async () => {
     await openDialog("story");
     expect(epicChip()!.textContent).toBe("Pick an epic");
     await type(byLabel<HTMLInputElement>("Story name")!, "Filters");
     expect(createButton("story").disabled).toBe(true);
     await keydown(byLabel("Story name")!, { key: "Enter" });
     expect(writes()).toEqual([]);
+  });
+
+  it("creates in the epic that was picked, offering only open ones", async () => {
+    await openDialog("story");
+    await type(byLabel<HTMLInputElement>("Story name")!, "Filters");
     await click(epicChip());
     expect([...document.querySelectorAll("[role=option]")].map((o) => o.textContent)).toEqual(["Accounts", "Search"]);
-    await click(epicChip());
-    await pick(epicChip(), "Search");
+    await click([...document.querySelectorAll("[role=option]")].find((o) => o.textContent === "Search")!);
     await click(createButton("story"));
     expect(writes()).toEqual([{ url: "/api/epics/e2/stories", method: "POST", body: { title: "Filters" } }]);
     expect(q("[role=dialog]")).toBeNull();
   });
 
   it.each(["epic:e1", "story:s1", "task:t1"])("fills in the epic from the open %s", async (side) => {
-    await openDialog("story", { url: `/?side=${side}` });
+    await openDialog("story", { url: `/?side=${side}`, tasks: defaultTasks });
     expect(epicChip()!.textContent).toBe("Accounts");
   });
 
@@ -73,17 +82,10 @@ describe("New story dialog", () => {
     expect(epicChip()!.textContent).toBe("Search");
   });
 
-  it("sends the description and sprints, and can take the sprints off again", async () => {
+  it("sends the description and sprints", async () => {
     await openDialog("story", { url: "/?side=epic:e1" });
-    expect(chip().textContent).toBe("No dates");
     await type(byLabel<HTMLInputElement>("Story name")!, " Reset password ");
     await type(q<HTMLTextAreaElement>('[role=dialog] textarea[aria-label="Description"]')!, " As a member ");
-    await click(chip());
-    await click(button("This sprint"));
-    expect(chip().textContent).toBe("Sprint 6");
-    await click(chip());
-    await click(button("No dates"));
-    expect(chip().textContent).toBe("No dates");
     await click(chip());
     await click(button("This sprint"));
     await click(createButton("story"));
@@ -93,6 +95,20 @@ describe("New story dialog", () => {
       startsAt: iso(sprints[1]!.startsOn),
       endsAt: iso(sprints[1]!.endsOn),
     });
+  });
+
+  it("can take the sprints off again, and put them back", async () => {
+    await openDialog("story", { url: "/?side=epic:e1" });
+    expect(chip().textContent).toBe("No dates");
+    await click(chip());
+    await click(button("This sprint"));
+    expect(chip().textContent).toBe("Sprint 6");
+    await click(chip());
+    await click(button("No dates"));
+    expect(chip().textContent).toBe("No dates");
+    await click(chip());
+    await click(button("This sprint"));
+    expect(chip().textContent).toBe("Sprint 6");
   });
 
   it("keeps the epic and clears the name with Create more stories", async () => {
@@ -113,6 +129,65 @@ describe("New story dialog", () => {
     await keydown(byLabel("Story name")!, { key: "Enter", metaKey: true });
     await click(button("Open"));
     expect(new URLSearchParams(router.state.location.search).get("side")).toBe("story:new1");
+  });
+
+  it("opens it where the board is now, not where it was when it was made", async () => {
+    const { router } = await openDialog("epic", { url: "/?view=list" });
+    await type(byLabel<HTMLInputElement>("Epic name")!, "One");
+    await click(createButton("epic"));
+    for (const search of ["?view=outline", "?view=outline&owner=u1"]) {
+      await act(async () => void (await router.navigate(`/${search}`)));
+      await flush();
+    }
+    await click(button("Open"));
+    expect(Object.fromEntries(new URLSearchParams(router.state.location.search))).toEqual({ view: "outline", owner: "u1", side: "epic:new1" });
+  });
+
+  it("goes to the project when its board is no longer on screen", async () => {
+    let router!: ReturnType<typeof createMemoryRouter>;
+    const element = (
+      <ToastProvider>
+        <DialogProvider>
+          <Outlet />
+        </DialogProvider>
+      </ToastProvider>
+    );
+    router = createMemoryRouter(
+      [
+        {
+          element,
+          children: [
+            {
+              path: "/projects/:id",
+              element: <ProgressTab data={boardData()} tasks={[]} options={OPTIONS} canEdit currentUserId="u1" currentUserName="Ada" timeline={null} />,
+            },
+            { path: "/home", element: <p>Home</p> },
+          ],
+        },
+      ],
+      { initialEntries: ["/projects/p1?tab=progress"] },
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<RouterProvider router={router} />));
+    await keydown(document.body, { key: "E", shiftKey: true });
+    await type(byLabel<HTMLInputElement>("Epic name")!, "One");
+    await click(createButton("epic"));
+    await act(async () => void (await router.navigate("/home")));
+    await click(button("Open"));
+    expect(router.state.location.pathname + router.state.location.search).toBe("/projects/p1?tab=progress&side=epic:new1");
+    act(() => root.unmount());
+  });
+
+  it("does not create with the Enter that accepts a composed word", async () => {
+    await openDialog("epic");
+    const name = byLabel<HTMLInputElement>("Epic name")!;
+    await type(name, "にほん");
+    await keydown(name, { key: "Enter", isComposing: true });
+    expect(writes()).toEqual([]);
+    await keydown(name, { key: "Enter" });
+    expect(writes()).toHaveLength(1);
   });
 
   it("asks before throwing away a name", async () => {

@@ -1,4 +1,5 @@
 import { formatDateShort } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useState } from "react";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { ChevronRight, Pencil, Share2 } from "lucide-react";
@@ -99,8 +100,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   };
 }
 
-const dateLabel = (iso: string) => formatDateShort(iso);
-
 function MembersBanner({ doc, banner }: { doc: { id: string; title: string }; banner: { scope: string; canShare: boolean; workspaceType: string } }) {
   const [open, setOpen] = useState(false);
   const revalidator = useRevalidator();
@@ -162,6 +161,7 @@ function TrashState({ docId }: { docId: string }) {
 }
 
 export default function ResourcesHubDoc() {
+  const timeZone = useUserTimeZone();
   const { hub, docIds, state, doc, blocks, canEditDoc, banner, more } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const controls: PageRowControl[] =
@@ -188,7 +188,7 @@ export default function ResourcesHubDoc() {
         <>
           <div className="flex flex-col gap-1 pb-4 pt-2">
             <h2 className="text-2xl font-semibold text-foreground [overflow-wrap:anywhere]">{doc.title}</h2>
-            <p className="text-sm text-os-muted">Updated {dateLabel(doc.updatedAt)}</p>
+            <p className="text-sm text-os-muted">Updated {formatDateShort(doc.updatedAt, timeZone)}</p>
           </div>
           {state === "empty" ? (
             <EmptyState

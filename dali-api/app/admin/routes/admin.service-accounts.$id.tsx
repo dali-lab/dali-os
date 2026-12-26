@@ -6,6 +6,7 @@ import { ServiceAccountDialog } from "~/admin/components/ServiceAccountDialog";
 import { DeveloperPanels } from "~/components/developer/DeveloperPanels";
 import { RecordHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
+import { Notice } from "~/components/ui/Notice";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { StatusTag } from "~/components/ui/Pill";
 import { requireAuth } from "~/lib/auth";
@@ -87,7 +88,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 export default function AdminServiceAccount() {
   const { account, panel, options, canReceiveEvents } = useLoaderData<typeof loader>();
   const [editing, setEditing] = useState(false);
-  const toggle = useFetcher();
+  const toggle = useFetcher<{ error?: string }>();
+  const refused = account.disabled && toggle.state === "idle" ? toggle.data?.error : undefined;
   const confirmSubmit = useConfirmSubmit();
   const action = `/admin/accounts/service-accounts/${account.id}`;
   return (
@@ -134,6 +136,11 @@ export default function AdminServiceAccount() {
           </div>
         }
       />
+      {refused && (
+        <Notice tone="danger">
+          {account.name} is still turned off. {refused} You can change its details in Edit.
+        </Notice>
+      )}
       <DeveloperPanels
         panel={panel}
         action={action}

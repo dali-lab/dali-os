@@ -7,7 +7,7 @@
 // routes.
 
 import { EMPTY_VALUE } from "~/components/ui/EmptyValue";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
 import { Link } from "react-router";
 import { Plus, X } from "lucide-react";
@@ -96,7 +96,6 @@ export function PropertyRail({
 }) {
   const [stageBusy, setStageBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const toast = useToast();
   const dialog = useDialog();
 
   async function changeStage(next: PartnerStage) {
@@ -214,24 +213,7 @@ export function PropertyRail({
 
       <RailGroup title="Terms and team">
         <PanelRow label="Target terms">
-          <MultiSelect
-            values={application.targetTerms.map((t) => t.id)}
-            disabled={!canEdit}
-            onChange={(ids) =>
-              void run("details", {
-                summary: application.summary ?? "",
-                targetTermId: ids,
-              }).then((ok) => {
-                if (!ok) toast.error("Couldn't save target terms.");
-              })
-            }
-            options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
-            ariaLabel="Target terms"
-            placeholder="None"
-            emptyLabel="No terms"
-            buttonClassName={PANEL_FIELD}
-            bare
-          />
+          <TargetTermsSelect application={application} canEdit={canEdit} termOptions={termOptions} run={run} />
         </PanelRow>
         <DomainsField
           applicationId={application.id}
@@ -277,6 +259,63 @@ export function PropertyRail({
 
 type RunFn = (intent: string, fields: Record<string, string | string[] | null>) => Promise<boolean>;
 
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+function TargetTermsSelect({
+  application,
+  canEdit,
+  termOptions,
+  run,
+}: {
+  application: PropertyRailApplication;
+  canEdit: boolean;
+  termOptions: { id: string; code: string }[];
+  run: RunFn;
+}) {
+  const toast = useToast();
+  const saved = application.targetTerms.map((t) => t.id);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const queued = useRef<string[] | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // A reload from an earlier save can land after a later pick, so the picks stay until the server has them.
+  const caughtUp = picked !== null && sameIds(picked, saved);
+  useEffect(() => {
+    if (caughtUp && !saving) setPicked(null);
+  }, [caughtUp, saving]);
+
+  async function pick(ids: string[]) {
+    setPicked(ids);
+    queued.current = ids;
+    if (saving) return;
+    setSaving(true);
+    while (queued.current) {
+      const next: string[] = queued.current;
+      queued.current = null;
+      const ok = await run("details", { summary: application.summary ?? "", targetTermId: next });
+      if (!ok && !queued.current) {
+        toast.error("Couldn't save target terms.");
+        setPicked(null);
+      }
+    }
+    setSaving(false);
+  }
+
+  return (
+    <MultiSelect
+      values={picked ?? saved}
+      disabled={!canEdit}
+      onChange={(ids) => void pick(ids)}
+      options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
+      ariaLabel="Target terms"
+      placeholder="None"
+      emptyLabel="No terms"
+      buttonClassName={PANEL_FIELD}
+      bare
+    />
+  );
+}
+
 function NextStepField({
   application,
   canEdit,
@@ -291,9 +330,12 @@ function NextStepField({
     application.nextStepDueAt ? application.nextStepDueAt.slice(0, 10) : "",
   );
   const [busy, setBusy] = useState(false);
+  // Remounts the field once it saves, so the dialog stops counting its text as unsaved.
+  const [saves, setSaves] = useState(0);
 
   async function save() {
     setBusy(true);
+    setSaves((n) => n + 1);
     await run("next-step", {
       nextStep: nextStep.trim() || null,
       nextStepDueAt: dueDate ? `${dueDate}T00:00:00.000Z` : null,
@@ -316,6 +358,7 @@ function NextStepField({
     <>
       <PanelRow label="Next step">
         <TextInput
+          key={saves}
           size="sm"
           variant="quiet"
           type="text"
@@ -390,6 +433,7 @@ function PausedUntilField({
           <IconButton
             label="Resume now"
             icon={X}
+            className="relative z-10"
             onClick={() => {
               setHoldUntil("");
               void run("hold", { holdUntil: null });
@@ -397,6 +441,39 @@ function PausedUntilField({
           />
         )}
     </PanelRow>
+  );
+}
+
+function TeamSizeInput({
+  domain,
+  disabled,
+  onSave,
+}: {
+  domain: ApplicationDetail["domains"][number];
+  disabled: boolean;
+  onSave: (expectedMembers: number) => void;
+}) {
+  const [sent, setSent] = useState<number | null>(null);
+  useEffect(() => setSent(null), [domain.expectedMembers]);
+  const shown = sent ?? domain.expectedMembers;
+  return (
+    <TextInput
+      key={shown}
+      size="sm"
+      variant="quiet"
+      align="right"
+      type="number"
+      min={0}
+      defaultValue={shown}
+      disabled={disabled}
+      onBlur={(e) => {
+        const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
+        setSent(n);
+        if (n !== domain.expectedMembers) onSave(n);
+      }}
+      aria-label={`Expected members for ${domain.domainName}`}
+      className="w-14"
+    />
   );
 }
 
@@ -502,21 +579,7 @@ export function DomainsField({
           <div key={d.id} className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{d.domainName}</span>
             {canEdit ? (
-              <TextInput
-                size="sm"
-                variant="quiet"
-                align="right"
-                type="number"
-                min={0}
-                defaultValue={d.expectedMembers}
-                disabled={busy}
-                onBlur={(e) => {
-                  const n = Math.max(0, Math.floor(Number(e.target.value) || 0));
-                  if (n !== d.expectedMembers) void setExpectedMembers(d.id, n, d.expectedChallenges);
-                }}
-                aria-label={`Expected members for ${d.domainName}`}
-                className="w-14"
-              />
+              <TeamSizeInput domain={d} disabled={busy} onSave={(n) => void setExpectedMembers(d.id, n, d.expectedChallenges)} />
             ) : (
               <span className="text-muted-foreground">{d.expectedMembers}</span>
             )}

@@ -32,6 +32,7 @@ export function AssignmentView({
         </p>
       </header>
       <AssignmentWorkArea
+        key={assignment.id}
         assignment={assignment}
         submission={submission}
         canSubmit={canSubmit}

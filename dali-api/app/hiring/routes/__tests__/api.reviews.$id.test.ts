@@ -197,7 +197,7 @@ describe("PATCH /api/hiring/reviews/:id", () => {
     expect(res.status).toBe(200);
     expect(mockPrisma.applicationReview.update).toHaveBeenCalledTimes(1);
     const call = mockPrisma.applicationReview.update.mock.calls[0][0];
-    expect(call.where).toEqual({ id: REVIEW_ID });
+    expect(call.where).toEqual({ id: REVIEW_ID, submittedAt: null });
     expect(call.data).toEqual({
       scores: { technical: 9 },
       feedback: "Solid",
@@ -312,6 +312,15 @@ describe("review audit trail", () => {
   it("emits nothing for a refused patch", async () => {
     mockPrisma.applicationReview.findUnique.mockResolvedValue({ ...BEFORE, submittedAt: new Date() });
     await patch({ feedback: "x" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("refuses a save that lost the race to a submit, and emits nothing", async () => {
+    mockPrisma.applicationReview.findUnique.mockResolvedValue(BEFORE);
+    mockPrisma.applicationReview.update.mockRejectedValue(Object.assign(new Error("not found"), { code: "P2025" }));
+    const res = await patch({ scores: { technical: 9 } });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/submitted review/);
     expect(emit).not.toHaveBeenCalled();
   });
 

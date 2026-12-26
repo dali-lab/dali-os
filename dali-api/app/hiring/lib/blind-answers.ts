@@ -17,7 +17,7 @@ export type ApplicantIdentity = {
 
 export type IdentityMask = (text: string) => string;
 
-const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu;
+const EMAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/giu;
 const SITE_ENDINGS =
   "com|org|net|edu|io|dev|me|app|co|design|xyz|site|website|page|ai|art|studio|info|tech|space|us|uk|ca|so|work|works|gg|tv|fm|sh|be|bio|link|online|blog";
 const WHOLE_LINK = new RegExp(`^(?:https?:\\/\\/\\S+|(?:[a-z0-9-]+\\.)+(?:${SITE_ENDINGS})(?:\\/\\S*)?)$`, "i");
@@ -25,13 +25,14 @@ const LINK_IN_TEXT = new RegExp(
   `(?:https?:\\/\\/|www\\.)\\S+|(?<![\\p{L}\\p{N}_.@•-])(?:[\\p{L}\\p{N}-]+\\.)+(?:[a-z]{2,}\\/\\S+|(?:${SITE_ENDINGS})(?![\\p{L}\\p{N}_@-])\\/?)`,
   "giu",
 );
-const AFTER_LINK = /[.,;:!?)\]}>'"’”]+$/;
+const AFTER_LINK = /(?<![.,;:!?)\]}>'"’”])[.,;:!?)\]}>'"’”]+$/;
 const NOT_A_SITE = /^(?:asp|ado|vb)\.net$|^(?:socket|draw)\.io$/i;
 const NEXT_SENTENCE = /^[^/]+\.[A-Z][a-z]+$/;
 
 const COMMON_WORD_NAMES = new Set(
   (
     "ace all amber and angel any april art ash august autumn baker bay bell ben best bill bishop black blue bond bonny booth brand brook brooks brown buck bush " +
+    "can chip crown cross dash deal dev diamond don dove " +
     "carol case cash chance chase christian christmas clay cliff cole cook crew crystal daisy dale dan dawn day dean dell destiny do drew duke earl early " +
     "eden ever faith fall field fields fisher flora ford forest fox francis frank freedom gene ginger glass glen gold good grace grant gray green grey guy hall " +
     "happy harmony harper haven hazel heath heather hill holly honor hope hunt hunter iris ivory ivy jack jade jasmine jean jewel jordan josh journey joy judge " +
@@ -39,19 +40,99 @@ const COMMON_WORD_NAMES = new Set(
     "noble noel north oak ocean olive page paris park parker parks patience pearl penny peace pierce porter potter price prince queen rain ray read reed rich " +
     "rice ride river rivers rob robin rock rose round royal ruby rush rusty sage sandy savannah sea serenity short sky small song south spring star sterling " +
     "stone story strong sue summer sun sung sunny swift taylor trinity troy true turner valley victor victory violet wade walker wall ward waters way weaver " +
-    "web wells west white will willow winter wise wolf wood woods wright yes you young"
+    "web wells west white will willow winter wise wolf wood woods wright yes you young " +
+    "banks bird butler camp chin church dance data english fan farmer fish french friend gates golden guest hand hands head heaven hero hills " +
+    "holiday house hung kind kit knight lamb land leaf light lock main major man march marsh melody merry miracle more night noon pace pan " +
+    "pat peak pine poet pool poppy power powers proud ran sailor sand sands sang scout sharp shepherd shine sign silver singer skip smart snow " +
+    "son sons sparks street strange stream sunshine sweet tan temple tower van walk wild win wing wish wit won worth yard"
   ).split(" "),
 );
 
-const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const wholeWord = (source: string, flags: string) =>
-  new RegExp(`(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`, flags);
+const FOLLOWS_I_AM = new Set(
+  "an as at by do ever glad go good happy in just kind long new no of on one open or proud rich right so the to true up very wise young".split(" "),
+);
+const UNSPACED_SCRIPT = /^[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}\p{scx=Thai}]+$/u;
 
-const words = (value: string | null | undefined) => (value ?? "").trim().split(/\s+/).filter(Boolean);
-const spaced = (parts: string[]) => {
-  const joined = parts.join("").length >= 8 ? "[\\s,._-]*" : "[\\s,._-]+";
-  return parts.map(escaped).join(joined);
+const LETTERS: Record<string, string> = {
+  ø: "o", Ø: "O", ł: "l", Ł: "L", đ: "d", Đ: "D", ð: "d", Ð: "D", ı: "i", ß: "ss", æ: "ae", Æ: "AE", œ: "oe", Œ: "OE", þ: "th", Þ: "Th",
 };
+
+function foldCharacter(char: string): string {
+  if (char <= "\x7f") return char === "`" ? "'" : char;
+  if (/['’‘ʼ´′]/.test(char)) return "'";
+  if (/[“”„]/.test(char)) return '"';
+  if (/[\u2010-\u2015]/.test(char)) return "-";
+  return LETTERS[char] ?? char.normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "").normalize("NFC");
+}
+
+const fold = (text: string) => Array.from(text, foldCharacter).join("");
+
+function maskFolded(text: string, mask: (folded: string) => string): string {
+  const starts: number[] = [];
+  const ends: number[] = [];
+  const pieces: string[] = [];
+  let at = 0;
+  for (const char of text) {
+    const piece = foldCharacter(char);
+    const end = at + char.length;
+    pieces.push(piece);
+    if (!piece && ends.length) ends[ends.length - 1] = end;
+    for (let i = 0; i < piece.length; i++) {
+      starts.push(at);
+      ends.push(end);
+    }
+    at = end;
+  }
+  const folded = pieces.join("");
+  const masked = mask(folded);
+  if (masked === folded) return text;
+
+  let out = "";
+  let cursor = 0;
+  for (let i = 0; i < masked.length; i++) {
+    if (masked[i] !== MASK || folded[i] === MASK || ends[i] <= cursor) continue;
+    out += text.slice(cursor, Math.max(cursor, starts[i])) + MASK.repeat(ends[i] - Math.max(cursor, starts[i]));
+    cursor = ends[i];
+  }
+  return out + text.slice(cursor);
+}
+
+const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const namePattern = (s: string) => escaped(s).replace(/'/g, "'?");
+const NAME_START = "(?<![\\p{L}\\p{N}])";
+const NAME_END = "(?![\\p{L}\\p{N}]|'[tT](?!\\p{L}))";
+const wholeName = (sources: string[], flags: string) => new RegExp(`${NAME_START}(?:${sources.join("|")})${NAME_END}`, flags);
+
+const letterCount = (parts: string[]) => [...parts.join("").replace(/'/g, "")].length;
+const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const casings = (s: string) => [
+  s === s.toLowerCase() || s === s.toUpperCase() ? capitalised(s.toLowerCase()) : s,
+  s.toUpperCase(),
+];
+
+const nameParts = (value: string | null | undefined) =>
+  fold(value ?? "")
+    .split(/[\s\-()"/,.]+/)
+    .map((part) => part.replace(/^'+|'+$/g, ""))
+    .filter(Boolean);
+
+const spaced = (parts: string[]) => {
+  const least = letterCount(parts) >= 5 || parts.every((p) => UNSPACED_SCRIPT.test(p)) ? 0 : 1;
+  return parts
+    .map((part, i) => {
+      if (i === parts.length - 1) return namePattern(part);
+      const separator = part.length === 1 ? "[\\s,._-]" : "(?:(?!\\.\\s)[\\s,._-])";
+      return `${namePattern(part)}${separator}{${least},6}`;
+    })
+    .join("");
+};
+
+function fullNames(first: string[], last: string[]): string[][] {
+  const choices = (parts: string[]) => [parts, ...(parts.length > 1 ? parts.filter((p) => p.length > 1).slice(0, 6).map((p) => [p]) : [])];
+  if (!first.length || !last.length) return [];
+  return choices(first).flatMap((f) => choices(last).flatMap((l) => [[...f, ...l], [...l, ...f]]));
+}
+
 const dots = (hit: string) => MASK.repeat(hit.length);
 
 type LinkSpan = { start: number; text: string };
@@ -70,39 +151,44 @@ const openable = (link: string) => (/^https?:\/\//i.test(link) ? link : `https:/
  * The length is kept because reviewers' highlights are stored as offsets into the text.
  */
 export function identityMask(user: ApplicantIdentity): IdentityMask {
-  const first = words(user.firstName);
-  const last = words(user.lastName);
-  const patterns: RegExp[] = [EMAIL];
+  const first = nameParts(user.firstName);
+  const last = nameParts(user.lastName);
+  const onFile = nameParts(user.nameOnFile);
+  const patterns: RegExp[] = [];
 
-  const anyCase = [
-    ...(first.length && last.length ? [spaced([...first, ...last]), spaced([...last, ...first])] : []),
-    ...(words(user.nameOnFile).length > 1 ? [spaced(words(user.nameOnFile))] : []),
-    ...[user.netId, user.handle, user.githubUsername]
-      .map((v) => v?.trim() ?? "")
-      .filter((v) => v.length > 2)
-      .map(escaped),
-  ];
-  if (anyCase.length) patterns.push(wholeWord(anyCase.join("|"), "giu"));
+  const full = [...fullNames(first, last), ...(onFile.length > 1 ? [onFile] : [])];
+  if (full.length) {
+    patterns.push(new RegExp(`${NAME_START}(?:${full.map(spaced).join("|")})(?!\\p{L})`, "giu"));
+    const camelCase = full.map((parts) => parts.map((p) => namePattern(capitalised(p))).join(""));
+    patterns.push(new RegExp(`${NAME_START}(?:${camelCase.join("|")})(?!\\p{Ll})`, "gu"));
+    const unspaced = full.filter((parts) => parts.every((p) => UNSPACED_SCRIPT.test(p)));
+    if (unspaced.length) patterns.push(new RegExp(unspaced.map(spaced).join("|"), "gu"));
+  }
 
-  const names = [...new Set([...first, ...last, ...words(user.nameOnFile)])]
+  const handles = [user.netId, user.handle, user.githubUsername].map((v) => fold(v?.trim() ?? "")).filter((v) => v.length > 2);
+  const names = [...new Set([...first, ...last, ...onFile, ...handles])]
     .filter((n) => n.length > 1)
     .sort((a, b) => b.length - a.length);
-  const alsoAWord = names.filter((n) => n.length < 3 || COMMON_WORD_NAMES.has(n.toLowerCase()));
-  const onlyAName = names.filter((n) => !alsoAWord.includes(n));
-  if (onlyAName.length) patterns.push(wholeWord(onlyAName.map(escaped).join("|"), "giu"));
-  if (alsoAWord.length) {
-    const cased = [...new Set(alsoAWord.flatMap((n) => [n, n.toUpperCase()]))];
-    patterns.push(wholeWord(cased.map(escaped).join("|"), "gu"));
-  }
-  if (first.length) {
-    const introduced = "(?<=\\b(?:name is|name['’]s|call me|goes by|go by|i['’]?m|i am)\\s+)";
-    patterns.push(new RegExp(`${introduced}(?:${first.map(escaped).join("|")})(?![\\p{L}\\p{N}_])`, "giu"));
-  }
+  const unspaced = names.filter((n) => UNSPACED_SCRIPT.test(n));
+  const alsoAWord = names.filter((n) => !unspaced.includes(n) && (n.length < 3 || COMMON_WORD_NAMES.has(n.toLowerCase())));
+  const onlyAName = names.filter((n) => !unspaced.includes(n) && !alsoAWord.includes(n));
+  if (unspaced.length) patterns.push(new RegExp(unspaced.map(escaped).join("|"), "gu"));
+  if (onlyAName.length) patterns.push(wholeName(onlyAName.map(namePattern), "giu"));
+  if (alsoAWord.length) patterns.push(wholeName([...new Set(alsoAWord.flatMap(casings))].map(namePattern), "gu"));
+
+  const introduced = (phrases: string, given: string[]) => {
+    if (given.length) {
+      patterns.push(new RegExp(`(?<=\\b(?:${phrases})\\s{1,3})(?:${given.map(namePattern).join("|")})${NAME_END}`, "giu"));
+    }
+  };
+  introduced("name is|name's|call me|goes by|go by", first);
+  introduced("i'?m|i am", first.filter((n) => !FOLLOWS_I_AM.has(n.toLowerCase())));
 
   const digits = (user.phoneNumber ?? "").replace(/\D/g, "").slice(-10);
   if (digits.length >= 7) patterns.push(new RegExp(`(?<!\\d)${[...digits].join("[\\s().-]*")}(?!\\d)`, "g"));
 
-  const mask = (text: string) => patterns.reduce((out, pattern) => out.replace(pattern, dots), text);
+  const mask = (text: string) =>
+    maskFolded(text.replace(EMAIL, dots), (folded) => patterns.reduce((out, pattern) => out.replace(pattern, dots), folded));
 
   return (text) => {
     let out = "";
@@ -131,29 +217,45 @@ export function maskProse<T>(value: T, mask: IdentityMask): T {
 
 const IDENTIFYING_LABEL = [
   /^\W*(what('s| is) )?(your |the applicant's )?names?\W*$/,
-  /\b(first|last|full|middle|family|given|legal|preferred|chosen|your|applicant'?s?)\s+(\w+\s+)?names?\b/,
+  /\b(first|last|full|middle|family|given|legal|preferred|chosen)\s+names?\b/,
+  /\b(your|applicant'?s?)\s+((real|own|actual|display|user|slack|github|instagram)\s+)?names?\b/,
   /\b(sur|nick)names?\b/,
   /\bnet\s?-?id\b/,
   /\b(student|dartmouth)\s+id\b/,
-  /\bpronouns?\b/,
-  /\b(phone|cell|mobile)(\s+number)?\b/,
-  /\bbirth\s?da(y|te)\b|\bdate of birth\b/,
   /\b(headshot|selfie)\b|\b(photo|picture) of (you|yourself)\b|\b(your|profile) (photo|picture)\b/,
-  /\blinked\s?in\b|\b(instagram|facebook|twitter|github|slack|social media)\s+(user\s?name|handle|account)\b/,
+];
+
+const PHONE_NUMBER = "(?:(?:cell|mobile)\\s*)?(?:phone|cell|mobile)\\s*(?:number|no\\b\\.?|#)";
+const CONTACT = `(?:${PHONE_NUMBER}|(?:cell\\s?|mobile\\s)?phone|e-?mail(?: address)?|birth\\s?da(?:y|te)|linked\\s?in(?: (?:url|link|profile|page|account|handle))*)`;
+const LABEL_END = "\\W*(?:\\(.*|optional\\W*)?$";
+const ASKING = "(?:what(?:'s| is)|when(?:'s| is)|please|enter|share|provide|add|link to|your|the applicant's|personal|best|preferred|school|dartmouth)";
+const WHOLE_CONTACT_LABEL = new RegExp(`^\\W*(?:${ASKING}\\W+)*(?:${CONTACT}|cell|mobile)${LABEL_END}`);
+
+const IDENTIFYING_WRITTEN_LABEL = [
+  WHOLE_CONTACT_LABEL,
+  /\bpronouns?\b/,
+  /\bdate of birth\b/,
+  /\b(instagram|facebook|twitter|github|slack|social media)\s+(user\s?name|handle|account)\b/,
 ];
 
 const IDENTIFYING_SHORT_LABEL = [
-  /\be-?mail\b/,
+  new RegExp(`\\b${PHONE_NUMBER}`),
+  /\be-?mail address\b/,
+  new RegExp(`\\b${CONTACT}${LABEL_END}`),
+  new RegExp(`(?:^\\W*|\\byour (?:[\\w-]+ )?|\\bbest )(?:${CONTACT}|cell|mobile)(?:\\s*[,;:/&(]| (?:and|or|so|if|for|to|where|that|we)\\b)`),
   /\b(class|grad|graduation|graduating) (year|class)\b|\byear of graduation\b|\bclass of\b|\bwhat year are you\b|\bwhen (do|will) you graduate\b/,
   /\b(gender|ethnicity|race|nationality)\b/,
-  /^\W*photo\W*$/,
 ];
+
+const UPLOAD_TYPES: ReadonlySet<Question["type"]> = new Set(["file", "github_url", "figma_url", "drive_url"]);
 
 export function isIdentifyingQuestion(q: Pick<Question, "type" | "data">): boolean {
   if (q.type === "email" || q.data?.prefill === "me.name" || q.data?.prefill === "me.email") return true;
   const label = (q.data?.label ?? "").toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
-  if (IDENTIFYING_LABEL.some((p) => p.test(label))) return true;
-  return q.type !== "textarea" && IDENTIFYING_SHORT_LABEL.some((p) => p.test(label));
+  const asks = (patterns: RegExp[]) => patterns.some((p) => p.test(label));
+  if (asks(IDENTIFYING_LABEL) || (q.type !== "textarea" && /^\W*photo\W*$/.test(label))) return true;
+  if (UPLOAD_TYPES.has(q.type)) return false;
+  return asks(IDENTIFYING_WRITTEN_LABEL) || (q.type !== "textarea" && asks(IDENTIFYING_SHORT_LABEL));
 }
 
 const LINK_NAMES: Partial<Record<Question["type"], string>> = {
