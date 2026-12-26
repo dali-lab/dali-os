@@ -152,7 +152,7 @@ describe("AttendancePanel", () => {
     expect(notMarked.querySelectorAll("[data-testid=attendance-row]")).toHaveLength(1);
     expect(notMarked.textContent).toContain("Riley Park");
     const request = container.querySelector("[data-testid=attendance-request-row]")!;
-    expect(request.textContent).toContain("PN");
+    expect(request.textContent).toContain("PPriya Nair");
     expect(request.textContent).toContain("Priya Nair");
   });
 

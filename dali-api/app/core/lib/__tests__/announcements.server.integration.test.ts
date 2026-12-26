@@ -74,9 +74,9 @@ describe("announcement search, status and paging", () => {
       ...(await everySentPage(query)).seen,
     ];
     const everything = await load("");
-    expect(everything.slice(0, 2)).toEqual(["Latest", "Later"]);
+    expect(everything.slice(0, 2)).toEqual(["Later", "Latest"]);
     expect(new Set(everything)).toEqual(new Set(["Latest", "Later", "Went out", "Broke"]));
-    expect(await load("view=scheduled")).toEqual(["Latest", "Later"]);
+    expect(await load("view=scheduled")).toEqual(["Later", "Latest"]);
     expect(await load("view=sent")).toEqual(["Went out"]);
     expect(await load("view=failed")).toEqual(["Broke"]);
     for (const query of ["", "view=scheduled", "view=sent", "view=failed", "view=scheduled&q=latest"])

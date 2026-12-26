@@ -232,7 +232,8 @@ Ask: does the person need the page behind it while they use it?
   `ModalFooter` puts a ghost Cancel then your buttons at the bottom right. No
   divider lines.
 - Widths go by name, `modalCardClass(size)`: small 420, medium 480, large 640,
-  wide 840, full 960. The header and footer stay put and the body scrolls.
+  wide 840, full 960, and `week` (88rem) for a form beside a week calendar. The
+  header and footer stay put and the body scrolls.
 - Closing never throws work away: it autosaves, or `Modal`, `ModalCancel` and `ModalClose` ask.
 - A record panel uses `useRecordPanel` and `SidePanelContent`, with `j` / `k`. Its values are
   `PanelRow`s: `PANEL_FIELD` for one people can change, `PanelFact` for one they can't.
