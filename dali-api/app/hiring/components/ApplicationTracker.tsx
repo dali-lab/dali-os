@@ -1,8 +1,9 @@
 import { formatDateShort, formatDeadline } from "~/lib/display";
 import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect } from "react";
-import { Check, Video } from "lucide-react";
+import { Check, PartyPopper, Video } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
+import { ResultMoment } from "~/components/ui/ResultMoment";
 import { Link } from "react-router";
 import type { DomainApplicationStatus } from "~/types";
 import { InterviewSlotPicker } from "~/hiring/components/InterviewSlotPicker";
@@ -592,6 +593,10 @@ export function DomainApplicationCard({
         feedbackRequest={da.feedbackRequest}
         viewerTimeZone={viewerTimeZone}
       />
+    ) : stage === "Accepted" ? (
+      <ResultMoment as="h3" align="start" icon={PartyPopper} title="Congratulations!" className="pt-2">
+        {message}
+      </ResultMoment>
     ) : (
       message && <p className="text-sm text-foreground">{message}</p>
     );
@@ -634,7 +639,7 @@ function stageMessage({
       ? null
       : `${da.domainName} closed${da.closeDate ? ` ${formatDateShort(da.closeDate)}` : ""} and wasn't submitted.`,
     PostInterviewPending: "Thanks for interviewing with us. The team is reviewing everyone and will share a decision.",
-    Accepted: `Congratulations! You're accepted to ${da.domainName} for ${cycleName}.${forMembers ? "" : " We'll email you about onboarding next."}`,
+    Accepted: `You're accepted to ${da.domainName} for ${cycleName}.${forMembers ? "" : " We'll email you about onboarding next."}`,
     Waitlisted: `Your ${da.domainName} application is on the waitlist for ${cycleName}. If a spot opens, we'll contact you by email. You don't need to do anything.`,
     AcceptedElsewhere: `You were accepted to another domain this cycle, so your ${da.domainName} application is closed.`,
     Withdrawn: `You withdrew from ${da.domainName}. If you change your mind, contact the DALI team.`,

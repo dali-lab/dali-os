@@ -2003,6 +2003,53 @@ html.dark .guest-day--picked {
   }
 }
 
+/* The end of something (ui/ResultMoment.tsx). The two fills are the same in light and dark. */
+@layer components {
+  .os-moment {
+    --moment-good-fill: #0f7a4d;
+    --moment-danger-fill: #b02e27;
+  }
+  .os-moment--good {
+    --moment: var(--color-os-green);
+    --moment-fill: var(--moment-good-fill);
+  }
+  .os-moment--danger {
+    --moment: var(--color-os-danger);
+    --moment-fill: var(--moment-danger-fill);
+  }
+  .os-moment [data-slot="mark"] {
+    width: 64px;
+    height: 64px;
+    background-color: color-mix(in srgb, var(--moment) 16%, transparent);
+    color: var(--moment);
+  }
+  .os-moment [data-slot="mark"] svg {
+    width: 32px;
+    height: 32px;
+  }
+  .os-moment [data-slot="photo"] {
+    width: 96px;
+    height: 96px;
+  }
+  .os-moment [data-slot="line"] {
+    color: var(--color-muted-foreground);
+  }
+  .os-moment--fill {
+    background-color: var(--moment-fill);
+    color: var(--os-on-art-ink);
+  }
+  .os-moment--fill [data-slot="mark"] {
+    background-color: color-mix(in srgb, var(--os-on-art-ink) 16%, transparent);
+    color: var(--os-on-art-ink);
+  }
+  .os-moment--fill [data-slot="photo"] {
+    box-shadow: 0 0 0 3px var(--os-on-art-ink);
+  }
+  .os-moment--fill [data-slot="line"] {
+    color: var(--os-on-art-ink);
+  }
+}
+
 /* The tones a Pill, Card or ToggleChip can take (ui/tone.ts), and a card that needs a look. */
 .os-tone--good {
   --tone: var(--color-os-green);

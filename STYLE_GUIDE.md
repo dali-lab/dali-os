@@ -376,6 +376,16 @@ so the page still belongs here.
 - **A card that needs a look**: `BoardCard attention` draws an amber outline. The card says why, with
   an `AttentionChip`.
 
+### Result: `ResultMoment`
+
+- **For**: the end of something people waited for or did. Accepted to DALI, checked in at the
+  scanner, a finished module.
+- **Not for**: a save, a sent message or a small step, which are a toast or `SaveStatus`. An empty
+  page is an `EmptyState`. One on a screen.
+- **Props**: `icon`, `title` and one line as children. `tone` is `good` or `danger`. `photoUrl`
+  shows a face in place of the icon. `align="start"` in a dialog or a card. `fill` covers its box in
+  color, for a screen read from across a room.
+
 ## 12. Values
 
 <!-- generated: npm run docs:style -->

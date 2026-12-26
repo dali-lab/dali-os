@@ -1,7 +1,8 @@
 import { Notice } from "~/components/ui/Notice";
 import { useState, type ReactNode } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { Check } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { ResultMoment } from "~/components/ui/ResultMoment";
 
 export function SelfCheckInCard({
   eyebrow,
@@ -57,10 +58,7 @@ export function SelfCheckInCard({
           {blocked ? (
             <Notice tone="danger">{blocked}</Notice>
           ) : present ? (
-            <div className="flex flex-col items-center gap-2 text-os-green">
-              <CheckCircle2 className="size-icon-xl" aria-hidden />
-              <p className="text-base font-semibold text-foreground">You're checked in.</p>
-            </div>
+            <ResultMoment icon={Check} title="You're checked in" />
           ) : !open ? (
             <p className="text-sm text-muted-foreground bg-muted rounded-lg px-3 py-2">{closedText}</p>
           ) : (

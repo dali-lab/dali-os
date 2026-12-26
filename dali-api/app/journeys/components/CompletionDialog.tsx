@@ -1,8 +1,9 @@
 import { Link } from "react-router";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { HuntSpotCard } from "~/components/activities/HuntSpot";
 import { buttonClasses } from "~/components/ui/Button";
+import { ResultMoment } from "~/components/ui/ResultMoment";
 import { moduleTitle } from "~/journeys/lib/journey";
 import type { JourneyModule } from "~/journeys/lib/types";
 
@@ -23,13 +24,9 @@ export function CompletionDialog({
 }) {
   return (
     <Modal open={open} onClose={onClose} labelledBy="completion-title">
-      <CheckCircle2 className="size-icon-xl text-os-green" aria-hidden />
-      <h2 id="completion-title" className="mt-4 text-2xl font-semibold">
-        Module complete
-      </h2>
-      <p className="mt-2 text-muted-foreground">
+      <ResultMoment icon={Check} align="start" titleId="completion-title" title="Module complete">
         You finished <span className="text-foreground">{moduleName}</span>.
-      </p>
+      </ResultMoment>
       {unlocked.length > 0 ? (
         <div className="mt-6">
           <p className="text-xs font-medium text-os-muted">Now unlocked</p>

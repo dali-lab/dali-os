@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, CheckCircle2, Maximize2, Minimize2, RefreshCw, XCircle } from "lucide-react";
+import { Camera, Check, Maximize2, Minimize2, RefreshCw, X, XCircle } from "lucide-react";
+import { ResultMoment } from "~/components/ui/ResultMoment";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 
@@ -388,36 +389,16 @@ export function AttendeeScanner({
         </div>
       )}
 
-      {/* Scan feedback */}
       {result && (
-        <div
-          className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-white ${
-            result.kind === "success" ? "bg-os-green/90" : "bg-destructive/90"
-          }`}
-          role="status"
-          aria-live="polite"
-        >
+        <div role="status" aria-live="polite">
           {result.kind === "success" ? (
-            <>
-              {result.member.photoUrl ? (
-                <img
-                  src={result.member.photoUrl}
-                  alt=""
-                  className="w-20 h-20 rounded-full object-cover ring-2 ring-white"
-                />
-              ) : (
-                <CheckCircle2 className="size-icon-xl" aria-hidden />
-              )}
-              <p className="text-lg font-bold">
-                {result.member.firstName} {result.member.lastName}
-              </p>
-              <p className="text-sm opacity-90">Marked present</p>
-            </>
+            <ResultMoment fill as="p" icon={Check} photoUrl={result.member.photoUrl} title={`${result.member.firstName} ${result.member.lastName}`}>
+              Marked present
+            </ResultMoment>
           ) : (
-            <>
-              <XCircle className="size-icon-xl" aria-hidden />
-              <p className="text-base font-medium">{result.message}</p>
-            </>
+            <ResultMoment fill as="p" tone="danger" icon={X} title="Not checked in">
+              {result.message}
+            </ResultMoment>
           )}
         </div>
       )}

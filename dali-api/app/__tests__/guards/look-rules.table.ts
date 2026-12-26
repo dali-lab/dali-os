@@ -535,6 +535,13 @@ export const RULES = {
     breaks: ['<CoverCard className="bg-os-green/10" title="Ada" cover={art} />', '<CoverCard variant="color" color="plum" style={{ backgroundColor: hue }} title="Ada" cover={art} />'],
     allows: ['<CoverCard className="h-full" title="Ada" cover={art} />'],
   },
+  "result restyled": {
+    use: "tone, align and fill. className is for layout.",
+    find: each((e) => (e.name === "ResultMoment" && /(?<![\w:-])(?:bg-|text-|font-|border|shadow|rounded)/.test(e.cls)) || (e.name !== "ResultMoment" && /\bos-moment/.test(e.cls))),
+    breaks: ['<ResultMoment icon={Check} title="Done" className="bg-os-green text-3xl" />', '<div className="os-moment os-moment--good">Done</div>'],
+    allows: ['<ResultMoment icon={Check} title="Done" className="pt-2" />'],
+    except: { "components/ui/ResultMoment.tsx": "the part itself" },
+  },
   "shadow on a card": {
     use: "A 1px line. Only what floats casts a shadow.",
     find: each((e) => has(e.cls, "bg-card") && /(?<![\w:-])shadow-(?:sm|md|lg|xl|2xl|\[)/.test(e.cls) && !has(e.cls, "absolute|fixed|sticky") && !/isDragging|dragging|overlay/i.test(e.attr("className") ?? "")),
