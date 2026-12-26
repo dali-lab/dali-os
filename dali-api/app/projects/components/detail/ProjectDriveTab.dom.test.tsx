@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
@@ -14,17 +14,33 @@ const press = async (testId: string) => {
   await settle();
 };
 
-async function mount(reply: () => Response) {
+type Call = { url: string; body: unknown };
+let calls: Call[] = [];
+const FOLDER = { type: "folder", id: "f9", title: "Research", parentFolderId: null, iconEmoji: null, updatedAt: new Date(0), href: "/documents/f9" };
+
+const Opened = () => <p data-testid="opened">{useLocation().pathname}</p>;
+
+async function mount({ reply, canEdit = true, items: start = [] }: { reply?: () => Response; canEdit?: boolean; items?: object[] } = {}) {
   vi.stubGlobal("CSS", { escape: (v: string) => v });
   Element.prototype.scrollIntoView = () => {};
-  const items: object[] = [];
-  const fetchMock = vi.fn(async (url: string) => {
-    if (String(url) !== "/api/projects/p1/documents") return new Response("{}", { status: 404 });
-    const res = reply();
-    if (res.ok) items.push({ type: "folder", id: "f1", title: "New folder", parentFolderId: null, iconEmoji: null, updatedAt: new Date(0), href: "/documents/f1" });
-    return res;
-  });
-  vi.stubGlobal("fetch", fetchMock);
+  calls = [];
+  const items = [...start];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === "POST") {
+        calls.push({ url, body: init.body instanceof FormData ? Object.fromEntries(init.body) : JSON.parse(String(init.body)) });
+      }
+      if (url === "/api/forms") return Response.json({ ok: true, formId: "n1" });
+      if (url === "/api/notebooks") return Response.json({ id: "n1" });
+      if (url.startsWith("/api/page-templates?")) return Response.json({ templates: [] });
+      if (url !== "/api/projects/p1/documents") return new Response("{}", { status: 404 });
+      const res = reply?.() ?? Response.json({ id: "n1" });
+      if (res.ok) items.push({ ...FOLDER, id: "n1", title: "New folder", href: "/documents/n1" });
+      return res;
+    }),
+  );
   const Stub = createRoutesStub([
     {
       path: "/",
@@ -32,12 +48,13 @@ async function mount(reply: () => Response) {
       Component: (({ loaderData }: { loaderData: { items: object[] } }) => (
         <ProjectDriveTab
           projectId="p1"
-          projectDriveScope={{ id: "p1", label: "Atlas", iconEmoji: null, rootFolderId: null, items: loaderData.items } as never}
-          canEdit
+          projectDriveScope={{ id: "project:p1", label: "Atlas", iconEmoji: null, items: loaderData.items } as never}
+          canEdit={canEdit}
           hasActivePartner={false}
         />
       )) as never,
     },
+    { path: "*", Component: Opened },
   ]);
   const { container } = renderDom(
     <DialogProvider>
@@ -47,24 +64,82 @@ async function mount(reply: () => Response) {
     </DialogProvider>,
   );
   await settle();
-  await press("drive-new-menu-p1");
-  await press("drive-new-folder-p1");
-  await settle();
   return container;
 }
 
 const names = (page: HTMLElement) => [...page.querySelectorAll("input")].map((i) => i.value);
+const opened = () => document.querySelector('[data-testid="opened"]')?.textContent;
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("New folder in a project's Drive tab", () => {
-  it("shows the folder with its name ready to type", async () => {
-    const page = await mount(() => Response.json({ id: "f1" }));
+describe("New in a project's Drive tab", () => {
+  it("offers what the main Drive offers, without the Core-only items", async () => {
+    await mount();
+    await press("drive-new-menu-p1");
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent)).toEqual([
+      "New document",
+      "New folder",
+      "New whiteboard",
+      "New slide deck",
+      "New notebook",
+      "New form",
+      "From template…",
+      "Upload files",
+    ]);
+  });
+
+  it.each([
+    ["drive-new-doc-p1", "/api/projects/p1/documents", { title: "Untitled", kind: "FreeForm" }, "/documents/n1"],
+    ["drive-new-whiteboard-p1", "/api/projects/p1/documents", { title: "Untitled whiteboard", kind: "Whiteboard" }, "/whiteboard/n1"],
+    ["drive-new-notebook-p1", "/api/notebooks", { workspaceType: "Project", workspaceId: "p1" }, "/documents/n1"],
+    ["drive-new-form", "/api/forms", { intent: "create-form", workspaceType: "Project", workspaceId: "p1" }, "/forms/edit/n1"],
+  ])("%s creates in this project and opens", async (item, url, body, href) => {
+    await mount();
+    await press("drive-new-menu-p1");
+    await press(item);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ url, body });
+    expect(opened()).toBe(href);
+  });
+
+  it("creates in the folder being viewed", async () => {
+    const page = await mount({ items: [FOLDER] });
+    const row = [...page.querySelectorAll<HTMLElement>("*")].filter((el) => el.textContent === "Research").at(-1)!;
+    await act(async () => {
+      row.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    await settle();
+    await press("drive-new-menu-p1");
+    await press("drive-new-whiteboard-p1");
+    expect(calls[0]!.body).toMatchObject({ kind: "Whiteboard", parentPageId: "f9" });
+  });
+
+  it("opens the template picker", async () => {
+    await mount();
+    await press("drive-new-menu-p1");
+    await press("drive-new-template");
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("From template");
+  });
+
+  it("greys New out without edit access", async () => {
+    await mount({ canEdit: false });
+    expect(document.querySelector('[data-testid="drive-new-menu-p1"]')).toBeNull();
+    expect(document.querySelector('[data-testid="drive-new-menu-project:p1-disabled"]')).not.toBeNull();
+  });
+
+  it("shows a new folder with its name ready to type", async () => {
+    const page = await mount();
+    await press("drive-new-menu-p1");
+    await press("drive-new-folder-p1");
+    await settle();
     expect(names(page)).toContain("New folder");
   });
 
-  it("says so when it can't be made", async () => {
-    const page = await mount(() => new Response("{}", { status: 403 }));
+  it("says so when a folder can't be made", async () => {
+    const page = await mount({ reply: () => new Response("{}", { status: 403 }) });
+    await press("drive-new-menu-p1");
+    await press("drive-new-folder-p1");
     expect(names(page)).not.toContain("New folder");
     expect(document.body.textContent).toContain("Couldn't create the folder");
   });

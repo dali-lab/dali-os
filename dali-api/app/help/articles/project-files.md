@@ -12,13 +12,15 @@ Every project has its own Drive on the **Drive** tab of its project page. Docume
 
 Open [Projects](/projects), pick a project and open the **Drive** tab. Click **New** and choose:
 
-- **New document**: a collaborative document in the project.
-- **New folder**: name it, then drag or move items into it.
+- **New document**, **New whiteboard**, **New notebook** or **New form**: starts empty and opens right away.
+- **New slide deck**: start from **Blank deck**, **From template** or **From PowerPoint**.
+- **New folder**: type its name in the list, then drag or move items into it.
+- **From template…**: start a document from one of your templates, the project's or the lab's.
 - **Upload files**: pick one or more files from your computer. They land in the folder you are looking at.
 
 **New** is greyed out if you are not Core or staffed on the project. Only Core and project team members can add, rename, move or delete project files. Any other lab member can open the tab and read the documents and files.
 
-Use the type filter at the top to show only documents, notebooks, whiteboards or files. Click an item's three-dot menu, or right-click it, for **Open**, **Download** (files), **Add to favorites**, **Share…** (documents and folders), **Rename**, **Move to…** and **Delete**. Deleting moves an item to the trash, and a folder has to be empty first.
+Use the type filter at the top to show only documents, notebooks, whiteboards, slide decks, files or forms. Click an item's three-dot menu, or right-click it, for **Open**, **Download** (files), **Add to favorites**, **Share…** (documents and folders), **Rename**, **Move to…** and **Delete**. Deleting moves an item to the trash, and a folder has to be empty first.
 
 ## Attach a file to a task
 

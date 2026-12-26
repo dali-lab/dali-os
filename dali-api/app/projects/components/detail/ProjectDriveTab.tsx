@@ -10,15 +10,12 @@ import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
 import type { DriveToolbar } from "~/components/drive/DriveBrowser";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useNavigate, useRevalidator } from "react-router";
-import { Select, Menu } from "~/components/ui/floating";
 import {
-  Folder,
-  FolderPlus,
   ChevronDown,
+  ClipboardList,
   FileText,
   Paperclip,
   Plus,
-  Upload,
   NotebookPen,
   Presentation,
   Shapes,
@@ -32,6 +29,9 @@ import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { DriveFilters, type TypeOption } from "~/components/drive/DriveFilters";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
+import { NewMenu } from "~/components/drive/NewMenu";
+import { makeScopeActions } from "~/components/drive/scope-actions";
+import { TemplatePicker } from "~/components/drive/TemplatePicker";
 import type { RowActions } from "~/components/drive/DriveBrowser";
 import { Button } from "~/components/ui/Button";
 import { FolderPicker } from "~/components/drive/FolderPicker";
@@ -46,9 +46,7 @@ import { useDriveFileUpload } from "~/components/drive/useDriveFileUpload";
 import { DriveUploadInput } from "~/components/drive/DriveUploadInput";
 import { useToast } from "~/components/ui/toast";
 
-// Project drives hold docs, folders and files. Folders are always shown (the
-// browser never filters them out), so the filter only needs the leaf kinds.
-type ProjectDriveTypeFilter = Extract<DriveTypeFilter, "all" | "doc" | "notebook" | "whiteboard" | "slides" | "file">;
+type ProjectDriveTypeFilter = Extract<DriveTypeFilter, "all" | "doc" | "notebook" | "whiteboard" | "slides" | "file" | "form">;
 const PROJECT_TYPE_FILTERS: { value: ProjectDriveTypeFilter; label: string; icon?: ReactNode }[] = [
   { value: "all", label: "All types" },
   { value: "doc", label: "Documents", icon: <FileText className="size-icon-sm" /> },
@@ -56,6 +54,7 @@ const PROJECT_TYPE_FILTERS: { value: ProjectDriveTypeFilter; label: string; icon
   { value: "whiteboard", label: "Whiteboards", icon: <Shapes className="size-icon-sm" /> },
   { value: "slides", label: "Slide decks", icon: <Presentation className="size-icon-sm" /> },
   { value: "file", label: "Files", icon: <Paperclip className="size-icon-sm" /> },
+  { value: "form", label: "Forms", icon: <ClipboardList className="size-icon-sm" /> },
 ];
 // Ids of a folder plus everything under it — a folder can't be moved into its
 // own subtree, so these are disabled in the move picker.
@@ -306,29 +305,35 @@ export function ProjectDriveTab({
     [scopeId, projectDriveScope, resolveMovePicker],
   );
 
+  const [createdFolderId, setCreatedFolderId] = useState<string>();
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
+  // The browser knows this drive as "project:<id>"; creating needs the project's own id.
+  const createScope = useMemo(() => ({ ...projectDriveScope, id: projectId }), [projectDriveScope, projectId]);
+  const onOpenCreated = useCallback((href: string) => void navigate(href), [navigate]);
+  const { hide } = pendingHidden;
+  const actions = useMemo(
+    () =>
+      makeScopeActions({
+        scope: createScope,
+        currentFolderId,
+        toast,
+        driveNameOf: () => projectDriveScope.label,
+        revalidate,
+        onCreated: (id) => {
+          setCreatedFolderId(id);
+          revalidate();
+        },
+        onOpen: onOpenCreated,
+        hiding: { hide },
+        history,
+      }),
+    [createScope, currentFolderId, toast, projectDriveScope.label, revalidate, onOpenCreated, hide, history],
+  );
+
   const getScopeActions = useCallback(
     (_scopeId: string): RowActions => ({
       onRename: () => {},
-      onRenameTo: async (item, next) => {
-        const title = next.trim();
-        if (!title || title === item.title) return;
-        const isFile = item.type === "file";
-        const res = isFile
-          ? await fetch(`/api/files/${item.id}`, {
-              method: "POST",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ intent: "rename", title }),
-            })
-          : await fetch(`/api/documents/${item.id}`, {
-              method: "POST",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ title }),
-            });
-        if (res.ok) revalidate();
-        else toast.error("Couldn't rename");
-      },
+      onRenameTo: actions.rename,
       onRequestMove: async (item) => {
         const dest = await pickMoveDestination(item, `Move "${item.title || "Untitled"}"`);
         if (dest) await onMove(scopeId, [item], dest.folderId);
@@ -337,7 +342,7 @@ export function ProjectDriveTab({
         await runTrash({ items: [item], deleteOne: deleteDriveItemRequest, hiding: pendingHidden, history, toast, revalidate });
       },
     }),
-    [toast, revalidate, pickMoveDestination, onMove, scopeId, pendingHidden, history],
+    [toast, revalidate, pickMoveDestination, onMove, scopeId, pendingHidden, history, actions],
   );
 
   const onToggleFavorite = useCallback(
@@ -348,38 +353,6 @@ export function ProjectDriveTab({
     },
     [revalidate],
   );
-
-  // Create a doc/folder into the current project folder (or the project root).
-  const createPage = useCallback(
-    async (kind: "FreeForm" | "Folder", title: string): Promise<string | null> => {
-      const res = await fetch(`/api/projects/${projectId}/documents`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, kind, ...(currentFolderId ? { parentPageId: currentFolderId } : {}) }),
-      });
-      if (!res.ok) return null;
-      return ((await res.json()) as { id: string }).id;
-    },
-    [projectId, currentFolderId],
-  );
-
-  const createDoc = useCallback(async () => {
-    const id = await createPage("FreeForm", "Untitled");
-    if (id) navigate(`/documents/${id}`);
-    else toast.error("Couldn't create the document");
-  }, [createPage, navigate, toast]);
-
-  const [createdFolderId, setCreatedFolderId] = useState<string>();
-  const createFolder = useCallback(async () => {
-    const id = await createPage("Folder", "New folder");
-    if (id) {
-      setCreatedFolderId(id);
-      revalidate();
-    } else {
-      toast.error("Couldn't create the folder");
-    }
-  }, [createPage, revalidate, toast]);
 
   function deleteDriveItemRequest(item: DriveItem): Promise<Response> {
     const type = item.type === "file" ? "file" : item.type === "form" ? "form" : "page";
@@ -401,7 +374,7 @@ export function ProjectDriveTab({
 
   const onBulkMove = useCallback(
     async (items: DriveItem[]) => {
-      const movable = items.filter((i) => i.type === "doc" || i.type === "folder" || i.type === "file");
+      const movable = items.filter((i) => i.type === "doc" || i.type === "folder" || i.type === "file" || i.type === "form");
       if (movable.length === 0) return;
       const dest = await pickMoveDestination(movable[0], `Move ${itemCount(movable.length)}`);
       if (dest) await moveItems(movable, dest.folderId);
@@ -420,37 +393,22 @@ export function ProjectDriveTab({
     />
   );
 
-  // The same New control the unified Drive wears — this tab is the same
-  // browser, and a different button here read as a different app's control
-  // sitting in Drive's toolbar. Without edit rights it greys out in place
-  // rather than leaving a hole for the controls beside it to slide into.
   const newMenu = !canEdit ? (
     <Button data-testid={`drive-new-menu-${scopeId}-disabled`} disabledReason="You don't have edit access to this project">
       <Plus className="size-icon" aria-hidden /> New
       <ChevronDown className="size-icon-sm" aria-hidden />
     </Button>
   ) : (
-    <Menu
-      align="right"
-      ariaLabel="New in this project"
-      trigger={
-        <Button data-testid={`drive-new-menu-${scopeId}`}>
-          <Plus className="size-icon" aria-hidden /> New
-          <ChevronDown className="size-icon-sm" aria-hidden />
-        </Button>
-      }
-    >
-      <Menu.Item icon={<FileText className="size-icon-sm" />} onSelect={() => void createDoc()}>
-        <span data-testid={`drive-new-doc-${scopeId}`}>New document</span>
-      </Menu.Item>
-      <Menu.Item icon={<FolderPlus className="size-icon-sm" />} onSelect={() => void createFolder()}>
-        <span data-testid={`drive-new-folder-${scopeId}`}>New folder</span>
-      </Menu.Item>
-      <Menu.Separator />
-      <Menu.Item icon={<Upload className="size-icon-sm" />} disabled={uploading} onSelect={() => inputRef.current?.click()}>
-        <span data-testid={`drive-new-upload-${scopeId}`}>{uploading ? "Uploading…" : "Upload files"}</span>
-      </Menu.Item>
-    </Menu>
+    <NewMenu
+      scope={createScope}
+      actions={actions}
+      canManageAgreements={false}
+      onUploadClick={() => inputRef.current?.click()}
+      uploading={uploading}
+      onTemplate={() => setTemplatePickerOpen(true)}
+      currentFolderId={currentFolderId}
+      onOpen={onOpenCreated}
+    />
   );
 
   return (
@@ -492,6 +450,11 @@ export function ProjectDriveTab({
         inputRef={inputRef}
         onChange={handleFileChange}
         testId={`drive-upload-input-${scopeId}`}
+      />
+      <TemplatePicker
+        open={templatePickerOpen}
+        onClose={() => setTemplatePickerOpen(false)}
+        target={{ targetWorkspaceType: "Project", targetWorkspaceId: projectId, targetParentPageId: currentFolderId ?? undefined }}
       />
       {movePicker && (
         <FolderPicker
