@@ -342,6 +342,7 @@ export function MenuSub({
   const [open, setOpen] = useState(false);
   const listRef = useRef<Array<HTMLElement | null>>([]);
   const labelsRef = useRef<Array<string | null>>([]);
+  const hovered = useRef(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const { refs, floatingStyles } = useFloating({
@@ -383,7 +384,13 @@ export function MenuSub({
       ?.focus();
   };
   return (
-    <div onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}>
+    <div 
+      onPointerLeave={(e) => {
+        if (e.pointerType !== "mouse") return;
+        hovered.current = false;
+        setOpen(false);
+      }}
+    >
       <button
         type="button"
         role="menuitem"
@@ -395,8 +402,12 @@ export function MenuSub({
         tabIndex={active ? 0 : -1}
         className={itemClass(active || open, false)}
         {...menu.getItemProps({
-          onClick: () => setOpen((o) => !o),
-          onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && !disabled && setOpen(true),
+          onClick: () => setOpen((o) => hovered.current || !o),
+          onPointerEnter: (e: React.PointerEvent) => {
+            if (e.pointerType !== "mouse" || disabled) return;
+            hovered.current = true;
+            setOpen(true);
+          },
           onKeyDown: (e: React.KeyboardEvent) => {
             if (e.key === "ArrowRight" || e.key === "Enter" || e.key === " ") {
               e.preventDefault();
