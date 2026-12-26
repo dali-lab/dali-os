@@ -515,9 +515,9 @@ function DelibsCard({
           <h3 className="font-bold text-foreground text-sm truncate">
             {da.application.user.firstName} {da.application.user.lastName}
           </h3>
-          <div className="flex items-center gap-2 mt-1">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
             {missingReviews ? (
-              <Pill dot="waiting">{missingReviews}</Pill>
+              <Pill dot="waiting" className="h-auto! min-h-[22px] max-w-full whitespace-normal!">{missingReviews}</Pill>
             ) : (
               <span className="text-xs text-muted-foreground">
                 {submittedCount}/{reviewCount} reviews
