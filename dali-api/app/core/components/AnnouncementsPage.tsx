@@ -1,4 +1,6 @@
 import { formatDateShort, formatDateTime } from "~/lib/display";
+import { browserZone, zoneLabel } from "~/lib/timezone";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { quoted } from "~/lib/confirm-copy";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageRowControls } from "~/components/os-page";
@@ -66,6 +68,7 @@ const STATUSES = Object.keys(STATUS) as AnnouncementStatus[];
 
 export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
   const os = useOsChrome();
+  const tz = useUserTimeZone();
   const [searchParams] = useSearchParams();
   // A deep link (the staffing boards' "Send to members") opens the composer
   // with the form and whole-lab audience already picked.
@@ -141,17 +144,17 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
                 {a.body && <p className="mt-0.5 truncate text-sm text-muted-foreground">{a.body}</p>}
                 <p className="mt-1.5 text-xs text-os-muted">
                   {a.audience} · {a.author} ·{" "}
-                  {a.status === "sent" ? `Sent ${formatDateShort(a.sendAt)}` : `${a.status === "failed" ? "Was due to send" : "Sends"} ${formatDateTime(a.sendAt)}`}
+                  {a.status === "sent" ? `Sent ${formatDateShort(a.sendAt, tz)}` : `${a.status === "failed" ? "Was due to send" : "Sends"} ${formatDateTime(a.sendAt, tz)} ${zoneLabel(new Date(a.sendAt), tz)}`}
                   {a.ccDartmouth && " · CC Dartmouth email"}
                 </p>
                 {a.lastError && <p className="mt-1 text-xs text-destructive">{a.lastError}</p>}
               </div>
               {a.status === "sent" ? (
-                <Completion done={a.completed} total={a.recipients} due={a.dueAt} title={a.title} />
+                <Completion tz={tz} done={a.completed} total={a.recipients} due={a.dueAt} title={a.title} />
               ) : (
                 <div className="text-sm text-muted-foreground">
                   {a.recipients} {a.recipients === 1 ? "recipient" : "recipients"}
-                  {a.dueAt && <span className="text-os-muted"> · due {formatDateShort(a.dueAt)}</span>}
+                  {a.dueAt && <span className="text-os-muted"> · due {formatDateShort(a.dueAt, tz)}</span>}
                 </div>
               )}
               <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} title={a.title} />}</div>
@@ -177,11 +180,11 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
   );
 }
 
-function Completion({ done, total, due, title }: { done: number; total: number; due: string | null; title: string }) {
+function Completion({ done, total, due, title, tz }: { tz: string; done: number; total: number; due: string | null; title: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">{due ? `Done · due ${formatDateShort(due)}` : "Seen"}</span>
+        <span className="text-muted-foreground">{due ? `Done · due ${formatDateShort(due, tz)}` : "Seen"}</span>
         <span className="tabular-nums text-foreground">
           {done}/{total}
         </span>
@@ -488,6 +491,9 @@ export function Composer({
           {sendLater && (
             <>
               <DateField mode="datetime-local" value={sendAt} onChange={setSendAt} ariaLabel="Send at" buttonClassName="w-full" />
+              <span className="text-xs text-muted-foreground">
+                In your time zone, {zoneLabel(sendAt ? new Date(sendAt) : new Date(), browserZone())}
+              </span>
               {tried && errors.sendAt && <span className="text-xs text-destructive">{errors.sendAt}</span>}
             </>
           )}

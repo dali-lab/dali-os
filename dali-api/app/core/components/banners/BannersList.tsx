@@ -1,4 +1,5 @@
 import { formatDateRange } from "~/lib/display";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
@@ -47,6 +48,7 @@ export function BannersList({
   data: { banners: Row[]; groups: { id: string; name: string }[]; now: string };
 }) {
   const os = useOsChrome();
+  const tz = useUserTimeZone();
   const navigate = useNavigate();
   const [status, setStatus] = useSearchParamChoice<BannerStatus | "">("status", STATUSES, "");
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
@@ -114,7 +116,7 @@ export function BannersList({
                 </span>
                 <span className="mt-0.5 block truncate text-sm text-muted-foreground">
                   {KIND_TEXT[b.kind]} · {audienceLabel(b, groupName)} ·{" "}
-                  {formatDateRange(b.startsAt, b.endsAt)}
+                  {formatDateRange(b.startsAt, b.endsAt, tz)}
                 </span>
                 <span className="mt-0.5 block truncate text-xs text-os-muted">
                   {b.trigger === "AppOpen" ? "On opening DALI OS" : `On visiting ${pageLabel(b.triggerPath)}`} ·{" "}
