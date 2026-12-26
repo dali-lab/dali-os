@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
+import { Calendar } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
 import { PANEL_FIELD, PanelFact, PanelFieldValue } from "~/components/PanelField";
 import { cn } from "~/lib/cn";
 import { epicSpanOptions, spanHint } from "../deadline";
+import { PROPERTY_CHIP } from "../PropertyChip";
 import { formatDay, sprintSpanLabel, type FlatSprint } from "../sprints";
 import { epicDatesBody } from "../timeline/actions";
 import type { LabMilestone } from "../types";
@@ -18,7 +20,9 @@ export function SprintsField({
   todayMs,
   disabled,
   fallback = null,
+  chip = false,
   onChange,
+  onClear,
 }: {
   startsAt: string | null;
   endsAt: string | null;
@@ -27,7 +31,9 @@ export function SprintsField({
   todayMs: number;
   disabled: boolean;
   fallback?: string | null;
+  chip?: boolean;
   onChange: (dates: Dates) => void;
+  onClear?: () => void;
 }) {
   const startMs = startsAt ? Date.parse(startsAt) : null;
   const endMs = endsAt ? Date.parse(endsAt) : null;
@@ -38,8 +44,15 @@ export function SprintsField({
     <Popover
       ariaLabel="Sprints"
       trigger={
-        <button type="button" aria-label={`Sprints: ${label ?? "Not scheduled"}`} className={PANEL_FIELD}>
-          <PanelFieldValue add="Set sprints">{label}</PanelFieldValue>
+        <button type="button" aria-label={`Sprints: ${label ?? "Not scheduled"}`} className={chip ? PROPERTY_CHIP : PANEL_FIELD}>
+          {chip ? (
+            <>
+              <Calendar className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />
+              {label ?? "No dates"}
+            </>
+          ) : (
+            <PanelFieldValue add="Set sprints">{label}</PanelFieldValue>
+          )}
         </button>
       }
     >
@@ -54,6 +67,14 @@ export function SprintsField({
             onChange(epicDatesBody(span));
             close();
           }}
+          onClear={
+            onClear && set
+              ? () => {
+                  onClear();
+                  close();
+                }
+              : undefined
+          }
         />
       )}
     </Popover>
@@ -67,6 +88,7 @@ function SprintsMenu({
   milestones,
   todayMs,
   onPick,
+  onClear,
 }: {
   startMs: number | null;
   endMs: number | null;
@@ -74,6 +96,7 @@ function SprintsMenu({
   milestones: readonly Pick<LabMilestone, "title" | "startsOn">[];
   todayMs: number;
   onPick: (span: { startMs: number; endMs: number }) => void;
+  onClear?: () => void;
 }) {
   const options = useMemo(() => epicSpanOptions(sprints, milestones, todayMs), [sprints, milestones, todayMs]);
   const [first, setFirst] = useState<FlatSprint | null>(null);
@@ -105,7 +128,7 @@ function SprintsMenu({
   }
 
   return (
-    <div className="flex w-72 flex-col gap-1 p-1">
+    <div className="flex w-80 flex-col gap-1 p-1">
       {options.length === 0 && strip.length === 0 && (
         <p className="px-2 py-1.5 text-sm text-muted-foreground">No sprints yet. They come from the project's terms.</p>
       )}
@@ -162,6 +185,15 @@ function SprintsMenu({
                 : "Not scheduled"}
           </p>
         </div>
+      )}
+      {onClear && (
+        <button
+          type="button"
+          onClick={onClear}
+          className="flex w-full rounded-md px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted"
+        >
+          No dates
+        </button>
       )}
     </div>
   );

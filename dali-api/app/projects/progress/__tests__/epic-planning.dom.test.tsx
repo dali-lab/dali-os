@@ -9,7 +9,6 @@ import { ProgressProvider } from "../context";
 import { NewTaskButton } from "../NewTaskButton";
 import { NewTaskProvider } from "../new-task";
 import { boardData, byLabel, cleanup, click, defaultOptions, flush, mockFetch, q, render, setValue } from "./harness";
-import { clearCreateRequest } from "../timeline/planning";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -40,7 +39,6 @@ const TIMELINE: ProgressTimelineData = {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
-  clearCreateRequest();
   vi.unstubAllGlobals();
 });
 
@@ -151,59 +149,37 @@ describe("New task split button", () => {
     expect(q("[role=dialog]")).not.toBeNull();
   });
 
-  it("opens the New epic row on the timeline from the menu", async () => {
+  it("opens the New epic dialog from the menu without leaving the board", async () => {
     const { router } = await mount();
     await click(byLabel("More to create"));
     await click(menuItem("Epic"));
-    expect(router.state.location.search).toContain("view=timeline");
-    expect(document.activeElement).toBe(byLabel("New epic"));
-  });
-
-  it("asks which epic on Shift+S from the board when nothing is open", async () => {
-    const { router } = await mount();
-    await press("S");
-    expect(router.state.location.search).toContain("view=timeline");
-    expect(q("[data-add-story]")).toBeNull();
-    expect(q("[data-pick-story]")).not.toBeNull();
-    expect(byLabel("Epic")).not.toBeNull();
-  });
-
-  it("keeps Outline in place for Shift+E and opens its New epic row", async () => {
-    const { router } = await mount({ url: "/?view=outline" });
-    await press("E");
-    expect(router.state.location.search).toBe("?view=outline");
+    expect(router.state.location.search).toBe("");
+    expect(q("#new-epic-crumb")!.textContent).toBe("DalimapNew epic");
     expect(document.activeElement).toBe(byLabel("Epic name"));
   });
 
-  it("opens the Add story row of the open story's epic in Outline", async () => {
-    const { router } = await mount({ url: "/?view=outline&side=story:s1" });
+  it.each(["/", "/?view=timeline", "/?view=outline"])("opens the dialogs with Shift+S and Shift+E on %s", async (url) => {
+    await mount({ url });
     await press("S");
-    expect(router.state.location.search).toContain("view=outline");
-    expect(document.activeElement).toBe(byLabel("Story name in Accounts"));
-    expect(q("[data-pick-story]")).toBeNull();
-  });
-
-  it("asks which epic in Outline when nothing is open", async () => {
-    const { router } = await mount({ url: "/?view=outline" });
-    await press("S");
-    expect(router.state.location.search).toBe("?view=outline");
-    expect(q("[data-pick-story]")).not.toBeNull();
-    expect(byLabel("Epic")).not.toBeNull();
+    expect(q("#new-story-crumb")).not.toBeNull();
+    await press("E");
+    expect(q("#new-epic-crumb")).toBeNull();
+    await click(byLabel("Close"));
+    await press("E");
+    expect(q("#new-epic-crumb")).not.toBeNull();
   });
 
   it("ignores Shift+E while typing in a field", async () => {
-    const { router } = await mount({ url: "/?view=timeline" });
-    await press("S");
-    const field = byLabel<HTMLInputElement>("New story")!;
-    await press("E", field);
-    expect(byLabel("New epic")).toBeNull();
-    expect(router.state.location.search).toContain("view=timeline");
+    await mount({ url: "/?view=timeline" });
+    await click(button("New epic"));
+    await press("E", byLabel("New epic")!);
+    expect(q("[role=dialog]")).toBeNull();
   });
 
   it("registers no shortcuts for viewers", async () => {
     await mount({ canEdit: false });
     await press("E");
-    expect(byLabel("New epic")).toBeNull();
+    expect(q("[role=dialog]")).toBeNull();
   });
 });
 

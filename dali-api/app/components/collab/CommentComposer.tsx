@@ -137,7 +137,7 @@ export function CommentComposer({
         placeholder={placeholder}
         wrapperClassName="relative min-w-0 flex-1"
         variant="bare"
-        className="max-h-48 py-1.5 text-base leading-relaxed text-foreground"
+        className="max-h-48 overflow-y-auto py-1.5 text-base leading-relaxed text-foreground"
         inputRef={inputRef}
         onKeyDown={(e) => {
           if (e.key === "Escape" && onCancel) {

@@ -56,7 +56,8 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
       className={cn(
         fieldClass({ variant, size, mono, align }),
         variant !== "bare" && !autosize && "os-input--area",
-        autosize && "overflow-y-auto [field-sizing:content]",
+        autosize && "[field-sizing:content]",
+        autosize && (maxRows ? "overflow-y-auto" : "overflow-y-hidden"),
         `os-input--resize-${resolvedResize === "vertical" ? "y" : resolvedResize}`,
         className,
       )}

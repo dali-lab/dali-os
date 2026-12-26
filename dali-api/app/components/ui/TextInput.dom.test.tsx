@@ -127,6 +127,12 @@ describe("TextArea", () => {
     expect(el.className).toContain("overflow-y-auto");
   });
 
+  it("shows a scrollbar only when autosize has a height to stop at", () => {
+    expect(area(mount(createElement(TextArea, { autosize: true, rows: 1 }))).className).toContain("overflow-y-hidden");
+    unmount();
+    expect(area(mount(createElement(TextArea, { autosize: true, maxRows: 4 }))).className).toContain("overflow-y-auto");
+  });
+
   it("autosize falls back to scrollHeight when field-sizing is unsupported", () => {
     const spy = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(88);
     const el = area(mount(createElement(TextArea, { autosize: true, value: "x", onChange: () => {} })));

@@ -1,15 +1,9 @@
-import { quoted } from "~/lib/confirm-copy";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
-import { Calendar, ChevronDown, ChevronRight, GraduationCap, User, X } from "lucide-react";
-import { Modal } from "~/components/Modal";
-import { Button } from "~/components/ui/Button";
+import { Calendar, ChevronDown, GraduationCap, User } from "lucide-react";
 import { DateField } from "~/components/ui/DateField";
-import { useDialog } from "~/components/ui/dialog";
 import { MultiSelect, Select } from "~/components/ui/floating";
 import { Avatar } from "~/components/ui/Avatar";
-import { TextInput } from "~/components/ui/TextInput";
-import { Toggle } from "~/components/ui/Toggle";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { boardPolicy } from "~/projects/lib/board-policy";
@@ -21,13 +15,13 @@ import { useBoardFilters, useSidePanel, useSprintSelection } from "../hooks";
 import { NO_OFFERING, offeringPickerOptions, thisTermOfferings } from "../offerings";
 import { useNewTask } from "../new-task";
 import { dueChipLabel, nextSessionCaption } from "../deadline";
-import { submitShortcutLabel } from "~/lib/shortcuts";
 import { createProjectTask } from "../task-client";
 import { dayOf, sendJson, toDayIso } from "../panels/autosave";
 import { DescriptionField } from "../DescriptionField";
 import { NO_PARENT, parentIds, parentOptions, parentValue } from "../panels/parent";
 import { flattenSprints, sprintPickerOptions, sprintTitle } from "../sprints";
 import { blockedByOptions } from "../dependencies";
+import { CreateDialog } from "./CreateDialog";
 import { NEW_TASK_EVENT, NEW_TASK_PARAM } from "./events";
 import {
   autoDomain,
@@ -46,29 +40,10 @@ import {
   type NewTaskForm,
   type SeedContext,
 } from "./form";
-import { IconButton } from "~/components/ui/IconButton";
 
 const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-sm font-semibold text-muted-foreground hover:text-foreground";
 const NO_SPRINT = "none";
 const OFFERING_ICON = <GraduationCap className="size-icon-sm shrink-0 text-muted-foreground" aria-hidden />;
-export const CREATE_MORE_KEY = "dali:new-task:create-more";
-
-function readCreateMore(): boolean {
-  try {
-    return window.localStorage.getItem(CREATE_MORE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeCreateMore(on: boolean) {
-  try {
-    window.localStorage.setItem(CREATE_MORE_KEY, on ? "1" : "0");
-  } catch {
-    // storage unavailable
-  }
-}
-
 export function crumbName(boardKind: string, projectName: string): string {
   if (boardKind === "EducationBoard") return "Education taskboard";
   return boardKind === "CoreBoard" ? "Core taskboard" : projectName || "Project";
@@ -105,7 +80,7 @@ export function NewTaskDialog() {
     );
   }, [requested, canEdit, open, setParams]);
 
-  if (!state.open || !canEdit) return null;
+  if (!state.open || state.kind !== "task" || !canEdit) return null;
   return <NewTaskForm key={state.nonce} />;
 }
 
@@ -117,9 +92,7 @@ function NewTaskForm() {
   const { filters } = useBoardFilters();
   const { panel } = useSidePanel();
   const toast = useToast();
-  const dialog = useDialog();
   const { revalidate } = useRevalidator();
-  const titleRef = useRef<HTMLInputElement>(null);
 
   const panelStoryId =
     panel?.type === "story" ? panel.id : panel?.type === "task" ? (tasks.find((t) => t.id === panel.id)?.storyId ?? null) : null;
@@ -143,9 +116,7 @@ function NewTaskForm() {
     return hasDomain ? { ...base, domainId: autoDomain(base.assigneeIds, options.members) } : base;
   });
   const [more, setMore] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [createMore, setCreateMore] = useState(readCreateMore);
   const patchForm = (patch: Partial<NewTaskForm>) => setForm((f) => ({ ...f, ...patch }));
 
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
@@ -186,21 +157,13 @@ function NewTaskForm() {
     [options.members, currentUserId, memberPhotos],
   );
 
-  const requestClose = useCallback(async () => {
-    if (isDirty(form) && !(await dialog.confirm({ title: `Discard ${quoted(form.title, "this task")}?`, confirmLabel: "Discard", tone: "destructive" }))) return;
-    close();
-  }, [form, dialog, close]);
-
-  async function submit() {
-    if (!canSubmit(form) || busy || uploading) return;
-    setBusy(true);
+  async function create(): Promise<boolean> {
     let id: string;
     try {
       id = (await createProjectTask(data.projectId, createBody(form))).id;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not create the task.");
-      setBusy(false);
-      return;
+      return false;
     }
     const follow = followUpPatch(form, { hasDomain });
     if (id && follow) {
@@ -209,84 +172,39 @@ function NewTaskForm() {
     }
     revalidate();
     toast.success("Task created");
-    setBusy(false);
-    if (createMore) {
-      setForm(keepChips(form));
-      titleRef.current?.focus();
-    } else {
-      close();
-    }
-  }
-
-  function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      void submit();
-    }
+    return true;
   }
 
   const sprintLabel = form.sprintStartsOn === null ? "No sprint" : sprintTitle(sprints.find((s) => s.startsOn === form.sprintStartsOn) ?? { number: 0 });
   const storyTitle = form.storyId ? (options.stories.find((s) => s.id === form.storyId)?.title ?? null) : null;
   const parentEpic = form.epicId ? (options.epics.find((e) => e.id === form.epicId)?.title ?? null) : null;
   const firstAssignee = options.members.find((m) => m.id === form.assigneeIds[0]);
-  const titleMissing = form.title.trim() === "";
 
   return (
-    <Modal
-      open
-      onClose={() => void requestClose()}
-      isDirty={false}
-      labelledBy="new-task-crumb"
-      placement="top"
-      initialFocusRef={titleRef}
-      containerClassName="w-full max-w-[640px] my-8 overflow-hidden os-surface"
-    >
-      <div onKeyDown={onKeyDown} className="flex flex-col">
-        <div className="flex items-center gap-2 px-5 pb-1 pt-4">
-          <span id="new-task-crumb" className="flex items-center gap-2">
-            <span className="rounded-md bg-os-well px-2 py-0.5 text-sm font-semibold text-muted-foreground">{crumb}</span>
-            <ChevronRight className="size-icon-sm text-os-muted" aria-hidden />
-            <span className="text-sm text-muted-foreground">New task</span>
-          </span>
-          <IconButton label="Close" icon={X} className="ml-auto" onClick={() => void requestClose()} />
-        </div>
-        <div className="flex items-baseline gap-1 px-5 pb-1 pt-2.5">
-          <TextInput
-            variant="bare"
-            ref={titleRef}
-            aria-label="Task title"
-            aria-required="true"
-            placeholder="Task title"
-            value={form.title}
-            onChange={(e) => patchForm({ title: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
-                e.preventDefault();
-                void submit();
-              }
-            }}
-            className="flex-1 text-2xl font-bold leading-7 text-foreground"
-          />
-          {titleMissing && (
-            <span aria-hidden data-testid="title-required" className="text-2xl font-bold leading-7 text-[var(--os-danger-ink)]">
-              *
-            </span>
-          )}
-        </div>
-        <div className="px-5 pb-[18px] pt-1">
-          <DescriptionField
-            rows={1}
-            ariaLabel="Description"
-            placeholder="Description"
-            value={form.description}
-            onChange={(description) => patchForm({ description })}
-            onUploadingChange={setUploading}
-            variant="bare"
-            className="block text-base leading-[18px] text-foreground"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 px-5 pb-4">
+    <CreateDialog
+      noun="task"
+      crumb={crumb}
+      title={form.title}
+      onTitleChange={(title) => patchForm({ title })}
+      dirty={isDirty(form)}
+      ready={canSubmit(form) && !uploading}
+      onCreate={create}
+      onCreateMore={() => setForm(keepChips(form))}
+      onClose={close}
+      description={
+        <DescriptionField
+          rows={1}
+          ariaLabel="Description"
+          placeholder="Description"
+          value={form.description}
+          onChange={(description) => patchForm({ description })}
+          onUploadingChange={setUploading}
+          variant="bare"
+          className="block text-base leading-[18px] text-foreground"
+        />
+      }
+      chips={
+        <>
           <Select
             ariaLabel="Status"
             value={form.status}
@@ -376,8 +294,9 @@ function NewTaskForm() {
             More
             <ChevronDown className={cn("size-icon-sm transition-transform", more && "rotate-180")} aria-hidden />
           </button>
-        </div>
-
+        </>
+      }
+    >
         {more && (
           <div className="os-form mx-5 mb-4 flex flex-col gap-3 rounded-lg border border-border p-3">
             <label className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
@@ -423,24 +342,6 @@ function NewTaskForm() {
             )}
           </div>
         )}
-
-        <div className="flex items-center justify-end gap-2 px-5 pb-4 pt-1">
-          <Toggle
-            tone="os"
-            label="Create more tasks"
-            labelClassName="text-sm font-semibold text-muted-foreground"
-            checked={createMore}
-            onChange={(e) => {
-              setCreateMore(e.target.checked);
-              writeCreateMore(e.target.checked);
-            }}
-          />
-          <Button onClick={() => void submit()} disabled={!canSubmit(form) || busy || uploading}>
-            Create task
-            <span className="font-mono text-xs font-normal touch:hidden">{submitShortcutLabel()}</span>
-          </Button>
-        </div>
-      </div>
-    </Modal>
+    </CreateDialog>
   );
 }

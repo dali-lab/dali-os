@@ -182,6 +182,9 @@ describe("Plan list mode", () => {
     await click(add[0]!);
     await submitName("Story name in Accounts", "Reset password");
     expect(calls).toContainEqual({ url: "/api/epics/e1/stories", method: "POST", body: { title: "Reset password" } });
+    expect(q<HTMLInputElement>('input[aria-label="Story name in Accounts"]')!.value).toBe("");
+    await submitName("Story name in Accounts", "Two factor");
+    expect(calls).toContainEqual({ url: "/api/epics/e1/stories", method: "POST", body: { title: "Two factor" } });
   });
 
   it("creates a new epic from the last row", async () => {
