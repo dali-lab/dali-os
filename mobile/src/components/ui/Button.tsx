@@ -1,10 +1,10 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, type ViewStyle } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { useTheme } from '../../theme';
+import { brand, useTheme } from '../../theme';
 import { Text } from './Text';
 
-export type ButtonVariant = 'main' | 'grey' | 'danger' | 'plain';
+export type ButtonVariant = 'main' | 'onNavy' | 'grey' | 'danger' | 'plain';
 
 interface ButtonProps {
   children: React.ReactNode;
@@ -21,6 +21,7 @@ export function Button({ children, onPress, variant = 'main', leftIcon: Left, fu
   const { colors, tw } = useTheme();
   const { bg, fg } = {
     main: { bg: colors.main, fg: colors.onMain },
+    onNavy: { bg: brand.paleBlue, fg: brand.inkBlue },
     grey: { bg: colors.grey, fg: colors.text },
     danger: { bg: colors.dangerFill, fg: colors.danger },
     plain: { bg: 'transparent', fg: colors.blue },

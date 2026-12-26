@@ -74,7 +74,7 @@ export function LandingScreen() {
                   <Text style={tw`text-center text-brand-pale-coral`}>{error}</Text>
                 </View>
               ) : null}
-              <Button fullWidth leftIcon={LogIn} loading={status === 'pairing'} onPress={() => void startPairing()}>
+              <Button fullWidth variant="onNavy" leftIcon={LogIn} loading={status === 'pairing'} onPress={() => void startPairing()}>
                 Sign in with your DALI email
               </Button>
               <View style={tw`mt-3 flex-row items-center justify-center gap-1.5`}>
@@ -107,7 +107,7 @@ function PairingPanel({ code, onReopen, onCancel }: { code: string; onReopen: ()
         </View>
       </View>
       <View style={tw`mt-3 gap-1`}>
-        <Button fullWidth leftIcon={ExternalLink} onPress={onReopen}>
+        <Button fullWidth variant="onNavy" leftIcon={ExternalLink} onPress={onReopen}>
           Open sign-in page
         </Button>
         <Pressable accessibilityRole="button" onPress={onCancel} style={tw`min-h-11 items-center justify-center`}>

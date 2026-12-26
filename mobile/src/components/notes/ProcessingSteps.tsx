@@ -6,7 +6,7 @@ import type { RecorderPhase } from '../../contexts/NotesContext';
 import { Text } from '../ui/Text';
 
 export const PHASE_COLOR: Record<RecorderPhase, StatusColor> = {
-  recording: 'active',
+  recording: 'stopped',
   paused: 'waiting',
   finishing: 'queued',
   processing: 'queued',

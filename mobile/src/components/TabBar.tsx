@@ -22,7 +22,7 @@ const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
 function RecordingDot() {
   const { tw } = useTheme();
   const opacity = usePulse(0.3);
-  return <Animated.View style={[tw`absolute right-2.5 top-0 h-2.5 w-2.5 rounded-full border-2 border-card bg-active`, { opacity }]} />;
+  return <Animated.View style={[tw`absolute right-2.5 top-0 h-2.5 w-2.5 rounded-full border-2 border-card bg-stopped`, { opacity }]} />;
 }
 
 export function TabBar({ active, onChange }: { active: TabId; onChange: (tab: TabId) => void }) {

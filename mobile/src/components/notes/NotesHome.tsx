@@ -24,7 +24,7 @@ import { NoteDestinationSheet } from './NoteDestinationSheet';
 
 const STATUS: Record<RecordingStatus, { label: string; color: StatusColor }> = {
   Pending: { label: 'Starting', color: 'queued' },
-  Recording: { label: 'Recording', color: 'active' },
+  Recording: { label: 'Recording', color: 'stopped' },
   Stopped: { label: 'Paused', color: 'waiting' },
   Processing: { label: 'Processing', color: 'queued' },
   Done: { label: 'Done', color: 'done' },

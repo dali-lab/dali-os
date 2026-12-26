@@ -199,7 +199,7 @@ export function ExpenseDetailScreen({ id, onBack }: { id: string; onBack: () => 
 
         {expense.status === 'RETURNED' && expense.decisionNote ? (
           <View style={tw`mt-3 rounded-lg bg-grey px-3 py-2.5`}>
-            <Eyebrow>Returned with a note</Eyebrow>
+            <Eyebrow>What needs to change</Eyebrow>
             <Text style={tw`mt-1`}>{expense.decisionNote}</Text>
           </View>
         ) : null}

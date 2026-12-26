@@ -11,7 +11,7 @@ import { Eyebrow } from '../ui/Eyebrow';
 import { Tag } from '../ui/Tag';
 import { Text } from '../ui/Text';
 
-const PROJECT_STATUS: Record<Project['status'], StatusColor> = { Active: 'active', Paused: 'waiting', Archived: 'stopped' };
+const PROJECT_STATUS: Record<Project['status'], StatusColor> = { Active: 'active', Paused: 'waiting', Archived: 'unset' };
 
 interface ProjectHeaderProps {
   project: Project;
