@@ -23,7 +23,6 @@ import {
   type NeonConsumptionSample,
 } from "~/lib/infra/neon.server";
 import { monthStart } from "~/lib/infra/neon-cost";
-import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
 import { getAppEnv } from "~/lib/app-env";
 import { refreshNeedsYouCount } from "~/lib/infra/console.server";
 import { notifyQuotaThresholds } from "~/lib/infra/quota-alerts.server";
@@ -242,7 +241,6 @@ export async function runInfraSnapshot(ctx: JobContext): Promise<JobResult> {
 }
 
 async function afterSweep(ctx: JobContext, failures: JobFailures): Promise<string> {
-  if (!(await isFeatureSwitchedOn("infra-dashboard"))) return "alerts off";
   const parts: string[] = [];
   try {
     parts.push(`${await notifyQuotaThresholds(ctx.now)} limit alerts`);
@@ -260,7 +258,7 @@ async function afterSweep(ctx: JobContext, failures: JobFailures): Promise<strin
 
 async function syncNeonAccessBatch(projects: InfraProjectCreds[], ctx: JobContext, failures: JobFailures): Promise<string> {
   const limit = Math.max(0, Math.floor(ctx.settings.neonAccessPerRun ?? 5));
-  if (limit === 0 || getAppEnv() !== "prod" || !neonConfigured() || !(await isFeatureSwitchedOn("infra-dashboard"))) return "off";
+  if (limit === 0 || getAppEnv() !== "prod" || !neonConfigured()) return "off";
   const eligible = projects.filter((p) => p.neonOrgId && p.neonProjectIds.length > 0);
   if (eligible.length === 0) return "none";
   const last = await prisma.infraSnapshot.findMany({

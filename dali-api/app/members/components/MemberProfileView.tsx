@@ -68,6 +68,8 @@ import { useToast } from "~/components/ui/toast";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { PixelBoardLink } from "./PixelBoardLink";
+import { PixelCharacter } from "./PixelCharacter";
+import { PixelLinks } from "./PixelLinks";
 import { MAX_LAB_GREETING } from "~/members/lib/profile-limits";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { ImportWorkHistoryModal } from "./ImportWorkHistoryModal";
@@ -140,6 +142,7 @@ export function MemberProfileView({
     photoUrlResolved,
     collabToken,
     hasPixelBoard,
+    pixelCharacter,
     currentUserId,
     presenceUserName,
     presencePhotoUrl,
@@ -223,6 +226,7 @@ export function MemberProfileView({
         isStaff={isStaff}
         hasAlumniView={hasAlumniView}
         hasPixelBoard={hasPixelBoard}
+        pixelCharacter={pixelCharacter}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
         showNewBadge={showNewBadge}
@@ -334,6 +338,7 @@ function MemberHeader({
   isStaff,
   hasAlumniView,
   hasPixelBoard,
+  pixelCharacter,
   presenceState,
   presenceLabel,
   showNewBadge,
@@ -348,13 +353,14 @@ function MemberHeader({
   isStaff: boolean;
   hasAlumniView: boolean;
   hasPixelBoard: boolean;
+  pixelCharacter: ProfilePageData["pixelCharacter"];
   presenceState: string | null;
   presenceLabel: string | null;
   showNewBadge: boolean;
   showBirthday: boolean;
 }) {
   return (
-    <header className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-7">
+    <header className="flex flex-wrap items-center justify-between gap-4 sm:gap-7 lg:flex-nowrap">
       <ProfilePhotoAvatar
         userId={member.id}
         name={`${member.firstName} ${member.lastName}`}
@@ -363,7 +369,7 @@ function MemberHeader({
         size="lg"
       />
 
-      <div className="min-w-0 flex flex-col gap-3 flex-1 w-full sm:w-auto">
+      <div className="order-last flex w-full min-w-0 flex-col gap-3 sm:order-none sm:w-auto sm:flex-1">
         <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
           <div className="min-w-0 flex flex-col gap-1">
             <h1 className="font-heading text-[32px] font-medium text-foreground leading-none">
@@ -430,6 +436,12 @@ function MemberHeader({
         )}
 
       </div>
+      {pixelCharacter && (
+        <div className="contents lg:flex lg:shrink-0 lg:items-center">
+          <PixelCharacter config={pixelCharacter} name={member.firstName} />
+          {isSelf && <PixelLinks />}
+        </div>
+      )}
     </header>
   );
 }

@@ -12,7 +12,7 @@ import type { McpCtx } from "../../registry";
 export const GET_PROJECT_INFRASTRUCTURE_TOOL = {
   name: "get_project_infrastructure",
   description:
-    "One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, Fly apps (running first; long-asleep apps folded) and each Neon database with its branches as a tree from Neon's parent links, estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access. Requires the infra-dashboard feature flag.",
+    "One project's cloud infrastructure, as the project's Infrastructure page shows it: overall status, Fly apps (running first; long-asleep apps folded) and each Neon database with its branches as a tree from Neon's parent links, estimated Fly and Neon cost this month and last, and requests and server errors for the last 30 days. Core also gets who on the roster is missing from Neon, Fly and Vaultwarden; a member gets their own access.",
   inputSchema: {
     type: "object" as const,
     properties: {

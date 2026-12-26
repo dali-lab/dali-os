@@ -1,7 +1,6 @@
 ---
 title: DALI OS links in Slack
 summary: What a DALI OS link shows when you post it in Slack, who sees it, and why some links show nothing.
-flag: slack-link-previews
 paths: [/core/slack]
 keywords: [slack, link, preview, card, unfurl, picture, share]
 questions: ["What do people see when I post a DALI OS link in Slack?", "Why doesn't my link show a preview in Slack?", "Who can read the picture of my meeting notes in Slack?"]

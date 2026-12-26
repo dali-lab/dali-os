@@ -1,5 +1,4 @@
 import { test, expect } from './fixtures';
-import { setFeatureFlag } from './helpers';
 import { resetJourneyProgress } from './education.helpers';
 
 // Seeded demo journey (prisma/seeds/journeys-demo): "PM essentials" in the PM
@@ -16,12 +15,10 @@ const isProgressPost = (r: import('@playwright/test').Response) =>
 test.describe.serial('journey progress', () => {
   test.beforeAll(async () => {
     await resetJourneyProgress(JOURNEY_ID, LEARNER);
-    await setFeatureFlag('onboarding-journeys', true);
   });
 
   test.afterAll(async () => {
     await resetJourneyProgress(JOURNEY_ID, LEARNER);
-    await setFeatureFlag('onboarding-journeys', false);
   });
 
   test('a locked module opens only after its prerequisite is completed, and that persists', async ({
@@ -29,11 +26,8 @@ test.describe.serial('journey progress', () => {
     loginAs,
   }) => {
     await loginAs({ daliEmail: LEARNER });
-    // The flag is cached ~15s server-side.
-    await expect(async () => {
-      await page.goto(`${BASE}/partner-discovery`);
-      await expect(page.getByRole('heading', { name: 'This module is locked' })).toBeVisible({ timeout: 2000 });
-    }).toPass({ timeout: 30_000 });
+    await page.goto(`${BASE}/partner-discovery`);
+    await expect(page.getByRole('heading', { name: 'This module is locked' })).toBeVisible();
 
     await page.goto(`${BASE}/pm-welcome`);
     await expect(page.getByRole('heading', { name: 'Welcome to DALI Product' })).toBeVisible();

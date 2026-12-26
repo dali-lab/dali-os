@@ -2,13 +2,13 @@ import { Link } from "react-router";
 import coinArt from "~/assets/alumni-lab/ui/icon-coin.png";
 import { EARNING } from "./earning";
 
-export function EarnCoins({ journeys }: { journeys: boolean }) {
+export function EarnCoins() {
   return (
     <div className="ag-earn">
       <p className="ag-earn-intro">Earn coins for what you do in DALI OS. Each one pays once a term, and coins show up within a few minutes.</p>
       <ul className="ag-earn-list">
         {EARNING.map((rule) => {
-          const href = rule.reason === "journey_step" && !journeys ? undefined : rule.href;
+          const { href } = rule;
           return (
             <li key={rule.reason} className="ag-earn-row">
               <span className="ag-earn-coins">

@@ -4,7 +4,6 @@ import { fleet } from "~/lib/infra/__tests__/fleet-fixture";
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/infra/console.server", () => ({ loadConsoleInput: vi.fn() }));
 vi.mock("~/lib/infra/needs-count.server", () => ({ recordNeedsYouCount: vi.fn() }));
 vi.mock("~/lib/infra/crypto.server", () => ({ infraCryptoConfigured: vi.fn() }));
@@ -13,7 +12,6 @@ vi.mock("~/lib/infra/vaultwarden.server", () => ({ vaultwardenConfigured: vi.fn(
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadConsoleInput } from "~/lib/infra/console.server";
 import { recordNeedsYouCount } from "~/lib/infra/needs-count.server";
 import { infraCryptoConfigured } from "~/lib/infra/crypto.server";
@@ -46,7 +44,6 @@ describe("admin.infrastructure loader", () => {
     vi.resetAllMocks();
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
     vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isAdmin: false } as never);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
     vi.mocked(loadConsoleInput).mockResolvedValue(input() as never);
     vi.mocked(recordNeedsYouCount).mockResolvedValue(undefined);
   });
@@ -60,12 +57,6 @@ describe("admin.infrastructure loader", () => {
   it("sends people who aren't Core home before reading anything", async () => {
     vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isAdmin: false } as never);
     expect((await load()).headers.get("Location")).toBe("/");
-    expect(loadConsoleInput).not.toHaveBeenCalled();
-  });
-
-  it("sends Core back to the Admin overview while the infra-dashboard flag is off", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    expect((await load()).headers.get("Location")).toBe("/admin");
     expect(loadConsoleInput).not.toHaveBeenCalled();
   });
 

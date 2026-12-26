@@ -12,7 +12,6 @@ const h = vi.hoisted(() => ({
     meetingReminderLog: { count: vi.fn() },
     roomBooking: { findMany: vi.fn() },
   },
-  flag: vi.fn(),
   notify: vi.fn(),
   apply: vi.fn(),
   read: vi.fn(),
@@ -26,7 +25,6 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: h.flag }));
 vi.mock("~/lib/notify.server", () => ({ notify: h.notify }));
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: h.shares }));
 vi.mock("~/calendar/lib/meeting-roster.server", () => ({ ensureOccurrenceRoster: h.roster }));
@@ -92,7 +90,6 @@ const okRead = { result: { ok: true, organizerCopy: null, otherCopies: [], organ
 
 beforeEach(() => {
   vi.resetAllMocks();
-  h.flag.mockResolvedValue(true);
   h.read.mockResolvedValue(okRead);
   h.apply.mockResolvedValue(applied());
   h.prisma.user.findMany.mockResolvedValue([]);
@@ -187,10 +184,7 @@ describe("reconcileMeeting", () => {
 });
 
 describe("reconcileForPageLoad", () => {
-  it("does nothing while the flag is off or the last read is fresh", async () => {
-    h.flag.mockResolvedValue(false);
-    await reconcileForPageLoad("m1");
-    h.flag.mockResolvedValue(true);
+  it("does nothing while the last read is fresh", async () => {
     h.prisma.scheduledMeeting.findUnique.mockResolvedValue({ googleReadAt: minutesAgo(1), externalEventId: "evt1" });
     await reconcileForPageLoad("m1");
     expect(h.read).not.toHaveBeenCalled();
@@ -232,10 +226,8 @@ describe("reconcileBeforeSend", () => {
     expect(h.prisma.scheduledMeeting.findUnique).not.toHaveBeenCalled();
   });
 
-  it("does not read when the last read is recent, or when the flag is off", async () => {
+  it("does not read when the last read is recent", async () => {
     h.prisma.scheduledMeeting.findUnique.mockResolvedValue({ googleReadAt: minutesAgo(2), externalEventId: "evt1" });
-    expect(await reconcileBeforeSend("m1", true)).toBe(false);
-    h.flag.mockResolvedValue(false);
     expect(await reconcileBeforeSend("m1", true)).toBe(false);
     expect(h.read).not.toHaveBeenCalled();
   });
@@ -275,10 +267,8 @@ describe("reconcileAfterResponse", () => {
     expect(h.read).toHaveBeenCalledTimes(1);
   });
 
-  it("does nothing for an empty list or with the flag off", async () => {
+  it("does nothing for an empty list", async () => {
     reconcileAfterResponse([]);
-    h.flag.mockResolvedValue(false);
-    reconcileAfterResponse(["a"]);
     await settle();
     expect(h.prisma.scheduledMeeting.findMany).not.toHaveBeenCalled();
   });
@@ -331,12 +321,6 @@ describe("runGoogleMeetingSync", () => {
   it("reports a clean run with no failures", async () => {
     h.list.mockResolvedValue([meetingRow("a", "ea", null)]);
     expect(await runGoogleMeetingSync(ctx)).toEqual({ items: 1, failed: 0, errors: [], note: "1 read, 0 changes, 0 pushed" });
-  });
-
-  it("does nothing while the flag is off", async () => {
-    h.flag.mockResolvedValue(false);
-    expect(await runGoogleMeetingSync(ctx)).toEqual({ items: 0, note: "flag off" });
-    expect(h.discover).not.toHaveBeenCalled();
   });
 
   it("reads the least recently read meetings first and stops at the bound", async () => {

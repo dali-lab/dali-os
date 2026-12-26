@@ -1,5 +1,4 @@
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { fullName } from "~/lib/display";
 import { generalCalendarId, generalCalendarName, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
@@ -74,8 +73,6 @@ export async function trackedBlockedMessage(meeting: SourceMeeting & { id: strin
   return (await trackedBlockedMessages([meeting])).get(meeting.id)!;
 }
 
-export const trackedPassThroughEnabled = () => isFeatureEnabledForEveryone("google-reconcile");
-
 async function linkCanEdit(meeting: ReaderMeeting, cand: ReaderCandidate, general: string | null): Promise<boolean> {
   const key = `${meeting.id}:${cand.linkId}`;
   const hit = cache.get(key);
@@ -120,7 +117,7 @@ export async function trackedEditAccess(meetingId: string, viewerId: string): Pr
   });
   if (!meeting) return { editable: false, message: trackedEditBlockedMessage() };
   const blocked = async (): Promise<TrackedAccess> => ({ editable: false, message: await trackedBlockedMessage(meeting) });
-  if (!meeting.externalEventId || !(await trackedPassThroughEnabled())) return blocked();
+  if (!meeting.externalEventId) return blocked();
 
   const links = await prisma.userCalendarLink.findMany({
     where: { userId: viewerId, provider: "Google", enabled: true },

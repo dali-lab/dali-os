@@ -5,7 +5,6 @@ const m = vi.hoisted(() => ({
   getUserRoles: vi.fn(),
   nextTerm: vi.fn(),
   requireAuth: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   setFormPublished: vi.fn(),
   sendFormReminder: vi.fn(),
   ensureCycle: vi.fn(),
@@ -20,7 +19,6 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/roles", () => ({ canManageStaffing: m.canManage, getUserRoles: m.getUserRoles, nextTerm: m.nextTerm }));
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: m.audit }));
 vi.mock("~/projects/lib/term-form-events.server", () => ({
   emitTermFormPublished: vi.fn(),
@@ -550,7 +548,6 @@ describe("handleTermFormsAction", () => {
   beforeEach(() => {
     m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "core" } });
     m.getUserRoles.mockResolvedValue({ canViewStaffing: true });
-    m.isFeatureEnabled.mockResolvedValue(true);
   });
 
   it("passes the sign-in refusal through", async () => {
@@ -558,12 +555,9 @@ describe("handleTermFormsAction", () => {
     expect((await handleTermFormsAction(post({ intent: "close" }))).status).toBe(401);
   });
 
-  it("403s non-Core and 404s with the flag off", async () => {
+  it("403s non-Core", async () => {
     m.getUserRoles.mockResolvedValue({ canViewStaffing: false });
     expect((await handleTermFormsAction(post({ intent: "close" }))).status).toBe(403);
-    m.getUserRoles.mockResolvedValue({ canViewStaffing: true });
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect((await handleTermFormsAction(post({ intent: "close" }))).status).toBe(404);
     expect(m.setFormPublished).not.toHaveBeenCalled();
   });
 

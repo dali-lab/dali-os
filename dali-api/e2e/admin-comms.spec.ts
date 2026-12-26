@@ -13,11 +13,11 @@ import pg from 'pg';
 
 const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://dali:dali@localhost:5432/dali';
 const STAMP = `E2E-comms-${Date.now()}`;
-const FLAG = 'core-term-forms';
+const FLAG = 'pixel-lab-members';
 
-const coreSidebarTab = (page: Page, name: string) =>
+const sidebarTab = (page: Page, name: string) =>
   page.getByRole('complementary').first().getByRole('button', { name, exact: true });
-const termFormsTab = (page: Page) => coreSidebarTab(page, 'Term forms');
+const pixelLabTab = (page: Page) => sidebarTab(page, 'Pixel lab');
 
 test.describe.serial('Core announcements', () => {
   test.setTimeout(90_000);
@@ -140,7 +140,7 @@ test.describe.serial('Feature flags', () => {
     }
   });
 
-  test('an admin turns Core term forms on for one person and the Term forms tab appears only for them', async () => {
+  test('an admin opens the pixel lab to one person and the Pixel lab tab appears only for them', async () => {
     const page = admin.page;
     await page.goto('/admin/platform/flags');
     await page.getByRole('searchbox', { name: 'Search flags' }).fill(FLAG);
@@ -169,18 +169,17 @@ test.describe.serial('Feature flags', () => {
 
     // Flag rows are cached for ~15s server side.
     await expect(async () => {
-      await core.page.goto('/core/communications');
-      await expect(termFormsTab(core.page)).toBeVisible({ timeout: 2000 });
+      await core.page.goto('/community/gallery');
+      await expect(pixelLabTab(core.page)).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 60_000 });
 
-    // Targeted at one person: another Core member (the admin) still has no tab.
-    await page.goto('/core/communications');
-    await expect(page.getByRole('heading', { name: 'Communications' })).toBeVisible();
-    await expect(coreSidebarTab(page, 'Intent to Work')).toBeVisible();
-    await expect(termFormsTab(page)).toHaveCount(0);
+    // Targeted at one person: the admin still has no tab.
+    await page.goto('/community/gallery');
+    await expect(sidebarTab(page, 'Gallery')).toBeVisible();
+    await expect(pixelLabTab(page)).toHaveCount(0);
   });
 
-  test('turning the flag off removes the Term forms tab again', async () => {
+  test('turning the flag off removes the Pixel lab tab again', async () => {
     const page = admin.page;
     await page.goto('/admin/platform/flags');
     await page.getByRole('searchbox', { name: 'Search flags' }).fill(FLAG);
@@ -194,10 +193,9 @@ test.describe.serial('Feature flags', () => {
     expect((await getFlagRow(FLAG))?.enabled).toBe(false);
 
     await expect(async () => {
-      await core.page.goto('/core/communications');
-      await expect(core.page.getByRole('heading', { name: 'Communications' })).toBeVisible({ timeout: 2000 });
-      await expect(coreSidebarTab(core.page, 'Intent to Work')).toBeVisible({ timeout: 2000 });
-      await expect(termFormsTab(core.page)).toHaveCount(0, { timeout: 2000 });
+      await core.page.goto('/community/gallery');
+      await expect(sidebarTab(core.page, 'Gallery')).toBeVisible({ timeout: 2000 });
+      await expect(pixelLabTab(core.page)).toHaveCount(0, { timeout: 2000 });
     }).toPass({ timeout: 60_000 });
   });
 

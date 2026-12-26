@@ -11,7 +11,7 @@ import type { HoverModel } from "../hover";
 const d = (s: string) => Date.parse(`${s}T00:00:00Z`);
 const TERM = { code: "26S", startsAt: "2026-03-30T00:00:00.000Z", endsAt: "2026-06-10T00:00:00.000Z" };
 
-const hover: HoverModel = { kind: "epic", kicker: "EPIC", title: "Onboarding", status: { tone: "progress", label: "x" }, summary: "", stories: [], unstoried: null, hint: null };
+const hover: HoverModel = { kind: "epic", kicker: "EPIC", title: "Onboarding", status: { tone: "progress", label: "x" }, summary: "", stories: [], unstoried: null };
 
 function row(id: string, over: Partial<TimelineRow> = {}): TimelineRow {
   return {

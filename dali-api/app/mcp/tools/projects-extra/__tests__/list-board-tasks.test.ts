@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/projects/lib/attention-settings.server", () => ({
+  attentionSettings: vi.fn(async () => ({ inProgressQuietDays: 10, inReviewQuietDays: 5, carrySprints: 3 })),
+}));
+vi.mock("../../_board-sprints", async (orig) => ({ ...(await orig<object>()), loadBoardGrid: vi.fn(async () => null) }));
 vi.mock("~/projects/lib/board-access.server", () => ({ canReadBoardKind: vi.fn() }));
 vi.mock("~/projects/lib/core-board.server", () => ({
   getCoreBoardProject: vi.fn().mockResolvedValue({ id: "core1", name: "Core" }),
@@ -86,6 +90,7 @@ describe("list_board_tasks", () => {
         createdAt: "2026-10-01T12:00:00.000Z",
         assigneeUserIds: ["u2"],
         blocked: false,
+        attention: [],
       },
     ]);
     await runListBoardTasks("u1", { board: "core" });

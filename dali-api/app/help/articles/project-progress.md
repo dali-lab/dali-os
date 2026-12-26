@@ -6,9 +6,9 @@ keywords: [progress, tasks, plan, outline, board, list, timeline, milestone, che
 questions: ["How do sprints work on the Progress tab?","What happens to unfinished tasks at the end of a sprint?","How do I switch between Tasks, Plan and their layouts?"]
 ---
 
-The **Progress** tab is where a project team plans and tracks its work. It has two views. **Tasks** shows the work, as a **Board** or a **List**, one sprint at a time. **Plan** shows epics and stories, as a **Timeline** or an **Outline**, one term at a time. Pick Tasks or Plan on the left, then the layout beside it. Each side remembers the layout you used last, so clicking **Tasks** or **Plan** takes you back to it. The layout you pick stays in the page link, so you can share it.
+The **Progress** tab is where a project team plans and tracks its work. It has two views. **Tasks** shows the work, as a **Board** or a **List**, one sprint at a time. **Plan** shows epics and stories, as a **Timeline** or an **Outline**, one term at a time. Pick Tasks or Plan on the left, then its layout on the right, next to **Filter**. Each side remembers the layout you used last, so clicking **Tasks** or **Plan** takes you back to it. The layout you pick stays in the page link, so you can share it.
 
-The toolbar is the same on every layout: the switches, then the sprint or term, then **Filter**, **Display** and **New task** on the right. The Core taskboard on [Core](/core) and the alumni outreach board have no Plan, so they show only Board and List. The [Education taskboard](/education/taskboard) has Tasks and Plan, with offerings and due dates in place of sprints, and its Plan is the offering timeline.
+The toolbar is the same on every layout: **Tasks** and **Plan**, then the sprint or term, then the layout, **Filter**, **Display** and **New task** on the right. The Core taskboard on [Core](/core) and the alumni outreach board have no Plan, so they show only Board and List. The [Education taskboard](/education/taskboard) has Tasks and Plan, with offerings and due dates in place of sprints, and its Plan is the offering timeline.
 
 If your Progress tab still shows **Board**, **List** and **Timeline** in a single switch, the Plan layouts are not turned on for you yet. Everything below about those three works the same way.
 
@@ -46,7 +46,7 @@ The deadline menu suggests the end of this sprint, the end of the next sprint, t
 
 ## Board
 
-The Board has a column for each status, and a Backlog list beside it for tasks that are not planned yet. Drag a card to change its status, or to put a Backlog task into the sprint you are viewing. Type a title at the bottom of a column and press Enter to add a task there. Lab milestones that fall in the sprint show in a banner above the columns.
+The Board has a column for each status, and a Backlog list beside it for tasks that are not planned yet. Drag a card to change its status, or to put a Backlog task into the sprint you are viewing. Choose **Add task** at the bottom of a column to open the new task dialog with that column filled in. Lab milestones that fall in the sprint show in a banner above the columns.
 
 When you move an unassigned task to **In progress**, it is assigned to you and a message offers **Undo**. Planning moves, such as Backlog to To do, assign nobody.
 
@@ -56,7 +56,7 @@ The List layout is a flat table of tasks that you sort by clicking a column head
 
 ## Timeline
 
-The Timeline shows epics and their stories across the term. Use the arrows next to the term to move between terms, or open the term name and pick **All terms** to see every term the project ran. Epics with no weeks yet sit at the bottom in a **Not scheduled** group. Drag the edge of an epic to change its dates if you are on the team. **Filter** and **Display** work here too, and **Display** can open every epic's stories and hide milestones. It is not available on the Core taskboard.
+The Timeline shows epics and their stories across the term. Use the arrows next to the term to move between terms, or open the term name and pick **All terms** to see every term the project ran. Use **Zoom in** and **Zoom out** beside the week names to make the weeks wider or narrower. Your choice is remembered for that project on this browser. Epics with no weeks yet sit at the bottom in a **Not scheduled** group. Drag the edge of an epic to change its dates if you are on the team. **Filter** and **Display** work here too, and **Display** can open every epic's stories and hide milestones. It is not available on the Core taskboard.
 
 ## Outline
 

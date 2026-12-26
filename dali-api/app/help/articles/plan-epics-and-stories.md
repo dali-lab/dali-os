@@ -1,7 +1,6 @@
 ---
 title: Plan epics and stories
 summary: Create, order, own, move and archive epics and stories from the Progress tab, use the Outline, and bring over last term's unfinished epics.
-flag: epic-story-management
 paths: [/projects/:id]
 keywords: [epic, epics, story, stories, plan, roadmap, owner, archive, restore, reorder, move, bring over, carry over, success metric, outcome, new epic, new story, search, sprints, add a field]
 questions: ["How do I add an epic or a story?","How do I move a story to another epic?","How do I bring over epics from last term?"]

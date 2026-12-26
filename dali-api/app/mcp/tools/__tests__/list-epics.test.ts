@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("../_board-sprints", () => ({ loadBoardGrid: vi.fn(async () => null), gridSprints: vi.fn(() => []) }));
 vi.mock("~/projects/lib/rollup-status.server", () => ({ loadProjectRollups: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";

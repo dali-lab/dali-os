@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { requirePublicKey } from "./public-auth.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { sendWebsiteMeetingRequestEmail } from "~/partners/lib/partner-emails.server";
 
 // The one write on the public surface: dali.website's support plan finder asks
@@ -31,10 +30,6 @@ export async function handleWebsiteMeetingRequest(request: Request): Promise<Res
   }
   const denied = await requirePublicKey(request);
   if (denied) return denied;
-
-  if (!(await isFeatureEnabledForEveryone("website-meeting-requests", request))) {
-    return Response.json({ error: "Not found" }, { status: 404 });
-  }
 
   let json: unknown;
   try {

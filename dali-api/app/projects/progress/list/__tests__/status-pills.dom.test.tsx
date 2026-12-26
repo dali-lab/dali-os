@@ -57,7 +57,6 @@ describe("status colors in the list views", () => {
       options,
       tasks: [],
       data: { ...boardData(), rollups: { stories: {}, epics: rollup } },
-      flags: { "epic-story-management": true },
     });
     expect(cellDots()).toEqual(COLORS);
   });

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   getUserRoles: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   attentionSettings: vi.fn(),
   taskFindUnique: vi.fn(),
   taskFindMany: vi.fn(),
@@ -11,7 +10,6 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("~/projects/lib/attention-settings.server", () => ({ attentionSettings: m.attentionSettings }));
 vi.mock("~/lib/db.server", () => ({ prisma: { task: { findUnique: m.taskFindUnique, findMany: m.taskFindMany } } }));
 vi.mock("../access", () => ({ canEditProject: m.canEditProject }));
@@ -20,7 +18,7 @@ vi.mock("~/projects/lib/task-attention.server", () => {
   return { acknowledgeAttention: m.acknowledge, TaskAttentionError };
 });
 
-import { attentionSettingsFor, attentionWhere, requireAttentionSettings, taskReasons } from "../_attention";
+import { attentionWhere, taskReasons } from "../_attention";
 import { runAcknowledgeAttention } from "../acknowledge-attention";
 import { runListMyTasks } from "../list-my-tasks";
 import { TaskAttentionError } from "~/projects/lib/task-attention.server";
@@ -33,26 +31,7 @@ const SETTINGS = { inProgressQuietDays: 10, inReviewQuietDays: 5, carrySprints: 
 beforeEach(() => {
   vi.clearAllMocks();
   m.getUserRoles.mockResolvedValue({});
-  m.isFeatureEnabled.mockResolvedValue(true);
   m.attentionSettings.mockResolvedValue(SETTINGS);
-});
-
-describe("attentionSettingsFor", () => {
-  it("is null while the flag is off for the caller", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    await expect(attentionSettingsFor("u1")).resolves.toBeNull();
-    expect(m.attentionSettings).not.toHaveBeenCalled();
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("progress-attention", "u1", {});
-  });
-
-  it("returns the job settings while it is on", async () => {
-    await expect(attentionSettingsFor("u1")).resolves.toEqual(SETTINGS);
-  });
-
-  it("requireAttentionSettings rejects with the flag off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    await expect(requireAttentionSettings("u1")).rejects.toBeInstanceOf(McpInvalidError);
-  });
 });
 
 describe("taskReasons", () => {
@@ -64,10 +43,6 @@ describe("taskReasons", () => {
     sprintStartsOn: null,
     assignees: [{ userId: "u1" }],
   };
-
-  it("is undefined without settings so the field is left out", () => {
-    expect(taskReasons(row, null, NOW, null)).toBeUndefined();
-  });
 
   it("lists the reasons with settings", () => {
     expect(taskReasons(row, SETTINGS, NOW, null)).toEqual(["quiet-in-progress"]);
@@ -96,12 +71,6 @@ describe("acknowledge_attention", () => {
     m.taskFindUnique.mockResolvedValue({ projectId: "p1", assignees: [{ userId: "u2" }] });
     m.canEditProject.mockResolvedValue(false);
     m.acknowledge.mockResolvedValue(NOW);
-  });
-
-  it("is refused while the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    await expect(runAcknowledgeAttention("u2", { taskId: "t1" })).rejects.toBeInstanceOf(McpInvalidError);
-    expect(m.acknowledge).not.toHaveBeenCalled();
   });
 
   it("404s an unknown task", async () => {
@@ -164,28 +133,15 @@ describe("list_my_tasks attention", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("adds attention to each task while the flag is on", async () => {
+  it("adds attention to each task", async () => {
     m.taskFindMany.mockResolvedValue([task(), task({ id: "t2", activityAt: NOW })]);
     const out = await runListMyTasks("u1", {});
     expect(out.tasks.map((t) => (t as { attention?: string[] }).attention)).toEqual([["quiet-in-progress"], []]);
-  });
-
-  it("leaves the field out while the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    m.taskFindMany.mockResolvedValue([task()]);
-    const out = await runListMyTasks("u1", {});
-    expect(out.tasks[0]).not.toHaveProperty("attention");
   });
 
   it("filters in the query with attention true", async () => {
     m.taskFindMany.mockResolvedValue([]);
     await runListMyTasks("u1", { attention: true });
     expect(m.taskFindMany.mock.calls[0]![0].where.OR).toHaveLength(3);
-  });
-
-  it("rejects the filter while the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    await expect(runListMyTasks("u1", { attention: true })).rejects.toBeInstanceOf(McpInvalidError);
-    expect(m.taskFindMany).not.toHaveBeenCalled();
   });
 });

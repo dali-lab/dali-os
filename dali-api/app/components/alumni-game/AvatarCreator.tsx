@@ -596,7 +596,6 @@ export function AvatarCreator({
   exit,
   view = "store",
   closetLink,
-  journeys = false,
   startOnEarn = false,
   onBuy,
   onDraw,
@@ -613,7 +612,6 @@ export function AvatarCreator({
   exit?: ReactNode;
   view?: "store" | "closet";
   closetLink?: ReactNode;
-  journeys?: boolean;
   startOnEarn?: boolean;
   onBuy: (entry: StoreEntry) => void;
   onDraw: () => Promise<DrawResult>;
@@ -708,7 +706,7 @@ export function AvatarCreator({
           <p className="ag-closet-note">The store opens in the lab. Answer Tim's questions to earn your first coins.</p>
         ) : null}
         {category === "earn" ? (
-          <EarnCoins journeys={journeys} />
+          <EarnCoins />
         ) : category === "draw" ? (
           <LuckyDraw
             coins={coins}

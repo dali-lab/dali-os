@@ -266,7 +266,7 @@ export type EventMeetingDTO = {
   googleEventOrigin: "Created" | "Tracked" | null;
   /** A tracked meeting's blocked-edit copy, and whether edits can pass through
    *  to Google for anyone whose own Google account can edit the event. */
-  trackedEdit?: { message: string; passThrough: boolean };
+  trackedEdit?: { message: string };
   /** Whether the viewer already has a TimeEntry for this meeting. */
   onTimesheet: boolean;
   isCoreMeeting: boolean;

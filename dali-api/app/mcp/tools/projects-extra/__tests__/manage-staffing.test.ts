@@ -312,7 +312,7 @@ describe("manage_staffing slot forms", () => {
     expect(out).toEqual({ ok: true });
     expect(resolveTermCodes).toHaveBeenCalledWith(["26F"]);
     expect(mockPrisma.staffingCycle.findUnique).toHaveBeenCalledWith({ where: { termId: "t26f" }, select: { id: true } });
-    expect(changeSlotOpen).toHaveBeenCalledWith("cycle-26f", "project-bids", false, "u1", undefined);
+    expect(changeSlotOpen).toHaveBeenCalledWith("cycle-26f", "project-bids", false, "u1");
   });
 
   it("404s a term code with no staffing round", async () => {
@@ -383,16 +383,6 @@ describe("manage_staffing slot forms", () => {
     expect(changeSlotLock).toHaveBeenCalledWith("c1", "intent-to-work", "Members", "u1");
     await runManageStaffing("u1", { action: "set_slot_gate", cycleId: "c1", slot: "intent-to-work", gateAudience: null } as never);
     expect(changeSlotLock).toHaveBeenLastCalledWith("c1", "intent-to-work", null, "u1");
-  });
-
-  it("passes the request through so opening and closing follow the term form rules", async () => {
-    const request = new Request("http://os.test/mcp");
-    await runManageStaffing(
-      "u1",
-      { action: "set_slot_published", cycleId: "c1", slot: "level-up", published: true } as never,
-      { request },
-    );
-    expect(changeSlotOpen).toHaveBeenCalledWith("c1", "level-up", true, "u1", request);
   });
 
   it("surfaces the past-term lock as invalid", async () => {

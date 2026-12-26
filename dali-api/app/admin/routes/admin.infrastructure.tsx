@@ -1,7 +1,7 @@
 // Admin → Infrastructure. The Core console: what needs a person across every
 // project's Fly apps, Neon databases and Vaultwarden groups, and one row per
 // project. Renders from the cached sweeps, never from live provider calls;
-// "Check now" runs the sweep again. Behind the `infra-dashboard` flag.
+// "Check now" runs the sweep again.
 
 import { redirect, useLoaderData } from "react-router";
 import { AlertTriangle, RefreshCw } from "lucide-react";
@@ -11,12 +11,10 @@ import { ConsoleFigures } from "~/components/infra/ConsoleFigures";
 import { NeedsYou } from "~/components/infra/NeedsYou";
 import { ProjectsTable } from "~/components/infra/ProjectsTable";
 import { useInfraAction } from "~/components/infra/useInfraAction";
-import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { buildConsole, hasInfrastructure } from "~/lib/infra/console-model";
 import { loadConsoleInput } from "~/lib/infra/console.server";
 import { recordNeedsYouCount } from "~/lib/infra/needs-count.server";
@@ -34,9 +32,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const roles = await getUserRoles(auth.user.sub, request);
   if (!roles.isCore) return redirect("/");
-  if (!(await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))) {
-    return redirect("/admin");
-  }
 
   const now = new Date();
   const input = await loadConsoleInput(now);
@@ -84,17 +79,14 @@ function ConfigWarnings({ warnings }: { warnings: Data["warnings"] }) {
 
 export default function AdminInfrastructure() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
   const { run, busy } = useInfraAction();
   const checked = relativeAgo(data.lastSweep, new Date(data.now));
 
   return (
     <div className="flex max-w-6xl flex-col gap-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className={pageTitle}>Infrastructure</h1>
-          <p className="mt-1 text-sm text-os-grey">{checked ? `Checked ${checked}` : "Not checked yet"}</p>
-        </div>
+      <h1 className="sr-only">Infrastructure</h1>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-os-grey">{checked ? `Checked ${checked}` : "Not checked yet"}</p>
         <Button
           variant="secondary"
           disabled={busy}

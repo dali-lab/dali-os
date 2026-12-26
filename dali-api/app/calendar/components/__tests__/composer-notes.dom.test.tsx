@@ -244,7 +244,7 @@ describe("composer on a tracked Google meeting", () => {
         canInvite: true,
         occurrenceStart: "2026-01-12T15:00:00.000Z",
         googleEventOrigin: "Tracked",
-        trackedEdit: { message: "Time, title and guests come from Ada's Google Calendar. Ask Ada to change them.", passThrough: true },
+        trackedEdit: { message: "Time, title and guests come from Ada's Google Calendar. Ask Ada to change them." },
       },
       ...over,
     });

@@ -24,7 +24,6 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => new Response(null, { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/jobs/infra-snapshot.server", () => ({ refreshProjectInfra: vi.fn() }));
 vi.mock("~/lib/infra/crypto.server", () => ({
@@ -35,7 +34,6 @@ vi.mock("~/lib/infra/fly.server", () => flyMock);
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { logAuditEvent } from "~/lib/audit";
 import { refreshProjectInfra } from "~/jobs/infra-snapshot.server";
 import { infraCryptoConfigured } from "~/lib/infra/crypto.server";
@@ -62,7 +60,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
-  vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(infraCryptoConfigured).mockReturnValue(true);
   flyMock.listApps.mockResolvedValue([{ name: "web" }, { name: "api" }]);
   prismaMock.project.findUnique.mockResolvedValue({ id: "p1", name: "Ultrasound", flyOrgSlug: null });
@@ -76,12 +73,6 @@ describe("api.infra.fly-org access", () => {
     vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as never);
     expect((await call({ orgSlug: "ultrasound", token: TOKEN })).status).toBe(403);
     expect(flyMock.listApps).not.toHaveBeenCalled();
-    expectNothingSaved();
-  });
-
-  it("refuses while the infra-dashboard flag is off", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    expect((await call({ orgSlug: "ultrasound", token: TOKEN })).status).toBe(403);
     expectNothingSaved();
   });
 

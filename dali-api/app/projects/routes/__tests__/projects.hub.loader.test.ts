@@ -10,7 +10,6 @@ vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), getUserRoles: vi.fn() }));
 vi.mock("~/lib/server-timing", () => ({ timed: (_r: Request, _n: string, fn: () => unknown) => fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => false) }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (v: string | null) => (v ? `signed:${v}` : null)) }));
 vi.mock("~/projects/lib/project-cover.server", () => ({
   resolveProjectCover: vi.fn(async (v: string | null) => (v ? `signed:${v}` : null)),

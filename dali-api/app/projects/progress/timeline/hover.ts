@@ -40,7 +40,6 @@ export type EpicHover = {
   summary: string;
   stories: { title: string; progress: string; tone: Tone }[];
   unstoried: string | null;
-  hint: string | null;
 };
 
 export type StoryHoverTask = { title: string; tone: Tone; owner: string | null; carried: string | null };
@@ -113,11 +112,6 @@ export function sprintRangeLabel(
   const lo = Math.min(...hit);
   const hi = Math.max(...hit);
   return lo === hi ? `Sprint ${lo}` : `Sprints ${lo} to ${hi}`;
-}
-
-export function epicHintFor(audience: Audience, canEdit: boolean): string | null {
-  if (audience === "partner") return null;
-  return canEdit ? "Clicking opens the epic. The ends drag to change its weeks." : "Clicking opens the epic.";
 }
 
 export function storyHintFor(audience: Audience): string | null {

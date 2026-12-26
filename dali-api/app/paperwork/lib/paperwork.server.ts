@@ -77,7 +77,7 @@ export async function loadPaperworkInput(
       expenseInputs(userId, request),
       listOutstandingBindings(userId, { request }),
       listMySignedDocuments(userId),
-      listMemberStaffingForms(userId, request),
+      listMemberStaffingForms(userId),
       term ? prisma.memberClass.count({ where: { userId, termId: term.id } }) : Promise.resolve(null),
       getInternalCycleApplyTasks(userId, request),
       prisma.partnerReferral.count({ where: { referredByUserId: userId } }),
@@ -107,7 +107,7 @@ export async function loadPaperworkCount(userId: string, request: Request): Prom
   const [returned, outstanding, staffingForms] = await Promise.all([
     prisma.expense.count({ where: { submitterId: userId, status: "RETURNED" } }),
     listOutstandingBindings(userId, { request }),
-    listMemberStaffingForms(userId, request),
+    listMemberStaffingForms(userId),
   ]);
   return returned + outstanding.length + staffingForms.filter((f) => !f.submitted).length;
 }

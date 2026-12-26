@@ -31,7 +31,6 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { timed } from "~/lib/server-timing";
 import { githubTeamSlug } from "~/lib/github-slug";
 import { ensureProjectGroup } from "~/lib/groups.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import {
   listProvisionTargets,
   provisionProjectInfra,
@@ -214,9 +213,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         })
       : [],
     (async (): Promise<ProvisionTargets | null> =>
-      roles.isAdmin && (await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))
-        ? listProvisionTargets()
-        : null)(),
+      roles.isAdmin ? listProvisionTargets() : null)(),
   ]);
 
   return {
@@ -269,8 +266,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   // Optional starting infra runs after the project exists; a failed step lands
   // on the new project's Infrastructure section instead of blocking the create.
-  const canProvision =
-    actionRoles.isAdmin && (await isFeatureEnabled("infra-dashboard", auth.user.sub, actionRoles, request));
+  const canProvision = actionRoles.isAdmin;
   const openCreated = async (projectId: string) => {
     const want = canProvision ? provisionRequestFromForm(form, name, githubTeamSlug(name)) : {};
     const { errors } = await provisionProjectInfra({ userId: auth.user.sub, projectId, request, want });

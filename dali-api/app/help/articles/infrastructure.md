@@ -1,7 +1,6 @@
 ---
 title: Project infrastructure
 summary: See whether a project's apps and databases are running, what they cost, and who has access, and how Core manages access and limits.
-flag: infra-dashboard
 paths: [/projects/:id, /projects/:id/infrastructure]
 keywords: [infrastructure, fly, neon, database, hosting, cost, vaultwarden, vault, passwords, secrets, group, access]
 questions: ["How do I see whether my project's app is running?","How do I see what a project costs?","Who has access to a project's infrastructure?"]

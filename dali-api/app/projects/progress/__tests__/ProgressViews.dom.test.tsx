@@ -7,7 +7,6 @@ import { clearCreateRequest } from "../timeline/planning";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const ON = { "epic-story-management": true };
 
 const TIMELINE: ProgressTimelineData = {
   epics: [
@@ -29,11 +28,10 @@ const OPTIONS = {
   stories: [],
 } as typeof defaultOptions;
 
-async function mount(url = "/", opts: { flags?: Record<string, boolean>; kind?: BoardKind } = {}) {
+async function mount(url = "/", opts: { kind?: BoardKind } = {}) {
   mockFetch();
   return render({
     url,
-    flags: opts.flags ?? ON,
     kind: opts.kind,
     data: boardData(opts.kind),
     timeline: TIMELINE,
@@ -113,25 +111,21 @@ describe("Tasks and Plan switches", () => {
     expect(router.state.location.search).toBe("?view=timeline");
     expect(byLabel("Layout")).toBeNull();
   });
-
-  it("keeps today's single Board, List, Timeline switch with the flag off", async () => {
-    await mount("/", { flags: {} });
-    expect(radios("Progress view")).toEqual(["Board", "List", "Timeline"]);
-    expect(byLabel("Progress area")).toBeNull();
-    expect(byLabel("Layout")).toBeNull();
-    expect(button("Filter")).not.toBeNull();
-    expect(button("Display")).not.toBeNull();
-    expect(button("New task")).not.toBeNull();
-    expect(byLabel("Sprint")).not.toBeNull();
-  });
 });
 
 describe("toolbar order", () => {
+  it("groups the layouts with Filter and Display, apart from Tasks | Plan", async () => {
+    await mount();
+    const group = button("Display")!.closest(".ml-auto")!;
+    expect(group.contains(byLabel("Layout"))).toBe(true);
+    expect(group.contains(byLabel("Progress area"))).toBe(false);
+  });
+
   it.each(["/", "/?view=list", "/?view=timeline", "/?view=outline"])("is the same on %s", async (url) => {
     await mount(url);
     const toolbar = q("[role=toolbar]")!;
     const period = toolbar.querySelector("[aria-label=Sprint], [data-timeline-controls]")!;
-    const order = [byLabel("Progress area"), byLabel("Layout"), period, button("Filter"), button("Display"), button("New task")];
+    const order = [byLabel("Progress area"), period, byLabel("Layout"), button("Filter"), button("Display"), button("New task")];
     for (const el of order) expect(el).not.toBeNull();
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -250,7 +244,7 @@ describe("List carry label", () => {
     const data = boardData();
     data.taskFields.t1 = { ...data.taskFields.t1!, carryCount: 1 };
     mockFetch();
-    await render({ url: "/?view=list", flags: ON, data, timeline: TIMELINE, options: OPTIONS });
+    await render({ url: "/?view=list", data, timeline: TIMELINE, options: OPTIONS });
     expect(q("[data-view=list]")!.textContent).toContain("From sprint 5");
     expect(q("[data-view=list]")!.textContent).not.toContain("Moved 1");
   });

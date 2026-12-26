@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import { CalendarDays, Check, ChevronDown, ChevronRight, Link2, UsersRound, X } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -585,6 +586,8 @@ function CalendarSidebarContent({
               .map((r) => ({ id: r.roleRefId, label: r.label }))}
             onArchive={(h) => archiveRole(h.id, h.label)}
           />
+          <HuntSpot spot="timesheet-entry" className="self-start" />
+          <HuntSpot spot="jobx-extension" className="self-start" />
         </div>
       )}
     </>

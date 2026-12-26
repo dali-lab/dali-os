@@ -23,7 +23,6 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { toDatetimeLocal } from "~/education/components/OfferingFields";
 import { SessionCalendar, type CalendarSession } from "~/education/components/manage/SessionCalendar";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { portalJourneyPath, withJourneyBase } from "~/journeys/lib/paths";
 import {
   addDays,
@@ -145,10 +144,9 @@ export function CourseHub({
   const chrome = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
-  const journeysOn = useFeatureFlag("onboarding-journeys");
   const journey = !basePath.startsWith("/portal")
     ? data.journey
-    : journeysOn && data.journey
+    : data.journey
       ? withJourneyBase(data.journey, portalJourneyPath(data.offering.id))
       : null;
   const tab = resolveHubTab(searchParams.get("tab"));

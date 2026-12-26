@@ -51,7 +51,6 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/lib/pixel-lab-access.server", () => ({ canEnterPixelLab: vi.fn(async () => false) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => false) }));
 
 import AlumniWelcome, { loader } from "./alumni.welcome";
 import AlumniCloset, { loader as closetLoader } from "./alumni.closet";
@@ -59,7 +58,6 @@ import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 
 let root: Root | null = null;
 afterEach(() => {
@@ -294,11 +292,6 @@ describe("closet", () => {
     const row = { ...avatar, face: "default", item: "none", items: ["halo", "glasses"], coins: 50, owned: ["item:halo", "item:glasses"] };
     Object.assign(prisma, { pixelAvatar: { findUnique: vi.fn(async () => row) } });
     const data = await closetLoader({ request: new Request("https://os.example/alumni/closet") } as never);
-    expect(data).toEqual(expect.objectContaining({ coins: 50, journeys: false, avatar: expect.objectContaining({ items: ["glasses", "halo"] }) }));
-    vi.mocked(isFeatureEnabled).mockResolvedValueOnce(true);
-    expect(await closetLoader({ request: new Request("https://os.example/alumni/closet") } as never)).toEqual(
-      expect.objectContaining({ journeys: true }),
-    );
-    expect(isFeatureEnabled).toHaveBeenLastCalledWith("onboarding-journeys", "u1", expect.anything(), expect.any(Request));
+    expect(data).toEqual(expect.objectContaining({ coins: 50, avatar: expect.objectContaining({ items: ["glasses", "halo"] }) }));
   });
 });

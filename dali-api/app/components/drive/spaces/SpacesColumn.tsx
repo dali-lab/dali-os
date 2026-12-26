@@ -14,7 +14,7 @@ export type ActiveSpace =
   | { kind: "project" | "course"; id: string };
 
 const ROW =
-  "relative flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors";
+  "relative flex h-8 w-full shrink-0 touch:h-[40px] items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors";
 const IDLE = "text-muted-foreground hover:bg-os-hover hover:text-foreground";
 const ACTIVE = "font-semibold text-foreground";
 
@@ -38,6 +38,16 @@ export function isActive(active: ActiveSpace, kind: ActiveSpace["kind"], id?: st
   return active.kind === kind && (id === undefined || ("id" in active && active.id === id));
 }
 
+export type SpacesColumnProps = {
+  data: SpacesColumnData;
+  active: ActiveSpace;
+  onHome: () => void;
+  onSpace: (target: { kind: "mine" | "lab" | "core" | "all-projects" | "all-courses" } | { kind: "project" | "course"; id: string }) => void;
+  onPast: () => void;
+  onTrash: () => void;
+  className?: string;
+};
+
 /** The spaces list inside the Drive page: Home, My Drive, Lab, Core, your projects and courses, then Past and Trash. */
 export function SpacesColumn({
   data,
@@ -46,20 +56,22 @@ export function SpacesColumn({
   onSpace,
   onPast,
   onTrash,
-}: {
-  data: SpacesColumnData;
-  active: ActiveSpace;
-  onHome: () => void;
-  onSpace: (target: { kind: "mine" | "lab" | "core" | "all-projects" | "all-courses" } | { kind: "project" | "course"; id: string }) => void;
-  onPast: () => void;
-  onTrash: () => void;
-}) {
+  className = "w-[232px] shrink-0 self-stretch border-r border-border pr-3 max-lg:hidden",
+}: SpacesColumnProps) {
   const navRef = useRef<HTMLElement | null>(null);
-  const [pill, setPill] = useState<{ top: number; height: number } | null>(null);
+  const [pill, setPill] = useState<{ top: number; height: number; left: number; width: number } | null>(null);
   const activeKey = "id" in active ? `${active.kind}:${active.id}` : active.kind;
   useLayoutEffect(() => {
-    const row = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    setPill(row ? { top: row.offsetTop, height: row.offsetHeight } : null);
+    const nav = navRef.current;
+    const place = () => {
+      const row = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+      setPill(row ? { top: row.offsetTop, height: row.offsetHeight, left: row.offsetLeft, width: row.offsetWidth } : null);
+    };
+    place();
+    if (!nav || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(place);
+    ro.observe(nav);
+    return () => ro.disconnect();
   }, [activeKey, data]);
   const spaceRows = (kind: "project" | "course", spaces: SpaceLink[]) =>
     spaces.map((s) => (
@@ -73,14 +85,14 @@ export function SpacesColumn({
       aria-label="Spaces"
       ref={navRef}
       data-testid="drive-spaces-column"
-      className="relative flex w-[232px] shrink-0 flex-col gap-0.5 self-stretch overflow-y-auto border-r border-border pr-3"
+      className={cn("relative flex flex-col gap-0.5 overflow-y-auto", className)}
     >
       {pill && (
         <span
           aria-hidden
           data-testid="drive-space-pill"
           style={pill}
-          className="absolute left-0 right-3 rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)] transition-[top,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+          className="absolute rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)] transition-[top,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
         />
       )}
       <Row testid="drive-space-home" active={isActive(active, "home")} onClick={onHome}>

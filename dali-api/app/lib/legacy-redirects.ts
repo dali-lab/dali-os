@@ -32,6 +32,18 @@ const hiringHome = (view: string) => (search: URLSearchParams) => {
   return `/hiring?${next}`;
 };
 
+const termFormMoves = ["core", "projects"].flatMap((area) =>
+  ["intent-to-work", "project-bids", "level-up"].flatMap((slot): LegacyRedirect[] => [
+    { path: `${area}/${slot}`, to: `/core/term-forms/${slot}`, status: 302, query: "keep" },
+    {
+      path: `${area}/${slot}/:userId`,
+      to: ({ params }) => `/core/term-forms/${slot}?open=${seg(params.userId)}`,
+      status: 302,
+      query: "keep",
+    },
+  ]),
+);
+
 export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   ...adminMoves.map(([from, to]): LegacyRedirect => ({ path: `admin/${from}`, to, status: 301, query: "keep" })),
   { path: "admin/activities/:id", to: ({ params }) => `/admin/onboarding/${seg(params.id)}`, status: 301, query: "keep" },
@@ -58,7 +70,7 @@ export const LEGACY_REDIRECTS: LegacyRedirect[] = [
   { path: "intern-to-full", to: "/fellowship", status: 301, query: "drop" },
   { path: "help/:slug", to: ({ params }) => `/help/articles/${seg(params.slug)}`, status: 301, query: "drop" },
 
-  { path: "internal-processes/level-up", to: "/core/level-up", status: 302, query: "keep" },
+  { path: "internal-processes/level-up", to: "/core/term-forms/level-up", status: 302, query: "keep" },
   { path: "core/access/roles", to: "/core/access", status: 302, query: "keep" },
   { path: "core/access/domains", to: "/core/access", status: 302, query: "keep" },
   { path: "core/communications/email-senders", to: "/admin/messaging/senders", status: 302, query: "drop" },
@@ -95,13 +107,8 @@ export const LEGACY_REDIRECTS: LegacyRedirect[] = [
     query: "drop",
   },
 
+  ...termFormMoves,
   { path: "projects/staffing", to: "/core/staffing", status: 302, query: "keep" },
-  { path: "projects/intent-to-work", to: "/core/intent-to-work", status: 302, query: "keep" },
-  { path: "projects/intent-to-work/:userId", to: ({ params }) => `/core/intent-to-work/${seg(params.userId)}`, status: 302, query: "keep" },
-  { path: "projects/project-bids", to: "/core/project-bids", status: 302, query: "keep" },
-  { path: "projects/project-bids/:userId", to: ({ params }) => `/core/project-bids/${seg(params.userId)}`, status: 302, query: "keep" },
-  { path: "projects/level-up", to: "/core/level-up", status: 302, query: "keep" },
-  { path: "projects/level-up/:userId", to: ({ params }) => `/core/level-up/${seg(params.userId)}`, status: 302, query: "keep" },
   { path: "admin/announcements", to: "/core/communications/announcements", status: 302, query: "keep" },
   { path: "admin/email", to: "/core/communications/email", status: 302, query: "keep" },
 ];

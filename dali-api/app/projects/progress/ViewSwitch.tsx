@@ -6,22 +6,9 @@ import { VIEW_LABELS } from "./toolbar-options";
 
 const LAYOUT_ICONS = { board: SquareKanban, list: LayoutList, timeline: ChartGantt, outline: ListTree } as const;
 
-export function ViewSwitch() {
-  const { view, views, unified, setView } = useProgressView();
-  if (unified) return null;
-  return (
-    <Segmented
-      ariaLabel="Progress view"
-      value={view}
-      onChange={setView}
-      options={views.map((v) => ({ value: v, label: VIEW_LABELS[v] }))}
-    />
-  );
-}
-
 export function SideSwitch() {
-  const { side, sides, unified, setSide } = useProgressView();
-  if (!unified || sides.length < 2) return null;
+  const { side, sides, setSide } = useProgressView();
+  if (sides.length < 2) return null;
   return (
     <Segmented<ProgressSide>
       ariaLabel="Progress area"
@@ -33,8 +20,8 @@ export function SideSwitch() {
 }
 
 export function LayoutSwitch() {
-  const { view, layouts, unified, setView } = useProgressView();
-  if (!unified || layouts.length < 2) return null;
+  const { view, layouts, setView } = useProgressView();
+  if (layouts.length < 2) return null;
   return (
     <Segmented<ProgressView>
       ariaLabel="Layout"

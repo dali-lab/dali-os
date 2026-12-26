@@ -1,5 +1,4 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
 import { mergeTaskFields, type ProgressBoardData, type ProgressShellProps, type ProgressTask, type ProgressTimelineData } from "./types";
@@ -46,6 +45,5 @@ export function useProgress(): ProgressContextValue {
 
 export function useEpicManagement(): boolean {
   const { boardKind } = useProgress();
-  const flag = useFeatureFlag("epic-story-management");
-  return flag && boardPolicy(boardKind).epicManagement;
+  return boardPolicy(boardKind).epicManagement;
 }

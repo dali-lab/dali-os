@@ -5,7 +5,6 @@ import { copyJourneyDecks, withLiveDecks } from "./journey-decks.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { getUserRoles, isInstructor, leadDomainIds } from "~/lib/roles";
 import { isOfferingInstructor } from "~/lib/offering-manager.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { fullName, primaryEmail } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { pruneJourneyModuleLinks } from "~/lib/session-module-links.server";
@@ -39,11 +38,10 @@ export async function requireJourneyViewer(request: Request): Promise<JourneyVie
   return viewer;
 }
 
-/** The viewer for a signed-in user, or null when journeys are off for them or they aren't a lab member. */
+/** The viewer for a signed-in user, or null when they aren't a lab member. */
 export async function resolveJourneyViewer(userId: string, request?: Request): Promise<JourneyViewer | null> {
   const roles = await getUserRoles(userId, request);
   if (!roles.isLabMember) return null;
-  if (!(await isFeatureEnabled("onboarding-journeys", userId, roles, request))) return null;
   const leads = roles.isDomainLead ? await leadDomainIds(userId, request) : [];
   return { id: userId, isCore: roles.isCore, isInstructor: roles.isInstructor, leadDomainIds: leads };
 }

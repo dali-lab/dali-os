@@ -30,7 +30,6 @@ export const PROJECTS_EXTRA_TOOLS: McpTool[] = [
   {
     def: GET_PROJECT_INFRASTRUCTURE_TOOL,
     run: (ctx, args) => runGetProjectInfrastructure(ctx, args as { projectId: string }),
-    featureFlag: "infra-dashboard",
   },
   {
     def: LIST_BOARD_TASKS_TOOL,
