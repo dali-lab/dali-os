@@ -1,4 +1,4 @@
-import { PageTitle } from "~/components/PageTitle";
+import { Masthead } from "~/components/Masthead";
 import { Button } from "~/components/ui/Button";
 import { useState } from "react";
 import { Outlet, redirect, useFetcher, useRouteLoaderData } from "react-router";
@@ -57,38 +57,34 @@ export default function StoriesLayout() {
 
   return (
     <div>
-      <PageTitle hidden>Stories</PageTitle>
-      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-4">
-        <p className="mr-auto text-xs font-semibold text-muted-foreground">
-          {new Date().toLocaleDateString("en-US", {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-            timeZone: "America/New_York",
-          })}
-        </p>
-          {canCurate && (
+      <Masthead
+        eyebrow={new Date().toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+          timeZone: "America/New_York",
+        })}
+        title="Everything DALI"
+        actions={
+          <>
+            {canCurate && (
+              <Button variant="secondary" onClick={() => setEditing((on) => !on)} aria-pressed={editing}>
+                {editing ? <Check className="size-icon" /> : <Pencil className="size-icon" />}
+                {editing ? "Done" : "Edit"}
+              </Button>
+            )}
             <Button
-              variant="secondary"
-              onClick={() => setEditing((on) => !on)}
-              aria-pressed={editing}
+              variant="primary"
+              onClick={() => fetcher.submit({ intent: "createPost" }, { method: "post", action: "/stories" })}
+              disabled={fetcher.state !== "idle"}
             >
-              {editing ? <Check className="size-icon" /> : <Pencil className="size-icon" />}
-              {editing ? "Done" : "Edit"}
+              <PenLine className="size-icon" />
+              Write
             </Button>
-          )}
-          <Button
-            variant="primary"
-            onClick={() =>
-              fetcher.submit({ intent: "createPost" }, { method: "post", action: "/stories" })
-            }
-            disabled={fetcher.state !== "idle"}
-          >
-            <PenLine className="size-icon" />
-            Write
-          </Button>
-      </div>
+          </>
+        }
+      />
       <Outlet context={{ editing } satisfies StoriesOutletContext} />
     </div>
   );

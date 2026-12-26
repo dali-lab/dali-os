@@ -102,8 +102,6 @@ export const PLACES: Record<string, string> = {
   "routes/settings.notifications.tsx": "routes/settings.tsx",
   "routes/settings.security.tsx": "routes/settings.tsx",
   "routes/settings.tsx": "routes/settings.tsx",
-  "routes/stories._index.tsx": "routes/stories.tsx",
-  "routes/stories.tsx": "routes/stories.tsx",
   "routes/stories.write.$postId.tsx": "routes/stories.write.$postId.tsx",
   "signing/routes/core.agreements.tsx": "signing/components/AgreementsConsole.tsx",
   "signing/routes/sign._index.tsx": "signing/routes/sign._index.tsx",
@@ -411,4 +409,10 @@ export const TRAILS: Record<string, string> = {
   "signing/routes/hiring.cycles.$cycleId.confidentiality.tsx": "Hiring / Confidentiality agreement",
   "signing/routes/sign.$bindingId.tsx": "Documents to sign / {name}",
   "signing/routes/sign._index.tsx": "Documents to sign",
+};
+
+/** The front page of something the lab publishes: `<Masthead>`. */
+export const FRONT: Record<string, string> = {
+  "routes/stories._index.tsx": "routes/stories.tsx",
+  "routes/stories.tsx": "routes/stories.tsx",
 };

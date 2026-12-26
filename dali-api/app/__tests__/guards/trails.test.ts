@@ -4,7 +4,7 @@ import { type Crumb, resolveHandleTrail, resolvePageBarTrail } from "~/component
 import { pageBarCrumbs } from "~/components/shell/page-bar-model";
 import { stripAppTitle } from "~/drive/lib/page-title";
 import routeConfig from "~/routes";
-import { NAMED, OTHER, PLACES, TRAILS, NO_TRAIL } from "./page-titles.table";
+import { FRONT, NAMED, OTHER, PLACES, TRAILS, NO_TRAIL } from "./page-titles.table";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 
@@ -66,7 +66,7 @@ function trailOf(file: string, search: string): string | null {
   return crumbs && crumbs.map((c) => c.label).join(" / ");
 }
 
-const FILES = Object.keys({ ...PLACES, ...NAMED, ...OTHER });
+const FILES = Object.keys({ ...PLACES, ...NAMED, ...FRONT, ...OTHER });
 
 describe("page trails", () => {
   it("lists a trail for every page", () => {

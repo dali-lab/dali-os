@@ -4,7 +4,7 @@ import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { describe, expect, it } from "vitest";
 import { ADMIN_SECTIONS } from "~/admin/adminNav";
 import routeConfig from "~/routes";
-import { NAMED, OTHER, PLACES } from "./page-titles.table";
+import { FRONT, NAMED, OTHER, PLACES } from "./page-titles.table";
 
 const APP = resolve(__dirname, "../..");
 const read = (file: string) => readFileSync(join(APP, file), "utf8");
@@ -27,7 +27,7 @@ async function pages(): Promise<string[]> {
 
 describe("page titles", () => {
   it("lists every page once", async () => {
-    const listed = [PLACES, NAMED, OTHER].flatMap((t) => Object.keys(t));
+    const listed = [PLACES, NAMED, FRONT, OTHER].flatMap((t) => Object.keys(t));
     expect(listed.filter((f, i) => listed.indexOf(f) !== i)).toEqual([]);
     expect((await pages()).filter((f) => !listed.includes(f))).toEqual([]);
   });
@@ -38,6 +38,12 @@ describe("page titles", () => {
 
   it.each(Object.entries(NAMED))("%s shows its name", (_, file) => {
     expect(/<PageTitle(?! hidden)[\s>]|<RecordHeader/.test(read(file)), file).toBe(true);
+  });
+
+  it.each(Object.entries(FRONT))("%s opens with a masthead, and nothing else does", (_, file) => {
+    expect(read(file), file).toMatch(/<Masthead[\s>]/);
+    const files = globSync("**/*.tsx", { cwd: APP }).filter((f) => !f.includes("__tests__") && /<Masthead[\s>]/.test(read(f)));
+    expect(files.filter((f) => !Object.values(FRONT).includes(f))).toEqual([]);
   });
 
   it("gives the applicant form and its reopen page a heading too", () => {

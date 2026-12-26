@@ -29,7 +29,7 @@ A page about one named thing shows its name. A place you go to find things doesn
 - **Title**: one project, person, organization, application, meeting, cycle, course or album, on all
   its tabs, with its status beside it. Also a document, a full-page form or agreement, and a page
   with no sidebar or trail. Use `<PageTitle>`, or `RecordHeader` with a line and actions.
-- Home keeps its greeting. It is the only exception.
+- Home keeps its greeting, and Stories opens with a `Masthead`. They are the only exceptions.
 - An Admin page has no description line. Put an explanation in an `InfoTip` beside the main action.
 - **The trail** is section / page / open tab / record, in sentence case. Each part is that place's own
   label; a record goes last by its name, and its own tabs stay out. The last part never links, and a
@@ -338,6 +338,13 @@ so the page still belongs here.
   `PageTitle` and `SectionHeading`.
 - **Props**: `size` is `page` (32 to 48px), `moment` (24 to 32px) or `card` (20px); `as` is the
   heading level.
+
+### Front page: `Masthead`
+
+- **For**: the front page of something the lab publishes. Today that is Stories.
+- **Not for**: an article, an editor, a list, a board or a dashboard.
+- **Props**: `eyebrow` (the date), `title`, and `actions`, which sit at the right and move below
+  the title when the page is narrow.
 
 ## 12. Values
 
