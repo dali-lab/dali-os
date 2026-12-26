@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
-import { addDays, addMinutes, format, set, startOfDay } from 'date-fns';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { addDays, addMinutes, format, isSameDay, set, startOfDay } from 'date-fns';
 import { Search, X } from 'lucide-react-native';
-import { colors, fonts, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { api, errorMessage } from '../../api/client';
 import type { MemberSummary } from '../../api/contract';
 import { useMembers } from '../../contexts/useMembers';
@@ -10,6 +10,10 @@ import { formatHours } from '../../utils/hours';
 import { Avatar } from '../ui/Avatar';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Button } from '../ui/Button';
+import { Choice, DayPicker } from '../ui/Choice';
+import { Eyebrow } from '../ui/Eyebrow';
+import { Switch } from '../ui/Switch';
+import { TextField } from '../ui/TextField';
 import { STEP_MINUTES, TimeStepper } from '../ui/TimeStepper';
 import { Text } from '../ui/Text';
 
@@ -24,8 +28,6 @@ interface CreateEventSheetProps {
   onCreated: (message: string) => void;
 }
 
-const inputStyle = [tw`mt-1.5 h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-cool-black`, { fontFamily: fonts.body }];
-
 /** The next quarter hour today, or 9:00 AM on a future day. */
 function nextSlot(day: Date): Date {
   const now = new Date();
@@ -35,6 +37,7 @@ function nextSlot(day: Date): Date {
 }
 
 export function CreateEventSheet({ open, day, onClose, onCreated }: CreateEventSheetProps) {
+  const { colors, tw } = useTheme();
   const { meId } = useMembers();
   const [title, setTitle] = useState('');
   const [start, setStart] = useState(() => nextSlot(day));
@@ -129,57 +132,31 @@ export function CreateEventSheet({ open, day, onClose, onCreated }: CreateEventS
           Add event
         </Button>
       }>
-      <Text style={tw`text-sm font-bold text-cool-black`}>Title</Text>
-      <TextInput value={title} onChangeText={setTitle} maxLength={200} placeholder="What’s it for?" placeholderTextColor={colors.slate400} accessibilityLabel="Title" style={inputStyle} />
+      <Eyebrow>Title</Eyebrow>
+      <TextField value={title} onChangeText={setTitle} maxLength={200} placeholder="What’s it for?" accessibilityLabel="Title" style={tw`mt-1.5`} />
 
-      <Text style={tw`mt-4 text-sm font-bold text-cool-black`}>Day</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={tw`-mx-5 mt-2`} contentContainerStyle={tw`gap-2 px-5`}>
-        {days.map((d) => {
-          const selected = format(d, 'yyyy-MM-dd') === format(start, 'yyyy-MM-dd');
-          return (
-            <Pressable
-              key={d.toISOString()}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              accessibilityLabel={format(d, 'EEEE, MMMM d')}
-              onPress={() => onDay(d)}
-              style={[tw`w-12 items-center rounded-xl border py-2`, selected ? tw`border-teal bg-teal` : tw`border-slate-200 bg-white`]}>
-              <Text style={[tw`text-[11px]`, selected ? tw`text-white` : tw`text-slate-500`]}>{format(d, 'EEE')}</Text>
-              <Text style={[tw`text-base font-bold`, selected ? tw`text-white` : tw`text-cool-black`]}>{format(d, 'd')}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <Eyebrow style={tw`mt-4`}>Day</Eyebrow>
+      <DayPicker days={days} isSelected={(d) => isSameDay(d, start)} onSelect={onDay} />
 
       <View style={tw`mt-4 flex-row gap-3`}>
         <TimeStepper label="Starts" value={start} onChange={setStart} />
         <View style={tw`flex-1`}>
-          <Text style={tw`text-sm font-bold text-cool-black`}>Ends</Text>
-          <View style={tw`mt-1.5 h-11 items-center justify-center rounded-xl bg-cool-white`}>
-            <Text style={tw`text-sm font-bold text-dark-gray`}>{format(addMinutes(start, duration), 'h:mm a')}</Text>
+          <Eyebrow>Ends</Eyebrow>
+          <View style={tw`mt-1.5 min-h-12 items-center justify-center rounded-lg bg-grey`}>
+            <Text style={tw`font-semibold`}>{format(addMinutes(start, duration), 'h:mm a')}</Text>
           </View>
         </View>
       </View>
       <View accessibilityRole="radiogroup" accessibilityLabel="Length" style={tw`mt-2 flex-row flex-wrap gap-1.5`}>
-        {DURATIONS.map((m) => {
-          const selected = m === duration;
-          return (
-            <Pressable
-              key={m}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              onPress={() => setDuration(m)}
-              style={[tw`rounded-full border px-3 py-1.5`, selected ? tw`border-teal bg-[#E6F7F7]` : tw`border-slate-200`]}>
-              <Text style={[tw`text-xs`, selected ? tw`font-bold text-navy` : tw`text-dark-gray`]}>{formatHours(m / 60)}</Text>
-            </Pressable>
-          );
-        })}
+        {DURATIONS.map((m) => (
+          <Choice key={m} selected={m === duration} label={formatHours(m / 60)} onPress={() => setDuration(m)} />
+        ))}
       </View>
 
-      <Text style={tw`mt-4 text-sm font-bold text-cool-black`}>Location</Text>
-      <TextInput value={location} onChangeText={setLocation} maxLength={300} placeholder="Optional" placeholderTextColor={colors.slate400} accessibilityLabel="Location" style={inputStyle} />
+      <Eyebrow style={tw`mt-4`}>Location</Eyebrow>
+      <TextField value={location} onChangeText={setLocation} maxLength={300} placeholder="Optional" accessibilityLabel="Location" style={tw`mt-1.5`} />
 
-      <Text style={tw`mt-4 text-sm font-bold text-cool-black`}>Invite</Text>
+      <Eyebrow style={tw`mt-4`}>Invite</Eyebrow>
       {invited.length > 0 ? (
         <View style={tw`mt-2 flex-row flex-wrap gap-1.5`}>
           {invited.map((p) => (
@@ -188,29 +165,26 @@ export function CreateEventSheet({ open, day, onClose, onCreated }: CreateEventS
               accessibilityRole="button"
               accessibilityLabel={`Remove ${p.name}`}
               onPress={() => setInvited((list) => list.filter((x) => x.id !== p.id))}
-              style={tw`flex-row items-center gap-1.5 rounded-full bg-pale-blue py-1 pl-1 pr-2.5`}>
+              style={tw`flex-row items-center gap-1.5 min-h-11 rounded-lg bg-tint px-2.5 py-1`}>
               <Avatar name={p.name} size="xs" />
-              <Text style={tw`text-xs font-bold text-navy`}>{p.name}</Text>
-              <X size={12} color={colors.navy} />
+              <Text style={tw`shrink text-detail font-semibold`}>{p.name}</Text>
+              <X size={16} color={colors.text} />
             </Pressable>
           ))}
         </View>
       ) : null}
-      <View style={tw`mt-2 h-11 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-3`}>
-        <Search size={16} color={colors.slate400} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search people by name"
-          placeholderTextColor={colors.slate400}
-          accessibilityLabel="Search people to invite"
-          autoCorrect={false}
-          style={[tw`flex-1 text-sm text-cool-black`, { fontFamily: fonts.body }]}
-        />
-        {searching ? <ActivityIndicator size="small" color={colors.teal} /> : null}
-      </View>
+      <TextField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search people by name"
+        accessibilityLabel="Search people to invite"
+        autoCorrect={false}
+        leading={<Search size={18} color={colors.faint} />}
+        trailing={searching ? <ActivityIndicator size="small" color={colors.blue} /> : null}
+        style={tw`mt-1.5`}
+      />
       {matches.length > 0 ? (
-        <View style={tw`mt-1.5 overflow-hidden rounded-xl border border-slate-200`}>
+        <View style={tw`mt-1.5 overflow-hidden rounded-xl border border-line`}>
           {matches.map((p, i) => (
             <Pressable
               key={p.id}
@@ -220,11 +194,11 @@ export function CreateEventSheet({ open, day, onClose, onCreated }: CreateEventS
                 setInvited((list) => [...list, p]);
                 setQuery('');
               }}
-              style={({ pressed }) => [tw`flex-row items-center gap-2.5 px-3 py-2`, i > 0 && tw`border-t border-slate-100`, pressed && tw`bg-slate-50`]}>
+              style={({ pressed }) => [tw`flex-row items-center min-h-12 gap-2.5 px-3 py-2`, i > 0 && tw`border-t border-line`, pressed && tw`bg-grey`]}>
               <Avatar name={p.name} size="xs" />
               <View style={tw`flex-1`}>
-                <Text style={tw`text-sm text-cool-black`}>{p.name}</Text>
-                {p.title ? <Text style={tw`text-xs text-slate-500`}>{p.title}</Text> : null}
+                <Text>{p.name}</Text>
+                {p.title ? <Text style={tw`text-detail text-second`}>{p.title}</Text> : null}
               </View>
             </Pressable>
           ))}
@@ -234,34 +208,28 @@ export function CreateEventSheet({ open, day, onClose, onCreated }: CreateEventS
       <View style={tw`mt-5 gap-3`}>
         <View style={tw`flex-row items-center gap-3`}>
           <View style={tw`flex-1`}>
-            <Text style={tw`text-sm font-bold text-cool-black`}>Add to Google Calendar</Text>
-            <Text style={tw`text-xs text-slate-500`}>On your linked calendar, with email invites</Text>
+            <Text style={tw`font-semibold`}>Add to Google Calendar</Text>
+            <Text style={tw`text-detail text-second`}>On your linked calendar, with email invites</Text>
           </View>
           <Switch
             accessibilityLabel="Add to Google Calendar"
             value={addToGoogle}
             onValueChange={setAddToGoogle}
-            trackColor={{ true: colors.teal, false: colors.slate300 }}
-            thumbColor={colors.white}
-            ios_backgroundColor={colors.slate300}
           />
         </View>
         <View style={[tw`flex-row items-center gap-3`, !addToGoogle && tw`opacity-50`]}>
-          <Text style={tw`flex-1 text-sm font-bold text-cool-black`}>Google Meet link</Text>
+          <Text style={tw`flex-1 font-semibold`}>Google Meet link</Text>
           <Switch
             accessibilityLabel="Add a Google Meet link"
             value={addToGoogle && addMeet}
             disabled={!addToGoogle}
             onValueChange={setAddMeet}
-            trackColor={{ true: colors.teal, false: colors.slate300 }}
-            thumbColor={colors.white}
-            ios_backgroundColor={colors.slate300}
           />
         </View>
       </View>
 
       {error ? (
-        <Text accessibilityLiveRegion="polite" style={tw`mt-3 text-sm text-dark-coral`}>
+        <Text accessibilityLiveRegion="polite" style={tw`mt-3 text-body text-danger`}>
           {error}
         </Text>
       ) : null}

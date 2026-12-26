@@ -3,9 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
-    "@expo-google-fonts/dm-mono": "^0.4.2",
-    "@expo-google-fonts/inter": "^0.4.2",
-    "@expo-google-fonts/pt-sans": "^0.4.1",
+    "@expo-google-fonts/mulish": "^0.4.2",
     "date-fns": "^4.4.0",
     "expo": "~57.0.31",
     "expo-asset": "~57.0.20",

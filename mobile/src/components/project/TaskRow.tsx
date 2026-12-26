@@ -1,38 +1,32 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronRight } from 'lucide-react-native';
-import { colors, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import type { Task } from '../../types/project';
-import { STATUS_META } from '../../utils/taskStatus';
+import { isClosed, STATUS_META } from '../../utils/taskStatus';
 import { formatShortDate } from '../../utils/time';
+import { Tag } from '../ui/Tag';
 import { Text } from '../ui/Text';
 
 export function TaskRow({ task, onOpen, first }: { task: Task; onOpen: () => void; first?: boolean }) {
+  const { tw } = useTheme();
   const meta = STATUS_META[task.status];
-  const done = task.status === 'Done' || task.status === 'Cancelled';
+  const details = [task.dueDate && `Due ${formatShortDate(task.dueDate)}`, task.role].filter(Boolean).join(' · ');
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onOpen}
-      style={({ pressed }) => [
-        tw`flex-row items-center gap-3 px-3 py-3`,
-        !first && tw`border-t border-slate-100`,
-        pressed && tw`bg-slate-50`,
-      ]}>
-      <View style={[tw`h-2.5 w-2.5 rounded-full`, tw.style(meta.dot)]} />
+      style={({ pressed }) => [tw`min-h-14 flex-row items-center gap-3 px-4 py-3`, !first && tw`border-t border-line`, pressed && tw`bg-grey`]}>
       <View style={tw`flex-1`}>
-        <Text
-          numberOfLines={1}
-          style={[tw`text-sm`, done ? [tw`text-slate-400`, { textDecorationLine: 'line-through' }] : tw`font-bold text-cool-black`]}>
+        <Text numberOfLines={1} style={isClosed(task.status) ? tw`text-second line-through` : tw`font-semibold`}>
           {task.title}
         </Text>
-        <Text numberOfLines={1} style={tw`text-xs text-slate-500`}>
-          {meta.label}
-          {task.dueDate ? ` · Due ${formatShortDate(task.dueDate)}` : ''}
-          {task.role ? ` · ${task.role}` : ''}
-        </Text>
+        {details ? (
+          <Text numberOfLines={1} style={tw`text-detail text-second`}>
+            {details}
+          </Text>
+        ) : null}
       </View>
-      <ChevronRight size={16} color={colors.slate300} />
+      <Tag status={meta.color}>{meta.label}</Tag>
     </Pressable>
   );
 }

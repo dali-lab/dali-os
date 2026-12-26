@@ -1,4 +1,4 @@
-import { colors as C } from '../../theme';
+import { brand as C } from '../../theme';
 
 export type TileShape = 'dot' | 'ring' | 'flower' | 'asterisk' | 'quarter' | 'half' | 'solid' | 'loose';
 

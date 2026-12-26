@@ -1,34 +1,31 @@
 import React from 'react';
 import { View } from 'react-native';
-import { tw } from '../../theme';
+import { useTheme, type StatusColor } from '../../theme';
 import type { ExpenseStatus, ExpenseSummary } from '../../api/contract';
-import { Tag, type TagTone } from '../ui/Tag';
+import { Tag } from '../ui/Tag';
 
-const STATUS: Record<ExpenseStatus, { label: string; tone: TagTone }> = {
-  DRAFT: { label: 'Draft', tone: 'neutral' },
-  SUBMITTED: { label: 'Submitted', tone: 'blue' },
-  RETURNED: { label: 'Returned', tone: 'amber' },
-  APPROVED: { label: 'Approved', tone: 'green' },
-  PAID: { label: 'Paid', tone: 'violet' },
+const STATUS: Record<ExpenseStatus, { label: string; color: StatusColor }> = {
+  DRAFT: { label: 'Draft', color: 'unset' },
+  SUBMITTED: { label: 'In review', color: 'waiting' },
+  RETURNED: { label: 'Needs changes', color: 'waiting' },
+  APPROVED: { label: 'Approved', color: 'done' },
+  PAID: { label: 'Paid', color: 'done' },
 };
 
-export function StatusPills({ expense }: { expense: Pick<ExpenseSummary, 'status' | 'matched' | 'noReceipt'> }) {
-  const s = STATUS[expense.status];
+type PillFields = Pick<ExpenseSummary, 'status' | 'paidWith' | 'matched' | 'noReceipt'>;
+
+function statusOf({ status, paidWith, matched }: PillFields) {
+  if (status === 'APPROVED' && paidWith === 'STAFF_CARD') return { ...STATUS.APPROVED, label: matched ? 'Matched' : 'Reviewed' };
+  return STATUS[status];
+}
+
+export function StatusPills({ expense }: { expense: PillFields }) {
+  const { tw } = useTheme();
+  const s = statusOf(expense);
   return (
     <View style={tw`flex-row flex-wrap items-center gap-1.5`}>
-      <Tag tone={s.tone} size="sm">
-        {s.label}
-      </Tag>
-      {expense.matched ? (
-        <Tag tone="green" size="sm">
-          Matched
-        </Tag>
-      ) : null}
-      {expense.noReceipt ? (
-        <Tag tone="rose" size="sm">
-          No receipt
-        </Tag>
-      ) : null}
+      <Tag status={s.color}>{s.label}</Tag>
+      {expense.noReceipt ? <Tag status="waiting">No receipt</Tag> : null}
     </View>
   );
 }

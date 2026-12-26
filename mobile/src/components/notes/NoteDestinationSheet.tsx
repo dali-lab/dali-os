@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { BookOpen, ChevronRight, Search, User } from 'lucide-react-native';
-import { colors, fonts, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { api, errorMessage } from '../../api/client';
 import type { Notebook } from '../../api/contract';
 import type { NoteDestination } from '../../utils/notePages';
 import { formatShortDate } from '../../utils/time';
 import { BottomSheet } from '../ui/BottomSheet';
 import { Eyebrow } from '../ui/Eyebrow';
+import { TextField } from '../ui/TextField';
 import { Text } from '../ui/Text';
 
 interface NoteDestinationSheetProps {
@@ -18,29 +19,31 @@ interface NoteDestinationSheetProps {
 }
 
 function Row({ icon, label, detail, onPress }: { icon: React.ReactNode; label: string; detail?: string; onPress: () => void }) {
+  const { colors, tw } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [tw`flex-row items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5`, pressed && tw`bg-slate-50`]}>
-      <View style={tw`h-8 w-8 items-center justify-center rounded-lg bg-pale-blue`}>{icon}</View>
+      style={({ pressed }) => [tw`flex-row items-center min-h-14 gap-3 rounded-xl border border-line px-3 py-2.5`, pressed && tw`bg-grey`]}>
+      <View style={tw`h-8 w-8 items-center justify-center rounded-lg bg-tint`}>{icon}</View>
       <View style={tw`flex-1`}>
-        <Text numberOfLines={1} style={tw`text-sm font-bold text-cool-black`}>
+        <Text numberOfLines={1} style={tw`font-semibold`}>
           {label}
         </Text>
         {detail ? (
-          <Text numberOfLines={1} style={tw`text-xs text-slate-500`}>
+          <Text numberOfLines={1} style={tw`text-detail text-second`}>
             {detail}
           </Text>
         ) : null}
       </View>
-      <ChevronRight size={16} color={colors.slate400} />
+      <ChevronRight size={18} color={colors.faint} />
     </Pressable>
   );
 }
 
 /** Pick where a new note goes, the way the web's notebook picker does: your notes, or a notebook you can edit. */
 export function NoteDestinationSheet({ open, title, onClose, onPick }: NoteDestinationSheetProps) {
+  const { colors, tw } = useTheme();
   const [query, setQuery] = useState('');
   const [notebooks, setNotebooks] = useState<Notebook[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +73,7 @@ export function NoteDestinationSheet({ open, title, onClose, onPick }: NoteDesti
   const notebookRow = (n: Notebook) => (
     <Row
       key={n.id}
-      icon={<BookOpen size={16} color={colors.navy} />}
+      icon={<BookOpen size={18} color={colors.blue} />}
       label={n.title}
       detail={[n.path, `${n.tabCount} note${n.tabCount === 1 ? '' : 's'}`, n.lastNoteAt ? `last ${formatShortDate(n.lastNoteAt)}` : null].filter(Boolean).join(' · ')}
       onPress={() => onPick({ kind: 'notebook', notebook: n })}
@@ -79,26 +82,23 @@ export function NoteDestinationSheet({ open, title, onClose, onPick }: NoteDesti
 
   return (
     <BottomSheet open={open} onClose={onClose} title={title} description="Choose where this note is filed">
-      <Row icon={<User size={16} color={colors.navy} />} label="My notes" detail="Private to you until you share it" onPress={() => onPick({ kind: 'personal' })} />
+      <Row icon={<User size={18} color={colors.blue} />} label="My notes" detail="Private to you until you share it" onPress={() => onPick({ kind: 'personal' })} />
 
-      <View style={tw`mt-4 h-10 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-3`}>
-        <Search size={16} color={colors.slate400} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search notebooks"
-          placeholderTextColor={colors.slate400}
-          accessibilityLabel="Search notebooks"
-          autoCorrect={false}
-          returnKeyType="search"
-          style={[tw`flex-1 text-sm text-cool-black`, { fontFamily: fonts.body }]}
-        />
-      </View>
+      <TextField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search notebooks"
+        accessibilityLabel="Search notebooks"
+        autoCorrect={false}
+        returnKeyType="search"
+        leading={<Search size={18} color={colors.faint} />}
+        style={tw`mt-4`}
+      />
 
-      {error ? <Text style={tw`mt-3 text-sm text-dark-coral`}>{error}</Text> : null}
-      {!notebooks && !error ? <ActivityIndicator style={tw`mt-6`} color={colors.teal} /> : null}
+      {error ? <Text style={tw`mt-3 text-danger`}>{error}</Text> : null}
+      {!notebooks && !error ? <ActivityIndicator style={tw`mt-6`} color={colors.blue} /> : null}
       {notebooks && notebooks.length === 0 ? (
-        <Text style={tw`mt-4 text-center text-sm text-slate-500`}>{query ? 'No notebooks match.' : 'You have no notebooks yet. Make one in DALI OS.'}</Text>
+        <Text style={tw`mt-4 text-center text-second`}>{query ? 'No notebooks match.' : 'You have no notebooks yet. Make one in DALI OS.'}</Text>
       ) : null}
       {suggested.length > 0 ? (
         <>
