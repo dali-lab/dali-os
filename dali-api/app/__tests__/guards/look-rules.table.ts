@@ -30,6 +30,7 @@ const lineOf = (source: string, index: number) => source.slice(0, index).split("
 const matches = (source: string, re: RegExp) => [...source.matchAll(re)].map((m) => lineOf(source, m.index));
 const level = (el: El) =>
   el.name === "PageTitle" || el.name === "RecordHeader" ? 1
+  : el.name === "DisplayTitle" ? Number(/\d/.exec(el.attr("as") ?? "")?.[0] ?? (el.attr("as") ? 0 : 2))
   : el.name === "SectionHeading" ? (el.attr("level") === "{3}" ? 3 : 2)
   : Number(/^h([1-6])$/.exec(el.name)?.[1] ?? 0);
 
@@ -380,6 +381,18 @@ export const RULES = {
     breaks: ['<header><h1 className="text-2xl">Projects</h1><p>Everything we build.</p></header>'],
     allows: ["<PageTitle hidden>Projects</PageTitle>"],
   },
+  "display heading where people work": {
+    use: "PageTitle, SectionHeading or ModalHeader. DisplayTitle is for a front page, a color card or a result.",
+    find: each((e) => e.name === "DisplayTitle" && inside(e, /^(Table|FilterBar|PageTabRow|Tabs|RecordHeader|SidePanelContent|PanelHeader|ModalHeader|ModalFooter|KanbanBoard|FormField)$/)),
+    breaks: ['<Table><tbody><tr><td><DisplayTitle size="card">Ada</DisplayTitle></td></tr></tbody></Table>', '<ModalHeader><DisplayTitle size="moment">New project</DisplayTitle></ModalHeader>'],
+    allows: ['<header><DisplayTitle as="h1" size="page">Everything DALI</DisplayTitle></header>'],
+  },
+  "display heading restyled": {
+    use: "A size of DisplayTitle. className is for layout.",
+    find: each((e) => e.name === "DisplayTitle" && /(?<![\w-])(?:font-|text-(?:xs|sm|base|lg|2xl|3xl|\[)|tracking-|leading-)/.test(e.cls)),
+    breaks: ['<DisplayTitle size="page" className="text-sm font-bold">Stories</DisplayTitle>'],
+    allows: ['<DisplayTitle size="page" className="mt-2 text-center">Stories</DisplayTitle>'],
+  },
   "empty header row": {
     use: "PageTitle hidden on its own, with no header around it.",
     find: each((e) => /^(header|div)$/.test(e.name) && e.text.length === 0 && e.children.length === 1 && e.children[0]!.name === "PageTitle" && e.children[0]!.attr("hidden") !== undefined && !/\{/.test(e.node.parent.getText().slice(e.node.getText().length).replace(/<PageTitle[\s\S]*?<\/PageTitle>/, ""))),
@@ -433,7 +446,7 @@ export const RULES = {
   },
 
   "tag in a colored wash": {
-    use: "StatusTag, or Pill for a plain label.",
+    use: "StatusTag for a status, Pill for a plain label, Pill with tone for a judgment or a problem.",
     find: each((e) =>
       (/^(Pill|StatusTag)$/.test(e.name) && /(?<![\w:-])(?:bg-|border|rounded)/.test(e.cls)) ||
       (/^(span|p|div|a|Link|td)$/.test(e.name) && has(e.cls, WASH) && has(e.cls, "rounded(?:-(?:full|md))?") && has(e.cls, "p[xy]-[\\d.]+|p[xy]-px|p[xy]-\\[\\d+px\\]") && !has(e.cls, "p[y]?-(?:2|2\\.5|3|4)") && e.children.length <= 2 && !has(e.cls, "absolute"))),
@@ -450,17 +463,17 @@ export const RULES = {
       '<Pill className="bg-destructive/20">Rejected</Pill>',
       '<span className="rounded-full bg-os-accent-ink/15 px-1.5 text-xs">Shared</span>',
     ],
-    allows: ['<StatusTag word="Approved" />', '<Pill className="shrink-0">Shared</Pill>', '<div className="rounded-lg bg-os-amber/10 p-3" />'],
+    allows: ['<StatusTag word="Approved" />', '<Pill tone="danger">Blocked by 2 tasks</Pill>', '<Pill className="shrink-0">Shared</Pill>', '<div className="rounded-lg bg-os-amber/10 p-3" />'],
   },
   "notice in a tinted box": {
-    use: "Notice, whose icon carries the tone.",
+    use: "Notice, whose icon carries the tone. A box that stays, like a private note, is a Card with tone.",
     find: each((e) =>
       /^(div|p|section|ul|li|aside|article)$/.test(e.name) && has(e.cls, "rounded(?:-(?!full|md)[\\w-]+)?") &&
       has(e.cls, "p[xy]?-(?:2|2\\.5|3|3\\.5|4|5|6)") &&
       (has(e.cls, "bg-(?:os-amber|os-green|os-red|destructive)/\\d+") ||
         e.strings("className").some((s) => has(s, "bg-os-accent-ink/\\d+") && /(?<![\w:-])rounded/.test(s) && /(?<![\w:-])p[xy]?-\d/.test(s)))),
     breaks: ['<div className={cn("rounded-lg p-3", bad && "bg-destructive/10")}>It failed.</div>', '<section className="rounded-os-card bg-os-accent-ink/10 px-5 py-4">Up next</section>'],
-    allows: ["<Notice tone=\"warning\">It failed.</Notice>", '<div className={cn("rounded-lg p-3", on ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border")} />'],
+    allows: ["<Notice tone=\"warning\">It failed.</Notice>", '<Card tone="warning" className="p-4">Student never sees this</Card>', '<div className={cn("rounded-lg p-3", on ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border")} />'],
   },
   "status dot by hand": {
     use: "StatusMark, or Pill with dot.",
@@ -509,6 +522,25 @@ export const RULES = {
     },
     breaks: ['<li className={cn("border-l-2", late && "border-os-amber")} />', '<button className="border-l-4 border-l-os-accent-ink" />'],
     allows: ['<blockquote className="border-l-2 border-border" />', '<div className="border-l-2 border-border pl-3" />'],
+  },
+  "color card by hand": {
+    use: 'CoverCard variant="color", with a color from CARD_COLORS.',
+    find: each((e) => /rounded-os-card|rounded-xl/.test(e.cls) && (/cardColorHex\(|--art-/.test(e.attr("style") ?? "") || /bg-\[(?:color:)?var\(--art-/.test(e.cls))),
+    breaks: ['<Link className="rounded-os-card p-4" style={{ backgroundColor: cardColorHex(hub.color) }} />', '<div className={cn("rounded-xl", "bg-[var(--art-plum)]")} />'],
+    allows: ['<CoverCard variant="color" color="plum" title="Design" cover={art} />', '<span className="rounded-full" style={{ background: cardColorHex(c.id) }} />'],
+  },
+  "color card restyled": {
+    use: "The card's own look. className is for layout.",
+    find: each((e) => e.name === "CoverCard" && (/(?<![\w:-])(?:bg-|text-(?!left)|border|shadow|rounded|p[xy]?-)/.test(e.cls) || /backgroundColor|background:|color:/.test(e.attr("style") ?? ""))),
+    breaks: ['<CoverCard className="bg-os-green/10" title="Ada" cover={art} />', '<CoverCard variant="color" color="plum" style={{ backgroundColor: hue }} title="Ada" cover={art} />'],
+    allows: ['<CoverCard className="h-full" title="Ada" cover={art} />'],
+  },
+  "result restyled": {
+    use: "tone, align and fill. className is for layout.",
+    find: each((e) => (e.name === "ResultMoment" && /(?<![\w:-])(?:bg-|text-|font-|border|shadow|rounded)/.test(e.cls)) || (e.name !== "ResultMoment" && /\bos-moment/.test(e.cls))),
+    breaks: ['<ResultMoment icon={Check} title="Done" className="bg-os-green text-3xl" />', '<div className="os-moment os-moment--good">Done</div>'],
+    allows: ['<ResultMoment icon={Check} title="Done" className="pt-2" />'],
+    except: { "components/ui/ResultMoment.tsx": "the part itself" },
   },
   "shadow on a card": {
     use: "A 1px line. Only what floats casts a shadow.",

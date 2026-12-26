@@ -3,7 +3,7 @@
 How the web app (`dali-api/`) looks, as short rules. **Values come from the
 code. Rules come from this guide. Where they disagree, that is a bug to fix.**
 
-Change a token or a rule and you change this file with it. The tables in [section 11](#11-values)
+Change a token or a rule and you change this file with it. The tables in [section 12](#12-values)
 are generated from `app.css`: run `npm run docs:style` in `dali-api/`.
 
 ## 1. The short version
@@ -16,6 +16,8 @@ are generated from `app.css`: run `npm run docs:style` in `dali-api/`.
   1px line. Only things that float cast a shadow.
 - The section color is for the main button, the open tab, the open sidebar row and links. Everything
   else is neutral.
+- Calm by default, expressive where a page has something to say, with a part from
+  [section 11](#11-expressive-parts).
 - Look at your page in light, in dark and at 390px wide before you call it done.
 
 ## 2. Page titles and the trail
@@ -27,7 +29,7 @@ A page about one named thing shows its name. A place you go to find things doesn
 - **Title**: one project, person, organization, application, meeting, cycle, course or album, on all
   its tabs, with its status beside it. Also a document, a full-page form or agreement, and a page
   with no sidebar or trail. Use `<PageTitle>`, or `RecordHeader` with a line and actions.
-- Home keeps its greeting. It is the only exception.
+- Home keeps its greeting, and Stories opens with a `Masthead`. They are the only exceptions.
 - An Admin page has no description line. Put an explanation in an `InfoTip` beside the main action.
 - **The trail** is section / page / open tab / record, in sentence case. Each part is that place's own
   label; a record goes last by its name, and its own tabs stay out. The last part never links, and a
@@ -104,7 +106,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 ## 5. Status
 
 - A status is a grey tag with a colored dot and its name: `StatusTag`, or `Pill`
-  with `dot`. Never a colored wash, never color alone.
+  with `dot`. Never a colored wash, never color alone. A judgment or a problem can take a `tone` (section 11).
 - Pick the word from `STATUS_WORDS` in `app/lib/status-meaning.ts`, which gives it
   its dot. Stored values and APIs keep their own names.
 
@@ -120,7 +122,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 - `Pill` without a dot is a plain label. A domain, term or tag keeps its own
   chip (`DomainChips`, `BoardCardChip`).
 - **Board columns** are a card: 1px line, 12px corners. The header is the dot, the name and the count.
-  No colored header, no stripe on a card. Task boards keep a quiet "Add task" in each column, which
+  The header is colored only by a column's `tint` (section 11). No stripe on a card. Task boards keep a quiet "Add task" in each column, which
   starts it in that status; other boards have none. Use `KanbanBoard`, or `board/column.tsx`.
 - Tasks, stories and epics: `StatusDot`, `StatusPill` and `TASK_STATUS_OPTIONS`
   in `app/projects/progress/PropertyChip.tsx`.
@@ -149,8 +151,8 @@ clearable filter drawn as tabs, a tab bar built in a page.
 
 ## 7. Type, corners and space
 
-Mulish for everything. Plus Jakarta Sans (`font-os-logo`) is only the `dali.os`
-wordmark.
+Mulish for everything. Plus Jakarta Sans is only the `dali.os` wordmark (`font-os-logo`) and
+`DisplayTitle` (section 11).
 
 | Size | Class | Use |
 |---|---|---|
@@ -320,7 +322,74 @@ rail and page bar, `size-icon-xl` (24) in tiles. One rule draws every line at
   can't grow.
 - What opens on hover has a tap or long-press path too.
 
-## 11. Values
+## 11. Expressive parts
+
+Calm by default, expressive where a page has something to say. A celebration, a front page or a
+choice someone made can have color, large type or a mood of its own. It comes from a named part,
+so the page still belongs here.
+
+- Each part owns its color, type and size. A page picks a part and passes words and data. Restyling
+  one with classes, or drawing the look by hand, fails the guard tests.
+- One loud thing per view. If everything on a page is special, nothing is.
+- Color always comes with words or an icon that say the same thing.
+- If no part fits, add one: component, tests, and a section here. Don't list your page as an exception.
+
+### Display heading: `DisplayTitle`
+
+- **For**: the name on a front page, a color card or a result. Plus Jakarta Sans, 600.
+- **Not for**: toolbars, tables, tabs, dialogs, panels, settings or a record's name. Those are
+  `PageTitle` and `SectionHeading`.
+- **Props**: `size` is `page` (32 to 48px), `moment` (24 to 32px) or `card` (20px); `as` is the
+  heading level.
+
+### Front page: `Masthead`
+
+- **For**: the front page of something the lab publishes. Today that is Stories.
+- **Not for**: an article, an editor, a list, a board or a dashboard.
+- **Props**: `eyebrow` (the date), `title`, and `actions`, which sit at the right and move below
+  the title when the page is narrow.
+
+### Color card: `CoverCard variant="color"`
+
+- **For**: a thing with a color of its own that people tell apart by it, like a Resources hub, or
+  one with no picture, like a course with no cover. The name is larger, three lines of facts fit,
+  the cover sits at the side, and an arrow or the card's action ends it.
+- **Not for**: projects, people, or cards that would all be the same color. Those use a plain
+  `CoverCard`.
+- **Props**: `color` is an id from `CARD_COLORS`: the owner's pick, or one color for each kind. The
+  rest are the same as a plain `CoverCard`.
+
+### Column tint: `tint` on a `KanbanBoard` column
+
+- **For**: `tint="status"` washes the header in its dot's color, on a board people scan by stage:
+  partner applications, renewals, outreach. `tint="quiet"` gives a column a quiet ground when it
+  isn't one of the steps, like Unassigned in Staffing.
+- **Not for**: task boards, where the cards matter more than the columns. Never tint the cards.
+- The dot, the name and the count stay, so the color is never the only sign. `status` needs a
+  `meaning` and does nothing without one.
+
+### Tone: `tone` on `Pill`, `Card` and `ToggleChip`
+
+- **For**: a judgment or a problem that should be seen at a glance. Hire or no hire, a blocked
+  task, a student running out of sessions, a mentor's vibe check, a note the student never sees.
+- **Not for**: statuses, which stay grey with a dot, or a message that comes and goes, which is a
+  `Notice`. One or two on a screen, never a whole row of them.
+- **Props**: `tone` is `good`, `warning` or `danger`. The words, or an icon with them, always say it
+  too. `RecommendationPill` gives a hiring recommendation its tone.
+- **A card that needs a look**: `BoardCard attention` draws an amber outline. The card says why, with
+  an `AttentionChip`.
+
+### Result: `ResultMoment`
+
+- **For**: the end of something people waited for or did. Accepted to DALI, checked in at the
+  scanner, a finished module.
+- **Not for**: a save, a sent message or a small step, which are a toast or `SaveStatus`. An empty
+  page is an `EmptyState`. One on a screen.
+- **Props**: `icon`, `title` and one line as children. `tone` is `good` or `danger`. `photoUrl`
+  shows a face in place of the icon. `align="start"` in a dialog or a card. `fill` covers its box in
+  color, for a screen read from across a room.
+
+## 12. Values
 
 <!-- generated: npm run docs:style -->
 

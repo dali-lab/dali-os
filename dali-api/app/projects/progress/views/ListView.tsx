@@ -250,6 +250,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                   key={t.id}
                   data-attention={reason || undefined}
                   data-selected={isSelected || undefined}
+                  className={reason && !isSelected ? "os-needs-look" : undefined}
                 >
                   {canEdit && (
                     <td data-check className="w-10">

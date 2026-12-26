@@ -62,6 +62,12 @@ it("shows the rating to a reader who can't change it", async () => {
   expect(other.getAttribute("aria-pressed")).toBe("false");
 });
 
+it("gives the picked rating its color, and leaves the others plain", async () => {
+  const c = await mount("page", { vibe: "Bad" });
+  expect(getButton(c, "Concerning").className).toContain("os-tone--danger");
+  expect(getButton(c, "Excellent").className).not.toContain("os-tone");
+});
+
 it("offers to try a failed rating again", async () => {
   save.mockResolvedValueOnce({ ok: false, status: 500 });
   const c = await mount("page");

@@ -72,7 +72,8 @@ describe("DomainApplicationCard", () => {
   });
 
   it("tells an accepted applicant their domain and what comes next, with no checklist", () => {
-    const { text } = render("Accepted");
+    const { text, doc } = render("Accepted");
+    expect(doc.querySelector('[data-moment="good"] h3')!.textContent).toBe("Congratulations!");
     expect(text).toContain("You're accepted to Developer for Winter 2027. We'll email you about onboarding next.");
     expect(text).not.toMatch(/checklist/i);
   });

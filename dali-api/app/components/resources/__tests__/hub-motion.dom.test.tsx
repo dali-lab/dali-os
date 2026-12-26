@@ -44,6 +44,12 @@ describe("hub card", () => {
     expect(host.querySelector("article")!.className).toContain("hub-card-launching");
   });
 
+  it("wears the color picked for the hub, and says when it is a draft", async () => {
+    await mount(<HubCard cover="pattern:poster?c=plum" title="Design hub" description="Figma" href="/resources/h1" draft />);
+    expect(host.querySelector("article")!.style.backgroundColor).toBe("var(--art-plum)");
+    expect(host.textContent).toContain("Draft");
+  });
+
   it("doesn't launch when opening in a new tab", async () => {
     await mount(<div onClickCapture={(e) => e.preventDefault()}>{cardEl}</div>);
     await act(async () =>

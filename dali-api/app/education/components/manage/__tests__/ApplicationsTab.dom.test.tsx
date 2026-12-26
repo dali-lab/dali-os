@@ -119,6 +119,7 @@ describe("ApplicationsTab", () => {
     document.body.innerHTML = "";
     await mountCourse(tab(list, false));
     expect(panel()?.textContent).not.toMatch(/certificate/i);
-    expect(find("p", /The student never sees it/) ?? find("span", /The student never sees it/)).toBeTruthy();
+    expect(panel()?.textContent).toContain("Student never sees this");
+    expect(panel()?.querySelector(".os-tone--warning")?.textContent).toContain("Note for hiring");
   });
 });

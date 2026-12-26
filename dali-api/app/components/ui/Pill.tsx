@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { toneClass, type Tone } from "~/components/ui/tone";
 import { cn } from "~/lib/cn";
 import { STATUS_DOT, STATUS_WORDS, type StatusMeaning, type StatusWord } from "~/lib/status-meaning";
 
@@ -13,12 +14,18 @@ export function StatusMark({ meaning, className }: { meaning: StatusMeaning; cla
   );
 }
 
-/** A status: a grey tag with a colored dot and its name. Without a dot it is a plain label. */
-export function Pill({ dot, className, children }: { dot?: StatusMeaning; className?: string; children: ReactNode }) {
+/** A status: a grey tag with a colored dot and its name. Without a dot it is a plain label. `tone` is for a judgment or a problem, never a status. */
+export function Pill({
+  dot,
+  tone,
+  className,
+  children,
+}: ({ dot?: StatusMeaning; tone?: undefined } | { dot?: undefined; tone?: Tone }) & { className?: string; children: ReactNode }) {
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full bg-os-tag px-[9px] text-xs font-medium text-foreground",
+        "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full px-[9px] text-xs font-medium",
+        tone ? toneClass(tone) : "bg-os-tag text-foreground",
         className,
       )}
     >

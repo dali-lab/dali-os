@@ -26,6 +26,7 @@ const offering = (id: string, over: Partial<BrowseOffering> = {}): BrowseOfferin
   title: `Course ${id}`,
   type: "Workshop",
   coverSrc: null,
+  iconEmoji: null,
   termCode: null,
   startsAt: "2026-11-18T22:00:00Z",
   endsAt: "2026-11-18T23:00:00Z",
@@ -184,6 +185,16 @@ describe("OfferingsBrowser", () => {
   it("says when nothing is coming up in the default view", () => {
     mount([], "/education", "upcoming");
     expect(container.textContent).toContain("No upcoming courses");
+  });
+
+  it("gives a course with no cover a color card with its emoji, and keeps the picture on the rest", () => {
+    view.current = "card";
+    mount([offering("a", { iconEmoji: "🎨" }), offering("b", { coverSrc: "/cover.png" })]);
+    const [plain, pictured] = [...container.querySelectorAll("article")];
+    expect(plain!.className).toContain("os-cover-card--color");
+    expect(plain!.textContent).toContain("🎨");
+    expect(pictured!.className).not.toContain("os-cover-card--color");
+    expect(pictured!.querySelector("img")!.getAttribute("src")).toBe("/cover.png");
   });
 });
 

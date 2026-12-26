@@ -51,7 +51,8 @@ export function BlockedMark({
         {iconOnly ? (
           <Ban aria-hidden className="size-icon-sm shrink-0 text-os-danger" />
         ) : (
-          <Pill dot="stopped" className="min-w-0 max-w-full">
+          <Pill tone="danger" className="min-w-0 max-w-full">
+            <Ban aria-hidden className="size-icon-sm shrink-0" />
             <span className="truncate">{label}</span>
           </Pill>
         )}

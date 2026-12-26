@@ -23,7 +23,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown } from "lucide-react";
-import { BOARD_COLUMN_CLASS, BOARD_HEADER_CLASS, ColumnTitle } from "~/components/board/column";
+import { BOARD_COLUMN_CLASS, BOARD_HEADER_CLASS, ColumnTitle, QUIET_COLUMN_CLASS } from "~/components/board/column";
 import { cn } from "~/lib/cn";
 import type { StatusMeaning } from "~/lib/status-meaning";
 
@@ -33,6 +33,8 @@ export type KanbanColumn<TCard> = {
   title?: ReactNode;
   /** The dot before the name, on boards whose columns are statuses. */
   meaning?: StatusMeaning;
+  /** `status` washes the header in its dot's color. `quiet` sets a column apart that isn't one of the steps. */
+  tint?: "status" | "quiet";
   cards: TCard[];
   /** Width and layout. The look comes from BOARD_COLUMN_CLASS. */
   className?: string;
@@ -334,14 +336,15 @@ function BoardColumn<TCard>({
     <div
       ref={setNodeRef}
       data-testid="board-column"
+      data-tint={column.tint === "status" ? column.meaning : column.tint}
       className={cn(
-        BOARD_COLUMN_CLASS,
+        column.tint === "quiet" ? QUIET_COLUMN_CLASS : BOARD_COLUMN_CLASS,
         layout === "row" && "flex-shrink-0",
         column.className ?? (layout === "row" && "w-full md:w-64"),
         (isOver || dropIndex >= 0) && "ring-2 ring-os-accent-ink/50",
       )}
     >
-      <div className={column.collapsed ? "hidden items-center justify-center px-1 py-2 md:flex" : BOARD_HEADER_CLASS}>
+      <div data-slot="header" className={column.collapsed ? "hidden items-center justify-center px-1 py-2 md:flex" : BOARD_HEADER_CLASS}>
         {column.header ??
           (!column.collapsed && (
             <ColumnTitle meaning={column.meaning} count={column.count ?? column.cards.length}>

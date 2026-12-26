@@ -1,9 +1,9 @@
+import { RecommendationPill } from "~/hiring/components/RecommendationPill";
 import { formatDateShort } from "~/lib/display";
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { recommendationLabel } from "~/hiring/lib/labels";
-import { Pill, StatusTag } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import type { DomainAppReview, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
 import { IconButton } from "~/components/ui/IconButton";
 
@@ -52,7 +52,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                 <StatusTag word="In progress" />
               )}
               {review.overallRecommendation && (
-                <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
+                <RecommendationPill value={review.overallRecommendation} />
               )}
             </div>
           </div>
@@ -71,7 +71,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                   <h3 className="text-sm font-semibold text-foreground mb-2">
                     Recommendation
                   </h3>
-                  <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
+                  <RecommendationPill value={review.overallRecommendation} />
                 </div>
               )}
               {scoreEntries.length > 0 && (

@@ -158,6 +158,7 @@ export function OutreachBoardView({ allTasks, filters, display, openTask }: Prog
       title: group.label,
       count: group.cards.length,
       meaning: group.status ? TASK_STATUS_MEANING[group.status] : undefined,
+      tint: "status",
       header: group.initiative ? (
         <InitiativeHeader initiative={group.initiative} count={group.cards.length} />
       ) : undefined,

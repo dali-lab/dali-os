@@ -1,12 +1,12 @@
+import { RecommendationPill } from "~/hiring/components/RecommendationPill";
 import type { ReactNode } from "react";
 import { PANEL_CARD } from "~/components/ApplicantPanel";
 import { SectionHeading } from "~/components/SectionHeading";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
-import { Pill, StatusTag } from "~/components/ui/Pill";
+import { StatusTag } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
-import { recommendationLabel } from "~/hiring/lib/labels";
 
 export type ReviewsCardReview = {
   id: string;
@@ -75,7 +75,7 @@ export function ReviewsCard({
                 </h3>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {!review.submittedAt && <StatusTag word="In progress" />}
-                  {review.overallRecommendation && <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>}
+                  {review.overallRecommendation && <RecommendationPill value={review.overallRecommendation} />}
                 </div>
               </div>
               {scores && <p className="text-xs text-muted-foreground">{scores}</p>}

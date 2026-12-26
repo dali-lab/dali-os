@@ -12,7 +12,7 @@ import { ROW_CLASS, ROWS_CLASS, Table } from "~/components/ui/Table";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
 import { FactRows, sessionName, sessionWhen } from "~/education/components/course/parts";
-import { sessionsForCertificate } from "~/education/lib/completion-rule";
+import { certificateRisk, sessionsForCertificate } from "~/education/lib/completion-rule";
 import { moduleCell } from "~/education/lib/journey-activity";
 import type { ManageOfferingData } from "~/education/lib/manage-offering.server";
 import { isSessionPast } from "~/education/lib/session-time";
@@ -54,6 +54,7 @@ export function AttendanceView({
   const journeyByApp = new Map(journeyActivity?.students.map((s) => [s.applicationId, s]));
   const showJourney = (journeyActivity?.modules.length ?? 0) > 0;
   const student = students.find((s) => s.applicationId === openId) ?? null;
+  const needed = sessionsForCertificate(data.offering, data.offering.sessions.length);
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -138,6 +139,7 @@ export function AttendanceView({
           <tbody>
             {students.map((st) => {
               const work = performanceByApp[st.applicationId] ?? {};
+              const risk = data.completionByApp[st.applicationId] ? null : certificateRisk(needed, st.attended, sessions.length - held, held);
               const regrade = Object.values(work).some((w) => w.needsRegrade);
               return (
                 <tr key={st.applicationId}>
@@ -156,6 +158,11 @@ export function AttendanceView({
                     </td>
                   ))}
                   <td className="whitespace-nowrap text-right">
+                    {risk && (
+                      <Pill tone={risk === "out" ? "danger" : "warning"} className="mr-2">
+                        {risk === "out" ? "Not enough sessions left" : "Can't miss another"}
+                      </Pill>
+                    )}
                     {st.attended} of {held}
                   </td>
                   {assignments.length > 0 && (

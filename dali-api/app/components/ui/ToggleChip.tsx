@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
+import { toneClass, type Tone } from "~/components/ui/tone";
 import { cn } from "~/lib/cn";
 import { Tooltip } from "./floating/Tooltip";
 
@@ -12,6 +13,7 @@ export function ToggleChip({
   locked,
   disabledReason,
   shape = "pill",
+  tone,
   title,
 }: {
   on: boolean;
@@ -23,6 +25,8 @@ export function ToggleChip({
   /** Why it can't change right now. It stays reachable and says so on hover, focus and tap. */
   disabledReason?: string | null | false;
   shape?: "pill" | "circle";
+  /** The color it takes when picked, for choices that are good or bad. */
+  tone?: Tone;
   title?: string;
 }) {
   const chip = (
@@ -44,7 +48,7 @@ export function ToggleChip({
           : cn(
               "h-control gap-1.5 rounded-lg border px-3 text-sm touch:min-h-[40px]",
               on
-                ? "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink"
+                ? tone ? toneClass(tone) : "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink"
                 : "border-border text-muted-foreground hover:border-os-container-hi hover:text-foreground",
             ),
       )}

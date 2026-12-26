@@ -38,3 +38,11 @@ export function sessionsForCertificate(
   if (!issuesCertificates(o.type)) return null;
   return o.completionMinSessions ?? Math.ceil(Number((o.completionThreshold * totalSessions).toFixed(6)));
 }
+
+/** Whether a student who still needs `needed - attended` sessions is short on time: `spent` can't miss another, `out` can't get there. */
+export function certificateRisk(needed: number | null, attended: number, left: number, held: number): "spent" | "out" | null {
+  const more = needed === null ? 0 : needed - attended;
+  if (more <= 0 || held === 0) return null;
+  if (more > left) return "out";
+  return more === left && attended < held ? "spent" : null;
+}

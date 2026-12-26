@@ -2,7 +2,7 @@ import { CoverCard } from "~/components/ui/CoverCard";
 import { StatusTag } from "~/components/ui/Pill";
 import { useState } from "react";
 import { useViewTransitionState } from "react-router";
-import { CoverTile, cardColorHex, coverGround, isPatternCover, parseCover } from "~/components/cover/CoverPattern";
+import { CoverTile, coverGround, isPatternCover, parseCover, type CardColor } from "~/components/cover/CoverPattern";
 import { InitialCover } from "~/components/cover/InitialCover";
 import { cn } from "~/lib/cn";
 
@@ -13,9 +13,11 @@ function CoverArt({ cover, title }: { cover: string | null; title: string }) {
         <CoverTile url={cover} />
       </div>
     );
-  if (!cover) return <InitialCover name={title} />;
+  if (!cover) return <InitialCover name={title} className="h-full w-full bg-card" />;
   return <div className="h-full w-full bg-os-well bg-cover bg-center" style={{ backgroundImage: `url(${cover})` }} aria-hidden />;
 }
+
+const hubColor = (cover: string | null): CardColor => parseCover(cover)?.card ?? "ink";
 
 export const HUB_TRANSITION = { band: "hub-band", cover: "hub-cover", title: "hub-title" } as const;
 
@@ -37,6 +39,8 @@ function HubCardLink({
   const name = (n: string) => (morphing ? { viewTransitionName: n } : undefined);
   return (
     <CoverCard
+      variant="color"
+      color={hubColor(cover)}
       to={href}
       viewTransition
       onClick={(e) => {
@@ -69,20 +73,6 @@ export function HubCard({
   draft?: boolean;
 }) {
   if (href) return <HubCardLink cover={cover} title={title} description={description} href={href} draft={draft} />;
-  const parsed = parseCover(cover ?? "");
-  if (!parsed) return null;
-  return (
-    <div
-      style={{ backgroundColor: cardColorHex(parsed.card) }}
-      className="flex gap-4 overflow-hidden rounded-os-card p-3 text-[var(--os-on-art-ink)]"
-    >
-      <div className="min-w-0 flex-1">
-        <p className="text-lg font-semibold leading-tight [overflow-wrap:anywhere]">{title}</p>
-        {description && <p className="mt-1.5 line-clamp-3 text-sm opacity-80 [overflow-wrap:anywhere]">{description}</p>}
-      </div>
-      <div className="aspect-[8/3] w-1/2 shrink-0 overflow-hidden rounded-xl" style={{ background: coverGround(cover!) }}>
-        <CoverTile url={cover!} />
-      </div>
-    </div>
-  );
+  if (!parseCover(cover)) return null;
+  return <CoverCard variant="color" color={hubColor(cover)} cover={<CoverArt cover={cover} title={title} />} title={title} facts={description} />;
 }

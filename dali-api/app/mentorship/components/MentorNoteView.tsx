@@ -126,6 +126,7 @@ export function MentorNoteView({
               <ToggleChip
                 key={v}
                 on={active}
+                tone={VIBE_META[v].tone}
                 onToggle={() => void pickVibe(v)}
                 disabledReason={!data.canEdit && "Only the mentor or Core can set the rating."}
               >
