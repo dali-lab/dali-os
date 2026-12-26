@@ -1,8 +1,9 @@
+import { RecommendationPill } from "~/hiring/components/RecommendationPill";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateTime, formatSessionWhen } from "~/lib/display";
 import type React from "react";
 import { Link } from "react-router";
-import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS, recommendationLabel } from "~/hiring/lib/labels";
+import { INTERVIEW_STATUS_TONES, INTERVIEW_STATUS_LABELS } from "~/hiring/lib/labels";
 import { Pill } from "~/components/ui/Pill";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
@@ -117,7 +118,7 @@ export function InterviewNotesCard({ interview }: { interview: InterviewNotesDat
       {(interview.recommendation || interview.recommendationNotes?.trim()) && (
         <div className="flex flex-col items-start gap-1">
           <h3 className={small}>Recommendation from the interviewers</h3>
-          {interview.recommendation && <Pill>{recommendationLabel(interview.recommendation)}</Pill>}
+          {interview.recommendation && <RecommendationPill value={interview.recommendation} />}
           {interview.recommendationNotes?.trim() && (
             <p className="whitespace-pre-wrap text-sm text-foreground">{interview.recommendationNotes}</p>
           )}

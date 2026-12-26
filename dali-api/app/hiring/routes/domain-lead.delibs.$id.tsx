@@ -1,3 +1,4 @@
+import { RecommendationPill } from "~/hiring/components/RecommendationPill";
 import { Notice } from "~/components/ui/Notice";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
@@ -24,7 +25,7 @@ import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { BOARD_CARD_CLASS } from "~/components/board/column";
 import { Pill, StatusTag } from "~/components/ui/Pill";
-import { DELIBS_COLUMN_MEANING, recommendationLabel } from "~/hiring/lib/labels";
+import { DELIBS_COLUMN_MEANING } from "~/hiring/lib/labels";
 import { delibColumnLabel } from "~/hiring/lib/cycle-timeline";
 import { useOsChrome } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
@@ -454,7 +455,7 @@ function DelibsCard({
   const fmt = (u: any) =>
     u ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : "";
   const recPill = (rec: string, key: string) => (
-    <Pill key={key}>{recommendationLabel(rec)}</Pill>
+    <RecommendationPill key={key} value={rec} />
   );
   // Reviewer recommendations: one per submitted review.
   const reviewerNames = Array.from(

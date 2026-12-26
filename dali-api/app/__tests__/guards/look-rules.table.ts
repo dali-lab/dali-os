@@ -446,7 +446,7 @@ export const RULES = {
   },
 
   "tag in a colored wash": {
-    use: "StatusTag, or Pill for a plain label.",
+    use: "StatusTag for a status, Pill for a plain label, Pill with tone for a judgment or a problem.",
     find: each((e) =>
       (/^(Pill|StatusTag)$/.test(e.name) && /(?<![\w:-])(?:bg-|border|rounded)/.test(e.cls)) ||
       (/^(span|p|div|a|Link|td)$/.test(e.name) && has(e.cls, WASH) && has(e.cls, "rounded(?:-(?:full|md))?") && has(e.cls, "p[xy]-[\\d.]+|p[xy]-px|p[xy]-\\[\\d+px\\]") && !has(e.cls, "p[y]?-(?:2|2\\.5|3|4)") && e.children.length <= 2 && !has(e.cls, "absolute"))),
@@ -463,17 +463,17 @@ export const RULES = {
       '<Pill className="bg-destructive/20">Rejected</Pill>',
       '<span className="rounded-full bg-os-accent-ink/15 px-1.5 text-xs">Shared</span>',
     ],
-    allows: ['<StatusTag word="Approved" />', '<Pill className="shrink-0">Shared</Pill>', '<div className="rounded-lg bg-os-amber/10 p-3" />'],
+    allows: ['<StatusTag word="Approved" />', '<Pill tone="danger">Blocked by 2 tasks</Pill>', '<Pill className="shrink-0">Shared</Pill>', '<div className="rounded-lg bg-os-amber/10 p-3" />'],
   },
   "notice in a tinted box": {
-    use: "Notice, whose icon carries the tone.",
+    use: "Notice, whose icon carries the tone. A box that stays, like a private note, is a Card with tone.",
     find: each((e) =>
       /^(div|p|section|ul|li|aside|article)$/.test(e.name) && has(e.cls, "rounded(?:-(?!full|md)[\\w-]+)?") &&
       has(e.cls, "p[xy]?-(?:2|2\\.5|3|3\\.5|4|5|6)") &&
       (has(e.cls, "bg-(?:os-amber|os-green|os-red|destructive)/\\d+") ||
         e.strings("className").some((s) => has(s, "bg-os-accent-ink/\\d+") && /(?<![\w:-])rounded/.test(s) && /(?<![\w:-])p[xy]?-\d/.test(s)))),
     breaks: ['<div className={cn("rounded-lg p-3", bad && "bg-destructive/10")}>It failed.</div>', '<section className="rounded-os-card bg-os-accent-ink/10 px-5 py-4">Up next</section>'],
-    allows: ["<Notice tone=\"warning\">It failed.</Notice>", '<div className={cn("rounded-lg p-3", on ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border")} />'],
+    allows: ["<Notice tone=\"warning\">It failed.</Notice>", '<Card tone="warning" className="p-4">Student never sees this</Card>', '<div className={cn("rounded-lg p-3", on ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border")} />'],
   },
   "status dot by hand": {
     use: "StatusMark, or Pill with dot.",

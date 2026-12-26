@@ -17,6 +17,7 @@ export function BoardCard({
   attention = false,
   children,
 }: {
+  /** An amber outline. The card says why, with an `AttentionChip` or its own words. */
   attention?: boolean;
   selected?: boolean;
   dragHandleProps?: Record<string, unknown>;
@@ -39,6 +40,7 @@ export function BoardCard({
       className={cn(
         BOARD_CARD_CLASS,
         "relative flex text-base transition-[background-color,box-shadow,transform,opacity] focus-within:ring-2 focus-within:ring-ring",
+        attention && !selected && "os-needs-look",
         isDragging
           ? "opacity-40"
           : "hover:bg-os-card-hover motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_2px_8px_var(--color-os-shadow)]",

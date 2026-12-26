@@ -43,6 +43,17 @@ describe("Attendance", () => {
     expect(row("Alan Turing")).toContain("0 of 1");
   });
 
+  it("points out a student who can't miss another session, or can't reach the certificate", async () => {
+    await mountCourse(<SessionsTab data={data({}, { type: "Miniseries", completionMinSessions: 2, completionThreshold: 0.8 })} />, { url: URL_ });
+    expect(row("Alan Turing")).toContain("Can't miss another");
+    expect(row("Ada Lovelace")).not.toContain("Can't miss another");
+    document.body.innerHTML = "";
+    await mountCourse(<SessionsTab data={data({}, { type: "Miniseries", completionMinSessions: 3, completionThreshold: 0.8 })} />, { url: URL_ });
+    expect(row("Alan Turing")).toContain("Not enough sessions left");
+    expect(row("Ada Lovelace")).toContain("1 of 1");
+    expect(row("Ada Lovelace")).not.toContain("another");
+  });
+
   it("explains itself before there are students or sessions", async () => {
     await mountCourse(<SessionsTab data={courseData()} />, { url: URL_ });
     expect(text()).toContain("Nobody is enrolled yet");

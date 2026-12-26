@@ -67,10 +67,11 @@ describe("old status looks", () => {
     expect(partners.filter(({ src }) => /DotPill|dot="bg-|: "bg-os-accent"/.test(src)).map(({ f }) => f)).toEqual([]);
   });
 
-  it("a Pill takes a dot, not a tone, a size or an outline", () => {
+  it("a status Pill takes a dot. A tone is a named one, and never sits with a dot", () => {
     const uiPill = FILES.filter(({ src }) => /import \{[^}]*\bPill\b[^}]*\} from ["']~\/components\/ui\/Pill["']/.test(src));
     expect(uiPill.length).toBeGreaterThan(50);
-    expect(uiPill.filter(({ src }) => /<Pill\s[^>]*\s(tone|size|outline)[=\s>]/.test(src)).map(({ f }) => f)).toEqual([]);
+    const pills = uiPill.flatMap(({ f, src }) => [...src.matchAll(/<Pill\s[^>]*>/g)].map((m) => ({ f, tag: m[0] })));
+    expect(pills.filter(({ tag }) => /\s(size|outline)[=\s>]/.test(tag) || (/\stone=/.test(tag) && /\sdot=/.test(tag))).map(({ f }) => f)).toEqual([]);
   });
 
   it("only a column's tint colors a board header, and cards have no stripe", () => {
@@ -83,6 +84,16 @@ describe("old status looks", () => {
     expect(offenders(/<KanbanBoard[<\s]/).length).toBeGreaterThan(5);
     const own = FILES.filter(({ src }) => /KanbanColumn</.test(src) && /className: [^\n]*(bg-os-|rounded-)/.test(src));
     expect(own.map(({ f }) => f)).toEqual([]);
+  });
+
+  it("only the parts that take a tone paint one", () => {
+    expect(offenders(/os-tone|toneClass\(/)).toEqual([
+      "components/ui/Card.tsx",
+      "components/ui/Pill.tsx",
+      "components/ui/ToggleChip.tsx",
+      "components/ui/tone.ts",
+    ]);
+    expect(offenders(/os-needs-look/)).toEqual(["components/board/BoardCard.tsx", "projects/progress/views/ListView.tsx"]);
   });
 
   it("no small label wears a colored wash to say its state", () => {

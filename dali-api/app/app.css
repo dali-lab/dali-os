@@ -2003,6 +2003,29 @@ html.dark .guest-day--picked {
   }
 }
 
+/* The tones a Pill, Card or ToggleChip can take (ui/tone.ts), and a card that needs a look. */
+.os-tone--good {
+  --tone: var(--color-os-green);
+}
+.os-tone--warning {
+  --tone: var(--color-os-amber);
+}
+.os-tone--danger {
+  --tone: var(--color-os-danger);
+}
+.os-tone {
+  background-color: color-mix(in srgb, var(--tone) 14%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+  color: var(--color-os-fg);
+}
+.os-tone svg {
+  color: var(--tone);
+}
+.os-needs-look {
+  outline: 1.5px solid color-mix(in srgb, var(--color-os-amber) 70%, transparent);
+  outline-offset: -1.5px;
+}
+
 /* Board columns that wear a tint (board/KanbanBoard.tsx). */
 @layer components {
   [data-tint="unset"] {

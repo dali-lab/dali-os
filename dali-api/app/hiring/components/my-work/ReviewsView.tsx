@@ -1,3 +1,4 @@
+import { RecommendationPill } from '~/hiring/components/RecommendationPill'
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useState } from 'react'
 import { Link, useRevalidator } from 'react-router'
@@ -5,8 +6,7 @@ import type { DragEndEvent } from '@dnd-kit/core'
 import { KanbanBoard, type KanbanColumn } from '~/components/board/KanbanBoard'
 import { BOARD_CARD_CLASS } from '~/components/board/column'
 import { cn } from '~/lib/cn'
-import { Pill } from '~/components/ui/Pill'
-import { REVIEW_STATUS_TONES, recommendationLabel } from '~/hiring/lib/labels'
+import { REVIEW_STATUS_TONES } from '~/hiring/lib/labels'
 import { CheckCircle } from 'lucide-react'
 import { getReviewStatus, type ReviewStatus } from '~/hiring/lib/review-status'
 import { buttonClasses } from '~/components/ui/Button'
@@ -147,7 +147,7 @@ function ReviewCard({
       </div>
       {status === 'submitted' && review.overallRecommendation && (
         <span className="self-start">
-          <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
+          <RecommendationPill value={review.overallRecommendation} />
         </span>
       )}
       {appId && (

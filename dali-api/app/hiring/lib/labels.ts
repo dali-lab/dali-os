@@ -1,3 +1,4 @@
+import type { Tone } from "~/components/ui/tone";
 import type { StatusMeaning } from "~/lib/status-meaning";
 
 // Cycle / Application cycle status pills.
@@ -66,7 +67,15 @@ export const STAGE_LABELS: Record<string, string> = {
 /** The stored values. Show them with `recommendationLabel`. */
 export const RECOMMENDATIONS = ["Strong Hire", "Hire", "Lean Hire", "Lean No Hire", "No Hire"] as const;
 
-/** A reviewer's opinion, shown as a plain tag without a dot. */
+export const RECOMMENDATION_TONES: Record<string, Tone> = {
+  "Strong Hire": "good",
+  Hire: "good",
+  "Lean Hire": "warning",
+  "Lean No Hire": "warning",
+  "No Hire": "danger",
+};
+
+/** A reviewer's opinion. Show it with `RecommendationPill`. */
 export function recommendationLabel(recommendation: string): string {
   return recommendation.charAt(0) + recommendation.slice(1).toLowerCase();
 }

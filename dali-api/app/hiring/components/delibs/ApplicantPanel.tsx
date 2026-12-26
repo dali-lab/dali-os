@@ -1,3 +1,4 @@
+import { RecommendationPill } from "~/hiring/components/RecommendationPill";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateShort, formatDateTime } from "~/lib/display";
 import { SkeletonText } from "~/components/ui/Skeleton";
@@ -8,7 +9,7 @@ import { DocEditor } from "~/components/doc";
 import type { PanelNav } from "~/components/side-panel/PanelFrame";
 import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
-import { DECISION_TONES, INTERVIEW_STATUS_TONES, STAGE_LABELS, recommendationLabel, INTERVIEW_STATUS_LABELS, DECISION_STATUS_LABELS } from "~/hiring/lib/labels";
+import { DECISION_TONES, INTERVIEW_STATUS_TONES, STAGE_LABELS, INTERVIEW_STATUS_LABELS, DECISION_STATUS_LABELS } from "~/hiring/lib/labels";
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import { Pill, StatusTag } from "~/components/ui/Pill";
@@ -344,7 +345,7 @@ export function ReviewsSection({
                     <StatusTag word={isSubmitted ? "Done" : "In progress"} />
                   </div>
                   {review.overallRecommendation && (
-                    <Pill>{recommendationLabel(review.overallRecommendation)}</Pill>
+                    <RecommendationPill value={review.overallRecommendation} />
                   )}
                 </div>
 

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Form, useFetcher, useSubmit } from "react-router";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, EyeOff, X } from "lucide-react";
 import { FilterBar, dateRangeFilter } from "~/components/FilterBar";
 import { StatusCounts } from "~/components/StatusCounts";
 import { Button } from "~/components/ui/Button";
+import { Card } from "~/components/ui/Card";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { Drawer } from "~/components/ui/Drawer";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -385,12 +386,18 @@ function NotesFields({ a, hasCertificates }: { a: ReviewApplication; hasCertific
         hasCertificates ? "The student reads this on the course page and with their certificate." : "The student reads this on the course page.",
         <SaveStatus state={fetcher.state !== "idle" ? "saving" : touched ? "saved" : "idle"} />,
       )}
-      {field(
-        "internalNote",
-        "Note for hiring",
-        "Anything the hiring team should know",
-        "Instructors and the hiring team can read this. The student never sees it.",
-      )}
+      <Card tone="warning" className="p-4">
+        {field(
+          "internalNote",
+          "Note for hiring",
+          "Anything the hiring team should know",
+          "Instructors and the hiring team can read this.",
+          <span className="inline-flex items-center gap-1 text-xs font-medium">
+            <EyeOff className="size-icon-sm" aria-hidden />
+            Student never sees this
+          </span>,
+        )}
+      </Card>
     </div>
   );
 }

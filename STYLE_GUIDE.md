@@ -103,7 +103,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
 ## 5. Status
 
 - A status is a grey tag with a colored dot and its name: `StatusTag`, or `Pill`
-  with `dot`. Never a colored wash, never color alone.
+  with `dot`. Never a colored wash, never color alone. A judgment or a problem can take a `tone` (section 11).
 - Pick the word from `STATUS_WORDS` in `app/lib/status-meaning.ts`, which gives it
   its dot. Stored values and APIs keep their own names.
 
@@ -364,6 +364,17 @@ so the page still belongs here.
 - **Not for**: task boards, where the cards matter more than the columns. Never tint the cards.
 - The dot, the name and the count stay, so the color is never the only sign. `status` needs a
   `meaning` and does nothing without one.
+
+### Tone: `tone` on `Pill`, `Card` and `ToggleChip`
+
+- **For**: a judgment or a problem that should be seen at a glance. Hire or no hire, a blocked
+  task, a student running out of sessions, a mentor's vibe check, a note the student never sees.
+- **Not for**: statuses, which stay grey with a dot, or a message that comes and goes, which is a
+  `Notice`. One or two on a screen, never a whole row of them.
+- **Props**: `tone` is `good`, `warning` or `danger`. The words, or an icon with them, always say it
+  too. `RecommendationPill` gives a hiring recommendation its tone.
+- **A card that needs a look**: `BoardCard attention` draws an amber outline. The card says why, with
+  an `AttentionChip`.
 
 ## 12. Values
 
