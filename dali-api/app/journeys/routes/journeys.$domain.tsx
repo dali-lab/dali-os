@@ -139,7 +139,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
     <div className="flex flex-col gap-6">
       <PageTitle hidden>{domain.name} journeys</PageTitle>
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1">
           <DomainNav domains={tabs} active={domain.slug} />
           {allJourneys.length + drafts.length > 0 && (
             <SearchInput
