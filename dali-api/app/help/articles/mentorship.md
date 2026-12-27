@@ -7,7 +7,7 @@ paths: [/mentorship, /mentorship/browse, /mentorship/notes/:id]
 questions: ["How do I write a weekly mentor note?","How do I see my mentees?","What counts as an overdue note?"]
 ---
 
-Mentorship is where mentors keep a short weekly note on each mentee. Mentors and Core can open it. Mentees can't see the Mentorship pages or their own mentor's notes.
+Mentorship is where mentors keep a short weekly note on each mentee. Mentors and Core can open it. Mentees can't see the Mentorship pages or their own mentor's notes, but both of you share goals, a 1:1 time and a notepad on your profiles.
 
 ## Who counts as a mentor
 
@@ -17,7 +17,7 @@ You see **Mentorship** under **Lab** in the sidebar if you are Core, or if this 
 
 Open [Mentorship](/mentorship). The page shows **My mentees** for the current term as a grid: one row per mentee, one circle per week of the term.
 
-- A colored circle is a week with a note. The color is the vibe check (see below). Hover a circle to see the vibe.
+- A colored circle is a week with a note. The color is the vibe check (see below). Hover a circle to preview the note.
 - A plain ring is a week with no note. Between terms the grid previews the upcoming term, and the page says when notes resume.
 - Click a week to open that week's note, or to create it if it doesn't exist yet. One note exists per mentor, mentee and week.
 - Core also sees a form icon per mentee, the Week 5 check-in. Each half fills in when the mentor or the mentee has submitted it. Core sets which forms are linked.
@@ -25,6 +25,14 @@ Open [Mentorship](/mentorship). The page shows **My mentees** for the current te
 The number beside **Mentorship** in the sidebar counts your overdue notes: weeks before the current one that have no note, or a note without a vibe check. The current week doesn't count until it ends.
 
 If you have no pairings, the page says you aren't currently paired with any mentees this term. Pairings are created when staffing is finalized. Only Core can reassign or remove a pairing.
+
+## Goals, 1:1s and the shared notepad
+
+Open the **Mentorship** tab on [your profile](/profile). It shows your mentor, your mentees, or both, and you and the other person can both change what's there:
+
+- **Goals**: add a goal for the term, tick it off when it's done, or delete it.
+- **Weekly 1:1**: pick a day and time. Each of you sees it in your own time zone.
+- A notepad you both write in, separate from the weekly notes and shared with just the two of you.
 
 ## Write a note
 
@@ -45,7 +53,7 @@ On the Mentorship page, click **Weekly notes from every mentor in the lab**, or 
 - Search by mentor or mentee name.
 - Use the filter bar to narrow by **Project**, **Domain** or **Status**. Status is the vibe (**Excellent**, **Room for improvement**, **Concerning**) or **Not filled in**.
 - Mentors are shown as collapsible cards, each with a row per mentee.
-- From a member's profile, the **Mentorship** tab has a **View notes** button that opens this page filtered to that mentee.
+- From a member's profile, the **Mentorship** tab has a **View notes** link that opens this page filtered to that mentee.
 
 ## What Core can do
 

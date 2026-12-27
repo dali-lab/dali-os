@@ -71,7 +71,7 @@ it("names the new rating on the week's circle once the note closes", async () =>
   click(getButton(document, "Excellent"));
   await settle();
   await close();
-  expect(c.querySelector('a[href="/mentorship/notes/n1"]')!.textContent).toContain("week 1, Excellent");
+  expect(c.querySelector('a[href="/mentorship/notes/n1"]')!.getAttribute("aria-label")).toContain("week 1, Excellent");
 });
 
 it("shows a note's own rating when it is opened again or after another note", async () => {

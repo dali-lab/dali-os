@@ -4,7 +4,6 @@ import { PageBarPortal } from "~/components/shell/page-bar-slot";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Smile, Meh, Frown } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { InfoTip } from "~/components/ui/floating";
 import { ToggleChip } from "~/components/ui/ToggleChip";
@@ -14,6 +13,7 @@ import { pageDocName } from "~/collab/roomName";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { VIBES, VIBE_META, type Vibe } from "../lib/vibe";
+import { VIBE_ICON, VibePill } from "./VibePill";
 
 export type MentorNoteData = {
   id: string;
@@ -44,8 +44,7 @@ const EDITOR_CLASS = "min-h-[24rem]";
 // In the overlay the card supplies the gutter, so drop BlockNote's own 54px
 // inline inset — the notes text then starts on the same edge as the title.
 const OVERLAY_EDITOR_CLASS = "min-h-[16rem] [&_.bn-editor]:!px-0";
-
-const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
+const CARD_EDITOR_CLASS = "dali-doc--flush min-h-24";
 
 /**
  * The mentor-note body: title, date/author, vibe check, divider, free-text
@@ -55,6 +54,9 @@ const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
  * `variant="overlay"` renders inside a dialog card: no page-level panel
  * (the card is the surface), a close-aware title id, and even inline padding
  * so the header, vibe row, divider and editor share one left/right edge.
+ *
+ * `variant="card"` is only the vibe and the note; the pop-up around it owns
+ * the title, the week and the actions.
  */
 export function MentorNoteView({
   data,
@@ -64,7 +66,7 @@ export function MentorNoteView({
   onRated,
 }: {
   data: MentorNoteData;
-  variant?: "page" | "overlay";
+  variant?: "page" | "overlay" | "card";
   titleId?: string;
   /** Closes the dialog the overlay shows in. */
   onClose?: () => void;
@@ -113,10 +115,65 @@ export function MentorNoteView({
   // Page: the vibe row aligns with the editor's 54px text inset. Overlay: the
   // card supplies the outer padding, so header, vibe row and editor all sit on
   // the card's own gutter.
-  const editorClass = overlay ? OVERLAY_EDITOR_CLASS : EDITOR_CLASS;
+  const editorClass = variant === "card" ? CARD_EDITOR_CLASS : overlay ? OVERLAY_EDITOR_CLASS : EDITOR_CLASS;
   const rowPad = overlay ? "" : "px-3 sm:px-[54px]";
 
   const retry = () => vibe && void saveVibe(vibe);
+
+  const picker = (
+    <div role="group" aria-label="Vibe" className="flex items-center gap-1.5 flex-wrap">
+      {VIBES.map((v) => {
+        const Icon = VIBE_ICON[v];
+        const active = vibe === v;
+        return (
+          <ToggleChip
+            key={v}
+            on={active}
+            tone={VIBE_META[v].tone}
+            onToggle={() => void pickVibe(v)}
+            disabledReason={!data.canEdit && "Only the mentor or Core can set the rating."}
+          >
+            <Icon className="size-icon-sm" aria-hidden />
+            {VIBE_META[v].label}
+          </ToggleChip>
+        );
+      })}
+    </div>
+  );
+
+  const editor = data.canEdit && data.collabToken ? (
+    <DocEditor
+      features="notes"
+      collab={{
+        documentName: pageDocName(data.pageId),
+        token: data.collabToken,
+        userName: data.userName,
+      }}
+      placeholder="What went well, what's blocked, what to follow up on…"
+      ariaLabel={`Week note for ${data.mentee.firstName}`}
+      className={editorClass}
+    />
+  ) : (
+    <DocEditor
+      features="notes"
+      editable={false}
+      initialContent={data.contentJson}
+      ariaLabel={`Week note for ${data.mentee.firstName}`}
+      className={editorClass}
+    />
+  );
+
+  if (variant === "card") {
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-4">
+        <div className="flex min-h-8 flex-wrap items-center gap-2">
+          {data.canEdit ? picker : vibe ? <VibePill vibe={vibe} /> : <span className="text-sm text-os-muted">No rating yet</span>}
+          {data.canEdit && <SaveStatus state={status} onRetry={retry} />}
+        </div>
+        {editor}
+      </div>
+    );
+  }
 
   const body = (
     <>
@@ -129,24 +186,7 @@ export function MentorNoteView({
           <InfoTip content="How this week went. Excellent means things are going well, Room for improvement means something to work on, Concerning means it needs follow-up. Mentors and Core can see this, the mentee can't." />
           :
         </span>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {VIBES.map((v) => {
-            const Icon = VIBE_ICON[v];
-            const active = vibe === v;
-            return (
-              <ToggleChip
-                key={v}
-                on={active}
-                tone={VIBE_META[v].tone}
-                onToggle={() => void pickVibe(v)}
-                disabledReason={!data.canEdit && "Only the mentor or Core can set the rating."}
-              >
-                <Icon className="size-icon-sm" aria-hidden />
-                {VIBE_META[v].label}
-              </ToggleChip>
-            );
-          })}
-        </div>
+        {picker}
         {!data.canEdit && <span className={cn(bodyText, "ml-auto")}>Read only</span>}
         {data.canEdit && !overlay && (
           <PageBarPortal slot="status">
@@ -158,25 +198,7 @@ export function MentorNoteView({
       {/* Subtle rule between the structured vibe check and the free-text notes. */}
       <hr className={cn("border-0 border-t border-border", overlay ? "" : "mx-3 sm:mx-[54px]")} />
 
-      {data.canEdit && data.collabToken ? (
-        <DocEditor
-          features="notes"
-          collab={{
-            documentName: pageDocName(data.pageId),
-            token: data.collabToken,
-            userName: data.userName,
-          }}
-          placeholder="What went well, what's blocked, what to follow up on…"
-          className={editorClass}
-        />
-      ) : (
-        <DocEditor
-          features="notes"
-          editable={false}
-          initialContent={data.contentJson}
-          className={editorClass}
-        />
-      )}
+      {editor}
     </>
   );
 

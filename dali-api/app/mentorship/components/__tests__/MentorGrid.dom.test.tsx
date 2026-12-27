@@ -98,11 +98,11 @@ describe("MentorGrid cards", () => {
       })),
     };
     render({ mentor: person("m1", "Mo"), rows: [rated] }, forms({}), [1, 2, 3]);
-    const names = [...container.querySelectorAll('a[href^="/mentorship/notes/"]')].map((a) => a.querySelector(".sr-only")!.textContent);
+    const names = [...container.querySelectorAll('a[href^="/mentorship/notes/"]')].map((a) => a.getAttribute("aria-label"));
     expect(names).toEqual([
-      "Open note for week 1, Excellent",
-      "Open note for week 2, Concerning",
-      "Open note for week 3, not filled in",
+      "Ada, week 1, Excellent, open note",
+      "Ada, week 2, Concerning, open note",
+      "Ada, week 3, not filled in, open note",
     ]);
   });
 

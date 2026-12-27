@@ -103,6 +103,10 @@ export const PUBLIC_HANDLERS: AllowedGroup[] = [
 /** Needs a session, and any account is meant to get in, including one made at the sign-up page. */
 export const ANY_ACCOUNT_HANDLERS: AllowedGroup[] = [
   {
+    reason: "A mentorship pairing's goals, 1:1 time and notepad. The pair is looked up by the signed-in user's id, so only its mentor and mentee get in.",
+    handlers: ["mentorship/routes/api.mentorship.pairs.$id.details.ts#action"],
+  },
+  {
     reason:
       "A learner's own journey lab site. The page is looked up by the signed-in user's id, so anyone else's link is a 404, and it is served sandboxed. Portal students have labs too, so it can't require lab membership.",
     handlers: ["journeys/routes/lab-site.$siteId.ts#loader"],

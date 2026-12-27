@@ -1,5 +1,5 @@
 import { LISTS, personLabel } from "~/lib/page-trails";
-import { redirect, useLoaderData } from "react-router";
+import { data as withStatus, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/mentorship.notes.$id";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -13,6 +13,7 @@ import { ensureMentorNotePage } from "../lib/pair-notebook.server";
 import { readMentorNoteBlocks } from "../lib/note-body.server";
 import { weekNumberInTerm } from "../lib/week";
 import { MentorNoteView, type MentorNoteData } from "../components/MentorNoteView";
+import { NoteUnavailable, type MentorNoteOverlayError } from "../components/MentorNoteOverlay";
 
 function fullName(u: { firstName: string; lastName: string }) {
   return `${u.firstName} ${u.lastName}`.trim();
@@ -30,7 +31,20 @@ export const handle = {
   ],
 };
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+/** `?overlay` is the note's pop-up: a refusal comes back as data, so the pop-up
+ *  says so instead of the page's error screen replacing the page behind it. */
+export async function loader(args: Route.LoaderArgs) {
+  try {
+    return await loadNote(args);
+  } catch (e) {
+    const overlay = new URL(args.request.url).searchParams.has("overlay");
+    if (!overlay || !(e instanceof Response) || (e.status !== 403 && e.status !== 404)) throw e;
+    const body: MentorNoteOverlayError = { id: args.params.id!, error: e.status === 403 ? "forbidden" : "missing" };
+    return withStatus(body, { status: e.status });
+  }
+}
+
+async function loadNote({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
@@ -110,10 +124,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function MentorNoteEditor() {
-  const data = useLoaderData() as MentorNoteData;
+  const data = useLoaderData() as MentorNoteData | MentorNoteOverlayError;
   return (
     <main className="flex w-full min-w-0 flex-col gap-4">
-      <MentorNoteView key={data.id} data={data} />
+      {"error" in data ? <NoteUnavailable error={data.error} /> : <MentorNoteView key={data.id} data={data} />}
     </main>
   );
 }

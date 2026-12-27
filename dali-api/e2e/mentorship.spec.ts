@@ -26,7 +26,7 @@ test.describe('mentor notes', () => {
     const created = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes('/api/mentorship/notes'),
     );
-    await page.getByRole('button', { name: /Open note for week/ }).first().click();
+    await page.getByRole('button', { name: /^Write Mira's week \d+ note$/ }).first().click();
     const createdRes = await created;
     expect(createdRes.ok()).toBe(true);
     noteId = ((await createdRes.json()) as { id: string }).id;

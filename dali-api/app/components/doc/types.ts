@@ -83,6 +83,8 @@ export interface DocEditorProps {
   /** Shown when the document is empty. Per-block "type / for commands" hints
    * keep BlockNote's defaults. */
   placeholder?: string;
+  /** Names the text for screen readers. */
+  ariaLabel?: string;
   /** Fires on every content change with the full block tree (local mode and
    * collab mode alike; collab persistence stays server-side). */
   onChange?: (blocks: DocBlock[]) => void;

@@ -134,11 +134,16 @@ function LocalDoc(props: ResolvedProps) {
       pasteHandler: docPasteHandler as never,
       extensions: [MediaDropExtension(), ...(blockNoteAi ? [blockNoteAi.blockNoteAiExtension()] : [])],
       ...(props.features.columns ? { dropCursor: multiColumnDropCursor } : {}),
+      ...editorDomAttributes(props.ariaLabel),
     },
     [schema, dictionary, blockNoteAi],
   );
 
   return <DocView {...props} editor={editor} />;
+}
+
+function editorDomAttributes(ariaLabel: string | undefined) {
+  return ariaLabel ? { domAttributes: { editor: { "aria-label": ariaLabel } } } : {};
 }
 
 // ─── Collaborative mode ─────────────────────────────────────────────────────
@@ -199,6 +204,7 @@ function CollabDocInner(
       ...(props.features.columns ? { dropCursor: multiColumnDropCursor } : {}),
       // Extensions pass through withCollaboration unchanged (see dist/yjs.js).
       extensions,
+      ...editorDomAttributes(props.ariaLabel),
       ...(hostUndo.disableExtensions ? { disableExtensions: hostUndo.disableExtensions } : {}),
       collaboration: {
         fragment: resolveFragment(entry.ydoc, props),
