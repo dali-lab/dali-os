@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { Select } from "~/components/ui/floating";
@@ -42,7 +42,7 @@ export function NewPlanDialog() {
 }
 
 function NewPlanForm({ kind, onOpenCreated }: { kind: PlanKind; onOpenCreated: (kind: PlanKind, id: string) => void }) {
-  const { close } = useNewTask();
+  const { state, close, open, openPlan } = useNewTask();
   const { data, options, tasks, boardKind, projectId } = useProgress();
   const { panel } = useSidePanel();
   const { setEpicCollapsed } = usePlanDisplay();
@@ -54,6 +54,7 @@ function NewPlanForm({ kind, onOpenCreated }: { kind: PlanKind; onOpenCreated: (
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [epicId, setEpicId] = useState(() => {
+    if (state.seed.epicId) return state.seed.epicId;
     const live = options.epics.filter((e) => !e.archived);
     return (
       storyTargetEpic(
@@ -71,7 +72,15 @@ function NewPlanForm({ kind, onOpenCreated }: { kind: PlanKind; onOpenCreated: (
   });
   const epicTitle = options.epics.find((e) => e.id === epicId)?.title;
 
-  async function create(): Promise<boolean> {
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => {
+      onScreen.current = false;
+    };
+  }, []);
+
+  async function create(addNext = false): Promise<boolean> {
     const name = title.trim();
     const body = text.trim();
     try {
@@ -79,10 +88,19 @@ function NewPlanForm({ kind, onOpenCreated }: { kind: PlanKind; onOpenCreated: (
         ? await createStory(epicId, name, { ...(body ? { notes: body } : {}), ...(dates.startsAt ? dates : {}) })
         : await createEpic(projectId, name, { ...(body ? { description: body } : {}), ...(sprints.length > 0 ? dates : {}) });
       if (isStory) setEpicCollapsed(epicId, false);
-      void revalidate();
+      const refreshed = revalidate();
       toast.success(isStory ? "Story created" : "Epic created", {
         actions: [{ label: "Open", onClick: () => onOpenCreated(kind, id) }],
       });
+      if (addNext) {
+        await refreshed;
+        // The refreshed options arrive in a transition; opening in one too lets the next form find this item.
+        startTransition(() => {
+          if (!onScreen.current) return;
+          if (isStory) open({ epicId, storyId: id });
+          else openPlan("story", { epicId: id });
+        });
+      }
       return true;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : `Could not create the ${kind}.`);
@@ -98,7 +116,8 @@ function NewPlanForm({ kind, onOpenCreated }: { kind: PlanKind; onOpenCreated: (
       onTitleChange={setTitle}
       dirty={title.trim() !== "" || text.trim() !== ""}
       ready={title.trim() !== "" && (!isStory || epicId !== "")}
-      onCreate={create}
+      onCreate={() => create()}
+      addNext={{ label: isStory ? "Create & add task" : "Create & add story", create: () => create(true) }}
       onCreateMore={() => {
         setTitle("");
         setText("");

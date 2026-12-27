@@ -15,6 +15,7 @@ import {
   modKey,
   paintFormatShortcut,
   SHORTCUT_SECTIONS,
+  submitAndAddShortcutLabel,
   tabCycleShortcut,
 } from "../shortcuts";
 
@@ -279,5 +280,16 @@ describe("isNewTaskShortcut", () => {
     expect(isNewTaskShortcut({ ...c, repeat: true })).toBe(false);
     expect(isNewTaskShortcut({ ...c, defaultPrevented: true })).toBe(false);
     expect(isNewTaskShortcut({ ...base, key: "x" })).toBe(false);
+  });
+});
+
+describe("submitAndAddShortcutLabel", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it.each([
+    ["MacIntel", "⌘⇧↵"],
+    ["Win32", "Ctrl+Shift+Enter"],
+  ])("names the keys on %s", (platform, label) => {
+    vi.stubGlobal("navigator", { platform });
+    expect(submitAndAddShortcutLabel()).toBe(label);
   });
 });
