@@ -314,7 +314,7 @@ export default function FilePage() {
       )}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
         <div className="min-w-0">
-          <div>
+          <div className="mb-6 empty:hidden">
             <TagPicker
               targetType="file"
               targetId={fileId}
@@ -326,7 +326,7 @@ export default function FilePage() {
           </div>
 
           {selected && (
-            <div className="mt-6">
+            <div>
               <FilePreview
                 previewUrl={selected.previewUrl}
                 downloadUrl={selected.downloadUrl}

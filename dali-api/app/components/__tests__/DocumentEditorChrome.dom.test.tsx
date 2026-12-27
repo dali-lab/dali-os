@@ -179,6 +179,20 @@ describe("DocumentEditor title actions", () => {
     expect(container.querySelector("[data-doc-meta] [aria-expanded=true]")).not.toBeNull();
   });
 
+  it("shows no tag text to an editor who can't manage tags", async () => {
+    await mount("pageBar", { isCore: false, workspaceType: "Lab" });
+    const labels = [...container.querySelectorAll("[data-doc-meta] button")].map((b) => b.textContent?.trim());
+    expect(labels).toEqual(["Add icon", "Add cover"]);
+    expect(container.querySelector("[data-doc-meta]")!.textContent).not.toMatch(/tag/i);
+  });
+
+  it("leaves the row under the title empty for a reader of an untagged document", async () => {
+    await mount("pageBar", { canEdit: false, isCore: false, workspaceType: "Lab" });
+    const meta = container.querySelector("[data-doc-meta]")!;
+    expect(meta.childNodes).toHaveLength(0);
+    expect(meta.classList).toContain("empty:hidden");
+  });
+
   it("leaves tags already on the document in view", async () => {
     await mount("pageBar", { isCore: true, workspaceType: "Lab", tags: [{ id: "t1", label: "Onboarding", slug: "onboarding", color: null }] });
     const chip = [...container.querySelectorAll<HTMLElement>("[data-doc-meta] span")].find((s) => s.textContent === "Onboarding")!;
