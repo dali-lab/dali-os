@@ -121,6 +121,14 @@ describe("searchDriveTitles", () => {
     expect(db.projectFile.findMany.mock.calls[0][0].where).toMatchObject({ archivedAt: null, title: { contains: "Handbook" } });
   });
 
+  it("narrows to one owner when asked", async () => {
+    await searchDriveTitles({ userId: "u1", q: "plan", termId: null, request, limit: 30, ownerId: "u2" });
+    expect(db.page.findMany.mock.calls[0][0].where.createdById).toBe("u2");
+    expect(db.projectFile.findMany.mock.calls[0][0].where.currentVersion).toEqual({ uploadedById: "u2" });
+    await search();
+    expect(db.page.findMany.mock.calls[1][0].where).not.toHaveProperty("createdById");
+  });
+
   it("bounds what it reads", async () => {
     await search();
     expect(db.page.findMany.mock.calls[0][0].take).toBe(100);

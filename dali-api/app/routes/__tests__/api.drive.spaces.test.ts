@@ -69,8 +69,14 @@ describe("GET /api/drive/home-search", () => {
     vi.mocked(searchHome).mockResolvedValue([]);
     await get(searchLoader, "/?q=plan&type=file&space=p1&owner=me&modified=week");
     expect(vi.mocked(searchHome).mock.calls[0][0]).toMatchObject({ userId: "u1", q: "plan", filters: { type: "file", space: "p1", owner: "me", modified: "week" } });
-    await get(searchLoader, "/?q=plan&type=bogus&owner=nobody&modified=decade");
+    await get(searchLoader, "/?q=plan&type=bogus&modified=decade");
     expect(vi.mocked(searchHome).mock.calls[1][0].filters).toEqual({ type: "all", space: "all", owner: "all", modified: "any" });
+  });
+
+  it("passes a person's id through as the owner", async () => {
+    vi.mocked(searchHome).mockResolvedValue([]);
+    await get(searchLoader, "/?q=plan&owner=u9");
+    expect(vi.mocked(searchHome).mock.calls[0][0].filters.owner).toBe("u9");
   });
 });
 

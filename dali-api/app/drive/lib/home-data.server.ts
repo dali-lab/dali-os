@@ -217,9 +217,10 @@ export async function searchHome({
   request: Request;
   now?: Date;
 }): Promise<HomeSearchRow[]> {
+  const ownerId = filters.owner === "me" ? userId : filters.owner === "all" || filters.owner === "others" ? undefined : filters.owner;
   const [content, titles] = await Promise.all([
-    searchPageContent(q, SEARCH_LIMIT),
-    searchDriveTitles({ userId, q, termId: null, request, limit: SEARCH_LIMIT }),
+    searchPageContent(q, SEARCH_LIMIT, ownerId),
+    searchDriveTitles({ userId, q, termId: null, request, limit: SEARCH_LIMIT, ownerId }),
   ]);
   const snippets = new Map(content.map((h) => [h.pageId, h.snippet]));
   const ids = [...new Set([...content.map((h) => h.pageId), ...titles.map((t) => t.id)])];
@@ -264,7 +265,7 @@ export async function searchHome({
   return rows
     .filter((r) => matchesType(r, filters.type))
     .filter((r) => filters.space === "all" || r.spaceKey === filters.space)
-    .filter((r) => filters.owner === "all" || (filters.owner === "me" ? r.ownerId === userId : r.ownerId !== userId))
+    .filter((r) => (ownerId ? r.ownerId === ownerId : filters.owner === "all" || r.ownerId !== userId))
     .filter((r) => new Date(r.at).getTime() >= since)
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, SEARCH_LIMIT);

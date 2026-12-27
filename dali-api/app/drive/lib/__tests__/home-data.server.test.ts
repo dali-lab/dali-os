@@ -269,6 +269,18 @@ describe("searchHome", () => {
     expect((await run({ modified: "month" })).map((r) => r.id)).toEqual(["a", "f1", "b"]);
   });
 
+  it("narrows to one person in the lookup itself, so the result limit does not hide their items", async () => {
+    found();
+    expect((await run({ owner: "u2" })).map((r) => r.id)).toEqual(["f1", "b"]);
+    expect(vi.mocked(searchPageContent).mock.calls[0][2]).toBe("u2");
+    expect(vi.mocked(searchDriveTitles).mock.calls[0][0].ownerId).toBe("u2");
+    await run({ owner: "me" });
+    expect(vi.mocked(searchPageContent).mock.calls[1][2]).toBe("u1");
+    await run({ owner: "others" });
+    expect(vi.mocked(searchPageContent).mock.calls[2][2]).toBeUndefined();
+    expect((await run({ owner: "nobody" })).map((r) => r.id)).toEqual([]);
+  });
+
   it("drops results the viewer cannot open", async () => {
     found();
     vi.mocked(getPageAccessBulk).mockResolvedValue(new Map([["a", { canView: false } as never], ["b", { canView: true } as never]]));

@@ -18,7 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const filters = {
     type: TYPES.has(type) ? type : NO_HOME_FILTERS.type,
     space: params.get("space") ?? NO_HOME_FILTERS.space,
-    owner: owner === "me" || owner === "others" ? owner : NO_HOME_FILTERS.owner,
+    owner,
     modified: modified in MODIFIED_DAYS ? modified : NO_HOME_FILTERS.modified,
   };
   return Response.json({ rows: await searchHome({ userId: gate.auth.user.sub, q, filters, request }) });

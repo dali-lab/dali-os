@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronsUpDown, GraduationCap, HardDrive, Home, LayoutTemplate, Lock, Trash2, Users, Shield } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
+import { areaTint } from "~/lib/nav-areas";
 import type { SpaceLink, SpacesColumnData } from "~/drive/lib/space-ui";
 import { SpaceTile } from "./SpaceTile";
 
@@ -66,7 +67,8 @@ export function SpacesList({
   onPast,
   onTrash,
   className,
-}: SpacesListProps & { className?: string }) {
+  style,
+}: SpacesListProps & { className?: string; style?: CSSProperties }) {
   const navRef = useRef<HTMLElement | null>(null);
   const [pill, setPill] = useState<{ top: number; height: number; left: number; width: number } | null>(null);
   const activeKey = "id" in active ? `${active.kind}:${active.id}` : active.kind;
@@ -94,6 +96,7 @@ export function SpacesList({
       aria-label="Spaces"
       ref={navRef}
       className={cn("relative flex flex-col gap-0.5", className)}
+      style={style}
     >
       {pill && (
         <span
@@ -204,11 +207,12 @@ export function PlacesButton({ title, line, icon, ...props }: SpacesListProps & 
         onClose={() => setOpen(false)}
         labelledBy="drive-places-title"
         className={cn("fixed inset-0 flex items-end bg-os-overlay", Z.modal)}
-        containerClassName="max-h-[85dvh] w-full overflow-y-auto rounded-t-os-card border-t border-border bg-card p-4 outline-none"
+        containerClassName="os-modal-card os-modal-card--sheet max-h-[85dvh] w-full overflow-y-auto outline-none"
       >
-        <ModalHeader titleId="drive-places-title" title="Places" onClose={() => setOpen(false)} />
+        <ModalHeader titleId="drive-places-title" title="Places" onClose={() => setOpen(false)} className="items-center!" />
         <SpacesList
           {...props}
+          style={{ "--area-tint": areaTint("drive") } as CSSProperties}
           onHome={then(props.onHome)}
           onSpace={then(props.onSpace)}
           onTemplates={then(props.onTemplates)}

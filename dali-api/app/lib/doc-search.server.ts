@@ -128,17 +128,18 @@ type FuzzyRow = {
  * caller ranks them against the other search categories.
  *
  * Archived pages are excluded, matching the title search this sits alongside.
+ * `createdById` keeps only that person's pages, before the limit applies.
  * Not permission-filtered: hits carry body snippets, so the caller must drop
  * pages the viewer cannot open before showing them.
  */
-export async function searchPageContent(q: string, limit: number): Promise<DocContentHit[]> {
+export async function searchPageContent(q: string, limit: number, createdById: string | null = null): Promise<DocContentHit[]> {
   const query = q.trim();
   if (!query) return [];
 
-  const exact = await exactPass(query, limit);
+  const exact = await exactPass(query, limit, createdById);
   if (exact.length >= limit || query.length < FUZZY_MIN_QUERY_LENGTH) return exact;
 
-  const fuzzy = await fuzzyPass(query, limit);
+  const fuzzy = await fuzzyPass(query, limit, createdById);
   const seen = new Set(exact.map((h) => h.pageId));
   return [...exact, ...fuzzy.filter((h) => !seen.has(h.pageId))].slice(0, limit);
 }
@@ -160,7 +161,7 @@ export async function searchPageContent(q: string, limit: number): Promise<DocCo
  * its default (cover-density) algorithm rather than MaxFragments, which opens
  * the excerpt at the match instead of padding it with the words before.
  */
-async function exactPass(query: string, limit: number): Promise<DocContentHit[]> {
+async function exactPass(query: string, limit: number, createdById: string | null): Promise<DocContentHit[]> {
   const rows = await prisma.$queryRaw<ExactRow[]>`
     SELECT
       t.id,
@@ -193,6 +194,7 @@ async function exactPass(query: string, limit: number): Promise<DocContentHit[]>
       FROM "PageSearchIndex" i
       JOIN "Page" p ON p.id = i."pageId"
       WHERE p."archivedAt" IS NULL
+        AND (${createdById}::text IS NULL OR p."createdById" = ${createdById})
         AND i.tsv @@ to_tsquery('english', array_to_string(
           array(SELECT l || ':*' FROM unnest(tsvector_to_array(to_tsvector('english', ${query}))) AS l),
           ' & '
@@ -233,7 +235,7 @@ async function exactPass(query: string, limit: number): Promise<DocContentHit[]>
  * the stopwords themselves in every document in the lab. A misspelled word is
  * still a lexeme, so real typos are unaffected.
  */
-async function fuzzyPass(query: string, limit: number): Promise<DocContentHit[]> {
+async function fuzzyPass(query: string, limit: number, createdById: string | null): Promise<DocContentHit[]> {
   const rows = await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(
       `SET LOCAL pg_trgm.word_similarity_threshold = ${FUZZY_THRESHOLD}`,
@@ -263,6 +265,7 @@ async function fuzzyPass(query: string, limit: number): Promise<DocContentHit[]>
       FROM hits h
       JOIN "Page" p ON p.id = h.page_id
       WHERE p."archivedAt" IS NULL
+        AND (${createdById}::text IS NULL OR p."createdById" = ${createdById})
       GROUP BY p.id, p.title, p."iconEmoji", p.kind
       ORDER BY max(h.sim) DESC, p.title ASC
       LIMIT ${limit}

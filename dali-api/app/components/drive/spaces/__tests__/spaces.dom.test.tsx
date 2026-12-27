@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { filterColumns } from "~/components/__tests__/filter-bar-helpers";
+import { appliedFilters, filterColumns, filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { PlacesButton, SpacesColumn, type ActiveSpace } from "../SpacesColumn";
+import { areaTint } from "~/lib/nav-areas";
 import { HomePanel, recentMeta } from "../HomePanel";
 import { PastPanel } from "../PastPanel";
 import { SpaceEnd, SpaceLine, spaceTitle, useSpaceFacts, type HeaderSpace } from "../SpaceHeader";
@@ -163,6 +164,8 @@ describe("SpacesColumn", () => {
     await act(async () => q("drive-places-button")!.click());
     const dialog = document.querySelector("[role='dialog']")!;
     expect(dialog.textContent).toContain("Places");
+    expect(dialog.querySelector("[data-modal-header]")!.parentElement!.classList).toContain("os-modal-card");
+    expect(dialog.querySelector("nav")!.style.getPropertyValue("--area-tint")).toBe(areaTint("drive"));
     await act(async () => dialog.querySelector<HTMLElement>("[data-testid='drive-space-core']")!.click());
     expect(onSpace).toHaveBeenCalledWith({ kind: "core" });
     expect(document.querySelector("[role='dialog']")).toBeNull();
@@ -200,6 +203,54 @@ describe("HomePanel", () => {
     expect(container.querySelector("h1")!.textContent).toBe("Home");
     expect(container.querySelector("input[aria-label='Search everything in Drive']")).not.toBeNull();
     expect(await filterColumns()).toEqual(["Type", "Space", "Owner", "Modified"]);
+  });
+
+  const type = async (label: string, value: string) => {
+    const input = document.querySelector<HTMLInputElement>(`input[aria-label='${label}']`)!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => void (await new Promise((r) => setTimeout(r, 350))));
+  };
+  const mountWithPeople = async (path = "/drive") => {
+    const fetchMock = stubFetch({
+      "/api/drive/home": home(),
+      "/api/drive/home-search": { rows: [] },
+      "/api/mentions/search": { members: [{ id: "u9", name: "Grace Hopper", handle: "grace", photoUrl: null }] },
+      "/api/mentions/card": { member: { id: "u9", name: "Grace Hopper", handle: "grace", photoUrl: null } },
+    });
+    await mount(createElement(MemoryRouter, { initialEntries: [path] }, createElement(HomePanel, { spaces: [], onOpen: vi.fn() })));
+    return () => fetchMock.mock.calls.map(([url]) => String(url));
+  };
+
+  it("finds a person by name under Owner, and searches only what they own", async () => {
+    const urls = await mountWithPeople("/drive?q=budget");
+    await openFilter("Owner");
+    expect(filterOptions()).toEqual(["Owned by you", "Owned by others"]);
+    await type("Search people", "hopper gr");
+    expect(urls()).toContain("/api/mentions/search?q=hopper%20gr");
+    const rows = [...document.querySelectorAll<HTMLElement>("[role=option]")];
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain("Grace Hopper");
+    await act(async () => rows[0].click());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 350))));
+    expect(appliedFilters()).toEqual({ Owner: "Grace Hopper" });
+    expect(urls().some((u) => u.startsWith("/api/drive/home-search?") && u.includes("owner=u9"))).toBe(true);
+  });
+
+  it("names the person in a link that is already filtered to them", async () => {
+    await mountWithPeople("/drive?f.owner=u9");
+    expect(appliedFilters()).toEqual({ Owner: "Grace Hopper" });
+    await removeFilter("Owner");
+    expect(appliedFilters()).toEqual({});
+  });
+
+  it("still filters to your own items without looking anyone up", async () => {
+    const urls = await mountWithPeople();
+    await pickFilter("Owner", "Owned by you");
+    expect(appliedFilters()).toEqual({ Owner: "Owned by you" });
+    expect(urls().some((u) => u.startsWith("/api/mentions"))).toBe(false);
   });
 
   it("says so when the search itself fails", async () => {

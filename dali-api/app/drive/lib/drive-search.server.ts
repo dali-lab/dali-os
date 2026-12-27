@@ -65,12 +65,15 @@ export async function searchDriveTitles({
   termId,
   request,
   limit,
+  ownerId,
 }: {
   userId: string;
   q: string;
   termId: string | null;
   request: Request;
   limit: number;
+  /** Only pages this person created and files whose current version they uploaded. */
+  ownerId?: string;
 }): Promise<Array<{ id: string; scopeId: string }>> {
   const contains = { contains: q, mode: "insensitive" as const };
   const [pageRows, fileRows] = await Promise.all([
@@ -79,6 +82,7 @@ export async function searchDriveTitles({
         archivedAt: null,
         kind: { in: DRIVE_PAGE_KINDS },
         title: contains,
+        ...(ownerId ? { createdById: ownerId } : {}),
         NOT: { parent: { kind: "Notebook" } },
         OR: [{ workspaceType: { not: "Member" } }, { workspaceId: userId }],
       },
@@ -90,6 +94,7 @@ export async function searchDriveTitles({
       where: {
         archivedAt: null,
         title: contains,
+        ...(ownerId ? { currentVersion: { uploadedById: ownerId } } : {}),
         OR: [{ workspaceType: null }, { workspaceType: { not: "Member" } }, { workspaceId: userId }],
       },
       orderBy: { updatedAt: "desc" },

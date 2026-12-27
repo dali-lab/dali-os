@@ -1687,6 +1687,10 @@ svg[viewBox="0 0 24 24"][stroke="currentColor"]:not([stroke-width="0"], [stroke-
 .os-modal-card--flush {
   --modal-pad: 0px;
 }
+.os-modal-card--sheet {
+  border-width: 1px 0 0;
+  border-radius: var(--radius-os-card) var(--radius-os-card) 0 0;
+}
 
 
 .os-type-badge {
