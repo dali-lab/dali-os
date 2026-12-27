@@ -1,9 +1,7 @@
 import { DUR } from "./motion";
 import { BLOCK_CONTENT, blockSelector } from "./block-style-rules";
 
-export const NARROW_BREAKPOINT = 700;
-export const CHIP_GUTTER_PX = 12;
-export const CHIP_BELOW_PX = 8;
+export const CHIP_GAP_PX = 8;
 export const WAS_RESERVE_PX = 28;
 
 export type Variant = "a" | "b";
@@ -25,22 +23,15 @@ export function wasSpaceCss(ids: readonly string[]): string {
   return each(ids, (s) => `${s} ${BLOCK_CONTENT} { padding-bottom: ${WAS_RESERVE_PX}px; }`);
 }
 
-export type ChipSpace = { id: string; width: number; height: number };
+export type ChipSpace = { id: string; height: number };
 
 export function chipSpaceCss(entries: readonly ChipSpace[]): string {
-  const wide = entries.flatMap((e) => {
-    const s = blockSelector(e.id);
-    return s ? [`${s} ${BLOCK_CONTENT} { padding-right: ${Math.ceil(e.width) + CHIP_GUTTER_PX}px; }`] : [];
-  });
-  const narrow = entries.flatMap((e) => {
-    const s = blockSelector(e.id);
-    return s ? [`${s} ${BLOCK_CONTENT} { padding-bottom: ${Math.ceil(e.height) + CHIP_BELOW_PX}px; }`] : [];
-  });
-  if (entries.length === 0) return "";
-  return [
-    `@media (min-width: ${NARROW_BREAKPOINT}px) {\n${wide.join("\n")}\n}`,
-    `@media (max-width: ${NARROW_BREAKPOINT - 1}px) {\n${narrow.join("\n")}\n}`,
-  ].join("\n");
+  return entries
+    .flatMap((e) => {
+      const s = blockSelector(e.id);
+      return s ? [`${s} ${BLOCK_CONTENT} { padding-bottom: ${Math.ceil(e.height) + CHIP_GAP_PX * 2}px; }`] : [];
+    })
+    .join("\n");
 }
 
 type Layer = { name: string; ms: number; delay: number; origin?: string };
