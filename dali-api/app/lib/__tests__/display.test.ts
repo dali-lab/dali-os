@@ -32,6 +32,13 @@ describe("initialsFromName", () => {
     expect(initialsFromName("Mary Anne Jones")).toBe("MJ");
   });
 
+  it("skips a suffix after the last name", () => {
+    expect(initialsFromName("Bartholomew Fitzgerald-Montgomery III")).toBe("BF");
+    expect(initialsFromName("Martin Luther King Jr.")).toBe("MK");
+    expect(initialsFromName("Jane Smith PhD")).toBe("JS");
+    expect(initialsFromName("Jane Ii")).toBe("JI");
+  });
+
   it("keeps an emoji, a flag or an accent whole", () => {
     expect(initialsFromName("🚀 Launch")).toBe("🚀L");
     expect(initialsFromName("🇺🇸 👩‍💻")).toBe("🇺🇸👩‍💻");
