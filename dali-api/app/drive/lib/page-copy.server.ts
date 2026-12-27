@@ -13,9 +13,10 @@
 // What is NOT copied: DocComment rows (Notion behaviour — copies start clean).
 
 import { createPage } from "~/drive/lib/page-create.server";
-import { canAddBeside, resolveCopyDestination } from "~/drive/lib/copy-destination.server";
+import { canAddBeside, driveOf, resolveCopyDestination, sameDrive } from "~/drive/lib/copy-destination.server";
 import { memberActor } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
+import { isLabMember } from "~/lib/roles";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
 import { ForbiddenError, HttpError, NotFoundError } from "~/lib/http-error";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
@@ -73,6 +74,8 @@ export interface DuplicatePageInput {
 
 export interface DuplicatePageResult {
   id: string;
+  /** The copy landed in the caller's My Drive and the original isn't there. */
+  inMyDrive: boolean;
 }
 
 type CopyPlace = {
@@ -89,15 +92,14 @@ async function copyPlace(
 ): Promise<CopyPlace> {
   const { workspaceTypeOverride, workspaceIdOverride, parentPageIdOverride, createdById, request } = input;
   if (workspaceTypeOverride === undefined && workspaceIdOverride === undefined && parentPageIdOverride === undefined) {
+    // Never open a copy to more people than the original, which a restricted one filed among open ones would be.
+    const linkAccess = source.linkAccess === "Restricted" ? "Restricted" : "Inherit";
     const { workspaceType, workspaceId, parentPageId } = source;
-    if (!(await canAddBeside(createdById, { workspaceType, workspaceId, parentPageId }, request))) {
-      throw new ForbiddenError("Permission denied");
+    if (await canAddBeside(createdById, { workspaceType, workspaceId, parentPageId }, request)) {
+      return { workspaceType, workspaceId, parentPageId, linkAccess, linkPermission: "View" };
     }
-    const access: Pick<CopyPlace, "linkAccess" | "linkPermission"> =
-      source.linkAccess === "Public"
-        ? { linkAccess: "Inherit", linkPermission: "View" }
-        : { linkAccess: source.linkAccess, linkPermission: source.linkPermission };
-    return { workspaceType, workspaceId, parentPageId, ...access };
+    if (!(await isLabMember(createdById, request))) throw new ForbiddenError("You can't add to the place this is in");
+    return { workspaceType: "Member", workspaceId: createdById, parentPageId: null, linkAccess, linkPermission: "View" };
   }
   const drive = {
     workspaceType: workspaceTypeOverride ?? source.workspaceType,
@@ -114,7 +116,8 @@ async function copyPlace(
  * titleOverride) and byte-copy the CollabDocument state under the new page's
  * room name. Non-FreeForm pages are rejected — they have no collab body.
  *
- * The caller must be able to view the source and to add to the place the copy lands in.
+ * The caller must be able to view the source. With no place named, a member who
+ * can't add beside it gets the copy in their My Drive.
  */
 export async function duplicatePage(
   input: DuplicatePageInput,
@@ -175,5 +178,6 @@ export async function duplicatePage(
 
   await copyPageContent(source, newPage.id, input.createdById);
 
-  return { id: newPage.id };
+  const inMyDrive = place.workspaceType === "Member" && place.workspaceId === input.createdById && !sameDrive(driveOf(place), driveOf(source));
+  return { id: newPage.id, inMyDrive };
 }

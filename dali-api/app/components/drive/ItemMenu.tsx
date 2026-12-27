@@ -82,7 +82,8 @@ export function useItemMenu({ item, noun, canManage, copyKind, askFirst }: ItemM
       toast.error((res && (await driveErrorFrom(res))) || `Couldn't duplicate the ${noun}`);
       return;
     }
-    const { id } = (await res.json()) as { id: string };
+    const { id, inMyDrive } = (await res.json()) as { id: string; inMyDrive?: boolean };
+    if (inMyDrive) toast.info("The copy is in your My Drive");
     navigate(pageOpenHref(copyKind, id));
   }
 

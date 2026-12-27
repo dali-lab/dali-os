@@ -82,6 +82,15 @@ describe("ItemMenu", () => {
     await mount({ copyKind: "Slides" });
     await pick("Duplicate");
     expect(where()).toBe("/slides/p2");
+    expect(document.body.textContent).not.toContain("My Drive");
+  });
+
+  it("says when the copy went to My Drive", async () => {
+    replies["/api/pages/p1/duplicate"] = Response.json({ id: "p2", inMyDrive: true });
+    await mount();
+    await pick("Duplicate");
+    expect(where()).toBe("/documents/p2");
+    expect(document.body.textContent).toContain("The copy is in your My Drive");
   });
 
   it("says why a copy failed and stays", async () => {

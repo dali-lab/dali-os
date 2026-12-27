@@ -26,10 +26,17 @@ vi.mock("~/lib/pageAccess.server", () => ({
   PAGE_ACCESS_SELECT: {},
   getPageAccess: vi.fn(),
 }));
-vi.mock("~/drive/lib/copy-destination.server", () => ({ canAddBeside: vi.fn(), resolveCopyDestination: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn() }));
+vi.mock("~/drive/lib/copy-destination.server", () => ({
+  canAddBeside: vi.fn(),
+  resolveCopyDestination: vi.fn(),
+  driveOf: (r: any) => ({ workspaceType: r.workspaceType, workspaceId: r.workspaceId }),
+  sameDrive: (a: any, b: any) => a.workspaceType === b.workspaceType && a.workspaceId === b.workspaceId,
+}));
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
+import { isLabMember } from "~/lib/roles";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { createPage } from "~/drive/lib/page-create.server";
 import { canAddBeside, resolveCopyDestination } from "~/drive/lib/copy-destination.server";
@@ -149,11 +156,25 @@ describe("duplicatePage", () => {
     expect(mockPrisma.collabDocument.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a copy beside the source for someone who can't add there, whatever they can do to the source", async () => {
+  it("puts the copy in My Drive for a viewer who can't add beside the source", async () => {
     vi.mocked(canAddBeside).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(true);
+    mockGetPageAccess.mockResolvedValue({ canEdit: false, canView: true, canComment: false });
+    expect(await duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "viewer" })).toEqual({ id: NEW_PAGE_ID, inMyDrive: true });
+    expect(mockCreatePage.mock.calls[0][0].data).toMatchObject({ workspaceType: "Member", workspaceId: "viewer", parentPageId: null, linkAccess: "Inherit", linkPermission: "View" });
+  });
+
+  it("doesn't say My Drive when the original is there too", async () => {
+    mockPrisma.page.findUnique.mockResolvedValue({ ...SOURCE_PAGE, workspaceType: "Member", workspaceId: "user-1" });
+    expect((await duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "user-1" })).inMyDrive).toBe(false);
+  });
+
+  it("refuses someone who has no My Drive and can't add beside the source", async () => {
+    vi.mocked(canAddBeside).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     await expect(duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "user-no-add" })).rejects.toMatchObject({
       status: 403,
-      message: "Permission denied",
+      message: "You can't add to the place this is in",
     });
     expect(mockCreatePage).not.toHaveBeenCalled();
   });
@@ -167,11 +188,12 @@ describe("duplicatePage", () => {
   });
 
   it.each([
-    ["LabMembers", "Edit", "LabMembers", "Edit"],
+    ["LabMembers", "Edit", "Inherit", "View"],
     ["Restricted", "View", "Restricted", "View"],
     ["Inherit", "View", "Inherit", "View"],
     ["Public", "View", "Inherit", "View"],
-  ])("keeps the source's access on a copy beside it: %s/%s", async (linkAccess, linkPermission, access, permission) => {
+    ["Partners", "View", "Inherit", "View"],
+  ])("doesn't carry sharing to a copy beside the source, but keeps a restricted one restricted: %s/%s", async (linkAccess, linkPermission, access, permission) => {
     mockPrisma.page.findUnique.mockResolvedValue({ ...SOURCE_PAGE, linkAccess, linkPermission });
     await duplicatePage({ sourcePageId: SOURCE_PAGE.id, createdById: "user-1" });
     expect(mockCreatePage.mock.calls[0][0].data).toMatchObject({ linkAccess: access, linkPermission: permission });

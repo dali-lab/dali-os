@@ -150,14 +150,27 @@ describe("using a template, with a Can edit share on the template itself", () =>
 
 describe("duplicating a page where it is", () => {
   const duplicate = (who: Who, sourcePageId: string) => duplicatePage({ sourcePageId, createdById: s.users[who].id });
+  const expectInMyDrive = async (who: Who, sourcePageId: string) => {
+    const copy = await duplicate(who, sourcePageId);
+    expect(copy.inMyDrive).toBe(true);
+    expect(await prisma.page.findUniqueOrThrow({ where: { id: copy.id } })).toMatchObject({
+      workspaceType: "Member",
+      workspaceId: s.users[who].id,
+      parentPageId: null,
+    });
+    expect((await getPageAccess(s.users[who].id, copy.id)).canEdit).toBe(true);
+    expect((await getPageAccess(s.users.teammate.id, copy.id)).canView).toBe(who === "teammate");
+  };
   const shareEdit = (pageId: string, who: Who) =>
     prisma.pageShare.create({ data: { pageId, principalType: "User", principalId: s.users[who].id, permission: "Edit", createdById: s.users.admin.id } });
 
-  it("lets a member duplicate a Lab page and keeps it open to the lab, and refuses the alumni view", async () => {
+  it("lets a member duplicate a Lab page and keeps it open to the lab, and gives the alumni view a private one", async () => {
     const page = await s.labPage({ title: "Doc" });
     const { id } = await duplicate("member", page.id);
     expect((await getPageAccess(s.users.teammate.id, id)).canEdit).toBe(true);
-    await expect(duplicate("alum", page.id)).rejects.toMatchObject({ status: 403 });
+    await expectInMyDrive("alum", page.id);
+    await prisma.pageShare.create({ data: { pageId: page.id, principalType: "User", principalId: s.users.outsider.id, permission: "Edit", createdById: s.users.admin.id } });
+    await expect(duplicate("outsider", page.id)).rejects.toMatchObject({ status: 403 });
   });
 
   it("keeps the duplicate of a restricted page restricted", async () => {
@@ -178,7 +191,7 @@ describe("duplicating a page where it is", () => {
     ];
     for (const page of places) {
       await shareEdit(page.id, "member");
-      await expect(duplicate("member", page.id)).rejects.toMatchObject({ status: 403, message: "Permission denied" });
+      await expectInMyDrive("member", page.id);
     }
     for (const page of places.slice(1, 4)) expect((await duplicate("teammate", page.id)).id).toBeTruthy();
   });
@@ -190,9 +203,9 @@ describe("duplicating a page where it is", () => {
     const { id } = await duplicate("teammate", note.id);
     expect(await prisma.page.findUniqueOrThrow({ where: { id } })).toMatchObject({ parentPageId: notebook.id });
     await shareEdit(note.id, "member");
-    await expect(duplicate("member", note.id)).rejects.toMatchObject({ status: 403 });
+    await expectInMyDrive("member", note.id);
     await shareEdit(notebook.id, "member");
-    expect((await duplicate("member", note.id)).id).toBeTruthy();
+    expect((await duplicate("member", note.id)).inMyDrive).toBe(false);
   });
 });
 

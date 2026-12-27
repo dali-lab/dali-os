@@ -15,8 +15,8 @@ const run = async () => {
 beforeEach(() => void m.duplicatePage.mockReset());
 
 it("copies as the signed-in session", async () => {
-  m.duplicatePage.mockResolvedValue({ id: "p2" });
-  expect(await run()).toEqual({ status: 200, body: { id: "p2" } });
+  m.duplicatePage.mockResolvedValue({ id: "p2", inMyDrive: true });
+  expect(await run()).toEqual({ status: 200, body: { id: "p2", inMyDrive: true } });
   expect(m.duplicatePage).toHaveBeenCalledWith({ sourcePageId: "p1", createdById: "u1", request });
 });
 

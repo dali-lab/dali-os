@@ -7,11 +7,7 @@ import { duplicatePage } from "~/drive/lib/page-copy.server";
 // POST /api/pages/:id/duplicate
 //
 // Copies the Page row (title + " (copy)") and byte-copies the CollabDocument
-// state to the new page's room. The new page inherits the source's workspace
-// and parent. Returns { id: string } — the caller redirects to /documents/:id.
-//
-// Permission: duplicatePage checks that the caller can view the source and can
-// add to the place it sits in.
+// state to the new page's room. Returns { id, inMyDrive }.
 
 export async function action({ request, params }: Route.ActionArgs) {
   const preflight = handlePreflight(request);
@@ -31,7 +27,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       createdById: auth.user.sub,
       request,
     });
-    return withCors(request, Response.json({ id: result.id }));
+    return withCors(request, Response.json(result));
   } catch (err) {
     if (isHttpError(err)) return withCors(request, Response.json({ error: err.message }, { status: err.status }));
     console.error("Couldn't duplicate a page", err);

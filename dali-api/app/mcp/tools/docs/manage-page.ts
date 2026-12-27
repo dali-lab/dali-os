@@ -17,7 +17,7 @@ import type { McpCtx, McpTool } from "~/mcp/registry";
 export const MANAGE_PAGE_TOOL_DEF = {
   name: "manage_page",
   description:
-    "Manage a page: update (rename or set the icon of any doc, note, notebook or folder you can edit), pin (pin or unpin a project or lab page), move/reorder, duplicate, favorite/unfavorite, set_template (toggle template status) or typography (display settings). Rename and icon follow the page's own edit access; pin needs project edit access or lab membership; move needs manage access; duplicate and set_template need edit access; favorite needs view access; typography needs edit access on a FreeForm page. Trash and restore with manage_drive_trash; share and set partner or public visibility with share_page.",
+    "Manage a page: update (rename or set the icon of any doc, note, notebook or folder you can edit), pin (pin or unpin a project or lab page), move/reorder, duplicate, favorite/unfavorite, set_template (toggle template status) or typography (display settings). Rename and icon follow the page's own edit access; pin needs project edit access or lab membership; move needs manage access; duplicate needs view access and puts the copy beside the original, or in your My Drive (inMyDrive: true) if you can't add there; set_template needs edit access; favorite needs view access; typography needs edit access on a FreeForm page. Trash and restore with manage_drive_trash; share and set partner or public visibility with share_page.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -111,8 +111,7 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
 
   if (input.action === "duplicate") {
     try {
-      const result = await duplicatePage({ sourcePageId: input.pageId, createdById: callerId });
-      return { id: result.id };
+      return await duplicatePage({ sourcePageId: input.pageId, createdById: callerId });
     } catch (err) {
       if (isHttpError(err)) throw new ManagePageError(err.message, err.status);
       console.error("Couldn't duplicate a page", err);

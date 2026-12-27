@@ -32,7 +32,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 ### Changed
 
 - `manage_education_session` can't open check-in more than 30 minutes after a session ends. It answers 400 "This session has ended." Closing check-in still works.
-- `manage_page` `duplicate` answers with the real reason and status when it is refused.
+- `manage_page` `duplicate` needs only view access. The copy goes beside the original, or in your My Drive if you can't add there (`inMyDrive` is then true), and it doesn't keep the original's sharing. A refusal gives the real reason and status.
 - `manage_education_session` and `manage_education_offering` keep the offset in a date such as `2026-10-01T18:00:00Z`, which was read as Eastern time before. `manage_education_assignment` reads a `dueAt` with no offset as Eastern time.
 - `list_applications` returns `submittedAt` as null for an application that was withdrawn and reopened but not submitted again.
 - `manage_journey` `publish` works on a journey that is already live, and the journey tools can edit its draft without unpublishing. People who already started keep their version until they choose the new one, and `offered` counts them.
