@@ -365,6 +365,11 @@ export function MemberProfileView({
 
 const PROFILE_CARD = "overflow-hidden rounded-os-card bg-os-card";
 
+/** The one line a profile card shows when it has nothing in it. */
+function NoneYet() {
+  return <p className="py-2 text-sm text-os-grey">None yet</p>;
+}
+
 function CardHeader({ title, trailing }: { title: string; trailing?: ReactNode }) {
   const { sectionTitle } = useOsChrome();
   return (
@@ -633,6 +638,7 @@ export function DomainsCard({
         }
       />
       <div className="flex flex-col px-5 pb-5">
+        {roleLabels.length === 0 && eligibilities.length === 0 && !adding && <NoneYet />}
         {roleLabels.map((r) => (
           <p key={r} className="border-b border-os-container py-3 text-sm font-medium text-foreground last:border-b-0">
             {r}
@@ -721,7 +727,12 @@ export function WorkExperienceCard({
       {importEnabled && resume && (
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
-      <ul className="flex flex-col px-5 pb-5">
+      {experiences.length === 0 && !(importEnabled && resume) && (
+        <div className="px-5 pb-5">
+          <NoneYet />
+        </div>
+      )}
+      <ul className="flex flex-col px-5 pb-5 empty:hidden">
         {experiences.map((w) => {
           const place = [w.location, workModeLabel(w.workMode)].filter(Boolean).join(" · ");
           return (

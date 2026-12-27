@@ -69,6 +69,13 @@ describe("DomainsCard", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("says None yet when someone has no roles, until Core starts adding one", async () => {
+    await mount(false, { eligibilities: [] });
+    expect(container.textContent).toContain("None yet");
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Add role"]')!.click());
+    expect(container.textContent).not.toContain("None yet");
+  });
+
   it("drops the all-assigned note once every domain is taken", async () => {
     await mount(false, { allDomains: [{ id: "d1", displayName: "Engineering" }] });
     expect(container.textContent).not.toContain("All active domains");

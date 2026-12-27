@@ -52,11 +52,16 @@ describe("WorkExperienceCard", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("shows the owner the card with Add and no filler text", async () => {
+  it("shows the owner an empty card with Add and None yet", async () => {
     await mount({ canEdit: true, isSelf: true });
     expect(container.textContent).toContain("Work experience");
     expect(container.textContent).toContain("+ Add");
-    expect(container.textContent).not.toContain("Nothing here yet");
+    expect(container.textContent).toContain("None yet");
+  });
+
+  it("drops None yet once there is a job", async () => {
+    await mount({ canEdit: true, isSelf: true, experiences: [job] as never });
+    expect(container.textContent).not.toContain("None yet");
   });
 
   it("lists each job for visitors", async () => {
